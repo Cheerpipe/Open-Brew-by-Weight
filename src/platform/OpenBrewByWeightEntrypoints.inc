@@ -463,6 +463,10 @@ void startAfterBootRecovery() {
     ensureShotPresetBank(presetBank, runtimeConfig.retareWindowMs,
                          runtimeConfig.autoRetare);
     addMissingRistrettoShotPreset(presetBank);
+    // A stored default preset that no longer resolves (deleted custom preset,
+    // factory reset, corrupted blob) keeps the last preset: revert to off. Not
+    // saved here — every boot repairs the same way until the next settings save.
+    repairDefaultPresetId(runtimeConfig, presetBank);
     QuickStartRecord storedQuickStart;
     if (bootQuickStart(bbwQuickStart, freshSettings, presetBank,
                        loadQuickStart(storedQuickStart) ? &storedQuickStart : nullptr))

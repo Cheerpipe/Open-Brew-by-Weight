@@ -506,6 +506,8 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
     parseError = validationFailure("FIELD_BOOLEAN", "showDiagnosticPage");
   } else if (!jsonOptionalBoolean(root, "machinePowerControlEnabled", candidate.machinePowerControlEnabled)) {
     parseError = validationFailure("FIELD_BOOLEAN", "machinePowerControlEnabled");
+  } else if (!jsonOptionalUnsigned(root, "defaultPresetId", candidate.defaultPresetId)) {
+    parseError = validationFailure("FIELD_INTEGER", "defaultPresetId");
   } else if (jsonFieldPresent(root, "heroCardMode") &&
              !jsonEnumId(root, "heroCardMode", HERO_CARD_COLORFUL + 1, heroCardModeId, candidate.heroCardMode)) {
     parseError = validationFailure("FIELD_ENUM", "heroCardMode", "technical or colorful");

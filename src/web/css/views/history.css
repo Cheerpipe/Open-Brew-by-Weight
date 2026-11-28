@@ -1509,6 +1509,20 @@ label's margin and the text field's height. */
   text-transform: uppercase;
 }
 
+/* The scale-connect default preset, left of the shot-type badge. */
+.presetDefaultChip {
+  margin-left: 0.35rem;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--ac) 55%, transparent);
+  border-radius: 2rem;
+  color: var(--ac);
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
 /* Mahlkönig untested warning: after the Settings note, ending the Admin hint. */
 .gbsBadge {
   margin-left: 0.35rem;

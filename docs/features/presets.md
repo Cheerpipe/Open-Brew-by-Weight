@@ -103,6 +103,22 @@ it has learned from your shots. **Restore** asks which ones to put back:
 Either way the preset keeps its name, and settings shared by all presets do
 not change.
 
+## Apply a preset when the scale connects
+
+In Settings → Presets, below the preset cards, **On scale connect, switch to**
+chooses an optional default preset. With one chosen, that preset becomes active
+the first time the scale connects after the controller starts — on machines
+that power on together, that is right when the espresso machine turns on. It
+stays chosen across restarts until you change it, and **Keep the last preset**
+turns the behavior off.
+
+Until the connection happens, the preset you left active keeps running. A
+preset you pick during the day is never overridden by a later reconnect: only
+the first connection after the controller starts applies the default, and an
+attempt that lands while a shot is running is refused. The preset cards mark
+the chosen recipe with an **On connect** badge. Deleting that preset simply
+turns the setting off; the preset that was active stays active.
+
 ## Lock the preset list on Home
 
 A stray tap on Home could switch your recipe, so the list of presets starts
@@ -184,7 +200,7 @@ preset survives reboot.
 | Scope | Settings |
 | --- | --- |
 | Preset (**Settings → Presets**) | Brew by weight, dose, target yield, shot time window, grind hints, fast and slow shot options and amounts, earliest weight stop, max shot time, the optional scale-loss stop time, starting drip correction and learning speed, learned drip correction, learning speed and its provenance, and the preset's shot statistics; Linea Micra builds also retain a brew-boiler target |
-| **Shared settings** | Linea Micra, paddle or switch behavior, quick rinse, scales, tare, cup detection, cup protection (including avoid accidental touch and stop after sustained weight), the scale guard, the scale-loss backup switch, alerts; Bluetooth and network settings are in Admin |
+| **Shared settings** | Linea Micra, paddle or switch behavior, quick rinse, scales, tare, cup detection, cup protection (including avoid accidental touch and stop after sustained weight), the scale guard, the scale-loss backup switch, the scale-connect default preset, alerts; Bluetooth and network settings are in Admin |
 | Header panel / Home Assistant switches | Temporary: **By weight / Manual** and the six guards change only until you pick another preset or restart. Nothing is saved to the preset or to Settings, and picking a preset brings back its saved values. |
 
 To make an intentional recipe change permanent, edit and save it in Settings;

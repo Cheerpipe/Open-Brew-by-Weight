@@ -3234,6 +3234,8 @@ void p91_schema2_golden_settings_blob_loads() {
   CHECK(!loaded.runtime.touchStopFallbackEnabled && loaded.runtime.avoidAccidentalTouchEnabled);
   CHECK(loaded.runtime.scheduledRestartEnabled == 0 &&
         loaded.runtime.scheduledRestartMinuteOfDay == 720);
+  // The blob predates the scale-connect default: it loads as off.
+  CHECK(loaded.runtime.defaultPresetId == 0);
   CHECK(loaded.presets.count == FACTORY_PRESET_COUNT + 2);  // Manual, Golden
   CHECK(loaded.presets.activeId == FACTORY_PRESET_ID_SINGLE_ADAPTIVE);
   const ShotPreset *dbl = findShotPreset(loaded.presets, FACTORY_PRESET_ID_DOUBLE_ADAPTIVE);
@@ -3742,6 +3744,43 @@ void p91b_settings_codec_round_trips_and_evolves() {
   CHECK(!loadPersistedSettings(loaded));
 }
 
+// The scale-connect default repairs like the boot does, and an unknown
+// runtime tag is skipped without marking the blob malformed.
+void p91c_default_preset_repair_and_unknown_tag_skip() {
+  resetHostPersistence();
+  PersistedSettings settings;
+  CHECK(initializeDefaultSettings(settings));
+  settings.runtime.defaultPresetId = 99;
+  repairDefaultPresetId(settings.runtime, settings.presets);
+  CHECK(settings.runtime.defaultPresetId == 0);
+  settings.runtime.defaultPresetId = FACTORY_PRESET_ID_DOUBLE_ADAPTIVE;
+  repairDefaultPresetId(settings.runtime, settings.presets);
+  CHECK(settings.runtime.defaultPresetId == FACTORY_PRESET_ID_DOUBLE_ADAPTIVE);
+
+  // An unknown runtime tag (here ahead of a known row) is skipped: the known
+  // fields around it decode and the blob is not marked malformed.
+  RuntimeConfig runtime;
+  SettingsWriter writer;
+  uint8_t buffer[16] = {};
+  writer.out = buffer;
+  writer.capacity = sizeof(buffer);
+  writer.varint(200);  // Unknown runtime tag; 1-101 used, 55/56 retired.
+  writer.varint(2);
+  const uint8_t unknown[2] = {1, 2};
+  writer.bytes(unknown, sizeof(unknown));
+  writer.varint(102);
+  writer.varint(1);
+  const uint8_t ristretto = FACTORY_PRESET_ID_RISTRETTO;
+  writer.bytes(&ristretto, 1);
+  CHECK(writer.ok);
+  SettingsReader reader{buffer, buffer + writer.at};
+  uint32_t malformed = 0;
+  CHECK(decodeSettingsFields(reader, SETTINGS_RUNTIME_FIELDS,
+                             std::size(SETTINGS_RUNTIME_FIELDS), &runtime,
+                             malformed));
+  CHECK(malformed == 0 && runtime.defaultPresetId == FACTORY_PRESET_ID_RISTRETTO);
+}
+
 // Golden shot-log blob of schema 2 (W4b): header plus two records, each a
 // self-contained snapshot of the cut parameters. Later firmware must accept it.
 std::string goldenShotLogPath() {
@@ -3924,6 +3963,7 @@ const TestCase tests[] = {
     {"P85", p85_schema1_is_strict_and_la_marzocco_defaults_round_trip},
     {"P91", p91_schema2_golden_settings_blob_loads},
     {"P91b", p91b_settings_codec_round_trips_and_evolves},
+    {"P91c", p91c_default_preset_repair_and_unknown_tag_skip},
     {"P92", p92_schema2_golden_shot_log_loads},
     {"P92b", p92b_shorter_shot_log_records_widen_on_load},
     {"P92c", p92c_a_full_500_record_log_loads_at_1000},

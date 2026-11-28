@@ -602,6 +602,10 @@ bool scaleCompletionBeepScheduled = false;
 // They let control observe every kind of edge without touching worker state.
 uint32_t handledScaleConnectionGeneration = 0;
 uint32_t handledScaleDisconnectSequence = 0;
+// One shot per boot: the configured default preset (Settings → Presets) is
+// applied on the first scale connect after boot; later reconnects, and a
+// rejected apply, never re-switch.
+bool defaultPresetConnectHandled = false;
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
 bool webhookBrewStartPending = false;
 #endif
@@ -936,6 +940,7 @@ void publishLogLevels(const RuntimeConfig &config) {
 
 void completeMaintenanceLease(const WebCommand &result);
 void rejectWebCommand(const WebCommand &command);
+bool enqueueWebCommand(const WebCommand &command);
 void queueRuntimePersist(int32_t reasonBits);
 void commitLiveRuntimeConfig(const RuntimeConfig &composed, int32_t reasonBits,
                              const RuntimeConfig *savedEdit = nullptr);

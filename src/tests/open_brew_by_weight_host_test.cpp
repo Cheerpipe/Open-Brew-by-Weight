@@ -14791,6 +14791,102 @@ void w91_preset_persistence_serializes_and_survives_retry() {
   CHECK(hostQuickSettingsWebhookCount == 1);
 }
 
+// The scale-connect default (Settings → Presets): saved through the config
+// flow, applied by the first connect edge through the same PRESET_OP path the
+// API uses, refused by the idle gate during a cycle, and cleared when its
+// preset is deleted (fallback: keep the last preset).
+void w95_default_preset_loads_on_first_scale_connect() {
+  resetHarness(false, false);
+  reachReadyFromBoot();
+  const uint8_t originalActive = presetBank.activeId;
+  WebCommand save;
+  save.type = WebCommandType::APPLY_CONFIG;
+  save.requestId = 95;
+  save.config = runtimeConfig;
+  save.config.defaultPresetId = FACTORY_PRESET_ID_RISTRETTO;
+  CHECK(enqueueWebCommand(save));
+  loop();
+  CHECK(runtimeConfig.defaultPresetId == FACTORY_PRESET_ID_RISTRETTO);
+  CHECK(presetBank.activeId == originalActive);
+
+  WebCommand bad = save;
+  bad.requestId = 96;
+  bad.config = runtimeConfig;
+  bad.config.defaultPresetId = 99;
+  CHECK(enqueueWebCommand(bad));
+  loop();
+  CHECK(runtimeConfig.defaultPresetId == FACTORY_PRESET_ID_RISTRETTO);
+  CHECK(hostLastForwardedNetworkCommand.requestId == 96 &&
+        hostLastForwardedNetworkCommand.resultState == CommandResultState::FAILED);
+
+  setScaleConnected(true);
+  loop();
+  CHECK(presetBank.activeId == FACTORY_PRESET_ID_RISTRETTO);
+  setScaleConnected(false);
+  loop();
+  setScaleConnected(true);
+  loop();
+  CHECK(presetBank.activeId == FACTORY_PRESET_ID_RISTRETTO);
+
+  WebCommand manual;
+  manual.type = WebCommandType::PRESET_OP;
+  manual.presetAction = static_cast<uint8_t>(PresetAction::APPLY);
+  manual.presetId = FACTORY_PRESET_ID_SINGLE_ADAPTIVE;
+  processWebCommand(manual);
+  CHECK(presetBank.activeId == FACTORY_PRESET_ID_SINGLE_ADAPTIVE);
+  setScaleConnected(false);
+  loop();
+  setScaleConnected(true);
+  loop();
+  CHECK(presetBank.activeId == FACTORY_PRESET_ID_SINGLE_ADAPTIVE);
+
+  // A connect edge during a cycle: the idle gate refuses the auto-apply.
+  defaultPresetConnectHandled = false;
+  startCycle();
+  setScaleConnected(false);
+  loop();
+  setScaleConnected(true);
+  loop();
+  CHECK(presetBank.activeId == FACTORY_PRESET_ID_SINGLE_ADAPTIVE);
+  releaseAtPhysicalDuration(rawActivatorChangedAtMs,
+                            runtimeConfig.rinseGestureMs + 100);
+  CHECK(stopperState == StopperState::READY);
+
+  // Deleting the default falls back to "keep the last preset": creating a
+  // preset activates it, a manual pick re-points the active preset, and the
+  // delete clears only the setting.
+  WebCommand create;
+  create.type = WebCommandType::PRESET_OP;
+  create.presetAction = static_cast<uint8_t>(PresetAction::CREATE);
+  processWebCommand(create);
+  const uint8_t customId = presetBank.presets[presetBank.count - 1].id;
+  CHECK(presetBank.activeId == customId);
+  save.requestId = 97;
+  save.config = runtimeConfig;
+  save.config.defaultPresetId = customId;
+  CHECK(enqueueWebCommand(save));
+  loop();
+  CHECK(runtimeConfig.defaultPresetId == customId);
+  WebCommand back;
+  back.type = WebCommandType::PRESET_OP;
+  back.presetAction = static_cast<uint8_t>(PresetAction::APPLY);
+  back.presetId = FACTORY_PRESET_ID_SINGLE_ADAPTIVE;
+  processWebCommand(back);
+  CHECK(presetBank.activeId == FACTORY_PRESET_ID_SINGLE_ADAPTIVE);
+  WebCommand del;
+  del.type = WebCommandType::PRESET_OP;
+  del.presetAction = static_cast<uint8_t>(PresetAction::DELETE);
+  del.presetId = customId;
+  processWebCommand(del);
+  CHECK(runtimeConfig.defaultPresetId == 0);
+  CHECK(presetBank.activeId == FACTORY_PRESET_ID_SINGLE_ADAPTIVE);
+  setScaleConnected(false);
+  loop();
+  setScaleConnected(true);
+  loop();
+  CHECK(presetBank.activeId == FACTORY_PRESET_ID_SINGLE_ADAPTIVE);
+}
+
 void w90d_partial_preset_save_writes_only_sent_fields() {
   resetHarness(false, false);
   reachReadyFromBoot();
@@ -27680,6 +27776,7 @@ const TestCase testCases[] = {
     {"W90", w90_save_unknown_preset_id_does_not_overwrite_active},
     {"W90b", w91_preset_persistence_serializes_and_survives_retry},
     {"W90c", w90c_preset_temperature_presence_and_learning_invalidation},
+    {"W95", w95_default_preset_loads_on_first_scale_connect},
     {"W90d", w90d_partial_preset_save_writes_only_sent_fields},
     {"W87c", w87c_runtime_persist_io_backoff_is_bounded_and_resets},
     {"HQ01", hq01_quick_settings_are_session_only},

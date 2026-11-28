@@ -4236,7 +4236,8 @@ function presetCardDot() {
 }
 function renderPresetCards(targetId) {
   const el = $(targetId);
-  const sig = [presetState.rev, presetState.activeId, presetState.selectedId].join();
+  const defaultPresetId = homeStatusCache()?.config?.defaultPresetId || 0,
+    sig = [presetState.rev, presetState.activeId, presetState.selectedId, defaultPresetId].join();
   // An inline rename in progress owns its card until it finishes.
   if (!el || el.querySelector(".presetRenameInline") || sig === presetCardsSig) return;
   presetCardsSig = sig;
@@ -4264,6 +4265,14 @@ function renderPresetCards(targetId) {
     badge.className = "presetCardBadge";
     badge.textContent = presetBadge(p);
     titleRow.appendChild(title);
+    // The scale-connect default: a chip left of the shot-type badge.
+    if (p.id === defaultPresetId) {
+      const chip = document.createElement("span");
+      chip.className = "presetDefaultChip";
+      chip.title = __WEBUI_TEXT__("runtime.default_preset_chip_title");
+      chip.textContent = __WEBUI_TEXT__("runtime.default_preset_chip");
+      titleRow.appendChild(chip);
+    }
     titleRow.appendChild(badge);
     const meta = document.createElement("div");
     meta.className = "presetCardMeta";
@@ -4497,6 +4506,7 @@ function renderHomePresetAccordion() {
 function renderAllPresetUi() {
   renderPresetCards("presetCards");
   settingsForm.renderPresetReview();
+  settingsForm.renderDefaultPresetSelect?.();
   renderHomePresetAccordion();
   updatePresetActionButtons();
 }

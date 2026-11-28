@@ -237,6 +237,13 @@ void processWebCommand(const WebCommand &command) {
         return;
       }
       // Machine/workflow fields only. Recipe authority stays on the active preset.
+      // A default preset that no longer resolves cannot be saved: the fallback
+      // is "keep the last preset", same as the boot repair for stale ids.
+      if (command.config.defaultPresetId != 0 &&
+          findShotPreset(presetBank, command.config.defaultPresetId) == nullptr) {
+        rejectWebCommand(command);
+        return;
+      }
       RuntimeConfig candidate = runtimeConfig;
       candidate.autoTare = command.config.autoTare;
       candidate.autoTareOutsideBrew = command.config.autoTareOutsideBrew;
@@ -324,6 +331,7 @@ void processWebCommand(const WebCommand &command) {
       candidate.idlePowerSavingEnabled = command.config.idlePowerSavingEnabled;
       candidate.performanceBoostEnabled = command.config.performanceBoostEnabled;
       candidate.heroCardMode = command.config.heroCardMode;
+      candidate.defaultPresetId = command.config.defaultPresetId;
       if (candidate.beanconquerorEndpoint != command.config.beanconquerorEndpoint) {
         serialTraceCategoryf(LogLevel::INFO, DebugCategory::CONFIG,
                              "Beanconqueror address: %s",
@@ -634,6 +642,12 @@ void processWebCommand(const WebCommand &command) {
       const bool presetChanged =
           memcmp(&quickBefore.presets, &presetBank, sizeof(presetBank)) != 0;
       RuntimeConfig candidate = runtimeConfig;
+      // The deleted preset cannot stay the scale-connect default: fall back
+      // to "keep the last preset" (same policy as the boot repair).
+      if (action == PresetAction::DELETE &&
+          candidate.defaultPresetId == command.presetId) {
+        candidate.defaultPresetId = 0;
+      }
       // The v1 preset form still carries the device-level switches.
       if (action == PresetAction::SAVE)
         copyDeviceProtectionFromConfig(command.config, candidate);

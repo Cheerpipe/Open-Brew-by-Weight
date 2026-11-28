@@ -267,6 +267,17 @@ inline void ensureShotPresetBank(ShotPresetBank &bank,
   }
 }
 
+// Boot repair for the scale-connect default (Settings → Presets): an id that
+// no longer resolves keeps the last preset, i.e. the setting goes back to
+// off. Like the other boot repairs, it is not saved here; the next settings
+// save stores it.
+inline void repairDefaultPresetId(RuntimeConfig &config, const ShotPresetBank &bank) {
+  if (config.defaultPresetId != 0 &&
+      findShotPreset(bank, config.defaultPresetId) == nullptr) {
+    config.defaultPresetId = 0;
+  }
+}
+
 // Boot-time upgrade for banks saved before Ristretto existed. Inserts it
 // after the last recipe-factory preset (ids 1–4) so factory recipes stay
 // contiguous and Manual stays last, when a slot is free and neither its id

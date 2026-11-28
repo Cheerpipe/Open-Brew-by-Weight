@@ -321,6 +321,20 @@ void processScaleLinkTransitions() {
       emitAlert(AlertEvent::SCALE_CONNECTED, 0,
                 runtimeConfig.buzzerScaleConnectedStockTone);
     }
+    // Settings → Presets: the configured default preset loads on the first
+    // scale connect after boot. It rides the same PRESET_OP command the
+    // presets API uses, so the idle gate and persistence admission apply
+    // unchanged; a rejected apply is not retried and later reconnects never
+    // re-switch (one shot per boot, below).
+    if (!defaultPresetConnectHandled && runtimeConfig.defaultPresetId != 0 &&
+        findShotPreset(presetBank, runtimeConfig.defaultPresetId) != nullptr) {
+      defaultPresetConnectHandled = true;
+      WebCommand apply;
+      apply.type = WebCommandType::PRESET_OP;
+      apply.presetAction = static_cast<uint8_t>(PresetAction::APPLY);
+      apply.presetId = runtimeConfig.defaultPresetId;
+      (void)enqueueWebCommand(apply);
+    }
   };
   auto handleDisconnected = [&]() {
     markShotCurveBreak();

@@ -409,6 +409,27 @@ async function saveMachineConfig(patch) {
       return false;
     }
 }
+// Settings → Presets: the optional preset applied on the first scale connect
+// after boot. Saved at once like the other single-field writes; the value
+// rides the Home frame's config keys (SettingsStream only adds what Home
+// does not carry).
+function renderDefaultPresetSelect() {
+  const sel = $("defaultPresetSelect");
+  if (!sel) return;
+  const current = R.homeStatusCache()?.config?.defaultPresetId || 0;
+  sel.replaceChildren(
+    new Option(__WEBUI_TEXT__("settings.default_preset_off"), "0"),
+    ...R.presetState.items.map((p) => new Option(p.name, p.id)),
+  );
+  sel.value = String(current);
+  sel.disabled = !R.controlsMutable;
+}
+async function saveDefaultPreset() {
+  const sel = $("defaultPresetSelect");
+  if (!R.controlsMutable) return renderDefaultPresetSelect();
+  const ok = await saveMachineConfig({ defaultPresetId: +sel.value });
+  if (!ok) renderDefaultPresetSelect();
+}
 const LA_MARZOCCO_SWITCHES = [
   "ApplyTemperature",
   "ObserveState",
@@ -2680,7 +2701,9 @@ export function init() {
     applyStatus(s);
     syncHeroTintAvailability();
   });
-  R.setSettingsForm({ validateBrewClient, renderPresetReview });
+  R.setSettingsForm({ validateBrewClient, renderPresetReview, renderDefaultPresetSelect });
+  renderDefaultPresetSelect();
+  $("defaultPresetSelect").onchange = saveDefaultPreset;
   R.registerViewStatus("settingsLive", (s) => {
     updateCupMinGuidance(s);
     refreshBookooVolumeWarning(s);

@@ -105,6 +105,8 @@
   assert.deepEqual(run('Enter'), {commits: ['New'], renders: []}, 'Enter commits once');
   assert.deepEqual(run('Escape'), {commits: [], renders: [1]}, 'Escape cancels without committing');
   const cards = {querySelector: () => ({}), replaceChildren() { throw new Error('rebuilt'); }};
-  new Function('$', 'presetState', `let presetCardsSig = "";${blockAt(runtimeJs, 'function renderPresetCards(')}` +
-      ';return renderPresetCards;')(() => cards, {rev: 1, activeId: 1, selectedId: 1, items: []})('presetCards');
+  new Function('$', 'presetState', 'homeStatusCache',
+      `let presetCardsSig = "";${blockAt(runtimeJs, 'function renderPresetCards(')}` +
+      ';return renderPresetCards;')(() => cards, {rev: 1, activeId: 1, selectedId: 1, items: []},
+      () => null)('presetCards');
 }

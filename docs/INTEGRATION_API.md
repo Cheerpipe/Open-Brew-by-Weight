@@ -830,6 +830,14 @@ command. After it reaches `PERSISTED`, read the preset snapshot for the
 authoritative active value. A failed or timed-out write never reports the
 candidate as confirmed.
 
+An optional controller setting loads a chosen preset on the first scale
+connection after the controller starts: `defaultPresetId` under `config` in
+`POST /api/v1/config` (0 or a missing field keeps the last preset; a preset id
+that no longer exists is rejected like any invalid save). The automatic apply
+is indistinguishable from a manual one — same command, revision bump,
+`presets_changed` webhook and machine-settings flow — and never runs while a
+cycle is active. Later reconnects in the same boot do not re-apply it.
+
 ### `PUT /api/v1/integration/quick-settings`
 
 Requires `baseRevision` plus one or more settings. Boolean settings are

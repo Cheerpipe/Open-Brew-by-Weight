@@ -623,6 +623,9 @@ struct RuntimeConfig {
   uint32_t rinseGestureMs = DEFAULT_RINSE_GESTURE_MS;  // machine-owned detection
   uint32_t rinseDurationMs = DEFAULT_RINSE_DURATION_MS;  // rinse clock
   bool autoRetare = true;
+  // Settings → Presets: optional preset (0 = keep the last one) applied on
+  // the first scale connect after boot. Placed here to use existing padding.
+  uint8_t defaultPresetId = 0;
   // Drip settle time and maximum wait (see dripDelayMs); fill padding.
   uint16_t dripSettleMs = DEFAULT_DRIP_SETTLE_MS;
   uint32_t retareWindowMs = DEFAULT_RETARE_WINDOW_MS;
