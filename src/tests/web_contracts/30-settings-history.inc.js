@@ -1962,4 +1962,20 @@ if (html.includes('id="debugPanel"') ||
     require('assert').match(handler, new RegExp(
         `jsonFieldPresent\\(root, "${field}"\\) &&\\s*!json\\w+\\(root, "${field}",\\s*candidate\\.${field}\\)`));
   }
+  // jsonHasOnlyUniqueFields rejects any body field outside the allow-list, so
+  // a parse row whose field is missing from the list answers CONFIG_FIELDS_
+  // INVALID before its branch runs and the setting is unsavable. Both sets
+  // must match exactly.
+  {
+    const allowMatch =
+        handler.match(/static const char \*const fields\[\] = \{([\s\S]*?)\};/);
+    require('assert').ok(allowMatch, 'configHandler must name its allow-list fields[]');
+    const allowed = new Set([...allowMatch[1].matchAll(/"(\w+)"/g)].map((m) => m[1]));
+    const parsed = new Set([...handler.matchAll(/json\w+\(root, "(\w+)"/g)].map((m) => m[1]));
+    require('assert').ok(allowed.size > 0 && parsed.size > 0);
+    for (const field of parsed) require('assert').ok(allowed.has(field),
+        `config field "${field}" is parsed but missing from the allow-list`);
+    for (const field of allowed) require('assert').ok(parsed.has(field),
+        `allow-list entry "${field}" is never parsed by configHandler`);
+  }
 }

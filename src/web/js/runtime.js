@@ -8556,6 +8556,7 @@ export {
   setStatsRenderers,
   registerStream,
   setSettingsForm,
+  renderAllPresetUi,
   paint,
   viewReady,
   shotResync,

@@ -115,9 +115,10 @@ turns the behavior off.
 Until the connection happens, the preset you left active keeps running. A
 preset you pick during the day is never overridden by a later reconnect: only
 the first connection after the controller starts applies the default, and an
-attempt that lands while a shot is running is refused. The preset cards mark
-the chosen recipe with an **On connect** badge. Deleting that preset simply
-turns the setting off; the preset that was active stays active.
+attempt that lands while the machine is busy with a shot or a rinse is
+refused. The preset cards mark the chosen recipe with an **On connect** badge.
+Deleting that preset simply turns the setting off; the preset that was active
+stays active.
 
 ## Lock the preset list on Home
 

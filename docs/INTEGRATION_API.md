@@ -831,7 +831,7 @@ authoritative active value. A failed or timed-out write never reports the
 candidate as confirmed.
 
 An optional controller setting loads a chosen preset on the first scale
-connection after the controller starts: `defaultPresetId` under `config` in
+connection after the controller starts: `defaultPresetId` in
 `POST /api/v1/config` (0 or a missing field keeps the last preset; a preset id
 that no longer exists is rejected like any invalid save). The automatic apply
 is indistinguishable from a manual one — same command, revision bump,

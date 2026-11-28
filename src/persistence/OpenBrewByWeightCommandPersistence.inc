@@ -1023,7 +1023,10 @@ void serviceSettingsPersistResult() {
     runtimePersistIoRetryMs = 0;
     addDebugEvent(DebugCategory::CONFIG, DebugCode::CONFIG_PERSISTED,
                   static_cast<int32_t>(runtimeRevision));
-    if (pendingPresetPersistence.requestId != 0 &&
+    // A preset mutation completes when the persist reaches its revision; the
+    // record's requestId only names the HTTP reply (0 = event, e.g. the
+    // scale-connect default) and must not hold the notifications back.
+    if (pendingPresetPersistence.revision != 0 &&
         tickReached(runtimeRevision, pendingPresetPersistence.revision)) {
       const bool notifyPresets = pendingPresetPersistence.notifyPresets;
       const bool applyMachineSettings =
@@ -1427,7 +1430,7 @@ void serviceRuntimePersistence(
   runtimePersistReasonBits = 0;
   runtimePersistFailed = false;
   runtimePersistIoRetryMs = 0;
-  if (pendingPresetPersistence.requestId != 0 &&
+  if (pendingPresetPersistence.revision != 0 &&
       tickReached(runtimeConfig.revision, pendingPresetPersistence.revision)) {
     const bool notifyPresets = pendingPresetPersistence.notifyPresets;
     const bool applyMachineSettings =

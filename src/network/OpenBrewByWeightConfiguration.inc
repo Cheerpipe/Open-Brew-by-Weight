@@ -196,7 +196,8 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
       "noScaleAllowRinseWhileArmed", "lastShotCooldownMs",
       "serialLogLevel", "ringRetainLogLevel", "showDiagnosticPage",
       "idlePowerSavingEnabled", "performanceBoostEnabled", "heroCardMode", "beanconquerorEndpoint",
-      "machinePowerControlEnabled", "integrationBeanconqueror", "integrationMahlkonig"};
+      "machinePowerControlEnabled", "integrationBeanconqueror", "integrationMahlkonig",
+      "defaultPresetId"};
   ValidationFailure parseError;
   size_t settingFieldCount = 0;
   if (root != nullptr) {

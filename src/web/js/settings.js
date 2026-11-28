@@ -412,11 +412,18 @@ async function saveMachineConfig(patch) {
 // Settings → Presets: the optional preset applied on the first scale connect
 // after boot. Saved at once like the other single-field writes; the value
 // rides the Home frame's config keys (SettingsStream only adds what Home
-// does not carry).
+// does not carry). Rebuilt only when the rendered state changed, so a
+// status repaint never closes an open list.
+let defaultPresetSig;
 function renderDefaultPresetSelect() {
   const sel = $("defaultPresetSelect");
   if (!sel) return;
   const current = R.homeStatusCache()?.config?.defaultPresetId || 0;
+  const sig = [current, !R.controlsMutable]
+    .concat(R.presetState.items.map((p) => `${p.id}/${p.name}`))
+    .join();
+  if (sig === defaultPresetSig) return;
+  defaultPresetSig = sig;
   sel.replaceChildren(
     new Option(__WEBUI_TEXT__("settings.default_preset_off"), "0"),
     ...R.presetState.items.map((p) => new Option(p.name, p.id)),
@@ -1510,6 +1517,10 @@ function renderPresetReview() {
 export function applyStatus(s) {
   R.updateBuzzerAlertVisibility(s.buzzerSupported);
   applySettingsStatus(s);
+  // A config-only save from another screen reaches the select and the On
+  // connect chip through the Home delta alone; both renders are no-ops when
+  // nothing changed.
+  R.renderAllPresetUi();
   updateSettingsOverrides(s);
   updateCupMinGuidance(s);
   const reminder = $("paddleReturnReminder");

@@ -333,7 +333,12 @@ void processScaleLinkTransitions() {
       apply.type = WebCommandType::PRESET_OP;
       apply.presetAction = static_cast<uint8_t>(PresetAction::APPLY);
       apply.presetId = runtimeConfig.defaultPresetId;
-      (void)enqueueWebCommand(apply);
+      // Best effort: a full queue drops the apply and the last preset stays.
+      if (enqueueWebCommand(apply)) {
+        serialTraceCategoryf(LogLevel::INFO, DebugCategory::SCALE,
+                             "Scale connect default: preset %u queued",
+                             static_cast<unsigned>(apply.presetId));
+      }
     }
   };
   auto handleDisconnected = [&]() {

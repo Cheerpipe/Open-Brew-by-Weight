@@ -1437,8 +1437,6 @@
     "runtime.delete_the_scale_profile": "delete the scale profile",
     "runtime.delete_this_history_record": "Delete this entry? This can't be undone.",
     "runtime.delete_this_shot_record": "Delete this shot? This can't be undone.",
-    "runtime.default_preset_chip": "On connect",
-    "runtime.default_preset_chip_title": "Loads when the scale connects for the first time",
     "runtime.device_did_not_apply_the_change": "Device did not apply the change.",
     "runtime.device_name_must_be_1_32_letters": "Device name must be 1\u201332 letters, digits, spaces, or hyphens, without a leading or trailing space or hyphen.",
     "runtime.device_password_changed": "Device password changed.",

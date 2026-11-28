@@ -29,7 +29,8 @@
     {id: 1, name: 'Double', brewByWeight: true, fastExtractionGuardEnabled: true},
     {id: 5, name: 'Ristretto', brewByWeight: true, fastExtractionGuardEnabled: false},
   ]};
-  const dpSelect = {value: '', disabled: false, replaceChildren(...kids) { this.options = kids; }};
+  const dpSelect = {value: '', disabled: false, rebuilds: 0,
+    replaceChildren(...kids) { this.options = kids; ++this.rebuilds; }};
   const dpEls = {defaultPresetSelect: dpSelect};
 
   // Render: off when the Home frame carries no value, otherwise the saved id.
@@ -64,6 +65,24 @@
   await dpApi.saveDefaultPreset();
   dpAssert.ok(dpMessage.note, 'a rejected save tells the user');
   dpAssert.equal(dpSelect.value, '1');
+
+  // A status repaint rebuilds the select only when the rendered state changed,
+  // so a config delta from another screen moves it and an unrelated frame
+  // leaves it (and an open list) alone.
+  dpSelect.rebuilds = 0;
+  dpApi.renderDefaultPresetSelect();
+  dpAssert.equal(dpSelect.rebuilds, 0, 'an unchanged render must not rebuild');
+  dpState.home = {config: {defaultPresetId: 5}};
+  dpApi.renderDefaultPresetSelect();
+  dpAssert.equal(dpSelect.rebuilds, 1, 'a config-only change rebuilds the select');
+  dpAssert.equal(dpSelect.value, '5');
+  // The refresh rides applyStatus, so any Settings paint follows the delta.
+  const dpApplyStatus = viewJs.settings.slice(viewJs.settings.indexOf('export function applyStatus('),
+    viewJs.settings.indexOf('const QUICK_FIELDS'));
+  dpAssert.ok(dpApplyStatus.includes('R.renderAllPresetUi()'),
+      'a config-only change must re-render the preset select and the chip');
+  dpAssert.ok(network.includes('delta.field("config.defaultPresetId"'),
+      'the Home stream config delta must carry the scale-connect default');
 
   // The chip: the default card carries it left of the shot-type badge, and it
   // moves and clears with the setting because the render signature includes it.

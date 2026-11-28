@@ -402,7 +402,7 @@ void processWebCommand(const WebCommand &command) {
     case WebCommandType::QUICK_SETTING: {
       // Home Quick Settings are session-only overrides: applied live, never
       // written to flash or the preset (see SessionQuickSettings).
-      if (pendingPresetPersistence.requestId != 0 ||
+      if (pendingPresetPersistence.revision != 0 ||
           !persistentConfigurationMutationAllowed(command) ||
           command.config.revision != runtimeConfig.revision) {
         rejectWebCommand(command);
@@ -523,7 +523,10 @@ void processWebCommand(const WebCommand &command) {
     }
 
     case WebCommandType::PRESET_OP: {
-      if (pendingPresetPersistence.requestId != 0) {
+      // One preset mutation at a time, whatever enqueued it: a revision of 0
+      // means no mutation is waiting for its persist (requestId may be 0 for
+      // an event such as the scale-connect default).
+      if (pendingPresetPersistence.revision != 0) {
         rejectWebCommand(command);
         return;
       }

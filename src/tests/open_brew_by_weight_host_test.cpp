@@ -14819,6 +14819,9 @@ void w95_default_preset_loads_on_first_scale_connect() {
   CHECK(hostLastForwardedNetworkCommand.requestId == 96 &&
         hostLastForwardedNetworkCommand.resultState == CommandResultState::FAILED);
 
+  // Each connect edge syncs the active preset's machine settings, so the
+  // count starts here; the applied default must overtake them below.
+  const uint32_t machineRequestsAtConnect = hostMachineTemperatureRequestCount;
   setScaleConnected(true);
   loop();
   CHECK(presetBank.activeId == FACTORY_PRESET_ID_RISTRETTO);
@@ -14828,12 +14831,25 @@ void w95_default_preset_loads_on_first_scale_connect() {
   loop();
   CHECK(presetBank.activeId == FACTORY_PRESET_ID_RISTRETTO);
 
+  // The event command carries no HTTP reply (requestId 0), so its
+  // notifications ride the persist completion alone: the same presets_changed
+  // webhook and machine-settings sync a manual apply gets. Two edges plus the
+  // completion make three requests, the last one for the applied preset.
+  runLoopAfter(RUNTIME_PERSIST_DEBOUNCE_MS + 1);
+  CHECK(pendingPresetPersistence.revision == 0);
+  CHECK(hostPresetWebhookCount == 1);
+  CHECK(hostMachineTemperatureRequestCount == machineRequestsAtConnect + 3);
+  CHECK(hostMachineTemperaturePresetId == FACTORY_PRESET_ID_RISTRETTO);
+
   WebCommand manual;
   manual.type = WebCommandType::PRESET_OP;
   manual.presetAction = static_cast<uint8_t>(PresetAction::APPLY);
   manual.presetId = FACTORY_PRESET_ID_SINGLE_ADAPTIVE;
   processWebCommand(manual);
   CHECK(presetBank.activeId == FACTORY_PRESET_ID_SINGLE_ADAPTIVE);
+  runLoopAfter(RUNTIME_PERSIST_DEBOUNCE_MS + 1);
+  CHECK(pendingPresetPersistence.revision == 0);
+  CHECK(hostPresetWebhookCount == 2);
   setScaleConnected(false);
   loop();
   setScaleConnected(true);
@@ -14861,6 +14877,8 @@ void w95_default_preset_loads_on_first_scale_connect() {
   processWebCommand(create);
   const uint8_t customId = presetBank.presets[presetBank.count - 1].id;
   CHECK(presetBank.activeId == customId);
+  runLoopAfter(RUNTIME_PERSIST_DEBOUNCE_MS + 1);
+  CHECK(pendingPresetPersistence.revision == 0);
   save.requestId = 97;
   save.config = runtimeConfig;
   save.config.defaultPresetId = customId;
@@ -14873,6 +14891,8 @@ void w95_default_preset_loads_on_first_scale_connect() {
   back.presetId = FACTORY_PRESET_ID_SINGLE_ADAPTIVE;
   processWebCommand(back);
   CHECK(presetBank.activeId == FACTORY_PRESET_ID_SINGLE_ADAPTIVE);
+  runLoopAfter(RUNTIME_PERSIST_DEBOUNCE_MS + 1);
+  CHECK(pendingPresetPersistence.revision == 0);
   WebCommand del;
   del.type = WebCommandType::PRESET_OP;
   del.presetAction = static_cast<uint8_t>(PresetAction::DELETE);
