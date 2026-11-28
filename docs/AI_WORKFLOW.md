@@ -7,7 +7,7 @@ orientation below about 16 KiB. Run `./scripts/dev context <area>` to list the
 smallest relevant docs, sources, tests, and command before reading content.
 Search symbols with targeted `rg`; inspect callers and tests before expanding to
 an adjacent subsystem. Do not bulk-load builds, managed components,
-`node_modules`, reports, generated Web assets, binaries, or STL files.
+`node_modules`, reports, generated Web assets, binaries, or printable models.
 Exclude `docs/plans/` and `docs/audits/` from proactive context gathering and
 content searches. Their contents require an explicit user request under the
 [record access rule](#explicit-access-to-plans-and-audits).

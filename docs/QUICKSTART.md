@@ -61,22 +61,19 @@ your settings.
 
 ## 3. Print the enclosure
 
-The controller goes inside the machine in its printed enclosure. Print one
-box-and-cover pair from [`stl/`](../stl/):
+The controller goes inside the machine in a printed case. The designs live in
+the [Open Brew by Weight enclosure](https://github.com/Cheerpipe/open-brew-by-weight-enclosure)
+repository, which is the official source for them, so download the files there.
+There are three versions: a full case with a bridge that holds the 2×10
+connector down, the same bridge on a minimal tray, and an open minimal tray.
+Print every part in the folder of the one you choose, following the repository's
+print settings and assembly steps. [3D-printable enclosure](HARDWARE.md#3d-printable-enclosure)
+shows what each version looks like.
 
-- **Standard:** [`OpenBrewByWeight-Box.stl`](../stl/OpenBrewByWeight-Box.stl) and
-  [`OpenBrewByWeight-Cover.stl`](../stl/OpenBrewByWeight-Cover.stl).
-- **Thick:** [`OpenBrewByWeight-Box-thick.stl`](../stl/OpenBrewByWeight-Box-thick.stl)
-  and [`OpenBrewByWeight-Cover-thick.stl`](../stl/OpenBrewByWeight-Cover-thick.stl).
-  It holds its shape better where the controller gets hotter.
-
-For more refined designs, see the [enclosure repository](https://github.com/Cheerpipe/open-brew-by-weight-enclosure),
-which has several versions that are still being tested.
-
-The inside of an espresso machine gets hot, so never print the enclosure in
-PLA. Use PETG at least; ABS, or a composite that resists warping under heat,
-such as glass-fiber PETG, is better. The enclosure is a fit reference, not a
-heat or electrical rating: see [3D-printable enclosure](HARDWARE.md#3d-printable-enclosure).
+The inside of an espresso machine gets hot, so never print the case in PLA. Use
+PETG at least; ABS, or a composite that resists warping under heat, such as
+glass-fiber PETG, is better. The case is a fit reference, not a heat or
+electrical rating.
 
 ## 4. Wire it into the Micra
 

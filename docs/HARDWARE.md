@@ -5,7 +5,7 @@ warnings.
 
 ## Installation readiness
 
-The board pin map and enclosure are documented below, together with
+The board pin map and the printed case are documented below, together with
 reference wiring for the Linea Micra.
 
 Treat the diagrams as references, and do not assume compatibility from a machine name. Before connecting a machine, obtain and verify its circuit documentation and complete the applicable [bench tests](MANUAL_TEST_PLAN.md). This page cannot replace complete electrical verification.
@@ -30,9 +30,8 @@ non-Micra installations.
   connections, build the firmware, and test the installation on a bench.
 
 The controller sits inside the machine in a
-[printable enclosure](#3d-printable-enclosure), included in
-standard and thick versions. Print it in PETG or a more heat-resistant
-material, never PLA.
+[printed case](#3d-printable-enclosure), available in three versions. Print it
+in PETG or a more heat-resistant material, never PLA.
 Classic ESP32, boards without PSRAM, and Timemore scales are outside the current
 support scope.
 
@@ -161,31 +160,33 @@ value, the log shows a `PSRAM ECC detected` warning; see
 
 ## 3D-printable enclosure
 
-The controller goes inside the machine in a two-part printed enclosure made for
-the ESP32-S3 relay development board; every installation needs one. The STL
-files are in [`stl/`](../stl/). Choose a matching box-and-cover pair:
+The controller goes inside the machine in a printed case, and every installation
+needs one. The cases are maintained in their own repository,
+[Open Brew by Weight enclosure](https://github.com/Cheerpipe/open-brew-by-weight-enclosure),
+which is the official source: the printable files, the printing settings and the
+assembly notes live there and are kept up to date.
 
-- **Standard:** `OpenBrewByWeight-Box.stl` with its open/partial cover
-  `OpenBrewByWeight-Cover.stl`.
-- **Thick:** `OpenBrewByWeight-Box-thick.stl` with its thicker cover
-  `OpenBrewByWeight-Cover-thick.stl`. This pair
-  better resists deformation where the ESP32 is exposed to more heat.
+There are three versions. They share the same board mounts, screw holes and
+openings, and they differ in how much plastic they use and in whether the 2×10
+connector is held down.
 
-For more refined designs, the [Open Brew by Weight enclosure](https://github.com/Cheerpipe/open-brew-by-weight-enclosure)
-repository has several enclosure versions, from a full case that holds the
-connector down to a minimal open tray. Those designs are still being tested.
+| [Full case with bridge](https://github.com/Cheerpipe/open-brew-by-weight-enclosure/tree/main/print/1-full-case) | [Minimal case with bridge](https://github.com/Cheerpipe/open-brew-by-weight-enclosure/tree/main/print/2-minimal-case-and-bridge) | [Open minimal case](https://github.com/Cheerpipe/open-brew-by-weight-enclosure/tree/main/print/3-minimal-case-only) |
+| --- | --- | --- |
+| [![Full case with bridge](https://raw.githubusercontent.com/Cheerpipe/open-brew-by-weight-enclosure/main/images/1-full-case.png)](https://github.com/Cheerpipe/open-brew-by-weight-enclosure/tree/main/print/1-full-case) | [![Minimal case with bridge](https://raw.githubusercontent.com/Cheerpipe/open-brew-by-weight-enclosure/main/images/2-minimal-case-and-bridge.png)](https://github.com/Cheerpipe/open-brew-by-weight-enclosure/tree/main/print/2-minimal-case-and-bridge) | [![Open minimal case](https://raw.githubusercontent.com/Cheerpipe/open-brew-by-weight-enclosure/main/images/3-minimal-case-only.png)](https://github.com/Cheerpipe/open-brew-by-weight-enclosure/tree/main/print/3-minimal-case-only) |
+| Full height, with a cable labyrinth on the side and a bridge that keeps the 2×10 connector in place. 24.55 mm tall. | A low tray, with full-height walls only where the bridge snaps in. It uses the same bridge and clip as the full case and less plastic. 24.55 mm tall. | Just the low tray: the board is protected and insulated underneath, and the wires leave over the rim. Nothing holds the connector down. 8.7 mm tall. |
 
-The inside of an espresso machine gets hot, so never print the enclosure in
-PLA. Use PETG at least; ABS, or a composite that resists warping under heat,
-such as glass-fiber PETG, is better.
+The full case and the minimal case come with a bridge and a clip; the open
+minimal case is the tray on its own. Pick the one that suits the room you have
+above the board and how firmly you want the connector held, then print every
+part in its folder. These designs are still being tested, so they may change.
 
-The supplied geometry is a fit reference, not a thermal or electrical safety
-rating. Choose material and mounting for measured temperatures and required
-clearances; a printed case does not establish suitability inside a hot machine.
+The inside of an espresso machine gets hot, so never print the case in PLA. Use
+PETG at least; ABS, or a composite that resists warping under heat, such as
+glass-fiber PETG, is better.
 
-Example of the assembled, printed enclosure:
-
-![Printed Open Brew by Weight enclosure](images/case-1.png)
+Every design is a fit reference, not a thermal or electrical safety rating.
+Choose material and mounting for measured temperatures and required clearances;
+a printed case does not establish suitability inside a hot machine.
 
 Named wiring lives in `config/hardware/`; compile-time safety assertions remain
 in `src/OpenBrewByWeightHardware.h`. Pins are **not**

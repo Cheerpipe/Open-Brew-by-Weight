@@ -125,7 +125,7 @@ from a shopping list to your first shot by weight in six steps:
 | Repository | What it holds |
 | --- | --- |
 | [Open Brew by Weight Companion](https://github.com/Cheerpipe/open-brew-by-weight-companion) | The optional [companion](docs/features/companion.md) server for your home network |
-| [Open Brew by Weight enclosure](https://github.com/Cheerpipe/open-brew-by-weight-enclosure) | More refined 3D-printable enclosures for the controller, in several versions |
+| [Open Brew by Weight enclosure](https://github.com/Cheerpipe/open-brew-by-weight-enclosure) | The official 3D-printable cases for the controller, in three versions |
 | [Open Brew by Weight for Home Assistant](https://github.com/Cheerpipe/ha-open-brew-by-weight) | The [Home Assistant](docs/features/home-assistant.md) integration |
 
 ## Disclaimer
