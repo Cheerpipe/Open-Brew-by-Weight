@@ -29,7 +29,7 @@ is required after the gesture, so its final movement never starts a shot. If the
 scale reconnects while the activator is held, release it before starting again.
 
 **Warning returns after (min)** applies to **Warn once, then allow** and the
-temporary **Require a scale** override. It defaults to 60 minutes and accepts
+temporary **Require a scale** override. It defaults to 30 minutes and accepts
 5–240 minutes. Boot and scale reconnect re-arm protection immediately.
 
 **Rinse without a scale** is on by default. It applies only to **Warn once,

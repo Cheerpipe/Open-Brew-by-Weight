@@ -25,7 +25,7 @@ namespace openbrewbyweight {
 // loop. Brew/guards must not poll machine specializations, scale link, or cup
 // presence themselves, and must not import paddle/momentary headers.
 
-constexpr uint32_t DEFAULT_LAST_SHOT_COOLDOWN_MS = 60UL * 60UL * 1000UL;
+constexpr uint32_t DEFAULT_LAST_SHOT_COOLDOWN_MS = 30UL * 60UL * 1000UL;
 constexpr uint32_t MIN_LAST_SHOT_COOLDOWN_MS = 5UL * 60UL * 1000UL;
 constexpr uint32_t MAX_LAST_SHOT_COOLDOWN_MS = 240UL * 60UL * 1000UL;
 constexpr uint32_t DEFAULT_RETARE_WINDOW_MS = 4000;

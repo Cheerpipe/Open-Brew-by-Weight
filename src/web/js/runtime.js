@@ -8118,7 +8118,7 @@ function loadSettingsConfig({ config: c, quickRevert }) {
   const paddleReturnReminderLimit = $("paddleReturnReminderMaxDurationMin");
   if (paddleReturnReminderLimit)
     paddleReturnReminderLimit.value = String(c.paddleReturnReminderMaxDurationMs / 60000);
-  $("lastShotCooldownMin").value = String((c.lastShotCooldownMs ?? 36e5) / 60000);
+  $("lastShotCooldownMin").value = String((c.lastShotCooldownMs ?? 18e5) / 60000);
   [
     ["minimumCupWeightG", 10],
     ["cupRemovedWeightG", -3],
