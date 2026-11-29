@@ -367,9 +367,12 @@ from home. **Shots** and **History** then open from that copy just as they do
 online: the averages over your whole history, every filter (bad shots
 included), sorting, the charts, traces and exports. Rating, deleting and
 opening a shot in Beanconqueror wait for the controller. If the companion is
-in reach, the copy catches up while you look. Any other page tries to
-reconnect: if the controller answers, the app is back as usual; if not, you
-return to the out-of-reach screen and can open your shots offline again.
+in reach, the copy catches up while you look. Once the controller is in
+reach again, the app returns to normal by itself: it checks when you come back
+to it, when your device reconnects to a network, and every 30 seconds while
+your shots are on screen. Any other page tries to reconnect right away: if the
+controller answers, the app is back as usual; if not, you return to the
+out-of-reach screen and can open your shots offline again.
 
 The copy needs **Shot archive in the companion** on (Admin → Companion).
 Turning the switch off or forgetting the companion deletes it from each

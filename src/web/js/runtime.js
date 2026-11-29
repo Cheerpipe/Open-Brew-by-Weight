@@ -3581,7 +3581,7 @@ async function pairCompanionHere() {
   }
 }
 // `claimed` is a sign-in response, which already claimed this window.
-async function claimWebUiOwnership(claimed) {
+async function claimWebUiOwnership(claimed, quiet) {
   initShotFullScreen();
   // The controller keeps answering until it restarts: no claim ends that wait.
   if (firmwareRestart) return;
@@ -3632,7 +3632,8 @@ async function claimWebUiOwnership(claimed) {
     if (activeView) startView(activeView);
     else renderRoute(location.pathname);
   } catch (e) {
-    if (rec) return;
+    // Offline, a quiet try out of reach leaves the copy on screen.
+    if (rec || quiet) return;
     webUiOwner = false;
     webUiActiveUntil = 0;
     clearTimeout(webUiInactivityTimer);
@@ -6890,6 +6891,7 @@ function enterOfflineView(answer) {
   offlineView = true;
   document.body.classList.add("offlineView");
   shotWs = { readyState: 1, send: (text) => answer(JSON.parse(text)), close() {} };
+  retryOnline(false);
   hideInactiveOverlay();
   routeRendererHook(/^\/(stats|history)$/.test(location.pathname) ? location.pathname : "/stats");
 }
@@ -6897,9 +6899,19 @@ function enterOfflineView(answer) {
 function leaveOfflineView() {
   if (!offlineView) return;
   offlineView = false;
+  clearTimeout(offlineRetry);
   document.body.classList.remove("offlineView");
   clearMessage();
   stopUiStream();
+}
+// Offline, the page leaves the copy on its own once back in reach: a quiet
+// Reload when it shows again or the network returns, and every 30 s while shown.
+let offlineRetry = 0;
+function retryOnline(now) {
+  clearTimeout(offlineRetry);
+  if (!offlineView || document.hidden) return;
+  if (now) claimWebUiOwnership(null, true);
+  offlineRetry = setTimeout(retryOnline, 3e4, true);
 }
 // Offline, any other page tries Reload first: in reach, it opens live; out of
 // reach, the overlay stays with its offer.
@@ -6985,8 +6997,8 @@ function closeHiddenStream() {
 function onPageVisibility() {
   clearTimeout(hiddenClose);
   hiddenClose = 0;
-  // Offline, the local socket stays open and nothing is in reach to resume.
-  if (offlineView) return;
+  // Offline, the local socket stays open; a return tries to come back online.
+  if (offlineView) return retryOnline(true);
   if (document.hidden) {
     hiddenAt = Date.now();
     hiddenPerf = performance.now();
@@ -7019,6 +7031,7 @@ document.documentElement?.classList?.toggle(
   webUiStandalone() && appSetting("liveLandscape"),
 );
 document.addEventListener("visibilitychange", onPageVisibility);
+window.addEventListener("online", () => retryOnline(true));
 if (document.hidden) onPageVisibility();
 // Every https page knows its companion from load on, whatever view it opens
 // on (the manifest shortcuts included); resolving it re-evaluates the hold.

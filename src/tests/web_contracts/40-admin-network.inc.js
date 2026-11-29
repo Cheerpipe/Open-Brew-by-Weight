@@ -531,7 +531,7 @@ if (!firmwareCore.includes('if (brewEndIsAbandonedStart(reason) || endingRinseCy
     !firmwareCore.includes('!endingRinseCycle(reason) && !brewEndIsAbandonedStart(reason)')) {
   throw new Error('Abandoned starts and rinses must not emit misleading brew-state webhooks');
 }
-if (!codeIncludes(ui, 'function claimWebUiOwnership(claimed)') ||
+if (!codeIncludes(ui, 'function claimWebUiOwnership(claimed, quiet)') ||
     !codeIncludes(ui, 'function deactivateWebUi(reason)') ||
     !codeIncludes(ui, 'function showInactiveOverlay()') ||
     !codeIncludes(ui, 'function hideInactiveOverlay()') ||

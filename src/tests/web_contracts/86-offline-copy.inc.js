@@ -261,12 +261,13 @@
       runtimeJs.indexOf('// After the first view paints'));
   const storage = (items = {}) => ({getItem: (k) => items[k] ?? null, setItem: (k, v) => (items[k] = v),
     removeItem: (k) => delete items[k], items});
-  const events = [];
+  const events = [], timers = [];
   const button = {hidden: true};
   const context = vm.createContext({
     localStorage: storage(), indexedDB: {deleteDatabase: (name) => events.push('delete ' + name)},
     navigator: {serviceWorker: {controller: {}}, storage: {persist: async () => events.push('persist')}},
-    document: {body: {classList: {add: (c) => events.push('+' + c), remove: (c) => events.push('-' + c),
+    setTimeout: (fn, ms, ...args) => timers.push([fn, ms, args]), clearTimeout: () => (timers.length = 0),
+    document: {hidden: false, body: {classList: {add: (c) => events.push('+' + c), remove: (c) => events.push('-' + c),
       contains: () => true}}},
     $: (id) => (id === 'webUiOffline' ? button : null), uiState: {companionHere: null},
     SESSION_KEY: 'obbwSession', session: '', sessionToken: () => context.session,
@@ -274,11 +275,13 @@
     message: (text) => events.push(text), clearMessage: () => events.push('clear'),
     stopUiStream: () => { events.push('stop'); context.shotWs = null; },
     hideInactiveOverlay: () => events.push('hide'), showInactiveOverlay: () => events.push('overlay'),
-    routeRendererHook: (path) => events.push('route ' + path), claimWebUiOwnership: () => events.push('claim'),
+    routeRendererHook: (path) => events.push('route ' + path),
+    claimWebUiOwnership: (claimed, quiet) => events.push(quiet ? 'quiet claim' : 'claim'),
     webUiPollingActive: () => false, sub: (t, v) => t + v, __WEBUI_TEXT__: (k) => k,
     location: {pathname: '/settings'}, shotWs: null});
   vm.runInContext(block + ';this.api = {offlineCopy, noteOfflineCopy, offerOfflineView, enterOfflineView, ' +
-      'leaveOfflineView, closeOfflinePage, recordsActive, offlineCopyAllowed, view: () => offlineView};', context);
+      'leaveOfflineView, closeOfflinePage, recordsActive, offlineCopyAllowed, retryOnline, ' +
+      'view: () => offlineView};', context);
   const {api} = context;
   assert.equal(api.offlineCopy(), null);
   api.noteOfflineCopy({at: 1, shots: 2, history: 0});
@@ -314,13 +317,27 @@
   context.shotWs.send('{"op":"stats","on":true}');
   assert.deepEqual([JSON.stringify(sent), api.view(), api.recordsActive()], ['[{"op":"stats","on":true}]', true, true]);
   assert.deepEqual(events, ['stop', '+offlineView', 'hide', 'route /stats']);
+  // Back in reach, it comes online on its own: a quiet Reload every 30 s while
+  // shown, and right away when the page shows again; a hidden page waits.
+  assert.deepEqual(timers.map(([, ms]) => ms), [3e4], 'entering waits before the first try');
+  events.length = 0;
+  timers[0][0](...timers[0][2]);
+  assert.deepEqual([events, timers.map(([, ms]) => ms)], [['quiet claim'], [3e4]]);
+  context.document.hidden = true;
+  api.retryOnline(true);
+  assert.deepEqual([events, timers], [['quiet claim'], []], 'a hidden page tries nothing');
+  context.document.hidden = false;
   events.length = 0;
   api.closeOfflinePage();
   assert.deepEqual(events, ['overlay', 'claim'], 'any other page tries Reload first');
   events.length = 0;
+  api.retryOnline(true);
   api.leaveOfflineView();
   api.leaveOfflineView();
-  assert.deepEqual([events, context.shotWs, api.recordsActive()], [['-offlineView', 'clear', 'stop'], null, false]);
+  assert.deepEqual([events, context.shotWs, api.recordsActive(), timers],
+      [['quiet claim', '-offlineView', 'clear', 'stop'], null, false, []], 'leaving stops the tries');
+  api.retryOnline(true);
+  assert.deepEqual([events.length, timers], [4, []], 'online, nothing retries');
   // A reconnect leaves offline before the real socket opens; a sign-in prompt
   // erases the copy; offline, pages from the copy neither clear the message nor
   // count as reach, the page's visibility changes nothing, and no shot runs.
@@ -328,7 +345,10 @@
       'webUiInactiveReason = ""; leaveOfflineView(); resetWebUiInactivity(); startUiStream();'));
   assert(codeIncludes(blockAt(runtimeJs, 'async function showSignIn('), 'noteOfflineCopy(null);'));
   assert(codeIncludes(blockAt(runtimeJs, 'function noteReachOk('), 'if (offlineView) return;'));
-  assert(codeIncludes(blockAt(runtimeJs, 'function onPageVisibility('), 'if (offlineView) return; if (document.hidden) {'));
+  assert(codeIncludes(blockAt(runtimeJs, 'function onPageVisibility('),
+      'if (offlineView) return retryOnline(true); if (document.hidden) {'));
+  assert(codeIncludes(blockAt(runtimeJs, 'async function claimWebUiOwnership('), 'if (rec || quiet) return;'));
+  assert(codeIncludes(runtimeJs, 'window.addEventListener("online", () => retryOnline(true));'));
   assert(codeIncludes(blockAt(runtimeJs, 'function shotRunning('), 'if (offlineView) return false;'));
   // The route: offline, the record pages start on the copy; any other page reconnects.
   assert(codeIncludes(blockAt(appJsSource, 'async function renderRoute('),
