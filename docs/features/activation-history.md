@@ -110,7 +110,9 @@ keeps a copy, including older entries. A deleted or cleared entry is gone from
 the companion's copy too, however you opened the Web UI. Through the
 companion the diary shows the whole history, with histories from before a
 factory reset marked by a **History restarted on** line; see
-[Deleting records](companion.md#deleting-records).
+[Deleting records](companion.md#deleting-records). The app installed through
+the companion also keeps the diary on your device, so it opens even when
+nothing is in reach; see [Your shots offline](companion.md#your-shots-offline).
 
 ### With the machine off
 

@@ -611,15 +611,15 @@ A few things to know:
 - Traces share storage with the shot curves. Once saved, a recent shot keeps
   its trace; when space runs out the oldest make room, so an older shot may
   say it has no trace. Shots from firmware before traces existed have none.
-- **View trace** needs the controller: with the controller off, the shots
-  the companion shows offer no trace.
+- Offline, **View trace** reads the trace saved with the shot on your device.
 
 ### With the machine off
 
-Your shots live on the controller, so **Shots** needs it to be on. With
-[Open Brew by Weight Companion](companion.md#with-the-controller-off), the app
-installed through it can still show the shots the companion keeps, read-only,
-while the controller is out of reach.
+Your shots live on the controller, so opened directly **Shots** needs it to
+be on. The app installed through
+[Open Brew by Weight Companion](companion.md#your-shots-offline) keeps a copy
+on your device: with nothing in reach, **View shots offline** opens **Shots**
+just as it looks online, filters and traces included.
 
 ### From a notification
 

@@ -339,37 +339,28 @@ export function downloadCsv(name, rows) {
 // archive on, the companion's own pages are one history: the controller's
 // rows and the records only the companion keeps (older ones the controller
 // let go, and earlier histories from before a factory reset) arrive in one
-// list, the latter marked archiveOnly (streamArchive). With the controller
-// off (R.archiveView) the list is the archive alone, read here page by page:
-// every record it copied, read-only. The companion answers only a screen
-// the controller lets in.
-export const archiveSources = {};
-// The archive answers for a store (its archive-only rows feed the list or,
-// with the controller off and Shot archive in the companion on, every copied
-// row) and for the whole-history Stats header (any copied shot).
-function archiveReady(store) {
-  const a = R.uiState.companionHere?.archive;
-  return !!(
-    a?.available &&
-    (!R.archiveView || a.on) &&
-    a[R.archiveView ? store + "Total" : store] > 0
-  );
-}
+// list, the latter marked archiveOnly (streamArchive). The companion answers
+// only a screen the controller lets in.
+// The whole-history Stats header answers once the archive holds a copied
+// shot, and always offline, from this browser's copy.
 export function archiveStatsReady() {
   const a = R.uiState.companionHere?.archive;
-  return !!(a?.available && a.on && (a.shotsTotal || a.shots) > 0);
+  return R.offlineView || !!(a?.available && a.on && (a.shotsTotal || a.shots) > 0);
 }
 // After an archive change (a deletion, a rating): the companion's facts load
 // again; its pages follow on their own, since the companion sends the open
-// lists again once its copy caught up.
+// lists again once its copy caught up, and so does the offline copy.
 export function archiveChanged(store, render) {
-  R.companionHere(true).then(() => reloadArchive(store, render));
+  R.companionHere(true).then(() => (syncCopy(), render?.()));
 }
 // Rows the companion alone keeps, on its pages: each is marked as kept by it
 // (archiveMark) and the page names its histories and gaps (`archive`) for the
-// lines between them (archiveHeadings).
+// lines between them (archiveHeadings). A page of another store epoch means
+// the archive changed: the offline copy follows.
 export const streamArchives = {};
+const streamEpochs = {};
 export function streamArchive(store, message, rows) {
+  if (!R.offlineView && streamEpochs[store] !== (streamEpochs[store] = message.epoch)) syncCopy();
   if (message.archive)
     streamArchives[store] = {
       gens: message.archive.generations || [],
@@ -379,7 +370,9 @@ export function streamArchive(store, message, rows) {
     if (r?.archiveOnly && !r._archive)
       Object.defineProperty(r, "_archive", { value: streamArchives[store] || {} });
 }
+// Offline, the whole-history header comes from the copy.
 export async function companionArchive(path, body) {
+  if (R.offlineView && path.startsWith("stats?")) return copyStats(path);
   const reply = await fetch("/__companion/archive/" + path, {
     cache: "no-store",
     ...(body && { method: "POST", body: JSON.stringify(body) }),
@@ -390,107 +383,567 @@ export async function companionArchive(path, body) {
     throw Object.assign(Error(data?.message || __WEBUI_TEXT__("records.archive_try_again")), data);
   return data;
 }
-// The archive's rows for this view's filter and order (a change starts over).
-const archiveFresh = (key, query) => ({
-  key,
-  query,
-  rows: [],
-  next: null,
-  done: false,
-  failures: 0,
-});
-export function archiveSource(store, query) {
-  if (!R.archiveView || !archiveReady(store)) return null;
-  query = { ...query, all: 1 };
-  const key = JSON.stringify(query);
-  if (archiveSources[store]?.key !== key) archiveSources[store] = archiveFresh(key, query);
-  return archiveSources[store];
+// The offline copy. Through a paired companion with its shot archive on and an
+// active service worker, this browser keeps every shot (with its trace) and
+// activation the archive holds, so Shots and History open with nothing in
+// reach (R.offlineView) as they do online. Each store follows the archive's
+// index: unchanged, one small answer; changed, only the rows whose revision
+// or flags moved, a batch at a time. Never while a shot runs, and nothing
+// from the controller. IndexedDB holds a store's rows ({k: "g:id", g, id,
+// flags, s, body}), the shots' traces by k, and under "meta" each store's
+// sum, histories, gaps and the revisions held, the preset names (`view`) and
+// the trace vocabulary; runtime.js keeps the marker the overlay reads.
+const COPY_DB = "obbw-copy",
+  COPY_BATCH = 50;
+let copyDbOpen = null;
+function copyDb() {
+  return (copyDbOpen ||= new Promise((resolve, reject) => {
+    const q = indexedDB.open(COPY_DB, 1);
+    q.onupgradeneeded = () => {
+      for (const s of ["shots", "history"]) q.result.createObjectStore(s, { keyPath: "k" });
+      for (const s of ["traces", "meta"]) q.result.createObjectStore(s);
+    };
+    q.onsuccess = () => {
+      // Erasing the copy deletes the database; this connection must not hold it.
+      q.result.onversionchange = () => {
+        q.result.close();
+        copyDbOpen = null;
+      };
+      resolve(q.result);
+    };
+    q.onerror = () => {
+      copyDbOpen = null;
+      reject(q.error);
+    };
+  }));
 }
-async function archivePage(store, s) {
-  const q = new URLSearchParams({ limit: store === "shots" ? 20 : 50, ...s.query });
-  if (s.next) q.set("cursor", s.next);
-  const j = await companionArchive(store + "?" + q);
-  // Not enumerable: exports never see it.
-  s.rows.push(...j.rows.map((r) => Object.defineProperty(r, "_archive", { value: s })));
-  Object.assign(s, { next: j.next, done: !j.next, holes: j.holes || [] });
-  Object.assign(s, { gens: j.generations || [], presets: j.presets || [] });
+// One transaction; resolves with the result of the request `work` returns.
+function copyTx(stores, mode, work) {
+  return copyDb().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(stores, mode),
+          q = work(tx);
+        tx.oncomplete = () => resolve(q?.result);
+        tx.onerror = tx.onabort = () => reject(tx.error);
+      }),
+  );
 }
-export async function loadArchive(store, render) {
-  const s = archiveSources[store];
-  if (!s || s.busy || s.done) return;
-  s.busy = true;
-  try {
-    await archivePage(store, s);
-    s.failures = 0;
-  } catch (e) {
-    // A browser the companion has not seen signed in is told how to get in.
-    // Otherwise what is loaded stays; the page is asked again a little later
-    // each time, and after a few tries the list ends there.
-    if (e.error === "AUTH_REQUIRED") {
-      s.done = true;
-      R.message(__WEBUI_TEXT__("records.archive_sign_in"), "error");
-    } else if (++s.failures >= 4) s.done = true;
-    else setTimeout(() => loadArchive(store, render), 2e3 * 2 ** s.failures);
-  } finally {
-    s.busy = false;
+const copyGet = (store, key) =>
+  copyTx(store, "readonly", (tx) => tx.objectStore(store).get(key)).catch(() => undefined);
+// Through a companion that keeps the copy, for a browser that may: an
+// unpaired companion, its archive off or a sign-in this browser does not
+// remember erase it; a page not opened through a companion keeps what it has.
+async function copyAllowed() {
+  const c = await R.companionHere();
+  if (!c) return false;
+  if (!c.paired || !c.archive?.on || !R.offlineCopyAllowed()) {
+    R.noteOfflineCopy(null);
+    return false;
   }
-  if (archiveSources[store] === s) render();
+  return !!(c.archive.copy && navigator.serviceWorker?.controller && window.indexedDB);
 }
-// The store's archive rows again, as deep as the list had loaded them; the
-// loaded rows stay on screen until the new ones are whole, so the list never
-// jumps back. A source that is gone (or new) loads with the next render.
-async function reloadArchive(store, render) {
-  const old = archiveSources[store];
-  if (old && archiveReady(store)) {
-    const s = archiveFresh(old.key, old.query);
-    try {
-      do await archivePage(store, s);
-      while (!s.done && s.rows.length < old.rows.length);
-    } catch {
-      return;
-    }
-    if (archiveSources[store] !== old) return;
-    archiveSources[store] = s;
-  } else delete archiveSources[store];
-  render?.();
+const copyIdle = async () => {
+  while (R.shotRunning()) await R.sleep(1e3);
+};
+// One store: every row the index lists whose revision and flags differ from
+// the copy's, the rows it no longer lists gone. Each batch is stored with the
+// revisions it brings, so an interrupted sync resumes; the sum is adopted
+// once every listed row is here. Returns whether the copy changed.
+async function syncCopyStore(store) {
+  const meta = (await copyGet("meta", store)) || { held: {} },
+    index = await companionArchive(`copy/${store}?sum=${meta.sum ?? ""}`);
+  if (index.same) return false;
+  const want = new Map(
+      index.rows.map(([g, id, rev, flags]) => [g + ":" + id, [g, id, rev, flags]]),
+    ),
+    gone = Object.keys(meta.held).filter((k) => !want.has(k)),
+    stale = [...want].filter(([k, [, , rev, flags]]) => meta.held[k] !== rev + ":" + flags);
+  for (const k of gone) delete meta.held[k];
+  let missing = 0,
+    i = 0;
+  do {
+    await copyIdle();
+    const batch = stale.slice(i, i + COPY_BATCH),
+      got = batch.length
+        ? (await companionArchive(`copy/${store}/rows?keys=${batch.map(([k]) => k).join(",")}`))
+            .rows
+        : [];
+    missing += batch.length - got.length;
+    await copyTx([store, "traces", "meta"], "readwrite", (tx) => {
+      const rows = tx.objectStore(store),
+        traces = tx.objectStore("traces");
+      for (const k of gone.splice(0)) {
+        rows.delete(k);
+        traces.delete(k);
+      }
+      for (const { g, id, body, trace } of got) {
+        const k = g + ":" + id,
+          [, , rev, flags] = want.get(k);
+        rows.put({ k, g, id, flags, s: rev + ":" + flags, body });
+        if (trace) traces.put(Uint8Array.from(atob(trace), (c) => c.charCodeAt(0)).buffer, k);
+        else traces.delete(k);
+        meta.held[k] = rev + ":" + flags;
+      }
+      if (!missing && i + COPY_BATCH >= stale.length)
+        Object.assign(meta, { sum: index.sum, gens: index.generations, holes: index.holes });
+      tx.objectStore("meta").put(meta, store);
+    });
+  } while ((i += COPY_BATCH) < stale.length);
+  return true;
 }
-// The view's order over both sources, the controller's own: by date the
-// history generation and then the id (ids restart with a generation); by
-// rating unrated last, the rating in `dir`, then generation and id newest
-// first. Controller rows belong to the companion's open generation.
-export function recordOrder(s, sort, dir) {
-  const open = s?.gens?.find((g) => g.current)?.generation ?? Infinity,
-    gen = (r) => (r._archive ? r.archiveGeneration : open),
-    newest = (a, b) => gen(b) - gen(a) || b.id - a.id;
-  if (sort !== "rating") return dir === "asc" ? (a, b) => newest(b, a) : newest;
-  return (a, b) =>
-    !a.rating - !b.rating ||
-    (dir === "asc" ? a.rating - b.rating : b.rating - a.rating) ||
-    newest(a, b);
+let copySyncing = null,
+  copyAgain = false;
+// A sync asked for while one runs runs once more after it. A failure is noted
+// for Diagnostic → Companion → This screen; the copy stays as it was.
+export function syncCopy() {
+  if (copySyncing) {
+    copyAgain = true;
+    return copySyncing;
+  }
+  copySyncing = (async () => {
+    do {
+      copyAgain = false;
+      if (!(await copyAllowed())) return;
+      await copyIdle();
+      let changed = false;
+      for (const store of ["history", "shots"]) changed = (await syncCopyStore(store)) || changed;
+      const presets = R.homeStatusCache()?.presets || R.presetState;
+      if (presets.items?.length)
+        await copyTx("meta", "readwrite", (tx) =>
+          tx.objectStore("meta").put(
+            {
+              activeId: presets.activeId,
+              items: presets.items.map(({ id, name }) => ({ id, name })),
+            },
+            "view",
+          ),
+        );
+      const held = async (store) => Object.keys((await copyGet("meta", store))?.held || {}).length;
+      R.noteOfflineCopy({
+        at: Date.now(),
+        shots: await held("shots"),
+        history: await held("history"),
+      });
+      if (changed && R.offlineView) offlineRefresh();
+    } while (copyAgain);
+  })()
+    .catch((e) =>
+      e?.error === "ARCHIVE_OFF"
+        ? R.noteOfflineCopy(null)
+        : R.noteOfflineCopy({ ...R.offlineCopy(), failed: e?.message || String(e) }),
+    )
+    .finally(() => (copySyncing = null));
+  return copySyncing;
 }
-// The merged list: every row up to the first one a source still has to send,
-// and which source pages next (`need`).
-export function mergeRecords(own, ownMore, s, order) {
-  if (!s || (!s.rows.length && !s.done))
-    return { list: own, need: s && !s.done ? "archive" : null };
-  // A record both hold shows the controller's row.
-  const open = s.gens?.find((g) => g.current)?.generation,
-    held = new Set(own.map((r) => r.id)),
-    rows = s.rows.filter((r) => r.archiveGeneration !== open || !held.has(r.id)),
-    list = own.concat(rows).sort(order),
-    cut = (more, part) => (more && part.length ? list.indexOf(part.at(-1)) + 1 : list.length),
-    ownCut = cut(ownMore, own),
-    archiveCut = cut(!s.done, rows);
+// The trace vocabulary this screen read online, for traces viewed offline.
+export function copyVocabulary(vocab) {
+  if (!vocab) return copyGet("meta", "vocab");
+  if (R.offlineCopy())
+    copyTx("meta", "readwrite", (tx) => tx.objectStore("meta").put(vocab, "vocab")).catch(() => {});
+  return vocab;
+}
+// A shot's trace from the copy: the row of that shot's identity names it.
+export async function copyTrace(r) {
+  const hit = (await offlineRows("shots")).find(
+    (x) => x.id === r.id && x.body.bootId === r.bootId && x.body.endedAtMs === r.endedAtMs,
+  );
+  return (hit && (await copyGet("traces", hit.k))) || null;
+}
+// Offline, runtime.js turns the ui-stream socket into a local one whose ops
+// offlineOp answers from the copy as the companion's mux answers them over its
+// archive: History and Stats subscriptions (their filters, sort, window or
+// days and preset; the next one resets those it leaves out), a window or
+// preset change of the standing page, and fetches (scroll and export), each
+// page whole in one frame.
+const OFFLINE_PAGES = {
+  history: { offset: 0, limit: 20, dir: "desc", types: [] },
+  stats: { offset: 0, limit: 10, sort: "date", dir: "desc", filter: {}, window: 10, preset: -1 },
+};
+let copyRows = {},
+  offlinePages = {},
+  offlineSeq = 0;
+function offlineRows(store) {
+  return (copyRows[store] ||= copyTx(store, "readonly", (tx) => tx.objectStore(store).getAll())
+    .catch(() => [])
+    .then((rows) => rows.sort((a, b) => b.g - a.g || b.id - a.id)));
+}
+// Opens the copy: the preset names it saved stand in until the controller
+// sends its own, and a companion in reach brings the copy up to date.
+export async function openOfflineCopy() {
+  const view = await copyGet("meta", "view");
+  if (view && !R.presetState.items.length) Object.assign(R.presetState, view);
+  copyRows = {};
+  offlinePages = {};
+  R.enterOfflineView(offlineOp);
+  syncCopy();
+}
+function offlineOp(op) {
+  const kind = op.op,
+    page =
+      Object.hasOwn(OFFLINE_PAGES, kind) &&
+      (offlinePages[kind] ||= { params: { ...OFFLINE_PAGES[kind] } }),
+    given = { ...op, ...(op.days && { window: op.days }) };
+  if (!page || !op.on) return;
+  for (const k of ["op", "on", "fetch", "request", "tag", "days"]) delete given[k];
+  if (op.fetch) return offlineAnswer(kind, { ...page.params, ...given }, op.request, false);
+  if (kind === "stats" && op.request === undefined) {
+    Object.assign(page.params, given);
+    if (!page.request) return;
+  } else {
+    page.params = {
+      ...page.params,
+      ...(kind === "stats" ? { filter: {}, window: 10, preset: -1 } : { types: [] }),
+      ...given,
+    };
+    page.request = op.request;
+  }
+  offlineAnswer(kind, page.params, page.request, op.request !== undefined);
+}
+// The copy changed while it is open: every standing page comes again.
+function offlineRefresh() {
+  copyRows = {};
+  for (const [kind, page] of Object.entries(offlinePages))
+    if (page.request) offlineAnswer(kind, page.params, page.request, true);
+}
+// The mux's page over the copy (companion/archive.py, the controller's own
+// filter and order): newest first by history and id; by rating unrated last,
+// then the rating in `dir`, then newest first.
+function copyOrder(sort, dir) {
+  const newest = (a, b) => b.g - a.g || b.id - a.id,
+    stars = (r) => r.body.rating || 0;
+  if (sort === "rating")
+    return (a, b) =>
+      !stars(a) - !stars(b) ||
+      (dir === "asc" ? stars(a) - stars(b) : stars(b) - stars(a)) ||
+      newest(a, b);
+  return dir === "asc" ? (a, b) => newest(b, a) : newest;
+}
+function copyMatches({ body: b }, f) {
+  return (
+    (f.bad || !b.badReason) &&
+    (!f.result?.length || (!!b.arrivalS && f.result.includes(b.verdict))) &&
+    (!f.preset?.length || f.preset.includes(b.presetId)) &&
+    (!f.scale?.length || f.scale.includes(scaleKey(b.scaleName)))
+  );
+}
+async function offlineAnswer(kind, p, request, snapshot) {
+  const shots = kind === "stats",
+    store = shots ? "shots" : "history",
+    all = await offlineRows(store),
+    meta = (await copyGet("meta", store)) || {},
+    list = all
+      .filter((r) =>
+        shots ? copyMatches(r, p.filter) : !p.types.length || p.types.includes(r.body.type),
+      )
+      .sort(copyOrder(shots ? p.sort : "date", p.dir)),
+    offset = Math.min(p.offset, list.length),
+    page = list.slice(offset, offset + p.limit),
+    rows = page.map((r) => ({
+      ...r.body,
+      ...(r.flags & 1 && {
+        archiveOnly: true,
+        archiveGeneration: r.g,
+        ...(shots && { archiveTrace: !!(r.flags & 2) }),
+      }),
+    })),
+    frame = {
+      v: 1,
+      type: kind,
+      boot: R.bootId,
+      snapshot,
+      epoch: meta.sum || 0,
+      request,
+      tag: 1,
+      total: list.length,
+      offset,
+      limit: p.limit,
+      hasMore: offset + page.length < list.length,
+      ...(page.some((r) => r.flags & 1) && {
+        archive: { generations: meta.gens, holes: meta.holes },
+      }),
+    };
+  if (shots) {
+    const days = Array.isArray(p.window) ? p.window : null;
+    Object.assign(frame, {
+      seq: ++offlineSeq,
+      stats: statsHeaderOf(
+        all.map((r) => r.body),
+        days ? 1000 : p.window,
+        p.preset >= 0 ? p.preset : R.presetState.activeId || 0,
+        days,
+      ),
+      cols: "id",
+      good: list.filter((r) => !r.body.badReason).length,
+      rows: rows.map(({ id, ...rest }) => [id, rest]),
+      rowBase: 0,
+      more: false,
+    });
+  } else frame.records = rows;
+  R.paint(() => R.deliverUiFrame(frame));
+}
+// The whole-history header's answer (/__companion/archive/stats) over the copy.
+async function copyStats(path) {
+  const q = new URLSearchParams(path.slice(6)),
+    list = (k) => (q.get(k) || "").split(",").filter(Boolean),
+    days = q.has("days") ? list("days").map(Number) : null,
+    rows = (await offlineRows("shots")).map((r) => r.body),
+    results = list("result").map((v) => VERDICTS.get(v)),
+    presets = list("preset").map(Number),
+    scales = list("scale").map(Number);
   return {
-    list: list.slice(0, Math.min(ownCut, archiveCut)),
-    need: ownMore && ownCut <= archiveCut ? "own" : s.done ? null : "archive",
+    stats: statsHeaderOf(rows, days ? 1000 : +q.get("window"), +q.get("active"), days),
+    good: rows
+      .map(headerRecord)
+      .filter(
+        (r) =>
+          eligible(r) &&
+          (!results.length || (r.result < 3 && results.includes(r.result))) &&
+          (!presets.length || presets.includes(r.preset)) &&
+          (!scales.length || scales.includes(scaleKey(r.scale))),
+      ).length,
+    epoch: +q.get("epoch"),
   };
 }
-// Rows kept only by the companion are marked so, never by colour alone; in the
-// archive view the companion names them (archiveOnly) among the rows the
-// controller holds.
+// A scale's filter key (shotLogScaleKey): CRC-32 from 0xFFFFFFFF over its
+// UTF-8 name, without the final xor.
+function scaleKey(name) {
+  let c = -1;
+  for (const b of new TextEncoder().encode(name || "")) {
+    c ^= b;
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  }
+  return c >>> 0;
+}
+// The Stats header over the whole history (S13): the companion's
+// companion/stats.py, itself the firmware's formatStatsHeader line for line,
+// held to the shared stats-header-v1 vectors. Rows go back to the stored
+// record's integers; the density chart runs in float32 (Math.fround);
+// printed values round as printf does, half to even on an exact tie.
+const f32 = Math.fround,
+  roundAway = (v) => (v >= 0 ? Math.floor(v + 0.5) : -Math.floor(-v + 0.5)),
+  VERDICTS = new Map([
+    ["on_recipe", 0],
+    ["fast", 1],
+    ["slow", 2],
+  ]),
+  BBW_STOPS = ["normal_target", "extended_max_weight", "slow_min_weight"],
+  GUARD_STOPS = new Map([
+    ["extended_max_weight", 1],
+    ["extended_min_time", 1],
+    ["slow_max_time", 2],
+    ["slow_min_weight", 2],
+  ]),
+  HEADER_FACETS = 8;
+function printed(v, places) {
+  const tie = v * 2 ** (places + 1);
+  if (!Number.isInteger(tie) || !(tie % 2)) return +v.toFixed(places);
+  const k = Math.floor(v * 10 ** places);
+  return (k % 2 ? k + 1 : k) / 10 ** places;
+}
+function headerRecord(r) {
+  const tenths = (v) => (v == null ? null : Math.round(v * 10)),
+    hundredths = (v) => (v == null ? null : Math.round(v * 100)),
+    arrival = tenths(r.arrivalS);
+  return {
+    duration: tenths(r.durationS) || 0,
+    goal: Math.round((r.goalG || 0) * 10),
+    fast: tenths(r.fastBeforeS) || 0,
+    slow: tenths(r.slowAfterS) || 0,
+    arrival,
+    actual: hundredths(r.actualG),
+    cut: hundredths(r.cutLineG),
+    flow: hundredths(r.avgFlowGS),
+    result: arrival ? (VERDICTS.get(r.verdict) ?? 3) : 3,
+    auto: r.shotType === "auto",
+    bbwStop: BBW_STOPS.includes(r.stopDetail),
+    guard: GUARD_STOPS.get(r.stopDetail) || 0,
+    preset: r.presetId || 0,
+    presetName: r.presetName || "",
+    scale: r.scaleName || "",
+    wall: !!r.hasWallTime,
+    local: r.endedAtLocalSec || 0,
+  };
+}
+// shotLogBadReason: over 12 s with a settled yield over 2 g.
+const eligible = (r) => r.duration > 120 && r.actual != null && r.actual > 200;
+function bbwTenths(r) {
+  const planned = r.cut != null && r.cut > 0 ? r.cut : r.goal * 10;
+  return Math.floor((Math.abs(r.actual - planned) * 1000) / (planned > 0 ? planned : 1));
+}
+// shotLogStatsView: a range of days averages over all its days, back to the
+// oldest covered shot's day when it holds more shots than the window.
+function headerAggregate(records, window, days) {
+  let count = 0,
+    flows = 0,
+    bbw = 0,
+    timed = 0,
+    duration = 0,
+    actual = 0,
+    errors = 0,
+    flow = 0,
+    newest = -1,
+    oldest = -1;
+  for (const r of records) {
+    if (count >= window && bbw >= window) break;
+    if (!eligible(r)) continue;
+    if (bbw < window && r.auto && r.goal > 0 && r.bbwStop) {
+      bbw++;
+      errors += bbwTenths(r);
+    }
+    if (count >= window) continue;
+    count++;
+    duration += r.duration;
+    actual += r.actual;
+    if (r.flow != null) {
+      flows++;
+      flow += r.flow * 100;
+    }
+    if (r.wall && r.local) {
+      const day = Math.floor(r.local / 86400);
+      timed++;
+      newest = Math.max(newest, day);
+      oldest = oldest < 0 || oldest > day ? day : oldest;
+    }
+  }
+  const span = days
+    ? days[1] - (count < window || oldest < 0 ? days[0] : oldest)
+    : newest >= 0 && oldest >= 0
+      ? newest - oldest
+      : 0;
+  return {
+    shotCount: count,
+    avgDurationS: count ? printed(duration / (10 * count), 1) : null,
+    avgYieldG: count ? printed(actual / (100 * count), 1) : null,
+    avgErrorPct: bbw ? printed(errors / bbw / 10, 1) : null,
+    avgFlowGps: flows ? printed(flow / flows / 1e4, 2) : null,
+    shotsPerDay: timed ? printed(timed / (span + 1), 1) : null,
+  };
+}
+// appendStatsDensity, operation for operation in float32.
+function headerDensity(shots) {
+  const counts = [0, 0, 0, 0];
+  let shared = true,
+    width = 0;
+  for (const s of shots) {
+    shared = shared && s.fast === shots[0].fast && s.slow === shots[0].slow;
+    width = f32(width + f32(f32(s.slow - s.fast) / 10));
+    counts[s.result]++;
+  }
+  const a = shared ? f32(shots[0].fast / 10) : 0,
+    b = shared ? f32(shots[0].slow / 10) : f32(roundAway(f32(width / f32(shots.length))));
+  let low = f32(a - 5),
+    high = f32(b + 5);
+  const mapped = shots.map((s) => {
+    const t = f32(s.arrival / 10),
+      f = f32(s.fast / 10),
+      w = f32(s.slow / 10),
+      x =
+        t < f
+          ? f32(f32(a + t) - f)
+          : t > w
+            ? f32(f32(b + t) - w)
+            : w > f
+              ? f32(a + f32(f32(f32(t - f) / f32(w - f)) * f32(b - a)))
+              : a;
+    low = Math.min(low, x);
+    high = Math.max(high, x);
+    return x;
+  });
+  const lo = Math.floor(f32(low - 1)),
+    hi = Math.ceil(f32(high + 1)),
+    span = f32(hi - lo),
+    bandwidth = Math.max(f32(0.7), f32(span / 28)),
+    heights = [];
+  for (let k = 0; k <= 120; k++) {
+    const x = f32(lo + f32(f32(span * k) / 120));
+    let total = 0;
+    for (const point of mapped) {
+      const z = f32(f32(x - point) / bandwidth);
+      if (Math.abs(z) < 4) total = f32(total + f32(Math.exp(f32(f32(-0.5 * z) * z))));
+    }
+    heights.push(total);
+  }
+  const peak = Math.max(...heights);
+  return {
+    lo,
+    hi,
+    a: printed(a, 1),
+    b: printed(b, 1),
+    shared,
+    n: [counts[1], counts[0], counts[2]],
+    h: heights.map((v) => roundAway(f32(f32(100 * v) / peak))),
+  };
+}
+// formatStatsHeader over `rows` (Stats rows, newest first) for `window`,
+// within `days` when given, and the chosen preset (0 All).
+function statsHeaderOf(rows, window, active, days) {
+  const records = rows.map(headerRecord),
+    day = (r) => Math.floor(r.local / 86400),
+    scoped = days
+      ? records.filter((r) => r.wall && r.local && days[0] <= day(r) && day(r) <= days[1])
+      : records,
+    timed = [];
+  let own = 0,
+    found = 0;
+  for (const r of scoped) {
+    if (found >= window) break;
+    if (!eligible(r)) continue;
+    found++;
+    if (r.result > 2) continue;
+    timed.push(r);
+    if (active && r.preset === active) own++;
+  }
+  const oldestFirst = [...timed].reverse(),
+    same = (list, k) => list.every((r) => r[k] === list[0][k]),
+    cons = {
+      t: oldestFirst.map((r) => r.arrival),
+      p: same(timed, "preset") ? (timed[0]?.preset ?? 0) : oldestFirst.map((r) => r.preset),
+    };
+  if (timed.some((r) => r.guard)) cons.g = oldestFirst.map((r) => r.guard);
+  const presets = [],
+    scales = [];
+  for (const r of records)
+    if (presets.length < HEADER_FACETS && eligible(r) && !presets.some(([p]) => p === r.preset))
+      presets.push([r.preset, r.presetName]);
+  for (const r of records) {
+    const key = scaleKey(r.scale);
+    if (scales.length < HEADER_FACETS && r.scale && eligible(r) && !scales.some(([k]) => k === key))
+      scales.push([key, r.scale]);
+  }
+  const header = {
+      ...headerAggregate(scoped, window, days),
+      dens: [
+        timed.length ? headerDensity(timed) : null,
+        own > 0 && own < timed.length
+          ? headerDensity(timed.filter((r) => r.preset === active))
+          : own > 0 || null,
+      ],
+      cons,
+      facets: { presets, scales },
+      preset: active,
+    },
+    // The newest `window` weight cuts of the chosen preset, or of every preset
+    // with All, with a settled yield, oldest first, each against its own target.
+    cuts = scoped
+      .filter(
+        (r) => (!active || r.preset === active) && eligible(r) && r.auto && r.goal > 0 && r.bbwStop,
+      )
+      .slice(0, window)
+      .reverse();
+  if (cuts.length) {
+    header.cut = {
+      t: same(cuts, "goal") ? cuts[0].goal : cuts.map((r) => r.goal),
+      p: same(cuts, "preset") ? cuts[0].preset : cuts.map((r) => r.preset),
+      e: cuts.map((r) => r.actual - 10 * r.goal),
+    };
+    if (cuts.some((r) => r.guard)) header.cut.g = cuts.map((r) => r.guard);
+  }
+  return header;
+}
+// Rows kept only by the companion are marked so, never by colour alone.
 export function archiveMark(el, r) {
-  if (!r._archive || r.archiveOnly === false) return;
+  if (!r._archive) return;
   // A closed history ended when the next existing one opened (its restartedAt).
   const before = (r._archive.gens || [])
     .filter((g) => g.generation > r.archiveGeneration)
@@ -551,10 +1004,10 @@ const archiveHere = () => !!R.uiState.companionHere?.archive?.on;
 const archiveDirect = () =>
   location.protocol !== "https:" && !!R.homeStatusCache()?.companion?.archive;
 // A record's Delete, offered only while Admin is unlocked for this screen and
-// never in the read-only archive view: one action wherever the record is kept,
-// run once the reader confirms ask.
+// never offline: one action wherever the record is kept, run once the reader
+// confirms ask.
 export const deleteItem = (label, run, ask) =>
-  R.archiveView || !R.adminUnlockedHere() ? [] : [[ICON_TRASH, label, "", run, true, false, ask]];
+  R.offlineView || !R.adminUnlockedHere() ? [] : [[ICON_TRASH, label, "", run, true, false, ask]];
 // Deletes a record, after one confirmation. The controller deletes its own
 // records and the companion's copy follows on its next sync; a record only
 // the companion keeps (`_archive`) is deleted there. `drop()` removes the row

@@ -857,7 +857,7 @@ if (!codeIncludes(ui, 'id="shotTable"') ||
     !codeIncludes(statsRuntimeJs, 'function shotDisplayActualG(') ||
     !codeIncludes(statsRuntimeJs, 'shotDisplayActualG(r.actualG,r.wCg)') ||
     !codeIncludes(statsRuntimeJs, 'shotFrame.card') ||
-    !codeIncludes(statsRuntimeJs, 'const rows=R.uiState.shotHistory.shots;') ||
+    !codeIncludes(statsRuntimeJs, 'const list=R.uiState.shotHistory.shots,') ||
     // Pages hold good shots only unless the filter's `bad` lists the others.
     network.includes('hideLowYield') ||
     !network.includes('parsed.includeBad = cJSON_IsTrue(bad);') ||
@@ -1264,7 +1264,7 @@ if (!shellHtml.includes('href="/history" data-route="/history"') ||
     // The owned-socket dispatcher must route export windows to the history
     // stream handler; dropping them by request id hangs the export.
     !codeIncludes(viewJs.history, 'historyExportWindow&&data.request===historyExportWindow.request') ||
-    !codeIncludes(viewJs.history, 'const rows=R.uiState.historyData.records;') ||
+    !codeIncludes(viewJs.history, 'const list=R.uiState.historyData.records;') ||
     !network.includes('uiStreamParseHistoryTypes(types, typeMask)') ||
     !codeIncludes(js, 'Could not export history.') ||
     !codeIncludes(historyRuntimeJs, 'No activations of the selected types.') ||
@@ -1389,7 +1389,7 @@ if (!statsSection ||
       const context = vm.createContext({activeView: 'stats',
         viewReady: Promise.resolve(),
         shotHistory: {bootId: 0, total: 2, hasMore: true, shots: [{id: 2}, {id: 1}]}, shotsLoaded: false,
-        shotStatsViewActive: () => true, webUiPollingActive: () => true,
+        shotStatsViewActive: () => true, webUiPollingActive: () => true, recordsActive: () => true,
         shotWs: {readyState: 1, send: op => sent.push(JSON.parse(op))},
         sendUiOperation: op => sent.push(JSON.parse(JSON.stringify(op))),
         statusPageOk: (page, state) => !!state, shotSort: 'date', shotSortDir: 'desc',
@@ -1405,7 +1405,7 @@ if (!statsSection ||
         scheduleShotPaint() {},
         renderShots: () => events.push('render:' + context.controlsMutable), paint: (fn) => fn(),
         updateHeaderSignals() {}, updateFirmwareFooter() {}, noteReachOk() {},
-        refreshMergedHeader() {}, statsArchiveNeed: null, loadArchive() {}, archiveChanged() {}, streamArchive() {},
+        refreshMergedHeader() {}, archiveChanged() {}, streamArchive() {},
         atob, __WEBUI_TEXT__: key => key});
       // Shared state and runtime references resolve to this harness's globals.
       const stream = runtimeStateGlobals + blockAt(rawRuntimeJs, 'function decodeCurveDeltas(') + '\n' +

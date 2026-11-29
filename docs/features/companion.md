@@ -46,8 +46,10 @@ does today.
   companion** switch on, the companion copies each shot and activation,
   including the ones made while it was away, and keeps them after the
   controller lets them go. Opened through the companion, Stats and History
-  show your whole history, even with the controller off. See
-  [Your whole history](#your-whole-history) below.
+  show your whole history, and the app keeps a copy on your device so your
+  shots open even with no network at all. See
+  [Your whole history](#your-whole-history) and
+  [Your shots offline](#your-shots-offline) below.
 
 - **Sends your notifications.** An app installed from the companion's address can
   [notify you when a shot ends](notifications.md). The controller decides what to
@@ -186,10 +188,11 @@ times it asked the controller for missing records. It has one switch per job:
 - **Shot archive in the companion** (on by default).
   - **On:** the companion copies every shot and activation and keeps them
     when the controller no longer does. Stats and History opened through the
-    companion show them all, and the app installed through it can show your
-    shots and activations while the controller is off.
-  - **Off:** the companion stops copying and keeps what it already has.
-    With the controller off, the app offers no shots.
+    companion show them all, and the app installed through it keeps a copy on
+    your phone or computer, so your shots open even when nothing is in reach.
+  - **Off:** the companion stops copying and keeps what it already has. Each
+    device deletes its offline copy the next time it opens through the
+    companion.
 - **Beanconqueror through the companion** (on by default; needs the shot
   archive).
   - **On:** when [Beanconqueror](../settings/beanconqueror.md) is turned on in
@@ -307,8 +310,8 @@ shots of those days. The figures cover your whole history only once the
 companion holds the controller's newest shot; until then, or while it cannot
 answer, Stats show the controller's own figures with a note saying so, and
 offer 10, 25, 50 and 100 only; what you picked comes back with the
-whole-history figures. With the controller off they come from the companion's
-copy, or say they are not available right now. Opened directly, the
+whole-history figures. Offline, they come from the copy on your device, over
+your whole history in the same way. Opened directly, the
 controller offers 10, 25, 50 and 100 by the same rule, and its date ranges
 cover up to their newest 100 shots. Preset figures, such as a preset's arrival line and
 grind hint, and Home Assistant's Stats sensors stay the controller's own;
@@ -349,23 +352,33 @@ everything).
 The archive opens only for a browser the controller lets open the Web UI, as
 the log's history does, and never over plain HTTP.
 
-### With the controller off
+### Your shots offline
 
-With the machine switched off, the app installed through the companion still
-opens. Next to **Reload**, the screen that says the controller is out of
-reach offers **Browse shots and activations** while **Shot archive in the
-companion** is on (Admin → Companion) and the companion holds records; with
-the switch off it offers nothing. The button opens **Shots** and **History**
-read-only, with every record the companion keeps and the averages over your
-whole history. Filters, sorting, rating, exporting, traces and
-deleting come back with the controller: open **Home** and press **Reload**.
+The app installed through the companion keeps a copy of every shot, with its
+trace, and every activation the companion keeps, right on your phone or
+computer. It brings the copy up to date by itself whenever something
+changes, such as right after each shot, and fetches only what changed: when
+nothing did, checking costs one short answer for Shots and one for History. It never
+asks the controller, and it waits while a shot is running.
 
-If the Web UI asks for a password, this works on a phone or computer that
-signed in through the companion while the controller was on; the companion
-remembers that sign-in and never asks for a password itself. A device it has
-not seen signed in is told to sign in once with the controller on. With the
-password off, every device can look. When your phone reaches neither the
-companion nor the controller, the app has nothing to show until one is back.
+When the screen says the controller is out of reach, it offers **View shots
+offline** next to **Reload**, even with no network at all, for example away
+from home. **Shots** and **History** then open from that copy just as they do
+online: the averages over your whole history, every filter (bad shots
+included), sorting, the charts, traces and exports. Rating, deleting and
+opening a shot in Beanconqueror wait for the controller. If the companion is
+in reach, the copy catches up while you look. Any other page tries to
+reconnect: if the controller answers, the app is back as usual; if not, you
+return to the out-of-reach screen and can open your shots offline again.
+
+The copy needs **Shot archive in the companion** on (Admin → Companion).
+Turning the switch off or forgetting the companion deletes it from each
+device the next time that device opens through the companion. If the Web UI
+asks for a password, the copy is kept only on a device where you chose to
+stay signed in, and any sign-in screen deletes it. Opened directly or through
+your own HTTPS proxy, the app keeps no copy. **Diagnostic → Companion → This
+screen** shows what your device keeps under **Offline copy**, when it was last
+updated and, if the last update failed, why.
 
 ## Forgetting a companion
 

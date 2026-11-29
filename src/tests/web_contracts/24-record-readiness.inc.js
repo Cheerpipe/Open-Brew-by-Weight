@@ -240,18 +240,18 @@
 }
 // S2: through the companion, Shots and History stand ready before their first
 // visit; never while a shot runs (they start right after it), and a page
-// opened directly, the archive view, compatibility mode or a hidden page
+// opened directly, offline, in compatibility mode or hidden
 // preloads nothing.
 {
   const assert = require('assert').strict, vm = require('vm');
   const source = appJsSource.slice(appJsSource.indexOf('let preloadTimer'),
       appJsSource.indexOf('function navigate('));
-  const run = (protocol, view, shot = false, archiveView = false, compat = false, hidden = false) => {
+  const run = (protocol, view, shot = false, offlineView = false, compat = false, hidden = false) => {
     const events = [], timers = [];
     const context = vm.createContext({BUNDLES: {stats: 'records', history: 'records'}, activeView: view,
       location: {protocol}, document: {hidden}, clearTimeout() {}, setTimeout: (fn) => timers.push(fn),
       ensureView: (name) => { events.push('load ' + name); return Promise.resolve({preload: () => events.push('preload ' + name)}); },
-      R: {archiveView, compatibilityModeOn: () => compat, webUiPollingActive: () => true,
+      R: {offlineView, compatibilityModeOn: () => compat, webUiPollingActive: () => true,
         shotRunning: () => shot}});
     vm.runInContext(source, context);
     context.preloadRecords();
@@ -265,7 +265,7 @@
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(onStats.events, ['load history', 'preload history'], 'the open page starts itself');
     assert.deepEqual(run('http:', 'home').events, [], 'opened directly: nothing is preloaded');
-    assert.deepEqual(run('https:', 'home', false, true).events, [], 'the archive view preloads nothing');
+    assert.deepEqual(run('https:', 'home', false, true).events, [], 'offline nothing is preloaded');
     assert.deepEqual(run('https:', 'home', false, false, true).events, [], 'compatibility mode preloads nothing');
     assert.deepEqual(run('https:', 'home', false, false, false, true).events, [], 'a hidden page preloads nothing');
     const shot = run('https:', 'home', true);

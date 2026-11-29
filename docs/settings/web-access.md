@@ -160,8 +160,8 @@ picks up the new Web UI by itself.
 
 Your shots and activations stay on the controller, so through your own
 proxy **Shots** and **History** need the controller to be on. Through
-[Open Brew by Weight Companion](../features/companion.md#with-the-controller-off)
-you can still browse them with the machine switched off.
+[Open Brew by Weight Companion](../features/companion.md#your-shots-offline)
+the app keeps a copy on your device and opens them offline too.
 
 Installed on the home screen, the app also offers shortcuts to **Shots**,
 **History**, and **Settings** when you press and hold its icon, and tapping
@@ -207,8 +207,9 @@ browser tab (**Web**) or from the home screen (**PWA**), whether it came
 straight from the controller (**Direct**), through
 [Open Brew by Weight Companion](../features/companion.md) (with the
 companion's name and how many screens it serves right now), or through
-another **HTTPS proxy**, and whether the **Service worker** that keeps the
-installed app on that device is **Active**.
+another **HTTPS proxy**, whether the **Service worker** that keeps the
+installed app on that device is **Active**, and what the device keeps as its
+**Offline copy** of your shots.
 
 ## Forgot the password
 

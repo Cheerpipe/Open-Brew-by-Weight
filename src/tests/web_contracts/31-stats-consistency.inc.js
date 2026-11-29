@@ -125,32 +125,31 @@
   const header = {avgDurationS: 1, avgYieldG: 2, shotsPerDay: 3, avgErrorPct: 4, avgFlowGps: 5,
     shotCount: 10};
   const nodes = {};
-  const render = (statsMerged, ready, archiveView = false) =>
+  const render = (statsMerged, ready, offlineView = false) =>
     new Function('$', 'R', '__WEBUI_TEXT__', 'renderStatsDurChart', 'statsHeader', 'statsWindowChoices',
         'statsMerged', 'archiveStatsReady',
         `${blockAt(rawViewJs.stats, 'function renderShotStats(')};renderShotStats();`)(
         (id) => (filled.push(id), nodes[id] ??= {classList: {toggle() {}}, querySelectorAll: () => []}),
-        {uiState: {shotStats: header, statsWindow: 10}, sub: (t, v) => t + v, archiveView},
+        {uiState: {shotStats: header, statsWindow: 10}, sub: (t, v) => t + v, offlineView},
         (key) => 'translated ' + key, () => {}, () => header, () => {}, statsMerged, () => ready);
   render(null, false);
   assert.deepEqual(filled, ['statsAvgDur', 'statsAvgWeight', 'statsAvgDaily', 'statsAvgErr',
     'statsAvgFlow', 'statsHeaderNote']);
   // D12: opened directly no note; through the companion without its header the
-  // controller's figures are labelled; the archive view says none are there.
+  // controller's figures are labelled; offline the copy builds the header, so
+  // no controller figures ever stand in.
   assert.equal(nodes.statsHeaderNote.hidden, true, 'opened directly, Stats need no note');
   render(null, true);
   assert.deepEqual([nodes.statsHeaderNote.hidden, nodes.statsHeaderNote.textContent],
       [false, 'translated stats.header_controller_only']);
   render(header, true);
   assert.equal(nodes.statsHeaderNote.hidden, true, 'the note leaves when the merged header arrives');
-  render(null, false, true);
-  assert.deepEqual([nodes.statsHeaderNote.hidden, nodes.statsHeaderNote.textContent],
-      [false, 'translated stats.header_unavailable']);
+  render(null, true, true);
+  assert.equal(nodes.statsHeaderNote.hidden, true, 'offline, no controller header stands in');
   const shown = new Function('R', 'statsMerged',
       `${rawViewJs.stats.match(/const statsHeader = .*\n/)[0]};return statsHeader();`);
-  assert.deepEqual(shown({archiveView: true, uiState: {shotStats: header}}, null), {},
-      'the archive view never shows a stale controller header');
-  assert.equal(shown({archiveView: false, uiState: {shotStats: header}}, null), header);
+  assert.equal(shown({uiState: {shotStats: header}}, null), header);
+  assert.equal(shown({uiState: {shotStats: header}}, filled), filled, 'the whole-history header wins');
 }
 // A remembered preset with no good shots left falls back to the active one,
 // or All when that has none either; All and a present preset are kept.
@@ -250,58 +249,13 @@
     ['2026-1-1', '2026-11-02']].map(spanOk),
   [true, true, true, true, false, false, false, true, false, false, false, false]);
 }
-// The companion archive merge (S9, S12): one comparator over both sources, a
-// cut at the first row a source still has to send, a record both hold shown
-// once, live inserts re-merged; a failed page keeps what is loaded and is
-// retried; a reload keeps the loaded depth. One Delete (D6): the controller
-// deletes its own records, the companion only those it alone holds, and
-// Delete shows only with Admin unlocked outside the archive view (D2).
+// One Delete (D6): the controller deletes its own records, the companion
+// only those it alone holds, and Delete shows only with Admin unlocked and
+// never offline (D2).
 {
   const assert = require('assert');
-  const merge = new Function(`${blockAt(rawViewJs.records, 'function recordOrder(')}
-      ${blockAt(rawViewJs.records, 'function mergeRecords(')}; return {recordOrder, mergeRecords};`)();
   const archived = (gen, id, extra = {}) => Object.defineProperty({id, archiveGeneration: gen, ...extra},
       '_archive', {value: true});
-  const source = (rows, done, gens = [{generation: 2, current: true}, {generation: 1}]) => ({rows, done, gens});
-  const own = [{id: 9}, {id: 8}, {id: 7}];
-  const s = source([archived(2, 3), archived(1, 40), archived(1, 39)], false);
-  const order = merge.recordOrder(s, 'date', 'desc');
-  let m = merge.mergeRecords(own, true, s, order);
-  assert.deepEqual(m.list.map((r) => r.id), [9, 8, 7], 'the controller pages next while its rows sort first');
-  assert.equal(m.need, 'own');
-  m = merge.mergeRecords(own, false, s, order);
-  assert.deepEqual(m.list.map((r) => [r.archiveGeneration ?? 2, r.id]), [[2, 9], [2, 8], [2, 7], [2, 3], [1, 40],
-    [1, 39]]);
-  assert.equal(m.need, 'archive', 'the archive pages on when the controller is done');
-  const kept = source([archived(2, 8), archived(1, 5)], true);
-  m = merge.mergeRecords(own, false, kept, merge.recordOrder(kept, 'date', 'desc'));
-  assert.deepEqual(m.list.map((r) => r.id), [9, 8, 7, 5], 'a record both hold shows once');
-  assert(!m.list[1]._archive, 'the controller\'s row stands for a record both hold');
-  m = merge.mergeRecords([{id: 10}, ...own], false, kept, merge.recordOrder(kept, 'date', 'desc'));
-  assert.equal(m.list[0].id, 10, 'a live insert merges in');
-  const rated = source([archived(1, 2, {rating: 5}), archived(1, 4, {rating: 0})], true);
-  m = merge.mergeRecords([{id: 9, rating: 3}, {id: 8, rating: 0}], false, rated,
-      merge.recordOrder(rated, 'rating', 'desc'));
-  assert.deepEqual(m.list.map((r) => r.id), [2, 9, 8, 4], 'rating order: unrated last, then newest first');
-
-  const pages = [];
-  const timers = [];
-  const sources = {shots: {rows: [], done: false, failures: 0}};
-  const load = new Function('archiveSources', 'archivePage', 'setTimeout',
-      `${blockAt(rawViewJs.records, 'async function loadArchive(')}; return loadArchive;`)(
-      sources, async () => { pages.push(1); throw Error('down'); }, (fn, ms) => timers.push(ms));
-  for (let n = 0; n < 4; n++) await load('shots', () => {});
-  assert.deepEqual([pages.length, timers, sources.shots.done], [4, [4e3, 8e3, 16e3], true],
-      'a failed page is asked again, later each time, then the list ends there');
-  const old = {key: 'k', query: {}, rows: [1, 2, 3, 4, 5], done: false};
-  const live = {shots: old};
-  let rendered = 0;
-  const reload = new Function('archiveSources', 'archiveReady', 'archiveFresh', 'archivePage',
-      `${blockAt(rawViewJs.records, 'async function reloadArchive(')}; return reloadArchive;`)(
-      live, () => true, (key, query) => ({key, query, rows: [], done: false}),
-      async (_, next) => { next.rows.push(1, 2); next.done = next.rows.length >= 6; });
-  await reload('shots', () => rendered++);
-  assert.deepEqual([live.shots.rows.length, rendered], [6, 1], 'a reload keeps the loaded depth');
   const calls = [];
   let refuse = false;
   const remove = new Function('companionArchive', 'archiveHere', 'archiveChanged', 'R',
@@ -322,17 +276,28 @@
   assert.deepEqual([dropped, renders, calls.length], [1, 2, 4], 'a refusal leaves the list as it was');
   const itemSource = rawViewJs.records.slice(rawViewJs.records.indexOf('const deleteItem ='),
       rawViewJs.records.indexOf(';\n', rawViewJs.records.indexOf('const deleteItem =')) + 1);
-  const item = (archiveView, unlocked) => new Function('R', 'ICON_TRASH',
+  const item = (offlineView, unlocked) => new Function('R', 'ICON_TRASH',
       `${itemSource}return deleteItem('Delete', () => {});`)(
-      {archiveView, adminUnlockedHere: () => unlocked}, 'icon');
+      {offlineView, adminUnlockedHere: () => unlocked}, 'icon');
   assert.equal(item(false, false).length, 0, 'locked: no Delete');
-  assert.equal(item(true, true).length, 0, 'the archive view never deletes');
+  assert.equal(item(true, true).length, 0, 'offline nothing is deleted');
   assert.deepEqual(item(false, true).map((i) => [i[1], i[4]]), [['Delete', true]]);
   // S1: the companion's pages carry the rows only it keeps; each is marked
   // kept by it (and deleted, rated or charted there), and the page's
-  // histories and gaps feed the lines between them.
-  const stream = new Function(`const streamArchives = {};
-      ${blockAt(rawViewJs.records, 'function streamArchive(')}; return {streamArchives, streamArchive};`)();
+  // histories and gaps feed the lines between them. A page of another store
+  // epoch syncs the offline copy, never one built from it.
+  let synced = 0;
+  const live = {offlineView: false};
+  const stream = new Function('R', 'syncCopy', `const streamArchives = {}, streamEpochs = {};
+      ${blockAt(rawViewJs.records, 'function streamArchive(')}; return {streamArchives, streamArchive};`)(
+      live, () => synced++);
+  stream.streamArchive('history', {epoch: 7}, []);
+  stream.streamArchive('history', {epoch: 7}, []);
+  stream.streamArchive('history', {epoch: 8}, []);
+  live.offlineView = true;
+  stream.streamArchive('history', {epoch: 9}, []);
+  live.offlineView = false;
+  assert.equal(synced, 2, 'the first page and a changed epoch sync, offline pages never');
   const held = {id: 9}, only = {id: 40, archiveOnly: true, archiveGeneration: 1};
   stream.streamArchive('shots', {archive: {generations: [{generation: 2, current: true}, {generation: 1}],
     holes: [{generation: 2, below: 3, above: 7, count: 3}]}}, [held, only]);
@@ -364,8 +329,13 @@ if (!codeIncludes(viewJs.stats, 'renderShotSpark(spark,r,m)') ||
   const assert = require('assert');
   const others = Object.entries(rawViewJs).filter(([name]) => name !== 'stats')
       .concat([['runtime', rawRuntimeJs], ['app', rawAppJsSource]]);
+  // The records prelude only answers Stats' own question offline, from the copy.
   for (const [name, source] of others)
-    assert(!source.includes('statsMerged') && !source.includes('"stats?"'),
+    assert(!source.includes('statsMerged') &&
+        (name === 'records'
+          ? source.split('"stats?"').length === 2 &&
+            source.includes('if (R.offlineView && path.startsWith("stats?")) return copyStats(path);')
+          : !source.includes('"stats?"')),
         `${name} must not read the companion's whole-history header`);
   assert(!/(uiState|presetState)[\w.]*\s*=\s*statsMerged/.test(rawViewJs.stats) &&
          !/=\s*reply\?\.stats[^;]*;[^\n]*uiState/.test(rawViewJs.stats),

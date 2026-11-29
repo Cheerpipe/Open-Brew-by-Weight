@@ -232,13 +232,15 @@ async function renderRoute(pathname, focus) {
   });
   R.setActiveView(view, ready);
   try {
-    // With the controller off, the record pages show the companion's archive;
-    // every other page is out of reach.
-    if (R.archiveView) {
+    // Offline, the record pages read this browser's copy; any other page
+    // tries to reconnect first.
+    if (R.offlineView) {
       await ready;
       if (seq !== routeSeq) return;
       R.hideHomeBoot(boot);
-      return BUNDLES[view] ? (await ensureView(view)).showArchive() : R.closeArchivePage();
+      if (!BUNDLES[view]) return R.closeOfflinePage();
+      R.offlineViewNote();
+      return (await ensureView(view)).start();
     }
     const [, ok] = await Promise.all([ready, startView(view)]);
     if (seq === routeSeq) settleView(ok, boot);
@@ -276,7 +278,7 @@ function preloadRecords() {
   clearTimeout(preloadTimer);
   if (
     location.protocol !== "https:" ||
-    R.archiveView ||
+    R.offlineView ||
     R.compatibilityModeOn() ||
     document.hidden ||
     !R.webUiPollingActive()

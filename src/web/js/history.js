@@ -5,16 +5,12 @@ import {
   archiveHeadings,
   archiveListNote,
   archiveMark,
-  archiveSource,
   armListSentinel,
   closeRecordSheet,
   createFilterMenu,
   deleteItem,
   downloadCsv,
-  loadArchive,
-  mergeRecords,
   recordCount,
-  recordOrder,
   refreshRecordSheet,
   removeRecord,
   streamArchive,
@@ -97,32 +93,20 @@ const toggleHistoryDir = () => {
 const updateHistorySentinel = () => {
   const el = $("historySentinel");
   if (el) {
-    const more = R.uiState.historyData.hasMore || historyArchiveNeed === "archive";
+    const more = R.uiState.historyData.hasMore;
     el.hidden = !more;
     el.textContent = more ? "…" : "";
   }
 };
-// The companion's archive rows in this view's order and type filter.
-let historyArchiveNeed = null;
-const historyArchiveQuery = () => ({
-  dir: R.uiState.historyDir,
-  ...(R.uiState.historyTypes.length && { types: R.uiState.historyTypes.join(",") }),
-});
 function renderHistory() {
   const body = $("historyRows");
   if (!body || !historyLoaded) return;
   body.replaceChildren();
-  const rows = R.uiState.historyData.records,
-    source = archiveSource("history", historyArchiveQuery()),
-    order = recordOrder(source, "date", R.uiState.historyDir),
-    merged = mergeRecords(rows, R.uiState.historyData.hasMore, source, order),
-    list = merged.list;
-  historyArchiveNeed = merged.need;
-  if (source && !source.rows.length && !source.done) loadArchive("history", renderHistory);
+  const list = R.uiState.historyData.records;
   let day, count;
   const days = [];
   for (const [i, r] of list.entries()) {
-    if (archiveHeadings(body, list, i, 5, source || streamArchives.history, true)) day = undefined;
+    if (archiveHeadings(body, list, i, 5, streamArchives.history, true)) day = undefined;
     const time = document.createElement("td");
     time.className = "histTime";
     time.textContent = formatHistoryTime(r);
@@ -311,9 +295,8 @@ function applyHistoryPage(d, mode) {
     records: t ? a : [],
   };
 }
-const historyViewActive = () => R.activeView === "history" && R.webUiPollingActive();
+const historyViewActive = () => R.activeView === "history" && R.recordsActive();
 const loadMoreHistory = () => {
-  if (historyArchiveNeed === "archive") return loadArchive("history", renderHistory);
   if (
     R.uiState.historyData.hasMore &&
     historyViewActive() &&
@@ -378,9 +361,9 @@ function ensureHistoryStream(resubscribe) {
   }
 }
 function startHistoryStream(force) {
-  if (!R.webUiPollingActive()) return Promise.resolve(false);
+  if (!R.recordsActive()) return Promise.resolve(false);
   return R.viewReady.then(() => {
-    if (!R.webUiPollingActive() || R.activeView !== "history") return false;
+    if (!R.recordsActive() || R.activeView !== "history") return false;
     // Warm entry: the standing subscription keeps the model current, so paint
     // it without an op or a snapshot wait. Forced refreshes, first opens,
     // reconnects, and pending resyncs take the subscribe-and-wait path.
@@ -560,13 +543,6 @@ export function init() {
   armListSentinel("historySentinel", loadMoreHistory);
   R.armStickyBar("historyStickySentinel");
 }
-// With the controller off the page lists the companion's archive alone (records.js), unfiltered.
-export const showArchive = () => {
-  historyFilterReset();
-  applyHistoryPage({ bootId: R.bootId, total: 0, hasMore: false, history: [] }, "replace");
-  R.paint(renderHistory);
-  R.archiveViewNote();
-};
 // The route opens the page: a cold entry subscribes and waits for its page.
 export const start = startHistoryStream;
 // Through the companion the page stands ready before its first visit (app.js).

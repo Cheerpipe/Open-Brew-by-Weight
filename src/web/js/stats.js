@@ -6,20 +6,18 @@ import {
   archiveHeadings,
   archiveListNote,
   archiveMark,
-  archiveSource,
-  archiveSources,
   archiveStatsReady,
   armListSentinel,
   choiceMenu,
   closeRecordSheet,
   companionArchive,
+  copyTrace,
+  copyVocabulary,
   createFilterMenu,
   deleteItem,
   downloadCsv,
-  loadArchive,
-  mergeRecords,
+  openOfflineCopy,
   recordCount,
-  recordOrder,
   refreshRecordSheet,
   removeRecord,
   streamArchive,
@@ -649,9 +647,8 @@ const statsChosenPreset = () => {
 // The Stats header (D10-D12): through the companion with the archive on, the
 // one it builds over the whole history (S13) for any window; meanwhile, and
 // whenever the companion cannot answer, the controller's, labelled and with
-// its own windows only. The read-only archive view has no controller header
-// to fall back to and says so. It stays here: Home and presets read only the
-// controller's (AC15).
+// its own windows only. Offline, the copy builds it (records.js). It stays
+// here: Home and presets read only the controller's (AC15).
 let statsMerged = null,
   statsMergedGood = null,
   statsMergedRetry = 0,
@@ -659,7 +656,7 @@ let statsMerged = null,
   statsHeaderAsk = 0,
   // The companion's last question, while pending or answered.
   statsMergedQuery = null;
-const statsHeader = () => statsMerged || (R.archiveView ? {} : R.uiState.shotStats || {});
+const statsHeader = () => statsMerged || R.uiState.shotStats || {};
 // The presets the toolbar's menu offers ([id, name], All first), and a pick.
 let statsPresetItems = [];
 function pickStatsPreset(v) {
@@ -1406,14 +1403,12 @@ function renderShotStats() {
   q("Flow", f(s.avgFlowGps, 2, __WEBUI_TEXT__("runtime.g_s")));
   // A date span covers its newest 100 shots on the controller, 1000 on the companion.
   const note = $("statsHeaderNote"),
-    standIn = !statsMerged && (R.archiveView || archiveStatsReady()),
+    standIn = !statsMerged && !R.offlineView && archiveStatsReady(),
     cap = statsMerged ? 1000 : 100;
   note.hidden = !standIn && !(R.uiState.statsSpan != null && s.shotCount >= cap);
   note.textContent = !standIn
     ? R.sub(__WEBUI_TEXT__("stats.span_capped"), [cap])
-    : R.archiveView
-      ? __WEBUI_TEXT__("stats.header_unavailable")
-      : __WEBUI_TEXT__("stats.header_controller_only");
+    : __WEBUI_TEXT__("stats.header_controller_only");
   statsWindowChoices();
   renderStatsDurChart();
 }
@@ -1468,7 +1463,7 @@ function statsWindowChoices() {
     sizes = merged ? [10, 25, 50, 100, 500, 1000] : [10, 25, 50, 100],
     shown = sizes.filter((v, i) => i === 0 || sizes[i - 1] < n),
     chosen = merged ? R.uiState.statsWindow : Math.min(R.uiState.statsWindow, 100),
-    standIn = !merged && (R.archiveView || archiveStatsReady()),
+    standIn = !merged && !R.offlineView && archiveStatsReady(),
     pressed = span != null ? null : standIn && !shown.includes(chosen) ? shown.at(-1) : chosen;
   Object.assign(statsWindowState, { shown, pressed, merged });
   const b = $("statsWindowButton");
@@ -1579,10 +1574,7 @@ function statsRangeForm(apply) {
 function shotFilterGroups() {
   const f = statsHeader().facets || {},
     presets = R.homeStatusCache()?.presets || R.presetState,
-    // Presets found only in the companion's archive are offered too.
-    facetPresets = (f.presets || []).concat(
-      (archiveSources.shots?.presets || []).filter(([id]) => !f.presets?.some((p) => p[0] === id)),
-    ),
+    facetPresets = f.presets || [],
     dot = (k) =>
       '<svg class="histFilterDot" data-kind="' +
       k +
@@ -1634,14 +1626,8 @@ function renderShots() {
     p.appendChild(e);
     return e;
   };
-  const rows = R.uiState.shotHistory.shots,
-    source = archiveSource("shots", statsArchiveQuery()),
-    order = recordOrder(source, R.uiState.shotSort, R.uiState.shotSortDir),
-    merged = mergeRecords(rows, R.uiState.shotHistory.hasMore, source, order),
-    list = merged.list,
+  const list = R.uiState.shotHistory.shots,
     columns = $("shotRows").closest("table").tHead.rows[0].cells.length;
-  statsArchiveNeed = merged.need;
-  if (source && !source.rows.length && !source.done) loadArchive("shots", renderShots);
   if (list.length) {
     const labels = [
       __WEBUI_TEXT__("runtime.time"),
@@ -1667,14 +1653,7 @@ function renderShots() {
     const G = __WEBUI_TEXT__("runtime.g"),
       S = __WEBUI_TEXT__("runtime.s");
     for (const [i, r] of list.entries()) {
-      archiveHeadings(
-        body,
-        list,
-        i,
-        columns,
-        source || streamArchives.shots,
-        R.uiState.shotSort === "date",
-      );
+      archiveHeadings(body, list, i, columns, streamArchives.shots, R.uiState.shotSort === "date");
       // Attached first, so the spark draws at its real width now instead of
       // growing inside a ResizeObserver callback (a "loop completed" error).
       const row = body.appendChild(document.createElement("tr"));
@@ -1828,13 +1807,12 @@ function renderShots() {
 function updateShotLogSentinel() {
   const el = $("shotLogSentinel");
   if (el) {
-    const more = R.uiState.shotHistory.hasMore || statsArchiveNeed === "archive";
+    const more = R.uiState.shotHistory.hasMore;
     el.hidden = !more;
     el.textContent = more ? "…" : "";
   }
 }
-// The companion's archive rows in this view's order and filter.
-let statsArchiveNeed = null;
+// The view's filter, as the companion's whole-history header reads it.
 function statsArchiveQuery() {
   const q = { sort: R.uiState.shotSort, dir: R.uiState.shotSortDir };
   for (const [k, v] of Object.entries(R.uiState.shotFilter))
@@ -1989,7 +1967,6 @@ function pushedShotShow(list) {
   });
 }
 const loadMoreShots = () => {
-  if (statsArchiveNeed === "archive") return loadArchive("shots", renderShots);
   if (
     R.uiState.shotHistory.hasMore &&
     shotStatsViewActive() &&
@@ -2209,7 +2186,7 @@ function downloadJson(name, value) {
 // starting stops the file.
 async function shotTraceForFile(r, vocab) {
   try {
-    const data = await R.fetchShotTrace(r);
+    const data = await shotTrace(r);
     return data && decodeShotTrace(data, vocab);
   } catch (e) {
     if (e.code === "SHOT_TRACE_BUSY" && R.shotRunning()) throw e;
@@ -2236,13 +2213,13 @@ async function orphanTracesJson(job, vocab) {
   }
   return out;
 }
-// One shot with its trace when it has one (none in the archive view).
+// One shot with its trace when it has one.
 async function downloadShotJson(r) {
   try {
-    const vocab = R.archiveView ? null : await shotTraceVocabulary().catch(() => null);
+    const vocab = await shotTraceVocabulary().catch(() => null);
     downloadJson(
       `openbrewbyweight-shot-${r.id}.json`,
-      shotsJson([r], [R.archiveView ? null : await shotTraceForFile(r, vocab)]),
+      shotsJson([r], [await shotTraceForFile(r, vocab)]),
     );
   } catch (e) {
     R.message(
@@ -2651,10 +2628,13 @@ const TRACE_COUNTERS = [
 ];
 // The names change only with the firmware: asked once per firmware identity.
 let traceVocab = null;
+// Offline, the vocabulary and the traces come from the copy (records.js).
+const shotTrace = (r) => (R.offlineView ? copyTrace(r) : R.fetchShotTrace(r));
 function shotTraceVocabulary() {
+  if (R.offlineView) return copyVocabulary();
   traceVocab ||= R.api(
     "/api/v1/diagnostic/shot-trace/vocabulary?fw=" + encodeURIComponent(R.SHELL_FW_VERSION),
-  );
+  ).then(copyVocabulary);
   return traceVocab.catch((e) => {
     traceVocab = null;
     throw e;
@@ -2863,7 +2843,7 @@ async function openShotTrace(r) {
   try {
     const [vocab, data] = await Promise.all([
       shotTraceVocabulary().catch(() => null),
-      R.fetchShotTrace(r),
+      shotTrace(r),
     ]);
     if (!data) return R.message(__WEBUI_TEXT__("stats.trace_none"));
     showShotTrace(r, decodeShotTrace(data, vocab), vocab);
@@ -3039,7 +3019,7 @@ function applyShotPage(d, mode) {
   };
 }
 function shotStatsViewActive() {
-  if (R.activeView !== "stats" || !R.webUiPollingActive()) return false;
+  if (R.activeView !== "stats" || !R.recordsActive()) return false;
   const view = $("view-stats");
   return !!(view && !view.classList.contains("hidden"));
 }
@@ -3092,9 +3072,9 @@ function ensureStatsStream(resubscribe) {
   }
 }
 function startStatsStream(force) {
-  if (!R.webUiPollingActive()) return Promise.resolve(false);
+  if (!R.recordsActive()) return Promise.resolve(false);
   return R.viewReady.then(() => {
-    if (!R.webUiPollingActive() || R.activeView !== "stats") return false;
+    if (!R.recordsActive() || R.activeView !== "stats") return false;
     if (
       !force &&
       statsStreamWanted &&
@@ -3406,20 +3386,17 @@ export function init() {
   });
   $("exportShotsButton").onclick = () => exportMenu.open($("exportShotsButton"));
   shotMenu = actionMenu(__WEBUI_TEXT__("stats.shot_actions"), (r, wait = afterShot()) => [
-    ...(R.archiveView
-      ? []
-      : [
-          [
-            ICON.trace,
-            __WEBUI_TEXT__("stats.view_trace"),
-            wait || __WEBUI_TEXT__("stats.view_trace_hint"),
-            () => openShotTrace(r),
-            false,
-            wait,
-          ],
-        ]),
-    // Admin → Integrations: Beanconqueror off takes its option away.
-    ...(R.homeStatusCache()?.config?.integrationBeanconqueror === false
+    [
+      ICON.trace,
+      __WEBUI_TEXT__("stats.view_trace"),
+      wait || __WEBUI_TEXT__("stats.view_trace_hint"),
+      () => openShotTrace(r),
+      false,
+      wait,
+    ],
+    // Admin → Integrations: Beanconqueror off takes its option away, and so
+    // does being offline: it opens through the controller or the companion.
+    ...(R.offlineView || R.homeStatusCache()?.config?.integrationBeanconqueror === false
       ? []
       : [
           __WEBUI_TEXT__("stats.open_in"),
@@ -3552,16 +3529,8 @@ export function init() {
   R.armStickyBar("shotStickySentinel");
   renderStatsDurChart();
 }
-// With the controller off the page lists the companion's archive alone (records.js) under its
-// whole-history header, unfiltered (the filter button is hidden); rows offer no trace, which
-// needs the controller.
-export const showArchive = () => {
-  shotFilterReset();
-  applyShotPage({ bootId: R.bootId, total: 0, hasMore: false, shots: [] }, "replace");
-  refreshMergedHeader();
-  R.paint(renderShots);
-  R.archiveViewNote();
-};
+// The out-of-reach overlay opens Shots and History from the offline copy (runtime.js).
+export const openOffline = openOfflineCopy;
 // The route opens the page: a cold entry subscribes and waits for its page.
 export const start = startStatsStream;
 // Through the companion the page stands ready before its first visit (app.js).

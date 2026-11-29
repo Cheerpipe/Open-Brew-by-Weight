@@ -110,7 +110,8 @@ Versioning:
   (from `./scripts/dev test normal`'s build), then update the companion's copy.
   SHA-256 of the current file:
   `8f431ee02d5a026e18402e4a18857b8c22fea3e4126c52b6d362dd3cab12fa92`.
-- Consumed by the firmware host test `src/tests/stats_header_host_test.cpp`
+- Consumed by the firmware host test `src/tests/stats_header_host_test.cpp`,
+  by the Web UI's offline copy (`src/tests/web_contracts/86-offline-copy.inc.js`)
   and by the companion's tests.
 
 ## Companion record frames v1
@@ -134,7 +135,9 @@ Versioning:
   and 100, another active preset, a scrolled page, an export window over two
   frames, Home's rows-only fetch, and History in both orders, by type and as
   a fetch. The companion's replica must serve each frame for frame, every
-  member but `tag`, `seq` and `request`. The senders, the row formatter, the
+  member but `tag`, `seq` and `request`; the Web UI's offline copy must serve
+  the same pages and headers (rows and members compared as parsed JSON) for
+  every case but Home's fetch. The senders, the row formatter, the
   header, the trace frame and the sealer are the firmware's own; the store,
   its curves and the trace bytes are fixtures (the History store pages as
   `HistoryLog::copyPage` does), and the MAC is zeros (the link vectors cover

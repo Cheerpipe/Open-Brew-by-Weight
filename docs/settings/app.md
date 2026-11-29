@@ -54,11 +54,12 @@ Clearing its data returns them to their defaults, and a
 - **Shot card colors** chooses how the Home shot card uses color; see
   [Shot card colors](theme.md#shot-card-colors) for what each mode does.
 
-## Shots with the controller off
+## Shots offline
 
-The app keeps no copy of your shots on the device. Opened through the
-[companion](../features/companion.md#with-the-controller-off), it can show
-the shots and activations the companion keeps while the controller is off,
-as long as **Shot archive in the companion** is on in Admin → Companion.
-Copies that earlier versions of the app kept on the device are deleted the
-first time the new version opens.
+Opened through the [companion](../features/companion.md#your-shots-offline),
+the app keeps a copy of your shots and activations on this device, so
+**Shots** and **History** open even when nothing is in reach, as long as
+**Shot archive in the companion** is on in Admin → Companion. Opened directly
+or through your own HTTPS proxy, it keeps none. Copies that earlier versions
+of the app kept on the device are deleted the first time the new version
+opens.

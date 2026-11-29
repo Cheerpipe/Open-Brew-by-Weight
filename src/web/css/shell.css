@@ -1427,7 +1427,7 @@ html.themeDark #launchIntro {
   cursor: pointer;
 }
 
-#webUiArchive {
+#webUiOffline {
   min-height: 2.75rem;
   padding: 0.5rem 1.25rem;
   border: 1px solid var(--pri);
@@ -1438,14 +1438,10 @@ html.themeDark #launchIntro {
   cursor: pointer;
 }
 
-/* The archive view is read-only: list controls that need the
-   controller go, and so do the header signals and the bars they leave empty. */
-.archiveView :is(#wifiSignal, #bluetoothSignal, #liveShotOpen),
-.archiveView :is(#shotLogPanel, #historyPanel) .glassBar,
-.archiveView :is(#statsWindow, #shotSort, #shotFilterButton, #exportShotsButton),
-.archiveView :is(#historySort, #historyFilterButton, #exportHistoryButton),
-.archiveView #historyRows .shotDel,
-.inactiveOverlay.isLogin #webUiArchive {
+/* Offline, the header signals say nothing and a record cannot be deleted. */
+.offlineView :is(#wifiSignal, #bluetoothSignal, #liveShotOpen),
+.offlineView #historyRows .shotDel,
+.inactiveOverlay.isLogin #webUiOffline {
   display: none;
 }
 

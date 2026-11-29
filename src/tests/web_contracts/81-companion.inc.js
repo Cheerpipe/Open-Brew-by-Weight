@@ -160,8 +160,9 @@
   {
     const calls = [];
     let status = {name: 'nas', paired: false, pairing: {state: 'unpaired'}};
+    const erased = [];
     const run = vm.createContext({location: {protocol: 'https:'}, uiState: {companionHere: null},
-      sleep: async () => {},
+      sleep: async () => {}, noteOfflineCopy: (facts) => erased.push(facts),
       fetchJson: async (path, options) => {
         calls.push([path, options?.method || 'GET', options?.headers?.['Content-Type']]);
         if (path === '/__companion/pair') {
@@ -179,6 +180,7 @@
     (async () => {
       assert.equal((await run.companionHere()).name, 'nas');
       assert.equal(run.companionPairable(), true);
+      assert.deepEqual(erased, [null], 'an unpaired companion erases the offline copy');
       await run.companionHere();
       assert.equal(calls.length, 1, 'the status is asked once per page unless fresh');
       await run.pairCompanionHere();

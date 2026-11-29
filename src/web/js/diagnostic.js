@@ -452,6 +452,19 @@ function renderScreen() {
     : files.refused > 0
       ? R.sub(states[1], [files.refused, files.lastPath])
       : states[files.legacy ? 2 : 0];
+  // What this browser keeps for offline, and why its last update failed.
+  const copy = R.offlineCopy();
+  $("dUiCopy").textContent =
+    (copy?.at
+      ? R.sub(__WEBUI_TEXT__("diagnostic.screen_offline_copy_value"), [
+          copy.shots,
+          copy.history,
+          new Date(copy.at).toLocaleString(),
+        ])
+      : __WEBUI_TEXT__("diagnostic.screen_offline_copy_none")) +
+    (copy?.failed
+      ? " · " + R.sub(__WEBUI_TEXT__("diagnostic.screen_offline_copy_failed"), [copy.failed])
+      : "");
   logHistoryControls();
 }
 // Diagnostic → Push: each value says where a notification stopped. Over HTTPS

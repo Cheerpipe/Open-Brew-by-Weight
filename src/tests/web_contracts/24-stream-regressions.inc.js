@@ -270,9 +270,11 @@ int main(){
 // `cursor` and the handler dispatch honors it ahead of the resync gate.
 {
   const onMessage = compactSource(blockAt(runtimeJs, 'function startUiStream('));
-  const handlerAt = onMessage.indexOf('if(stream.cursor||!shotResync||data.snapshot)stream.frame(data)');
+  const handlerAt = onMessage.indexOf('if(deliverUiFrame(data))return');
   const gateAt = onMessage.indexOf('if(shotResync&&!data.snapshot)return');
   if (handlerAt < 0 || gateAt < 0 || handlerAt > gateAt ||
+      !codeIncludes(blockAt(runtimeJs, 'function deliverUiFrame('),
+          'if (stream && (stream.cursor || !shotResync || data.snapshot)) stream.frame(data);') ||
       !codeIncludes(blockAt(viewJs.diagnostic, 'const logStream = {'), 'cursor:true,')) {
     throw new Error('Log frames must be dispatched before the stream resync gate');
   }

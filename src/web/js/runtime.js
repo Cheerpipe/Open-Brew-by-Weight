@@ -974,6 +974,7 @@ function sessionShotLive() {
 // trace capture): it reads no stored trace or old curve and exports nothing
 // meanwhile.
 function shotRunning() {
+  if (offlineView) return false; // The last frames before going offline say nothing now.
   const s = homeFrame?.status;
   return sessionShotLive() || !!(s?.cycle?.active || s?.cycle?.capturing);
 }
@@ -2711,9 +2712,9 @@ function commandMessages(path, v) {
 }
 {
   const r = $("webUiReload"),
-    o = $("webUiArchive");
+    o = $("webUiOffline");
   if (r) r.onclick = () => claimWebUiOwnership();
-  if (o) o.onclick = openArchiveView;
+  if (o) o.onclick = openOfflineView;
 }
 function setInactiveError(text) {
   const el = $("inactiveError");
@@ -3079,7 +3080,7 @@ function beginNetworkReconnectWait() {
   setOverlayReconnectMode(true);
   if (webUiOwner) deactivateWebUi("reconnect");
   else showInactiveOverlay();
-  offerArchiveView(!firmwareRestart);
+  offerOfflineView(!firmwareRestart);
   updateReconnectCountdown();
   networkReconnectTimer = setInterval(updateReconnectCountdown, 1e3);
   networkReconnectPollTimer = setTimeout(
@@ -3116,7 +3117,7 @@ function hideInactiveOverlay() {
   if (!el || !el.classList.contains("isVisible")) return;
   el.classList.remove("isVisible");
   document.body.classList.remove("webUiInactive");
-  offerArchiveView(false);
+  offerOfflineView(false);
   // The page comes back; the fading overlay is out of focus and reach.
   for (const n of el.parentElement.children) n.inert = n === el;
   clearTimeout(inactiveOverlayTimer);
@@ -3160,7 +3161,7 @@ function setOverlayOutOfReach() {
   outOfReachOverlay = true;
   setInactiveHint(__WEBUI_TEXT__("shell.out_of_reach_hint"));
   showInactiveOverlay();
-  offerArchiveView(true);
+  offerOfflineView(true);
 }
 // A binary download through the device slot. Errors carry the HTTP status
 // and the firmware's error code; `cache` lets immutable records (shot
@@ -3286,7 +3287,9 @@ async function api(path, options = {}) {
   }
   return data;
 }
+// Offline, pages from the copy say nothing about reaching the controller.
 function noteReachOk() {
+  if (offlineView) return;
   if (reachFails) clearMessage();
   reachFails = 0;
   if (outOfReachOverlay) {
@@ -3544,11 +3547,12 @@ function companionHere(fresh) {
     companionHereLoad = fetchJson("/__companion/status", { cache: "no-store" }, 4e3)
       // A reply that did not come keeps the last good answer (I12): the
       // archive rows and a 500/1000 selection never vanish for one failure.
-      .then(
-        ([r, j]) =>
-          (uiState.companionHere =
-            r.ok && typeof j?.paired === "boolean" ? j : uiState.companionHere),
-      )
+      // An unpaired companion or its archive off erases the offline copy.
+      .then(([r, j]) => {
+        const fresh = r.ok && typeof j?.paired === "boolean";
+        if (fresh && (!j.paired || !j.archive?.on)) noteOfflineCopy(null);
+        return (uiState.companionHere = fresh ? j : uiState.companionHere);
+      })
       .catch(() => uiState.companionHere);
   return companionHereLoad;
 }
@@ -3615,11 +3619,7 @@ async function claimWebUiOwnership(claimed) {
     endNetworkReconnectWait();
     webUiOwner = true;
     webUiInactiveReason = "";
-    if (archiveView) {
-      archiveView = false;
-      document.body.classList.remove("archiveView");
-      clearMessage();
-    }
+    leaveOfflineView();
     resetWebUiInactivity();
     startUiStream();
     noteWebUiPowerActivity();
@@ -3660,6 +3660,8 @@ async function showSignIn(signedOut) {
   const overlay = $("webUiInactive");
   if (!overlay || !$("webUiLogin")) return;
   if (signedOut) storeSession("", false);
+  // A sign-in prompt erases the offline copy: it is kept only for a remembered sign-in.
+  noteOfflineCopy(null);
   // Several requests can fail at once; one sign-in form is enough.
   if (overlay.classList.contains("isLogin") && overlay.classList.contains("isVisible")) return;
   if (webUiOwner) {
@@ -5821,15 +5823,7 @@ function startUiStream() {
       uiFrameAt = Date.now();
       clearTimeout(shotDeadline);
       if (data.type === "alive") return;
-      // A subscribed type's frames go to its handler (or to one that claims a
-      // request of its own, as the hero deck's Stats fetch); a pending resync drops
-      // all but snapshots and cursor-carrying frames (the log) until then.
-      const stream =
-        Object.values(streamHandlers).find((h) => h.claim?.(data)) || streamHandlers[data.type];
-      if (stream) {
-        if (stream.cursor || !shotResync || data.snapshot) stream.frame(data);
-        return;
-      }
+      if (deliverUiFrame(data)) return;
       if (shotResync && !data.snapshot) return;
       if (data.type === "home") {
         const paddleOff =
@@ -6796,6 +6790,16 @@ function noteUiSent(power) {
   uiSentAt = Date.now();
   if (power) uiPowerAt = uiSentAt;
 }
+// A subscribed type's frames go to its handler (or to one that claims a
+// request of its own, as the hero deck's Stats fetch); a pending resync drops
+// all but snapshots and cursor-carrying frames (the log) until then. Returns
+// whether a handler owns the frame; the offline copy delivers its pages here.
+function deliverUiFrame(data) {
+  const stream =
+    Object.values(streamHandlers).find((h) => h.claim?.(data)) || streamHandlers[data.type];
+  if (stream && (stream.cursor || !shotResync || data.snapshot)) stream.frame(data);
+  return !!stream;
+}
 function sendUiOperation(op) {
   if (shotWs?.readyState !== 1) return;
   shotWs.send(JSON.stringify(op));
@@ -6809,10 +6813,15 @@ function diagSnapshotOk(s) {
     typeof s.scale?.controlState === "string"
   );
 }
-// With the controller off, an installed app reached through a paired
-// companion opens Shots and History read-only from the companion's archive
-// (records.js); the companion answers a browser it has seen signed in.
-let archiveView = false;
+// Offline: with nothing in reach, Shots and History read this browser's copy
+// of the companion's archive (records.js), kept only through a paired
+// companion with its shot archive on and, with a Web UI password, only for a
+// remembered sign-in. The ui-stream socket becomes a local one the copy
+// answers, so both pages run as they do online; any other page tries to
+// reconnect first. The marker ({at, shots, history, auth, failed}) says what
+// the copy holds, for the overlay and Diagnostic, without opening it.
+let offlineView = false;
+const OFFLINE_KEY = "obbwCopy";
 // Removes the record copy that older versions kept in this browser.
 try {
   localStorage.removeItem("obbwOfflineCopy");
@@ -6820,35 +6829,95 @@ try {
 } catch {
   // Storage blocked or full: there is no legacy copy to clear.
 }
-// The out-of-reach overlay offers it once the companion answers now that its
-// archive is on and holds records (the last good answer that stands in for
-// a failed request does not count); `on` false withdraws the offer.
-function offerArchiveView(on) {
-  const b = $("webUiArchive"),
+function offlineCopy() {
+  try {
+    const c = JSON.parse(localStorage.getItem(OFFLINE_KEY) || "null");
+    return c && (!c.auth || localStorage.getItem(SESSION_KEY)) ? c : null;
+  } catch {
+    return null;
+  }
+}
+function offlineCopyAllowed() {
+  try {
+    return !sessionToken() || !!localStorage.getItem(SESSION_KEY);
+  } catch {
+    return false;
+  }
+}
+// null erases the copy; the first one asks the browser to keep it under storage pressure.
+function noteOfflineCopy(facts) {
+  try {
+    if (!facts) {
+      if (localStorage.getItem(OFFLINE_KEY) === null) return;
+      localStorage.removeItem(OFFLINE_KEY);
+      indexedDB.deleteDatabase("obbw-copy");
+      return;
+    }
+    if (!localStorage.getItem(OFFLINE_KEY)) navigator.storage?.persist?.().catch(() => {});
+    localStorage.setItem(OFFLINE_KEY, JSON.stringify({ ...facts, auth: !!sessionToken() }));
+  } catch {
+    // Storage blocked or full: this browser keeps no copy.
+  }
+}
+// The out-of-reach overlay offers the copy once it holds records, or once the
+// companion answers now that its archive holds records the copy can take (the
+// last good answer that stands in for a failed request does not count); `on`
+// false withdraws the offer.
+function offerOfflineView(on) {
+  const b = $("webUiOffline"),
+    held = offlineCopy(),
     last = uiState.companionHere;
   if (!b) return;
-  b.hidden = true;
-  if (on)
+  b.hidden = !on || !(held?.shots > 0 || held?.history > 0);
+  if (on && b.hidden && offlineCopyAllowed() && navigator.serviceWorker?.controller)
     companionHere(true).then((c) => {
       const a = c !== last && c?.paired && c.archive;
       b.hidden =
         !document.body.classList.contains("webUiInactive") ||
-        !(a?.on && a.available && (a.shotsTotal > 0 || a.historyTotal > 0));
+        !(a?.on && a.copy && a.available && (a.shotsTotal > 0 || a.historyTotal > 0));
     });
 }
-function openArchiveView() {
-  archiveView = true;
-  document.body.classList.add("archiveView");
+async function openOfflineView() {
+  try {
+    await (await ensureViewHook("stats")).openOffline();
+  } catch {
+    message(__WEBUI_TEXT__("shell.unable_to_load_view"), "error");
+  }
+}
+// The copy's answer(op) serves every op this page sends while offline.
+function enterOfflineView(answer) {
+  stopUiStream();
+  offlineView = true;
+  document.body.classList.add("offlineView");
+  shotWs = { readyState: 1, send: (text) => answer(JSON.parse(text)), close() {} };
   hideInactiveOverlay();
   routeRendererHook(/^\/(stats|history)$/.test(location.pathname) ? location.pathname : "/stats");
 }
-// With the controller off, every page but Shots and History is out of reach again.
-function closeArchivePage() {
-  if (!networkReconnectWait) return setOverlayOutOfReach();
-  showInactiveOverlay();
-  offerArchiveView(true);
+// A reconnect closes the local socket: the pages subscribe again on the real one.
+function leaveOfflineView() {
+  if (!offlineView) return;
+  offlineView = false;
+  document.body.classList.remove("offlineView");
+  clearMessage();
+  stopUiStream();
 }
-const archiveViewNote = () => message(__WEBUI_TEXT__("runtime.archive_view_note"));
+// Offline, any other page tries Reload first: in reach, it opens live; out of
+// reach, the overlay stays with its offer.
+function closeOfflinePage() {
+  showInactiveOverlay();
+  offerOfflineView(true);
+  claimWebUiOwnership();
+}
+function offlineViewNote() {
+  const at = offlineCopy()?.at;
+  message(
+    sub(__WEBUI_TEXT__("runtime.offline_view_note"), [
+      at ? new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—",
+    ]),
+  );
+}
+// The record pages run while this window owns the controller, and offline.
+const recordsActive = () => offlineView || webUiPollingActive();
 // After the first view paints, subscribe the standing Settings stream in the
 // background; compat mode has no Settings view. Stats and History subscribe
 // on their first visit (their module owns the subscription) and then stay
@@ -6916,6 +6985,8 @@ function closeHiddenStream() {
 function onPageVisibility() {
   clearTimeout(hiddenClose);
   hiddenClose = 0;
+  // Offline, the local socket stays open and nothing is in reach to resume.
+  if (offlineView) return;
   if (document.hidden) {
     hiddenAt = Date.now();
     hiddenPerf = performance.now();
@@ -8482,9 +8553,15 @@ async function command(path, value = {}, soft, okMsg, failMsg, busyId) {
 export {
   SHELL_FW_VERSION,
   commandFailMessage,
-  archiveView,
-  archiveViewNote,
-  closeArchivePage,
+  offlineView,
+  offlineViewNote,
+  offlineCopy,
+  offlineCopyAllowed,
+  noteOfflineCopy,
+  enterOfflineView,
+  closeOfflinePage,
+  recordsActive,
+  deliverUiFrame,
   pad2,
   randomHex,
   sleep,
