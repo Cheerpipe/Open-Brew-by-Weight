@@ -456,7 +456,8 @@ which survives restarts on its own flash space: the newest records come first,
 five at a time, with small paging buttons to reach the older ones. Each row
 shows what happened in plain words (for example how low the memory fell or
 which task held a lock too long), and tapping a row unfolds the complete
-detail. A missing time means the device clock was not yet synchronized when it
+detail. Phone screens leave out the level column; the unfolded detail still
+shows it. A missing time means the device clock was not yet synchronized when it
 happened. **Download**
 saves the whole saved log as a text file, and **Delete** there (or the
 `AUDIT_CLEAR` USB command) removes the records permanently. When a problem is

@@ -69,6 +69,18 @@
   background: var(--pa);
 }
 
+/* Dates, levels and event names wrap between words; only Detail breaks anywhere. */
+#auditTable tr:not(.auditDetailRow) > :nth-child(-n + 3) {
+  overflow-wrap: normal;
+}
+
+/* Phones have no room for Level; an opened row still shows it. */
+@media (width < 700px) {
+  #auditTable tr:not(.auditDetailRow) > :nth-child(2) {
+    display: none;
+  }
+}
+
 .auditPager {
   display: flex;
   align-items: center;
