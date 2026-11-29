@@ -966,10 +966,11 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
         (/^(machineRow|machineRowState|machineId|machineIdState|machineIdDetail|state|homeLaMarzocco\w+|scaleWeight|preferredScale|cupWeight)$|Row(Value|Hint)$/.test(id)
           ? (slots[id] ||= el()) : null))},
     document: {querySelector: () => null, hidden: false}, __LA_MARZOCCO__: true, __REMOTE_CONTROL__: false,
+    navigator: {vibrate: (ms) => buzzes.push(ms)},
     setInterval: () => 0, setTimeout: (fn, ms) => timers.push({fn, ms}),
     clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; },
     Date: {now: () => now * 1000}};
-  const timers = [];
+  const timers = [], buzzes = [];
   vm.runInNewContext(viewJs.home.replace(/import\s*\*\s*as\s+R\s+from\s*['"][^'"]+['"];?/, '')
       .replace(/export /g, ''), context);
   context.initMachinePower();
@@ -1021,21 +1022,28 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   click(0);
   assert.deepEqual(sent, [['/api/v1/machine/la-marzocco', {action: 'power', on: true}]]);
   assert.equal(button.disabled, true, 'blocked while the request is in flight');
-  // A hold sends after 900 ms; letting go first cancels it.
+  // A mouse hold sends after 900 ms, a touch hold after 1.2 s with a grown
+  // ring; letting go first cancels it.
   now += 31;
   apply(frame(off));
-  const pointer = (type) => button.listeners[type].forEach((fn) => fn({button: 0, pointerId: 1}));
+  const pointer = (type, pointerType = 'mouse') =>
+    button.listeners[type].forEach((fn) => fn({button: 0, pointerId: 1, pointerType}));
   pointer('pointerdown');
-  assert(button.classList.contains('holding') && timers.at(-1).ms === 900);
+  assert(button.classList.contains('holding') && !button.classList.contains('touch') && timers.at(-1).ms === 900);
   pointer('pointerup');
   assert(!button.classList.contains('holding') && timers.at(-1).fn === null && sent.length === 1);
-  pointer('pointerdown');
+  pointer('pointerdown', 'touch');
+  assert(button.classList.contains('touch') && timers.at(-1).ms === 1200);
+  pointer('pointerup', 'touch');
+  pointer('pointerdown', 'touch');
   apply(frame({powerState: 'ON', readiness: 'ready'}));  // The machine changed during the hold.
   timers.at(-1).fn();
   assert.equal(sent.length, 1, 'a hold never sends an action the button no longer offers');
-  pointer('pointerup');
-  pointer('pointerdown');
+  assert.equal(buzzes.length, 0, 'a cancelled touch hold never buzzes');
+  pointer('pointerup', 'touch');
+  pointer('pointerdown', 'touch');
   timers.at(-1).fn();
+  assert.deepEqual(buzzes, [30], 'a completed touch hold buzzes once');
   assert.deepEqual(sent.at(-1), ['/api/v1/machine/la-marzocco', {action: 'power', on: false}]);
   assert.equal(sent.length, 2, 'a completed hold sends the command');
   assert(!button.classList.contains('holding'), 'the ring fades out as soon as the hold acts');

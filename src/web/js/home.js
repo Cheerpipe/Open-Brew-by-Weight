@@ -325,9 +325,11 @@ function renderMachinePower(s, lm, power, active, warming) {
 }
 // Acts only if the button still offers the action the person started on:
 // a state change or a lock during the hold or between key presses cancels.
-async function sendMachinePower(turn) {
+// A completed touch hold buzzes where the browser can.
+async function sendMachinePower(turn, buzz) {
   const b = $("machinePower");
   if (b.disabled || b.dataset.turn !== turn) return;
+  if (buzz) navigator.vibrate?.(30);
   const pending = (powerPending = { on: turn === "on", until: Date.now() + 30000 });
   powerArmed = null;
   renderLaMarzoccoBoilers();
@@ -345,7 +347,8 @@ function initMachinePower() {
   const b = $("machinePower");
   if (!b) return;
   // The ring fills by CSS while the timer runs and fades out once the hold
-  // acts; letting go first cancels. A touch grows it past the finger.
+  // acts; letting go first cancels. A touch grows it past the finger and
+  // takes a little longer.
   let timer = 0;
   const release = () => {
     clearTimeout(timer);
@@ -358,10 +361,11 @@ function initMachinePower() {
     } catch {
       // A synthetic pointer has nothing to capture.
     }
-    b.classList.toggle("touch", e.pointerType !== "mouse");
+    const touch = e.pointerType !== "mouse",
+      turn = b.dataset.turn;
+    b.classList.toggle("touch", touch);
     b.classList.add("holding");
-    const turn = b.dataset.turn;
-    timer = setTimeout(() => (release(), sendMachinePower(turn)), 900);
+    timer = setTimeout(() => (release(), sendMachinePower(turn, touch)), touch ? 1200 : 900);
   });
   b.addEventListener("pointerup", release);
   b.addEventListener("pointercancel", release);

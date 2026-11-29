@@ -715,6 +715,10 @@
   transition: stroke-dashoffset 0.9s linear;
 }
 
+.machinePower.touch.holding .mpHold {
+  transition-duration: 1.2s;
+}
+
 .machinePower.armed .mpHold {
   opacity: 1;
   stroke-dashoffset: 50;
