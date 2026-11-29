@@ -111,7 +111,10 @@ function addNumberKeys(root) {
       u.setAttribute("aria-hidden", "true");
       Object.defineProperty(f, "value", {
         get: () => d.get.call(f),
-        set: (v) => (d.set.call(f, v), sync()),
+        set(v) {
+          d.set.call(f, v);
+          sync();
+        },
       });
       f.addEventListener("input", sync);
       sync();
