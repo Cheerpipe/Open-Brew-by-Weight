@@ -86,6 +86,11 @@ body.sheetOpen {
   margin-bottom: 0.35rem;
 }
 
+/* A modal dialog shows its handle only as a phone's bottom sheet (below). */
+.sheetDialog .sheetGrab {
+  display: none;
+}
+
 /* The page sheet: an optional one-line head over its scrolling content, and
 the confirmation step a destructive menu item swaps in. */
 .pageSheet {
@@ -194,10 +199,6 @@ the confirmation step a destructive menu item swaps in. */
 
 /* A modal dialog keeps its own centred box on wider screens and rises as a
 bottom sheet on phones, its handle pinned while its content scrolls. */
-.sheetDialog .sheetGrab {
-  display: none;
-}
-
 @media (width < 700px) {
   .sheetDialog {
     inset: auto 0 0;

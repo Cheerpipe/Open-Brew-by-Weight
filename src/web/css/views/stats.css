@@ -72,8 +72,7 @@ again with the key under To on the narrowest phones. */
 .statsRange button {
   display: grid;
   place-items: center;
-  align-self: end;
-  justify-self: end;
+  place-self: end;
   width: var(--key);
   padding: 0;
   border: 1.5px solid var(--pri);

@@ -303,42 +303,6 @@ body {
   min-width: 0;
 }
 
-/* On a phone a header panel moves into the page sheet (components/sheet.css):
-   it sheds its floating box and its title, which the sheet's head carries,
-   and its rows take a thumb's height. */
-.pageSheet .signalDetails {
-  position: static;
-  width: auto;
-  max-width: none;
-  padding: 0 0.4rem;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  font-size: 0.95rem;
-}
-
-.pageSheet .signalDetails > strong,
-.pageSheet .quickPanel > header {
-  display: none;
-}
-
-.pageSheet .signalDetails:not(.quickPanel) p {
-  align-items: center;
-  min-height: 3.2rem;
-  margin: 0;
-  border-bottom: 1px solid var(--ln);
-}
-
-.pageSheet .signalDetails:not(.quickPanel) p:last-child {
-  border-bottom: 0;
-}
-
-.pageSheet .qsRow {
-  min-height: 3.4rem;
-  font-size: 0.95rem;
-}
-
 /* In the sheet each status leads with a dot in the header icon's colours:
    green when fine, amber when weak or partial, red when the scale battery
    runs out, grey when off or unknown. The battery adds a bar of its charge. */
@@ -724,6 +688,42 @@ body {
   background: var(--in);
   color: var(--mu);
   font-size: 0.76rem;
+}
+
+/* On a phone a header panel moves into the page sheet (components/sheet.css):
+   it sheds its floating box and its title, which the sheet's head carries,
+   and its rows take a thumb's height. */
+.pageSheet .signalDetails {
+  position: static;
+  width: auto;
+  max-width: none;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 0.95rem;
+}
+
+.pageSheet .signalDetails > strong,
+.pageSheet .quickPanel > header {
+  display: none;
+}
+
+.pageSheet .signalDetails:not(.quickPanel) p {
+  align-items: center;
+  min-height: 3.2rem;
+  margin: 0;
+  border-bottom: 1px solid var(--ln);
+}
+
+.pageSheet .signalDetails:not(.quickPanel) p:last-child {
+  border-bottom: 0;
+}
+
+.pageSheet .qsRow {
+  min-height: 3.4rem;
+  font-size: 0.95rem;
 }
 
 .pageNav {

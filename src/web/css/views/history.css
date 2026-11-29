@@ -31,11 +31,6 @@
   color: var(--fg);
 }
 
-.dcBarX .old b {
-  color: var(--mu);
-  font-weight: 400;
-}
-
 /* Drawn as a dashed fill: iOS WebKit drops a dashed border on a box with
    no width, leaving only its first dash. */
 .dcMark {
@@ -122,10 +117,7 @@
   }
 
   .dcUse span {
-    left: auto;
-    right: 0;
-    top: auto;
-    bottom: 0.3rem;
+    inset: auto 0 0.3rem auto;
     transform: none;
     text-align: right;
   }
@@ -1231,15 +1223,6 @@ label's margin and the text field's height. */
   background: var(--pa);
 }
 
-.histFilterItem:has(input:disabled) {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.histFilterItem:has(input:disabled):hover {
-  background: none;
-}
-
 /* A tag beside a menu item's title, such as the active preset. */
 .menuTag {
   margin-left: 0.35rem;
@@ -1319,12 +1302,10 @@ label's margin and the text field's height. */
   display: none;
 }
 
-#historyTable td.shotDur small {
-  display: inline;
-  margin-left: 0.22em;
-  font-size: 0.9em;
-  font-weight: 600;
+/* The drip chart's labels of older shots (.dcBarX). */
+.dcBarX .old b {
   color: var(--mu);
+  font-weight: 400;
 }
 
 .menuDanger,
@@ -1386,6 +1367,23 @@ label's margin and the text field's height. */
 .pageSheet .histFilterReset {
   min-height: 2.4rem;
   padding: 0 0.9rem;
+}
+
+.histFilterItem:has(input:disabled) {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.histFilterItem:has(input:disabled):hover {
+  background: none;
+}
+
+#historyTable td.shotDur small {
+  display: inline;
+  margin-left: 0.22em;
+  font-size: 0.9em;
+  font-weight: 600;
+  color: var(--mu);
 }
 
 .otaProgress {
