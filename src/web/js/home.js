@@ -345,7 +345,7 @@ function initMachinePower() {
   const b = $("machinePower");
   if (!b) return;
   // The ring fills by CSS while the timer runs and fades out once the hold
-  // acts; letting go first cancels.
+  // acts; letting go first cancels. A touch grows it past the finger.
   let timer = 0;
   const release = () => {
     clearTimeout(timer);
@@ -358,6 +358,7 @@ function initMachinePower() {
     } catch {
       // A synthetic pointer has nothing to capture.
     }
+    b.classList.toggle("touch", e.pointerType !== "mouse");
     b.classList.add("holding");
     const turn = b.dataset.turn;
     timer = setTimeout(() => (release(), sendMachinePower(turn)), 900);
