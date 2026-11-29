@@ -40,15 +40,16 @@ See [Linea Micra](linea-micra.md#recognize-paddle-wake-gestures).
 - **Paddle:** from Ready or during a brew, ON then OFF within the **gesture**
   time is a rinse. Holding ON past that time keeps a brew (or, if
   the [scale guard](no-scale-bbw.md) is armed, may refuse to close the machine
-  circuit). An Armed rinse from Ready does not run water unless **Allow rinse
-  while Armed** is on; the gesture still uses up the missing-scale warning.
+  circuit). An Armed rinse from Ready runs while **Rinse without a scale** is
+  on (the default) and leaves the missing-scale warning for your next shot.
+  Turn it off and the gesture runs no water but uses up the warning.
 - **Momentary / reed:** a long-press that **starts from idle** (off / confirmed
   off) and reaches the gesture time is a rinse. In **Pressed** the shot
   starts on press and demotes to rinse at the threshold. In **Released**
   rinse starts directly (never a shot). A long-press during assumed/confirmed
   on of an existing shot is not a rinse. The same Armed-rinse rule applies:
-  default off keeps the group from running and uses up the warning; the option
-  on lets the rinse run.
+  by default the rinse runs and the warning stays for your next shot; with
+  **Rinse without a scale** off, no water runs and the warning is used up.
 
 A web rinse (when remote machine control is compiled in) uses the same duration
 and requires Admin unlock. Without unlock, Home shows the version footer

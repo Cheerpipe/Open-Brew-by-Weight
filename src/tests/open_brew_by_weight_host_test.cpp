@@ -4435,9 +4435,9 @@ void ns07b_web_rinse_allowed_while_armed_runs() {
   reachReadyFromBoot();
   processWebCommand(webControlCommand(WebCommandType::RINSE));
   CHECK(stopperState == StopperState::RINSE);
-  CHECK(!noScaleShotGuardArmed);
+  CHECK(noScaleShotGuardArmed);
   CHECK(getRelaySafetySnapshot().closed);
-  CHECK(debugEventExists(DebugCode::NO_SCALE_SHOT_GUARD_CONSUMED));
+  CHECK(!debugEventExists(DebugCode::NO_SCALE_SHOT_GUARD_CONSUMED));
   CHECK(!debugEventExists(DebugCode::NO_SCALE_SHOT_GUARD_BLOCKED));
 }
 
@@ -4503,13 +4503,14 @@ void ns09b_allow_rinse_while_armed_runs() {
   releaseAtPhysicalDuration(rawOnAt, runtimeConfig.rinseGestureMs);
   CHECK(stopperState == StopperState::RINSE);
   CHECK(getRelaySafetySnapshot().closed);
-  CHECK(!noScaleShotGuardArmed);
+  CHECK(noScaleShotGuardArmed);
   CHECK(debugEventExists(DebugCode::RINSE_CLASSIFIED));
-  CHECK(debugEventExists(DebugCode::NO_SCALE_SHOT_GUARD_CONSUMED));
+  CHECK(!debugEventExists(DebugCode::NO_SCALE_SHOT_GUARD_CONSUMED));
   CHECK(!debugEventExists(DebugCode::NO_SCALE_SHOT_GUARD_BLOCKED));
   CHECK(localBuzzer.acceptedRequests == beforeBeeps + 2);
   CHECK(historyLog.count() == 0);
   runLoopAfter(runtimeConfig.rinseDurationMs + 1);
+  CHECK(noScaleShotGuardArmed);
   CHECK(historyLog.count() == 1);
   HistoryPage page;
   historyLog.copyPage(page, 0, 1, ShotLogSortDir::Desc);

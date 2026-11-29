@@ -18,7 +18,7 @@ nor disarmed. See [Linea Micra](linea-micra.md#recognize-paddle-wake-gestures).
 | Mode | Shot without a scale | Rinse without a scale | Cooldown |
 | --- | --- | --- | --- |
 | **Brew manually** (default) | Allowed | Allowed | Not used |
-| **Warn once, then allow** | First attempt is blocked and alerts; later attempts are manual | An Armed rinse runs, because **Rinse without a scale** is on by default. Turn it off and an Armed rinse does not run water; it uses up that warning so the next brew can be manual | Protection returns after the configured delay |
+| **Warn once, then allow** | First attempt is blocked and alerts; later attempts are manual | An Armed rinse runs and keeps the warning for your next shot, because **Rinse without a scale** is on by default. Turn it off and an Armed rinse does not run water; it uses up that warning so the next brew can be manual | Protection returns after the configured delay |
 | **Require a scale** | Blocked unless temporarily allowed with the physical gesture | Blocked unless temporarily allowed with the physical gesture | Protection returns after the configured delay |
 
 In **Require a scale**, shots and rinses cannot start until the scale is usable.
@@ -35,7 +35,8 @@ temporary **Require a scale** override. It defaults to 60 minutes and accepts
 **Rinse without a scale** is on by default. It applies only to **Warn once,
 then allow**. With it on, a rinse while the missing-scale warning is Armed
 still runs. You hear the missing-scale warning when you start the gesture,
-then the rinse sound if you finish it. With it off, that rinse does not run
+then the rinse sound if you finish it. A rinse is not a shot, so the warning
+stays in place and your next shot without a scale still warns. With it off, that rinse does not run
 water. The gesture still uses up that warning, so the next brew can be manual.
 Home **Start rinse** follows the same choice. **Require a scale** still blocks
 rinse unless you complete the temporary physical override.
@@ -81,8 +82,8 @@ each get an entry. A rinse that actually runs is recorded as a rinse instead.
 - **Warn once, then allow:** with BBW on and no scale, the first shot attempt
   warns and stays blocked. Release the activator, then make a fresh attempt
   for manual brewing; protection returns after the cooldown. A rinse while
-  Armed uses up the warning without running water unless **Allow rinse while
-  Armed** is on.
+  Armed runs and keeps the warning for your next shot. With **Rinse without a
+  scale** off, the rinse runs no water and uses up the warning instead.
 - **Require a scale:** repeated ordinary attempts remain blocked. Either
   restore a fresh scale stream or deliberately use the temporary physical
   override above, then start with a new gesture.

@@ -533,16 +533,11 @@ bool beginRinseCycle(ControlSource source) {
   }
   captureCycleCircuitStart();
   emitCircuitCycleAlert(AlertEvent::START_TIMER, true);
-  // Only an Armed no-scale rinse clears the latch; keep Armed when the scale
-  // is usable (e.g. web rinse with a connected scale).
-  if (noScaleShotGuardArmed) {
-    const ScaleLinkSnapshot scaleLink = getScaleLinkSnapshot();
-    const bool scaleUsable =
-        scaleLinkAvailable(scaleLink) && currentWeightIsFresh();
-    if (!scaleUsable &&
-        !noScaleBbwRequiresScale(runtimeConfig.noScaleBbwMode)) {
-      consumeNoScaleShotGuard();
-    }
+  // A rinse is not a shot: it leaves the missing-scale warning for the next
+  // shot. Momentary Pressed consumed it at this hold's blocked press; restore
+  // it (the caller then clears the hold, so its timeout cannot consume again).
+  if (source == ControlSource::PHYSICAL && noScaleShotGuardHold) {
+    armNoScaleShotGuard();
   }
   if (session.startedWithScale) {
     if (!requestRemoteTimerStart()) {

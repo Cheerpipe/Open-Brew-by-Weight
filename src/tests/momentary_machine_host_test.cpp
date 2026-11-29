@@ -724,9 +724,12 @@ void t_rinse_armed_noscale_long_press_allowed_runs() {
   CHECK(localBuzzer.acceptedRequests == beforeBeeps + 1);
   runLoopAfter(runtimeConfig.rinseGestureMs);
   CHECK(stopperState == StopperState::RINSE);
-  CHECK(!noScaleShotGuardArmed);
+  CHECK(noScaleShotGuardArmed);
+  CHECK(!noScaleShotGuardHold);
   CHECK(getRelaySafetySnapshot().closed);
   CHECK(localBuzzer.acceptedRequests >= beforeBeeps + 2);
+  runLoopAfter(100);
+  CHECK(noScaleShotGuardArmed);
 }
 
 void t_rinse_armed_noscale_release_mode_does_not_run() {
