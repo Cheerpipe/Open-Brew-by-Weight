@@ -76,6 +76,11 @@ from a shopping list to your first shot by weight in six steps:
 5. [Connect it to your Wi-Fi](docs/QUICKSTART.md#5-connect-it-to-your-wi-fi)
 6. [Pull the first shot](docs/QUICKSTART.md#6-pull-the-first-shot)
 
+> [!TIP]
+> **Rather not compile anything?** Download a ready-made release and install
+> it with a free tool on Windows, macOS or Linux:
+> [Install a ready-made release](docs/INSTALL_RELEASE.md).
+
 ## Main features
 
 | Need | Feature |
@@ -111,6 +116,7 @@ from a shopping list to your first shot by weight in six steps:
 | Check whether my equipment fits | [Requirements](docs/HARDWARE.md#requirements) and [machine types](docs/HARDWARE.md#machine-types) |
 | Choose a controller and machine build | [Hardware and machine build profiles](docs/BUILD_PROFILES.md) |
 | Build and install the firmware | [Build and USB installation](docs/BUILD.md) |
+| Install the firmware without compiling | [Install a ready-made release](docs/INSTALL_RELEASE.md) |
 | Set up the controller and brew | [First setup and daily use](docs/GETTING_STARTED.md) |
 | Change how brewing works | [Features](docs/README.md#features) and [settings](docs/README.md#settings) |
 | Connect Home Assistant | [Home Assistant setup](docs/features/home-assistant.md) |

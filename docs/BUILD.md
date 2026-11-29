@@ -13,6 +13,11 @@ custom options, development builds and the details behind each check, is in
 [For advanced users](#for-advanced-users) at the end. You do not need it to
 build and install the firmware.
 
+> [!TIP]
+> **Rather not compile anything?** If you only want to install a published
+> version, follow [Install a ready-made release](INSTALL_RELEASE.md) instead:
+> it needs no build tools.
+
 > [!WARNING]
 > **These step-by-step instructions are new and have not been tested on every
 > system yet.** The firmware was developed and tested on macOS. The Linux

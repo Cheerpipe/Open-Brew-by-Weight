@@ -9,7 +9,8 @@ needed rather than reading the entire directory.
 - [Quickstart: from parts to the first shot](QUICKSTART.md)
 - [First setup and daily use](GETTING_STARTED.md)
 - [Hardware and installation prerequisites](HARDWARE.md)
-- [Build, test, and USB installation](BUILD.md)
+- [Build, test, and USB installation](BUILD.md), or
+  [install a ready-made release](INSTALL_RELEASE.md) without compiling
 - [Troubleshooting](FAQ.md), [USB commands](SERIAL_CLI.md), [recovery](EMERGENCY_RECOVERY.md)
 - [Firmware updates (OTA)](features/ota.md), [screenshots](SCREENSHOTS.md)
 - [Technical glossary](GLOSSARY.md), [disclaimer](../README.md#disclaimer)

@@ -23,3 +23,16 @@ Use this list to publish a firmware version. It assumes the
    `artifacts/firmware/<hardware>--<machine>/<ELF SHA>/`, keep the matching
    `.elf` for crash analysis, and create the annotated `vX.Y.Z` tag on the
    release commit.
+7. For each published pair, attach the full USB installation image that
+   [Install a ready-made release](INSTALL_RELEASE.md) uses. Merge it from the
+   step 5 build tree, which holds the bootloader, partition table, initial OTA
+   metadata and application listed in `flash_args`:
+
+   ```sh
+   cd build-idf/<hardware>--<machine>
+   esptool --chip esp32s3 merge-bin \
+     --output openbrewbyweight-X.Y.Z-<hardware>--<machine>-install.bin @flash_args
+   ```
+
+   Attach a `SHA256SUMS` file listing every `-install.bin`, created with
+   `shasum -a 256 *-install.bin > SHA256SUMS`.

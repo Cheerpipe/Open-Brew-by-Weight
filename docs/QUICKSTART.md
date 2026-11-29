@@ -27,6 +27,11 @@ screwdriver.
 
 ## 2. Build and install the firmware
 
+> [!TIP]
+> **Rather not compile anything?** Skip this step's commands and follow
+> [Install a ready-made release](INSTALL_RELEASE.md), then continue with
+> step 3.
+
 On macOS (Linux and Windows steps, and a slower walkthrough, are in the
 [build guide](BUILD.md)):
 
