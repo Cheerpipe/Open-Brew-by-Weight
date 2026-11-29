@@ -4,6 +4,44 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.1.0 — 2026-11-29
+
+Update over Wi-Fi from 2.0.0 as usual: your settings, recipes and shots are
+kept. Ready-made installation files are now published with each release, so
+a new board can be installed without compiling; see
+[Install a ready-made release](docs/INSTALL_RELEASE.md).
+
+- **Turn a La Marzocco machine on and off from Home:** hold the power button
+  on Home; a ring fills while you hold, and phones buzz when it acts. Presets
+  can also set the steam boiler and its power. See
+  [Turn the machine on and off from Home](docs/settings/linea-micra.md#turn-the-machine-on-and-off-from-home).
+- **A preset for when the scale connects:** choose a preset that is selected
+  each time your scale connects. A new permanent **Ristretto** factory preset
+  joins the others, and **Restore** can keep a factory preset's learned data.
+  See [Presets](docs/features/presets.md#apply-a-preset-when-the-scale-connects).
+- **Better drip learning:** the drip wait stays open until the cup leaves,
+  late cups are detected, and the settled yield is recorded. Each shot shows
+  how its hold ended, and a new chart shows how the drip correction was used.
+  See [Drip wait](docs/settings/drip-wait.md).
+- **Stats you can narrow down:** filter by date range or the last 25 shots,
+  see how close each preset cuts to its target, and color charts by distance
+  from the target. Each chart has its own card, and your chart choices are
+  remembered in each browser.
+- **Mahlkönig Grind-by-Sync (untested with a real grinder yet):** the grinder
+  learns from your shots, directly or through a companion. See
+  [Mahlkönig](docs/settings/mahlkonig.md).
+- **Bookoo scales:** Mini and Ultra follow the latest protocol, the scale stays
+  awake while the machine is on, and mute and volume are one setting.
+- **Shots and history without the controller:** through a companion, the browser
+  keeps a copy of your shots and history, and returns to the live view on its
+  own when the controller is back.
+- **Extend and Shorten reach further:** up to 25.5 g, with transitions of up to
+  25.5 s.
+- **Easier on phones:** menus and header panels open as bottom sheets, Home cards
+  close with an undoable ×, and History groups entries by day.
+- **Safer defaults:** the scale guard starts as **Brew manually**, and its
+  warning returns after 30 minutes and stays armed after a rinse.
+
 ## 2.0.0 — 2026-11-11
 
 Install this version over USB with a full erase: earlier shot curves and

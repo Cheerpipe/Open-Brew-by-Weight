@@ -34,5 +34,5 @@ Use this list to publish a firmware version. It assumes the
      --output openbrewbyweight-X.Y.Z-<hardware>--<machine>-install.bin @flash_args
    ```
 
-   Attach a `SHA256SUMS` file listing every `-install.bin`, created with
-   `shasum -a 256 *-install.bin > SHA256SUMS`.
+   Attach a `SHA256SUMS.txt` file listing every published file, created with
+   `shasum -a 256 openbrewbyweight-* > SHA256SUMS.txt`.

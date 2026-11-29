@@ -40,11 +40,11 @@ releases page, follow [Build and install the firmware](BUILD.md) instead.
    | Rancilio Silvia Pro X without a reed switch | `esp32-s3-relay-x1-speaker--rancilio-silvia-pro-x` |
 
    For example:
-   `openbrewbyweight-2.0.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin`.
+   `openbrewbyweight-2.1.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin`.
    [Commands for each machine](BUILD.md#8-commands-for-each-machine) explains
    how to choose between the Silvia Pro X builds.
 
-4. Select the file to download it. Then download **`SHA256SUMS`** from the
+4. Select the file to download it. Then download **`SHA256SUMS.txt`** from the
    same list.
 5. Keep both files in your **Downloads** folder and do not rename them.
 
@@ -52,7 +52,7 @@ releases page, follow [Build and install the firmware](BUILD.md) instead.
 > Use only the file for your machine. Firmware for another machine drives the
 > relay differently.
 
-If the newest release has no file ending in `-install.bin`, that version is
+If the newest release has no `-install.bin` file for your machine, that version is
 not available ready-made. Use an older release that has one, or
 [build it yourself](BUILD.md).
 
@@ -65,22 +65,22 @@ This confirms the file arrived complete and is the one the project published.
 example:
 
 ```powershell
-Get-FileHash "$HOME\Downloads\openbrewbyweight-2.0.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin"
+Get-FileHash "$HOME\Downloads\openbrewbyweight-2.1.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin"
 ```
 
 **macOS:** open **Terminal** (Applications → Utilities → Terminal) and run:
 
 ```sh
-shasum -a 256 ~/Downloads/openbrewbyweight-2.0.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin
+shasum -a 256 ~/Downloads/openbrewbyweight-2.1.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin
 ```
 
 **Linux:** open a terminal and run:
 
 ```sh
-sha256sum ~/Downloads/openbrewbyweight-2.0.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin
+sha256sum ~/Downloads/openbrewbyweight-2.1.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin
 ```
 
-The command prints a long code of letters and digits. Open `SHA256SUMS` with
+The command prints a long code of letters and digits. Open `SHA256SUMS.txt` with
 a text editor (Notepad, TextEdit, or any other) and find the line with your
 file's name. Its code must be **exactly the same**; Windows shows it in
 capital letters, which does not matter. If it differs, delete the file,
@@ -277,13 +277,13 @@ checked in step 2.
 **Windows:**
 
 ```powershell
-esptool --chip esp32s3 --port COM5 write-flash 0x0 "$HOME\Downloads\openbrewbyweight-2.0.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin"
+esptool --chip esp32s3 --port COM5 write-flash 0x0 "$HOME\Downloads\openbrewbyweight-2.1.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin"
 ```
 
 **macOS and Linux:**
 
 ```sh
-esptool --chip esp32s3 --port /dev/cu.usbmodem2101 write-flash 0x0 ~/Downloads/openbrewbyweight-2.0.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin
+esptool --chip esp32s3 --port /dev/cu.usbmodem2101 write-flash 0x0 ~/Downloads/openbrewbyweight-2.1.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin
 ```
 
 The `0x0` is where the file starts on the board. Type it exactly as shown:
