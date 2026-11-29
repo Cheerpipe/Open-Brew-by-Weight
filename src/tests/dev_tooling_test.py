@@ -337,6 +337,13 @@ for area in ("safety", "control", "machine", "scale", "ble", "network",
 dry_run = run("clean", "--dry-run")
 assert dry_run.returncode == 0 and "build-host" in dry_run.stdout
 
+# Release arguments are refused before any Git, network, or build work.
+for args, message in ((("release",), "at least one --machine"),
+                      (("release", "--machine"), "--machine needs an ID"),
+                      (("release", "--tag", "v9"), "unknown release option")):
+    refused = run(*args)
+    assert refused.returncode != 0 and message in refused.stdout + refused.stderr, refused
+
 # Parallel-agent hardening: gates must name changed paths outside an explicit
 # scope instead of silently classifying only what was passed.
 assert dev_module["uncovered_changes"]([]) == []

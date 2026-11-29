@@ -14,25 +14,34 @@ Use this list to publish a firmware version. It assumes the
 4. Complete the [manual test plan](MANUAL_TEST_PLAN.md) items that apply and
    record the HIL evidence, including one OTA update from the previous
    release.
-5. Build each published pair with `./scripts/dev build --release --hardware
-   <id> --machine <id>`. Check that the version shown has no `-dirty` and that
-   the build used no `--development`, `--jtag`, `--no-auth-admin`, or
-   `--flags`; remote machine control ships only as a separately named,
-   documented opt-in image.
-6. Publish each `openbrewbyweight.bin` with its `identity.json` from
-   `artifacts/firmware/<hardware>--<machine>/<ELF SHA>/`, keep the matching
-   `.elf` for crash analysis, and create the annotated `vX.Y.Z` tag on the
-   release commit.
-7. For each published pair, attach the full USB installation image that
-   [Install a ready-made release](INSTALL_RELEASE.md) uses. Merge it from the
-   step 5 build tree, which holds the bootloader, partition table, initial OTA
-   metadata and application listed in `flash_args`:
+5. Push the release commit, then package every published machine. Without
+   `--confirm` the command only builds and packages, so you can inspect the
+   files first:
 
    ```sh
-   cd build-idf/<hardware>--<machine>
-   esptool --chip esp32s3 merge-bin \
-     --output openbrewbyweight-X.Y.Z-<hardware>--<machine>-install.bin @flash_args
+   ./scripts/dev release --machine la-marzocco-linea-micra --machine rancilio-silvia-pro-x
    ```
 
-   Attach a `SHA256SUMS.txt` file listing every published file, created with
-   `shasum -a 256 openbrewbyweight-* > SHA256SUMS.txt`.
+   It refuses to run unless `main` is clean, untracked files included, and
+   matches its upstream, the tag does not exist yet, and `CHANGELOG.md` has
+   the version's entry. For each machine it makes a plain `--release` build
+   with the machine's compatible hardware, checks that the image reports
+   `VERSION+<commit>` with no `-dirty`, and writes to
+   `artifacts/release/vX.Y.Z/`:
+
+   - `openbrewbyweight-X.Y.Z-<hardware>--<machine>.bin`, the OTA image, and
+     its `.identity.json`;
+   - `openbrewbyweight-X.Y.Z-<hardware>--<machine>-install.bin`, the full USB
+     image that [Install a ready-made release](INSTALL_RELEASE.md) uses,
+     merged from the build's `flash_args` (bootloader, partition table,
+     initial OTA metadata and application);
+   - `SHA256SUMS.txt` for every file, and `notes.md` with the CHANGELOG entry
+     and its links pinned to the tag.
+
+   The matching `.elf` for crash analysis stays in
+   `artifacts/firmware/<hardware>--<machine>/<ELF SHA>/`. Remote machine
+   control ships only as a separately named, documented opt-in image, which
+   this command never builds.
+6. Run the same command with `--confirm`. It rebuilds and repackages, creates
+   the annotated `vX.Y.Z` tag on the release commit, pushes the tag and
+   publishes the GitHub release, marked as the latest, with every file.

@@ -602,6 +602,9 @@ commands:
   budget update --from RUN_ID
                              raise only the budgets that run exceeded; no rebuild
   profiles                   list exact profile IDs and compatibility
+  release --machine ID [--machine ID ...] [--confirm]
+                             build and package VERSION for each machine; --confirm
+                             tags it and publishes the GitHub release
   preview [--port N]         serve the Web UI design preview on localhost
   build [flash|ota] [monitor] [ARGS]
   flash|ota [monitor] [ARGS] run one or more ordered firmware stages
@@ -932,6 +935,12 @@ def main() -> int:
                 verbosity,
                 ["Verify physical safety before hardware use"] if transfer else [],
                 interactive=sys.stdin.isatty(), env_extra=env_extra)
+
+        if verb == "release":
+            confirmed, args = extract_switch(args, "--confirm")
+            return execute(command, "R2", [("release", [
+                "./scripts/internal/release", *args, *(["--confirm"] if confirmed else [])])],
+                verbosity, ["Attach the HIL evidence of this release"] if confirmed else [])
 
         if verb == "budget":
             run_id, rest = extract_option(args[1:], "--from")

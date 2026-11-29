@@ -17,6 +17,7 @@ flash over USB.
 | Preview Web UI designs | `./scripts/dev preview` |
 | Lint the Web UI sources | `./scripts/dev test lint` |
 | Validate changes | `./scripts/dev validate` |
+| Package and publish a release | `./scripts/dev release --machine <machine> [--machine <machine> ...] [--confirm]` |
 
 Successful firmware builds automatically retain ELF/BIN pairs in
 `artifacts/firmware/<hardware>--<machine>/<ELF SHA>/`, including `build` without
@@ -26,6 +27,10 @@ its ELF; `./scripts/dev clean` keeps these archives.
 At the end of every successful command that includes `build`, the terminal
 highlights the absolute build-output folder and the absolute `openbrewbyweight.bin`
 path ready for installation.
+
+`release` packages `VERSION` from a clean, pushed `main`; without `--confirm`
+it only builds and writes the files to `artifacts/release/vX.Y.Z/`. See the
+[release checklist](RELEASE.md).
 
 ## Web UI sources
 

@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Private release packager. The supported entry point is scripts/dev release.
+set -euo pipefail
+
+ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)"
+cd "$ROOT"
+# shellcheck source=scripts/openbrewbyweight_idf.sh
+source scripts/openbrewbyweight_idf.sh
+
+confirm=0
+machines=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --confirm) confirm=1 ;;
+    --machine)
+      [[ $# -ge 2 ]] || {
+        echo '--machine needs an ID' >&2
+        exit 2
+      }
+      machines+=("$2")
+      shift
+      ;;
+    *)
+      echo "unknown release option: $1" >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+[[ ${#machines[@]} -gt 0 ]] || {
+  echo 'release needs at least one --machine ID' >&2
+  exit 2
+}
+
+version="$(tr -d '[:space:]' <VERSION)"
+tag="v$version"
+upstream="$(git rev-parse --abbrev-ref --symbolic-full-name 'main@{upstream}')"
+remote="${upstream%%/*}"
+repo="$(git remote get-url "$remote" | sed -E 's#^(https://github.com/|git@github.com:)##; s#\.git$##')"
+head="$(git rev-parse HEAD)"
+
+[[ "$(git branch --show-current)" == main ]] || {
+  echo 'release runs on main' >&2
+  exit 1
+}
+[[ -z "$(git status --porcelain)" ]] || {
+  echo 'the working tree must be clean, untracked files included' >&2
+  exit 1
+}
+git fetch -q "$remote" main --tags
+[[ "$head" == "$(git rev-parse "$upstream")" ]] || {
+  echo "main must match $upstream: push it first" >&2
+  exit 1
+}
+! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || {
+  echo "$tag already exists" >&2
+  exit 1
+}
+grep -q "^## $version " CHANGELOG.md || {
+  echo "CHANGELOG.md has no $version entry" >&2
+  exit 1
+}
+
+obbw_idf_source >/dev/null
+out="artifacts/release/$tag"
+rm -rf "$out"
+mkdir -p "$out"
+for machine in "${machines[@]}"; do
+  hardware="$(python3 scripts/resolve_build_profiles.py --list | awk -v m="$machine" \
+    '$1 == m { found = 1; next } found && /compatible hardware:/ { print $3; exit }')"
+  [[ -n "$hardware" ]] || {
+    echo "unknown machine profile: $machine" >&2
+    exit 1
+  }
+  variant="$hardware--$machine"
+  ./scripts/dev build --release --hardware "$hardware" --machine "$machine"
+  build="build-idf/$variant"
+  identity=""
+  for dir in artifacts/firmware/"$variant"/*/; do
+    cmp -s "$dir/openbrewbyweight.bin" "$build/openbrewbyweight.bin" && identity="$dir/identity.json"
+  done
+  [[ -f "$identity" ]] || {
+    echo "no archived identity for $variant" >&2
+    exit 1
+  }
+  built="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$identity")"
+  [[ "$built" == "$version+${head:0:7}" ]] || {
+    echo "$variant reports $built, not a clean $version" >&2
+    exit 1
+  }
+  name="$out/openbrewbyweight-$version-$variant"
+  cp "$build/openbrewbyweight.bin" "$name.bin"
+  cp "$identity" "$name.identity.json"
+  (cd "$build" && esptool --chip esp32s3 merge-bin --output "$ROOT/$name-install.bin" @flash_args >/dev/null)
+done
+(cd "$out" && shasum -a 256 openbrewbyweight-* >SHA256SUMS.txt)
+
+base="https://github.com/$repo/blob/$tag/"
+awk -v v="$version" '$0 ~ "^## " v " " { on = 1; next } on && /^## / { exit } on' CHANGELOG.md |
+  sed -E "s#\]\((docs/|[A-Z_]+\.md)#](${base}\1#g" >"$out/notes.md"
+
+ls -1 "$out"
+if [[ "$confirm" != 1 ]]; then
+  echo "Dry run: files are in $out. Re-run with --confirm to tag $tag and publish it to $repo."
+  exit 0
+fi
+git tag -a "$tag" -m "Open Brew by Weight $version" "$head"
+git push -q "$remote" "refs/tags/$tag"
+gh release create "$tag" -R "$repo" --verify-tag --latest --title "Open Brew by Weight $version" \
+  --notes-file "$out/notes.md" "$out"/openbrewbyweight-* "$out/SHA256SUMS.txt"
