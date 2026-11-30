@@ -11,10 +11,17 @@ Use this list to publish a firmware version. It assumes the
 3. Run `./scripts/dev validate --risk R3`. It builds the development and the
    release image of every official pair and checks each against its size
    baseline.
-4. Complete the [manual test plan](MANUAL_TEST_PLAN.md) items that apply and
+4. Run `./scripts/dev quality` on the same clean tree. It adds the full
+   Cppcheck, dead-code and preview checks and is the only gate that fails on
+   a size overrun. If its only failed check is `budget-verdict` and the
+   growth is reviewed, accept it with `./scripts/dev budget update --from
+   <run-id>` for that run and commit the budget change, explaining why each
+   budget moved; that commit is the one you tag. Any other failure stops the
+   release. See [size budgets](../VALIDATION.md#size-budgets-and-parallel-work).
+5. Complete the [manual test plan](MANUAL_TEST_PLAN.md) items that apply and
    record the HIL evidence, including one OTA update from the previous
    release.
-5. Push the release commit, then package every published machine. Without
+6. Push the release commit, then package every published machine. Without
    `--confirm` the command only builds and packages, so you can inspect the
    files first:
 
@@ -42,6 +49,6 @@ Use this list to publish a firmware version. It assumes the
    `artifacts/firmware/<hardware>--<machine>/<ELF SHA>/`. Remote machine
    control ships only as a separately named, documented opt-in image, which
    this command never builds.
-6. Run the same command with `--confirm`. It rebuilds and repackages, creates
+7. Run the same command with `--confirm`. It rebuilds and repackages, creates
    the annotated `vX.Y.Z` tag on the release commit, pushes the tag and
    publishes the GitHub release, marked as the latest, with every file.
