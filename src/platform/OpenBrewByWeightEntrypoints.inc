@@ -811,9 +811,13 @@ void serviceHealthThresholdAlerts(uint32_t intervalMaxGapMs) {
   const bool gapClear = intervalMaxGapMs <= HEALTH_LOOP_GAP_CLEAR_MS;
   if (gapHigh && !healthLoopGapAlertLatched) {
     healthLoopGapAlertLatched = true;
-    char detail[24];
-    snprintf(detail, sizeof(detail), "idle=%lu us flash=%u",
-             static_cast<unsigned long>(healthIntervalGapIdleUs),
+    // Milliseconds and short keys keep idle, delay call and flash inside the
+    // persisted audit excerpt; the 5 s task watchdog keeps a gap below the
+    // 9999 ms cap that bounds each value to four digits.
+    char detail[AUDIT_EXCERPT_BYTES];
+    snprintf(detail, sizeof(detail), "idle=%lu dly=%lu fl=%u",
+             static_cast<unsigned long>(std::min<uint32_t>(healthIntervalGapIdleUs / 1000U, 9999U)),
+             static_cast<unsigned long>(std::min<uint32_t>(healthIntervalGapDelayUs / 1000U, 9999U)),
              healthIntervalGapFlash ? 1U : 0U);
     addDebugEventDetail(DebugCategory::SYSTEM, DebugCode::HEALTH_LOOP_GAP,
                         static_cast<int32_t>(intervalMaxGapMs),
@@ -873,6 +877,7 @@ void loop() {
       healthIntervalMaxGapMs = gap.ms;
       healthIntervalGapCpuUs = gap.cpuUs;
       healthIntervalGapIdleUs = gap.idleUs;
+      healthIntervalGapDelayUs = gap.delayUs;
       healthIntervalGapFlash = flashIoActiveSince(lastLoopAtMs);
       loopPhaseProfiler.captureIntervalGap(gap);
     }

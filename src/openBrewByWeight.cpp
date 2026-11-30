@@ -790,9 +790,11 @@ uint32_t loopDeadlineMisses = 0;
 uint32_t loopMaxExecutionUs = 0;
 uint32_t loopIntervalGapMs = 0;
 uint32_t healthIntervalMaxGapMs = 0;
-// Attribution of healthIntervalMaxGapMs: loop CPU, loop-core idle, flash I/O.
+// Attribution of healthIntervalMaxGapMs: loop CPU, loop-core idle, the loop's
+// own delay call, flash I/O.
 uint32_t healthIntervalGapCpuUs = 0;
 uint32_t healthIntervalGapIdleUs = 0;
+uint32_t healthIntervalGapDelayUs = 0;
 bool healthIntervalGapFlash = false;
 uint32_t loopStackMinBytes = UINT32_MAX;
 constexpr uint32_t HEALTH_SAMPLE_STALE_MS = 3U * HEALTH_TELEMETRY_INTERVAL_MS;

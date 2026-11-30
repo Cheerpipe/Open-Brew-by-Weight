@@ -368,7 +368,7 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   loopMaxGapMs = 0;
   loopIntervalGapMs = 0;
   healthIntervalMaxGapMs = 0;
-  healthIntervalGapCpuUs = healthIntervalGapIdleUs = 0;
+  healthIntervalGapCpuUs = healthIntervalGapIdleUs = healthIntervalGapDelayUs = 0;
   healthIntervalGapFlash = false;
   healthHeapAlertLatched = false;
   healthHeapRestartLatched = false;
@@ -18288,6 +18288,7 @@ void h01_health_threshold_alerts_fire_once_per_crossing() {
 
   healthIntervalGapCpuUs = 1500;
   healthIntervalGapIdleUs = 190000;
+  healthIntervalGapDelayUs = 188500;
   healthIntervalGapFlash = true;
   serviceHealthThresholdAlerts(HEALTH_LOOP_GAP_ALERT_MS);
   CHECK(debugEventExists(DebugCode::HEALTH_LOOP_GAP,
@@ -18296,7 +18297,19 @@ void h01_health_threshold_alerts_fire_once_per_crossing() {
     DebugEvent events[DEBUG_EVENT_CAPACITY] = {};
     const size_t count = copyDebugEvents(0, events, DEBUG_EVENT_CAPACITY);
     CHECK(count > 0 && strstr(events[count - 1].text,
-                              "idle=190000 us flash=1") != nullptr);
+                              "idle=190 dly=188 fl=1") != nullptr);
+  }
+  // Values cap at 9999 ms, so the widest detail still fits the audit excerpt.
+  debugLog.clear();
+  healthLoopGapAlertLatched = false;
+  healthIntervalGapIdleUs = healthIntervalGapDelayUs = UINT32_MAX;
+  serviceHealthThresholdAlerts(HEALTH_LOOP_GAP_ALERT_MS);
+  {
+    DebugEvent events[DEBUG_EVENT_CAPACITY] = {};
+    const size_t count = copyDebugEvents(0, events, DEBUG_EVENT_CAPACITY);
+    const char *detail =
+        count > 0 ? strstr(events[count - 1].text, "idle=9999 dly=9999 fl=1") : nullptr;
+    CHECK(detail != nullptr && strlen(detail) < AUDIT_EXCERPT_BYTES);
   }
   debugLog.clear();
   serviceHealthThresholdAlerts(HEALTH_LOOP_GAP_ALERT_MS);

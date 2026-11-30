@@ -165,10 +165,18 @@ includes scheduler time until the task runs again; it does not identify which
 task ran during that interval. To narrow that down, every `health loop gap
 high` alert and the exported peak gap (`peakGapCpuUs`, `peakGapIdleUs`) carry
 the loop task's own CPU time and the loop core's idle-task time inside the
-gap, and the alert adds `flash=1` when the application flash I/O lock was held
-during it. Loop CPU near the gap means the loop itself ran; idle near the gap
-means the loop was blocked or sleeping; neither means another task on that
-core, or a stalled core, held it. Because both the peak gap and each phase's
+gap. The alert's detail, `idle=<ms> dly=<ms> fl=<0|1>`, also carries the
+gap's delay call and whether the application flash I/O lock was held during
+it; milliseconds capped at 9999 and short keys keep it whole in the 24-byte
+audit excerpt
+(records written before this format read `idle=<us> us flash=<0|1>`). Loop
+CPU near the gap means the loop itself ran; idle near the gap means the loop
+was blocked or sleeping; neither means another task on that core, or a stalled
+core, held it. A delay call near the gap means the loop overslept its own
+`vTaskDelay`: only core 0 advances the FreeRTOS tick, so a core 0 that holds
+off its tick interrupt or scheduler delays the wake-up on core 1 even while
+core 1 idles. A short delay call puts the gap outside the delay, in blocking
+or preemption during the iteration. Because both the peak gap and each phase's
 maximum are retained until reset, the export also stamps them with the uptime
 at which they were recorded (`peakGapAtMs` for the loop start that opened the
 peak gap; `maxAtMs` per phase row for the start of the iteration that set its
