@@ -44,7 +44,7 @@ OPENBREWBYWEIGHT_FW_TAG_V2|arch=<arch>|hw=<hardware>|machine=<machine>|ver=<vers
 The immutable image identity is:
 
 ```text
-size + SHA-256(full .bin) + arch + hardware + machine + version
+size + SHA-256(entire OTA .bin) + arch + hardware + machine + version
 ```
 
 `transferId` identifies an upload session. A client reconnecting with the same

@@ -113,8 +113,13 @@ controller's SoftAP network).
 ### Web UI
 
 Open **Admin → Firmware update**, unlock Admin with the device password, then
-select the firmware `.bin`. Choose **Upload and verify** and, once verification
-succeeds, select **Flash and restart**. The page then waits for the restart and
+select the firmware file ending in **`-ota.bin`** for your machine. Get it from a
+[release](../INSTALL_RELEASE.md#update-to-a-newer-release) or build it
+yourself; you do not need to compile to update. Never select a `-full.bin`
+file: it is only for [installing over USB](../INSTALL_RELEASE.md#which-file-do-you-need),
+and the page refuses it before uploading anything.
+
+Choose **Upload and verify** and, once verification succeeds, select **Flash and restart**. The page then waits for the restart and
 returns to Home with the result. The controller IP is shown on the
 Admin page; when using its SoftAP it is always `192.168.4.1`.
 
@@ -180,8 +185,9 @@ commit. Use `--host 192.168.4.1` when connected to the controller's AP.
 Use the exact same profile pair that produced the image.
 
 For an image already obtained elsewhere, add
-`--image /path/to/openbrewbyweight.bin`; you do not need to compile it again.
-The local image identity must match the selected board.
+`--image /path/to/file-ota.bin`; you do not need to compile it again. It must be
+an OTA image, never a `-full.bin` file, and its identity must match the selected
+board.
 
 OTA commit consent and post-boot verification are independent:
 

@@ -89,9 +89,9 @@ for machine in "${machines[@]}"; do
     exit 1
   }
   name="$out/openbrewbyweight-$version-$variant"
-  cp "$build/openbrewbyweight.bin" "$name.bin"
-  cp "$identity" "$name.identity.json"
-  (cd "$build" && esptool --chip esp32s3 merge-bin --output "$ROOT/$name-install.bin" @flash_args >/dev/null)
+  cp "$build/openbrewbyweight.bin" "$name-ota.bin"
+  cp "$identity" "$name-ota.identity.json"
+  (cd "$build" && esptool --chip esp32s3 merge-bin --output "$ROOT/$name-full.bin" @flash_args >/dev/null)
 done
 (cd "$out" && shasum -a 256 openbrewbyweight-* >SHA256SUMS.txt)
 

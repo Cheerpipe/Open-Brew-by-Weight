@@ -36,10 +36,11 @@ Use this list to publish a firmware version. It assumes the
    `VERSION+<commit>` with no `-dirty`, and writes to
    `artifacts/release/vX.Y.Z/`:
 
-   - `openbrewbyweight-X.Y.Z-<hardware>--<machine>.bin`, the OTA image, and
-     its `.identity.json`;
-   - `openbrewbyweight-X.Y.Z-<hardware>--<machine>-install.bin`, the full USB
-     image that [Install a ready-made release](INSTALL_RELEASE.md) uses,
+   - `openbrewbyweight-X.Y.Z-<hardware>--<machine>-ota.bin`, the OTA image
+     for updates, and its `-ota.identity.json`;
+   - `openbrewbyweight-X.Y.Z-<hardware>--<machine>-full.bin`, the full USB
+     image for first installations (see
+     [Which file do you need](INSTALL_RELEASE.md#which-file-do-you-need)),
      merged from the build's `flash_args` (bootloader, partition table,
      initial OTA metadata and application);
    - `SHA256SUMS.txt` for every file, and `notes.md` with the CHANGELOG entry

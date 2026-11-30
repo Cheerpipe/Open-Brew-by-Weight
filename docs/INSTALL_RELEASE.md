@@ -7,8 +7,8 @@ Espressif's free, open-source installer for ESP32 chips. It works on Windows,
 macOS and Linux, and takes about 15 minutes the first time.
 
 Use it for the **first installation** of a board. If your controller already
-runs Open Brew by Weight, update it over Wi-Fi instead: see
-[Firmware updates (OTA)](features/ota.md). That keeps all your settings.
+runs Open Brew by Weight, [update it over Wi-Fi](#update-to-a-newer-release)
+instead. That keeps all your settings.
 
 > [!WARNING]
 > Installing this way **erases the whole board**, including anything saved on
@@ -17,6 +17,49 @@ runs Open Brew by Weight, update it over Wi-Fi instead: see
 
 If you want to change build options or install a version that is not on the
 releases page, follow [Build and install the firmware](BUILD.md) instead.
+
+## Which file do you need?
+
+Each release has two firmware files for each machine. The end of the name tells
+them apart:
+
+| | `…-full.bin` | `…-ota.bin` |
+| --- | --- | --- |
+| **What it is** | Everything a blank board needs: the startup program, the storage layout and the firmware | The firmware alone. OTA means "over the air", that is, over Wi-Fi |
+| **Use it** | To install a new board over USB, or to start over on a board that no longer starts | To update a controller that already runs Open Brew by Weight |
+| **How** | USB cable and esptool, following [the steps below](#what-you-need) | **Admin → Firmware update**, over Wi-Fi |
+| **Your settings** | **Lost** | Kept |
+| **Do not** | Do not use it to update, over Wi-Fi or USB | Do not install it on a new board, and never write it at `0x0` |
+
+What happens if you mix them up:
+
+- **`-full.bin` in Firmware update:** the page refuses it before uploading
+  anything. Your controller and its settings do not change. Choose the
+  `-ota.bin` file.
+- **`-full.bin` over USB on a working controller:** it works as a new
+  installation. It overwrites your settings, including Wi-Fi and the device
+  password, even if you skip the erase step. With the erase step, everything
+  on the board is deleted.
+- **`-ota.bin` over USB at `0x0`:** the board does not start, because the file
+  lands where the startup program belongs. To recover, install the `-full.bin`
+  file with the steps below. This is a new installation.
+
+Releases up to 2.1.0 use older names: the file ending in `-install.bin` is the
+full file, and the `.bin` with no such ending is the OTA file.
+
+## Update to a newer release
+
+You need no cable, tools or compiling:
+
+1. Open the [releases page](https://github.com/Cheerpipe/Open-Brew-by-Weight/releases)
+   and, under the newest release, open **Assets**.
+2. Download the file ending in `-ota.bin` that contains
+   [your board and machine](#1-download-the-firmware).
+3. In the Web UI, open **Admin → Firmware update**, unlock Admin, select the
+   file and choose **Upload and verify**.
+4. When it is verified, choose **Flash and restart**.
+
+[Firmware updates (OTA)](features/ota.md) explains what to expect while it runs.
 
 ## What you need
 
@@ -30,17 +73,21 @@ releases page, follow [Build and install the firmware](BUILD.md) instead.
 1. Open the [releases page](https://github.com/Cheerpipe/Open-Brew-by-Weight/releases).
 2. Find the newest release. Below its notes, open **Assets** to see its
    files.
-3. Find the installation file for your machine. Its name ends in
-   `-install.bin` and contains your board and machine:
+3. Find the full file for your machine. Its name ends in `-full.bin`
+   (`-install.bin` in releases up to 2.1.0) and contains your board and
+   machine:
 
    | Your machine | The file name contains |
    | --- | --- |
    | La Marzocco Linea Micra | `esp32-s3-relay-x1-speaker--la-marzocco-linea-micra` |
+   | La Marzocco Linea Mini (experimental) | `esp32-s3-relay-x1-speaker--la-marzocco-linea-mini`, **not** followed by `-r` |
+   | La Marzocco Linea Mini R (experimental) | `esp32-s3-relay-x1-speaker--la-marzocco-linea-mini-r` |
    | Rancilio Silvia Pro X with a reed switch | `esp32-s3-relay-x1-speaker-reed--rancilio-silvia-pro-x-reed` |
    | Rancilio Silvia Pro X without a reed switch | `esp32-s3-relay-x1-speaker--rancilio-silvia-pro-x` |
 
    For example:
-   `openbrewbyweight-2.1.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin`.
+   `openbrewbyweight-X.Y.Z-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-full.bin`.
+   In this guide, `X.Y.Z` stands for the version: use your file's exact name.
    [Commands for each machine](BUILD.md#8-commands-for-each-machine) explains
    how to choose between the Silvia Pro X builds.
 
@@ -52,8 +99,9 @@ releases page, follow [Build and install the firmware](BUILD.md) instead.
 > Use only the file for your machine. Firmware for another machine drives the
 > relay differently.
 
-If the newest release has no `-install.bin` file for your machine, that version is
-not available ready-made. Use an older release that has one, or
+[Experimental builds](BUILD_PROFILES.md) have not been checked on a real
+machine. If the newest release has no file for your machine, that version is not
+available ready-made. Use an older release that has one, or
 [build it yourself](BUILD.md).
 
 ## 2. Check the download
@@ -65,19 +113,19 @@ This confirms the file arrived complete and is the one the project published.
 example:
 
 ```powershell
-Get-FileHash "$HOME\Downloads\openbrewbyweight-2.1.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin"
+Get-FileHash "$HOME\Downloads\openbrewbyweight-X.Y.Z-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-full.bin"
 ```
 
 **macOS:** open **Terminal** (Applications → Utilities → Terminal) and run:
 
 ```sh
-shasum -a 256 ~/Downloads/openbrewbyweight-2.1.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin
+shasum -a 256 ~/Downloads/openbrewbyweight-X.Y.Z-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-full.bin
 ```
 
 **Linux:** open a terminal and run:
 
 ```sh
-sha256sum ~/Downloads/openbrewbyweight-2.1.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin
+sha256sum ~/Downloads/openbrewbyweight-X.Y.Z-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-full.bin
 ```
 
 The command prints a long code of letters and digits. Open `SHA256SUMS.txt` with
@@ -277,13 +325,13 @@ checked in step 2.
 **Windows:**
 
 ```powershell
-esptool --chip esp32s3 --port COM5 write-flash 0x0 "$HOME\Downloads\openbrewbyweight-2.1.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin"
+esptool --chip esp32s3 --port COM5 write-flash 0x0 "$HOME\Downloads\openbrewbyweight-X.Y.Z-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-full.bin"
 ```
 
 **macOS and Linux:**
 
 ```sh
-esptool --chip esp32s3 --port /dev/cu.usbmodem2101 write-flash 0x0 ~/Downloads/openbrewbyweight-2.1.0-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-install.bin
+esptool --chip esp32s3 --port /dev/cu.usbmodem2101 write-flash 0x0 ~/Downloads/openbrewbyweight-X.Y.Z-esp32-s3-relay-x1-speaker--la-marzocco-linea-micra-full.bin
 ```
 
 The `0x0` is where the file starts on the board. Type it exactly as shown:
@@ -309,8 +357,8 @@ Within a few seconds the board creates its own Wi-Fi network, named
 
 Continue with [Connect it to your Wi-Fi](QUICKSTART.md#5-connect-it-to-your-wi-fi),
 and read [Hardware](HARDWARE.md) before you wire the board into the machine.
-From now on, install new versions over Wi-Fi with
-[Firmware updates (OTA)](features/ota.md): they keep your settings.
+From now on, [update over Wi-Fi](#update-to-a-newer-release) with the `-ota.bin`
+file: updates keep your settings.
 
 ## Troubleshooting
 

@@ -79,7 +79,8 @@ from a shopping list to your first shot by weight in six steps:
 > [!TIP]
 > **Rather not compile anything?** Download a ready-made release and install
 > it with a free tool on Windows, macOS or Linux:
-> [Install a ready-made release](docs/INSTALL_RELEASE.md).
+> [Install a ready-made release](docs/INSTALL_RELEASE.md). Use the `-full.bin`
+> file for a new board and the `-ota.bin` file for later updates.
 
 ## Main features
 

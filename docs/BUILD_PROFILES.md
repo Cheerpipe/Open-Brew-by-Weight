@@ -543,8 +543,9 @@ Its `generated/` directory contains:
   identities in the header; the commit-dependent firmware version and the OTA
   image tag in the source, so a new commit recompiles only that unit.
 
-The build also copies a named binary to
-`openbrewbyweight-<hardware-id>--<machine-id>.bin` inside the same build directory.
+The build also copies the OTA image, under a name that says which pair it is for,
+to `openbrewbyweight-<hardware-id>--<machine-id>-ota.bin` inside the same build
+directory.
 Generated files are build outputs; edit source profiles instead of editing
 them.
 

@@ -260,7 +260,7 @@ else
   trap - EXIT
 fi
 echo "Firmware archive: $archive"
-artifact="$IDF_BUILD_DIR/${IDF_PROJECT_NAME}-${OPENBREWBYWEIGHT_VARIANT}.bin"
+artifact="$IDF_BUILD_DIR/${IDF_PROJECT_NAME}-${OPENBREWBYWEIGHT_VARIANT}-ota.bin"
 cp "$IDF_IMAGE" "$artifact"
 echo "Named firmware artifact: $artifact"
 obbw_cli_save

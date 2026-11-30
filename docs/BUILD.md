@@ -1081,8 +1081,13 @@ selection, and an architecture-only build is rejected. `--arch`, when also
 supplied, can only confirm the target derived from hardware. The X1 profile
 always resolves to **n16r8** (16 MB flash / 8 MB OPI PSRAM).
 
-A build writes to `build-idf/<hardware>--<machine>/` and also creates a `.bin`
-whose filename contains that complete variant. Every successful `build` also
+A build writes to `build-idf/<hardware>--<machine>/` and also creates an
+`-ota.bin` file whose name contains that complete variant: the file to
+[update over Wi-Fi](features/ota.md). A build does not create a `-full.bin`
+file; only [releases](INSTALL_RELEASE.md#which-file-do-you-need) have one,
+because `./scripts/dev flash` installs over USB from the build folder.
+
+Every successful `build` also
 preserves the matching `openbrewbyweight.elf` and `openbrewbyweight.bin` under
 `artifacts/firmware/<hardware>--<machine>/<ELF SHA>/`, alongside
 `identity.json`. The SHA is the one printed in an ESP32 panic log; its prefix

@@ -146,7 +146,7 @@ Named parameters (long and short):
   -s, --speed <baud>       Serial monitor baud rate, e.g. 115200
   -H, --host <ip|name>     Controller address for OTA
   -f, --flags "<flags>"    Extra compile flags (single string; not persisted)
-  -i, --image <path>       Firmware .bin to flash or upload (not persisted)
+  -i, --image <path>       OTA (-ota) .bin to flash or upload (not persisted)
   -b, --build-dir <path>   Build directory (static analysis only; not persisted)
   -o, --output-dir <path>  Reports directory (static analysis only; not persisted)
       --webui-language <code>
