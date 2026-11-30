@@ -44,8 +44,8 @@ What happens if you mix them up:
   lands where the startup program belongs. To recover, install the `-full.bin`
   file with the steps below. This is a new installation.
 
-Releases up to 2.1.0 use older names: the file ending in `-install.bin` is the
-full file, and the `.bin` with no such ending is the OTA file.
+Releases older than 2.1.0 have no full file, and their `.bin` file, with no
+`-ota` ending, is the OTA file.
 
 ## Update to a newer release
 
@@ -73,9 +73,8 @@ You need no cable, tools or compiling:
 1. Open the [releases page](https://github.com/Cheerpipe/Open-Brew-by-Weight/releases).
 2. Find the newest release. Below its notes, open **Assets** to see its
    files.
-3. Find the full file for your machine. Its name ends in `-full.bin`
-   (`-install.bin` in releases up to 2.1.0) and contains your board and
-   machine:
+3. Find the full file for your machine. Its name ends in `-full.bin` and
+   contains your board and machine:
 
    | Your machine | The file name contains |
    | --- | --- |
