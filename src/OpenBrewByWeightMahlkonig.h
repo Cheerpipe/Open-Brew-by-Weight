@@ -25,6 +25,8 @@ namespace openbrewbyweight {
 
 constexpr size_t GBS_UUID_TEXT = 41;      // a grinder job id, 40 characters at most
 constexpr size_t GBS_BODY_CAPACITY = 320;
+constexpr size_t GBS_JOBS_MAX = 4;        // jobs read from one brewJobs answer
+constexpr size_t GBS_SEEN_JOBS = 8;       // job ids remembered, so a job handed out again is not new
 
 inline const char *gbsModelName(uint8_t model) {
   static const char *const names[] = {"", "E64 WS", "E65W", "E65T", "E80W", "E80T"};
@@ -470,8 +472,9 @@ struct GbsResponse {
   enum Status : uint8_t { OK, ALREADY_PAIRED, APP_NOT_FOUND, JOB_NOT_EXISTING, REFUSED, FAILED, MALFORMED };
   Status status = MALFORMED;
   uint32_t applicationId = 0, pairingCode = 0, pairingId = 0;
-  bool accepted = false, hasJob = false;
-  GbsJob job;
+  bool accepted = false;
+  uint8_t jobCount = 0;  // grouphead 1's jobs, in the grinder's order
+  GbsJob jobs[GBS_JOBS_MAX];
 };
 
 inline const char *gbsResponseStatusName(GbsResponse::Status status) {
@@ -491,9 +494,10 @@ inline bool gbsUint(const cJSON *object, const char *key, uint32_t &out) {
 }
 }  // namespace detail
 
-// A reply to `request` (HTTP status and body). 403 is the grinder refusing
-// the pairing; any other non-2xx, a body that is not JSON or a reply without
-// the fields its request needs is FAILED or MALFORMED.
+// A reply to `request` (HTTP status and body). 403, or a `ClientError*`
+// status without a meaning of its own, is the grinder refusing (a retry would
+// only repeat it); any other non-2xx, a body that is not JSON or a reply
+// without the fields its request needs is FAILED or MALFORMED.
 inline GbsResponse gbsParseResponse(GbsRequest request, int httpStatus, const char *body, size_t length) {
   GbsResponse out;
   if (httpStatus == 403) {
@@ -516,6 +520,7 @@ inline GbsResponse gbsParseResponse(GbsRequest request, int httpStatus, const ch
     out.status = GbsResponse::APP_NOT_FOUND;
   else if (text != nullptr && strcmp(text, "ClientErrorOngoingJobNotExisting") == 0)
     out.status = GbsResponse::JOB_NOT_EXISTING;
+  else if (text != nullptr && strncmp(text, "ClientError", 11) == 0) out.status = GbsResponse::REFUSED;
   else if (text != nullptr && strcmp(text, "Ok") != 0) out.status = GbsResponse::FAILED;
   else if (request == GbsRequest::PAIR_APPLY) {
     out.status = detail::gbsUint(root, "applicationId", out.applicationId) &&
@@ -533,18 +538,20 @@ inline GbsResponse gbsParseResponse(GbsRequest request, int httpStatus, const ch
     out.status = cJSON_IsArray(jobs) ? GbsResponse::OK : GbsResponse::MALFORMED;
     const cJSON *job = nullptr;
     cJSON_ArrayForEach(job, jobs) {
-      uint32_t head = 1;
+      uint32_t head = 0;
       const cJSON *uuid = cJSON_GetObjectItemCaseSensitive(job, "grindUuid");
-      // Grouphead 1 only; a job for another group head is not this machine's.
-      if (out.hasJob || !cJSON_IsObject(job) || !cJSON_IsString(uuid) || !gbsUuidValid(uuid->valuestring) ||
+      // Grouphead 1 only, which the grinder counts as 0; another group head's
+      // job is not this machine's.
+      if (out.jobCount == GBS_JOBS_MAX || !cJSON_IsObject(job) || !cJSON_IsString(uuid) ||
+          !gbsUuidValid(uuid->valuestring) ||
           (cJSON_GetObjectItemCaseSensitive(job, "groupHeadId") != nullptr &&
-           (!detail::gbsUint(job, "groupHeadId", head) || head != 1)))
+           (!detail::gbsUint(job, "groupHeadId", head) || head != 0)))
         continue;
-      snprintf(out.job.uuid, sizeof(out.job.uuid), "%s", uuid->valuestring);
-      (void)detail::gbsUint(job, "doseTypeExpected", out.job.doseType);
-      (void)detail::gbsUint(job, "durationExpectedMs", out.job.durationMs);
-      (void)detail::gbsUint(job, "brewWeightExpectedMg", out.job.weightMg);
-      out.hasJob = true;
+      GbsJob &taken = out.jobs[out.jobCount++];
+      snprintf(taken.uuid, sizeof(taken.uuid), "%s", uuid->valuestring);
+      (void)detail::gbsUint(job, "doseTypeExpected", taken.doseType);
+      (void)detail::gbsUint(job, "durationExpectedMs", taken.durationMs);
+      (void)detail::gbsUint(job, "brewWeightExpectedMg", taken.weightMg);
     }
   } else {
     out.status = GbsResponse::OK;
@@ -570,6 +577,8 @@ struct GbsPush {
   bool hasJob = false, jobTaken = false;
   GbsJob job;
   uint32_t jobSeenAtMs = 0, jobPriorAtMs = 0;
+  char seen[GBS_SEEN_JOBS][GBS_UUID_TEXT] = {};  // the last job ids listed, oldest overwritten
+  uint8_t seenNext = 0;
   GbsResult result;
   // Set once a delivery or a cancellation settled, for Settings and Home.
   bool pollAfterResult = false;
@@ -625,7 +634,7 @@ inline size_t gbsRequestBody(char *out, size_t capacity, GbsRequest request, con
       const char *uuid = retake ? push.result.uuid : push.job.uuid;
       if (gbsUuidValid(uuid))
         n = snprintf(out, capacity,
-                     "{\"version\":1,\"pairingId\":%lu,\"grindUuid\":\"%s\",\"groupHeadId\":1,\"doseType\":%lu}",
+                     "{\"version\":1,\"pairingId\":%lu,\"grindUuid\":\"%s\",\"groupHeadId\":0,\"doseType\":%lu}",
                      pairing, uuid,
                      static_cast<unsigned long>(retake ? push.result.doseType : push.job.doseType));
       break;
@@ -688,6 +697,12 @@ inline bool gbsPushExpire(GbsPush &push, const uint8_t randomBytes[16], uint32_t
 // The wait after `failures` failures in a row: the cadence, then 60, 120 s.
 inline uint32_t gbsBackoffMs(uint8_t failures, uint32_t pollMs) {
   return failures <= 1 ? pollMs : GBS_BACKOFF_MS[failures >= 3 ? 1 : 0];
+}
+
+inline bool gbsPushSeen(const GbsPush &push, const char *uuid) {
+  for (const auto &id : push.seen)
+    if (strcmp(id, uuid) == 0) return true;
+  return false;
 }
 
 // What a finished request changes. `transportOk` false is a connect error, a
@@ -766,19 +781,34 @@ inline bool gbsPushReply(GbsPush &push, GbsIdentity &identity, GbsRequest reques
           push.link = GbsLink::UNPAIRED;
         break;
       }
-      if (reply.hasJob && (!push.hasJob || strcmp(push.job.uuid, reply.job.uuid) != 0) &&
-          !(push.result.due && strcmp(push.result.uuid, reply.job.uuid) == 0)) {
-        // A new job, or a newer one superseding the one in hand.
+    {
+      // The job in hand listed again was handed out again: take it again. A
+      // job never listed before (the last of them) is a newer grind and
+      // supersedes it; an older job handed out again is left to time out.
+      const GbsJob *fresh = nullptr;
+      bool again = false;
+      for (uint8_t i = 0; i < reply.jobCount; ++i) {
+        const GbsJob &job = reply.jobs[i];
+        if (push.hasJob && strcmp(push.job.uuid, job.uuid) == 0) again = true;
+        else if (!gbsPushSeen(push, job.uuid)) fresh = &job;
+      }
+      if (fresh != nullptr) {
         push.hasJob = true;
         push.jobTaken = false;
-        push.job = reply.job;
+        push.job = *fresh;
         push.jobSeenAtMs = now;
         push.jobPriorAtMs = push.lastPollAtMs ? push.lastPollAtMs : now - push.pollMs;
-      } else if (reply.hasJob && push.hasJob) {
-        push.jobTaken = false;  // handed out again: take it again
+      } else if (again) {
+        push.jobTaken = false;
+      }
+      for (uint8_t i = 0; i < reply.jobCount; ++i) {
+        if (gbsPushSeen(push, reply.jobs[i].uuid)) continue;
+        memcpy(push.seen[push.seenNext], reply.jobs[i].uuid, GBS_UUID_TEXT);
+        push.seenNext = static_cast<uint8_t>((push.seenNext + 1) % GBS_SEEN_JOBS);
       }
       push.lastPollAtMs = now;
       break;
+    }
     case GbsRequest::BREW_ACCEPT:
       if (push.result.due && push.result.retake) {
         push.result.retake = false;
@@ -850,6 +880,13 @@ inline size_t gbsCompanionConfig(char *out, size_t capacity, uint8_t model, cons
   if (n > 0 && static_cast<size_t>(n) < capacity) return static_cast<size_t>(n);
   if (capacity) out[0] = '\0';
   return 0;
+}
+
+// Whether that `cfg.gbs` hands the companion a push grinder, which the
+// controller takes over when the companion goes silent (so the link pings
+// every 15 s). An E64 WS polls the address it was given: no takeover.
+inline bool gbsCompanionConfigPush(const char *config, size_t length) {
+  return length != 0 && strcmp(config, "{\"m\":\"e64ws\"}") != 0;
 }
 
 // The companion's last `gbs` frame, under the network's lock.

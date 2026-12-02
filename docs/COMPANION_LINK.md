@@ -278,7 +278,7 @@ secrets directory and never in logs.
 
 | Frame | Meaning |
 | --- | --- |
-| `{"t":"ping","up":true}` | Liveness; `up` is true while its La Marzocco subscription is open and alive. Every 15 s while the route is `companion`, every 120 s otherwise; none during a sync hold, and one at once when it ends |
+| `{"t":"ping","up":true}` | Liveness; `up` is true while its La Marzocco subscription is open and alive. Every 15 s while the route is `companion` or the companion owns an E65/E80 grinder, every 120 s otherwise; none during a sync hold, and one at once when it ends |
 | `{"t":"lm","sub":true,"ep":12,"tok":2400,"err":"auth"}` | Its La Marzocco state: subscribed, its subscription epoch, seconds until its next token renewal, and `"err":"auth"` while the cloud refuses its dashboard reads or commands (401/403) with the subscription still open. `"policy":true` joins `err` only while that refusal is La Marzocco's pending-policy 403 (`USER_MUST_ACCEPT_POLICY`); the controller then reports `policy_required` and clears it when a frame without `policy` follows. Sent on every change and after `cfg` |
 | `{"t":"creds","gen":3,"ok":true}` | Credentials stored and signed in; `"ok":false` when La Marzocco rejected them |
 | `{"t":"st","k":"read","ep":12,"ac":7,"d":{…}}` | Machine state (below); a `push` has no `ac` |
@@ -295,8 +295,9 @@ Builds without La Marzocco know only `ping` (its `up` is ignored there),
 ignore. A malformed `rx`, `rf` or `rt` closes the link like any known frame.
 
 The controller closes a link that sends nothing for two ping intervals: 35
-seconds while the La Marzocco route is `companion` or the companion owns the
-Mahlkönig grinder (`own:true`), 250 seconds otherwise. A
+seconds while the La Marzocco route is `companion` or the companion owns an
+E65/E80 grinder (`own:true` with a push model in `cfg.gbs`), 250 seconds
+otherwise. A
 route request (`pending`) keeps the long limit, since the companion may still
 be on its 120 s cadence; the request itself fails after 30 s without a ping or
 the `full` frame. Liveness is one-sided: the controller sends nothing
@@ -595,8 +596,10 @@ controller does no per-poll work and adds no frame during a shot.
   or `seen`/`lost` (E64 WS), and `ok` the id of the last shot record the
   grinder received as Success (0 none). Sent on change, never during a sync
   hold; `own:true` comes once `cfg.gbs` is acknowledged and its archive is
-  current. While `own` is true the companion pings every 15 s.
-- **Route.** The controller stops its own grinder requests while `own` is
+  current. While `own` is true for an E65/E80 the companion pings every
+  15 s; an E64 WS keeps the 120 s pings, since it polls the address it was
+  given and the controller cannot take it over.
+- **Route.** The controller stops its own E65/E80 requests while `own` is
   true and resumes on link loss, a missed ping (35 s), `own:false` or the
   switch off; two owners for a moment are harmless (a second take is a
   re-take, a second result is refused by the grinder and ignored).

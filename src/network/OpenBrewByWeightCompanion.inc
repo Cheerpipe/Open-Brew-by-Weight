@@ -888,7 +888,8 @@ void OpenBrewByWeightNetwork::serviceCompanion(uint32_t now) {
                        (slot.sentSync != syncHold || slot.sentBc != beanconqueror ||
                         slot.sentGbs != gbs);
         if (slot.fd < 0 || slot.closing ||
-            !companionLinkSilent(slot, route, now, syncHold, g_gbsLink.own))
+            !companionLinkSilent(slot, route, now, syncHold,
+                                 g_gbsLink.own && gbsCompanionConfigPush(gbsConfig, gbsLength)))
           continue;
         slot.closing = true;
         slot.closeReason = "the companion went silent";

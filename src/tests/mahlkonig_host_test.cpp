@@ -182,11 +182,15 @@ void testVectors() {
       CHECK(reply.applicationId == number(c, "applicationId") && reply.pairingCode == number(c, "pairingCode"));
     if (cJSON_GetObjectItemCaseSensitive(c, "accepted")) CHECK(reply.accepted == cJSON_IsTrue(item(c, "accepted")));
     if (cJSON_GetObjectItemCaseSensitive(c, "pairingId")) CHECK(reply.pairingId == number(c, "pairingId"));
-    if (const cJSON *job = cJSON_GetObjectItemCaseSensitive(c, "job")) {
-      CHECK(reply.hasJob == !cJSON_IsNull(job));
-      if (reply.hasJob)
-        CHECK(text(job, "grindUuid") == reply.job.uuid && reply.job.doseType == number(job, "doseType") &&
-              reply.job.durationMs == number(job, "durationMs") && reply.job.weightMg == number(job, "weightMg"));
+    if (const cJSON *jobs = cJSON_GetObjectItemCaseSensitive(c, "jobs")) {
+      CHECK(reply.jobCount == cJSON_GetArraySize(jobs));
+      uint8_t i = 0;
+      const cJSON *job = nullptr;
+      cJSON_ArrayForEach(job, jobs) {
+        const GbsJob &got = reply.jobs[i++ % GBS_JOBS_MAX];
+        CHECK(text(job, "grindUuid") == got.uuid && got.doseType == number(job, "doseType") &&
+              got.durationMs == number(job, "durationMs") && got.weightMg == number(job, "weightMg"));
+      }
     }
   }
   cJSON_Delete(root);
@@ -310,6 +314,9 @@ constexpr uint32_t kPoll = GBS_CADENCE_DEFAULT_S * 1000U;
 const uint8_t kRandom[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
 constexpr const char *kJob = "{\"brewJobs\":[{\"grindUuid\":\"job-1\",\"doseTypeExpected\":2}],\"status\":\"Ok\"}";
 constexpr const char *kJob2 = "{\"brewJobs\":[{\"grindUuid\":\"job-2\",\"doseTypeExpected\":1}],\"status\":\"Ok\"}";
+constexpr const char *kBoth =
+    "{\"brewJobs\":[{\"grindUuid\":\"job-1\",\"doseTypeExpected\":2},{\"grindUuid\":\"job-2\",\"doseTypeExpected\":1}],"
+    "\"status\":\"Ok\"}";
 constexpr const char *kNoJob = "{\"brewJobs\":[],\"status\":\"Ok\"}";
 constexpr const char *kOk = "{\"status\":\"Ok\"}";
 
@@ -430,15 +437,53 @@ void testPushJobs() {
   CHECK(!push.result.due);
   // A newer job supersedes the one in hand; a taken job with no shot is cancelled.
   now += 300000;
-  deliver(push, id, GbsRequest::BREW_JOBS, 200, kJob, now);
-  deliver(push, id, GbsRequest::BREW_JOBS, 200, kJob2, now + kPoll);
-  CHECK(push.hasJob && std::strcmp(push.job.uuid, "job-2") == 0 && push.jobSeenAtMs == now + kPoll);
-  CHECK(!gbsPushExpire(push, kRandom, now + kPoll + GBS_JOB_WINDOW_MS - 1));
-  CHECK(gbsPushExpire(push, kRandom, now + kPoll + GBS_JOB_WINDOW_MS));
-  CHECK(push.result.due && !push.result.report.success && push.result.retake);
-  CHECK(!gbsPushReply(push, id, GbsRequest::BREW_DONE, false, false, GbsResponse{},
+  GbsPush newer;
+  deliver(newer, id, GbsRequest::BREW_JOBS, 200, kJob, now);
+  deliver(newer, id, GbsRequest::BREW_JOBS, 200, kJob2, now + kPoll);
+  CHECK(newer.hasJob && std::strcmp(newer.job.uuid, "job-2") == 0 && newer.jobSeenAtMs == now + kPoll);
+  CHECK(!gbsPushExpire(newer, kRandom, now + kPoll + GBS_JOB_WINDOW_MS - 1));
+  CHECK(gbsPushExpire(newer, kRandom, now + kPoll + GBS_JOB_WINDOW_MS));
+  CHECK(newer.result.due && !newer.result.report.success && newer.result.retake);
+  CHECK(!gbsPushReply(newer, id, GbsRequest::BREW_DONE, false, false, GbsResponse{},
                       now + kPoll + GBS_JOB_WINDOW_MS + GBS_CANCEL_RETRY_MS));
-  CHECK(!push.result.due);
+  CHECK(!newer.result.due);
+  // The cancelled job handed out again is not taken again.
+  deliver(newer, id, GbsRequest::BREW_JOBS, 200, kJob2, now + 400000);
+  CHECK(!newer.hasJob);
+
+  // A purge ground before the dose: the older job handed out again neither
+  // replaces the dose's job nor takes its shot; the dose's job listed again
+  // is taken again.
+  GbsPush purge;
+  deliver(purge, id, GbsRequest::BREW_JOBS, 200, kJob, 0);
+  deliver(purge, id, GbsRequest::BREW_ACCEPT, 200, kOk, 100);
+  deliver(purge, id, GbsRequest::BREW_JOBS, 200, kJob2, 20000);
+  deliver(purge, id, GbsRequest::BREW_ACCEPT, 200, kOk, 20100);
+  deliver(purge, id, GbsRequest::BREW_JOBS, 200, kJob, 52000);
+  CHECK(std::strcmp(purge.job.uuid, "job-2") == 0 && purge.jobTaken && purge.jobSeenAtMs == 20000);
+  deliver(purge, id, GbsRequest::BREW_JOBS, 200, kBoth, 54000);
+  CHECK(std::strcmp(purge.job.uuid, "job-2") == 0 && !purge.jobTaken);
+  CHECK(gbsPushShot(purge, good, 30000, 58000, kRandom, 70000));
+  CHECK(std::strcmp(purge.result.uuid, "job-2") == 0);
+  // Two new jobs in one answer: the last listed is the newest grind.
+  GbsPush two;
+  deliver(two, id, GbsRequest::BREW_JOBS, 200, kBoth, 0);
+  CHECK(std::strcmp(two.job.uuid, "job-2") == 0);
+
+  // Grouphead 1 is 0 on the wire; any other ClientError is a refusal, not a
+  // failure: the job is dropped, the link stays up, no back-off.
+  CHECK(reply(GbsRequest::BREW_JOBS, 200, "{\"brewJobs\":[{\"grindUuid\":\"g\",\"groupHeadId\":0}],\"status\":\"Ok\"}")
+            .jobCount == 1);
+  GbsPush gone;
+  deliver(gone, id, GbsRequest::BREW_JOBS, 200, kJob, 0);
+  deliver(gone, id, GbsRequest::BREW_ACCEPT, 200, "{\"status\":\"ClientErrorBrewJobNotExisting\"}", 100);
+  CHECK(!gone.hasJob && gone.link == GbsLink::OK && gone.failures == 0 && gone.dueAtMs == kPoll);
+  deliver(gone, id, GbsRequest::BREW_JOBS, 200, kJob, kPoll);
+  CHECK(!gone.hasJob && gbsPushNext(gone, id, false, true, kPoll) == GbsRequest::NONE);
+
+  // The 15 s companion pings: only for a push grinder the controller can take over.
+  CHECK(!gbsCompanionConfigPush("{\"m\":\"e64ws\"}", 13) && !gbsCompanionConfigPush("", 0));
+  CHECK(gbsCompanionConfigPush("{\"m\":\"e65w\",\"h\":\"x\"}", 20));
 
   // 25 s attribution: a job first seen after its shot (absent before it).
   GbsPush late;

@@ -111,11 +111,20 @@ by the vectors: `pairingApplication`, `pairingStatus`, `brewJobs`,
 - **Cadence** (D12): `brewJobs` every 15, 20 or 25 s (default 20) while the
   grinder answers; after a failure the first retry waits one cadence, then 60
   and 120 s. `403` for 60 s in a row means the pairing was removed (shorter
-  refusals are a grinder booting).
+  refusals are a grinder booting). A `ClientError*` status without a meaning
+  of its own is a refusal too (a retry would only repeat it), never a
+  failure: no back-off and no `unreach`.
+- **Group head**: the grinder counts group heads from 0, so Grouphead 1 on
+  its screen is `groupHeadId` 0. `brewAccept` sends 0, and a listed job for
+  another group head is skipped (a job without `groupHeadId` is ours).
 - **Jobs**: a new job is taken at once (`brewAccept`), taken again when it is
   handed out again; a newer job supersedes; a taken job with no shot within
-  180 s is reported `Canceled`. A take that fails waits for the next
-  `brewJobs` poll (its back-off) to show the job again.
+  180 s is reported `Canceled`. "New" means never listed before: the last 8
+  job ids listed are remembered, so an older job the grinder hands out again
+  (a purge ground before the dose, say) neither replaces the job in hand nor
+  takes its shot; of several new jobs in one answer, the last listed counts.
+  A take that fails waits for the next `brewJobs` poll (its back-off) to show
+  the job again; a refused take (`ClientErrorBrewJobNotExisting`) drops it.
   `ClientErrorOngoingJobNotExisting` on `brewDone` takes the job again 5 s
   later and resends; a retake the grinder refuses ends the result. Result
   retries: 120 s for a result, 20 s for a cancellation, every 5 s.
@@ -168,9 +177,11 @@ With **Shot archive in the companion** and **Mahlkönig through the
 companion** on, `cfg` carries `gbs` (`{"m":"e64ws"}`, or for a paired and
 pinned push model `{"m","h","d","p","fp"}`), and the companion answers with
 `{"t":"gbs","own":true|false,"st":"ok"|"unreach"|"unpaired"|"identity"|"seen"|"lost","ok":<shot id>}`
-on change, never during a sync hold. While it owns the grinder it pings every
+on change, never during a sync hold. While it owns an E65/E80 it pings every
 15 s; the controller stops its own polling and returns to it on link loss, a
-missed ping (35 s), `own:false` or the switch off. The controller does no
+missed ping (35 s), `own:false` or the switch off. An E64 WS polls the address
+it was given, so the controller cannot take it over and the link keeps its
+120 s pings. The controller does no
 per-poll work and adds no frame during a shot; `ok` (the last shot delivered
 as Success) feeds Home's grind-advice pause. Pairing always runs on the
 controller. See [Companion link](COMPANION_LINK.md#mahlkönig-grind-by-sync).
