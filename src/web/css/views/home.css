@@ -599,6 +599,16 @@
   user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+
+  /* Drops back under the sticky top bar only once the grown ring has
+     faded, so the bar never cuts it. */
+  z-index: 0;
+  transition: z-index 0s 0.3s;
+}
+
+.machinePower.touch.holding {
+  z-index: 22;
+  transition: none;
 }
 
 .mpIcon {
