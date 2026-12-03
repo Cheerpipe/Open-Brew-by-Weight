@@ -11,9 +11,11 @@
 #include "OpenBrewByWeightShotLogTypes.h"
 #include "OpenBrewByWeightTimingTypes.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cJSON.h>
 #include <cmath>
+#include <iterator>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -700,9 +702,8 @@ inline uint32_t gbsBackoffMs(uint8_t failures, uint32_t pollMs) {
 }
 
 inline bool gbsPushSeen(const GbsPush &push, const char *uuid) {
-  for (const auto &id : push.seen)
-    if (strcmp(id, uuid) == 0) return true;
-  return false;
+  return std::any_of(std::begin(push.seen), std::end(push.seen),
+                     [uuid](const char *id) { return strcmp(id, uuid) == 0; });
 }
 
 // What a finished request changes. `transportOk` false is a connect error, a

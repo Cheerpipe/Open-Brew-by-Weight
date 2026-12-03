@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <iterator>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -123,19 +125,19 @@ constexpr bool gapTaskHashesDistinct() {
 static_assert(gapTaskHashesDistinct(), "two gap task names share a hash");
 
 inline GapTask gapTaskForHash(uint16_t hash) {
-  for (const GapTaskName &entry : GAP_TASK_NAMES) {
-    if (gapTaskNameHash(entry.name) == hash) return entry.task;
-  }
-  return GapTask::OTHER;
+  const GapTaskName *entry =
+      std::find_if(std::begin(GAP_TASK_NAMES), std::end(GAP_TASK_NAMES),
+                   [hash](const GapTaskName &item) { return gapTaskNameHash(item.name) == hash; });
+  return entry != std::end(GAP_TASK_NAMES) ? entry->task : GapTask::OTHER;
 }
 
 inline const char *gapTaskLabel(uint8_t id) {
   if (id == static_cast<uint8_t>(GapTask::OTHER)) return "other task";
   if (id == static_cast<uint8_t>(GapTask::IDLE)) return "idle";
-  for (const GapTaskName &entry : GAP_TASK_NAMES) {
-    if (static_cast<uint8_t>(entry.task) == id) return entry.name;
-  }
-  return "none";
+  const GapTaskName *entry =
+      std::find_if(std::begin(GAP_TASK_NAMES), std::end(GAP_TASK_NAMES),
+                   [id](const GapTaskName &item) { return static_cast<uint8_t>(item.task) == id; });
+  return entry != std::end(GAP_TASK_NAMES) ? entry->name : "none";
 }
 
 // Per-core task occupancy over one control-loop gap, sampled by the FreeRTOS
