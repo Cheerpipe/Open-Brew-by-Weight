@@ -17,8 +17,9 @@
 
 /* The chart toolbar, floating at the top of Stats like the Shots one: one
 button per choice, each naming the current one; labels give way to icons
-from Bands down (app.js fitBar). */
-#statsChartBar .g svg {
+from Bands down (app.js fitBar). Shot history's Card detail button names its
+choice the same way. */
+:is(#statsChartBar, #shotDetailButton) .g svg {
   width: 1.1rem;
   height: 1.1rem;
   fill: none;
@@ -28,7 +29,7 @@ from Bands down (app.js fitBar). */
   stroke-linejoin: round;
 }
 
-#statsChartBar .caret {
+:is(#statsChartBar, #shotDetailButton) .caret {
   flex: none;
   width: 0.6rem;
   height: 0.6rem;
@@ -38,7 +39,7 @@ from Bands down (app.js fitBar). */
   opacity: 0.7;
 }
 
-#statsChartBar .iconOnly .caret {
+:is(#statsChartBar .iconOnly, #shotDetailButton.iconOnly) .caret {
   display: none;
 }
 

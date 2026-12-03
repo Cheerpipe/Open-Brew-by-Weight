@@ -38,6 +38,10 @@
     <symbol id="statsIcoBand" viewBox="0 0 24 24">
       <path d="M3 9c3-3 6 3 9 0s6-3 9 0M3 15c3-3 6 3 9 0s6-3 9 0" />
     </symbol>
+    <symbol id="statsIcoDetail" viewBox="0 0 24 24">
+      <rect x="4" y="3.5" width="16" height="9" rx="2" />
+      <rect x="4" y="15.5" width="16" height="5" rx="2" />
+    </symbol>
     <symbol id="statsIcoCaret" viewBox="0 0 10 10">
       <path d="M2 3.5 5 6.5 8 3.5" />
     </symbol>
@@ -162,13 +166,27 @@
         ><button id="sortRatingButton" type="button">{{webui:stats.rating}}</button>
       </div>
       <button
+        id="shotDetailButton"
+        class="btnGlyph"
+        type="button"
+        aria-haspopup="true"
+        aria-expanded="false"
+        title="{{webui:stats.card_detail}}"
+        data-sheet-head="{{webui:stats.card_detail}}"
+        data-p="2"
+      >
+        <span class="g" aria-hidden="true"
+          ><svg><use href="#statsIcoDetail" /></svg></span
+        ><span class="t"></span
+        ><svg class="caret" aria-hidden="true"><use href="#statsIcoCaret" /></svg></button
+      ><button
         id="shotFilterButton"
         class="btnGlyph"
         type="button"
         aria-haspopup="true"
         aria-expanded="false"
         title="{{webui:history.filter}}"
-        data-p="2"
+        data-p="3"
       >
         <span class="g" aria-hidden="true"
           ><svg aria-hidden="true"><use href="#hFl" /></svg></span
@@ -181,7 +199,7 @@
         aria-haspopup="true"
         aria-expanded="false"
         title="{{webui:stats.export}}"
-        data-p="3"
+        data-p="4"
       >
         <span class="g" aria-hidden="true">↓</span><span class="t">{{webui:stats.export}}</span>
       </button>
