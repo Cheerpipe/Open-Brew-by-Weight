@@ -234,6 +234,26 @@ def uncovered_changes(paths: list[str]) -> list[str]:
             if not any(p == a or p.startswith(a + "/") for a in normalized)]
 
 
+def missing_paths(paths: list[str]) -> list[str]:
+    """Requested paths that neither exist nor name a change git knows about.
+
+    One argument holding several paths (an unsplit shell variable) or a typo
+    would otherwise classify by substring, possibly below the real risk, and
+    scope the R3 Cppcheck step to no unit while the gate still passes.
+    Classification alone stays open to planned paths that do not exist yet.
+    """
+    known = set(changed_paths())
+    missing = []
+    for path in paths:
+        p = re.sub(r"^\./+", "", path.replace("\\", "/")).rstrip("/")
+        if p in {"", "."} or (ROOT / p).exists() or p in known:
+            continue
+        if subprocess.run(["git", "cat-file", "-e", f"HEAD:{p}"], cwd=ROOT,
+                          capture_output=True).returncode != 0:
+            missing.append(path)
+    return missing
+
+
 def classify(paths: list[str]) -> tuple[str, list[tuple[str, str]]]:
     paths = paths or changed_paths()
     details = [(p, path_risk(p)) for p in paths]
@@ -810,6 +830,11 @@ def main() -> int:
             override, paths = extract_option(args, "--risk")
             webui_language, paths = extract_option(paths, "--webui-language")
             experimental, paths = extract_switch(paths, "--experimental-pairs")
+            missing = missing_paths(paths)
+            if missing:
+                raise ValueError(
+                    "path not in the tree or git: " + ", ".join(repr(p) for p in missing) +
+                    "; pass each path as its own argument")
             pairs = validation_pairs(experimental)
             webui_language = (webui_language or
                               os.getenv("OPENBREWBYWEIGHT_WEBUI_LANGUAGE") or "en")

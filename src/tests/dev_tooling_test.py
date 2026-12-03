@@ -90,6 +90,15 @@ for path, expected in golden.items():
 lower = run("validate", "--risk", "R0", "src/OpenBrewByWeightMachineRelay.h")
 assert lower.returncode == 2 and "cannot lower" in lower.stderr
 
+# Several paths in one argument (an unsplit zsh variable) classified by
+# substring below their real risk and scoped Cppcheck to no unit while the
+# gate passed; validate refuses any path that is neither in the tree nor git.
+joined = run("validate", "src/OpenBrewByWeightNetwork.cpp src/OpenBrewByWeightMachineRelay.h")
+assert joined.returncode == 2 and "path not in the tree or git" in joined.stderr, joined.stderr
+typo = run("validate", "--risk", "R3", "src/OpenBrewByWeightNoSuchFile.cpp")
+assert typo.returncode == 2 and "OpenBrewByWeightNoSuchFile.cpp" in typo.stderr, typo.stderr
+assert dev_module["missing_paths"](["src/web/app.js", "./scripts/dev", "docs/", "."]) == []
+
 unsafe = run("flash")
 assert unsafe.returncode == 2 and "requires --confirm" in unsafe.stderr
 secret = run("ota", "--confirm", "--password", "do-not-log")
