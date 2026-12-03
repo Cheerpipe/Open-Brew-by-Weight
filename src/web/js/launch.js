@@ -2,6 +2,11 @@
 // decision lands before the first paint: the installed app plays the intro
 // once per fresh launch when Settings → This device turns it on. Browser tabs,
 // reloads, back/forward and reduced motion keep the plain loading screen.
+// It also stops pinch zoom on phones and tablets, where iOS ignores the
+// viewport's user-scalable=no; desktops (fine pointers) keep their zoom.
+if (matchMedia("(pointer: coarse)").matches)
+  for (const type of ["gesturestart", "gesturechange"])
+    document.addEventListener(type, (e) => e.preventDefault());
 (() => {
   const root = document.documentElement;
   try {
