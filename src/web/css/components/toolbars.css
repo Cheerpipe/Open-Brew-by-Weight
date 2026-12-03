@@ -11,11 +11,13 @@
   box-shadow: var(--ah);
 }
 
+/* They stick below the whole header: on desktop it holds the page menu too,
+   taller than --hdr, so the measured --barH (runtime.js) wins there. */
 #shotLogPanel .glassBar,
 #historyPanel .glassBar,
 #statsChartBar {
   position: sticky;
-  top: var(--hdr);
+  top: max(var(--hdr), calc(var(--barH, 0px) + 0.5rem));
   z-index: 6;
   margin: 0 0 0.75rem;
   transition: box-shadow 0.3s ease;

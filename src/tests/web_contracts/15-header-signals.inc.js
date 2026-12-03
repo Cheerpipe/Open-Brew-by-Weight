@@ -293,11 +293,14 @@
 // decision starts from the restored lockup so it can recover on its own.
 {
   const assert = require('assert').strict, vm = require('vm');
-  const doc = {dataset: {}, style: {setProperty: (name, value) => {if (name === '--barH') doc.barH = value;}}}, reads = [];
+  const doc = {dataset: {}, style: {setProperty: (name, value) => {if (name === '--barH') doc.barH = value;},
+    getPropertyValue: (name) => name === '--barH' ? doc.barH || '' : ''}}, reads = [];
   const el = (width) => ({getBoundingClientRect() {reads.push(width); return {width};}});
   const bar = {clientWidth: 120, offsetHeight: 96,
     querySelector: (s) => s === '.brand' ? el(40) : s === '.headerSignals' ? el(90) : null};
+  let arms = 0;
   const context = vm.createContext({document: {querySelector: () => bar, documentElement: doc},
+    stickyArms: [() => arms++],
     getComputedStyle: () => ({paddingLeft: '10px', paddingRight: '10px', columnGap: '4px'})});
   vm.runInContext(blockAt(runtimeJs, 'function updateBrandFit('), context);
   doc.dataset.brandCompact = '1';
@@ -305,9 +308,16 @@
   assert.deepEqual(reads, [40, 90], 'fit is measured with the text restored');
   assert.equal(doc.dataset.brandCompact, '1', '40 + 4 + 90 does not fit 100 available');
   assert.equal(doc.barH, '96px', 'the measured bar height anchors the sticky message banner');
+  assert.equal(arms, 1, 'a new header height re-arms the sticky toolbars');
   bar.clientWidth = 200;
   context.updateBrandFit();
   assert.equal(doc.dataset.brandCompact, undefined, 'a fitting row brings the text back');
+  assert.equal(arms, 1, 'an unchanged header height leaves the toolbars armed');
+  assert(css.includes('#shotLogPanel .glassBar,#historyPanel .glassBar,#statsChartBar{position:sticky;top:max(var(--hdr),calc(var(--barH,0px) + .5rem))'),
+      'the list and chart toolbars stick below the whole header, the desktop page menu included');
+  assert(codeIncludes(runtimeJs, 'const top=parseFloat(getComputedStyle(bar).top)||0;') &&
+         codeIncludes(runtimeJs, 'stickyArms.push(arm);'),
+      'the stuck shadow triggers at the bar\'s own sticky offset');
   assert(codeIncludes(appJsSource, 'R.updateBrandFit();'),
       'resize, fonts and breakpoint changes re-measure the brand fit');
 }

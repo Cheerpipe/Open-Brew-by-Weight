@@ -434,7 +434,26 @@ You can leave the page while it loads and return later.
 Sort the list by **Date** or **Rating**, ascending or descending. Date
 defaults to newest first. Rating puts unrated shots (0 stars) at the end
 in both directions; equal scores keep newer shots first. The table loads
-**10 shots at a time** as you scroll.
+**10 shots at a time** as you scroll. The toolbar with the sort order, Card
+detail, Filter and Export stays in view just below the page header while you
+scroll, on a phone and on a computer alike.
+
+**Card detail**, next to the sort order, chooses how much of each shot card
+the list shows, so you can scan many shots or read one in depth:
+
+- **Compact**: the duration and yield, the time and result pills, and your
+  star rating. Several shots fit on one screen.
+- **Basic**: Compact plus the shot's preset chart. A shot without one shows
+  its weight and flow chart instead.
+- **Full**: every figure and both charts, as described below. This is where
+  the list starts.
+
+The stars sit at the end of the pill row in Compact and Basic, so you can
+rate a shot at every level; on the narrowest phones they take a line of their
+own. Switching folds or unfolds the cards smoothly while the shot you are
+looking at stays in place on the screen; with reduced motion turned on in
+your device's settings, the cards switch at once. Each browser remembers its
+own choice, like the Stats chart choices: the controller never stores it.
 
 Narrow the list with the **Filter** control next to the sort order. Tick
 **Fast**, **Slow**, or **On recipe** to see only shots with that result; only
@@ -499,7 +518,7 @@ A shot kept from an older firmware that does not meet the good-shot rule, for
 example one recorded at exactly 12.0 s or with a yield of 2 g or less, now
 counts as a bad shot.
 
-In its Stats history card, each shot shows everything at once. At the top are
+With **Full** card detail, each shot's history card shows everything at once. At the top are
 its duration and yield in large numbers, then when you pulled it and how it
 landed — the time and the **Fast**, **On recipe** or **Slow** verdict sit side
 by side as pills. A shot where a sudden surge of flow gave away channeling adds

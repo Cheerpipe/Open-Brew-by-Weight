@@ -538,12 +538,19 @@ let headerBatteryPct = null;
 // never feeds on its own collapsed state. The same pass publishes the bar's
 // height: the message banner sticks right under the header, clear of the
 // menu's lower half.
+// The sticky toolbars follow that height too: each re-arms its shadow trigger.
+const stickyArms = [];
 function updateBrandFit() {
   const bar = document.querySelector(".topBar"),
     brand = bar?.querySelector(".brand"),
     signals = bar?.querySelector(".headerSignals");
   if (!bar || !brand || !signals) return;
-  document.documentElement.style.setProperty("--barH", bar.offsetHeight + "px");
+  const root = document.documentElement.style,
+    barH = bar.offsetHeight + "px";
+  if (root.getPropertyValue("--barH") !== barH) {
+    root.setProperty("--barH", barH);
+    stickyArms.forEach((rearm) => rearm());
+  }
   delete document.documentElement.dataset.brandCompact;
   const box = getComputedStyle(bar),
     available = bar.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight),
@@ -1813,7 +1820,8 @@ function openModal(d) {
 }
 // Arms a bar-top sentinel so the sticky toolbar after it carries the popup
 // shadow only while detached from its in-flow slot. Re-armed when the
-// --hdr breakpoint flips so the trigger keeps matching the sticky offset.
+// --hdr breakpoint flips or the header's height changes, so the trigger keeps
+// matching the sticky offset.
 function armStickyBar(id) {
   const s = $(id),
     bar = s && s.nextElementSibling;
@@ -1822,17 +1830,17 @@ function armStickyBar(id) {
   let io;
   const arm = () => {
     io?.disconnect();
-    const cs = getComputedStyle(document.documentElement);
-    // IO rootMargin accepts only px/%, so resolve --hdr (rem) against the root font.
-    const hdrPx = parseFloat(cs.getPropertyValue("--hdr")) * parseFloat(cs.fontSize);
+    // The bar's own offset, resolved to px: IO rootMargin accepts only px/%.
+    const top = parseFloat(getComputedStyle(bar).top) || 0;
     io = new IntersectionObserver(
       (es) => es.forEach((e) => bar.classList.toggle("isStuck", !e.isIntersecting)),
       // Bare unitless zeros are rejected here too; every value needs a unit.
-      { rootMargin: "-" + hdrPx + "px 0px 0px 0px" },
+      { rootMargin: "-" + top + "px 0px 0px 0px" },
     );
     io.observe(s);
   };
   arm();
+  stickyArms.push(arm);
   window.matchMedia("(min-width: 700px)").addEventListener("change", arm);
 }
 // One save path for every download: the anchor joins the document for the

@@ -3457,9 +3457,9 @@ const statsStream = {
   admin: () => shotStatsViewActive() && R.paint(renderShots),
 };
 // Each browser keeps its own chart choices: the window, the preset and the
-// band. A choice is saved only when made, so a fallback (a window larger than
-// the shots left, a preset with none) never replaces it and it returns once it
-// fits again.
+// band, and Shot history's card detail. A choice is saved only when made, so a
+// fallback (a window larger than the shots left, a preset with none) never
+// replaces it and it returns once it fits again.
 const STATS_CHARTS_KEY = "obbwStatsCharts";
 function statsChartsStored() {
   try {
@@ -3475,6 +3475,148 @@ function saveStatsChart(k, v) {
     // Storage blocked or full: the choice applies to this page only.
   }
 }
+// Card detail: how much of each card Shot history shows (history.css), Full
+// until this browser picks another.
+const shotDetails = () => [
+  [
+    "compact",
+    __WEBUI_TEXT__("stats.card_detail_compact"),
+    __WEBUI_TEXT__("stats.card_detail_compact_hint"),
+  ],
+  [
+    "basic",
+    __WEBUI_TEXT__("stats.card_detail_basic"),
+    __WEBUI_TEXT__("stats.card_detail_basic_hint"),
+  ],
+  ["full", __WEBUI_TEXT__("stats.card_detail_full"), __WEBUI_TEXT__("stats.card_detail_full_hint")],
+];
+const shotDetail = () => $("shotTable").dataset.detail || "full";
+function showShotDetail(v) {
+  $("shotTable").dataset.detail = v;
+  $("shotDetailButton").querySelector(".t").textContent = shotDetails().find((d) => d[0] === v)[1];
+}
+// What comes and goes between levels: a card's cells and the charts in its chart cell.
+const detailParts = (r) => [...r.cells, ...r.querySelectorAll(".shotSparkCell > *")];
+const rendered = (el) => el.getClientRects().length > 0;
+const starsAt = (r) => {
+  const s = r.querySelector(".starRate").getBoundingClientRect(),
+    o = r.getBoundingClientRect();
+  return [s.left - o.left, s.top - o.top];
+};
+let detailSeq = 0,
+  detailAnims = [];
+// The switch folds or unfolds the cards on screen: what leaves fades first,
+// then each card eases to its new height while what arrives fades in and the
+// stars glide to their new row. The first card below the toolbar keeps its
+// place on screen throughout. Cards off screen, and reduced motion, switch at once.
+async function setShotDetail(next) {
+  if (next === shotDetail()) return;
+  const prev = shotDetail(),
+    seq = ++detailSeq,
+    table = $("shotTable"),
+    root = document.documentElement.style,
+    rows = [...$("shotRows").rows].filter((r) => !r.classList.contains("histDay")),
+    line = $("shotStickySentinel").nextElementSibling.getBoundingClientRect().bottom,
+    anchor = rows.find((r) => r.getBoundingClientRect().bottom > line + 24),
+    anchorTop = anchor?.getBoundingClientRect().top,
+    hold = () => {
+      const d = anchor?.isConnected ? anchor.getBoundingClientRect().top - anchorTop : 0;
+      if (Math.abs(d) > 0.5) scrollBy(0, d);
+    },
+    near = rows.filter((r) => {
+      const b = r.getBoundingClientRect();
+      return b.bottom > -120 && b.top < innerHeight + 120;
+    }),
+    before = new Map(
+      near.map((r) => [
+        r,
+        {
+          h: r.getBoundingClientRect().height,
+          m: parseFloat(getComputedStyle(r).marginBottom),
+          on: new Set(detailParts(r).filter(rendered)),
+          stars: starsAt(r),
+        },
+      ]),
+    ),
+    fold = { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" };
+  detailAnims.forEach((a) => a.cancel());
+  saveStatsChart("detail", next);
+  showShotDetail(next);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return hold();
+  // What the next level hides, read before anything paints, fades out in place.
+  const leaving = [...before.values()].flatMap((b) => [...b.on].filter((p) => !rendered(p)));
+  if (leaving.length) {
+    table.dataset.detail = prev;
+    detailAnims = leaving.map((p) =>
+      p.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 140,
+        easing: "ease-in",
+        fill: "forwards",
+      }),
+    );
+    await Promise.all(detailAnims.map((a) => a.finished)).catch(() => {});
+    if (seq !== detailSeq) return;
+    table.dataset.detail = next;
+    detailAnims.forEach((a) => a.cancel());
+  }
+  root.overflowAnchor = "none";
+  hold();
+  detailAnims = [];
+  for (const [r, b] of before) {
+    const h = r.getBoundingClientRect().height,
+      m = parseFloat(getComputedStyle(r).marginBottom),
+      [x, y] = starsAt(r),
+      // The clip keeps the corner tag and the actions button on the border.
+      clip = `inset(-12px -12px 0 -12px round ${getComputedStyle(r).borderBottomLeftRadius})`;
+    if (Math.abs(h - b.h) < 1 && m === b.m) continue;
+    detailAnims.push(
+      r.animate(
+        [
+          { height: b.h + "px", marginBottom: b.m + "px", clipPath: clip },
+          { height: h + "px", marginBottom: m + "px", clipPath: clip },
+        ],
+        fold,
+      ),
+    );
+    if (Math.abs(b.stars[0] - x) + Math.abs(b.stars[1] - y) > 1)
+      detailAnims.push(
+        r
+          .querySelector(".shotRateCell")
+          .animate(
+            [
+              { transform: `translate(${b.stars[0] - x}px, ${b.stars[1] - y}px)` },
+              { transform: "none" },
+            ],
+            fold,
+          ),
+      );
+    detailParts(r)
+      .filter((p) => rendered(p) && !b.on.has(p))
+      .forEach((p, i) =>
+        detailAnims.push(
+          p.animate(
+            [
+              { opacity: 0, transform: "translateY(-6px)" },
+              { opacity: 1, transform: "none" },
+            ],
+            {
+              duration: 260,
+              delay: 110 + Math.min(i, 10) * 18,
+              easing: "ease-out",
+              fill: "backwards",
+            },
+          ),
+        ),
+      );
+  }
+  const follow = () => {
+    if (seq !== detailSeq) return;
+    hold();
+    if (detailAnims.some((a) => a.playState === "running")) requestAnimationFrame(follow);
+    else root.overflowAnchor = "";
+  };
+  requestAnimationFrame(follow);
+}
 let ready = false;
 export function init() {
   if (ready) return;
@@ -3484,6 +3626,7 @@ export function init() {
   if (spanOk(saved.span)) R.uiState.statsSpan = saved.span;
   if (Number.isInteger(saved.preset) && saved.preset >= 0) R.uiState.statsPreset = saved.preset;
   if (saved.band === "ewma") R.uiState.statsBand = "ewma";
+  showShotDetail(["compact", "basic"].includes(saved.detail) ? saved.detail : "full");
   R.setStatsRenderers({
     renderShots,
     renderStatsDurChart,
@@ -3634,6 +3777,14 @@ export function init() {
           hint: R.sub(hint, [SPREAD_SHOTS]),
           on: v === R.uiState.statsBand,
           pick: () => pickBand(v),
+        })),
+      ),
+      shotDetailButton: choiceMenu(__WEBUI_TEXT__("stats.card_detail"), () =>
+        shotDetails().map(([v, text, hint]) => ({
+          text,
+          hint,
+          on: v === shotDetail(),
+          pick: () => setShotDetail(v),
         })),
       ),
     };
