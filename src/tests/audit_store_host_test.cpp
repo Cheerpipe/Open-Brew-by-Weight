@@ -3,8 +3,10 @@
 // failure injection. OPEN_BREW_BY_WEIGHT_AUDIT_HOST_TEST comes from CMake.
 #include "../OpenBrewByWeightAuditStore.cpp"
 
+#include <cstdio>
 #include <cstdlib>
 #include <iostream>
+#include <string>
 
 using namespace openbrewbyweight;
 
@@ -281,6 +283,82 @@ static void testTornSlotsKeepNewestWindow() {
         "appends after the wrap boot must continue after the newest record");
 }
 
+// The pre-extension decoder accepted a slot when version was 0, textLen below
+// the excerpt size, the checksum matched and the sequence was nonzero; an
+// extended slot must keep satisfying that rule so a rollback still reads it.
+static bool legacyDecoderAccepts(const uint8_t *slot) {
+  if (auditStoreSlotEmpty(slot)) return false;
+  const uint32_t seq = uint32_t(slot[4]) | (uint32_t(slot[5]) << 8) |
+                       (uint32_t(slot[6]) << 16) | (uint32_t(slot[7]) << 24);
+  const uint16_t stored = uint16_t(slot[AUDIT_STORE_RECORD_BYTES - 2]) |
+                          (uint16_t(slot[AUDIT_STORE_RECORD_BYTES - 1]) << 8);
+  return slot[0] == 0 && slot[24] < AUDIT_EXCERPT_BYTES && seq != 0 &&
+         stored == auditStoreChecksum(slot, AUDIT_STORE_RECORD_BYTES - 2);
+}
+
+static void testExtensionRoundtripAndLegacyDecoder() {
+  resetStore();
+  AuditLogLatch latch;
+  uint32_t pendingAfter = 0;
+  auditStoreBootOpen(latch, pendingAfter);
+  LoopGapAudit gap;
+  gap.idleMs = 412;
+  gap.delayMs = 3;
+  gap.cpuMhz = 160;
+  gap.phase[0] = 2;
+  gap.phase100us[0] = 4100;
+  gap.activity = GAP_ACTIVITY_FLASH_IO;
+  gap.core0Task = static_cast<uint8_t>(GapTask::WIFI);
+  gap.core0TaskMs = 380;
+  gap.rssi = -71;
+  gap.core1MissedTicks4ms = 9;
+  AuditRecord record = makeRecord(1, 431);
+  encodeLoopGapAudit(gap, record.extension);
+  check(auditStoreAppend(record), "extended append failed");
+  BootAudit boot;
+  snprintf(boot.version, sizeof(boot.version), "%s", "1.2.3-test");
+  snprintf(boot.machine, sizeof(boot.machine), "%s", "Linea Micra");
+  boot.resetReason = 3;
+  AuditRecord bootRecord = makeRecord(2, 7);
+  encodeBootAudit(boot, bootRecord.extension);
+  check(auditStoreAppend(bootRecord), "boot append failed");
+  check(auditStoreAppend(makeRecord(3, 1)), "plain append failed");
+
+  AuditRecord page[3];
+  check(auditStoreCopyAfter(0, page, 3) == 3, "three records must be retained");
+  LoopGapAudit decoded;
+  check(page[0].textLen == 0 && decodeLoopGapAudit(page[0].extension, decoded),
+        "loop-gap extension must survive the store");
+  check(decoded.idleMs == 412 && decoded.cpuMhz == 160 &&
+            decoded.phase100us[0] == 4100 && decoded.activity == GAP_ACTIVITY_FLASH_IO &&
+            decoded.core0Task == static_cast<uint8_t>(GapTask::WIFI) &&
+            decoded.core0TaskMs == 380 && decoded.rssi == -71 &&
+            decoded.core1MissedTicks4ms == 9,
+        "loop-gap fields must decode unchanged");
+  BootAudit decodedBoot;
+  check(decodeBootAudit(page[1].extension, decodedBoot) &&
+            std::string(decodedBoot.version) == "1.2.3-test" &&
+            std::string(decodedBoot.machine) == "Linea Micra" &&
+            decodedBoot.resetReason == 3,
+        "boot extension must survive the store");
+  check(page[2].extension[0] == AUDIT_LAYOUT_NONE && page[2].textLen > 0,
+        "a plain record must keep its text and carry no extension");
+
+  for (uint32_t index = 0; index < 3; ++index) {
+    check(legacyDecoderAccepts(&fakeAuditLog.bytes[index * AUDIT_STORE_RECORD_BYTES]),
+          "the previous firmware must still accept every slot");
+  }
+  // A record the previous firmware wrote with empty text decodes without an
+  // extension, because that encoder zeroed the slot.
+  uint8_t legacySlot[AUDIT_STORE_RECORD_BYTES];
+  AuditRecord empty = makeRecord(9, 0);
+  empty.textLen = 0;
+  auditStoreEncodeRecord(legacySlot, empty);
+  AuditRecord back;
+  check(auditStoreDecodeRecord(legacySlot, back) && back.extension[0] == AUDIT_LAYOUT_NONE,
+        "an empty-text legacy slot must decode with no extension");
+}
+
 int main() {
   testRoundtripAndPaging();
   testBootBackfill();
@@ -291,6 +369,7 @@ int main() {
   testAbsentPartitionAndClear();
   testIoFailureLeavesWindowConsistent();
   testTornSlotsKeepNewestWindow();
+  testExtensionRoundtripAndLegacyDecoder();
   std::cout << "audit_store_host_test PASSED\n";
   return 0;
 }

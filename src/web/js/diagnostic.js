@@ -1372,8 +1372,11 @@ function renderAuditPage() {
         toggle();
       }
     };
+    // Loop-gap and boot records carry a long "; "-separated context: the row
+    // keeps the headline and the unfolded detail shows all of it.
+    const headline = (item.text || "—").split("; ")[0];
     row.append(
-      ...[auditTime(item.wallSec), item.level, item.code, item.text || "—"].map((text) =>
+      ...[auditTime(item.wallSec), item.level, item.code, headline].map((text) =>
         Object.assign(document.createElement("td"), { textContent: text }),
       ),
     );

@@ -2216,11 +2216,14 @@ enum class DebugCode : uint8_t {
   PADDLE_TO_NATURAL,
   // A good shot left the drip correction alone; argument1: DripLearnNote;
   // argument2: the drip it needed (cg), INT32_MIN when not measured.
-  DRIP_LEARN_SKIPPED
+  DRIP_LEARN_SKIPPED,
+  // A latched loop-gap episode: hourly while it lasts, then once when it
+  // clears. argument1: episode max gap (ms); argument2: duration (s).
+  HEALTH_LOOP_GAP_EPISODE
 };
 // Codes in use; a code appended above must move this (asserted after
 // debugCodeName).
-constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::DRIP_LEARN_SKIPPED) + 1U;
+constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::HEALTH_LOOP_GAP_EPISODE) + 1U;
 
 enum class ScheduledRestartCause : uint8_t {
   NONE = 0,
@@ -2271,6 +2274,8 @@ constexpr uint32_t HEALTH_STACK_MIN_ALERT_BYTES = 1024;
 constexpr uint32_t HEALTH_STACK_MIN_CLEAR_BYTES = 1536;
 constexpr uint32_t HEALTH_LOOP_GAP_ALERT_MS = 200;
 constexpr uint32_t HEALTH_LOOP_GAP_CLEAR_MS = 80;
+// Alert limit while a Hunt session runs, so medium gaps get a detailed record.
+constexpr uint32_t HEALTH_LOOP_GAP_HUNT_ALERT_MS = 100;
 
 // Bitmask for argument2 on RUNTIME_PERSIST_FAILED (what was pending in NVS).
 constexpr int32_t RUNTIME_PERSIST_REASON_OFFSET = 1;
@@ -2522,6 +2527,7 @@ inline LogLevel debugCodeDefaultLevel(DebugCode code) {
     case DebugCode::HEALTH_HEAP_RESTART:
     case DebugCode::HEALTH_STACK_LOW:
     case DebugCode::HEALTH_LOOP_GAP:
+    case DebugCode::HEALTH_LOOP_GAP_EPISODE:
     case DebugCode::OTA_UPLOAD_REJECTED:
     case DebugCode::RELAY_GPIO_DESYNC:
     case DebugCode::SCALE_CONNECT_ATTEMPT_FAILED:
@@ -2790,6 +2796,7 @@ constexpr const char *debugCodeName(DebugCode code) {
     case DebugCode::HEALTH_HEAP_RESTART: return "health heap restart";
     case DebugCode::HEALTH_STACK_LOW: return "health stack low";
     case DebugCode::HEALTH_LOOP_GAP: return "health loop gap high";
+    case DebugCode::HEALTH_LOOP_GAP_EPISODE: return "health loop gap episode";
     case DebugCode::OTA_UPLOAD_STARTED: return "OTA upload started";
     case DebugCode::OTA_IMAGE_STAGED: return "OTA image staged";
     case DebugCode::OTA_UPLOAD_REJECTED: return "OTA upload rejected";
@@ -3099,6 +3106,11 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
                  static_cast<long>(event.argument2));
       return true;
     }
+    case DebugCode::HEALTH_LOOP_GAP_EPISODE:
+      snprintf(message, capacity, "health loop gap episode max=%ld ms over %ld s",
+               static_cast<long>(event.argument1),
+               static_cast<long>(event.argument2));
+      return true;
     case DebugCode::MACHINE_MUX_WAIT:
       snprintf(message, capacity,
                "machine service mux wait=%ld us hold=%ld us",

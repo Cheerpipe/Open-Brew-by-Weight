@@ -1,0 +1,701 @@
+#pragma once
+
+#include <stdarg.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+
+#include "OpenBrewByWeightGapActivity.h"
+#include "OpenBrewByWeightPowerPolicy.h"
+#include "OpenBrewByWeightLoopPhase.h"
+
+#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#include <esp_attr.h>
+#endif
+
+namespace openbrewbyweight {
+
+// Binary audit extensions. A record that carries one keeps schema version 0,
+// an empty text excerpt, and these bytes in the slot area the excerpt and its
+// padding used to fill, so firmware without this decoder still accepts the
+// record (the checksum already covered those bytes) and shows its arguments.
+// Byte 0 names the layout; 0 means "no extension" (every older record).
+constexpr size_t AUDIT_EXTENSION_BYTES = 37;
+constexpr uint8_t AUDIT_LAYOUT_NONE = 0;
+constexpr uint8_t AUDIT_LAYOUT_LOOP_GAP = 1;
+constexpr uint8_t AUDIT_LAYOUT_LOOP_GAP_EPISODE = 2;
+constexpr uint8_t AUDIT_LAYOUT_BOOT = 3;
+// Room for the longest readable rendering of any layout.
+constexpr size_t AUDIT_DETAIL_BYTES = 384;
+
+// Tasks named in loop-gap records. Ids are persisted: never renumber or
+// reuse one. The tick hook keys tasks by a hash of their FreeRTOS name, so it
+// never keeps a task handle that could outlive its task.
+enum class GapTask : uint8_t {
+  NONE = 0,
+  CONTROL = 1,
+  SCALE_WORKER = 2,
+  SETTINGS_PERSIST = 3,
+  HEALTH = 4,
+  NETWORK_MANAGER = 5,
+  MDNS = 6,
+  HTTPD = 7,
+  OTA_WORKER = 8,
+  WEBHOOK = 9,
+  LM_CLOUD = 10,
+  WEBSOCKET = 11,
+  SERIAL_LOG = 12,
+  IDLE = 13,
+  IPC0 = 14,
+  IPC1 = 15,
+  ESP_TIMER = 16,
+  TIMER_SERVICE = 17,
+  TCPIP = 18,
+  WIFI = 19,
+  ARDUINO_EVENTS = 20,
+  SYSTEM_EVENTS = 21,
+  NIMBLE_HOST = 22,
+  BT_CONTROLLER = 23,
+  MAIN = 24,
+  OTHER = 254,
+};
+
+struct GapTaskName {
+  GapTask task;
+  const char *name;
+};
+
+// FreeRTOS names (16-byte limit) of every task the firmware or ESP-IDF
+// creates. The web contract test fails when firmware creates a task that is
+// missing here.
+constexpr GapTaskName GAP_TASK_NAMES[] = {
+    {GapTask::CONTROL, "loopTask"},
+    {GapTask::SCALE_WORKER, "scale_worker"},
+    {GapTask::SETTINGS_PERSIST, "settings_persist"},
+    {GapTask::HEALTH, "health"},
+    {GapTask::NETWORK_MANAGER, "network_manager"},
+    {GapTask::MDNS, "mdns"},
+    {GapTask::HTTPD, "httpd"},
+    {GapTask::OTA_WORKER, "ota_worker"},
+    {GapTask::WEBHOOK, "webhook"},
+    {GapTask::LM_CLOUD, "lm_cloud"},
+    {GapTask::WEBSOCKET, "websocket_task"},
+    {GapTask::SERIAL_LOG, "serial_log"},
+    {GapTask::IDLE, "IDLE0"},
+    {GapTask::IDLE, "IDLE1"},
+    {GapTask::IPC0, "ipc0"},
+    {GapTask::IPC1, "ipc1"},
+    {GapTask::ESP_TIMER, "esp_timer"},
+    {GapTask::TIMER_SERVICE, "Tmr Svc"},
+    {GapTask::TCPIP, "tiT"},
+    {GapTask::WIFI, "wifi"},
+    {GapTask::ARDUINO_EVENTS, "arduino_events"},
+    {GapTask::SYSTEM_EVENTS, "sys_evt"},
+    {GapTask::NIMBLE_HOST, "nimble_host"},
+    {GapTask::BT_CONTROLLER, "btController"},
+    {GapTask::MAIN, "main"},
+};
+constexpr size_t GAP_TASK_NAME_COUNT = sizeof(GAP_TASK_NAMES) / sizeof(GAP_TASK_NAMES[0]);
+constexpr size_t GAP_TASK_NAME_LIMIT = 16;
+
+// FNV-1a over at most the FreeRTOS name limit, folded to 16 bits. Pure
+// arithmetic so the tick ISR can run it from IRAM on a name in DRAM.
+constexpr uint16_t gapTaskNameHash(const char *name) {
+  uint32_t hash = 2166136261U;
+  for (size_t i = 0; name != nullptr && i < GAP_TASK_NAME_LIMIT && name[i] != '\0'; ++i) {
+    hash = (hash ^ static_cast<uint8_t>(name[i])) * 16777619U;
+  }
+  return static_cast<uint16_t>((hash >> 16) ^ (hash & 0xFFFFU));
+}
+
+constexpr bool gapTaskHashesDistinct() {
+  for (size_t i = 0; i < GAP_TASK_NAME_COUNT; ++i) {
+    for (size_t j = i + 1; j < GAP_TASK_NAME_COUNT; ++j) {
+      if (GAP_TASK_NAMES[i].task != GAP_TASK_NAMES[j].task &&
+          gapTaskNameHash(GAP_TASK_NAMES[i].name) ==
+              gapTaskNameHash(GAP_TASK_NAMES[j].name)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+static_assert(gapTaskHashesDistinct(), "two gap task names share a hash");
+
+inline GapTask gapTaskForHash(uint16_t hash) {
+  for (const GapTaskName &entry : GAP_TASK_NAMES) {
+    if (gapTaskNameHash(entry.name) == hash) return entry.task;
+  }
+  return GapTask::OTHER;
+}
+
+inline const char *gapTaskLabel(uint8_t id) {
+  if (id == static_cast<uint8_t>(GapTask::OTHER)) return "other task";
+  if (id == static_cast<uint8_t>(GapTask::IDLE)) return "idle";
+  for (const GapTaskName &entry : GAP_TASK_NAMES) {
+    if (static_cast<uint8_t>(entry.task) == id) return entry.name;
+  }
+  return "none";
+}
+
+// Per-core task occupancy over one control-loop gap, sampled by the FreeRTOS
+// tick hook on that core: which task the tick interrupted, so every value is
+// in ticks (1 ms at CONFIG_FREERTOS_HZ=1000). The loop starts a new window at
+// every iteration start by advancing the shared epoch; the window it closes
+// is exactly the gap that just ended. Two buffers alternate by epoch parity,
+// so the loop reads the closed window while the hooks fill the next one.
+constexpr uint8_t TICK_OCCUPANCY_SLOTS = 6;
+constexpr uint8_t TICK_OCCUPANCY_CACHE = 8;
+
+struct TickOccupancySlot {
+  uint16_t hash = 0;
+  uint16_t ticks = 0;
+};
+
+struct TickOccupancyWindow {
+  uint32_t epoch = 0;
+  uint16_t ticks = 0;
+  uint16_t otherTicks = 0;
+  uint8_t used = 0;
+  TickOccupancySlot slots[TICK_OCCUPANCY_SLOTS] = {};
+};
+
+#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#define OPEN_BREW_BY_WEIGHT_TICK_HOOK_ATTR IRAM_ATTR
+#else
+#define OPEN_BREW_BY_WEIGHT_TICK_HOOK_ATTR
+#endif
+
+class TickOccupancyCore {
+ public:
+  // Called from the tick ISR with the interrupted task's handle and name;
+  // the name is read only on a cache miss, while that task is current and so
+  // cannot be freed. Handles are compared, never dereferenced, afterwards.
+  OPEN_BREW_BY_WEIGHT_TICK_HOOK_ATTR void note(uint32_t epoch, const void *task,
+                                               const char *(*nameOf)(const void *)) {
+    TickOccupancyWindow &window = windows_[epoch & 1U];
+    if (window.epoch != epoch) {
+      window.epoch = epoch;
+      window.ticks = 0;
+      window.otherTicks = 0;
+      window.used = 0;
+    }
+    if (window.ticks != UINT16_MAX) ++window.ticks;
+    const uint16_t hash = hashOf_(task, nameOf);
+    for (uint8_t i = 0; i < window.used; ++i) {
+      if (window.slots[i].hash == hash) {
+        if (window.slots[i].ticks != UINT16_MAX) ++window.slots[i].ticks;
+        return;
+      }
+    }
+    if (window.used < TICK_OCCUPANCY_SLOTS) {
+      window.slots[window.used].hash = hash;
+      window.slots[window.used].ticks = 1;
+      ++window.used;
+    } else if (window.otherTicks != UINT16_MAX) {
+      ++window.otherTicks;
+    }
+  }
+
+  // Copies the window of `epoch`; an empty window when no tick landed in it.
+  TickOccupancyWindow read(uint32_t epoch) const {
+    const TickOccupancyWindow &window = windows_[epoch & 1U];
+    if (window.epoch != epoch) {
+      TickOccupancyWindow empty;
+      empty.epoch = epoch;
+      return empty;
+    }
+    return window;
+  }
+
+ private:
+  OPEN_BREW_BY_WEIGHT_TICK_HOOK_ATTR uint16_t hashOf_(const void *task,
+                                                      const char *(*nameOf)(const void *)) {
+    for (uint8_t i = 0; i < TICK_OCCUPANCY_CACHE; ++i) {
+      if (cacheTask_[i] == task && task != nullptr) return cacheHash_[i];
+    }
+    const char *name = nameOf != nullptr ? nameOf(task) : nullptr;
+    uint32_t hash = 2166136261U;
+    for (size_t i = 0; name != nullptr && i < GAP_TASK_NAME_LIMIT && name[i] != '\0'; ++i) {
+      hash = (hash ^ static_cast<uint8_t>(name[i])) * 16777619U;
+    }
+    const uint16_t folded = static_cast<uint16_t>((hash >> 16) ^ (hash & 0xFFFFU));
+    cacheTask_[cacheNext_] = task;
+    cacheHash_[cacheNext_] = folded;
+    cacheNext_ = static_cast<uint8_t>((cacheNext_ + 1U) % TICK_OCCUPANCY_CACHE);
+    return folded;
+  }
+
+  TickOccupancyWindow windows_[2] = {};
+  const void *cacheTask_[TICK_OCCUPANCY_CACHE] = {};
+  uint16_t cacheHash_[TICK_OCCUPANCY_CACHE] = {};
+  uint8_t cacheNext_ = 0;
+};
+
+// The busiest task in a window other than idle and the control loop itself
+// (its own CPU is reported separately), and the window's idle ticks.
+struct TickOccupancySummary {
+  uint8_t topTask = 0;
+  uint16_t topTicks = 0;
+  uint16_t idleTicks = 0;
+  uint16_t ticks = 0;
+};
+
+inline TickOccupancySummary summarizeTickOccupancy(const TickOccupancyWindow &window) {
+  TickOccupancySummary out;
+  out.ticks = window.ticks;
+  for (uint8_t i = 0; i < window.used && i < TICK_OCCUPANCY_SLOTS; ++i) {
+    const GapTask task = gapTaskForHash(window.slots[i].hash);
+    if (task == GapTask::IDLE) {
+      out.idleTicks = static_cast<uint16_t>(out.idleTicks + window.slots[i].ticks);
+    } else if (task != GapTask::CONTROL && window.slots[i].ticks > out.topTicks) {
+      out.topTask = static_cast<uint8_t>(task);
+      out.topTicks = window.slots[i].ticks;
+    }
+  }
+  if (window.otherTicks > out.topTicks) {
+    out.topTask = static_cast<uint8_t>(GapTask::OTHER);
+    out.topTicks = window.otherTicks;
+  }
+  return out;
+}
+
+// Mutexes whose last wait a loop-gap record carries. Persisted ids.
+enum class GapMutex : uint8_t {
+  NONE = 0,
+  MICRA_BACKFLUSH = 1,
+  SCALE_EVENTS = 2,
+  SHOT_STORE = 3,
+  CONTROL_STATUS = 4,
+};
+
+inline const char *gapMutexLabel(uint8_t id) {
+  switch (static_cast<GapMutex>(id)) {
+    case GapMutex::MICRA_BACKFLUSH: return "Micra backflush";
+    case GapMutex::SCALE_EVENTS: return "scale events";
+    case GapMutex::SHOT_STORE: return "shot store";
+    case GapMutex::CONTROL_STATUS: return "control status";
+    case GapMutex::NONE: break;
+  }
+  return "none";
+}
+
+// Machine and power context at capture. Persisted bit positions.
+constexpr uint8_t GAP_CONTEXT_MACHINE_ON = 1U << 0;
+constexpr uint8_t GAP_CONTEXT_RELAY_CLOSED = 1U << 1;
+constexpr uint8_t GAP_CONTEXT_SHOT_ACTIVE = 1U << 2;
+constexpr uint8_t GAP_CONTEXT_BACKFLUSH = 1U << 3;
+constexpr uint8_t GAP_CONTEXT_SCALE_CONNECTED = 1U << 4;
+constexpr uint8_t GAP_CONTEXT_WEB_ACTIVE = 1U << 5;
+constexpr uint8_t GAP_CONTEXT_IDLE_SAVING = 1U << 6;
+constexpr uint8_t GAP_CONTEXT_PERFORMANCE_BOOST = 1U << 7;
+
+// Station link state persisted in the low nibble of the Wi-Fi byte
+// (StaState + 1; 0 = unknown), power-save mode (WifiPsLive) in the high one.
+inline const char *gapWifiLinkLabel(uint8_t value) {
+  switch (value & 0x0FU) {
+    case 1: return "not configured";
+    case 2: return "connecting";
+    case 3: return "connected";
+    case 4: return "failed";
+    case 5: return "disconnected";
+    default: return "unknown";
+  }
+}
+
+inline const char *gapWifiPsLabel(uint8_t value) {
+  switch (value >> 4) {
+    case 1: return "off";
+    case 2: return "min modem";
+    case 3: return "max modem";
+    default: return "unknown";
+  }
+}
+
+constexpr uint8_t GAP_PHASE_NONE = 0xFF;
+constexpr uint8_t GAP_TOP_PHASES = 3;
+
+// Layout 1: one HEALTH_LOOP_GAP record. arg1 = gap ms, arg2 = loop CPU us.
+struct LoopGapAudit {
+  uint16_t idleMs = 0;        // loop-core idle task inside the gap
+  uint16_t delayMs = 0;       // the loop's own delay call
+  uint16_t dispatchMs = 0;    // delay return to the next loop start
+  uint16_t core0IdleMs = 0;   // core-0 idle ticks inside the gap
+  uint8_t powerProfile = 0;   // PowerProfile applied at capture
+  uint8_t cpuMhz = 0;
+  uint8_t phase[GAP_TOP_PHASES] = {GAP_PHASE_NONE, GAP_PHASE_NONE, GAP_PHASE_NONE};
+  uint16_t phase100us[GAP_TOP_PHASES] = {};  // 0.1 ms units
+  uint16_t activity = 0;      // GAP_ACTIVITY_* bits
+  uint8_t mutex = 0;          // GapMutex with the longest last wait
+  uint16_t mutex100us = 0;    // 0.1 ms units
+  uint8_t core0Task = 0;      // GapTask
+  uint16_t core0TaskMs = 0;
+  uint8_t core1Task = 0;
+  uint16_t core1TaskMs = 0;
+  uint8_t context = 0;        // GAP_CONTEXT_* bits
+  int8_t rssi = 0;
+  uint8_t wifi = 0;
+  uint8_t windowHighGaps = 0; // gaps at or above the alert limit this window
+  uint8_t core1MissedTicks4ms = 0;  // gap ms without a core-1 tick, /4
+  uint8_t core0MissedTicks4ms = 0;
+};
+
+// Layout 2: HEALTH_LOOP_GAP_EPISODE. arg1 = episode max gap ms, arg2 =
+// episode duration s.
+struct LoopGapEpisodeAudit {
+  uint16_t windows = 0;       // health windows at or above the limit
+  uint16_t gaps = 0;          // single gaps at or above the limit
+  uint8_t records = 0;        // full gap records written for the episode
+  uint8_t ongoing = 0;        // 1: hourly summary, 0: the episode cleared
+  uint16_t limitMs = 0;
+};
+
+// Layout 3: the audited boot record (BOOT_BANNER). arg1 = bootId, arg2 =
+// packed firmware version.
+constexpr size_t BOOT_AUDIT_VERSION_BYTES = 20;
+constexpr size_t BOOT_AUDIT_MACHINE_BYTES = 14;
+struct BootAudit {
+  char version[BOOT_AUDIT_VERSION_BYTES + 1] = {};
+  uint8_t resetReason = 0;
+  uint8_t settings = 0;       // GAP_CONTEXT_* power bits at boot
+  char machine[BOOT_AUDIT_MACHINE_BYTES + 1] = {};
+};
+
+namespace loop_gap_audit_detail {
+
+inline void put16(uint8_t *&cursor, uint16_t value) {
+  *cursor++ = static_cast<uint8_t>(value);
+  *cursor++ = static_cast<uint8_t>(value >> 8);
+}
+
+inline uint16_t get16(const uint8_t *&cursor) {
+  const uint16_t value = static_cast<uint16_t>(cursor[0] | (cursor[1] << 8));
+  cursor += 2;
+  return value;
+}
+
+inline void putText(uint8_t *&cursor, const char *text, size_t width) {
+  size_t i = 0;
+  for (; text != nullptr && i < width && text[i] != '\0'; ++i) {
+    *cursor++ = static_cast<uint8_t>(text[i]);
+  }
+  for (; i < width; ++i) *cursor++ = 0;
+}
+
+inline void getText(const uint8_t *&cursor, char *text, size_t width) {
+  for (size_t i = 0; i < width; ++i) {
+    const uint8_t value = *cursor++;
+    text[i] = value >= 0x20U && value < 0x7FU ? static_cast<char>(value) : '\0';
+  }
+  text[width] = '\0';
+}
+
+// Appends printf output, keeping the buffer terminated when it runs out.
+inline void append(char *output, size_t capacity, size_t &used, const char *format, ...)
+    __attribute__((format(printf, 4, 5)));
+inline void append(char *output, size_t capacity, size_t &used, const char *format, ...) {
+  if (used + 1 >= capacity) return;
+  va_list args;
+  va_start(args, format);
+  const int written = vsnprintf(output + used, capacity - used, format, args);
+  va_end(args);
+  if (written > 0) used = used + static_cast<size_t>(written) < capacity
+                              ? used + static_cast<size_t>(written) : capacity - 1;
+}
+
+}  // namespace loop_gap_audit_detail
+
+inline uint16_t saturate16(uint32_t value) {
+  return value > UINT16_MAX ? UINT16_MAX : static_cast<uint16_t>(value);
+}
+
+inline uint8_t saturate8(uint32_t value) {
+  return value > UINT8_MAX ? UINT8_MAX : static_cast<uint8_t>(value);
+}
+
+inline void encodeLoopGapAudit(const LoopGapAudit &in, uint8_t *out) {
+  using namespace loop_gap_audit_detail;
+  uint8_t *cursor = out;
+  *cursor++ = AUDIT_LAYOUT_LOOP_GAP;
+  put16(cursor, in.idleMs);
+  put16(cursor, in.delayMs);
+  put16(cursor, in.dispatchMs);
+  put16(cursor, in.core0IdleMs);
+  *cursor++ = in.powerProfile;
+  *cursor++ = in.cpuMhz;
+  for (uint8_t i = 0; i < GAP_TOP_PHASES; ++i) {
+    *cursor++ = in.phase[i];
+    put16(cursor, in.phase100us[i]);
+  }
+  put16(cursor, in.activity);
+  *cursor++ = in.mutex;
+  put16(cursor, in.mutex100us);
+  *cursor++ = in.core0Task;
+  put16(cursor, in.core0TaskMs);
+  *cursor++ = in.core1Task;
+  put16(cursor, in.core1TaskMs);
+  *cursor++ = in.context;
+  *cursor++ = static_cast<uint8_t>(in.rssi);
+  *cursor++ = in.wifi;
+  *cursor++ = in.windowHighGaps;
+  *cursor++ = in.core1MissedTicks4ms;
+  *cursor++ = in.core0MissedTicks4ms;
+}
+
+inline bool decodeLoopGapAudit(const uint8_t *in, LoopGapAudit &out) {
+  using namespace loop_gap_audit_detail;
+  out = LoopGapAudit{};
+  if (in[0] != AUDIT_LAYOUT_LOOP_GAP) return false;
+  const uint8_t *cursor = in + 1;
+  out.idleMs = get16(cursor);
+  out.delayMs = get16(cursor);
+  out.dispatchMs = get16(cursor);
+  out.core0IdleMs = get16(cursor);
+  out.powerProfile = *cursor++;
+  out.cpuMhz = *cursor++;
+  for (uint8_t i = 0; i < GAP_TOP_PHASES; ++i) {
+    out.phase[i] = *cursor++;
+    out.phase100us[i] = get16(cursor);
+  }
+  out.activity = get16(cursor);
+  out.mutex = *cursor++;
+  out.mutex100us = get16(cursor);
+  out.core0Task = *cursor++;
+  out.core0TaskMs = get16(cursor);
+  out.core1Task = *cursor++;
+  out.core1TaskMs = get16(cursor);
+  out.context = *cursor++;
+  out.rssi = static_cast<int8_t>(*cursor++);
+  out.wifi = *cursor++;
+  out.windowHighGaps = *cursor++;
+  out.core1MissedTicks4ms = *cursor++;
+  out.core0MissedTicks4ms = *cursor++;
+  return true;
+}
+
+inline void encodeLoopGapEpisodeAudit(const LoopGapEpisodeAudit &in, uint8_t *out) {
+  using namespace loop_gap_audit_detail;
+  uint8_t *cursor = out;
+  *cursor++ = AUDIT_LAYOUT_LOOP_GAP_EPISODE;
+  put16(cursor, in.windows);
+  put16(cursor, in.gaps);
+  *cursor++ = in.records;
+  *cursor++ = in.ongoing;
+  put16(cursor, in.limitMs);
+}
+
+inline bool decodeLoopGapEpisodeAudit(const uint8_t *in, LoopGapEpisodeAudit &out) {
+  using namespace loop_gap_audit_detail;
+  out = LoopGapEpisodeAudit{};
+  if (in[0] != AUDIT_LAYOUT_LOOP_GAP_EPISODE) return false;
+  const uint8_t *cursor = in + 1;
+  out.windows = get16(cursor);
+  out.gaps = get16(cursor);
+  out.records = *cursor++;
+  out.ongoing = *cursor++;
+  out.limitMs = get16(cursor);
+  return true;
+}
+
+inline void encodeBootAudit(const BootAudit &in, uint8_t *out) {
+  using namespace loop_gap_audit_detail;
+  uint8_t *cursor = out;
+  *cursor++ = AUDIT_LAYOUT_BOOT;
+  putText(cursor, in.version, BOOT_AUDIT_VERSION_BYTES);
+  *cursor++ = in.resetReason;
+  *cursor++ = in.settings;
+  putText(cursor, in.machine, BOOT_AUDIT_MACHINE_BYTES);
+}
+
+inline bool decodeBootAudit(const uint8_t *in, BootAudit &out) {
+  using namespace loop_gap_audit_detail;
+  out = BootAudit{};
+  if (in[0] != AUDIT_LAYOUT_BOOT) return false;
+  const uint8_t *cursor = in + 1;
+  getText(cursor, out.version, BOOT_AUDIT_VERSION_BYTES);
+  out.resetReason = *cursor++;
+  out.settings = *cursor++;
+  getText(cursor, out.machine, BOOT_AUDIT_MACHINE_BYTES);
+  return true;
+}
+
+static_assert(1 + 4 * 2 + 2 + GAP_TOP_PHASES * 3 + 2 + 3 + 3 + 3 + 6 <=
+                  AUDIT_EXTENSION_BYTES,
+              "loop-gap layout outgrew the audit extension");
+static_assert(1 + BOOT_AUDIT_VERSION_BYTES + 2 + BOOT_AUDIT_MACHINE_BYTES <=
+                  AUDIT_EXTENSION_BYTES,
+              "boot layout outgrew the audit extension");
+
+inline void formatLoopGapAudit(const LoopGapAudit &gap, char *output, size_t capacity,
+                               size_t &used) {
+  using loop_gap_audit_detail::append;
+  append(output, capacity, used,
+         "; idle %u ms (core 0: %u ms), delay %u ms, dispatch %u ms",
+         gap.idleMs, gap.core0IdleMs, gap.delayMs, gap.dispatchMs);
+  if (gap.core0MissedTicks4ms != 0 || gap.core1MissedTicks4ms != 0) {
+    append(output, capacity, used, ", missed ticks core 0: %u ms, core 1: %u ms",
+           gap.core0MissedTicks4ms * 4U, gap.core1MissedTicks4ms * 4U);
+  }
+  append(output, capacity, used, "; CPU %u MHz, profile %s", gap.cpuMhz,
+         gap.powerProfile <= static_cast<uint8_t>(PowerProfile::MACHINE_ON)
+             ? powerProfileName(static_cast<PowerProfile>(gap.powerProfile))
+             : "unknown");
+  append(output, capacity, used, "; phases");
+  for (uint8_t i = 0; i < GAP_TOP_PHASES && gap.phase[i] != GAP_PHASE_NONE; ++i) {
+    append(output, capacity, used, "%s %s %u.%u ms", i == 0 ? "" : ",",
+           loopPhaseNameFor(gap.phase[i]), gap.phase100us[i] / 10U,
+           gap.phase100us[i] % 10U);
+  }
+  append(output, capacity, used, "; core 0 ran %s %u ms, core 1 ran %s %u ms",
+         gapTaskLabel(gap.core0Task), gap.core0TaskMs, gapTaskLabel(gap.core1Task),
+         gap.core1TaskMs);
+  if (gap.activity != 0) {
+    static constexpr struct {
+      uint16_t bit;
+      const char *label;
+    } kActivities[] = {
+        {GAP_ACTIVITY_FLASH_IO, "flash"},
+        {GAP_ACTIVITY_AUDIT_APPEND, "audit write"},
+        {GAP_ACTIVITY_HEAP_WALK, "heap walk"},
+        {GAP_ACTIVITY_TASK_SNAPSHOT, "task snapshot"},
+        {GAP_ACTIVITY_PROFILER_SESSION, "profiler"},
+        {GAP_ACTIVITY_HUNT_SESSION, "hunt"},
+    };
+    append(output, capacity, used, "; during");
+    bool first = true;
+    for (const auto &activity : kActivities) {
+      if ((gap.activity & activity.bit) == 0) continue;
+      append(output, capacity, used, "%s %s", first ? "" : ",", activity.label);
+      first = false;
+    }
+  }
+  if (gap.mutex != 0) {
+    append(output, capacity, used, "; last wait %s %u.%u ms", gapMutexLabel(gap.mutex),
+           gap.mutex100us / 10U, gap.mutex100us % 10U);
+  }
+  append(output, capacity, used, "; machine %s, relay %s%s%s, scale %s%s%s%s",
+         (gap.context & GAP_CONTEXT_MACHINE_ON) ? "on" : "off",
+         (gap.context & GAP_CONTEXT_RELAY_CLOSED) ? "closed" : "open",
+         (gap.context & GAP_CONTEXT_SHOT_ACTIVE) ? ", shot" : "",
+         (gap.context & GAP_CONTEXT_BACKFLUSH) ? ", backflush" : "",
+         (gap.context & GAP_CONTEXT_SCALE_CONNECTED) ? "linked" : "off",
+         (gap.context & GAP_CONTEXT_WEB_ACTIVE) ? ", web open" : "",
+         (gap.context & GAP_CONTEXT_IDLE_SAVING) ? ", idle saving" : "",
+         (gap.context & GAP_CONTEXT_PERFORMANCE_BOOST) ? ", boost" : "");
+  append(output, capacity, used, "; Wi-Fi %s %d dBm, power save %s; gaps this window %u",
+         gapWifiLinkLabel(gap.wifi), gap.rssi, gapWifiPsLabel(gap.wifi),
+         gap.windowHighGaps);
+}
+
+inline void formatLoopGapEpisodeAudit(const LoopGapEpisodeAudit &episode, char *output,
+                                      size_t capacity, size_t &used) {
+  loop_gap_audit_detail::append(
+      output, capacity, used,
+      "; %s, limit %u ms, %u windows and %u gaps above it, %u detailed records",
+      episode.ongoing ? "still ongoing" : "cleared", episode.limitMs, episode.windows,
+      episode.gaps, episode.records);
+}
+
+inline void formatBootAudit(const BootAudit &boot, char *output, size_t capacity,
+                            size_t &used) {
+  loop_gap_audit_detail::append(
+      output, capacity, used,
+      "; firmware %s, machine %s, reset reason %u, idle saving %s, boost %s",
+      boot.version, boot.machine[0] != '\0' ? boot.machine : "unknown",
+      boot.resetReason, (boot.settings & GAP_CONTEXT_IDLE_SAVING) ? "on" : "off",
+      (boot.settings & GAP_CONTEXT_PERFORMANCE_BOOST) ? "on" : "off");
+}
+
+// Latched loop-gap episodes (one health window per call). The first window at
+// or above the limit opens an episode and gets a detailed record; later
+// windows get one only when they beat the largest recorded gap by 25 % and
+// 50 ms, which bounds an episode from 200 ms to the 5 s watchdog to about 15
+// records. A summary follows every hour while the episode lasts and once
+// when a window falls to the clear level. The latch flag stays external so
+// diagnostics keep exporting it.
+constexpr uint32_t LOOP_GAP_EPISODE_SUMMARY_MS = 60UL * 60UL * 1000UL;
+constexpr uint32_t LOOP_GAP_EPISODE_MIN_STEP_MS = 50;
+
+struct LoopGapWindowDecision {
+  bool detail = false;
+  bool summary = false;
+  uint32_t maxGapMs = 0;   // episode maximum, for the summary's argument1
+  uint32_t durationS = 0;  // episode length, for the summary's argument2
+  LoopGapEpisodeAudit episode = {};
+};
+
+class LoopGapEpisodeTracker {
+ public:
+  LoopGapWindowDecision onWindow(bool &latched, uint32_t nowMs, uint32_t maxGapMs,
+                                 uint8_t highGaps, uint32_t limitMs, uint32_t clearMs) {
+    LoopGapWindowDecision out;
+    if (maxGapMs >= limitMs) {
+      if (!latched) {
+        latched = true;
+        *this = LoopGapEpisodeTracker{};
+        startedAtMs_ = summaryAtMs_ = nowMs;
+      }
+      windows_ = saturate16(windows_ + 1U);
+      gaps_ = saturate16(gaps_ + highGaps);
+      if (maxGapMs > maxGapMs_) maxGapMs_ = maxGapMs;
+      limitMs_ = saturate16(limitMs);
+      if (recordedMs_ == 0 || (uint64_t(maxGapMs) * 4U >= uint64_t(recordedMs_) * 5U &&
+                               maxGapMs >= recordedMs_ + LOOP_GAP_EPISODE_MIN_STEP_MS)) {
+        out.detail = true;
+        recordedMs_ = maxGapMs;
+        records_ = saturate8(records_ + 1U);
+      }
+    } else if (latched && maxGapMs <= clearMs) {
+      latched = false;
+      return summarize_(out, nowMs, false);
+    }
+    if (latched && nowMs - summaryAtMs_ >= LOOP_GAP_EPISODE_SUMMARY_MS) {
+      summaryAtMs_ = nowMs;
+      summarize_(out, nowMs, true);
+    }
+    return out;
+  }
+
+ private:
+  LoopGapWindowDecision &summarize_(LoopGapWindowDecision &out, uint32_t nowMs,
+                                    bool ongoing) {
+    out.summary = true;
+    out.maxGapMs = maxGapMs_;
+    out.durationS = (nowMs - startedAtMs_) / 1000U;
+    out.episode.windows = windows_;
+    out.episode.gaps = gaps_;
+    out.episode.records = records_;
+    out.episode.ongoing = ongoing ? 1 : 0;
+    out.episode.limitMs = limitMs_;
+    return out;
+  }
+
+  uint32_t startedAtMs_ = 0;
+  uint32_t summaryAtMs_ = 0;
+  uint32_t maxGapMs_ = 0;
+  uint32_t recordedMs_ = 0;
+  uint16_t windows_ = 0;
+  uint16_t gaps_ = 0;
+  uint16_t limitMs_ = 0;
+  uint8_t records_ = 0;
+};
+
+// Renders any known extension after `used` bytes already in `output`.
+inline bool formatAuditExtension(const uint8_t *extension, char *output, size_t capacity,
+                                 size_t &used) {
+  LoopGapAudit gap;
+  LoopGapEpisodeAudit episode;
+  BootAudit boot;
+  if (decodeLoopGapAudit(extension, gap)) {
+    formatLoopGapAudit(gap, output, capacity, used);
+  } else if (decodeLoopGapEpisodeAudit(extension, episode)) {
+    formatLoopGapEpisodeAudit(episode, output, capacity, used);
+  } else if (decodeBootAudit(extension, boot)) {
+    formatBootAudit(boot, output, capacity, used);
+  } else {
+    return false;
+  }
+  return true;
+}
+
+}  // namespace openbrewbyweight

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "OpenBrewByWeightDomain.h"
+#include "OpenBrewByWeightLoopGapAudit.h"
 
 namespace openbrewbyweight {
 
@@ -19,6 +20,7 @@ constexpr DebugCode AUDIT_WARNING_ALLOWLIST[] = {
     DebugCode::SCALE_LATE_TARE_RECOGNIZED,
     DebugCode::SCALE_LATE_TARE_UNDONE,
     DebugCode::HEALTH_LOOP_GAP,
+    DebugCode::HEALTH_LOOP_GAP_EPISODE,
     DebugCode::SYSTEM_LOG_OVERRUN,
     DebugCode::RELAY_GPIO_DESYNC,
     DebugCode::SAFETY_LOCKOUT_ACTIVE,
@@ -71,6 +73,8 @@ static_assert(auditListHasNoDuplicates(
 
 constexpr bool auditWorthy(LogLevel level, DebugCode code, bool verbose = false) {
   if (level == LogLevel::ERROR || level == LogLevel::CRITICAL) return true;
+  // One record per boot marks the firmware and restart behind later records.
+  if (code == DebugCode::BOOT_BANNER && level != LogLevel::NONE) return true;
   if (level == LogLevel::WARNING &&
       auditListed(AUDIT_WARNING_ALLOWLIST,
                   sizeof(AUDIT_WARNING_ALLOWLIST) / sizeof(DebugCode), code)) {
@@ -82,8 +86,9 @@ constexpr bool auditWorthy(LogLevel level, DebugCode code, bool verbose = false)
 }
 
 // Compact audit record: whole-gram diagnostics values plus a short sanitized
-// excerpt of the emitter's detail text. Field order mirrors the packed flash
-// encoding (phase 2); keep both in sync.
+// excerpt of the emitter's detail text, or a binary extension (see
+// OpenBrewByWeightLoopGapAudit.h) in its place. Field order mirrors the packed
+// flash encoding; keep both in sync.
 constexpr size_t AUDIT_RECORD_CAPACITY = 64;
 constexpr size_t AUDIT_EXCERPT_BYTES = 24;
 // Anti-flood defense on top of producer rate limits: at most this many
@@ -103,6 +108,9 @@ struct AuditRecord {
   uint8_t code = 0;      // DebugCode
   uint8_t textLen = 0;
   char text[AUDIT_EXCERPT_BYTES] = {};
+  // extension[0] is the layout id; AUDIT_LAYOUT_NONE when absent. A record
+  // holds either an excerpt or an extension, never both.
+  uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
 };
 
 // Composes the full human-readable detail for one audit record at the JSON
@@ -135,6 +143,10 @@ inline void formatAuditRecordDetail(const AuditRecord &record, char *output,
     used = snprintf(output, capacity, "%s", base);
     if (used >= capacity) used = capacity - 1;
   }
+  if (record.extension[0] != AUDIT_LAYOUT_NONE &&
+      formatAuditExtension(record.extension, output, capacity, used)) {
+    return;
+  }
   if (record.textLen > 0 && used + 1 < capacity) {
     char excerpt[AUDIT_EXCERPT_BYTES] = {};
     const size_t length =
@@ -164,7 +176,8 @@ class AuditLogLatch {
 
   // Returns false when the per-code rate limit suppressed the event.
   bool add(Instant at, LogLevel level, DebugCategory category, DebugCode code,
-           int32_t argument1, int32_t argument2, const char *detail) {
+           int32_t argument1, int32_t argument2, const char *detail,
+           const uint8_t *extension = nullptr) {
     if (!admitRate(static_cast<uint8_t>(code), at.monotonicMs)) {
       ++rateLimited_;
       return false;
@@ -184,7 +197,9 @@ class AuditLogLatch {
     record.code = static_cast<uint8_t>(code);
     record.argument1 = argument1;
     record.argument2 = argument2;
-    if (detail != nullptr && detail[0] != '\0') {
+    if (extension != nullptr && extension[0] != AUDIT_LAYOUT_NONE) {
+      memcpy(record.extension, extension, AUDIT_EXTENSION_BYTES);
+    } else if (detail != nullptr && detail[0] != '\0') {
       size_t length = 0;
       while (length + 1 < AUDIT_EXCERPT_BYTES && detail[length] != '\0') {
         record.text[length] = detail[length];

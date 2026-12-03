@@ -173,7 +173,10 @@ void healthWorkerTask(void *) {
       sample.version = version;
       sample.sampledAtMs = now;
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
+      // The heap walk holds the heap locks a loop allocation would wait on.
+      noteGapActivity(GapActivity::HEAP_WALK, true, now);
       sample.heap = sampleHeapCaps();
+      noteGapActivity(GapActivity::HEAP_WALK, false, millis());
       sample.heapValid = true;
       const OpenBrewByWeightBleHealth ble = openBrewByWeightBleRuntimeHealth(false);
       sample.bleRuntimeState = static_cast<uint8_t>(ble.state);
@@ -532,8 +535,6 @@ void startAfterBootRecovery() {
   }
 #endif
 
-  addDebugEvent(DebugCategory::BOOT, DebugCode::BOOT_BANNER,
-                static_cast<int32_t>(activationStores.bootId()));
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
   if (bootRecoveryAbandoned)
     logEmit(LogLevel::CRITICAL, DebugCategory::BOOT, DebugCode::BOOT_SUBSYSTEM,
@@ -559,6 +560,9 @@ void startAfterBootRecovery() {
     }
   }
 #endif
+  // After the audit window is recovered, so the boot record takes the next
+  // durable sequence.
+  emitBootAuditRecord();
   recoverShotTraceAtBoot(safetyResetStatus.reasonCode);
   scaleProfiler().setContextProvider(&composeScaleProfileContext);
 
@@ -626,6 +630,13 @@ void startAfterBootRecovery() {
     logEmit(LogLevel::WARNING, DebugCategory::BOOT,
             DebugCode::INITIALIZATION_FAILED, BOOT_SUBSYSTEM_CPU);
   }
+#ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
+  // Diagnostic only: without the hooks, loop-gap records name no task.
+  tickOccupancyActive = registerTickOccupancyHooks();
+  if (!tickOccupancyActive)
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::BOOT,
+                        "Loop-gap task attribution unavailable (tick hook not registered)");
+#endif
   publishControlStatus();
   bool networkOk = true;
   bool psramOk = true;
@@ -787,9 +798,9 @@ void serviceHealthThresholdAlerts(uint32_t intervalMaxGapMs) {
     worstStackBytes = scaleStackMinBytes;
   }
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
-  const uint32_t networkStack = networkManager.snapshot().taskStackMinBytes;
-  if (networkStack < worstStackBytes) {
-    worstStackBytes = networkStack;
+  const NetworkStatusSnapshot network = networkManager.snapshot();
+  if (network.taskStackMinBytes < worstStackBytes) {
+    worstStackBytes = network.taskStackMinBytes;
   }
 #endif
   const bool stackLow =
@@ -807,24 +818,121 @@ void serviceHealthThresholdAlerts(uint32_t intervalMaxGapMs) {
     healthStackAlertLatched = false;
   }
 
-  const bool gapHigh = intervalMaxGapMs >= HEALTH_LOOP_GAP_ALERT_MS;
-  const bool gapClear = intervalMaxGapMs <= HEALTH_LOOP_GAP_CLEAR_MS;
-  if (gapHigh && !healthLoopGapAlertLatched) {
-    healthLoopGapAlertLatched = true;
-    // Milliseconds and short keys keep idle, delay call and flash inside the
-    // persisted audit excerpt; the 5 s task watchdog keeps a gap below the
-    // 9999 ms cap that bounds each value to four digits.
+  // Latched episodes (LoopGapEpisodeTracker): detailed records for the first
+  // and each clearly larger gap, hourly and closing summaries.
+  const LoopGapWindowDecision gap = healthLoopGapEpisode.onWindow(
+      healthLoopGapAlertLatched, millis(), intervalMaxGapMs, healthIntervalHighGaps,
+      healthLoopGapLimitMs, HEALTH_LOOP_GAP_CLEAR_MS);
+  if (gap.detail) {
+    LoopGapAudit audit = healthIntervalGap;
+    audit.windowHighGaps = healthIntervalHighGaps;
+#ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
+    audit.rssi = network.staRssi;
+    audit.wifi = static_cast<uint8_t>((static_cast<uint8_t>(network.staState) + 1U) |
+                                      (static_cast<uint8_t>(network.wifiPs) << 4));
+#endif
+    uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
+    encodeLoopGapAudit(audit, extension);
+    // The ring and serial keep the short form; the audit record carries the
+    // extension. The 5 s task watchdog keeps each value within four digits.
     char detail[AUDIT_EXCERPT_BYTES];
-    snprintf(detail, sizeof(detail), "idle=%lu dly=%lu fl=%u",
-             static_cast<unsigned long>(std::min<uint32_t>(healthIntervalGapIdleUs / 1000U, 9999U)),
-             static_cast<unsigned long>(std::min<uint32_t>(healthIntervalGapDelayUs / 1000U, 9999U)),
-             healthIntervalGapFlash ? 1U : 0U);
-    addDebugEventDetail(DebugCategory::SYSTEM, DebugCode::HEALTH_LOOP_GAP,
-                        static_cast<int32_t>(intervalMaxGapMs),
-                        static_cast<int32_t>(healthIntervalGapCpuUs), detail);
-  } else if (gapClear) {
-    healthLoopGapAlertLatched = false;
+    snprintf(detail, sizeof(detail), "idle=%u dly=%u fl=%u",
+             std::min<unsigned>(audit.idleMs, 9999U),
+             std::min<unsigned>(audit.delayMs, 9999U),
+             (audit.activity & GAP_ACTIVITY_FLASH_IO) ? 1U : 0U);
+    addDebugEventAudit(DebugCategory::SYSTEM, DebugCode::HEALTH_LOOP_GAP,
+                       static_cast<int32_t>(intervalMaxGapMs),
+                       static_cast<int32_t>(healthIntervalGapCpuUs), detail, extension);
   }
+  if (gap.summary) {
+    uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
+    encodeLoopGapEpisodeAudit(gap.episode, extension);
+    addDebugEventAudit(DebugCategory::SYSTEM, DebugCode::HEALTH_LOOP_GAP_EPISODE,
+                       static_cast<int32_t>(gap.maxGapMs),
+                       static_cast<int32_t>(gap.durationS), nullptr, extension);
+  }
+  healthIntervalHighGaps = 0;
+  healthLoopGapLimitMs = auditVerboseActive() ? HEALTH_LOOP_GAP_HUNT_ALERT_MS
+                                              : HEALTH_LOOP_GAP_ALERT_MS;
+}
+
+// Fills healthIntervalGap for a new window maximum: what the loop measured,
+// what each core's tick hook saw inside the gap (epoch = the window the loop
+// start just closed), and the state around it. Runs only when the maximum
+// rises, never on an ordinary iteration.
+void captureLoopGapAudit(const LoopGap &gap, uint32_t epoch) {
+  LoopGapAudit &out = healthIntervalGap;
+  out = LoopGapAudit{};
+  out.idleMs = saturate16(gap.idleUs / 1000U);
+  out.delayMs = saturate16(gap.delayUs / 1000U);
+  out.dispatchMs = saturate16(gap.dispatchUs / 1000U);
+  if (tickOccupancyActive) {
+    const TickOccupancySummary core0 = summarizeTickOccupancy(tickOccupancy[0].read(epoch));
+    const TickOccupancySummary core1 = summarizeTickOccupancy(tickOccupancy[1].read(epoch));
+    out.core0IdleMs = core0.idleTicks;
+    out.core0Task = core0.topTask;
+    out.core0TaskMs = core0.topTicks;
+    out.core1Task = core1.topTask;
+    out.core1TaskMs = core1.topTicks;
+    // One tick per millisecond per core: fewer means that core's tick
+    // interrupt was masked (a long critical section or a flash operation).
+    out.core0MissedTicks4ms = saturate8(gap.ms > core0.ticks ? (gap.ms - core0.ticks) / 4U : 0U);
+    out.core1MissedTicks4ms = saturate8(gap.ms > core1.ticks ? (gap.ms - core1.ticks) / 4U : 0U);
+  }
+  out.powerProfile = static_cast<uint8_t>(powerAppliedProfile.load(std::memory_order_relaxed));
+  out.cpuMhz = saturate8(getCpuFrequencyMhz());
+  uint32_t phaseUs[GAP_TOP_PHASES] = {};
+  loopPhaseProfiler.topIterationPhases(out.phase, phaseUs, GAP_TOP_PHASES);
+  for (uint8_t i = 0; i < GAP_TOP_PHASES; ++i) out.phase100us[i] = saturate16(phaseUs[i] / 100U);
+  out.activity = static_cast<uint16_t>(
+      gapActivitiesSince(lastLoopAtMs) |
+      (loopPhaseProfiler.active() ? GAP_ACTIVITY_PROFILER_SESSION : 0U) |
+      (auditVerboseActive() ? GAP_ACTIVITY_HUNT_SESSION : 0U));
+  const struct {
+    GapMutex mutex;
+    uint32_t us;
+  } waits[] = {
+      {GapMutex::MICRA_BACKFLUSH,
+       laMarzoccoBackflushWaitStat().lastUs.load(std::memory_order_relaxed)},
+      {GapMutex::SCALE_EVENTS,
+       scaleCriticalEventWaitStat().lastUs.load(std::memory_order_relaxed)},
+      {GapMutex::SHOT_STORE, shotStoreWait.lastUs.load(std::memory_order_relaxed)},
+      {GapMutex::CONTROL_STATUS, controlStatusWait.lastUs.load(std::memory_order_relaxed)},
+  };
+  for (const auto &wait : waits) {
+    const uint16_t value = saturate16(wait.us / 100U);
+    if (value > out.mutex100us) {
+      out.mutex = static_cast<uint8_t>(wait.mutex);
+      out.mutex100us = value;
+    }
+  }
+  out.context = static_cast<uint8_t>(
+      (machineIntegrationConfirmedOn() ? GAP_CONTEXT_MACHINE_ON : 0U) |
+      (relayCircuitClosed() ? GAP_CONTEXT_RELAY_CLOSED : 0U) |
+      (session.active ? GAP_CONTEXT_SHOT_ACTIVE : 0U) |
+      (backflushObservation.busy() ? GAP_CONTEXT_BACKFLUSH : 0U) |
+      (getScaleLinkSnapshot().state == ScaleLinkState::CONNECTED
+           ? GAP_CONTEXT_SCALE_CONNECTED : 0U) |
+      (powerWebActive(millis()) ? GAP_CONTEXT_WEB_ACTIVE : 0U) |
+      (runtimeConfig.idlePowerSavingEnabled ? GAP_CONTEXT_IDLE_SAVING : 0U) |
+      (runtimeConfig.performanceBoostEnabled ? GAP_CONTEXT_PERFORMANCE_BOOST : 0U));
+}
+
+// One audited record per boot: the firmware, machine build, reset reason and
+// power settings behind every later record (OpenBrewByWeightLoopGapAudit.h).
+void emitBootAuditRecord() {
+  BootAudit boot;
+  copyCString(boot.version, sizeof(boot.version), FW_VERSION);
+  copyCString(boot.machine, sizeof(boot.machine), FW_MACHINE_COMPAT);
+  boot.resetReason = saturate8(safetyResetStatus.reasonCode);
+  boot.settings = static_cast<uint8_t>(
+      (runtimeConfig.idlePowerSavingEnabled ? GAP_CONTEXT_IDLE_SAVING : 0U) |
+      (runtimeConfig.performanceBoostEnabled ? GAP_CONTEXT_PERFORMANCE_BOOST : 0U));
+  uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
+  encodeBootAudit(boot, extension);
+  addDebugEventAudit(DebugCategory::BOOT, DebugCode::BOOT_BANNER,
+                     static_cast<int32_t>(activationStores.bootId()),
+                     static_cast<int32_t>(FW_VERSION_PACKED), nullptr, extension);
 }
 
 bool controlHousekeepingDue(uint32_t now) {
@@ -841,6 +949,9 @@ void loop() {
   static uint32_t lastLoopStartedAtUs = 0, requestedDelayMs = 0;
   const uint32_t loopStartedAtMs = millis();
   const uint32_t loopStartedAtUs = micros();
+  // Closes the tick-occupancy window of the gap that just ended.
+  const uint32_t closedTickEpoch =
+      tickOccupancyEpoch.fetch_add(1U, std::memory_order_relaxed);
   LoopGap gap;
   gap.us = loopStartedAtUs - lastLoopStartedAtUs;
   lastLoopStartedAtUs = loopStartedAtUs;
@@ -873,12 +984,13 @@ void loop() {
     if (gap.ms > requestedDelayMs + CONTROL_SERVICE_DEADLINE_MS) {
       ++loopDeadlineMisses;
     }
+    if (gap.ms >= healthLoopGapLimitMs && healthIntervalHighGaps != UINT8_MAX) {
+      ++healthIntervalHighGaps;
+    }
     if (gap.ms > healthIntervalMaxGapMs) {
       healthIntervalMaxGapMs = gap.ms;
       healthIntervalGapCpuUs = gap.cpuUs;
-      healthIntervalGapIdleUs = gap.idleUs;
-      healthIntervalGapDelayUs = gap.delayUs;
-      healthIntervalGapFlash = flashIoActiveSince(lastLoopAtMs);
+      captureLoopGapAudit(gap, closedTickEpoch);
       loopPhaseProfiler.captureIntervalGap(gap);
     }
   }

@@ -755,7 +755,8 @@ void persistAuditLogImage() {
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
     waitForShotStoreWriteGate();
 #endif
-    AuditRecord batch[8];
+    // Four per pass keep this worker's stack flat with extended records.
+    AuditRecord batch[4];
     size_t count;
     {
       TaskLockGuard lock(debugLogMutex);

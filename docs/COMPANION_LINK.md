@@ -364,7 +364,9 @@ boot's last sequence, and the controller streams the ring's formatted events
 back, one `log` frame per send pass while a backlog drains. `b` is the
 controller's current boot id; the companion numbers boots in the order they
 arrive, so a repeated id never merges two boots, and boot separators and
-reset reasons are the ring's own `BOOT_BANNER` and reset-reason events.
+reset reasons are the ring's own `BOOT_BANNER` and reset-reason events. The
+banner is emitted once the durable audit log is recovered, so the reset reason
+and a few early boot lines precede it.
 
 - **Radio silence during a shot is absolute.** No `log` frame is transmitted
   during a [sync hold](#sync-holds). Events queue (they stay in the ring, the

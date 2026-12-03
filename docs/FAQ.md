@@ -456,7 +456,9 @@ which survives restarts on its own flash space: the newest records come first,
 five at a time, with small paging buttons to reach the older ones. Each row
 shows what happened in plain words (for example how low the memory fell or
 which task held a lock too long), and tapping a row unfolds the complete
-detail. Phone screens leave out the level column; the unfolded detail still
+detail; a slow control-loop entry also names the CPU speed, the tasks that
+held each core and what the controller was doing at that moment, and each
+restart adds a `firmware boot` row with the version and reset reason. Phone screens leave out the level column; the unfolded detail still
 shows it. A missing time means the device clock was not yet synchronized when it
 happened. **Download**
 saves the whole saved log as a text file, and **Delete** there (or the

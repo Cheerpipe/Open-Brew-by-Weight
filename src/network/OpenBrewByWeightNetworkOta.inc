@@ -775,11 +775,13 @@ esp_err_t OpenBrewByWeightNetwork::auditLogExportHandler(httpd_req_t *request) {
                  static_cast<unsigned long>(store.seqHigh)) &&
       sink.linef("# when (unset = clock not synchronized at capture)"
                  "\tlevel\tcategory\tevent\tdetail");
-  AuditRecord batch[16];
+  // Eight records per page keep the httpd stack flat now that a record can
+  // carry an extension and its detail runs longer.
+  AuditRecord batch[8];
   uint32_t after = 0;
   while (ok) {
     const size_t count =
-        self.callbacks_.copyAuditEvents(after, batch, 16, nullptr, nullptr);
+        self.callbacks_.copyAuditEvents(after, batch, 8, nullptr, nullptr);
     if (count == 0) break;
     for (size_t index = 0; ok && index < count; ++index) {
       const AuditRecord &record = batch[index];
@@ -796,7 +798,7 @@ esp_err_t OpenBrewByWeightNetwork::auditLogExportHandler(httpd_req_t *request) {
       } else {
         snprintf(when, sizeof(when), "unset");
       }
-      char detail[128];
+      char detail[AUDIT_DETAIL_BYTES];
       formatAuditRecordDetail(record, detail, sizeof(detail));
       ok = sink.linef("%s\t%s\t%s\t%s\t%s", when,
                       logLevelName(static_cast<LogLevel>(record.level)),
@@ -806,7 +808,7 @@ esp_err_t OpenBrewByWeightNetwork::auditLogExportHandler(httpd_req_t *request) {
                       detail);
       after = record.sequence;
     }
-    if (count < 16) break;
+    if (count < 8) break;
   }
   const bool flushed = sink.flush();
   const esp_err_t finished =

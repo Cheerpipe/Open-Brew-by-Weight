@@ -46,7 +46,7 @@ bool OpenBrewByWeightNetwork::sendAuditDiagFrame(UiStreamSession &session,
     // The sequence keeps identical records distinct for the page's change
     // detection; uptime and raw arguments stay in the text export.
     // The escaped text goes to the PSRAM item scratch, not the httpd stack.
-    char detail[128];
+    char detail[AUDIT_DETAIL_BYTES];
     char *const safeDetail = g_work->jsonItem;
     formatAuditRecordDetail(record, detail, sizeof(detail));
     escapeJsonString(detail, safeDetail, sizeof(detail) * 6);

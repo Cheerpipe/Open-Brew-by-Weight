@@ -736,10 +736,25 @@ void serialCliPrintAuditDump(const char *countArg) {
   const uint32_t after = latest > static_cast<uint32_t>(want)
                              ? latest - static_cast<uint32_t>(want)
                              : 0;
-  static OPEN_BREW_BY_WEIGHT_PSRAM_BSS AuditRecord auditCliBatch[128];
+  // Records in (after, latest] are visited newest first through a 16-record
+  // PSRAM page instead of one 128-record batch, which kept a large share of
+  // external RAM once records carried extensions.
+  constexpr uint32_t kCliPage = 16;
+  static OPEN_BREW_BY_WEIGHT_PSRAM_BSS AuditRecord auditCliBatch[kCliPage];
   uint32_t dropped = 0, rateLimited = 0;
-  const size_t count =
-      copyAuditEvents(after, auditCliBatch, 128, &dropped, &rateLimited);
+  const auto visitNewestFirst = [&](auto &&each) {
+    for (uint32_t high = latest; high > after;) {
+      const uint32_t low = high - after > kCliPage ? high - kCliPage : after;
+      const size_t copied =
+          copyAuditEvents(low, auditCliBatch, kCliPage, &dropped, &rateLimited);
+      for (size_t index = copied; index > 0; --index) {
+        if (auditCliBatch[index - 1].sequence <= high) each(auditCliBatch[index - 1]);
+      }
+      high = low;
+    }
+  };
+  size_t count = 0;
+  visitNewestFirst([&](const AuditRecord &) { ++count; });
   const AuditStoreStatus store = auditStoreStatus();
   char line[160];
   snprintf(line, sizeof(line), "audit: state=%s retained=%lu seqHigh=%lu",
@@ -754,18 +769,20 @@ void serialCliPrintAuditDump(const char *countArg) {
            static_cast<unsigned long>(dropped),
            static_cast<unsigned long>(rateLimited));
   serialCliReply(line);
-  for (size_t index = count; index > 0; --index) {
-    const AuditRecord &record = auditCliBatch[index - 1];
-    snprintf(line, sizeof(line),
-             "seq=%lu wall=%lu level=%s code=%s arg1=%ld arg2=%ld %.24s",
+  static OPEN_BREW_BY_WEIGHT_PSRAM_BSS char detail[AUDIT_DETAIL_BYTES];
+  static OPEN_BREW_BY_WEIGHT_PSRAM_BSS char recordLine[AUDIT_DETAIL_BYTES + 96];
+  visitNewestFirst([&](const AuditRecord &record) {
+    formatAuditRecordDetail(record, detail, sizeof(detail));
+    snprintf(recordLine, sizeof(recordLine),
+             "seq=%lu wall=%lu level=%s code=%s arg1=%ld arg2=%ld %s",
              static_cast<unsigned long>(record.sequence),
              static_cast<unsigned long>(record.wallSec),
              logLevelName(static_cast<LogLevel>(record.level)),
              debugCodeName(static_cast<DebugCode>(record.code)),
              static_cast<long>(record.argument1),
-             static_cast<long>(record.argument2), record.text);
-    serialCliReply(line);
-  }
+             static_cast<long>(record.argument2), detail);
+    serialCliReply(recordLine);
+  });
 }
 
 void serialCliAuditVerbose(const char *modeArg) {

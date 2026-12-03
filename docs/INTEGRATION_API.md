@@ -905,7 +905,9 @@ the machine is Ready; responds `200` with `{}` on success. Mirrors
 
 Arms or stops a 30-minute verbose audit hunt session with
 `{"enabled":true|false}`. While armed, marked debug events join the audit log
-in addition to the always-audited errors and allowlisted warnings. Requires a
+in addition to the always-audited errors and allowlisted warnings, and the
+loop-gap audit limit drops from 200 ms to 100 ms (see
+[loop-gap audit records](SCHEDULABILITY.md#loop-gap-audit-records)). Requires a
 synchronized wall clock; without one it responds `409 AUDIT_VERBOSE_UNAVAILABLE`.
 The session is RAM-scoped (a reboot ends it) and never affects control.
 
@@ -926,7 +928,11 @@ the newest records (`sequence`, `wallSec`, `level`, `category`, `code`,
 `argument2`. In both this frame and the debug export, `text` is the full
 human-readable detail, rebuilt from the record's
 stored arguments and excerpt — for example
-`health heap low free=31000 largest=12000 (limits 49152/16384 bytes)`. The
+`health heap low free=31000 largest=12000 (limits 49152/16384 bytes)`. Loop-gap
+(`health loop gap high`, `health loop gap episode`) and boot (`firmware boot`)
+records store a binary context instead of an excerpt, and their `text` renders
+it after the headline, up to 383 characters; see
+[loop-gap audit records](SCHEDULABILITY.md#loop-gap-audit-records). The
 debug export's `audit` section carries the same records for the whole
 retained window.
 

@@ -8,6 +8,7 @@
 // tryLockFlashIo() for the whole use of the scratch.
 
 #include "OpenBrewByWeightDomain.h"
+#include "OpenBrewByWeightGapActivity.h"
 #include "OpenBrewByWeightPersistedSettings.h"
 #include "OpenBrewByWeightPsram.h"
 
@@ -100,35 +101,9 @@ inline uint32_t flashIoLockTimeouts() {
   return flashIoLockTimeoutCount().load(std::memory_order_relaxed);
 }
 
-// Flash I/O activity for loop-gap attribution, written by the lock holder:
-// heldSinceMs is nonzero while held and releasedAtMs is the last release.
-struct FlashIoActivity {
-  std::atomic<uint32_t> heldSinceMs{0}, releasedAtMs{0};
-  uint8_t depth = 0;
-};
-
-inline FlashIoActivity &flashIoActivity() {
-  static FlashIoActivity activity;
-  return activity;
-}
-
+// Flash I/O activity for loop-gap attribution, written by the lock holder.
 inline void noteFlashIoHeld(bool held, uint32_t nowMs) {
-  FlashIoActivity &activity = flashIoActivity();
-  if (held) {
-    if (activity.depth++ != 0) return;
-  } else {
-    if (activity.depth == 0) return;
-    --activity.depth;
-    if (activity.depth != 0) return;
-    activity.releasedAtMs.store(nowMs, std::memory_order_relaxed);
-  }
-  activity.heldSinceMs.store(held ? nowMs | 1U : 0U, std::memory_order_release);
-}
-
-inline bool flashIoActiveSince(uint32_t sinceMs) {
-  const FlashIoActivity &activity = flashIoActivity();
-  return activity.heldSinceMs.load(std::memory_order_acquire) != 0 ||
-         tickReached(activity.releasedAtMs.load(std::memory_order_relaxed), sinceMs);
+  noteGapActivity(GapActivity::FLASH_IO, held, nowMs);
 }
 
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) &&                                        \

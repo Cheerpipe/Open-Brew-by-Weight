@@ -408,9 +408,11 @@ uint32_t auditVerboseDeadline() {
   return auditVerboseActive() ? auditVerboseUntilUtcSec : 0;
 }
 
+// auditExtension (see OpenBrewByWeightLoopGapAudit.h) replaces the detail
+// excerpt in the audit record only; the ring and serial keep the detail text.
 void logEmitDetail(LogLevel level, DebugCategory category, DebugCode code,
                    int32_t argument1, int32_t argument2,
-                   const char *detail) {
+                   const char *detail, const uint8_t *auditExtension = nullptr) {
   if (level == LogLevel::NONE) {
     return;
   }
@@ -436,7 +438,8 @@ void logEmitDetail(LogLevel level, DebugCategory category, DebugCode code,
                        __ATOMIC_RELAXED);
     }
     if (toAudit) {
-      auditLog.add(at, level, category, code, argument1, argument2, detail);
+      auditLog.add(at, level, category, code, argument1, argument2, detail,
+                   auditExtension);
     }
     if (toLast) noteLastWordsLocked(at, level, category, code, argument1, argument2, detail);
   }
@@ -464,6 +467,16 @@ void logEmit(LogLevel level, DebugCategory category, DebugCode code,
   logEmitDetail(level, category, code, argument1, argument2, nullptr);
 }
 
+// A debug event whose audit record carries a binary extension in place of
+// the detail excerpt (the ring and serial still show the detail).
+void addDebugEventAudit(DebugCategory category, DebugCode code, int32_t argument1,
+                        int32_t argument2, const char *detail,
+                        const uint8_t *auditExtension) {
+  if (shotTrace().capturing()) shotTrace().noteDebug(code, argument1, argument2, millis());
+  logEmitDetail(debugCodeDefaultLevel(code), category, code, argument1,
+                argument2, detail, auditExtension);
+}
+
 // Every debug event also reaches the shot trace while its window is open,
 // whatever the log levels retain.
 void addDebugEvent(DebugCategory category, DebugCode code,
@@ -475,9 +488,7 @@ void addDebugEvent(DebugCategory category, DebugCode code,
 void addDebugEventDetail(DebugCategory category, DebugCode code,
                          int32_t argument1, int32_t argument2,
                          const char *detail) {
-  if (shotTrace().capturing()) shotTrace().noteDebug(code, argument1, argument2, millis());
-  logEmitDetail(debugCodeDefaultLevel(code), category, code, argument1,
-                argument2, detail);
+  addDebugEventAudit(category, code, argument1, argument2, detail, nullptr);
 }
 
 // Scale profile note path sinks (declared in OpenBrewByWeightScaleProfiler.h).
@@ -567,12 +578,13 @@ size_t copyAuditEvents(uint32_t afterSequence, AuditRecord *output,
   }
   size_t filled = 0;
   if (latchOldest == 0 || latchOldest > afterSequence + 1) {
-    AuditRecord durablePage[8];
+    constexpr size_t kDurablePage = 4;  // stack-bound: records carry extensions
+    AuditRecord durablePage[kDurablePage];
     uint32_t durableAfter = afterSequence;
     uint32_t resumeSlot = 0;
     while (filled < capacity) {
-      const size_t count =
-          auditStoreCopyAfter(durableAfter, durablePage, 8, &resumeSlot);
+      const size_t count = auditStoreCopyAfter(durableAfter, durablePage,
+                                               kDurablePage, &resumeSlot);
       if (count == 0) break;
       for (size_t index = 0; index < count && filled < capacity; ++index) {
         if (latchOldest != 0 && durablePage[index].sequence >= latchOldest) {
@@ -581,7 +593,7 @@ size_t copyAuditEvents(uint32_t afterSequence, AuditRecord *output,
         output[filled++] = durablePage[index];
       }
       durableAfter = durablePage[count - 1].sequence;
-      if (count < 8) break;
+      if (count < kDurablePage) break;
     }
   }
   {

@@ -18,8 +18,15 @@ constexpr size_t AUDIT_STORE_SECTOR_BYTES = 4096;
 // u8 version, u8 level, u8 category, u8 code, u32 seq, u32 wallSec, u32 atMs,
 // i32 arg1, i32 arg2, u8 textLen, text[<24], u16 checksum — padded to a
 // 64-byte slot so every record lives inside one 4 KiB erase sector and both
-// boot-scan directions stay trivially parseable.
+// boot-scan directions stay trivially parseable. A record without text may
+// carry a binary extension in bytes 25-61 instead (layout id first; zero
+// padding reads as "none"). The version byte stays 0: firmware that predates
+// extensions still accepts the slot, since the checksum always covered them.
 constexpr size_t AUDIT_STORE_RECORD_BYTES = 64;
+constexpr size_t AUDIT_STORE_EXTENSION_OFFSET = 25;
+static_assert(AUDIT_STORE_EXTENSION_OFFSET + AUDIT_EXTENSION_BYTES ==
+                  AUDIT_STORE_RECORD_BYTES - 2,
+              "the audit extension must fill the slot up to the checksum");
 static_assert(AUDIT_STORE_SECTOR_BYTES % AUDIT_STORE_RECORD_BYTES == 0,
               "audit records must tile the erase sector exactly");
 constexpr size_t AUDIT_STORE_RECORD_CAPACITY =
@@ -63,6 +70,9 @@ inline bool auditStoreDecodeRecord(const uint8_t *slot, AuditRecord &record) {
     return false;
   }
   for (uint8_t i = 0; i < textLen; ++i) record.text[i] = static_cast<char>(*cursor++);
+  if (textLen == 0) {
+    for (size_t i = 0; i < AUDIT_EXTENSION_BYTES; ++i) record.extension[i] = *cursor++;
+  }
   const uint8_t *stored = slot + AUDIT_STORE_RECORD_BYTES - 2;
   const uint16_t checksum =
       uint16_t(stored[0]) | (uint16_t(stored[1]) << 8);
@@ -97,12 +107,17 @@ inline void auditStoreEncodeRecord(uint8_t *slot, const AuditRecord &record) {
       *cursor++ = static_cast<uint8_t>(word >> shift);
     }
   }
-  const uint8_t textLen = record.textLen < AUDIT_EXCERPT_BYTES
+  const bool extended = record.extension[0] != AUDIT_LAYOUT_NONE;
+  const uint8_t textLen = extended ? 0
+                          : record.textLen < AUDIT_EXCERPT_BYTES
                               ? record.textLen
                               : AUDIT_EXCERPT_BYTES - 1;
   *cursor++ = textLen;
   for (uint8_t i = 0; i < textLen; ++i) {
     *cursor++ = static_cast<uint8_t>(record.text[i]);
+  }
+  if (extended) {
+    for (size_t i = 0; i < AUDIT_EXTENSION_BYTES; ++i) *cursor++ = record.extension[i];
   }
   const uint16_t checksum =
       auditStoreChecksum(slot, AUDIT_STORE_RECORD_BYTES - 2);

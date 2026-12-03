@@ -368,8 +368,11 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   loopMaxGapMs = 0;
   loopIntervalGapMs = 0;
   healthIntervalMaxGapMs = 0;
-  healthIntervalGapCpuUs = healthIntervalGapIdleUs = healthIntervalGapDelayUs = 0;
-  healthIntervalGapFlash = false;
+  healthIntervalGapCpuUs = 0;
+  healthIntervalGap = LoopGapAudit{};
+  healthIntervalHighGaps = 0;
+  healthLoopGapLimitMs = HEALTH_LOOP_GAP_ALERT_MS;
+  healthLoopGapEpisode = LoopGapEpisodeTracker{};
   healthHeapAlertLatched = false;
   healthHeapRestartLatched = false;
   healthStackAlertLatched = false;
@@ -15933,6 +15936,40 @@ bool serialTxContains(const char *text) {
   return Serial.tx.find(text) != std::string::npos;
 }
 
+void sc01c_audit_dump_pages_newest_first() {
+  resetHarness(false, false);
+  reachReadyFromBoot();
+  {
+    TaskLockGuard lock(debugLogMutex);
+    auditLog.clear();
+    for (uint32_t seq = 1; seq <= 40; ++seq) {
+      AuditRecord record;
+      record.sequence = seq;
+      record.level = static_cast<uint8_t>(LogLevel::WARNING);
+      record.category = static_cast<uint8_t>(DebugCategory::SYSTEM);
+      record.code = static_cast<uint8_t>(DebugCode::HEALTH_HEAP_LOW);
+      record.argument1 = static_cast<int32_t>(seq);
+      CHECK(auditLog.adopt(record));
+    }
+  }
+  Serial.tx.clear();
+  // 20 records cross the 16-record page: 40..25, then 24..21, newest first.
+  feedSerial("AUDIT_DUMP 20\n");
+  CHECK(serialTxContains("audit: records=20 "));
+  const size_t newest = Serial.tx.find("seq=40 ");
+  const size_t pageEdge = Serial.tx.find("seq=25 ");
+  const size_t nextPage = Serial.tx.find("seq=24 ");
+  const size_t oldest = Serial.tx.find("seq=21 ");
+  CHECK(newest != std::string::npos && pageEdge != std::string::npos &&
+        nextPage != std::string::npos && oldest != std::string::npos);
+  CHECK(newest < pageEdge && pageEdge < nextPage && nextPage < oldest);
+  CHECK(!serialTxContains("seq=20 "));
+  {
+    TaskLockGuard lock(debugLogMutex);
+    auditLog.clear();
+  }
+}
+
 void sc01_hello_replies_how_are_you() {
   resetHarness(false, false);
   reachReadyFromBoot();
@@ -18287,22 +18324,46 @@ void h01_health_threshold_alerts_fire_once_per_crossing() {
   CHECK(!healthStackAlertLatched);
 
   healthIntervalGapCpuUs = 1500;
-  healthIntervalGapIdleUs = 190000;
-  healthIntervalGapDelayUs = 188500;
-  healthIntervalGapFlash = true;
+  healthIntervalGap.idleMs = 190;
+  healthIntervalGap.delayMs = 188;
+  healthIntervalGap.activity = GAP_ACTIVITY_FLASH_IO | GAP_ACTIVITY_AUDIT_APPEND;
+  healthIntervalGap.phase[0] = static_cast<uint8_t>(LoopPhase::INPUT_BACKFLUSH);
+  healthIntervalGap.phase100us[0] = 25;
+  healthIntervalGap.core1Task = static_cast<uint8_t>(GapTask::IPC1);
+  healthIntervalGap.core1TaskMs = 180;
+  healthIntervalHighGaps = 2;
+  {
+    TaskLockGuard lock(debugLogMutex);
+    auditLog.clear();
+  }
   serviceHealthThresholdAlerts(HEALTH_LOOP_GAP_ALERT_MS);
   CHECK(debugEventExists(DebugCode::HEALTH_LOOP_GAP,
                          static_cast<int32_t>(HEALTH_LOOP_GAP_ALERT_MS), 1500));
+  CHECK(healthLoopGapAlertLatched && healthIntervalHighGaps == 0);
   {
+    // The ring keeps the short form; the audit record carries the extension.
     DebugEvent events[DEBUG_EVENT_CAPACITY] = {};
     const size_t count = copyDebugEvents(0, events, DEBUG_EVENT_CAPACITY);
     CHECK(count > 0 && strstr(events[count - 1].text,
                               "idle=190 dly=188 fl=1") != nullptr);
+    AuditRecord records[4] = {};
+    const size_t audited = copyAuditEvents(0, records, 4);
+    CHECK(audited == 1 && records[0].textLen == 0);
+    LoopGapAudit decoded;
+    CHECK(audited == 1 && decodeLoopGapAudit(records[0].extension, decoded) &&
+          decoded.idleMs == 190 && decoded.windowHighGaps == 2 &&
+          decoded.core1Task == static_cast<uint8_t>(GapTask::IPC1));
+    char detail[AUDIT_DETAIL_BYTES] = {};
+    formatAuditRecordDetail(records[0], detail, sizeof(detail));
+    CHECK(strstr(detail, "health loop gap high max=200 ms") != nullptr &&
+          strstr(detail, "input/backflush poll 2.5 ms") != nullptr &&
+          strstr(detail, "core 1 ran ipc1 180 ms") != nullptr &&
+          strstr(detail, "flash, audit write") != nullptr);
   }
-  // Values cap at 9999 ms, so the widest detail still fits the audit excerpt.
+  // Values cap at 9999 ms, so the widest ring detail still fits an excerpt.
   debugLog.clear();
   healthLoopGapAlertLatched = false;
-  healthIntervalGapIdleUs = healthIntervalGapDelayUs = UINT32_MAX;
+  healthIntervalGap.idleMs = healthIntervalGap.delayMs = UINT16_MAX;
   serviceHealthThresholdAlerts(HEALTH_LOOP_GAP_ALERT_MS);
   {
     DebugEvent events[DEBUG_EVENT_CAPACITY] = {};
@@ -18311,21 +18372,33 @@ void h01_health_threshold_alerts_fire_once_per_crossing() {
         count > 0 ? strstr(events[count - 1].text, "idle=9999 dly=9999 fl=1") : nullptr;
     CHECK(detail != nullptr && strlen(detail) < AUDIT_EXCERPT_BYTES);
   }
+  // While latched, only a clearly larger gap gets another detailed record.
   debugLog.clear();
   serviceHealthThresholdAlerts(HEALTH_LOOP_GAP_ALERT_MS);
+  serviceHealthThresholdAlerts(HEALTH_LOOP_GAP_ALERT_MS + 40);
   CHECK(!debugEventExists(DebugCode::HEALTH_LOOP_GAP));
+  serviceHealthThresholdAlerts(HEALTH_LOOP_GAP_ALERT_MS + 60);
+  CHECK(debugEventExists(DebugCode::HEALTH_LOOP_GAP,
+                         static_cast<int32_t>(HEALTH_LOOP_GAP_ALERT_MS + 60)));
+  // Between the clear and alert levels the episode stays open.
+  debugLog.clear();
+  serviceHealthThresholdAlerts(HEALTH_LOOP_GAP_CLEAR_MS + 1);
+  CHECK(healthLoopGapAlertLatched && !debugEventExists(DebugCode::HEALTH_LOOP_GAP_EPISODE));
   serviceHealthThresholdAlerts(HEALTH_LOOP_GAP_CLEAR_MS);
   CHECK(!healthLoopGapAlertLatched);
+  CHECK(debugEventExists(DebugCode::HEALTH_LOOP_GAP_EPISODE,
+                         static_cast<int32_t>(HEALTH_LOOP_GAP_ALERT_MS + 60)));
 
   noteFlashIoHeld(true, 1000);
   noteFlashIoHeld(true, 1001);
   noteFlashIoHeld(false, 1002);  // Recursive release keeps the hold open.
-  CHECK(flashIoActiveSince(5000));
+  CHECK(gapActivitiesSince(5000) & GAP_ACTIVITY_FLASH_IO);
   noteFlashIoHeld(false, 1010);
-  CHECK(flashIoActiveSince(1010) && !flashIoActiveSince(1011));
+  CHECK((gapActivitiesSince(1010) & GAP_ACTIVITY_FLASH_IO) &&
+        !(gapActivitiesSince(1011) & GAP_ACTIVITY_FLASH_IO));
   noteFlashIoHeld(false, 1020);  // Unbalanced release is ignored.
-  CHECK(!flashIoActiveSince(1011));
-  flashIoActivity().releasedAtMs.store(0);
+  CHECK(!(gapActivitiesSince(1011) & GAP_ACTIVITY_FLASH_IO));
+  gapActivityMark(GapActivity::FLASH_IO).releasedAtMs.store(0);
 }
 
 void h01b_health_heap_low_restarts_only_when_ready_and_sustained() {
@@ -27908,6 +27981,7 @@ const TestCase testCases[] = {
     {"N07", n07_syncing_clock_skips_activity_ntp_request},
     {"N08", n08_web_rinse_requests_ntp_when_unsynced},
     {"SC01", sc01_hello_replies_how_are_you},
+    {"SC01C", sc01c_audit_dump_pages_newest_first},
     {"SC01B", sc01b_heap_dumps_internal_free_blocks},
     {"SC02", sc02_factory_reset_rejected_while_active},
     {"SC03", sc03_set_wifi_queues_save_network},

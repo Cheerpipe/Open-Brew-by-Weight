@@ -136,6 +136,12 @@
   assert(diagnosticSrc.includes('function toggleAuditDetail') &&
          diagnosticSrc.includes('auditDetailRow'),
       'audit rows must expand to their full detail');
+  // A loop-gap record's context runs to hundreds of characters: the row shows
+  // the headline before the first "; " and only the unfolded detail the rest.
+  assert(codeIncludes(diagnosticSrc, 'const headline = (item.text || "—").split("; ")[0];') &&
+         codeIncludes(diagnosticSrc, '[auditTime(item.wallSec), item.level, item.code, headline]') &&
+         codeIncludes(diagnosticSrc, '": " + (item.text || "—")'),
+      'audit rows must show the headline and keep the full text in the detail');
   assert(partialHtml.diagnostic.includes('id="auditExportButton"') &&
          codeIncludes(diagnosticSrc, "R.apiBinary(\"/api/v1/diagnostic/audit\")"),
       'the audit export must download the full text log');

@@ -51,6 +51,7 @@
 #include <EspressoScaleBLE.h>
 #include "OpenBrewByWeightBleRuntime.h"
 #include <EEPROM.h>
+#include <esp_freertos_hooks.h>
 #include <esp_timer.h>
 #include <soc/gpio_reg.h>
 #include <soc/soc.h>
@@ -790,12 +791,20 @@ uint32_t loopDeadlineMisses = 0;
 uint32_t loopMaxExecutionUs = 0;
 uint32_t loopIntervalGapMs = 0;
 uint32_t healthIntervalMaxGapMs = 0;
-// Attribution of healthIntervalMaxGapMs: loop CPU, loop-core idle, the loop's
-// own delay call, flash I/O.
+// Attribution of healthIntervalMaxGapMs (OpenBrewByWeightLoopGapAudit.h),
+// captured whenever the window maximum rises; the loop's own CPU stays in
+// microseconds for the record's argument2.
+LoopGapAudit healthIntervalGap = {};
 uint32_t healthIntervalGapCpuUs = 0;
-uint32_t healthIntervalGapIdleUs = 0;
-uint32_t healthIntervalGapDelayUs = 0;
-bool healthIntervalGapFlash = false;
+// Gaps at or above the window's alert limit (lower while a Hunt runs).
+uint8_t healthIntervalHighGaps = 0;
+uint32_t healthLoopGapLimitMs = HEALTH_LOOP_GAP_ALERT_MS;
+LoopGapEpisodeTracker healthLoopGapEpisode;
+// Per-core tick occupancy of the open loop gap (TickOccupancyCore). Internal
+// DRAM: the tick hook reads it from IRAM, also while flash is busy.
+TickOccupancyCore tickOccupancy[2];
+std::atomic<uint32_t> tickOccupancyEpoch{0};
+bool tickOccupancyActive = false;
 uint32_t loopStackMinBytes = UINT32_MAX;
 constexpr uint32_t HEALTH_SAMPLE_STALE_MS = 3U * HEALTH_TELEMETRY_INTERVAL_MS;
 enum class HealthProfilerRequest : uint8_t { NONE, START, STOP };
@@ -870,6 +879,26 @@ static uint32_t loopTaskCpuUs() {
   TaskStatus_t status;
   vTaskGetInfo(nullptr, &status, pdFALSE, eRunning);
   return static_cast<uint32_t>(status.ulRunTimeCounter);
+}
+
+// Tick hook behind TickOccupancyCore: records which task each core's tick
+// interrupted. IRAM with DRAM data because ticks keep firing while flash
+// operations disable the cache. The name is read only for the current task,
+// which cannot be freed while it runs.
+static const char *IRAM_ATTR tickOccupancyTaskName(const void *task) {
+  return pcTaskGetName(static_cast<TaskHandle_t>(const_cast<void *>(task)));
+}
+
+static void IRAM_ATTR tickOccupancyHook() {
+  const BaseType_t core = xPortGetCoreID();
+  if (core < 0 || core > 1) return;
+  tickOccupancy[core].note(tickOccupancyEpoch.load(std::memory_order_relaxed),
+                           xTaskGetCurrentTaskHandle(), &tickOccupancyTaskName);
+}
+
+static bool registerTickOccupancyHooks() {
+  return esp_register_freertos_tick_hook_for_cpu(&tickOccupancyHook, 0) == ESP_OK &&
+         esp_register_freertos_tick_hook_for_cpu(&tickOccupancyHook, 1) == ESP_OK;
 }
 
 // The loop core's idle-task runtime, read the same way (a non-eInvalid state
@@ -948,6 +977,7 @@ void commitLiveRuntimeConfig(const RuntimeConfig &composed, int32_t reasonBits,
                              const RuntimeConfig *savedEdit = nullptr);
 bool settingsPersistenceAvailable();
 void serviceHealthThresholdAlerts(uint32_t intervalMaxGapMs);
+void emitBootAuditRecord();
 
 WebhookEvent baseWebhookEvent(WebhookEventType type, uint32_t cycleId,
                               uint32_t occurredAtMs);

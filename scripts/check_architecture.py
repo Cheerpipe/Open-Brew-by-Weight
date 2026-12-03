@@ -199,6 +199,23 @@ def main() -> int:
             if legacy.search(line):
                 failures.append(f"legacy project name: {relative}:{number}")
 
+    # Loop-gap records name the task that held a core through a hashed table;
+    # a task the firmware creates without a table entry would show as "other
+    # task", so every created task name must be listed there.
+    gap_table = text("src/OpenBrewByWeightLoopGapAudit.h")
+    listed_names = set(re.findall(r'\{GapTask::\w+,\s*"([^"]+)"\}', gap_table))
+    if not listed_names:
+        failures.append("loop-gap task table not found in OpenBrewByWeightLoopGapAudit.h")
+    created = re.compile(r'xTaskCreate(?:PinnedToCore|Static)?\s*\(\s*[\w:]+\s*,\s*"([^"]+)"')
+    for path in (ROOT / "src").rglob("*"):
+        if path.suffix not in {".h", ".cpp", ".inc"} or "tests" in path.parts:
+            continue
+        for name in created.findall(path.read_text(encoding="utf-8")):
+            if name not in listed_names:
+                failures.append(
+                    f"task {name!r} missing from the loop-gap task table: "
+                    f"{path.relative_to(ROOT)}")
+
     if failures:
         for failure in failures:
             print(f"architecture error: {failure}", file=sys.stderr)

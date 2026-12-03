@@ -12,6 +12,7 @@
 #else
 #include "tests/audit_store_host_stubs.h"
 #endif
+#include "OpenBrewByWeightGapActivity.h"
 #include <string.h>
 
 namespace openbrewbyweight {
@@ -27,6 +28,17 @@ const esp_partition_t *storePartition() {
       ESP_PARTITION_TYPE_DATA, static_cast<esp_partition_subtype_t>(0x40),
       "auditlog");
   return part && part->size == AUDIT_STORE_PARTITION_BYTES ? part : nullptr;
+}
+
+// An append holds the flash lock, so it also marks flash I/O; its own mark
+// tells a loop gap caused by writing an audit record apart from other I/O.
+void noteAuditAppend(bool held) {
+#ifndef OPEN_BREW_BY_WEIGHT_AUDIT_HOST_TEST
+  noteGapActivity(GapActivity::AUDIT_APPEND, held,
+                  static_cast<uint32_t>(esp_timer_get_time() / 1000));
+#else
+  noteGapActivity(GapActivity::AUDIT_APPEND, held, 1);
+#endif
 }
 
 size_t slotOffset(uint32_t absoluteIndex) {
@@ -122,6 +134,7 @@ bool auditStoreAppend(const AuditRecord &record) {
   if (g_status.state != AuditStoreState::READY) return false;
   const esp_partition_t *part = storePartition();
   if (part == nullptr || !tryLockFlashIo()) return false;
+  noteAuditAppend(true);
   bool ok = true;
   const size_t offset = slotOffset(g_status.writeCursor);
   // Entering a fresh sector: erase it ahead of the first append so a wrap
@@ -154,6 +167,7 @@ bool auditStoreAppend(const AuditRecord &record) {
     if (record.sequence > g_status.seqHigh) g_status.seqHigh = record.sequence;
   }
   g_status.retained = g_status.writeCursor - g_status.windowStart;
+  noteAuditAppend(false);
   unlockFlashIo();
   return ok;
 }

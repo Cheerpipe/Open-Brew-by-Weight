@@ -165,11 +165,12 @@ includes scheduler time until the task runs again; it does not identify which
 task ran during that interval. To narrow that down, every `health loop gap
 high` alert and the exported peak gap (`peakGapCpuUs`, `peakGapIdleUs`) carry
 the loop task's own CPU time and the loop core's idle-task time inside the
-gap. The alert's detail, `idle=<ms> dly=<ms> fl=<0|1>`, also carries the
+gap. The alert's log line, `idle=<ms> dly=<ms> fl=<0|1>`, also carries the
 gap's delay call and whether the application flash I/O lock was held during
-it; milliseconds capped at 9999 and short keys keep it whole in the 24-byte
-audit excerpt
-(records written before this format read `idle=<us> us flash=<0|1>`). Loop
+it, with milliseconds capped at 9999; its audit record carries the full
+context described in [Loop-gap audit records](#loop-gap-audit-records)
+(records written before that read `idle=<ms> dly=<ms> fl=<0|1>` or
+`idle=<us> us flash=<0|1>`). Loop
 CPU near the gap means the loop itself ran; idle near the gap means the loop
 was blocked or sleeping; neither means another task on that core, or a stalled
 core, held it. A delay call near the gap means the loop overslept its own
@@ -279,6 +280,56 @@ network_manager stack stays at 10240 because the documented FACTORY_RESET
 path canaried 7168 and the capture did not exercise it. Repeat each workload
 on target after any change and retain the new watermark as manual acceptance
 evidence.
+
+### Loop-gap audit records
+
+A health window whose largest loop gap reaches 200 ms (100 ms while a verbose
+audit hunt session is armed) opens a loop-gap episode. Its first window writes
+a `health loop gap high` audit record; later windows of the same episode write
+one only when their gap beats the largest one already recorded by 25 % and by
+50 ms, so an episode that grows from 200 ms to the watchdog stays near fifteen
+records. The episode ends when a window's largest gap falls to 80 ms; a gap
+between 80 ms and the limit keeps it open. A `health loop gap episode` record
+then sums it up (largest gap, duration, windows and gaps above the limit,
+detailed records written), and one more follows every hour while it lasts.
+
+Each detailed record fills the slot's text bytes with a binary context instead
+of a text excerpt, captured on the loop when the window's largest gap rises and
+rendered as one line in the audit table, the downloads and `AUDIT_DUMP`:
+
+| Part | Meaning |
+| --- | --- |
+| `idle`, `core 0`, `delay`, `dispatch` | Loop core idle time inside the gap, core 0 idle ticks over the same interval, the delay call, and the time from its return to the next loop start |
+| `missed ticks` | Gap time a core's tick interrupt did not cover, in 4 ms steps; shown only when nonzero |
+| `CPU`, `profile` | CPU frequency and power profile at capture |
+| `phases` | The three longest phases of the iteration that closed the gap, 0.1 ms resolution |
+| `core 0 ran`, `core 1 ran` | The task other than idle and the control loop that held each core for the most ticks inside the gap, and for how long |
+| `during` | Work that overlapped the gap: flash I/O, an audit write, a heap walk, a task snapshot, an active profiler or hunt session |
+| `last wait` | The longest of the loop's last mutex waits, when one was recorded |
+| `machine`, `relay`, `scale` | Machine, relay, shot, backflush, scale link, open web clients, idle saving and boost at capture |
+| `Wi-Fi`, `power save`, `gaps this window` | Station link, RSSI, Wi-Fi power-save mode, and the window's gaps at or above the limit |
+
+Task attribution comes from a FreeRTOS tick hook on each core that charges the
+running task once per 1 ms tick into a per-loop-iteration histogram; the loop
+reads the closed iteration's histogram when it captures the record. The hook
+keeps six task slots per window and counts the rest as other tasks; a task
+the firmware creates must be listed in the loop-gap task table
+(`OpenBrewByWeightLoopGapAudit.h`), which the architecture check enforces,
+or it shows as `other task`. If the hooks cannot be registered at boot, the
+attribution fields stay empty and the rest of the record is still written.
+
+Reading a record: a named task with most of the gap on the loop core means it
+preempted the loop; `idle` close to the gap with a long `delay` means the loop
+slept past its wake-up, which `missed ticks` on core 0 ties to a tick held off
+there; a long phase with little idle means the loop's own work; `during` and
+`last wait` name a lock or flash contender. Every boot also writes one
+`firmware boot` audit record with the firmware version, machine build, reset
+reason and the idle-saving and boost settings, so later records can be read
+against the configuration that produced them.
+
+Older firmware reads these records too: the slot keeps its version and
+checksum, so a downgrade lists them with an empty detail instead of
+discarding them.
 
 ## Release test
 

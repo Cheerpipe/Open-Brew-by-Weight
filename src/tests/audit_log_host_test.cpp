@@ -212,6 +212,99 @@ static void testFormatAuditRecordDetail() {
   assert(strlen(small) < sizeof(small));
 }
 
+static const char *fakeTaskName(const void *task) {
+  return static_cast<const char *>(task);
+}
+
+static int fakeNameLookups = 0;
+static const char *countingTaskName(const void *task) {
+  ++fakeNameLookups;
+  return static_cast<const char *>(task);
+}
+
+static void testTickOccupancy() {
+  static const char loop[] = "loopTask", wifi[] = "wifi", idle[] = "IDLE1",
+                    httpd[] = "httpd", unknown[] = "my_new_task";
+  TickOccupancyCore core;
+  // Epoch 4: the loop holds the core for 3 ticks, Wi-Fi for 5, idle for 2.
+  for (int i = 0; i < 3; ++i) core.note(4, loop, countingTaskName);
+  for (int i = 0; i < 5; ++i) core.note(4, wifi, countingTaskName);
+  for (int i = 0; i < 2; ++i) core.note(4, idle, countingTaskName);
+  // The handle cache reads each name once while its task is current.
+  assert(fakeNameLookups == 3);
+  const TickOccupancyWindow window = core.read(4);
+  assert(window.ticks == 10 && window.used == 3);
+  TickOccupancySummary summary = summarizeTickOccupancy(window);
+  // The control loop and idle never count as the busiest other task.
+  assert(summary.topTask == static_cast<uint8_t>(GapTask::WIFI));
+  assert(summary.topTicks == 5 && summary.idleTicks == 2 && summary.ticks == 10);
+  // An unknown name maps to OTHER and keeps its own slot.
+  core.note(4, unknown, fakeTaskName);
+  assert(gapTaskForHash(core.read(4).slots[3].hash) == GapTask::OTHER);
+  // The next epoch writes the other buffer: the closed window stays readable.
+  core.note(5, httpd, fakeTaskName);
+  assert(core.read(4).ticks == 11 && core.read(5).ticks == 1);
+  // Epoch 6 reuses epoch 4's buffer and starts empty; epoch 4 now reads empty.
+  core.note(6, httpd, fakeTaskName);
+  assert(core.read(6).ticks == 1 && core.read(4).ticks == 0);
+  // A window with no tick reads empty instead of returning stale counts.
+  assert(core.read(9).ticks == 0 && core.read(9).used == 0);
+
+  // More distinct tasks than slots overflow into otherTicks.
+  static const char *const names[] = {"mdns", "httpd", "ota_worker", "webhook",
+                                      "lm_cloud", "serial_log", "tiT", "sys_evt"};
+  TickOccupancyCore busy;
+  for (const char *name : names) busy.note(1, name, fakeTaskName);
+  for (int i = 0; i < 4; ++i) busy.note(1, names[7], fakeTaskName);
+  const TickOccupancyWindow full = busy.read(1);
+  assert(full.used == TICK_OCCUPANCY_SLOTS && full.ticks == 12);
+  assert(full.otherTicks == 12 - TICK_OCCUPANCY_SLOTS);
+  summary = summarizeTickOccupancy(full);
+  assert(summary.topTask == static_cast<uint8_t>(GapTask::OTHER));
+}
+
+static void testLoopGapEpisodes() {
+  LoopGapEpisodeTracker tracker;
+  bool latched = false;
+  const uint32_t hour = LOOP_GAP_EPISODE_SUMMARY_MS;
+  // Below the limit nothing opens.
+  LoopGapWindowDecision decision = tracker.onWindow(latched, 1000, 150, 0, 200, 80);
+  assert(!latched && !decision.detail && !decision.summary);
+  // The first window at the limit opens the episode with a detail record.
+  decision = tracker.onWindow(latched, 2000, 300, 2, 200, 80);
+  assert(latched && decision.detail && !decision.summary);
+  // A worse gap that misses the 25 % and 50 ms step is not recorded again.
+  decision = tracker.onWindow(latched, 3000, 349, 1, 200, 80);
+  assert(!decision.detail);
+  decision = tracker.onWindow(latched, 4000, 375, 1, 200, 80);
+  assert(decision.detail);
+  // Between the clear and alert levels the episode stays open.
+  decision = tracker.onWindow(latched, 5000, 120, 0, 200, 80);
+  assert(latched && !decision.detail && !decision.summary);
+  // An hour after it opened, an ongoing summary follows, once.
+  decision = tracker.onWindow(latched, 2000 + hour, 210, 1, 200, 80);
+  assert(decision.summary && decision.episode.ongoing == 1 && !decision.detail);
+  assert(decision.maxGapMs == 375 && decision.durationS == hour / 1000U);
+  decision = tracker.onWindow(latched, 3000 + hour, 210, 1, 200, 80);
+  assert(!decision.summary);
+  // Clearing closes the episode with the final summary.
+  decision = tracker.onWindow(latched, 4000 + hour, 40, 0, 200, 80);
+  assert(!latched && decision.summary && decision.episode.ongoing == 0);
+  assert(decision.episode.windows == 5 && decision.episode.gaps == 6);
+  assert(decision.episode.records == 2 && decision.episode.limitMs == 200);
+  assert(decision.maxGapMs == 375);
+  // The summary extension renders through the shared formatter.
+  uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
+  encodeLoopGapEpisodeAudit(decision.episode, extension);
+  char text[AUDIT_DETAIL_BYTES];
+  size_t used = 0;
+  text[0] = '\0';
+  assert(formatAuditExtension(extension, text, sizeof(text), used) && used > 0);
+  // A new episode starts from scratch and records its first window.
+  decision = tracker.onWindow(latched, 9000 + hour, 220, 1, 200, 80);
+  assert(latched && decision.detail);
+}
+
 int main() {
   testClassification();
   testLatchCaptureAndPaging();
@@ -219,6 +312,8 @@ int main() {
   testPerCodeRateLimit();
   testRingWrapAndClear();
   testFormatAuditRecordDetail();
+  testTickOccupancy();
+  testLoopGapEpisodes();
   printf("audit_log_host_test PASSED\n");
   return 0;
 }
