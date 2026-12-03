@@ -901,6 +901,10 @@ function statsHeaderOf(rows, window, active, days) {
       p: same(timed, "preset") ? (timed[0]?.preset ?? 0) : oldestFirst.map((r) => r.preset),
     };
   if (timed.some((r) => r.guard)) cons.g = oldestFirst.map((r) => r.guard);
+  // Each shot's own window (f, s) and, unless all on recipe, its verdict.
+  for (const k of timed.length ? ["fast", "slow"] : [])
+    cons[k[0]] = same(timed, k) ? timed[0][k] : oldestFirst.map((r) => r[k]);
+  if (timed.some((r) => r.result)) cons.v = oldestFirst.map((r) => r.result);
   const presets = [],
     scales = [];
   for (const r of records)

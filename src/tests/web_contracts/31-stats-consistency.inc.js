@@ -64,8 +64,9 @@
 // limits included), and beyond. Bullseyes and guards keep their own marks.
 {
   const assert = require('assert');
-  const {cutModel, statsBand} = new Function(`${blockAt(viewJs.stats, 'const SPREAD_SHOTS = ')}
-      ${blockAt(viewJs.stats, 'const CUT_CLOSE_G = ')};return {cutModel, statsBand};`)();
+  const {cutModel, statsBand, sizeOf} = new Function(`${blockAt(viewJs.stats, 'const SPREAD_SHOTS = ')}
+      ${blockAt(viewJs.stats, 'const CUT_CLOSE_G = ')};return {cutModel, statsBand, sizeOf};`)();
+  const size = (v) => sizeOf(v, 0.2, 0.5);
   const m = cutModel({t: 360, e: [0, 20, -20, 21, -50, 51, -51, 300], g: [0, 0, 0, 0, 0, 0, 0, 1]});
   assert.deepEqual(m.rows.map(m.kind), ['bull', 'near', 'near', 'mid', 'mid', 'far', 'far', 'guard g1']);
   assert.equal(m.within, 3, 'a guard-stopped shot is drawn but never scored');
@@ -75,11 +76,53 @@
   // recolours within a few shots after a bad stretch.
   const misses = [-1.91, -0.1, -0.2, -2.2, -0.41, -0.5, -0.1, 0.2, -0.1, -0.1],
     guard = [1, 0, 0, 1, 0, 0, 1, 0, 0, 0],
-    band = statsBand(misses, (i) => !guard[i], 0.2, 0.5);
+    band = statsBand(misses, (i) => !guard[i], size);
   assert.equal(band[0].i, 4, 'hidden until the third counted shot');
   assert.deepEqual(band.map((p) => p.k), ['mid', 'mid', 'mid', 'mid', 'near', 'near']);
   assert.ok(band.every((p) => p.hi >= 0 && p.lo <= 0), 'the band is anchored to the line');
-  assert.equal(statsBand([0.1, 0.1], () => true, 0.2, 0.5).length, 0, 'two shots show no band');
+  assert.equal(statsBand([0.1, 0.1], () => true, size).length, 0, 'two shots show no band');
+}
+// Recipe timing: each shot from its own window's centre in half windows,
+// coloured by its stored verdict; seconds while every window has the same
+// width, else a share of each; a scale from 1.5 to 3 half windows in tidy
+// steps; the band takes the side of the window its shots reach.
+{
+  const assert = require('assert');
+  const {recipeModel, statsBand} = new Function(`${blockAt(viewJs.stats, 'const SPREAD_SHOTS = ')}
+      ${blockAt(viewJs.stats, 'const RECIPE_COLORS = ')};return {recipeModel, statsBand};`)();
+  const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} != ${b}`);
+  const shot = (arrivalS, verdict = 0, fastS = 27, slowS = 36, presetId = 1) =>
+    ({arrivalS, verdict, fastS, slowS, presetId});
+  // 27–36 s: centred on 31.5 s, a half window of 4.5 s, whole-second steps
+  // from the 1.5 half-window floor (6.75 s -> 7 s).
+  const one = recipeModel([shot(31.5), shot(36.2), shot(26.7), shot(24, 1), shot(40, 2)]);
+  assert.equal(one.sec, 4.5);
+  assert.deepEqual([one.on, one.fast, one.slow], [3, 1, 1], 'the stored verdict, dead band included');
+  near(one.vals[0], 0, 'a shot on the centre');
+  near(one.vals[3] * one.sec, -7.5, 'a fast shot below the line');
+  near(one.M * one.sec, 10, 'outliers widen the scale in whole seconds');
+  assert.equal(one.window.fastS, 27, 'one window: its limits read in seconds');
+  near(recipeModel([shot(31.5), shot(32)]).M * 4.5, 7, 'the floor of 1.5 half windows');
+  near(recipeModel([shot(31.5), shot(80)]).M * 4.5, 13, 'capped within 3 half windows');
+  // Short windows step in half seconds.
+  near(recipeModel([shot(10, 0, 9, 11)]).M, 1.5, 'a 2 s window: 1.5 s, in half seconds');
+  // Same width elsewhere, in tenths as the header gives them: still seconds,
+  // but no single centre.
+  const moved = recipeModel([shot(30), shot(32, 0, 273 / 10, 363 / 10, 2)]);
+  assert.equal(moved.sec, 4.5);
+  assert.equal(moved.window, false);
+  // Widths differ: shares of each half window, the scale in 50 % steps.
+  const mixed = recipeModel([shot(36), shot(43, 2, 30, 40, 2), shot(21, 1, 25, 33, 2)]);
+  assert.equal(mixed.sec, 0);
+  near(mixed.vals[0], 1, 'the slow limit is +100 %');
+  near(mixed.vals[1], 1.6, 'past its own window');
+  near(mixed.M, 2.5, 'mixed scale');
+  near(mixed.lean, (1 + 1.6 - 2) / 3, 'the lean averages the shares');
+  // The ewma band: within the window green, beyond it by its mean's side.
+  const side = (v) => (v > 1 ? 'slow' : v < -1 ? 'fast' : 'on');
+  assert.deepEqual(statsBand([0.2, -0.3, 0.1, 1.8, 2.2], () => true, side).map((p) => p.k),
+      ['on', 'on', 'slow']);
+  assert.deepEqual(statsBand([-1.5, -1.8, -2], () => true, side).map((p) => p.k), ['fast']);
 }
 // Preset names are user text: the consistency pill escapes them before the
 // pill writes its label as markup.

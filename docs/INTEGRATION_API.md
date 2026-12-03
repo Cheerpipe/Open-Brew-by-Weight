@@ -805,15 +805,15 @@ chart preset, plus `good`, how many good shots the log holds:
 ```json
 {"apiVersion":1,"good":42,"stats":{"window":10,"shotCount":10,…,
  "dens":[{"lo":18.0,"hi":42.0,"a":25.0,"b":33.0,"shared":true,"n":[2,7,1],"h":[0,1,…]},true],
- "cons":{"t":[281,295,…],"p":2},
+ "cons":{"t":[281,295,…],"p":2,"f":250,"s":330,"v":[0,1,…]},
  "facets":{"presets":[[2,"Double"]],"scales":[[2884452355,"Lunar"]]},
  "preset":2,"cut":{"t":360,"p":2,"e":[12,-8,…]}}}
 ```
 
 `stats` is exactly the [Stats live updates](#stats-live-updates) header
 (`dens`, `cons`, `facets`, `preset`, and `cut`, with the aggregate fields),
-so a client draws the Shot time, Shot consistency, and Cut accuracy charts as
-the Web UI does. A `preset` without good shots in the log still answers;
+so a client draws the Shot time, Shot consistency, Recipe timing, and Cut
+accuracy charts as the Web UI does. A `preset` without good shots in the log still answers;
 follow the Web UI and pick All, or the active preset, when `facets` does not
 list it. Offer each window smaller than `good` plus the smallest one covering
 it, and no choice up to ten shots. `400 STATS_QUERY_INVALID` refuses any other
@@ -1683,11 +1683,17 @@ the averages whatever the sort, filter, or scroll:
   `hi`, scaled to the curve's own peak. The chosen-preset entry is `null`
   without timed shots of that preset (and always with All) and `true` when it
   equals the first.
-- `cons`: the window's timed shots oldest first, for the consistency chart:
-  `t`, times to target in tenths of a second, `p`, their preset ids (one
-  number when they share one), and `g`, present only when a guard decided
-  any of their stops: per shot `1` when the fast-shot guard extended it, `2`
-  when the slow-shot guard shortened it, `0` otherwise.
+- `cons`: the window's timed shots oldest first, for the consistency and
+  recipe timing charts: `t`, times to target in tenths of a second, `p`, their
+  preset ids (one number when they share one), `g`, present only when a guard
+  decided any of their stops: per shot `1` when the fast-shot guard extended
+  it, `2` when the slow-shot guard shortened it, `0` otherwise; `f` and `s`,
+  each shot's own recipe window, fast before and slow after, in tenths of a
+  second (each one number when the shots share it, absent without timed
+  shots); and `v`, present only when any shot is not on recipe: per shot its
+  timing verdict, `0` on recipe, `1` fast, `2` slow. Clients ignore members
+  they do not know, so a header without `f`, `s` and `v` (an older
+  controller or companion) still draws every other chart.
 - `facets`: the presets (`[id, name]`) and scales (`[key, name]`) the good
   shots of the whole log hold, newest first, up to eight of each, for the
   list filter.

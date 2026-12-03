@@ -251,6 +251,7 @@ int httpd_ws_send_frame_async(int, int, httpd_ws_frame_t *frame) {
 }
 ${block(statsHeader, 'uint8_t statsGuardStop(')}
 ${block(statsHeader, 'template <typename Value>')}
+${block(statsHeader, 'template <typename Value>\nbool appendStatsShared(')}
 ${block(statsHeader, 'bool appendStatsDensity(')}
 ${block(statsHeader, 'bool formatStatsHeader(')}
 ${block(statsPage, 'size_t OpenBrewByWeightNetwork::formatShotStatsRow(')}

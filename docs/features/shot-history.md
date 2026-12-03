@@ -48,9 +48,9 @@ directly, Stats always cover the shots on the controller. Preset figures, such
 as a preset's arrival line and grind hint, always come from the controller's
 own shots, with or without the companion.
 
-Stats has three charts, each under its own title: **Shot time**,
-**Shot consistency** and **Cut accuracy**, with a legend under each one explaining
-its colors and marks. The toolbar's preset button chooses whose shots they
+Stats has four charts, each under its own title: **Shot time**,
+**Shot consistency**, **Recipe timing** and **Cut accuracy**, with a legend under
+each one explaining its colors and marks. The toolbar's preset button chooses whose shots they
 show: **All**, or one preset by name, and every chart follows it. Until you
 pick one, it follows the active preset, even when you switch presets, or
 shows All while that preset has no good shots yet. When you pick another
@@ -100,8 +100,8 @@ green within 5 %, about 1.4 seconds on a 28-second shot, yellow from 5 % to
 with a dashed cap; move the cursor to it to read its real time.
 
 Behind the columns, a shaded band shows how your recent shots spread. The
-**Bands** button in the toolbar switches between two styles, for both this chart
-and Cut accuracy. **Moving range** (the default) shades the spread of your last
+**Bands** button in the toolbar switches between two styles, for this chart,
+Recipe timing and Cut accuracy. **Moving range** (the default) shades the spread of your last
 five shots, from the quickest to the slowest: a narrowing band means your shots
 are settling, a widening one that they are drifting apart. Each half takes the
 color of its own farthest shot among those five, on the same scale as the
@@ -136,6 +136,46 @@ its own. **Spread** is the gap between your fastest and slowest shot, and
 and use the arrow keys, to read each shot's time and how far it was from your
 average. On a touch screen, put your finger on the dot itself to grab it;
 anywhere else, the chart scrolls the page as usual.
+
+The **Recipe timing** chart puts the same shots back against your recipe:
+were they on time, and if not, which way did they miss? It is drawn like Shot
+consistency, one column per shot with the newest on the right, but the dashed
+line is now the middle of each shot's on-recipe window. With a window from
+27 to 36 seconds, the line is 31.5 s, and a shot that reached its target at
+34 s rises 2.5 s above it. A faint green zone marks the window itself, so a
+column that stays inside the zone was on recipe.
+
+A column's color is the verdict that shot got when it was pulled, the same one
+the Shot time chart counts: green **On recipe**, red **Fast** (always below the
+line) and blue **Slow** (always above it). A shot that only just left the
+window can still be green: the controller allows half a second either side
+before it calls a shot fast or slow. Shots a fast or slow shot guard stopped
+are drawn in grey with a dashed outline, as on Shot consistency, and still
+count, because their timing is what the window judged. The band behind the
+columns follows the **Bands** choice: with Moving range, each half turns blue
+or red once your recent shots reach past the slow or fast edge of the window,
+and stays green while they stay inside it; with Weighted trend, the band is
+green while your shots typically land inside the window, and otherwise blue or
+red for the side they lean to.
+
+The numbers above the chart sum it up: the share of shots **On recipe**, how
+many were **Fast** and **Slow**, and which way they lean on average:
+**Leans slow**, **Leans fast**, or **Centred** when they sit close to the
+middle of the window. When every shot shown shares one window, the chart reads
+in seconds and the right-hand scale names the window's middle, for example
+31.5 s. Windows of the same length that sit at different times, for example
+after you moved a preset's window, still read in seconds, around a line
+called **mid**. When the windows differ in length, for example with **All**
+and presets of different recipes, each shot is measured against its own
+window instead: the window's edges become ±100 %, the scale reads in percent
+around the **mid** line, and the legend speaks of the window rather than of
+seconds. Past each edge of the window the scale shows at least a quarter of
+the window and at most a whole one, so one wild shot cannot flatten the rest;
+a shot past the scale stops at its edge with a dashed cap. Drag the cursor's
+dot, or use the arrow keys, to read each shot's time to target and how far it
+landed from the middle of its window, and with several presets, which one it
+was pulled with. The chart needs an up-to-date controller and, if you use
+one, an up-to-date companion; with older versions it stays hidden.
 
 The **Cut accuracy** chart shows how close each automatic stop brought the
 cup to the target weight that shot was aiming for. It looks at the newest

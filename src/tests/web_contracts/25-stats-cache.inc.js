@@ -186,6 +186,7 @@ ${deltaTypes}
 };
 ${body(headerSource, 'uint8_t statsGuardStop(')}
 ${body(headerSource, 'template <typename Value>')}
+${body(headerSource, 'template <typename Value>\nbool appendStatsShared(')}
 ${body(headerSource, 'bool appendStatsDensity(')}
 ${body(headerSource, 'bool formatStatsHeader(')}
 ${body(source, 'bool OpenBrewByWeightNetwork::sendUiStreamFrame(')}
@@ -211,8 +212,9 @@ int main(){
     assert(formatStatsHeader(cache,10,4));
     std::string text=cache.header;
     assert(text.rfind("{\\"shotCount\\":",0)==0&&text.compare(text.size()-14,14,"]},\\"preset\\":4}")==0);
-    // Eligible: i=0 and 2..10 (i=1 has no yield); timed: 2..10, oldest first.
-    assert(text.find("\\"cons\\":{\\"t\\":[290,289,288,287,286,285,284,283,282],\\"p\\":[4,4,4,4,4,4,4,7,4]}")!=std::string::npos);
+    // Eligible: i=0 and 2..10 (i=1 has no yield); timed: 2..10, oldest first,
+    // with their shared window and, as one is fast, every stored verdict.
+    assert(text.find("\\"cons\\":{\\"t\\":[290,289,288,287,286,285,284,283,282],\\"p\\":[4,4,4,4,4,4,4,7,4],\\"f\\":250,\\"s\\":320,\\"v\\":[0,0,0,0,0,1,0,0,0]}")!=std::string::npos);
     assert(text.find("\\"dens\\":[{\\"lo\\":19,\\"hi\\":38,\\"a\\":25.0,\\"b\\":32.0,\\"shared\\":true,\\"n\\":[1,8,0],\\"h\\":[")!=std::string::npos);
     assert(text.find("]},\\"facets\\":{\\"presets\\":[[4,\\"House\\"],[7,\\"Decaf\\"]],\\"scales\\":[[")!=std::string::npos);
     assert(text.find(",\\"Lunar\\"]]},\\"preset\\":4}")!=std::string::npos&&text.find("Acaia")==std::string::npos);
@@ -224,7 +226,7 @@ int main(){
     assert(formatStatsHeader(cache,10,9)&&std::string(cache.header).find("]},null],")!=std::string::npos);
     for(size_t i=0;i<recent.count;++i)shotLogSetPresetId(recent.records[i],4);
     assert(formatStatsHeader(cache,10,4)&&std::string(cache.header).find("]},true],")!=std::string::npos);
-    assert(std::string(cache.header).find("\\"p\\":4}")!=std::string::npos);
+    assert(std::string(cache.header).find("\\"p\\":4,\\"f\\":250,\\"s\\":320,\\"v\\":[")!=std::string::npos);
     // A wider window takes more shots; no timed shot draws no chart.
     assert(formatStatsHeader(cache,50,4)&&std::string(cache.header).find("\\"t\\":[330,")!=std::string::npos);
     for(size_t i=0;i<recent.count;++i)recent.records[i].arrivalDs=0;
@@ -235,9 +237,11 @@ int main(){
     // against its own target.
     for(size_t i=0;i<recent.count;++i){recent.records[i].goalWeightDg=360;recent.records[i].arrivalDs=280+i;}
     recent.records[2].stopDetail=static_cast<uint8_t>(ShotLogStopDetail::SLOW_MIN_WEIGHT);
-    recent.records[3].actualWeightCg=3612;
+    recent.records[3].actualWeightCg=3612;recent.records[3].slowAfterDs=330;
+    // Each window bound is one number when shared, else a series; all on
+    // recipe, no verdicts.
     assert(formatStatsHeader(cache,3,4));
-    assert(std::string(cache.header).find("\\"p\\":4,\\"g\\":[0,2]},")!=std::string::npos);
+    assert(std::string(cache.header).find("\\"p\\":4,\\"g\\":[0,2],\\"f\\":250,\\"s\\":[330,320]},")!=std::string::npos);
     assert(std::string(cache.header).find("]},\\"preset\\":4,\\"cut\\":{\\"t\\":360,\\"p\\":4,\\"e\\":[12,0,0],\\"g\\":[0,2,0]}}")!=std::string::npos);
     recent.records[2].goalWeightDg=180;recent.records[2].actualWeightCg=1800;shotLogSetPresetId(recent.records[2],7);
     assert(formatStatsHeader(cache,3,0)&&std::string(cache.header).find("]},\\"preset\\":0,\\"cut\\":{\\"t\\":[360,180,360],\\"p\\":[4,7,4],\\"e\\":[12,0,0],\\"g\\":[0,2,0]}}")!=std::string::npos);

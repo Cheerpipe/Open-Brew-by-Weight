@@ -12,9 +12,10 @@ struct StatsHeaderWork {
   const ShotLogRecord *timed[SHOT_LOG_STATS_WINDOW_MAX] = {};
   const ShotLogRecord *scope[SHOT_LOG_STATS_WINDOW_MAX] = {};
   float mapped[SHOT_LOG_STATS_WINDOW_MAX] = {}, heights[121] = {};
-  // Aggregate (~0.3 KB), two density charts (~1.2 KB), the consistency
-  // series (~0.8 KB at 100 shots), the filter facets (~0.6 KB typical) and
-  // the cut series (~0.8 KB at 100 shots).
+  // Aggregate (~0.3 KB), two density charts (~1.2 KB), the consistency and
+  // recipe timing series (~0.8 KB at 100 shots sharing one window, ~2 KB with
+  // a window and a verdict each), the filter facets (~0.6 KB typical) and the
+  // cut series (~0.8 KB at 100 shots).
   char header[6144]{};
 };
 
@@ -63,6 +64,21 @@ bool appendStatsSeries(StatsHeaderWork &cache, size_t n, size_t *used, const cha
                            static_cast<long>(value(*cache.scope[i]))))
       return false;
   return jsonScratchAppend(cache.header, sizeof(cache.header), used, "]");
+}
+
+// `value` over the first `n` shots of cache.scope after `key` (such as
+// `,"p":`): one number when they all share it (0 without shots), else the
+// series oldest first.
+template <typename Value>
+bool appendStatsShared(StatsHeaderWork &cache, size_t n, size_t *used, const char *key,
+                       Value value) {
+  bool one = true;
+  for (size_t i = 1; i < n && one; ++i) one = value(*cache.scope[i]) == value(*cache.scope[0]);
+  if (one)
+    return jsonScratchAppend(cache.header, sizeof(cache.header), used, "%s%ld", key,
+                             n ? static_cast<long>(value(*cache.scope[0])) : 0L);
+  return jsonScratchAppend(cache.header, sizeof(cache.header), used, "%s", key) &&
+         appendStatsSeries(cache, n, used, "[", false, value);
 }
 
 // One Stats density chart over the `n` timed shots in cache.scope: each
@@ -125,8 +141,12 @@ bool appendStatsDensity(StatsHeaderWork &cache, size_t n, size_t *used) {
 // "dens", the density charts for all presets and for `presetId` (null
 // without its timed shots, true when it equals the first); "cons", the timed
 // arrivals oldest first in tenths of a second with their preset ids ("p", one
-// number when they share one) and, when any guard decided a stop, the guard
-// per shot ("g", statsGuardStop), for the consistency chart; "facets", the
+// number when they share one), when any guard decided a stop, the guard per
+// shot ("g", statsGuardStop), for the consistency chart, and for the recipe
+// timing chart each shot's own window, fast-before ("f") and slow-after ("s")
+// in tenths of a second (each one number when they share one; absent without
+// timed shots), and, when any is not on recipe, its stored verdict ("v",
+// shotLogResult: 0 on recipe, 1 fast, 2 slow); "facets", the
 // presets and scales the good shots of the whole log hold, newest first, for
 // the list filter (scales keyed by shotLogScaleKey); and "cut", for the cut
 // accuracy chart: `presetId`'s newest `window` good weight cuts in the scope
@@ -145,13 +165,11 @@ bool formatStatsHeader(StatsHeaderWork &cache, size_t scope, uint8_t presetId) {
   if (!buildIntegrationStats(stats, out, capacity, window, false)) return false;
   size_t used = strlen(out) - 1;  // Reopen the aggregate over its closing brace.
   size_t timed = 0, own = 0;
-  bool onePreset = true;
   for (size_t i = 0, found = 0; i < snapshot.count && found < window; ++i) {
     const ShotLogRecord &record = snapshot.records[i];
     if (!shotLogRecordEligible(record) || !shotLogStatsInScope(record, scope)) continue;
     ++found;
     if (shotLogResult(record) > 2) continue;
-    onePreset = onePreset && (!timed || shotLogPresetId(record) == shotLogPresetId(*cache.timed[0]));
     cache.timed[timed++] = &record;
     own += presetId && shotLogPresetId(record) == presetId;
   }
@@ -171,21 +189,17 @@ bool formatStatsHeader(StatsHeaderWork &cache, size_t scope, uint8_t presetId) {
   } else if (!jsonScratchAppend(out, capacity, &used, own ? ",true" : ",null")) {
     return false;
   }
-  if (!jsonScratchAppend(out, capacity, &used, "],\"cons\":{\"t\":[")) return false;
-  for (size_t i = timed; i-- > 0;)
-    if (!jsonScratchAppend(out, capacity, &used, "%s%u", i + 1 < timed ? "," : "",
-                           static_cast<unsigned>(cache.timed[i]->arrivalDs)))
-      return false;
-  if (!jsonScratchAppend(out, capacity, &used, onePreset ? "],\"p\":%u" : "],\"p\":[",
-                         timed ? static_cast<unsigned>(shotLogPresetId(*cache.timed[0])) : 0U))
-    return false;
-  for (size_t i = timed; !onePreset && i-- > 0;)
-    if (!jsonScratchAppend(out, capacity, &used, "%s%u", i + 1 < timed ? "," : "",
-                           static_cast<unsigned>(shotLogPresetId(*cache.timed[i]))))
-      return false;
-  if (!onePreset && !jsonScratchAppend(out, capacity, &used, "]")) return false;
   for (size_t i = 0; i < timed; ++i) cache.scope[i] = cache.timed[i];
-  if (!appendStatsSeries(cache, timed, &used, ",\"g\":[", true, statsGuardStop) ||
+  const auto arrival = [](const ShotLogRecord &r) { return r.arrivalDs; };
+  const auto preset = [](const ShotLogRecord &r) { return shotLogPresetId(r); };
+  const auto fast = [](const ShotLogRecord &r) { return r.fastBeforeDs; };
+  const auto slow = [](const ShotLogRecord &r) { return r.slowAfterDs; };
+  if (!appendStatsSeries(cache, timed, &used, "],\"cons\":{\"t\":[", false, arrival) ||
+      !appendStatsShared(cache, timed, &used, ",\"p\":", preset) ||
+      !appendStatsSeries(cache, timed, &used, ",\"g\":[", true, statsGuardStop) ||
+      (timed && (!appendStatsShared(cache, timed, &used, ",\"f\":", fast) ||
+                 !appendStatsShared(cache, timed, &used, ",\"s\":", slow))) ||
+      !appendStatsSeries(cache, timed, &used, ",\"v\":[", true, shotLogResult) ||
       !jsonScratchAppend(out, capacity, &used, "},\"facets\":{\"presets\":["))
     return false;
   uint8_t presets[SHOT_LIST_FILTER_MAX];
@@ -219,30 +233,21 @@ bool formatStatsHeader(StatsHeaderWork &cache, size_t scope, uint8_t presetId) {
   if (!jsonScratchAppend(out, capacity, &used, "]},\"preset\":%u", static_cast<unsigned>(presetId)))
     return false;
   size_t cuts = 0;
-  bool oneTarget = true, oneCutPreset = true;
   for (size_t i = 0; i < snapshot.count && cuts < window; ++i) {
     const ShotLogRecord &record = snapshot.records[i];
     if ((presetId && shotLogPresetId(record) != presetId) || !shotLogRecordEligible(record) ||
         !shotLogStatsInScope(record, scope) || !shotLogBbwErrorEligible(record) || record.actualWeightCg == SHOT_LOG_WEIGHT_MISSING)
       continue;
-    oneTarget = oneTarget && (!cuts || record.goalWeightDg == cache.scope[0]->goalWeightDg);
-    oneCutPreset =
-        oneCutPreset && (!cuts || shotLogPresetId(record) == shotLogPresetId(*cache.scope[0]));
     cache.scope[cuts++] = &record;
   }
   if (cuts) {
     const auto target = [](const ShotLogRecord &r) { return r.goalWeightDg; };
-    const auto preset = [](const ShotLogRecord &r) { return shotLogPresetId(r); };
     const auto miss = [](const ShotLogRecord &r) {
       return static_cast<int32_t>(r.actualWeightCg) - 10 * static_cast<int32_t>(r.goalWeightDg);
     };
     if (!jsonScratchAppend(out, capacity, &used, ",\"cut\":{") ||
-        !(oneTarget ? jsonScratchAppend(out, capacity, &used, "\"t\":%u",
-                                        static_cast<unsigned>(cache.scope[0]->goalWeightDg))
-                    : appendStatsSeries(cache, cuts, &used, "\"t\":[", false, target)) ||
-        !(oneCutPreset ? jsonScratchAppend(out, capacity, &used, ",\"p\":%u",
-                                           static_cast<unsigned>(shotLogPresetId(*cache.scope[0])))
-                       : appendStatsSeries(cache, cuts, &used, ",\"p\":[", false, preset)) ||
+        !appendStatsShared(cache, cuts, &used, "\"t\":", target) ||
+        !appendStatsShared(cache, cuts, &used, ",\"p\":", preset) ||
         !appendStatsSeries(cache, cuts, &used, ",\"e\":[", false, miss) ||
         !appendStatsSeries(cache, cuts, &used, ",\"g\":[", true, statsGuardStop) ||
         !jsonScratchAppend(out, capacity, &used, "}"))

@@ -686,14 +686,20 @@ function renderStatsDurChart() {
     // (true = the same curve), and the timed arrivals oldest first.
     charts = st.dens || [],
     d = !only || charts[1] === true ? charts[0] : charts[1],
-    p = st.cons?.p,
+    // A series, or one value every shot shares.
+    at = (v, i) => (Array.isArray(v) ? v[i] : v),
     timed = (st.cons?.t || []).map((t, i) => {
-      const presetId = Array.isArray(p) ? p[i] : p;
+      const presetId = at(st.cons.p, i);
       return {
         arrivalS: t / 10,
         presetId,
         presetName: names.get(presetId),
         guard: st.cons.g?.[i] || 0,
+        // Its own recipe window and verdict; a header without them hides
+        // Recipe timing.
+        fastS: at(st.cons.f, i) / 10,
+        slowS: at(st.cons.s, i) / 10,
+        verdict: st.cons.v?.[i] || 0,
       };
     }),
     shots = timed.filter((r) => !only || r.presetId === only);
@@ -720,10 +726,13 @@ function renderStatsDurChart() {
   }
   host.hidden = !d;
   renderStatsConsistency(shots);
+  renderStatsRecipeTiming(shots);
   renderStatsCutAccuracy(st, !only && nameOf);
   const band = $("statsBandButton");
   if (band) {
-    band.hidden = $("statsConsistency").hidden && $("statsCutAccuracy").hidden;
+    band.hidden = ["statsConsistency", "statsRecipeTiming", "statsCutAccuracy"].every(
+      (id) => $(id).hidden,
+    );
     band.querySelector(".t").textContent =
       R.uiState.statsBand === "ewma"
         ? __WEBUI_TEXT__("stats.band_ewma")
@@ -805,26 +814,7 @@ function renderStatsDurChart() {
     '</svg><svg class="consCursor" aria-hidden="true"><g class="shotCursor"><line class="rvGuide" y1="0" y2="100%"/><circle class="rvHandle" r="5"/>' +
     R.PILL +
     '</g></svg></div><div class="ruleChartTicks"></div>' +
-    statsLegend([
-      [
-        "fast",
-        shared
-          ? R.sub(__WEBUI_TEXT__("runtime.stats_legend_fast"), [L(a, "s")])
-          : __WEBUI_TEXT__("runtime.stats_legend_fast_window"),
-      ],
-      [
-        "on",
-        shared
-          ? R.sub(__WEBUI_TEXT__("runtime.stats_legend_on"), [L(a, "s"), L(b, "s")])
-          : __WEBUI_TEXT__("runtime.stats_legend_on_window"),
-      ],
-      [
-        "slow",
-        shared
-          ? R.sub(__WEBUI_TEXT__("runtime.stats_legend_slow"), [L(b, "s")])
-          : __WEBUI_TEXT__("runtime.stats_legend_slow_window"),
-      ],
-    ]);
+    statsLegend(statsWindowLegend(shared, a, b));
   fillChartTicks(
     host.querySelector(".ruleChartTicks"),
     ticks.filter(([t]) => t > lo && t < hi).map(([t, s, p]) => [t - lo, s, p]),
@@ -932,13 +922,34 @@ function statsLegend(items) {
     "</div>"
   );
 }
-// Consistency and Cut accuracy share one legend: the three sizes, the band and
-// each guard, the limits written in the chart's own units.
-function statsSizeLegend(near, mid, far) {
+// Shot time and Recipe timing share the verdicts' legend, in seconds when
+// every shot shares the window from `a` to `b`.
+function statsWindowLegend(shared, a, b) {
+  const L = (v) => R.axisLabel(v, "s");
   return [
-    ["near", R.sub(__WEBUI_TEXT__("runtime.stats_legend_within"), [near])],
-    ["mid", R.sub(__WEBUI_TEXT__("runtime.stats_legend_off_range"), mid)],
-    ["far", R.sub(__WEBUI_TEXT__("runtime.stats_legend_off_more"), [far])],
+    [
+      "fast",
+      shared
+        ? R.sub(__WEBUI_TEXT__("runtime.stats_legend_fast"), [L(a)])
+        : __WEBUI_TEXT__("runtime.stats_legend_fast_window"),
+    ],
+    [
+      "on",
+      shared
+        ? R.sub(__WEBUI_TEXT__("runtime.stats_legend_on"), [L(a), L(b)])
+        : __WEBUI_TEXT__("runtime.stats_legend_on_window"),
+    ],
+    [
+      "slow",
+      shared
+        ? R.sub(__WEBUI_TEXT__("runtime.stats_legend_slow"), [L(b)])
+        : __WEBUI_TEXT__("runtime.stats_legend_slow_window"),
+    ],
+  ];
+}
+// The bar charts' band and each guard.
+function statsBandLegend() {
+  return [
     R.uiState.statsBand === "ewma"
       ? ["spread", __WEBUI_TEXT__("runtime.stats_legend_spread")]
       : ["spread", R.sub(__WEBUI_TEXT__("runtime.stats_legend_range"), [SPREAD_SHOTS])],
@@ -946,15 +957,27 @@ function statsSizeLegend(near, mid, far) {
     ["guard g2", __WEBUI_TEXT__("runtime.stats_legend_guard_slow")],
   ];
 }
-// Consistency and Cut accuracy share one frame: a column per shot (at least
-// ten, latest on the right) on a 0–100 × 0–50 plot whose centre line is the
-// reference; the band of recent counted shots behind the bars;
-// tinted bars with a solid tip, guard-stopped ones neutral under a dashed
-// border; the scale in a right gutter; and the shot cursor with its pill.
-// `c` gives the title, figures, values and scale, each bar's class, colour
-// and pill, and the `near` and `far` limits that size the band's colours.
-// Colour says how far a shot landed, never which way: the side of the line
-// already says that. Within `near` is green, up to `far` amber, beyond red.
+// Consistency and Cut accuracy share one legend: the three sizes, then the
+// band and guards, the limits written in the chart's own units.
+function statsSizeLegend(near, mid, far) {
+  return [
+    ["near", R.sub(__WEBUI_TEXT__("runtime.stats_legend_within"), [near])],
+    ["mid", R.sub(__WEBUI_TEXT__("runtime.stats_legend_off_range"), mid)],
+    ["far", R.sub(__WEBUI_TEXT__("runtime.stats_legend_off_more"), [far])],
+    ...statsBandLegend(),
+  ];
+}
+// Consistency, Recipe timing and Cut accuracy share one frame: a column per
+// shot (at least ten, latest on the right) on a 0–100 × 0–50 plot whose
+// centre line is the reference; the band of recent counted shots behind the
+// bars; tinted bars with a solid tip, guard-stopped ones neutral under a
+// dashed border; the scale in a right gutter; and the shot cursor with its
+// pill. `c` gives the title, figures, values and scale, each bar's class,
+// colour and pill, `side`, the colour class of a value for the band (a key of
+// `colors`, the sizes unless given), and optionally a `zone` drawn around the
+// line, ± that value. For Consistency and Cut accuracy colour says how far a
+// shot landed, never which way: the side of the line already says that.
+// Within the near limit is green, up to the far one amber, beyond red.
 const SPREAD_SHOTS = 5,
   BAND_WEIGHT = 0.5,
   BAND_MIN_SHOTS = 3,
@@ -964,9 +987,10 @@ const SPREAD_SHOTS = 5,
 // The band behind the bars: the recent average of the counted shots plus or
 // minus their spread, each older shot weighing half as much as the next, so
 // it follows a change of trend within a few shots. It always starts at the
-// reference line, so it shows how far recent shots reach, and takes the size
-// of their typical distance. Hidden below BAND_MIN_SHOTS counted shots.
-function statsBand(vals, counts, near, far) {
+// reference line, so it shows how far recent shots reach, and takes the
+// colour of their typical distance on the side of their average.
+// Hidden below BAND_MIN_SHOTS counted shots.
+function statsBand(vals, counts, side) {
   const band = [];
   for (let i = 0, k = 0, m = 0, v = 0, d = 0; i < vals.length; i++) {
     if (counts(i)) {
@@ -979,7 +1003,7 @@ function statsBand(vals, counts, near, far) {
     }
     if (k >= BAND_MIN_SHOTS) {
       const s = Math.sqrt(v);
-      band.push({ i, m, hi: Math.max(0, m + s), lo: Math.min(0, m - s), k: sizeOf(d, near, far) });
+      band.push({ i, m, hi: Math.max(0, m + s), lo: Math.min(0, m - s), k: side(m > 0 ? d : -d) });
     }
   }
   return band;
@@ -1015,7 +1039,7 @@ function statsEwmaBand(band, { X, Y, f }) {
 // "range": the spread of the last SPREAD_SHOTS counted shots, fading from its
 // edges to the centre line. A shot's spread starts at its bar's left edge and
 // holds across the bar, then slopes to the next shot's in the gap, keeping its
-// colours. Each half takes the size of its own farthest shot: the highest
+// colours. Each half takes the colour of its own farthest shot: the highest
 // above the line, the lowest below it.
 function statsRangeBand(c, vals, { n, X, Y, half, f }) {
   const spread = [];
@@ -1025,7 +1049,7 @@ function statsRangeBand(c, vals, { n, X, Y, half, f }) {
   }
   let svg =
     "<defs>" +
-    Object.entries(SIZE_COLORS)
+    Object.entries(c.colors || SIZE_COLORS)
       .map(
         ([k, color]) =>
           '<linearGradient id="' +
@@ -1068,8 +1092,8 @@ function statsRangeBand(c, vals, { n, X, Y, half, f }) {
         x: X(i),
         hi: Y(Math.max(...w)),
         lo: Y(Math.min(...w)),
-        up: sizeOf(Math.max(0, ...w), c.near, c.far),
-        down: sizeOf(Math.min(0, ...w), c.near, c.far),
+        up: c.side(Math.max(0, ...w)),
+        down: c.side(Math.min(0, ...w)),
       },
       L = s.x - half;
     if (prev)
@@ -1093,10 +1117,22 @@ function missChart(root, c) {
     Y = (v) => 25 - (23 * Math.max(-M, Math.min(M, v))) / M,
     f = (v) => v.toFixed(2),
     geo = { n, X, Y, half, f };
+  // The zone first, under the band: a faint fill between two dashed limits.
   let svg =
-    R.uiState.statsBand === "ewma"
-      ? statsEwmaBand(statsBand(vals, c.counts, c.near, c.far), geo)
-      : statsRangeBand(c, vals, geo);
+    (c.zone
+      ? '<rect class="consZone" x="0" width="100" y="' +
+        f(Y(c.zone)) +
+        '" height="' +
+        f(Y(-c.zone) - Y(c.zone)) +
+        '"/><path class="consLimit" d="M0 ' +
+        f(Y(c.zone)) +
+        "H100M0 " +
+        f(Y(-c.zone)) +
+        'H100"/>'
+      : "") +
+    (R.uiState.statsBand === "ewma"
+      ? statsEwmaBand(statsBand(vals, c.counts, c.side), geo)
+      : statsRangeBand(c, vals, geo));
   let rings = "";
   for (let i = 0; i < n; i++) {
     const v = vals[i],
@@ -1241,8 +1277,7 @@ function renderStatsConsistency(shots) {
     cls: (i) => (rows[i].guard ? "guard g" + rows[i].guard : size(i)),
     guard: (i) => rows[i].guard,
     color: (i) => (rows[i].guard ? guardColor(rows[i].guard) : SIZE_COLORS[size(i)]),
-    near: CONSISTENT,
-    far: VARIED,
+    side: (v) => sizeOf(v, CONSISTENT, VARIED),
     edges: ["+" + L(M), sec ? L(1) : __WEBUI_TEXT__("runtime.consistency_avg"), "−" + L(M)],
     pill: (i) =>
       R.sub(__WEBUI_TEXT__("runtime.consistency_pill"), [
@@ -1257,6 +1292,106 @@ function renderStatsConsistency(shots) {
       [pct(CONSISTENT), pct(VARIED) + "%"],
       pct(VARIED) + "%",
     ),
+  });
+}
+// Recipe timing: each timed shot against its own recipe window, oldest
+// first, its arrival measured from the window's centre in half windows (±1
+// at its edges), shown in seconds while every window has the same width (sec
+// is that half window), else as a share of each shot's own. Bars take the
+// verdict the controller stored, the one Shot time counts; the band's halves
+// take the side of the window their farthest shot reached. The scale spans
+// 1.5 to 3 half windows, in half or whole seconds or 50 % steps.
+const RECIPE_COLORS = { fast: "var(--gFast)", on: "var(--ok)", slow: "var(--gSlow)" },
+  RECIPE_VERDICTS = ["on", "fast", "slow"],
+  // Shots leaning less than this share of the half window are centred.
+  RECIPE_CENTRED = 0.05;
+function recipeModel(rows) {
+  const n = rows.length,
+    // In whole tenths, so equal widths compare equal wherever they sit.
+    half = (r) => Math.round((r.slowS - r.fastS) * 10) / 20,
+    sec = new Set(rows.map(half)).size === 1 ? half(rows[0]) : 0,
+    vals = rows.map((r) => (r.arrivalS - (r.fastS + r.slowS) / 2) / half(r)),
+    raw = Math.min(3, Math.max(1.5, Math.max(0, ...vals.map(Math.abs)) * 1.15)),
+    step = sec ? (raw * sec < 4 ? 0.5 : 1) / sec : 0.5,
+    count = (k) => rows.filter((r) => RECIPE_VERDICTS[r.verdict] === k).length;
+  return {
+    rows,
+    vals,
+    sec,
+    M: Math.min(Math.ceil(raw / step - 1e-9), Math.floor(3 / step + 1e-9)) * step,
+    lean: n ? vals.reduce((a, v) => a + v, 0) / n : 0,
+    on: count("on"),
+    fast: count("fast"),
+    slow: count("slow"),
+    // Every shot's window the same: its limits and centre in seconds.
+    window: new Set(rows.map((r) => r.fastS + "/" + r.slowS)).size === 1 && rows[0],
+  };
+}
+function renderStatsRecipeTiming(shots) {
+  const root = $("statsRecipeTiming");
+  if (!root) return;
+  root.hidden = !shots.length || !shots.every((r) => r.slowS > r.fastS);
+  if (root.hidden) return;
+  const m = recipeModel(shots),
+    { rows, vals, sec, M, window: w } = m,
+    n = rows.length,
+    s = __WEBUI_TEXT__("runtime.s"),
+    L = (v) => (sec ? R.axisLabel(v * sec, s) : +(v * 100).toFixed(1) + "%"),
+    signed = (v, k = Math.round(v * (sec || 100) * 10)) =>
+      (k > 0 ? "+" : k < 0 ? "−" : "±") + L(Math.abs(v)),
+    side = (v) => (v > 1 + 1e-9 ? "slow" : v < -1 - 1e-9 ? "fast" : "on"),
+    verdict = (i) => RECIPE_VERDICTS[rows[i].verdict],
+    several = new Set(rows.map((r) => r.presetId)).size > 1;
+  missChart(root, {
+    id: "rcp",
+    title: __WEBUI_TEXT__("runtime.stats_title_recipe"),
+    head:
+      "<span><b>" +
+      // Rounded as Shot time shares out its own, so both read the same.
+      (Math.round((100 * (m.fast + m.on)) / n) - Math.round((100 * m.fast) / n)) +
+      "%</b>" +
+      __WEBUI_TEXT__("runtime.verdict_on_recipe") +
+      "</span><span><b>" +
+      m.fast +
+      "</b>" +
+      __WEBUI_TEXT__("runtime.fast") +
+      "</span><span><b>" +
+      m.slow +
+      "</b>" +
+      __WEBUI_TEXT__("runtime.slow") +
+      "</span><span><b>" +
+      signed(m.lean) +
+      "</b>" +
+      (Math.abs(m.lean) < RECIPE_CENTRED
+        ? __WEBUI_TEXT__("runtime.cut_centred")
+        : m.lean > 0
+          ? __WEBUI_TEXT__("runtime.recipe_leans_slow")
+          : __WEBUI_TEXT__("runtime.recipe_leans_fast")) +
+      "</span>",
+    vals,
+    M,
+    zone: 1,
+    colors: RECIPE_COLORS,
+    // Guard-stopped shots still count: their timing is what the window judged.
+    counts: () => true,
+    cls: (i) => (rows[i].guard ? "guard g" + rows[i].guard : verdict(i)),
+    guard: (i) => rows[i].guard,
+    color: (i) => (rows[i].guard ? guardColor(rows[i].guard) : RECIPE_COLORS[verdict(i)]),
+    side,
+    edges: [
+      "+" + L(M),
+      w ? R.axisLabel((w.fastS + w.slowS) / 2, s) : __WEBUI_TEXT__("runtime.recipe_mid"),
+      "−" + L(M),
+    ],
+    pill: (i) =>
+      R.sub(__WEBUI_TEXT__("runtime.consistency_pill"), [
+        i + 1,
+        several ? " · " + shotPresetName(rows[i]) : "",
+        R.axisLabel(rows[i].arrivalS, s),
+        signed(vals[i]),
+      ]),
+    aria: __WEBUI_TEXT__("runtime.recipe_cursor"),
+    legend: [...statsWindowLegend(!!w, w.fastS, w.slowS), ...statsBandLegend()],
   });
 }
 // Cut accuracy: how far each automatic stop of the chosen preset, or of
@@ -1358,8 +1493,7 @@ function renderStatsCutAccuracy(st, nameOf) {
       rows[i].guard
         ? guardColor(rows[i].guard)
         : SIZE_COLORS[sizeOf(rows[i].missG, CUT_CLOSE_G, CUT_FAR_G)],
-    near: CUT_CLOSE_G,
-    far: CUT_FAR_G,
+    side: (v) => sizeOf(v, CUT_CLOSE_G, CUT_FAR_G),
     edges: ["+" + grams(M), __WEBUI_TEXT__("runtime.cut_target"), "−" + grams(M)],
     pill: (i) =>
       R.sub(__WEBUI_TEXT__("runtime.cut_pill"), [

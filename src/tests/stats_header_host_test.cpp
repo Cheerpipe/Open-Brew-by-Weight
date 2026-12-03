@@ -134,8 +134,9 @@ void number(cJSON *row, const char *name, long value, double scale, bool missing
 struct Shape {
   uint8_t presets = 3, scales = 2, badEvery = 0, untimedEvery = 0;
   bool clockless = false, sharedWindow = true, arrivalTies = false;
-  // Every shot asks for the same target (the cut series' shared "t").
-  bool oneGoal = false;
+  // Every shot asks for the same target (the cut series' shared "t"), or
+  // lands on recipe (no "v").
+  bool oneGoal = false, onRecipe = false;
 };
 
 const char *const kPresetNames[] = {"House", "Decaf \"Swiss\"", "Ethiopia", "Kenya", "Back\\slash",
@@ -180,7 +181,7 @@ cJSON *rowsOf(size_t count, const Shape &shape) {
     cJSON_AddBoolToObject(row, "hasWallTime", wall);
     number(row, "endedAtLocalSec", wall ? (day + index / 4) * 86400L + next(80000) : 0, 1);
     const uint8_t verdict = static_cast<uint8_t>(next(3));
-    cJSON_AddStringToObject(row, "verdict", kVerdicts[verdict]);
+    cJSON_AddStringToObject(row, "verdict", kVerdicts[shape.onRecipe ? 0 : verdict]);
     cJSON_AddNumberToObject(row, "presetId", preset);
     cJSON_AddStringToObject(row, "presetName", kPresetNames[(preset - 1) % 12]);
     cJSON_AddStringToObject(row, "scaleName",
@@ -260,6 +261,10 @@ void regenerate(const char *path) {
   // Days without shots still count in the daily average.
   cJSON_AddItemToArray(cases, caseOf("days_range_past_the_shots", 100, 1, rowsOf(30, mixed),
                                      20001, 20010));
+  // Every timed shot on recipe: the timing series carries no verdicts.
+  Shape onRecipe;
+  onRecipe.onRecipe = true;
+  cJSON_AddItemToArray(cases, caseOf("window25_all_on_recipe", 25, 1, rowsOf(30, onRecipe)));
   char *printed = cJSON_Print(root);
   FILE *file = std::fopen(path, "wb");
   CHECK(file != nullptr && printed != nullptr);
@@ -293,7 +298,7 @@ void verify(const char *path) {
     }
     cJSON_Delete(computed);
   }
-  CHECK(cases >= 14);
+  CHECK(cases >= 15);
   cJSON_Delete(root);
 }
 

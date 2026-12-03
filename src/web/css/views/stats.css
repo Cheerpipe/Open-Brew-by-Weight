@@ -3,7 +3,7 @@
 }
 
 /* Each chart is a card of its own, like a Shots card, titled at its top. */
-:is(#statsDurChartPlot, #statsConsistency, #statsCutAccuracy) {
+:is(#statsDurChartPlot, #statsConsistency, #statsRecipeTiming, #statsCutAccuracy) {
   padding: 1rem;
   background: var(--sf);
   border: 1px solid var(--ln);
@@ -148,7 +148,7 @@ again with the key under To on the narrowest phones. */
 }
 
 /* The section titles: one per chart, with room above each later chart. */
-:is(#statsDurChartPlot, #statsConsistency, #statsCutAccuracy) > .dcTitle {
+:is(#statsDurChartPlot, #statsConsistency, #statsRecipeTiming, #statsCutAccuracy) > .dcTitle {
   margin: 0 0 0.6rem;
   font-size: 0.95rem;
   font-weight: 650;
@@ -156,6 +156,7 @@ again with the key under To on the narrowest phones. */
 }
 
 #statsConsistency,
+#statsRecipeTiming,
 #statsCutAccuracy {
   margin-top: 1rem;
 }
@@ -180,6 +181,7 @@ again with the key under To on the narrowest phones. */
 }
 
 #statsConsistency span,
+#statsRecipeTiming span,
 #statsCutAccuracy span {
   color: var(--mu);
 }
@@ -188,12 +190,23 @@ again with the key under To on the narrowest phones. */
   color: var(--z);
 }
 
+#statsRecipeTiming .statsDensZones,
 #statsCutAccuracy .statsDensZones {
   grid-template-columns: repeat(4, 1fr);
 }
 
+#statsRecipeTiming .statsDensZones > :first-child,
 #statsCutAccuracy .statsDensZones > :first-child {
   color: var(--ok);
+}
+
+/* Recipe timing's figures: on recipe, fast, slow, then which way they lean. */
+#statsRecipeTiming .statsDensZones > :nth-child(2) {
+  color: var(--gFast);
+}
+
+#statsRecipeTiming .statsDensZones > :nth-child(3) {
+  color: var(--gSlow);
 }
 
 .densPlot {
@@ -245,11 +258,11 @@ again with the key under To on the narrowest phones. */
   --bc: var(--gFast);
 }
 
-:is(#statsConsistency, #statsCutAccuracy) .g1 {
+:is(#statsConsistency, #statsRecipeTiming, #statsCutAccuracy) .g1 {
   --bc: var(--gFast);
 }
 
-:is(#statsConsistency, #statsCutAccuracy) .g2 {
+:is(#statsConsistency, #statsRecipeTiming, #statsCutAccuracy) .g2 {
   --bc: var(--gSlow);
 }
 
@@ -284,20 +297,9 @@ again with the key under To on the narrowest phones. */
 /* The band of recent shots, from the line to how far they reach, in the
    colour of their typical distance, with their average drawn over it. */
 .consSpread {
+  fill: var(--bc);
   fill-opacity: 0.26;
   stroke: none;
-}
-
-.consSpread.near {
-  fill: var(--ok);
-}
-
-.consSpread.mid {
-  fill: var(--lw);
-}
-
-.consSpread.far {
-  fill: var(--gFast);
 }
 
 /* The moving range: the spread of the last five shots, fading from its edges
@@ -328,6 +330,32 @@ again with the key under To on the narrowest phones. */
 
 #statsCutAccuracy .consRange.far {
   fill: url("#cutBandfar");
+}
+
+#statsRecipeTiming .consRange.fast {
+  fill: url("#rcpBandfast");
+}
+
+#statsRecipeTiming .consRange.on {
+  fill: url("#rcpBandon");
+}
+
+#statsRecipeTiming .consRange.slow {
+  fill: url("#rcpBandslow");
+}
+
+/* Recipe timing's on-recipe window: a faint green zone between its limits. */
+.consZone {
+  fill: var(--ok);
+  fill-opacity: 0.08;
+}
+
+.consLimit {
+  fill: none;
+  stroke: var(--ok);
+  stroke-opacity: 0.55;
+  stroke-dasharray: 2 3;
+  vector-effect: non-scaling-stroke;
 }
 
 .consMean {
@@ -436,15 +464,16 @@ again with the key under To on the narrowest phones. */
   box-shadow: inset 0 2px var(--bc);
 }
 
-.statsLegend .fast {
+/* The verdicts' colours, for swatches and Recipe timing's bars. */
+:is(.statsLegend, #statsRecipeTiming) .fast {
   --bc: var(--gFast);
 }
 
-.statsLegend .on {
+:is(.statsLegend, #statsRecipeTiming) .on {
   --bc: var(--ok);
 }
 
-.statsLegend .slow {
+:is(.statsLegend, #statsRecipeTiming) .slow {
   --bc: var(--gSlow);
 }
 
@@ -457,6 +486,15 @@ again with the key under To on the narrowest phones. */
     color-mix(in srgb, var(--gFast) 35%, var(--sf)) 67%
   );
   box-shadow: none;
+}
+
+#statsRecipeTiming .statsLegend .spread {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--gFast) 35%, var(--sf)) 0 33%,
+    color-mix(in srgb, var(--ok) 35%, var(--sf)) 33% 67%,
+    color-mix(in srgb, var(--gSlow) 35%, var(--sf)) 67%
+  );
 }
 
 .statsLegend .bull {
