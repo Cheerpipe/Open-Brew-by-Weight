@@ -212,17 +212,15 @@
         ></label
       >
       <div class="windowField ratioPair">
-        <span>{{webui:settings.dose_and_yield_g}}</span>
         <div class="windowPair">
           <label
-            ><input
+            >{{webui:settings.dose_g}}<input
               id="doseG"
               type="number"
               min="5"
               max="30"
               step="0.1"
               required
-              aria-label="{{webui:settings.dose_g}}"
               data-unit="g" /></label
           ><span class="ratioLink"
             ><input
@@ -241,14 +239,13 @@
                 d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71m-6.6 6.57-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71M8 2v3M2 8h3m11 11v3m3-6h3"
               /></svg></span
           ><label
-            ><input
+            >{{webui:settings.target_g}}<input
               id="goalWeightG"
               type="number"
               min="10"
               max="200"
               step="0.1"
               required
-              aria-label="{{webui:settings.target_g}}"
               data-unit="g"
           /></label>
         </div>

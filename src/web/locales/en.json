@@ -2219,7 +2219,6 @@
     "settings.disabled": "Off",
     "settings.disconnect_account": "Disconnect",
     "settings.disconnect_account_confirm": "Disconnect the La Marzocco account? Saved credentials and the selected machine will be removed.",
-    "settings.dose_and_yield_g": "Dose and target yield (g)",
     "settings.dose_g": "Dose (g)",
     "settings.drip_compensation": "Drip compensation",
     "settings.drip_compensation_hint": "The shot stops early by the coffee still on its way to the cup, worked out from the flow at the stop. The drip correction fine-tunes that for your machine and scale, learning from the yield recorded once the drips settle.",
