@@ -88,8 +88,10 @@ appears while you are looking at the active preset.
 | Setting | Group | Default | Range | Effect on the shot |
 | --- | --- | --- | --- | --- |
 | **Brew by weight** | Recipe | ON | ON / OFF | ON: stop by weight when a scale is usable. OFF: paddle, **Stop**, and the 60 s firmware cap only; the fast and slow options, the scale-loss backup, Max shot time, and the scale guard become read-only. |
-| **Dose (g)** | Recipe | 18 g | 5–30 g in 0.1 g steps | Coffee in the basket. Shows your ratio; does not change the cut. |
+| **Dose (g)** | Recipe | 18 g | 5–30 g in 0.1 g steps | Coffee in the basket. Shows your ratio; on its own it never changes the cut. |
 | **Target yield (g)** | Recipe | 36 g | 10–200 g in 0.1 g steps | Drink weight in the cup, drips included. The stop leaves room for the coffee still on its way and the drip correction. |
+| **Dose and yield link** | Recipe | OFF | ON / OFF | The chain button between Dose and Target yield. ON: change either one and the other follows, so your ratio stays put; the field that moved flashes. A change that would take the other field out of its range shows the usual warning and is not saved. Changing the target from Home moves only the yield, even with the link on; the link then keeps the new ratio. |
+| **Ratio** | Recipe | Your dose and yield | Slider from 1:1 to 1:4 in 0.1 steps | Sets the target yield for your dose; the dose stays. Ristretto, Espresso and Lungo mark the usual ratios, with no hard edges between them. A ratio above 1:4, typed in the fields, shows as **1:4+**. Releasing the slider saves. |
 | **Shot time window (s)** | Recipe | 27–36 s | See [Fast and slow shots](fast-and-slow-shots.md#settings) | Reaching the target inside the window is On recipe. |
 | **Earliest weight stop (s)** | Time limits | 12 s | 3–30 s, and at least the retare window plus 3 s (7 s with the default 4 s window); see [Cup protection](cup-protection.md) | The scale cannot stop the shot before this, so tare and first drops cannot trigger it. |
 | **Max shot time (s)** | Time limits | 50 s | 5–60 s | The shot always stops here, target reached or not. Ignored on timer-only and no-scale shots. Cannot exceed the hard 60 s cap. |
@@ -232,7 +234,7 @@ incumbent is scored alongside those four candidates, using the same window
 and switch criteria; it is not rounded to a candidate. Observations are replayed
 from each trajectory's state before the oldest retained sample, without using
 future measurements. Once a candidate wins, subsequent choices use the four
-fixed gains. Saving dose or grind-hint changes does not reset learning.
+fixed gains. Saving dose, grind-hint or link changes does not reset learning.
 
 Each preset retains its own offset and learning. A restart or a power cut
 loses nothing: the offset, the gain and its initial/learned provenance, a

@@ -156,8 +156,8 @@ struct NetworkWorkBuf {
   static constexpr size_t kStatusJson = 40960;
   // Worst case: 8 presets with fully escaped 23-char names plus every
   // per-preset rule field (both transitions included) and shot statistic the
-  // Web UI renders: ~8.2 KB. Eight realistic items with the grind hint
-  // object: ~7.7 KB.
+  // Web UI renders: ~8.4 KB. Eight realistic items with the grind hint
+  // object: ~7.9 KB.
   static constexpr size_t kPresetsJson = 8704;
   static constexpr size_t kHistoryJson = 1400;
   // One full-capacity curve plus scalar fields per row; the 4 KiB headroom
@@ -1247,7 +1247,7 @@ bool buildSlimPresetsJson(const char *lead = "") {
     n = snprintf(
         buf + used, cap - used,
         "%s{\"id\":%u,\"name\":\"%s\",\"isFactory\":%s,\"brewByWeight\":%s,"
-        "\"doseG\":%.1f,\"goalWeightG\":%.1f,\"fastBeforeS\":%.1f,"
+        "\"ratioLinked\":%s,\"doseG\":%.1f,\"goalWeightG\":%.1f,\"fastBeforeS\":%.1f,"
         "\"slowAfterS\":%.1f,\"fastMarginG\":%.1f,\"slowMarginG\":%.1f,"
         "\"operationalWallMs\":%lu,\"bbwProtectionMs\":%lu,"
         "\"fastExtractionGuardEnabled\":%s,\"slowExtractionGuardEnabled\":%s,"
@@ -1257,7 +1257,7 @@ bool buildSlimPresetsJson(const char *lead = "") {
         "\"fastCurveHardness\":%.1f,\"slowCurveHardness\":%.1f",
         i == 0 ? "" : ",", static_cast<unsigned>(p.id), safeName,
         p.isFactory ? "true" : "false", p.brewByWeight ? "true" : "false",
-        static_cast<double>(goalWeightDgToGrams(p.doseDg)),
+        p.ratioLinked ? "true" : "false", static_cast<double>(goalWeightDgToGrams(p.doseDg)),
         static_cast<double>(goalWeightDgToGrams(p.goalWeightDg)),
         p.fastBeforeMs / 1000.0, p.slowAfterMs / 1000.0,
         static_cast<double>(goalWeightDgToGrams(p.fastMarginDg)),

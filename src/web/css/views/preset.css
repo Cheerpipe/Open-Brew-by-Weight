@@ -249,6 +249,134 @@
   margin: 0;
 }
 
+/* Recipe: the chain between dose and target yield is a checkbox drawn as a
+   link icon, as tall as the fields; the invisible box covers the icon and a
+   tap area past its edges. */
+.ratioLink {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: flex-end;
+  width: 1.75rem;
+  height: 2.25rem;
+  margin: 0 -0.2rem;
+  border-radius: 0.5rem;
+  color: var(--mu);
+}
+
+.cfgGroup .ratioLink input[type="checkbox"] {
+  grid-area: auto;
+  position: absolute;
+  inset: -0.25rem -0.2rem;
+  width: auto;
+  height: auto;
+  opacity: 0;
+}
+
+.ratioLink svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.ratioLink:is(:hover, :has(input:checked)) {
+  background: var(--pa);
+}
+
+.ratioLink:has(input:checked) {
+  color: var(--ac);
+}
+
+.ratioLink:has(input:checked) .linkOff,
+.ratioLink:not(:has(input:checked)) .linkOn {
+  display: none;
+}
+
+.ratioLink:has(input:focus-visible) {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+
+.ratioLink:has(input:disabled) {
+  background: none;
+  opacity: 0.55;
+}
+
+/* Three-digit yields need the full width on the narrowest phones. */
+@media (max-width: 359px) {
+  .ratioPair .windowPair {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.15rem;
+  }
+
+  .ratioLink {
+    align-self: center;
+    width: var(--tap);
+    margin: 0;
+  }
+}
+
+/* The field the link moved on its own flashes once. */
+@keyframes ratioFlash {
+  from {
+    box-shadow: 0 0 0 3px var(--ac);
+    background: var(--pa);
+  }
+
+  to {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+
+.ratioPair .numBox.ratioFlash > input {
+  animation: ratioFlash 0.6s ease-out;
+}
+
+/* Ratio slider: soft style names at their usual ratios, brighter near the
+   thumb, with no edge where one style ends. */
+.ratioZones {
+  position: relative;
+  height: 1.15rem;
+  margin: -0.35rem 0 0.15rem;
+  color: var(--mu);
+  font-size: 0.72rem;
+}
+
+.ratioZones span {
+  position: absolute;
+  top: 0;
+  translate: -50%;
+  white-space: nowrap;
+  transition:
+    opacity 0.15s,
+    color 0.15s;
+}
+
+.ratioZones span:first-child {
+  left: 0;
+  translate: none;
+}
+
+.ratioZones span:nth-child(2) {
+  left: calc(0.75rem + (100% - 1.5rem) / 3);
+}
+
+.ratioZones span:nth-child(3) {
+  left: calc(0.75rem + (100% - 1.5rem) * 2 / 3);
+}
+
+.ratioZones .near,
+#recipeRatioMax.ratioOver {
+  color: var(--fg);
+}
+
 .rampChoice label:has(input:disabled) {
   cursor: default;
 }
@@ -755,7 +883,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .presetAccItem.lockNudge {
+  .presetAccItem.lockNudge,
+  .ratioPair .numBox.ratioFlash > input {
     animation: none;
   }
 

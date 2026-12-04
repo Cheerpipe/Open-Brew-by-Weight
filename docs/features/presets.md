@@ -20,7 +20,7 @@ level and **Down to 33 g** under its low one. The editor groups its settings:
 
 | Group | Settings |
 | --- | --- |
-| **Recipe** | Brew by weight, Dose (g), Target yield (g), Brew temperature (°C, Linea Micra only), Shot time window (s), Grind hints |
+| **Recipe** | Brew by weight, Dose and target yield (g) with the link between them, Ratio, Brew temperature (°C, Linea Micra only), Shot time window (s), Grind hints |
 | **Fast shots** | Extend fast shots, Extend by up to (g), Transition (s), Transition curve and its hardness |
 | **Slow shots** | Shorten slow shots, Shorten by up to (g), Transition (s), Transition curve and its hardness |
 | **Time limits** | Earliest weight stop (s), Max shot time (s), Backup stop time (s) |
@@ -200,7 +200,7 @@ preset survives reboot.
 
 | Scope | Settings |
 | --- | --- |
-| Preset (**Settings → Presets**) | Brew by weight, dose, target yield, shot time window, grind hints, fast and slow shot options and amounts, earliest weight stop, max shot time, the optional scale-loss stop time, starting drip correction and learning speed, learned drip correction, learning speed and its provenance, and the preset's shot statistics; Linea Micra builds also retain a brew-boiler target |
+| Preset (**Settings → Presets**) | Brew by weight, dose, target yield and the link between them, shot time window, grind hints, fast and slow shot options and amounts, earliest weight stop, max shot time, the optional scale-loss stop time, starting drip correction and learning speed, learned drip correction, learning speed and its provenance, and the preset's shot statistics; Linea Micra builds also retain a brew-boiler target |
 | **Shared settings** | Linea Micra, paddle or switch behavior, quick rinse, scales, tare, cup detection, cup protection (including avoid accidental touch and stop after sustained weight), the scale guard, the scale-loss backup switch, the scale-connect default preset, alerts; Bluetooth and network settings are in Admin |
 | Header panel / Home Assistant switches | Temporary: **By weight / Manual** and the six guards change only until you pick another preset or restart. Nothing is saved to the preset or to Settings, and picking a preset brings back its saved values. |
 

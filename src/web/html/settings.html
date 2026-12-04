@@ -210,27 +210,74 @@
         {{webui:settings.brew_by_weight_2}}<small class="fieldHint"
           >{{webui:settings.off_keeps_tare_timer_physical_stop_and}}</small
         ></label
-      ><label
-        >{{webui:settings.dose_g}}<input
-          id="doseG"
-          type="number"
-          min="5"
-          max="30"
-          step="0.1"
-          required
-          data-unit="g"
-        /><small class="fieldHint">{{webui:settings.dose_hint}}</small></label
-      ><label
-        >{{webui:settings.target_g}}<input
-          id="goalWeightG"
-          type="number"
-          min="10"
-          max="200"
-          step="0.1"
-          required
-          data-unit="g"
-        /><small class="fieldHint">{{webui:settings.target_weight_hint}}</small></label
       >
+      <div class="windowField ratioPair">
+        <span>{{webui:settings.dose_and_yield_g}}</span>
+        <div class="windowPair">
+          <label
+            ><input
+              id="doseG"
+              type="number"
+              min="5"
+              max="30"
+              step="0.1"
+              required
+              aria-label="{{webui:settings.dose_g}}"
+              data-unit="g" /></label
+          ><span class="ratioLink"
+            ><input
+              id="ratioLinked"
+              type="checkbox"
+              aria-label="{{webui:settings.link_dose_and_yield}}" /><svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                class="linkOn"
+                d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
+              />
+              <path
+                class="linkOff"
+                d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71m-6.6 6.57-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71M8 2v3M2 8h3m11 11v3m3-6h3"
+              /></svg></span
+          ><label
+            ><input
+              id="goalWeightG"
+              type="number"
+              min="10"
+              max="200"
+              step="0.1"
+              required
+              aria-label="{{webui:settings.target_g}}"
+              data-unit="g"
+          /></label>
+        </div>
+        <small class="fieldHint" id="ratioLinkHint">{{webui:settings.ratio_unlinked_hint}}</small>
+      </div>
+      <div class="windowField">
+        <span>{{webui:settings.ratio}}</span>
+        <div class="rampHardness">
+          <div class="rampHardTop">
+            <span class="rampCap">1:1</span><span id="recipeRatioOut" class="rampPct"></span
+            ><span id="recipeRatioMax" class="rampCap">1:4</span>
+          </div>
+          <input
+            id="recipeRatio"
+            type="range"
+            min="1"
+            max="4"
+            step="0.1"
+            aria-label="{{webui:settings.ratio}}"
+          />
+          <div class="ratioZones" aria-hidden="true">
+            <span>{{webui:settings.ristretto}}</span><span>{{webui:settings.espresso}}</span
+            ><span>{{webui:settings.lungo}}</span>
+          </div>
+          <small class="fieldHint"
+            ><span id="recipeRatioZone"></span> {{webui:settings.ratio_slider_hint}}</small
+          >
+        </div>
+      </div>
       <div class="windowField">
         <span>{{webui:settings.shot_window_s}}</span>
         <div class="windowPair">

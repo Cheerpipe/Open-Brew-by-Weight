@@ -8,6 +8,7 @@ struct ShotPreset {
   char name[SHOT_PRESET_NAME_CAPACITY] = {};
   bool isFactory = false;
   bool brewByWeight = true;
+  bool ratioLinked = false;  // Web UI: dose and yield move together.
   uint16_t goalWeightDg = DEFAULT_GOAL_WEIGHT_DG;
   uint16_t fastMarginDg = DEFAULT_FAST_MARGIN_DG;
   uint16_t slowMarginDg = DEFAULT_SLOW_MARGIN_DG;
