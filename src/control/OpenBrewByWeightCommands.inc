@@ -51,12 +51,13 @@ void armBbwQuickStart(const ShotPreset &preset, bool userSet) {
 // A recipe change keeps the statistics epoch: arrival statistics count only
 // shots judged against the current window and target (plan §4.8), and the
 // first drop depends on neither. It restarts the drip evidence unless only
-// the starting drip, learning speed, dose or grind hints moved.
+// the starting drip, learning speed, dose, grind hints or ratio link moved.
 void invalidateBbwEvidenceOnRecipeChange(ShotPreset previous, const ShotPreset &next) {
   previous.weightOffsetBaselineG = next.weightOffsetBaselineG;
   previous.bbwAlphaBaseline = next.bbwAlphaBaseline;
   previous.doseDg = next.doseDg;
   previous.grindHintsEnabled = next.grindHintsEnabled;
+  previous.ratioLinked = next.ratioLinked;
   if (memcmp(&previous, &next, sizeof(previous)) != 0)
     bbwLearningBank.invalidate(next.id, presetBank);
 }
@@ -567,6 +568,8 @@ void processWebCommand(const WebCommand &command) {
           if (command.presetDoseDg != 0) candidateRecipe.doseDg = command.presetDoseDg;
           if (command.presetGrindHints >= 0)
             candidateRecipe.grindHintsEnabled = command.presetGrindHints != 0;
+          if (command.presetRatioLinked >= 0)
+            candidateRecipe.ratioLinked = command.presetRatioLinked != 0;
           ok = validateShotPresetRecipe(candidateRecipe,
                                         runtimeConfig.retareWindowMs,
                                         runtimeConfig.autoRetare);

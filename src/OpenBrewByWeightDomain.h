@@ -1788,6 +1788,7 @@ struct WebCommand {
   uint8_t bbwAlphaBaseline = 0;  // Zero means omitted; valid bases are 1–100.
   uint16_t presetDoseDg = 0;     // Zero means omitted.
   int8_t presetGrindHints = -1;  // Negative means omitted.
+  int8_t presetRatioLinked = -1;  // Negative means omitted.
   uint32_t presetRecipeFields = PRESET_RECIPE_ALL;
   bool bbwFullReset = false;
   bool bbwSetDrip = false;  // Set drip: config.weightOffsetBaselineG is the value.

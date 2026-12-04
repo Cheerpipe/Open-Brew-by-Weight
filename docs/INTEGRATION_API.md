@@ -697,7 +697,7 @@ here to one item):
 ```json
 {"apiVersion":1,"revision":19,"activeId":1,"items":[
   {"id":1,"name":"Double · Adaptive","isFactory":true,"brewByWeight":true,
-   "doseG":18.0,"goalWeightG":36.0,"fastBeforeS":27.0,"slowAfterS":36.0,
+   "ratioLinked":false,"doseG":18.0,"goalWeightG":36.0,"fastBeforeS":27.0,"slowAfterS":36.0,
    "fastMarginG":6.0,"slowMarginG":3.0,"operationalWallMs":50000,
    "bbwProtectionMs":12000,"fastExtractionGuardEnabled":true,
    "slowExtractionGuardEnabled":true,"grindHintsEnabled":true,
@@ -731,7 +731,8 @@ after it when the matching guard is enabled, nothing is cut before
 `arrivalsS` describe the preset's newest timed shots (arrival times at the
 target, oldest first), `firstDropS` is their median first drop (`firstDropN`
 shots; `0` falls back to other presets), and `grindHint` is the Web UI grind
-hint object or `null`. `laMarzoccoBrewTargetC`, `laMarzoccoSteamEnabled`
+hint object or `null`. `ratioLinked` is the Web UI's dose and yield link
+(the Recipe chain button); it never changes the cut. `laMarzoccoBrewTargetC`, `laMarzoccoSteamEnabled`
 and `laMarzoccoSteamLevel` (1–3) only matter on La Marzocco builds; other
 builds refuse them with `LA_MARZOCCO_PRESET_TARGET_UNSUPPORTED`. A save may
 change the brew target only while the connected machine has reported its brew

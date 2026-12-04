@@ -3923,6 +3923,8 @@ const BREW_CONTROL_IDS = [
   "brewByWeight",
   "doseG",
   "goalWeightG",
+  "ratioLinked",
+  "recipeRatio",
   "operationalWallS",
   "bbwProtectionS",
   "fastExtractionGuardEnabled",
@@ -8194,6 +8196,7 @@ function loadSettingsConfig({ config: c, quickRevert }) {
     ...quickRevert?.saved,
     doseG: active.doseG,
     grindHintsEnabled: active.grindHintsEnabled,
+    ratioLinked: active.ratioLinked,
   };
   bbwFormPresetId = c.bbwPresetId || 0;
   $("goalWeightG").value = c.goalWeightG.toFixed(1);
@@ -8244,6 +8247,7 @@ function loadSettingsConfig({ config: c, quickRevert }) {
     "touchStopFallbackEnabled",
     "slowExtractionGuardEnabled",
     "grindHintsEnabled",
+    "ratioLinked",
     "autoToManualGuardEnabled",
     "cupProtectionEnabled",
     "stopIfCupRemoved",

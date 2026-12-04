@@ -14944,6 +14944,17 @@ void w90d_partial_preset_save_writes_only_sent_fields() {
   CHECK(hostLastForwardedNetworkCommand.requestId == 904);
   CHECK(hostLastForwardedNetworkCommand.resultState == CommandResultState::FAILED);
   CHECK(preset.goalWeightDg == before.goalWeightDg + 10);
+
+  // The ratio link is Web UI state: it saves alone and keeps the drip evidence.
+  runLoopAfter(RUNTIME_PERSIST_DEBOUNCE_MS + 1);
+  const uint32_t generation = bbwLearningBank.forPreset(preset.id, presetBank).generation;
+  save.requestId = 905;
+  save.presetRecipeFields = 0;
+  save.presetRatioLinked = 1;
+  processWebCommand(save);
+  CHECK(hostLastForwardedNetworkCommand.resultState != CommandResultState::FAILED);
+  CHECK(preset.ratioLinked && preset.goalWeightDg == before.goalWeightDg + 10);
+  CHECK(bbwLearningBank.forPreset(preset.id, presetBank).generation == generation);
 }
 
 void w90c_preset_temperature_presence_and_learning_invalidation() {

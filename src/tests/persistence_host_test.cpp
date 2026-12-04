@@ -3242,6 +3242,7 @@ void p91_schema2_golden_settings_blob_loads() {
   CHECK(dbl != nullptr && dbl->fastBeforeMs == 26500 && dbl->fastMarginDg == 35);
   CHECK(dbl->scaleLossFixedMs == 31000 && dbl->doseDg == 185 && !dbl->grindHintsEnabled);
   CHECK(dbl->learningEpoch == 42 && dbl->laMarzoccoBrewTargetDeciC == 940);
+  CHECK(!dbl->ratioLinked);  // The blob predates the ratio link.
   // The blob predates the per-side transitions: they load as the original cut.
   for (uint8_t i = 0; i < loaded.presets.count; ++i) {
     const ShotPreset &p = loaded.presets.presets[i];

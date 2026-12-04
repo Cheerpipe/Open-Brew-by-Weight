@@ -779,6 +779,7 @@ function applySettingsStatus(s) {
     syncRampChoice(side);
     $(side + "CurveHint").textContent = RAMP_CURVE_TEXT[side][$(side + "Curve").value] || "";
   }
+  paintRecipeRatio();
   refreshBrewWarnings();
 }
 // The Forget key lives inside the My scale dropdown: present only while a
@@ -1132,6 +1133,7 @@ function brewPayload() {
         "fastExtractionGuardEnabled",
         "slowExtractionGuardEnabled",
         "grindHintsEnabled",
+        "ratioLinked",
       ].map((k) => [k, $(k).checked]),
     ]),
     // Empty means "use your recent shots": the firmware stores it as 0.
@@ -1242,6 +1244,93 @@ function syncRampChoice(side) {
       label = radio.closest("label");
     label.querySelector("path").setAttribute("d", rampIcon(curve));
   }
+}
+// Recipe ratio. Linked, dose and target yield move together at linkRatio,
+// kept apart from the 0.1 g fields so repeated steps never drift; the slider
+// sets the yield for the dose. Both write the fields before the shared
+// autosave reads them, and a value the other field cannot take shows that
+// field's usual warning instead of being clamped.
+let linkRatio = 0;
+const grams1 = (v) => Math.round(v * 10) / 10;
+const RATIO_ZONES = [
+  [1.3, __WEBUI_TEXT__("settings.ratio_zone_ristretto")],
+  [1.6, __WEBUI_TEXT__("settings.ratio_zone_ristretto_espresso")],
+  [2.3, __WEBUI_TEXT__("settings.ratio_zone_espresso")],
+  [2.7, __WEBUI_TEXT__("settings.ratio_zone_espresso_lungo")],
+  [4, __WEBUI_TEXT__("settings.ratio_zone_lungo")],
+  [Infinity, __WEBUI_TEXT__("settings.ratio_zone_longer")],
+];
+function linkRecipe(id) {
+  if (!["doseG", "goalWeightG", "ratioLinked", "recipeRatio"].includes(id)) return;
+  const dose = $("doseG"),
+    goal = $("goalWeightG"),
+    src = $(id),
+    follow = (el, v) => {
+      const text = grams1(v).toFixed(1);
+      if (!(v > 0) || el.value === text) return;
+      el.value = text;
+      el.parentElement.classList.remove("ratioFlash");
+      void el.parentElement.offsetWidth;
+      el.parentElement.classList.add("ratioFlash");
+    };
+  if (id === "recipeRatio") {
+    linkRatio = +src.value;
+    follow(goal, +dose.value * linkRatio);
+  } else if (
+    id !== "ratioLinked" &&
+    $("ratioLinked").checked &&
+    linkRatio > 0 &&
+    src.value !== "" &&
+    +src.value >= +src.min &&
+    +src.value <= +src.max
+  )
+    src === dose ? follow(goal, +dose.value * linkRatio) : follow(dose, +goal.value / linkRatio);
+  paintRecipeRatio();
+}
+// Unlinked, the ratio is the fields'. Linked, it is re-read from them only
+// when no edit is pending and it no longer explains them (preset switch).
+function paintRecipeRatio() {
+  const range = $("recipeRatio");
+  if (!range) return;
+  const dose = $("doseG"),
+    goal = $("goalWeightG"),
+    linked = $("ratioLinked").checked,
+    d = R.formNumber("doseG"),
+    g = R.formNumber("goalWeightG");
+  if (d > 0 && g > 0 && (!linked || (!R.uiState.brewDirty && grams1(d * linkRatio) !== g)))
+    linkRatio = g / d;
+  const ok = linkRatio > 0 && Number.isFinite(linkRatio),
+    r = grams1(linkRatio),
+    shown = ok ? r.toFixed(1) : "?",
+    zone = ok ? RATIO_ZONES.find(([max]) => r <= max)[1] : "";
+  if (ok) range.value = String(Math.min(4, Math.max(1, r)));
+  range.style.setProperty("--p", ((Math.min(4, Math.max(1, +range.value)) - 1) / 3) * 100 + "%");
+  range.setAttribute("aria-valuetext", "1:" + shown + (zone ? ", " + zone : ""));
+  $("recipeRatioOut").textContent = "1:" + shown + (g > 0 ? " · " + g.toFixed(1) + " g" : "");
+  $("recipeRatioMax").textContent = r > 4 ? "1:4+" : "1:4";
+  $("recipeRatioMax").classList.toggle("ratioOver", r > 4);
+  $("recipeRatioZone").textContent = zone;
+  document.querySelectorAll(".ratioZones span").forEach((el, i) => {
+    const w = ok ? Math.max(0, 1 - Math.abs(linkRatio - (i + 1)) / 0.8) : 0;
+    el.style.opacity = String(0.65 + 0.35 * w);
+    el.classList.toggle("near", w > 0.4);
+  });
+  $("ratioLinkHint").textContent = linked
+    ? R.sub(__WEBUI_TEXT__("settings.ratio_linked_hint"), [shown])
+    : __WEBUI_TEXT__("settings.ratio_unlinked_hint");
+  // A key is off when its step would leave a range: its field's, or linked,
+  // the other field's. A step back toward the range always stays on.
+  for (const [el, other, toOther] of [
+    [dose, goal, (v) => v * linkRatio],
+    [goal, dose, (v) => v / linkRatio],
+  ])
+    el.parentElement.querySelectorAll("button").forEach((b, up) => {
+      const next = grams1(+el.value + (up ? 0.1 : -0.1)),
+        o = grams1(toOther(next));
+      b.disabled = up
+        ? next > +el.max || (linked && o > +other.max)
+        : next < +el.min || (linked && o < +other.min);
+    });
 }
 // The page header shrinks while scrolling on phones: its measured bottom
 // edge is where the pinned Fast or Slow header starts.
@@ -2843,9 +2932,11 @@ export function init() {
       )
         return;
       // Typing waits for a pause; leaving the field (a trusted change) saves
-      // now. The number keys' synthetic change counts as typing.
-      const typed = el.tagName === "TEXTAREA" || ["text", "number"].includes(el.type);
+      // now. The number keys' synthetic change counts as typing, and so does
+      // a slider drag: releasing it saves.
+      const typed = el.tagName === "TEXTAREA" || ["text", "number", "range"].includes(el.type);
       const fn = (e) => {
+        linkRecipe(el.id);
         const sec = R.settingsSectionOf(el.id);
         if (sec === "laMarzocco") $("laMarzoccoLinkedNote").hidden = true;
         R.noteEdit(autosave[sec], !typed ? 300 : e.type === "change" && e.isTrusted ? 0 : 1200);

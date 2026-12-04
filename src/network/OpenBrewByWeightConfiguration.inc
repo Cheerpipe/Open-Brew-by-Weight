@@ -1002,13 +1002,13 @@ esp_err_t OpenBrewByWeightNetwork::presetsHandler(httpd_req_t *request) {
           "fastRampS", "fastCurve", "fastCurveHardness", "slowRampS", "slowCurve",
           "slowCurveHardness", "weightOffsetBaselineG", "doseG", "grindHintsEnabled",
           "bbwAlphaBaseline", "laMarzoccoBrewTargetC", "laMarzoccoSteamEnabled",
-          "laMarzoccoSteamLevel"};
+          "laMarzoccoSteamLevel", "ratioLinked"};
       uint32_t present = 0;
       for (size_t i = 0; i < sizeof(recipeKeys) / sizeof(recipeKeys[0]); ++i)
         if (jsonFieldPresent(root, recipeKeys[i])) present |= 1UL << i;
       command.presetRecipeFields = present & PRESET_RECIPE_ALL;
       const auto absent = [&](const char *key) { return !jsonFieldPresent(root, key); };
-      bool brewByWeight = true, grindHints = true;
+      bool brewByWeight = true, grindHints = true, ratioLinked = false;
       RuntimeConfig &c = command.config;
       if (present == 0) {
         parseError = validationFailure("PRESET_SAVE_FIELDS_REQUIRED");
@@ -1043,12 +1043,14 @@ esp_err_t OpenBrewByWeightNetwork::presetsHandler(httpd_req_t *request) {
                     jsonRampHardness(root, "slowCurveHardness", c.slowCurveHardness,
                                      c.slowCurveHardnessPct)) &&
                    (absent("doseG") || jsonGramsDg(root, "doseG", command.presetDoseDg)) &&
-                   (absent("grindHintsEnabled") || jsonBoolean(root, "grindHintsEnabled", grindHints)))) {
+                   (absent("grindHintsEnabled") || jsonBoolean(root, "grindHintsEnabled", grindHints)) &&
+                   (absent("ratioLinked") || jsonBoolean(root, "ratioLinked", ratioLinked)))) {
         parseError = validationFailure("PRESET_SAVE_FIELD_INVALID");
       } else {
         if (!absent("brewByWeight")) c.timerOnly = !brewByWeight;
         if (jsonFieldPresent(root, "grindHintsEnabled"))
           command.presetGrindHints = grindHints ? 1 : 0;
+        if (!absent("ratioLinked")) command.presetRatioLinked = ratioLinked ? 1 : 0;
         command.bbwBaselineSpecified = jsonFieldPresent(root, "weightOffsetBaselineG");
         const cJSON *alphaBase = cJSON_GetObjectItemCaseSensitive(root, "bbwAlphaBaseline");
         if (alphaBase && (!cJSON_IsNumber(alphaBase) ||

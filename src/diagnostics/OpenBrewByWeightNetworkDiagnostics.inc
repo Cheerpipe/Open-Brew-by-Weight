@@ -202,7 +202,7 @@ esp_err_t OpenBrewByWeightNetwork::debugExportHandler(httpd_req_t *request) {
     ok = debugExportChunkf(
         request, buf, cap,
         "%s{\"id\":%u,\"name\":\"%s\",\"isFactory\":%s,\"brewByWeight\":%s,"
-        "\"goalWeightG\":%.1f,\"doseG\":%.1f,\"fastBeforeMs\":%lu,"
+        "\"ratioLinked\":%s,\"goalWeightG\":%.1f,\"doseG\":%.1f,\"fastBeforeMs\":%lu,"
         "\"slowAfterMs\":%lu,\"fastSideEnabled\":%s,\"fastMarginG\":%.1f,"
         "\"slowSideEnabled\":%s,\"slowMarginG\":%.1f,"
         "\"scaleLossFixedMs\":%lu,\"learningEpoch\":%lu,"
@@ -212,6 +212,7 @@ esp_err_t OpenBrewByWeightNetwork::debugExportHandler(httpd_req_t *request) {
         "\"slowCurveHardness\":%.1f,\"slowCurveHardnessNearest\":\"%s\"}",
         i == 0 ? "" : ",", static_cast<unsigned>(p.id), safeName,
         p.isFactory ? "true" : "false", p.brewByWeight ? "true" : "false",
+        p.ratioLinked ? "true" : "false",
         static_cast<double>(goalWeightDgToGrams(p.goalWeightDg)),
         static_cast<double>(goalWeightDgToGrams(p.doseDg)),
         static_cast<unsigned long>(p.fastBeforeMs),

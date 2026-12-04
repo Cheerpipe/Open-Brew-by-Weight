@@ -80,9 +80,9 @@
         // Settings-owned helpers are module locals; the rest come from R.
         new Function('document', 'R',
             'const {clearBrewFieldErrors, refreshBrewWarnings, refreshBookooVolumeWarning,' +
-            ' renderPresetReview} = R, autosave = {};' + bindings)(
+            ' renderPresetReview, linkRecipe} = R, autosave = {};' + bindings)(
             {querySelectorAll: () => [field]}, {
-          settingsSectionOf: () => 'brew', noteEdit() {},
+          settingsSectionOf: () => 'brew', noteEdit() {}, linkRecipe() {},
           clearBrewFieldErrors() {}, refreshBrewWarnings() {}, refreshBookooVolumeWarning() {},
           updateBbwControls() {}, updateConfigGroups: refresh, renderPresetReview() {}
         });
