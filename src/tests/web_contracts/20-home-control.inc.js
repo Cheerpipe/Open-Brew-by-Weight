@@ -50,7 +50,7 @@
   const render = new Function('document', 'ResizeObserver', '$', 'requestAnimationFrame',
       'const presetState={};' + helpers + preset + renderer +
       runtimeJs.slice(runtimeJs.indexOf('const sub = '), runtimeJs.indexOf('\n', runtimeJs.indexOf('const sub = '))) +
-      ';const R={buildShotSparkModel,shotRuleModel,cutLine,placePill,sub,PILL,bindScrub,presetGraph,observePresetHost,' +
+      roundingJs + ';const R={buildShotSparkModel,shotRuleModel,cutLine,placePill,sub,fixed,PILL,bindScrub,presetGraph,observePresetHost,' +
       'axisLabel,fadeFill};return renderShotSpark;')(
       document, class{observe(){}}, ()=>({}), ()=>{});
   const observed = render(host, {wCg:[0,100,100,200], wAtMs:[0,100,600,600],
@@ -240,7 +240,7 @@
     blockAt(runtimeJs,'function referencePace(')+
     blockAt(runtimeJs,'function escHtml(')+blockAt(runtimeJs,'function paceStartNote(')+
     blockAt(runtimeJs,'function flowLayer(')+blockAt(runtimeJs,'function presetGraph(')+
-    blockAt(runtimeJs,'function verdictLabel(')+
+    blockAt(runtimeJs,'function verdictLabel(')+roundingJs+
     runtimeJs.slice(runtimeJs.indexOf('function renderShotHero('),runtimeJs.indexOf('function checkFirmwareReload('))+
     ';return renderShotHero({clockMs:d.elapsedMs,...d});')(lookup,()=>env.model,()=>'',
     (v,n)=>(v/1000).toFixed(n),{getItem:(k)=>k==='obbwHeroTint'?tintMode:

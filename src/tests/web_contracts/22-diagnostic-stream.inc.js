@@ -167,7 +167,7 @@
   const timerAt = runtimeJs.indexOf('function formatScaleTimer(');
   const last = runtimeJs.indexOf('\n}', timerAt) + 2;
   const formatters = new Function('pad2',
-    runtimeJs.slice(first, last) + ';return {formatScaleWeight,formatScaleTimer};')(
+    roundingJs + runtimeJs.slice(first, last) + ';return {formatScaleWeight,formatScaleTimer};')(
     n => String(n).padStart(2, '0'));
   assert.equal(formatters.formatScaleTimer({scale: {timerMs: 65430}}), '1:05.4');
   assert.equal(formatters.formatScaleTimer({scale: {timerMs: null}}), '—');

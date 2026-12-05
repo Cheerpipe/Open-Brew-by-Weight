@@ -28,7 +28,7 @@
   const last = source.indexOf('function formatScaleTimer(', first);
   const elements = {cupWeight: {textContent: 'old'}, dCupWeight: {textContent: 'old'}, idleTareStatus: {textContent: 'old'},
     cupAccessory: {textContent: 'old'}};
-  const helpers = new Function('$', 'sub', source.slice(first, last) +
+  const helpers = new Function('$', 'sub', roundingJs + source.slice(first, last) +
     ';return {formatCupWeight,clearCupWeights,formatIdleTare,formatCupAccessory};')(id => elements[id],
     (t, vals) => t.replace(/\{(\d)\}/g, (_, i) => vals[+i]));
   const good = {scale: {available: true, streamState: 'FRESH'},

@@ -20,7 +20,17 @@
   };
   const zones = [0, 1, 2].map(() => ({style: {}, classList: classes()}));
   const uiState = {};
-  const R = {uiState, formNumber: (id) => Number(els[id].value),
+  const {roundTo, fixed} = rounding;
+  // Hundredths ending in 5 are doubles just below the tie; they round up as
+  // the firmware's lroundf does, sign-symmetric, with no "-0.0".
+  assert.deepEqual([36.05, 3605 / 100, 36.05 - 36, -0.05, -0.04, 36.9 / 18, 327.65].map((v) => fixed(v)),
+      ['36.1', '36.1', '0.1', '-0.1', '0.0', '2.1', '327.7']);
+  assert.equal(fixed(36.09 / 18, 2), '2.01');
+  for (let cg = -32768; cg < 32768; cg++) {
+    const m = Math.abs(cg), d = Math.floor(m / 10) + (m % 10 >= 5 ? 1 : 0);
+    assert.equal(fixed(cg / 100), (cg < 0 && d ? '-' : '') + (d / 10).toFixed(1), `${cg} cg`);
+  }
+  const R = {uiState, roundTo, fixed, formNumber: (id) => Number(els[id].value),
     sub: (t, v) => t.replace(/\{(\d)\}/g, (_, i) => v[+i])};
   const engine = viewJs.settings.slice(viewJs.settings.indexOf('let linkRatio = 0;'),
       viewJs.settings.indexOf('// The page header shrinks while scrolling'));
@@ -32,6 +42,8 @@
     dose.value = d; goal.value = g; uiState.brewDirty = dirty; paintRecipeRatio();
   };
 
+  show('18.0', '36.9');
+  assert.equal(els.recipeRatioOut.textContent, '1:2.1 · 36.9 g', '36.9 / 18 is 2.05, shown as 1:2.1');
   show('18.0', '36.0');
   assert.equal(els.recipeRatioOut.textContent, '1:2.0 · 36.0 g');
   assert.equal(els.recipeRatioZone.textContent, 'Around an espresso.');

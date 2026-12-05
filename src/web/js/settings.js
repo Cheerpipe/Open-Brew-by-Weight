@@ -1251,7 +1251,6 @@ function syncRampChoice(side) {
 // autosave reads them, and a value the other field cannot take shows that
 // field's usual warning instead of being clamped.
 let linkRatio = 0;
-const grams1 = (v) => Math.round(v * 10) / 10;
 const RATIO_ZONES = [
   [1.3, __WEBUI_TEXT__("settings.ratio_zone_ristretto")],
   [1.6, __WEBUI_TEXT__("settings.ratio_zone_ristretto_espresso")],
@@ -1266,7 +1265,7 @@ function linkRecipe(id) {
     goal = $("goalWeightG"),
     src = $(id),
     follow = (el, v) => {
-      const text = grams1(v).toFixed(1);
+      const text = R.fixed(v);
       if (!(v > 0) || el.value === text) return;
       el.value = text;
       el.parentElement.classList.remove("ratioFlash");
@@ -1297,10 +1296,10 @@ function paintRecipeRatio() {
     linked = $("ratioLinked").checked,
     d = R.formNumber("doseG"),
     g = R.formNumber("goalWeightG");
-  if (d > 0 && g > 0 && (!linked || (!R.uiState.brewDirty && grams1(d * linkRatio) !== g)))
+  if (d > 0 && g > 0 && (!linked || (!R.uiState.brewDirty && R.roundTo(d * linkRatio) !== g)))
     linkRatio = g / d;
   const ok = linkRatio > 0 && Number.isFinite(linkRatio),
-    r = grams1(linkRatio),
+    r = R.roundTo(linkRatio),
     shown = ok ? r.toFixed(1) : "?",
     zone = ok ? RATIO_ZONES.find(([max]) => r <= max)[1] : "";
   if (ok) range.value = String(Math.min(4, Math.max(1, r)));
@@ -1325,8 +1324,8 @@ function paintRecipeRatio() {
     [goal, dose, (v) => v / linkRatio],
   ])
     el.parentElement.querySelectorAll("button").forEach((b, up) => {
-      const next = grams1(+el.value + (up ? 0.1 : -0.1)),
-        o = grams1(toOther(next));
+      const next = R.roundTo(+el.value + (up ? 0.1 : -0.1)),
+        o = R.roundTo(toOther(next));
       b.disabled = up
         ? next > +el.max || (linked && o > +other.max)
         : next < +el.min || (linked && o < +other.min);
@@ -1698,7 +1697,7 @@ function updateCupMinGuidance(s) {
   hint.hidden = !show;
   if (show)
     hint.textContent = __WEBUI_TEXT__("settings.cup_min_guidance")
-      .replaceAll("{x}", observed.toFixed(1))
+      .replaceAll("{x}", R.fixed(observed))
       .replace("{n}", min.toFixed(1));
 }
 // Shot card colors drive only the Colorful hero; Technical tints its own
@@ -1917,7 +1916,7 @@ function renderDripChart(c) {
         y != null &&
           goal > 0 &&
           R.sub(__WEBUI_TEXT__("runtime.drip_pill_yield"), [
-            (y / 100).toFixed(1),
+            R.fixed(y / 100),
             (goal / 10).toFixed(1),
           ]),
         R.sub(__WEBUI_TEXT__("runtime.drip_pill_drip"), [
@@ -2123,7 +2122,7 @@ async function gaggimatePreview(get) {
   };
 }
 function renderBeanconquerorPreview(box, format, s, importLabel) {
-  const g = (v) => v.toFixed(1) + " g",
+  const g = (v) => R.fixed(v) + " g",
     gaggimate = format === "gaggimate",
     rows = [
       [
@@ -2530,7 +2529,7 @@ async function renderMahlkonig(s = R.settingsStatus() || {}) {
         : last.success
           ? R.sub(__WEBUI_TEXT__("settings.gbs_last_value"), [
               (+last.timeS).toFixed(1),
-              (+last.g).toFixed(1),
+              R.fixed(+last.g),
               gbsSpan(Math.max(0, lastAge)),
             ])
           : R.sub(__WEBUI_TEXT__("settings.gbs_last_cancelled"), [

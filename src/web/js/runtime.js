@@ -1938,7 +1938,7 @@ function formatScaleWeight(s) {
       : typeof s.scale.currentWeightG === "number"
         ? s.scale.currentWeightG
         : null;
-  return w === null ? "—" : w.toFixed(1) + __WEBUI_TEXT__("runtime.g_2");
+  return w === null ? "—" : fixed(w) + __WEBUI_TEXT__("runtime.g_2");
 }
 function formatScaleStatus(s) {
   const sc = s.scale || {};
@@ -1976,14 +1976,14 @@ function formatCupWeight(s) {
     : c.present === false
       ? __WEBUI_TEXT__("runtime.absent")
       : c.present && c.weightValid === true && Number.isFinite(c.weightG)
-        ? "≈ " + c.weightG.toFixed(1) + __WEBUI_TEXT__("runtime.g_2")
+        ? "≈ " + fixed(c.weightG) + __WEBUI_TEXT__("runtime.g_2")
         : "—";
 }
 function formatCupAccessory(s) {
   const c = s.cupPresence || {};
   return s.scale?.available && s.scale.streamState === "FRESH"
     ? c.accessory === "present" && typeof c.accessoryG === "number"
-      ? c.accessoryG.toFixed(1) + __WEBUI_TEXT__("runtime.g_2")
+      ? fixed(c.accessoryG) + __WEBUI_TEXT__("runtime.g_2")
       : {
           off: __WEBUI_TEXT__("runtime.off_2"),
           absent: __WEBUI_TEXT__("runtime.absent"),
@@ -2020,7 +2020,7 @@ function formatIdleTare(s) {
         : d > 0
           ? __WEBUI_TEXT__("runtime.idle_tare_empty_above")
           : __WEBUI_TEXT__("runtime.idle_tare_empty_below"),
-      [Math.abs(d).toFixed(1), w],
+      [fixed(Math.abs(d)), w],
     );
   return (
     {
@@ -4206,6 +4206,16 @@ function formNumber(id) {
   return Number.isFinite(v) ? v : NaN;
 }
 const sub = (t, vals) => t.replace(/\{(\d)\}/g, (_, i) => vals[+i]);
+// Rounds as the decimal reads: 36.05 g is the double 36.0499…, which toFixed(1)
+// and Math.round(v * 10) push down to 36.0 while the firmware rounds it up.
+// The nudge absorbs only that representation error.
+function roundTo(v, places = 1) {
+  const p = 10 ** places;
+  return (Math.sign(v) * Math.round(Math.abs(v) * p + 1e-7)) / p;
+}
+function fixed(v, places = 1) {
+  return roundTo(v, places).toFixed(places);
+}
 function updateStaticIpFieldsState() {
   if (!$("staIpMode")) return;
   const on = $("staIpMode").value === "static";
@@ -4266,7 +4276,7 @@ function presetSummary(p) {
 }
 // Yield over dose, "2.0" for 36 g from 18 g; "?" while either is unknown.
 function brewRatio(yieldG, doseG) {
-  return yieldG > 0 && doseG > 0 ? (yieldG / doseG).toFixed(1) : "?";
+  return yieldG > 0 && doseG > 0 ? fixed(yieldG / doseG) : "?";
 }
 function presetBadge(p) {
   if (!p.brewByWeight) return __WEBUI_TEXT__("runtime.manual");
@@ -6671,9 +6681,7 @@ function heroSlide(r, mode) {
           ? __WEBUI_TEXT__("runtime.cut_stopped_early")
           : "",
     num = (v, u, c = "") =>
-      Number.isFinite(v)
-        ? `<b class="${c}">${Math.max(0, v).toFixed(1)}<small>${u}</small></b>`
-        : "";
+      Number.isFinite(v) ? `<b class="${c}">${fixed(Math.max(0, v))}<small>${u}</small></b>` : "";
   s.className = "shotHero heroSlide";
   // The deck's cards take the hero's own look and colour rules.
   s.dataset.hero = mode;
@@ -7156,7 +7164,7 @@ function renderShotHero(d) {
           ? ms(d.clockMs, 1) + __WEBUI_TEXT__("runtime.s_2")
           : wt === null
             ? "—"
-            : wt.toFixed(1) + __WEBUI_TEXT__("runtime.g_2"),
+            : fixed(wt) + __WEBUI_TEXT__("runtime.g_2"),
   );
   const chip = (id, v) => {
     const e = $("shotHero" + id);
@@ -7852,14 +7860,14 @@ function liveShotNums(on) {
 // chart's flows, and the previous shots of the hero deck. A finished shot
 // lists its facts in place of the tiles.
 function liveShotDash(d, model, m) {
-  const num = (v, u) => (Number.isFinite(v) ? v.toFixed(1) + `<small>${u}</small>` : "—"),
-    strong = (v, signed) => `<strong>${(signed && v >= 0 ? "+" : "") + v.toFixed(1)}</strong>`,
+  const num = (v, u) => (Number.isFinite(v) ? fixed(v) + `<small>${u}</small>` : "—"),
+    strong = (v, signed) => `<strong>${(signed && v >= 0 ? "+" : "") + fixed(v)}</strong>`,
     tile = (label, v, s = "") =>
       `<p class="lsCard"><small>${label}</small><b>${v}</b><span>${s}</span></p>`,
     p = presetState.items.find((x) => x.id === presetState.activeId),
     goal = (d && d.goal) || m?.goal,
     w = typeof d?.weight === "number" ? d.weight : null,
-    ratio = w !== null && p?.doseG > 0 ? "1:" + (w / p.doseG).toFixed(2) : "",
+    ratio = w !== null && p?.doseG > 0 ? "1:" + fixed(w / p.doseG, 2) : "",
     prev = heroDeck.older?.[0],
     done = !!d && !d.live,
     end = d?.live ? d.fcEndMs / 1e3 : d && d.elapsedMs / 1e3,
@@ -7931,7 +7939,7 @@ function liveShotDash(d, model, m) {
         __WEBUI_TEXT__("runtime.ratio"),
         Number.isFinite(drop) && ratio ? ratio : "—",
         p?.doseG > 0 && goal
-          ? sub(__WEBUI_TEXT__("shell.live_target_ratio"), [(goal / p.doseG).toFixed(1)])
+          ? sub(__WEBUI_TEXT__("shell.live_target_ratio"), [fixed(goal / p.doseG)])
           : "",
       ) +
       tile(
@@ -8608,6 +8616,8 @@ export {
   recordsActive,
   deliverUiFrame,
   pad2,
+  roundTo,
+  fixed,
   randomHex,
   sleep,
   diagnosticVisible,

@@ -98,6 +98,9 @@ const {allHtml, allJs} = authoring;
 // Harnesses that run a slice of the runtime prepend its shared UI state and
 // the stream registry the views subscribe through.
 const uiStateDecl = blockAt(runtimeJs, 'const uiState = {') + ';\n';
+// ...and the decimal rounder the weight and ratio formatters call.
+const roundingJs = blockAt(runtimeJs, 'function roundTo(') + blockAt(runtimeJs, 'function fixed(');
+const rounding = new Function(roundingJs + ';return {roundTo, fixed};')();
 const runtimeStreamRegistry = 'const streamHandlers = {};\n' +
     blockAt(runtimeJs, 'function registerStream(') + blockAt(runtimeJs, 'function eachStream(') + '\n';
 const runtimeStateDecl = uiStateDecl + runtimeStreamRegistry;

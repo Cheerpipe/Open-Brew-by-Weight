@@ -56,7 +56,7 @@
   const row = vm.createContext({$: el, location: {host: 'openbrew.local', hostname: 'openbrew.local'},
     JSON,
     document: {querySelectorAll: () => [], createElement: () => ({})},
-    R: {controlsMutable: true, sub: (text, args) => text + ':' + args.join(','),
+    R: {...rounding, controlsMutable: true, sub: (text, args) => text + ':' + args.join(','),
       companionHere: async () => null, shotRunning: () => running,
       settingsStatus: () => ({config: {beanconquerorEndpoint: saved}, network: {staIp: '192.168.1.9'}}),
       apiBinary: async (url) => { asked.push(url); return answer(url); }}});

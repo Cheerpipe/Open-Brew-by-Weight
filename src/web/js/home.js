@@ -624,7 +624,7 @@ function initQuickWeight() {
     num.textContent = (value / 10).toFixed(1);
     ratio.hidden = !dose;
     ratio.firstChild.textContent = __WEBUI_TEXT__("home.dose_in").replace("%1", dose.toFixed(1));
-    ratio.lastChild.textContent = "1:" + (value / 10 / dose).toFixed(1);
+    ratio.lastChild.textContent = "1:" + R.fixed(value / 10 / dose);
     zone.setAttribute("aria-valuenow", (value / 10).toFixed(1));
     zone.setAttribute("aria-valuetext", (value / 10).toFixed(1) + __WEBUI_TEXT__("runtime.g_2"));
     limitMin.hidden = value > lo;

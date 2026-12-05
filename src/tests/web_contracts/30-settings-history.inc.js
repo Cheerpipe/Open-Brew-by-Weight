@@ -1931,7 +1931,7 @@ if (html.includes('id="debugPanel"') ||
     blockAt(viewJs.settings, 'function updateCupMinGuidance(') +
     ';return updateCupMinGuidance;')(
     id => id === 'cupMinGuidance' ? hint : null,
-    {number: () => minimumCupWeightG});
+    {number: () => minimumCupWeightG, fixed: rounding.fixed});
   guidance({scale: {observedWeightG: 4.21}});
   assert(!hint.hidden && hint.textContent.includes('4.2') &&
       hint.textContent.includes('10.0') &&

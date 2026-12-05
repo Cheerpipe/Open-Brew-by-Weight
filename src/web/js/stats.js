@@ -303,14 +303,14 @@ function renderShotSpark(h, shot, m = R.buildShotSparkModel(shot)) {
     g.children[1].setAttribute("cy", v.Y(w).toFixed(2));
     R.placePill(
       g.children[2],
-      R.sub(__WEBUI_TEXT__("runtime.shot_cursor_pill"), [t.toFixed(1), w.toFixed(1)]),
+      R.sub(__WEBUI_TEXT__("runtime.shot_cursor_pill"), [t.toFixed(1), R.fixed(w)]),
       v.X(t),
       v.Y(w),
     );
     preset.setAttribute("aria-valuenow", t.toFixed(1));
     readout.textContent = R.sub(__WEBUI_TEXT__("runtime.shot_cursor"), [
       t.toFixed(1),
-      w.toFixed(1),
+      R.fixed(w),
       cut,
     ]);
     preset.setAttribute("aria-valuetext", readout.textContent);
@@ -595,7 +595,7 @@ function fillShotCharts(h, m) {
         R.sub(__WEBUI_TEXT__("runtime.shot_flow_pill"), [
           t.toFixed(1),
           a,
-          w.toFixed(1),
+          R.fixed(w),
           b,
           f?.toFixed(1) ?? "\u2014",
         ]),
@@ -1825,9 +1825,9 @@ function renderShots() {
           ? R.sub(__WEBUI_TEXT__("runtime.yield_estimated"), [Math.round(r.estimatedG)])
           : actual === null
             ? "—"
-            : actual.toFixed(1) + G,
+            : R.fixed(actual) + G,
         err,
-        drip === null ? "—" : (drip < 0 ? "" : "+") + drip.toFixed(1) + G,
+        drip === null ? "—" : (drip < 0 ? "" : "+") + R.fixed(drip) + G,
         flow === null ? "—" : flow.toFixed(2) + __WEBUI_TEXT__("runtime.g_s"),
         maxFlow === null
           ? "—"
@@ -1836,14 +1836,14 @@ function renderShots() {
             (r.wTruncated ? __WEBUI_TEXT__("runtime.recorded_suffix") : ""),
         tempC === null ? null : tempC.toFixed(1) + "°C",
         r.doseG > 0 ? r.doseG.toFixed(1) + G : "—",
-        r.ratio > 0 ? "1:" + r.ratio.toFixed(1) : "—",
+        r.ratio > 0 ? "1:" + R.fixed(r.ratio) : "—",
         r.firstDropS === null ? "—" : r.firstDropS.toFixed(1) + S,
         r.tareS == null ? __WEBUI_TEXT__("runtime.none") : r.tareS.toFixed(1) + S,
         R.formatShotEnded(r.stopDetail, r.verdict),
         r.shotType,
         shotPresetName(r),
         r.scaleName || __WEBUI_TEXT__("runtime.none"),
-        cut.g == null ? "—" : cut.g.toFixed(1) + G + " · " + cut.s.toFixed(1) + S,
+        cut.g == null ? "—" : R.fixed(cut.g) + G + " · " + cut.s.toFixed(1) + S,
         r.dripDelayS == null ? "—" : r.dripDelayS.toFixed(1) + S,
       ];
       const cls = [
@@ -2196,7 +2196,7 @@ async function exportShotsCsv() {
         shotMaxFlowGS(r, m) ?? "",
         r.targetTempDeciC > 0 ? (r.targetTempDeciC / 10).toFixed(1) : "-1",
         r.doseG > 0 ? r.doseG.toFixed(1) : "",
-        r.ratio > 0 ? r.ratio.toFixed(2) : "",
+        r.ratio > 0 ? R.fixed(r.ratio, 2) : "",
         r.wTruncated ? "1" : "0",
         (r.wBreakBefore || []).join(";"),
         (r.wHeld || []).join(";"),
@@ -2562,7 +2562,7 @@ function shotVisualizer(r) {
     actual = estimated ? null : shotDisplayActualG(r.actualG, r.wCg),
     cut = shotCut(r, m, actual),
     tempC = r.targetTempDeciC > 0 ? r.targetTempDeciC / 10 : undefined,
-    g = (v, sign) => (sign && v >= 0 ? "+" : "") + v.toFixed(1) + __WEBUI_TEXT__("runtime.g_2"),
+    g = (v, sign) => (sign && v >= 0 ? "+" : "") + R.fixed(v) + __WEBUI_TEXT__("runtime.g_2"),
     error = actual !== null && r.goalG ? actual - r.goalG : null,
     notes = [
       R.sub(__WEBUI_TEXT__("stats.note_ended"), [R.formatShotEnded(r.stopDetail, r.verdict)]),

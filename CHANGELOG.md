@@ -10,7 +10,9 @@ Web UI footer.
   as 36.1 g was sometimes saved as 36.09 g, so Cut accuracy could show a
   0.1 g miss as 0.09 g. New shots keep the scale's value. Shots saved before
   this update keep their original weights, so some of them may still read
-  0.01 g low.
+  0.01 g low. Weights and ratios that fall exactly halfway now always round
+  up, as the controller does: 36.05 g reads 36.1 g and 36.9 g from 18 g reads
+  1:2.1, where some of them used to round down.
 
 ## 2.1.0 — 2026-11-29
 

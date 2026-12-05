@@ -55,7 +55,7 @@
   const context = vm.createContext({
     $: el, location: {hostname: 'openbrew.local'}, Date, Math, String,
     document: {querySelectorAll: (q) => radios[/name=(\w+)/.exec(q)[1]], createElement: () => ({})},
-    R: {controlsMutable: true, sub: (t, a) => a.reduce((s, v, i) => s.replace(`{${i}}`, v), t),
+    R: {...rounding, controlsMutable: true, sub: (t, a) => a.reduce((s, v, i) => s.replace(`{${i}}`, v), t),
       companionHere: async () => here, settingsStatus: () => status,
       presetState: {activeId: 1, items: [{id: 1, name: 'Classic espresso', fastBeforeS: 25, slowAfterS: 35}]}},
   });
