@@ -47,7 +47,7 @@ bool onFlash=false,flashBusy=false;
 uint32_t millis(){return now;}
 struct TaskLockGuard {explicit TaskLockGuard(int){}};
 struct httpd_ws_frame_t{int type;uint8_t *payload;size_t len;};
-std::vector<std::string> frames;
+std::vector<std::string> frames,logLines;
 int httpd_ws_send_frame_async(int,int,httpd_ws_frame_t *frame){
   if(sendResult==ESP_OK)frames.emplace_back(reinterpret_cast<char *>(frame->payload),frame->len);
   return sendResult;
@@ -69,7 +69,17 @@ struct NetworkWorkBuf {
 auto *g_work=&work;
 ${body(networkSource, 'bool __attribute__((format(printf, 2, 3)))\nstatusJsonAppend(')}
 ${body(headerSource, 'bool jsonScratchAppend(')}
-bool escapeJsonString(const char *in,char *out,size_t cap){snprintf(out,cap,"%s",in);return true;}
+// The escaper's growth: quotes and backslashes take two bytes, control bytes six.
+bool escapeJsonString(const char *in,char *out,size_t cap){
+  size_t used=0;*out=0;
+  for(const unsigned char *c=reinterpret_cast<const unsigned char *>(in);*c;++c){
+    const int n=*c<0x20?snprintf(out+used,cap-used,"\\\\u%04x",*c)
+        :snprintf(out+used,cap-used,*c=='"'||*c=='\\\\'?"\\\\%c":"%c",*c);
+    if(n<0||size_t(n)>=cap-used)return false;
+    used+=size_t(n);
+  }
+  return true;
+}
 // The aggregate names the store generation it was built from.
 bool buildIntegrationStats(const ShotStatsView &,char *out,size_t cap,size_t window,bool durations){
   assert(!durations);snprintf(out,cap,"{\\"shotCount\\":%u,\\"window\\":%zu}",storeEpoch,window);return true;
@@ -183,6 +193,11 @@ ${deltaTypes}
   bool sendStatsStream(UiStreamSession &,const ControlStatusSnapshot &);
   bool sendRecordsIndex(UiStreamSession &,const ControlStatusSnapshot &);
   bool freshShotSnapshot(uint32_t);
+  static void buildStatsHeader(StatsStreamCache &,uint32_t,size_t,uint8_t);
+  static void actionLogf(const char *fmt,...){
+    char line[160];va_list args;va_start(args,fmt);vsnprintf(line,sizeof(line),fmt,args);va_end(args);
+    logLines.emplace_back(line);
+  }
 };
 ${body(headerSource, 'uint8_t statsGuardStop(')}
 ${body(headerSource, 'template <typename Value>')}
@@ -193,6 +208,7 @@ ${body(source, 'bool OpenBrewByWeightNetwork::sendUiStreamFrame(')}
 ${body(source, 'bool OpenBrewByWeightNetwork::sendStatsStream(')}
 ${body(source, 'bool OpenBrewByWeightNetwork::sendRecordsIndex(')}
 ${body(source, 'bool OpenBrewByWeightNetwork::freshShotSnapshot(')}
+${body(source, 'void OpenBrewByWeightNetwork::buildStatsHeader(')}
 int main(){
   // The header covers the newest window of eligible shots: timed arrivals
   // oldest first, a density curve per scope scaled to its peak, and the
@@ -246,6 +262,24 @@ int main(){
     recent.records[2].goalWeightDg=180;recent.records[2].actualWeightCg=1800;shotLogSetPresetId(recent.records[2],7);
     assert(formatStatsHeader(cache,3,0)&&std::string(cache.header).find("]},\\"preset\\":0,\\"cut\\":{\\"t\\":[360,180,360],\\"p\\":[4,7,4],\\"e\\":[12,0,0],\\"g\\":[0,2,0],\\"n\\":[97,98,100]}}")!=std::string::npos);
     assert(std::string(cache.header).find("]},null],")!=std::string::npos);
+    // A header past its buffer (escaped names, ten-digit numbers, a window
+    // and a guard per shot) is left out and logged once per header identity.
+    recent.count=100;
+    for(size_t i=0;i<recent.count;++i){
+      ShotLogRecord &r=recent.records[i];r={};r.id=i+1;r.shotNumber=4000000000U-i;r.durationDs=300;
+      r.actualWeightCg=3600;r.arrivalDs=60000-i;r.fastBeforeDs=10000+i;r.slowAfterDs=60000+i;
+      r.verdict=i%3;r.goalWeightDg=60000-i;shotLogSetPresetId(r,100+i%8);
+      r.stopDetail=static_cast<uint8_t>(i%2?ShotLogStopDetail::SLOW_MIN_WEIGHT:ShotLogStopDetail::EXTENDED_MAX_WEIGHT);
+      memset(r.presetName,1,sizeof(r.presetName)-1);memset(r.scaleName,1,sizeof(r.scaleName)-1);
+      r.presetName[0]=r.scaleName[0]=char('A'+i%8);
+    }
+    OpenBrewByWeightNetwork::buildStatsHeader(cache,7,100,0);
+    OpenBrewByWeightNetwork::buildStatsHeader(cache,7,100,0);
+    assert(!cache.statsOk&&logLines.size()==1);
+    assert(logLines[0]=="Stats header failed: over 8192 bytes for 100 shots of preset 0; charts not sent");
+    OpenBrewByWeightNetwork::buildStatsHeader(cache,8,100,0);
+    assert(logLines.size()==2);
+    logLines.clear();
     cache=StatsStreamCache{};
   }
   OpenBrewByWeightNetwork network;auto &session=network.uiStreams_[0];

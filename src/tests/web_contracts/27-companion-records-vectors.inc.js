@@ -242,6 +242,8 @@ ${header.slice(header.indexOf('  struct RecordIndexBaseline {'), header.indexOf(
   bool sendStatsStream(UiStreamSession &, const ControlStatusSnapshot &);
   bool sendRecordsIndex(UiStreamSession &, const ControlStatusSnapshot &);
   bool freshShotSnapshot(uint32_t);
+  static void buildStatsHeader(StatsStreamCache &, uint32_t, size_t, uint8_t);
+  static void actionLogf(const char *, ...) { assert(!"every header here fits"); }
   bool companionTraceFrame();
 };
 // sendUiStreamFrame's browser path, which no link case reaches.
@@ -260,6 +262,7 @@ ${block(records, 'bool OpenBrewByWeightNetwork::sendHistoryStream(')}
 ${block(records, 'bool OpenBrewByWeightNetwork::sendStatsStream(')}
 ${block(records, 'bool OpenBrewByWeightNetwork::sendRecordsIndex(')}
 ${block(records, 'bool OpenBrewByWeightNetwork::freshShotSnapshot(')}
+${block(records, 'void OpenBrewByWeightNetwork::buildStatsHeader(')}
 ${block(recordsWork, 'bool companionTraceSink(')}
 ${block(recordsWork, 'bool OpenBrewByWeightNetwork::companionTraceFrame(')}
 // A plain link body (rs, the ping's answer) through the real 4 KiB sealer.

@@ -309,10 +309,7 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
                        "SHOT_STORAGE_BUSY");
     }
     // The Stats stream rebuilds its own header from these identity fields.
-    cache.statsOk = formatStatsHeader(cache, size, static_cast<uint8_t>(presetId));
-    cache.headerEpoch = cache.snapshot.epoch;
-    cache.headerWindow = size;
-    cache.headerPresetId = static_cast<uint8_t>(presetId);
+    buildStatsHeader(cache, cache.snapshot.epoch, size, static_cast<uint8_t>(presetId));
     size_t good = 0;
     for (size_t i = 0; i < cache.snapshot.count; ++i)
       good += shotLogRecordEligible(cache.snapshot.records[i]);

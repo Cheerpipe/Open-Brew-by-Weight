@@ -196,6 +196,7 @@ inline int8_t clampWifiRssi(int32_t rssi) {
 }
 
 struct NetworkWorkBuf;
+struct StatsStreamCache;
 
 // A bound stream and a takeover handshake for the direct channel, one for the
 // companion's (uiStreamFreeSlot).
@@ -1117,6 +1118,8 @@ class OpenBrewByWeightNetwork {
   bool companionLogHoldActive() const;
   bool companionSyncHold() const;
   bool freshShotSnapshot(uint32_t epoch);
+  static void buildStatsHeader(StatsStreamCache &cache, uint32_t epoch, size_t scope,
+                               uint8_t presetId);
   uint8_t beanconquerorEndpoint() const;
   bool companionLinkLogSub(CompanionLinkSlot &slot, const cJSON *frame) const;
   void companionLogService();

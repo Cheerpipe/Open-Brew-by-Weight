@@ -72,8 +72,7 @@
   // The Stats cards draw the Web UI Stats header itself, never during a shot,
   // and leave the Stats stream to rebuild its own header.
   const stats = fixtureJson('integration_stats.json');
-  if (!integrationApi.includes('formatStatsHeader(cache, size, static_cast<uint8_t>(presetId))') ||
-      !integrationApi.includes('cache.headerWindow = size;') ||
+  if (!integrationApi.includes('buildStatsHeader(cache, cache.snapshot.epoch, size, static_cast<uint8_t>(presetId))') ||
       !/integration\/stats"[\s\S]*?companionSyncHold\(\)[\s\S]*?SHOT_STORAGE_BUSY/.test(integrationApi) ||
       !integrationApi.includes('\\"last_shot_curve_v1\\",\\"stats_charts_v1\\"') ||
       !Number.isInteger(stats.good) ||

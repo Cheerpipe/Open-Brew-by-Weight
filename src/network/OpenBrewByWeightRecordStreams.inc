@@ -142,6 +142,23 @@ bool OpenBrewByWeightNetwork::sendHistoryStream(UiStreamSession &session,
 // aggregate, and per-row id/packed-rating/curve hashes, since records are
 // immutable after commit except the packed rating byte — suppresses the
 // send while the page is unchanged.
+// The Stats header for a store epoch, scope and chart preset. One too big for
+// its buffer leaves the charts out, so the Web UI log says so, once per
+// header identity rather than on every request for it.
+void OpenBrewByWeightNetwork::buildStatsHeader(StatsStreamCache &cache, uint32_t epoch,
+                                               size_t scope, uint8_t presetId) {
+  const bool logged = !cache.statsOk && cache.headerEpoch == epoch &&
+                      cache.headerWindow == scope && cache.headerPresetId == presetId;
+  cache.statsOk = formatStatsHeader(cache, scope, presetId);
+  if (!cache.statsOk && !logged)
+    actionLogf("Stats header failed: over %u bytes for %u shots of preset %u; charts not sent",
+               static_cast<unsigned>(sizeof(cache.header)),
+               static_cast<unsigned>(shotLogStatsWindow(scope)), static_cast<unsigned>(presetId));
+  cache.headerEpoch = epoch;
+  cache.headerWindow = scope;
+  cache.headerPresetId = presetId;
+}
+
 __attribute__((optimize("Os")))
 bool OpenBrewByWeightNetwork::sendStatsStream(UiStreamSession &session,
                                          const ControlStatusSnapshot &control) {
@@ -210,12 +227,7 @@ bool OpenBrewByWeightNetwork::sendStatsStream(UiStreamSession &session,
   // page's charts follow.
   const bool header = !rowsOnly && (!cache.valid || cache.headerEpoch != epoch ||
       cache.headerWindow != statsWindow || cache.headerPresetId != statsPreset);
-  if (header) {
-    cache.statsOk = formatStatsHeader(cache, statsWindow, statsPreset);
-    cache.headerEpoch = epoch;
-    cache.headerWindow = statsWindow;
-    cache.headerPresetId = statsPreset;
-  }
+  if (header) buildStatsHeader(cache, epoch, statsWindow, statsPreset);
   const size_t count = stored.count;
   // The order follows the store copy too: another session (or the record
   // index) may have reloaded it since, and the link never rebuilds a header.
