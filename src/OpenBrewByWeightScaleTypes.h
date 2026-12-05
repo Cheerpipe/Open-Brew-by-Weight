@@ -78,7 +78,8 @@ inline int32_t weightToCentigrams(float weightG) {
   // float(INT32_MAX) rounds to 2^31; compare before any integer conversion.
   if (centigrams >= static_cast<float>(INT32_MAX)) return INT32_MAX;
   if (centigrams <= static_cast<float>(INT32_MIN)) return INT32_MIN;
-  return static_cast<int32_t>(centigrams);
+  // Round, not truncate: 36.1 g is 36.0999985f, which truncates to 3609.
+  return static_cast<int32_t>(lroundf(centigrams));
 }
 
 inline void formatWeightCentigrams(int32_t centigrams, char *buffer,

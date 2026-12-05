@@ -1213,6 +1213,8 @@ void p24_preset_bank_size_and_crud_budgets() {
   CHECK(weightToCentigrams(1e30f) == INT32_MAX);
   CHECK(weightToCentigrams(-1e30f) == INT32_MIN);
   CHECK(weightToCentigrams(-1.25f) == -125);
+  CHECK(weightToCentigrams(36.1f) == 3610 && weightToCentigrams(-0.3f) == -30);
+  CHECK(shotLogWeightToCentigrams(36.1f - 36.0f) == 10);
   char formatted[32] = {};
   formatWeightCentigrams(-25, formatted, sizeof(formatted));
   CHECK(strcmp(formatted, "-0.25g") == 0);
