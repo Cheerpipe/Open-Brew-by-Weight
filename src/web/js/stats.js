@@ -3515,9 +3515,10 @@ let detailSeq = 0,
   detailAnims = [];
 // The switch folds or unfolds the cards on screen: what leaves fades first,
 // then each card eases to its new height while what arrives fades in and the
-// stars glide to their new row. The first card below the toolbar keeps its
-// place on screen throughout. Cards off screen, and reduced motion, switch at once.
-async function setShotDetail(next, pick = true) {
+// stars glide to their new row. The card whose tag was clicked, else the first
+// card below the toolbar, keeps its place on screen throughout. Cards off
+// screen, and reduced motion, switch at once.
+async function setShotDetail(next, pick = true, from = null) {
   if (pick) {
     detailBase = next;
     saveStatsChart("detail", next);
@@ -3529,7 +3530,7 @@ async function setShotDetail(next, pick = true) {
     root = document.documentElement.style,
     rows = [...$("shotRows").rows].filter((r) => !r.classList.contains("histDay")),
     line = $("shotStickySentinel").nextElementSibling.getBoundingClientRect().bottom,
-    anchor = rows.find((r) => r.getBoundingClientRect().bottom > line + 24),
+    anchor = from || rows.find((r) => r.getBoundingClientRect().bottom > line + 24),
     anchorTop = anchor?.getBoundingClientRect().top,
     hold = () => {
       const d = anchor?.isConnected ? anchor.getBoundingClientRect().top - anchorTop : 0;
@@ -3641,7 +3642,7 @@ export function init() {
   showShotDetail(detailBase);
   $("shotRows").onclick = (e) => {
     if (detailBase !== "full" && e.target.closest(".shotNum"))
-      setShotDetail(shotDetail() === "full" ? detailBase : "full", false);
+      setShotDetail(shotDetail() === "full" ? detailBase : "full", false, e.target.closest("tr"));
   };
   R.setStatsRenderers({
     renderShots,
