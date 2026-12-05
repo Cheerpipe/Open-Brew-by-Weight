@@ -763,6 +763,7 @@ function headerRecord(r) {
     scale: r.scaleName || "",
     wall: !!r.hasWallTime,
     local: r.endedAtLocalSec || 0,
+    number: r.number ?? r.id,
   };
 }
 // shotLogBadReason: over 12 s with a settled yield over 2 g.
@@ -905,6 +906,7 @@ function statsHeaderOf(rows, window, active, days) {
   for (const k of timed.length ? ["fast", "slow"] : [])
     cons[k[0]] = same(timed, k) ? timed[0][k] : oldestFirst.map((r) => r[k]);
   if (timed.some((r) => r.result)) cons.v = oldestFirst.map((r) => r.result);
+  if (timed.length) cons.n = oldestFirst.map((r) => r.number);
   const presets = [],
     scales = [];
   for (const r of records)
@@ -940,6 +942,7 @@ function statsHeaderOf(rows, window, active, days) {
       t: same(cuts, "goal") ? cuts[0].goal : cuts.map((r) => r.goal),
       p: same(cuts, "preset") ? cuts[0].preset : cuts.map((r) => r.preset),
       e: cuts.map((r) => r.actual - 10 * r.goal),
+      n: cuts.map((r) => r.number),
     };
     if (cuts.some((r) => r.guard)) header.cut.g = cuts.map((r) => r.guard);
   }

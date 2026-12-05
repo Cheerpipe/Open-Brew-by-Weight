@@ -214,7 +214,7 @@ int main(){
     assert(text.rfind("{\\"shotCount\\":",0)==0&&text.compare(text.size()-14,14,"]},\\"preset\\":4}")==0);
     // Eligible: i=0 and 2..10 (i=1 has no yield); timed: 2..10, oldest first,
     // with their shared window and, as one is fast, every stored verdict.
-    assert(text.find("\\"cons\\":{\\"t\\":[290,289,288,287,286,285,284,283,282],\\"p\\":[4,4,4,4,4,4,4,7,4],\\"f\\":250,\\"s\\":320,\\"v\\":[0,0,0,0,0,1,0,0,0]}")!=std::string::npos);
+    assert(text.find("\\"cons\\":{\\"t\\":[290,289,288,287,286,285,284,283,282],\\"p\\":[4,4,4,4,4,4,4,7,4],\\"f\\":250,\\"s\\":320,\\"v\\":[0,0,0,0,0,1,0,0,0],\\"n\\":[90,91,92,93,94,95,96,97,98]}")!=std::string::npos);
     assert(text.find("\\"dens\\":[{\\"lo\\":19,\\"hi\\":38,\\"a\\":25.0,\\"b\\":32.0,\\"shared\\":true,\\"n\\":[1,8,0],\\"h\\":[")!=std::string::npos);
     assert(text.find("]},\\"facets\\":{\\"presets\\":[[4,\\"House\\"],[7,\\"Decaf\\"]],\\"scales\\":[[")!=std::string::npos);
     assert(text.find(",\\"Lunar\\"]]},\\"preset\\":4}")!=std::string::npos&&text.find("Acaia")==std::string::npos);
@@ -241,10 +241,10 @@ int main(){
     // Each window bound is one number when shared, else a series; all on
     // recipe, no verdicts.
     assert(formatStatsHeader(cache,3,4));
-    assert(std::string(cache.header).find("\\"p\\":4,\\"g\\":[0,2],\\"f\\":250,\\"s\\":[330,320]},")!=std::string::npos);
-    assert(std::string(cache.header).find("]},\\"preset\\":4,\\"cut\\":{\\"t\\":360,\\"p\\":4,\\"e\\":[12,0,0],\\"g\\":[0,2,0]}}")!=std::string::npos);
+    assert(std::string(cache.header).find("\\"p\\":4,\\"g\\":[0,2],\\"f\\":250,\\"s\\":[330,320],\\"n\\":[97,98]},")!=std::string::npos);
+    assert(std::string(cache.header).find("]},\\"preset\\":4,\\"cut\\":{\\"t\\":360,\\"p\\":4,\\"e\\":[12,0,0],\\"g\\":[0,2,0],\\"n\\":[97,98,100]}}")!=std::string::npos);
     recent.records[2].goalWeightDg=180;recent.records[2].actualWeightCg=1800;shotLogSetPresetId(recent.records[2],7);
-    assert(formatStatsHeader(cache,3,0)&&std::string(cache.header).find("]},\\"preset\\":0,\\"cut\\":{\\"t\\":[360,180,360],\\"p\\":[4,7,4],\\"e\\":[12,0,0],\\"g\\":[0,2,0]}}")!=std::string::npos);
+    assert(formatStatsHeader(cache,3,0)&&std::string(cache.header).find("]},\\"preset\\":0,\\"cut\\":{\\"t\\":[360,180,360],\\"p\\":[4,7,4],\\"e\\":[12,0,0],\\"g\\":[0,2,0],\\"n\\":[97,98,100]}}")!=std::string::npos);
     assert(std::string(cache.header).find("]},null],")!=std::string::npos);
     cache=StatsStreamCache{};
   }

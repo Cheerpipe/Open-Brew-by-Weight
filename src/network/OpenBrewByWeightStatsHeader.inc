@@ -15,8 +15,8 @@ struct StatsHeaderWork {
   // Aggregate (~0.3 KB), two density charts (~1.2 KB), the consistency and
   // recipe timing series (~0.8 KB at 100 shots sharing one window, ~2 KB with
   // a window and a verdict each), the filter facets (~0.6 KB typical) and the
-  // cut series (~0.8 KB at 100 shots).
-  char header[6144]{};
+  // cut series (~0.8 KB at 100 shots), and the shot numbers of both (~1.4 KB).
+  char header[8192]{};
 };
 
 bool jsonScratchAppend(char *buf, size_t cap, size_t *used, const char *fmt,
@@ -146,14 +146,15 @@ bool appendStatsDensity(StatsHeaderWork &cache, size_t n, size_t *used) {
 // timing chart each shot's own window, fast-before ("f") and slow-after ("s")
 // in tenths of a second (each one number when they share one; absent without
 // timed shots), and, when any is not on recipe, its stored verdict ("v",
-// shotLogResult: 0 on recipe, 1 fast, 2 slow); "facets", the
+// shotLogResult: 0 on recipe, 1 fast, 2 slow), and each shot's number ("n",
+// the tag Shots shows, the id when it has none); "facets", the
 // presets and scales the good shots of the whole log hold, newest first, for
 // the list filter (scales keyed by shotLogScaleKey); and "cut", for the cut
 // accuracy chart: `presetId`'s newest `window` good weight cuts in the scope
 // with a settled weight, oldest first, as their own targets ("t", tenths of a
 // gram, one number when they share one), their presets ("p", likewise), the
-// settled weight's miss from that target ("e", hundredths of a gram) and "g"
-// as above; "preset", the `presetId` they follow, so a page can tell a header
+// settled weight's miss from that target ("e", hundredths of a gram), "g"
+// and "n" as above; "preset", the `presetId` they follow, so a page can tell a header
 // built for an earlier choice. `presetId` 0 is All: no preset chart, and "cut" over every preset.
 __attribute__((optimize("Os")))
 bool formatStatsHeader(StatsHeaderWork &cache, size_t scope, uint8_t presetId) {
@@ -194,12 +195,14 @@ bool formatStatsHeader(StatsHeaderWork &cache, size_t scope, uint8_t presetId) {
   const auto preset = [](const ShotLogRecord &r) { return shotLogPresetId(r); };
   const auto fast = [](const ShotLogRecord &r) { return r.fastBeforeDs; };
   const auto slow = [](const ShotLogRecord &r) { return r.slowAfterDs; };
+  const auto number = [](const ShotLogRecord &r) { return r.shotNumber ? r.shotNumber : r.id; };
   if (!appendStatsSeries(cache, timed, &used, "],\"cons\":{\"t\":[", false, arrival) ||
       !appendStatsShared(cache, timed, &used, ",\"p\":", preset) ||
       !appendStatsSeries(cache, timed, &used, ",\"g\":[", true, statsGuardStop) ||
       (timed && (!appendStatsShared(cache, timed, &used, ",\"f\":", fast) ||
                  !appendStatsShared(cache, timed, &used, ",\"s\":", slow))) ||
       !appendStatsSeries(cache, timed, &used, ",\"v\":[", true, shotLogResult) ||
+      !appendStatsSeries(cache, timed, &used, ",\"n\":[", true, number) ||
       !jsonScratchAppend(out, capacity, &used, "},\"facets\":{\"presets\":["))
     return false;
   uint8_t presets[SHOT_LIST_FILTER_MAX];
@@ -250,6 +253,7 @@ bool formatStatsHeader(StatsHeaderWork &cache, size_t scope, uint8_t presetId) {
         !appendStatsShared(cache, cuts, &used, ",\"p\":", preset) ||
         !appendStatsSeries(cache, cuts, &used, ",\"e\":[", false, miss) ||
         !appendStatsSeries(cache, cuts, &used, ",\"g\":[", true, statsGuardStop) ||
+        !appendStatsSeries(cache, cuts, &used, ",\"n\":[", true, number) ||
         !jsonScratchAppend(out, capacity, &used, "}"))
       return false;
   }

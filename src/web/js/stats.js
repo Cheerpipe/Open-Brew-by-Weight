@@ -700,6 +700,7 @@ function renderStatsDurChart() {
         fastS: at(st.cons.f, i) / 10,
         slowS: at(st.cons.s, i) / 10,
         verdict: st.cons.v?.[i] || 0,
+        number: st.cons.n?.[i],
       };
     }),
     shots = timed.filter((r) => !only || r.presetId === only);
@@ -1281,7 +1282,7 @@ function renderStatsConsistency(shots) {
     edges: ["+" + L(M), sec ? L(1) : __WEBUI_TEXT__("runtime.consistency_avg"), "−" + L(M)],
     pill: (i) =>
       R.sub(__WEBUI_TEXT__("runtime.consistency_pill"), [
-        i + 1,
+        rows[i].number ?? i + 1,
         sec ? "" : " · " + shotPresetName(rows[i]),
         R.axisLabel(rows[i].arrivalS, __WEBUI_TEXT__("runtime.s")),
         signed(rel[i]),
@@ -1385,7 +1386,7 @@ function renderStatsRecipeTiming(shots) {
     ],
     pill: (i) =>
       R.sub(__WEBUI_TEXT__("runtime.consistency_pill"), [
-        i + 1,
+        rows[i].number ?? i + 1,
         several ? " · " + shotPresetName(rows[i]) : "",
         R.axisLabel(rows[i].arrivalS, s),
         signed(vals[i]),
@@ -1408,6 +1409,7 @@ function cutModel(cut) {
       presetId: Array.isArray(cut.p) ? cut.p[i] : cut.p,
       missG: e / 100,
       guard: cut.g?.[i] || 0,
+      number: cut.n?.[i],
     })),
     kind = (r) =>
       r.guard
@@ -1497,7 +1499,7 @@ function renderStatsCutAccuracy(st, nameOf) {
     edges: ["+" + grams(M), __WEBUI_TEXT__("runtime.cut_target"), "−" + grams(M)],
     pill: (i) =>
       R.sub(__WEBUI_TEXT__("runtime.cut_pill"), [
-        i + 1,
+        rows[i].number ?? i + 1,
         nameOf ? " · " + nameOf(rows[i].presetId) : "",
         R.sub(__WEBUI_TEXT__("runtime.cut_of"), [
           grams(rows[i].targetG + rows[i].missG),

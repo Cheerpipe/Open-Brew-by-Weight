@@ -88,7 +88,7 @@ Versioning:
 - [`stats-header-v1.vectors.json`](stats-header-v1.vectors.json): the Web UI
   Stats header (the aggregate, both density charts, the consistency and
   recipe timing series, the filter facets, the chosen preset and its cut
-  series) as the firmware's
+  series, each with its shots' numbers in `n`) as the firmware's
   `formatStatsHeader` builds it over fixed sets of shots. The companion builds
   the same header over the whole history and must reproduce every case. Each
   case gives `window`, the chosen `presetId` the preset chart and cut series
@@ -110,7 +110,7 @@ Versioning:
   `STATS_HEADER_REGENERATE=1 build-host/normal/src/tests/stats_header_host_test`
   (from `./scripts/dev test normal`'s build), then update the companion's copy.
   SHA-256 of the current file:
-  `feecfbda84c5f7e9a6b279c13a0945075cd0d89fd4ed0dd21d804f3e22d358ae`.
+  `fd2ddccb9fb649adf89cbe006751038f9aab99156be80a2ebb56baeb02f30057`.
 - Consumed by the firmware host test `src/tests/stats_header_host_test.cpp`,
   by the Web UI's offline copy (`src/tests/web_contracts/86-offline-copy.inc.js`)
   and by the companion's tests.
@@ -146,7 +146,7 @@ Versioning:
 - Regenerate after a deliberate frame change with
   `COMPANION_RECORDS_REGENERATE=1 node src/tests/check_web_assets.js`, then
   update the companion's copy. SHA-256 of the current file:
-  `51424126919d1aaad1839ddf4ca847ed7ca51ea747d9df9e774da42e053ed70f`.
+  `c289b9bc4e728413ce80cf2dd3725e9964fc87aeda48d7a2ddcd94b6b439a0c1`.
 - Produced and checked byte for byte by the web contract
   `src/tests/web_contracts/27-companion-records-vectors.inc.js`; replayed by
   the companion's sync and replica tests.

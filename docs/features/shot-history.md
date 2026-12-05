@@ -135,7 +135,9 @@ its own. **Spread** is the gap between your fastest and slowest shot, and
 **Not enough shots yet**. Drag the cursor's dot across the chart, or focus it
 and use the arrow keys, to read each shot's time and how far it was from your
 average. On a touch screen, put your finger on the dot itself to grab it;
-anywhere else, the chart scrolls the page as usual.
+anywhere else, the chart scrolls the page as usual. The cursor's label starts
+with the shot's own number, the same one on its card, whatever the window
+size, so you can find that shot in the list.
 
 The **Recipe timing** chart puts the same shots back against your recipe:
 were they on time, and if not, which way did they miss? It is drawn like Shot
