@@ -503,6 +503,10 @@
 
 /* The corner tag fuses to the card's top-left border; the card's deeper
    top padding gives it a band of its own clear of the metrics. */
+#shotTable.foldable .shotNum {
+  cursor: pointer;
+}
+
 #shotTable .shotNum {
   position: absolute;
   top: -1px;

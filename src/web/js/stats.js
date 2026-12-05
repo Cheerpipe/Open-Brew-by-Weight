@@ -3491,9 +3491,15 @@ const shotDetails = () => [
   ["full", __WEBUI_TEXT__("stats.card_detail_full"), __WEBUI_TEXT__("stats.card_detail_full_hint")],
 ];
 const shotDetail = () => $("shotTable").dataset.detail || "full";
+// The level this browser chose; a card's number tag unfolds every card to Full
+// and back without changing it.
+let detailBase = "full";
 function showShotDetail(v) {
   $("shotTable").dataset.detail = v;
-  $("shotDetailButton").querySelector(".t").textContent = shotDetails().find((d) => d[0] === v)[1];
+  $("shotTable").classList.toggle("foldable", detailBase !== "full");
+  $("shotDetailButton").querySelector(".t").textContent = shotDetails().find(
+    (d) => d[0] === detailBase,
+  )[1];
 }
 // What comes and goes between levels: a card's cells and the charts in its chart cell.
 const detailParts = (r) => [...r.cells, ...r.querySelectorAll(".shotSparkCell > *")];
@@ -3509,8 +3515,12 @@ let detailSeq = 0,
 // then each card eases to its new height while what arrives fades in and the
 // stars glide to their new row. The first card below the toolbar keeps its
 // place on screen throughout. Cards off screen, and reduced motion, switch at once.
-async function setShotDetail(next) {
-  if (next === shotDetail()) return;
+async function setShotDetail(next, pick = true) {
+  if (pick) {
+    detailBase = next;
+    saveStatsChart("detail", next);
+  }
+  if (next === shotDetail()) return showShotDetail(next);
   const prev = shotDetail(),
     seq = ++detailSeq,
     table = $("shotTable"),
@@ -3540,7 +3550,6 @@ async function setShotDetail(next) {
     ),
     fold = { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" };
   detailAnims.forEach((a) => a.cancel());
-  saveStatsChart("detail", next);
   showShotDetail(next);
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return hold();
   // What the next level hides, read before anything paints, fades out in place.
@@ -3626,7 +3635,12 @@ export function init() {
   if (spanOk(saved.span)) R.uiState.statsSpan = saved.span;
   if (Number.isInteger(saved.preset) && saved.preset >= 0) R.uiState.statsPreset = saved.preset;
   if (saved.band === "ewma") R.uiState.statsBand = "ewma";
-  showShotDetail(["compact", "basic"].includes(saved.detail) ? saved.detail : "full");
+  detailBase = ["compact", "basic"].includes(saved.detail) ? saved.detail : "full";
+  showShotDetail(detailBase);
+  $("shotRows").onclick = (e) => {
+    if (detailBase !== "full" && e.target.closest(".shotNum"))
+      setShotDetail(shotDetail() === "full" ? detailBase : "full", false);
+  };
   R.setStatsRenderers({
     renderShots,
     renderStatsDurChart,
@@ -3783,7 +3797,7 @@ export function init() {
         shotDetails().map(([v, text, hint]) => ({
           text,
           hint,
-          on: v === shotDetail(),
+          on: v === detailBase,
           pick: () => setShotDetail(v),
         })),
       ),

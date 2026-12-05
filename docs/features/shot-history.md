@@ -455,6 +455,10 @@ looking at stays in place on the screen; with reduced motion turned on in
 your device's settings, the cards switch at once. Each browser remembers its
 own choice, like the Stats chart choices: the controller never stores it.
 
+In Compact or Basic, tap a card's number tag to open every card to Full, and
+tap it again to return to your choice. This is a quick look: it does not
+change the level your browser remembers.
+
 Narrow the list with the **Filter** control next to the sort order. Tick
 **Fast**, **Slow**, or **On recipe** to see only shots with that result; only
 shots stopped by weight with a measured arrival time have one, so a result
