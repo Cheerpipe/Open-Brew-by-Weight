@@ -7,7 +7,8 @@ Use this list to publish a firmware version. It assumes the
    included.
 2. Set `VERSION` to the new `MAJOR.MINOR.PATCH`, higher than every published
    version (OTA refuses older images), and add its entry to
-   [CHANGELOG](../CHANGELOG.md). Commit both.
+   [CHANGELOG](../CHANGELOG.md), turning the `Unreleased` section, if any,
+   into that entry. Commit both.
 3. Run `./scripts/dev validate --risk R3`. It builds the development and the
    release image of every official pair and checks each against its size
    baseline.

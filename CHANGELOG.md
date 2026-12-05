@@ -4,6 +4,14 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## Unreleased
+
+- **Weights saved exactly as the scale shows them:** a yield your scale showed
+  as 36.1 g was sometimes saved as 36.09 g, so Cut accuracy could show a
+  0.1 g miss as 0.09 g. New shots keep the scale's value. Shots saved before
+  this update keep their original weights, so some of them may still read
+  0.01 g low.
+
 ## 2.1.0 — 2026-11-29
 
 Update over Wi-Fi from 2.0.0 as usual: your settings, recipes and shots are
