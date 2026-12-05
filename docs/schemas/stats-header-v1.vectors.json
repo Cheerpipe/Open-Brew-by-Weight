@@ -6,6 +6,7 @@
 			"presetId":	2,
 			"rows":	[{
 					"id":	70,
+					"number":	50,
 					"durationS":	20.6,
 					"actualG":	40.85,
 					"avgFlowGS":	1.95,
@@ -25,6 +26,7 @@
 					"badReason":	null
 				}, {
 					"id":	69,
+					"number":	49,
 					"durationS":	21.4,
 					"actualG":	36.59,
 					"avgFlowGS":	1.71,
@@ -44,6 +46,7 @@
 					"badReason":	null
 				}, {
 					"id":	68,
+					"number":	48,
 					"durationS":	24.1,
 					"actualG":	32.51,
 					"avgFlowGS":	1.79,
@@ -63,6 +66,7 @@
 					"badReason":	null
 				}, {
 					"id":	67,
+					"number":	47,
 					"durationS":	21.5,
 					"actualG":	40.97,
 					"avgFlowGS":	2.58,
@@ -82,6 +86,7 @@
 					"badReason":	null
 				}, {
 					"id":	66,
+					"number":	46,
 					"durationS":	25.8,
 					"actualG":	38.56,
 					"avgFlowGS":	2.78,
@@ -101,6 +106,7 @@
 					"badReason":	null
 				}, {
 					"id":	65,
+					"number":	45,
 					"durationS":	28,
 					"actualG":	32.98,
 					"avgFlowGS":	2.88,
@@ -120,6 +126,7 @@
 					"badReason":	null
 				}, {
 					"id":	64,
+					"number":	44,
 					"durationS":	32.4,
 					"actualG":	40.47,
 					"avgFlowGS":	2.42,
@@ -139,6 +146,7 @@
 					"badReason":	null
 				}, {
 					"id":	63,
+					"number":	43,
 					"durationS":	22.8,
 					"actualG":	35.58,
 					"avgFlowGS":	null,
@@ -158,6 +166,7 @@
 					"badReason":	null
 				}, {
 					"id":	62,
+					"number":	42,
 					"durationS":	28,
 					"actualG":	36.84,
 					"avgFlowGS":	null,
@@ -177,6 +186,7 @@
 					"badReason":	null
 				}, {
 					"id":	61,
+					"number":	41,
 					"durationS":	27.7,
 					"actualG":	38.24,
 					"avgFlowGS":	2.59,
@@ -196,6 +206,7 @@
 					"badReason":	null
 				}, {
 					"id":	60,
+					"number":	40,
 					"durationS":	27.6,
 					"actualG":	34.09,
 					"avgFlowGS":	null,
@@ -215,6 +226,7 @@
 					"badReason":	null
 				}, {
 					"id":	59,
+					"number":	39,
 					"durationS":	29.9,
 					"actualG":	32.5,
 					"avgFlowGS":	2.61,
@@ -234,6 +246,7 @@
 					"badReason":	null
 				}, {
 					"id":	58,
+					"number":	38,
 					"durationS":	27.4,
 					"actualG":	32.27,
 					"avgFlowGS":	2.87,
@@ -253,6 +266,7 @@
 					"badReason":	null
 				}, {
 					"id":	57,
+					"number":	37,
 					"durationS":	25.6,
 					"actualG":	40.51,
 					"avgFlowGS":	1.26,
@@ -272,6 +286,7 @@
 					"badReason":	null
 				}, {
 					"id":	56,
+					"number":	36,
 					"durationS":	28.9,
 					"actualG":	33.69,
 					"avgFlowGS":	1.67,
@@ -291,6 +306,7 @@
 					"badReason":	null
 				}, {
 					"id":	55,
+					"number":	35,
 					"durationS":	33.8,
 					"actualG":	34.25,
 					"avgFlowGS":	2.62,
@@ -310,6 +326,7 @@
 					"badReason":	null
 				}, {
 					"id":	54,
+					"number":	34,
 					"durationS":	21.6,
 					"actualG":	39.19,
 					"avgFlowGS":	2.71,
@@ -329,6 +346,7 @@
 					"badReason":	null
 				}, {
 					"id":	53,
+					"number":	33,
 					"durationS":	28.3,
 					"actualG":	32.46,
 					"avgFlowGS":	1.3,
@@ -348,6 +366,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	32,
 					"durationS":	32.7,
 					"actualG":	40.87,
 					"avgFlowGS":	null,
@@ -367,6 +386,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	31,
 					"durationS":	24.2,
 					"actualG":	35.09,
 					"avgFlowGS":	2.29,
@@ -386,6 +406,7 @@
 					"badReason":	null
 				}, {
 					"id":	50,
+					"number":	30,
 					"durationS":	24.2,
 					"actualG":	38,
 					"avgFlowGS":	1.23,
@@ -405,6 +426,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	29,
 					"durationS":	21.8,
 					"actualG":	33.25,
 					"avgFlowGS":	2.53,
@@ -424,6 +446,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	null,
 					"durationS":	22.1,
 					"actualG":	35.58,
 					"avgFlowGS":	2.66,
@@ -443,6 +466,7 @@
 					"badReason":	null
 				}, {
 					"id":	47,
+					"number":	null,
 					"durationS":	25.5,
 					"actualG":	39.92,
 					"avgFlowGS":	2.73,
@@ -462,6 +486,7 @@
 					"badReason":	null
 				}, {
 					"id":	46,
+					"number":	null,
 					"durationS":	23.8,
 					"actualG":	39.8,
 					"avgFlowGS":	1.54,
@@ -481,6 +506,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	null,
 					"durationS":	22.7,
 					"actualG":	33.43,
 					"avgFlowGS":	1.65,
@@ -500,6 +526,7 @@
 					"badReason":	null
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	28.5,
 					"actualG":	32.62,
 					"avgFlowGS":	2.46,
@@ -519,6 +546,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	28.7,
 					"actualG":	37.39,
 					"avgFlowGS":	2.25,
@@ -538,6 +566,7 @@
 					"badReason":	null
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	20.6,
 					"actualG":	32.61,
 					"avgFlowGS":	1.1,
@@ -557,6 +586,7 @@
 					"badReason":	null
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	26,
 					"actualG":	39.24,
 					"avgFlowGS":	2.49,
@@ -606,7 +636,7 @@
 					"f":	250,
 					"s":	320,
 					"v":	[1, 2, 2, 1, 2, 0, 0, 0, 1, 2],
-					"n":	[61, 62, 63, 64, 65, 66, 67, 68, 69, 70]
+					"n":	[41, 42, 43, 44, 45, 46, 47, 48, 49, 50]
 				},
 				"facets":	{
 					"presets":	[[3, "Ethiopia"], [1, "House"], [2, "Decaf \"Swiss\""]],
@@ -618,7 +648,7 @@
 					"p":	2,
 					"e":	[524, -150, -91, 356],
 					"g":	[2, 2, 1, 1],
-					"n":	[41, 59, 60, 66]
+					"n":	[41, 39, 40, 46]
 				}
 			}
 		}, {
@@ -627,6 +657,7 @@
 			"presetId":	9,
 			"rows":	[{
 					"id":	110,
+					"number":	90,
 					"durationS":	31.9,
 					"actualG":	38.1,
 					"avgFlowGS":	1.99,
@@ -646,6 +677,7 @@
 					"badReason":	null
 				}, {
 					"id":	109,
+					"number":	89,
 					"durationS":	24.7,
 					"actualG":	36.52,
 					"avgFlowGS":	2.79,
@@ -665,6 +697,7 @@
 					"badReason":	null
 				}, {
 					"id":	108,
+					"number":	88,
 					"durationS":	21.4,
 					"actualG":	32.34,
 					"avgFlowGS":	2.22,
@@ -684,6 +717,7 @@
 					"badReason":	null
 				}, {
 					"id":	107,
+					"number":	null,
 					"durationS":	11.6,
 					"actualG":	35.75,
 					"avgFlowGS":	null,
@@ -703,6 +737,7 @@
 					"badReason":	"short"
 				}, {
 					"id":	106,
+					"number":	86,
 					"durationS":	32.6,
 					"actualG":	40.95,
 					"avgFlowGS":	null,
@@ -722,6 +757,7 @@
 					"badReason":	null
 				}, {
 					"id":	105,
+					"number":	85,
 					"durationS":	20.6,
 					"actualG":	36.73,
 					"avgFlowGS":	1.92,
@@ -741,6 +777,7 @@
 					"badReason":	null
 				}, {
 					"id":	104,
+					"number":	84,
 					"durationS":	28,
 					"actualG":	39.73,
 					"avgFlowGS":	null,
@@ -760,6 +797,7 @@
 					"badReason":	null
 				}, {
 					"id":	103,
+					"number":	null,
 					"durationS":	21.2,
 					"actualG":	null,
 					"avgFlowGS":	null,
@@ -779,6 +817,7 @@
 					"badReason":	"no_yield"
 				}, {
 					"id":	102,
+					"number":	82,
 					"durationS":	28.3,
 					"actualG":	37.93,
 					"avgFlowGS":	1.29,
@@ -798,6 +837,7 @@
 					"badReason":	null
 				}, {
 					"id":	101,
+					"number":	81,
 					"durationS":	31.9,
 					"actualG":	35.65,
 					"avgFlowGS":	1.86,
@@ -817,6 +857,7 @@
 					"badReason":	null
 				}, {
 					"id":	100,
+					"number":	80,
 					"durationS":	23.1,
 					"actualG":	34.98,
 					"avgFlowGS":	1.99,
@@ -836,6 +877,7 @@
 					"badReason":	null
 				}, {
 					"id":	99,
+					"number":	null,
 					"durationS":	20.1,
 					"actualG":	1.03,
 					"avgFlowGS":	1.65,
@@ -855,6 +897,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	98,
+					"number":	78,
 					"durationS":	24.2,
 					"actualG":	33.16,
 					"avgFlowGS":	null,
@@ -874,6 +917,7 @@
 					"badReason":	null
 				}, {
 					"id":	97,
+					"number":	77,
 					"durationS":	31.6,
 					"actualG":	36.06,
 					"avgFlowGS":	2.23,
@@ -893,6 +937,7 @@
 					"badReason":	null
 				}, {
 					"id":	96,
+					"number":	76,
 					"durationS":	25.3,
 					"actualG":	32.32,
 					"avgFlowGS":	1.27,
@@ -912,6 +957,7 @@
 					"badReason":	null
 				}, {
 					"id":	95,
+					"number":	null,
 					"durationS":	11.7,
 					"actualG":	35.8,
 					"avgFlowGS":	2.93,
@@ -931,6 +977,7 @@
 					"badReason":	"short"
 				}, {
 					"id":	94,
+					"number":	74,
 					"durationS":	22.4,
 					"actualG":	40.12,
 					"avgFlowGS":	1.3,
@@ -950,6 +997,7 @@
 					"badReason":	null
 				}, {
 					"id":	93,
+					"number":	73,
 					"durationS":	21.7,
 					"actualG":	40.5,
 					"avgFlowGS":	1.22,
@@ -969,6 +1017,7 @@
 					"badReason":	null
 				}, {
 					"id":	92,
+					"number":	72,
 					"durationS":	28.8,
 					"actualG":	40.68,
 					"avgFlowGS":	2.39,
@@ -988,6 +1037,7 @@
 					"badReason":	null
 				}, {
 					"id":	91,
+					"number":	null,
 					"durationS":	29.1,
 					"actualG":	null,
 					"avgFlowGS":	1.38,
@@ -1007,6 +1057,7 @@
 					"badReason":	"no_yield"
 				}, {
 					"id":	90,
+					"number":	70,
 					"durationS":	21.7,
 					"actualG":	35.46,
 					"avgFlowGS":	1.01,
@@ -1026,6 +1077,7 @@
 					"badReason":	null
 				}, {
 					"id":	89,
+					"number":	69,
 					"durationS":	20.1,
 					"actualG":	37.53,
 					"avgFlowGS":	2.6,
@@ -1045,6 +1097,7 @@
 					"badReason":	null
 				}, {
 					"id":	88,
+					"number":	68,
 					"durationS":	24.9,
 					"actualG":	36.38,
 					"avgFlowGS":	2.13,
@@ -1064,6 +1117,7 @@
 					"badReason":	null
 				}, {
 					"id":	87,
+					"number":	null,
 					"durationS":	25.6,
 					"actualG":	0.62,
 					"avgFlowGS":	2.43,
@@ -1083,6 +1137,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	86,
+					"number":	66,
 					"durationS":	31.1,
 					"actualG":	34.29,
 					"avgFlowGS":	1.58,
@@ -1102,6 +1157,7 @@
 					"badReason":	null
 				}, {
 					"id":	85,
+					"number":	65,
 					"durationS":	27.3,
 					"actualG":	35.37,
 					"avgFlowGS":	null,
@@ -1121,6 +1177,7 @@
 					"badReason":	null
 				}, {
 					"id":	84,
+					"number":	64,
 					"durationS":	31.2,
 					"actualG":	38.14,
 					"avgFlowGS":	null,
@@ -1140,6 +1197,7 @@
 					"badReason":	null
 				}, {
 					"id":	83,
+					"number":	null,
 					"durationS":	9.4,
 					"actualG":	35.82,
 					"avgFlowGS":	1.86,
@@ -1159,6 +1217,7 @@
 					"badReason":	"short"
 				}, {
 					"id":	82,
+					"number":	62,
 					"durationS":	32.1,
 					"actualG":	39.27,
 					"avgFlowGS":	1.82,
@@ -1178,6 +1237,7 @@
 					"badReason":	null
 				}, {
 					"id":	81,
+					"number":	61,
 					"durationS":	27.2,
 					"actualG":	40.77,
 					"avgFlowGS":	1.21,
@@ -1197,6 +1257,7 @@
 					"badReason":	null
 				}, {
 					"id":	80,
+					"number":	60,
 					"durationS":	26.1,
 					"actualG":	38.54,
 					"avgFlowGS":	2.21,
@@ -1216,6 +1277,7 @@
 					"badReason":	null
 				}, {
 					"id":	79,
+					"number":	null,
 					"durationS":	32.9,
 					"actualG":	null,
 					"avgFlowGS":	2.94,
@@ -1235,6 +1297,7 @@
 					"badReason":	"no_yield"
 				}, {
 					"id":	78,
+					"number":	58,
 					"durationS":	34.2,
 					"actualG":	38.13,
 					"avgFlowGS":	1.86,
@@ -1254,6 +1317,7 @@
 					"badReason":	null
 				}, {
 					"id":	77,
+					"number":	57,
 					"durationS":	22.1,
 					"actualG":	33.4,
 					"avgFlowGS":	1.04,
@@ -1273,6 +1337,7 @@
 					"badReason":	null
 				}, {
 					"id":	76,
+					"number":	56,
 					"durationS":	33.6,
 					"actualG":	36.49,
 					"avgFlowGS":	1.59,
@@ -1292,6 +1357,7 @@
 					"badReason":	null
 				}, {
 					"id":	75,
+					"number":	null,
 					"durationS":	22,
 					"actualG":	1.88,
 					"avgFlowGS":	1.92,
@@ -1311,6 +1377,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	74,
+					"number":	54,
 					"durationS":	22.6,
 					"actualG":	38.01,
 					"avgFlowGS":	2.94,
@@ -1330,6 +1397,7 @@
 					"badReason":	null
 				}, {
 					"id":	73,
+					"number":	53,
 					"durationS":	25.8,
 					"actualG":	36.17,
 					"avgFlowGS":	null,
@@ -1349,6 +1417,7 @@
 					"badReason":	null
 				}, {
 					"id":	72,
+					"number":	52,
 					"durationS":	30.5,
 					"actualG":	40.03,
 					"avgFlowGS":	null,
@@ -1368,6 +1437,7 @@
 					"badReason":	null
 				}, {
 					"id":	71,
+					"number":	null,
 					"durationS":	12,
 					"actualG":	32.77,
 					"avgFlowGS":	1.35,
@@ -1387,6 +1457,7 @@
 					"badReason":	"short"
 				}, {
 					"id":	70,
+					"number":	50,
 					"durationS":	33.4,
 					"actualG":	33.56,
 					"avgFlowGS":	2.03,
@@ -1406,6 +1477,7 @@
 					"badReason":	null
 				}, {
 					"id":	69,
+					"number":	49,
 					"durationS":	26.1,
 					"actualG":	36.82,
 					"avgFlowGS":	1.34,
@@ -1425,6 +1497,7 @@
 					"badReason":	null
 				}, {
 					"id":	68,
+					"number":	48,
 					"durationS":	29.4,
 					"actualG":	40.73,
 					"avgFlowGS":	1.74,
@@ -1444,6 +1517,7 @@
 					"badReason":	null
 				}, {
 					"id":	67,
+					"number":	null,
 					"durationS":	24.4,
 					"actualG":	null,
 					"avgFlowGS":	2.97,
@@ -1463,6 +1537,7 @@
 					"badReason":	"no_yield"
 				}, {
 					"id":	66,
+					"number":	46,
 					"durationS":	26,
 					"actualG":	37.03,
 					"avgFlowGS":	null,
@@ -1482,6 +1557,7 @@
 					"badReason":	null
 				}, {
 					"id":	65,
+					"number":	45,
 					"durationS":	24.9,
 					"actualG":	34.22,
 					"avgFlowGS":	2.28,
@@ -1501,6 +1577,7 @@
 					"badReason":	null
 				}, {
 					"id":	64,
+					"number":	44,
 					"durationS":	27.7,
 					"actualG":	39.96,
 					"avgFlowGS":	1.22,
@@ -1520,6 +1597,7 @@
 					"badReason":	null
 				}, {
 					"id":	63,
+					"number":	null,
 					"durationS":	31,
 					"actualG":	0.6,
 					"avgFlowGS":	1.1,
@@ -1539,6 +1617,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	62,
+					"number":	42,
 					"durationS":	28.9,
 					"actualG":	32.28,
 					"avgFlowGS":	1.57,
@@ -1558,6 +1637,7 @@
 					"badReason":	null
 				}, {
 					"id":	61,
+					"number":	41,
 					"durationS":	27.9,
 					"actualG":	34.57,
 					"avgFlowGS":	2.45,
@@ -1577,6 +1657,7 @@
 					"badReason":	null
 				}, {
 					"id":	60,
+					"number":	40,
 					"durationS":	20.6,
 					"actualG":	39.9,
 					"avgFlowGS":	1.42,
@@ -1596,6 +1677,7 @@
 					"badReason":	null
 				}, {
 					"id":	59,
+					"number":	null,
 					"durationS":	11.8,
 					"actualG":	33.14,
 					"avgFlowGS":	null,
@@ -1615,6 +1697,7 @@
 					"badReason":	"short"
 				}, {
 					"id":	58,
+					"number":	null,
 					"durationS":	20.5,
 					"actualG":	35.03,
 					"avgFlowGS":	1.79,
@@ -1634,6 +1717,7 @@
 					"badReason":	null
 				}, {
 					"id":	57,
+					"number":	null,
 					"durationS":	32.3,
 					"actualG":	33.24,
 					"avgFlowGS":	null,
@@ -1653,6 +1737,7 @@
 					"badReason":	null
 				}, {
 					"id":	56,
+					"number":	null,
 					"durationS":	25.3,
 					"actualG":	34.68,
 					"avgFlowGS":	2.4,
@@ -1672,6 +1757,7 @@
 					"badReason":	null
 				}, {
 					"id":	55,
+					"number":	null,
 					"durationS":	33.8,
 					"actualG":	null,
 					"avgFlowGS":	2.41,
@@ -1691,6 +1777,7 @@
 					"badReason":	"no_yield"
 				}, {
 					"id":	54,
+					"number":	null,
 					"durationS":	34.1,
 					"actualG":	35.23,
 					"avgFlowGS":	1.14,
@@ -1710,6 +1797,7 @@
 					"badReason":	null
 				}, {
 					"id":	53,
+					"number":	null,
 					"durationS":	22.1,
 					"actualG":	39.3,
 					"avgFlowGS":	2.32,
@@ -1729,6 +1817,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	null,
 					"durationS":	26.1,
 					"actualG":	35.29,
 					"avgFlowGS":	null,
@@ -1748,6 +1837,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	null,
 					"durationS":	32.2,
 					"actualG":	1.12,
 					"avgFlowGS":	1.13,
@@ -1767,6 +1857,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	50,
+					"number":	null,
 					"durationS":	30.8,
 					"actualG":	39.75,
 					"avgFlowGS":	2.75,
@@ -1786,6 +1877,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	null,
 					"durationS":	25.8,
 					"actualG":	39.01,
 					"avgFlowGS":	null,
@@ -1805,6 +1897,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	null,
 					"durationS":	34.4,
 					"actualG":	34.24,
 					"avgFlowGS":	1.27,
@@ -1824,6 +1917,7 @@
 					"badReason":	null
 				}, {
 					"id":	47,
+					"number":	null,
 					"durationS":	8.7,
 					"actualG":	35.94,
 					"avgFlowGS":	1.85,
@@ -1843,6 +1937,7 @@
 					"badReason":	"short"
 				}, {
 					"id":	46,
+					"number":	null,
 					"durationS":	24,
 					"actualG":	33.6,
 					"avgFlowGS":	1.34,
@@ -1862,6 +1957,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	null,
 					"durationS":	26.8,
 					"actualG":	33.94,
 					"avgFlowGS":	1.06,
@@ -1881,6 +1977,7 @@
 					"badReason":	null
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	20.1,
 					"actualG":	32.17,
 					"avgFlowGS":	2.73,
@@ -1900,6 +1997,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	25.3,
 					"actualG":	null,
 					"avgFlowGS":	2.83,
@@ -1919,6 +2017,7 @@
 					"badReason":	"no_yield"
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	33.7,
 					"actualG":	37.21,
 					"avgFlowGS":	1.9,
@@ -1938,6 +2037,7 @@
 					"badReason":	null
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	32.4,
 					"actualG":	37.04,
 					"avgFlowGS":	null,
@@ -1979,7 +2079,7 @@
 					"f":	[240, 230, 220, 230, 240, 230, 260, 240, 250, 220, 240, 220, 240, 220, 260, 240, 240, 250, 260, 250, 250, 240, 240, 260, 260, 220, 220, 230, 260, 250, 260, 240, 250, 260, 250, 260, 230, 250, 220, 260],
 					"s":	[330, 310, 300, 330, 310, 320, 330, 320, 330, 310, 300, 340, 320, 320, 320, 330, 310, 300, 340, 320, 330, 320, 340, 320, 340, 300, 300, 340, 320, 330, 330, 340, 340, 340, 320, 340, 340, 300, 320, 310],
 					"v":	[0, 1, 0, 1, 2, 2, 2, 2, 2, 1, 0, 0, 1, 2, 0, 2, 2, 1, 2, 1, 2, 2, 0, 1, 0, 0, 2, 2, 1, 2, 2, 0, 0, 1, 2, 2, 1, 1, 0, 2],
-					"n":	[45, 46, 49, 50, 52, 54, 56, 57, 60, 61, 62, 64, 65, 66, 69, 70, 72, 74, 76, 77, 80, 81, 82, 84, 85, 86, 89, 90, 92, 94, 96, 97, 100, 101, 102, 104, 105, 106, 109, 110]
+					"n":	[45, 46, 49, 50, 52, 54, 56, 57, 40, 41, 42, 44, 45, 46, 49, 50, 52, 54, 56, 57, 60, 61, 62, 64, 65, 66, 69, 70, 72, 74, 76, 77, 80, 81, 82, 84, 85, 86, 89, 90]
 				},
 				"facets":	{
 					"presets":	[[3, "Ethiopia"], [2, "Decaf \"Swiss\""], [1, "House"]],
@@ -1993,6 +2093,7 @@
 			"presetId":	1,
 			"rows":	[{
 					"id":	170,
+					"number":	150,
 					"durationS":	30.3,
 					"actualG":	32.71,
 					"avgFlowGS":	2.56,
@@ -2012,6 +2113,7 @@
 					"badReason":	null
 				}, {
 					"id":	169,
+					"number":	149,
 					"durationS":	29.5,
 					"actualG":	32.67,
 					"avgFlowGS":	1.72,
@@ -2031,6 +2133,7 @@
 					"badReason":	null
 				}, {
 					"id":	168,
+					"number":	148,
 					"durationS":	27.9,
 					"actualG":	32.71,
 					"avgFlowGS":	1.01,
@@ -2050,6 +2153,7 @@
 					"badReason":	null
 				}, {
 					"id":	167,
+					"number":	147,
 					"durationS":	28.6,
 					"actualG":	37.84,
 					"avgFlowGS":	2.58,
@@ -2069,6 +2173,7 @@
 					"badReason":	null
 				}, {
 					"id":	166,
+					"number":	146,
 					"durationS":	26.6,
 					"actualG":	38.66,
 					"avgFlowGS":	2.78,
@@ -2088,6 +2193,7 @@
 					"badReason":	null
 				}, {
 					"id":	165,
+					"number":	145,
 					"durationS":	33,
 					"actualG":	38.24,
 					"avgFlowGS":	2.97,
@@ -2107,6 +2213,7 @@
 					"badReason":	null
 				}, {
 					"id":	164,
+					"number":	144,
 					"durationS":	32.6,
 					"actualG":	34.59,
 					"avgFlowGS":	1.02,
@@ -2126,6 +2233,7 @@
 					"badReason":	null
 				}, {
 					"id":	163,
+					"number":	143,
 					"durationS":	33.6,
 					"actualG":	39.09,
 					"avgFlowGS":	1.86,
@@ -2145,6 +2253,7 @@
 					"badReason":	null
 				}, {
 					"id":	162,
+					"number":	142,
 					"durationS":	28.5,
 					"actualG":	33.42,
 					"avgFlowGS":	1.17,
@@ -2164,6 +2273,7 @@
 					"badReason":	null
 				}, {
 					"id":	161,
+					"number":	141,
 					"durationS":	25.2,
 					"actualG":	38.17,
 					"avgFlowGS":	1.62,
@@ -2183,6 +2293,7 @@
 					"badReason":	null
 				}, {
 					"id":	160,
+					"number":	140,
 					"durationS":	33.3,
 					"actualG":	38.56,
 					"avgFlowGS":	1.09,
@@ -2202,6 +2313,7 @@
 					"badReason":	null
 				}, {
 					"id":	159,
+					"number":	139,
 					"durationS":	34.7,
 					"actualG":	32.75,
 					"avgFlowGS":	1.61,
@@ -2221,6 +2333,7 @@
 					"badReason":	null
 				}, {
 					"id":	158,
+					"number":	138,
 					"durationS":	24.1,
 					"actualG":	40.66,
 					"avgFlowGS":	2.59,
@@ -2240,6 +2353,7 @@
 					"badReason":	null
 				}, {
 					"id":	157,
+					"number":	137,
 					"durationS":	32.3,
 					"actualG":	39.44,
 					"avgFlowGS":	null,
@@ -2259,6 +2373,7 @@
 					"badReason":	null
 				}, {
 					"id":	156,
+					"number":	136,
 					"durationS":	23.2,
 					"actualG":	36.23,
 					"avgFlowGS":	1.38,
@@ -2278,6 +2393,7 @@
 					"badReason":	null
 				}, {
 					"id":	155,
+					"number":	135,
 					"durationS":	23.5,
 					"actualG":	33.23,
 					"avgFlowGS":	1.39,
@@ -2297,6 +2413,7 @@
 					"badReason":	null
 				}, {
 					"id":	154,
+					"number":	134,
 					"durationS":	32,
 					"actualG":	39.79,
 					"avgFlowGS":	2.76,
@@ -2316,6 +2433,7 @@
 					"badReason":	null
 				}, {
 					"id":	153,
+					"number":	133,
 					"durationS":	32.3,
 					"actualG":	32.54,
 					"avgFlowGS":	null,
@@ -2335,6 +2453,7 @@
 					"badReason":	null
 				}, {
 					"id":	152,
+					"number":	132,
 					"durationS":	28.1,
 					"actualG":	32.76,
 					"avgFlowGS":	1.83,
@@ -2354,6 +2473,7 @@
 					"badReason":	null
 				}, {
 					"id":	151,
+					"number":	131,
 					"durationS":	25.6,
 					"actualG":	35.18,
 					"avgFlowGS":	null,
@@ -2373,6 +2493,7 @@
 					"badReason":	null
 				}, {
 					"id":	150,
+					"number":	130,
 					"durationS":	29.7,
 					"actualG":	37.67,
 					"avgFlowGS":	1.56,
@@ -2392,6 +2513,7 @@
 					"badReason":	null
 				}, {
 					"id":	149,
+					"number":	129,
 					"durationS":	25,
 					"actualG":	33.1,
 					"avgFlowGS":	2.87,
@@ -2411,6 +2533,7 @@
 					"badReason":	null
 				}, {
 					"id":	148,
+					"number":	128,
 					"durationS":	34.8,
 					"actualG":	32.26,
 					"avgFlowGS":	2.95,
@@ -2430,6 +2553,7 @@
 					"badReason":	null
 				}, {
 					"id":	147,
+					"number":	127,
 					"durationS":	22.4,
 					"actualG":	36.91,
 					"avgFlowGS":	1.07,
@@ -2449,6 +2573,7 @@
 					"badReason":	null
 				}, {
 					"id":	146,
+					"number":	126,
 					"durationS":	31.5,
 					"actualG":	32.84,
 					"avgFlowGS":	2.92,
@@ -2468,6 +2593,7 @@
 					"badReason":	null
 				}, {
 					"id":	145,
+					"number":	125,
 					"durationS":	32.8,
 					"actualG":	32.55,
 					"avgFlowGS":	1.97,
@@ -2487,6 +2613,7 @@
 					"badReason":	null
 				}, {
 					"id":	144,
+					"number":	124,
 					"durationS":	30,
 					"actualG":	34.89,
 					"avgFlowGS":	2.73,
@@ -2506,6 +2633,7 @@
 					"badReason":	null
 				}, {
 					"id":	143,
+					"number":	123,
 					"durationS":	34.1,
 					"actualG":	40.08,
 					"avgFlowGS":	2.11,
@@ -2525,6 +2653,7 @@
 					"badReason":	null
 				}, {
 					"id":	142,
+					"number":	122,
 					"durationS":	23.2,
 					"actualG":	32.79,
 					"avgFlowGS":	null,
@@ -2544,6 +2673,7 @@
 					"badReason":	null
 				}, {
 					"id":	141,
+					"number":	121,
 					"durationS":	32.8,
 					"actualG":	32.57,
 					"avgFlowGS":	1.04,
@@ -2563,6 +2693,7 @@
 					"badReason":	null
 				}, {
 					"id":	140,
+					"number":	120,
 					"durationS":	29.5,
 					"actualG":	32.71,
 					"avgFlowGS":	2.62,
@@ -2582,6 +2713,7 @@
 					"badReason":	null
 				}, {
 					"id":	139,
+					"number":	119,
 					"durationS":	29.8,
 					"actualG":	33.83,
 					"avgFlowGS":	null,
@@ -2601,6 +2733,7 @@
 					"badReason":	null
 				}, {
 					"id":	138,
+					"number":	118,
 					"durationS":	33.8,
 					"actualG":	33.66,
 					"avgFlowGS":	1.54,
@@ -2620,6 +2753,7 @@
 					"badReason":	null
 				}, {
 					"id":	137,
+					"number":	117,
 					"durationS":	21.4,
 					"actualG":	33.88,
 					"avgFlowGS":	1.96,
@@ -2639,6 +2773,7 @@
 					"badReason":	null
 				}, {
 					"id":	136,
+					"number":	116,
 					"durationS":	34.3,
 					"actualG":	33.6,
 					"avgFlowGS":	1.54,
@@ -2658,6 +2793,7 @@
 					"badReason":	null
 				}, {
 					"id":	135,
+					"number":	115,
 					"durationS":	27.3,
 					"actualG":	38.66,
 					"avgFlowGS":	1.42,
@@ -2677,6 +2813,7 @@
 					"badReason":	null
 				}, {
 					"id":	134,
+					"number":	114,
 					"durationS":	21,
 					"actualG":	39.76,
 					"avgFlowGS":	1.47,
@@ -2696,6 +2833,7 @@
 					"badReason":	null
 				}, {
 					"id":	133,
+					"number":	113,
 					"durationS":	30.9,
 					"actualG":	39.24,
 					"avgFlowGS":	2.54,
@@ -2715,6 +2853,7 @@
 					"badReason":	null
 				}, {
 					"id":	132,
+					"number":	112,
 					"durationS":	27.3,
 					"actualG":	32.12,
 					"avgFlowGS":	2.41,
@@ -2734,6 +2873,7 @@
 					"badReason":	null
 				}, {
 					"id":	131,
+					"number":	111,
 					"durationS":	33.5,
 					"actualG":	33.21,
 					"avgFlowGS":	2.27,
@@ -2753,6 +2893,7 @@
 					"badReason":	null
 				}, {
 					"id":	130,
+					"number":	110,
 					"durationS":	24,
 					"actualG":	35.46,
 					"avgFlowGS":	1.31,
@@ -2772,6 +2913,7 @@
 					"badReason":	null
 				}, {
 					"id":	129,
+					"number":	109,
 					"durationS":	31.2,
 					"actualG":	33.36,
 					"avgFlowGS":	2.56,
@@ -2791,6 +2933,7 @@
 					"badReason":	null
 				}, {
 					"id":	128,
+					"number":	108,
 					"durationS":	31.4,
 					"actualG":	39.58,
 					"avgFlowGS":	2.19,
@@ -2810,6 +2953,7 @@
 					"badReason":	null
 				}, {
 					"id":	127,
+					"number":	107,
 					"durationS":	30.1,
 					"actualG":	39.91,
 					"avgFlowGS":	1.65,
@@ -2829,6 +2973,7 @@
 					"badReason":	null
 				}, {
 					"id":	126,
+					"number":	106,
 					"durationS":	22.1,
 					"actualG":	39.07,
 					"avgFlowGS":	2.2,
@@ -2848,6 +2993,7 @@
 					"badReason":	null
 				}, {
 					"id":	125,
+					"number":	105,
 					"durationS":	22.6,
 					"actualG":	39.2,
 					"avgFlowGS":	2.95,
@@ -2867,6 +3013,7 @@
 					"badReason":	null
 				}, {
 					"id":	124,
+					"number":	104,
 					"durationS":	32.8,
 					"actualG":	39.35,
 					"avgFlowGS":	1.78,
@@ -2886,6 +3033,7 @@
 					"badReason":	null
 				}, {
 					"id":	123,
+					"number":	103,
 					"durationS":	34.9,
 					"actualG":	36.87,
 					"avgFlowGS":	1.11,
@@ -2905,6 +3053,7 @@
 					"badReason":	null
 				}, {
 					"id":	122,
+					"number":	102,
 					"durationS":	28.2,
 					"actualG":	33.67,
 					"avgFlowGS":	1.59,
@@ -2924,6 +3073,7 @@
 					"badReason":	null
 				}, {
 					"id":	121,
+					"number":	101,
 					"durationS":	32.9,
 					"actualG":	36.6,
 					"avgFlowGS":	2.54,
@@ -2943,6 +3093,7 @@
 					"badReason":	null
 				}, {
 					"id":	120,
+					"number":	100,
 					"durationS":	20.5,
 					"actualG":	37.04,
 					"avgFlowGS":	2.56,
@@ -2962,6 +3113,7 @@
 					"badReason":	null
 				}, {
 					"id":	119,
+					"number":	99,
 					"durationS":	28,
 					"actualG":	38,
 					"avgFlowGS":	2.27,
@@ -2981,6 +3133,7 @@
 					"badReason":	null
 				}, {
 					"id":	118,
+					"number":	98,
 					"durationS":	31.6,
 					"actualG":	37.95,
 					"avgFlowGS":	2.99,
@@ -3000,6 +3153,7 @@
 					"badReason":	null
 				}, {
 					"id":	117,
+					"number":	97,
 					"durationS":	29.2,
 					"actualG":	40.45,
 					"avgFlowGS":	1.19,
@@ -3019,6 +3173,7 @@
 					"badReason":	null
 				}, {
 					"id":	116,
+					"number":	96,
 					"durationS":	31.5,
 					"actualG":	35.76,
 					"avgFlowGS":	1.34,
@@ -3038,6 +3193,7 @@
 					"badReason":	null
 				}, {
 					"id":	115,
+					"number":	95,
 					"durationS":	28.9,
 					"actualG":	35.92,
 					"avgFlowGS":	1.09,
@@ -3057,6 +3213,7 @@
 					"badReason":	null
 				}, {
 					"id":	114,
+					"number":	94,
 					"durationS":	32.1,
 					"actualG":	38.66,
 					"avgFlowGS":	1.62,
@@ -3076,6 +3233,7 @@
 					"badReason":	null
 				}, {
 					"id":	113,
+					"number":	93,
 					"durationS":	33.4,
 					"actualG":	39.5,
 					"avgFlowGS":	1.4,
@@ -3095,6 +3253,7 @@
 					"badReason":	null
 				}, {
 					"id":	112,
+					"number":	92,
 					"durationS":	31.8,
 					"actualG":	40.67,
 					"avgFlowGS":	2.84,
@@ -3114,6 +3273,7 @@
 					"badReason":	null
 				}, {
 					"id":	111,
+					"number":	91,
 					"durationS":	33.7,
 					"actualG":	35.53,
 					"avgFlowGS":	2.38,
@@ -3133,6 +3293,7 @@
 					"badReason":	null
 				}, {
 					"id":	110,
+					"number":	90,
 					"durationS":	20.8,
 					"actualG":	32.81,
 					"avgFlowGS":	1.28,
@@ -3152,6 +3313,7 @@
 					"badReason":	null
 				}, {
 					"id":	109,
+					"number":	89,
 					"durationS":	31.7,
 					"actualG":	32.91,
 					"avgFlowGS":	2.99,
@@ -3171,6 +3333,7 @@
 					"badReason":	null
 				}, {
 					"id":	108,
+					"number":	88,
 					"durationS":	26.8,
 					"actualG":	37.04,
 					"avgFlowGS":	1.11,
@@ -3190,6 +3353,7 @@
 					"badReason":	null
 				}, {
 					"id":	107,
+					"number":	87,
 					"durationS":	21.6,
 					"actualG":	36.71,
 					"avgFlowGS":	null,
@@ -3209,6 +3373,7 @@
 					"badReason":	null
 				}, {
 					"id":	106,
+					"number":	86,
 					"durationS":	29.1,
 					"actualG":	35.16,
 					"avgFlowGS":	2.18,
@@ -3228,6 +3393,7 @@
 					"badReason":	null
 				}, {
 					"id":	105,
+					"number":	85,
 					"durationS":	32.5,
 					"actualG":	40.18,
 					"avgFlowGS":	2.37,
@@ -3247,6 +3413,7 @@
 					"badReason":	null
 				}, {
 					"id":	104,
+					"number":	84,
 					"durationS":	30.6,
 					"actualG":	38.48,
 					"avgFlowGS":	2.44,
@@ -3266,6 +3433,7 @@
 					"badReason":	null
 				}, {
 					"id":	103,
+					"number":	83,
 					"durationS":	20.4,
 					"actualG":	40.53,
 					"avgFlowGS":	null,
@@ -3285,6 +3453,7 @@
 					"badReason":	null
 				}, {
 					"id":	102,
+					"number":	82,
 					"durationS":	28.4,
 					"actualG":	32.44,
 					"avgFlowGS":	2.51,
@@ -3304,6 +3473,7 @@
 					"badReason":	null
 				}, {
 					"id":	101,
+					"number":	81,
 					"durationS":	33.6,
 					"actualG":	35.74,
 					"avgFlowGS":	2.37,
@@ -3323,6 +3493,7 @@
 					"badReason":	null
 				}, {
 					"id":	100,
+					"number":	80,
 					"durationS":	31.3,
 					"actualG":	33.07,
 					"avgFlowGS":	1.38,
@@ -3342,6 +3513,7 @@
 					"badReason":	null
 				}, {
 					"id":	99,
+					"number":	79,
 					"durationS":	33,
 					"actualG":	37.12,
 					"avgFlowGS":	1,
@@ -3361,6 +3533,7 @@
 					"badReason":	null
 				}, {
 					"id":	98,
+					"number":	78,
 					"durationS":	34.4,
 					"actualG":	38.24,
 					"avgFlowGS":	1.85,
@@ -3380,6 +3553,7 @@
 					"badReason":	null
 				}, {
 					"id":	97,
+					"number":	77,
 					"durationS":	22,
 					"actualG":	34.9,
 					"avgFlowGS":	null,
@@ -3399,6 +3573,7 @@
 					"badReason":	null
 				}, {
 					"id":	96,
+					"number":	76,
 					"durationS":	23.3,
 					"actualG":	40.89,
 					"avgFlowGS":	2.76,
@@ -3418,6 +3593,7 @@
 					"badReason":	null
 				}, {
 					"id":	95,
+					"number":	75,
 					"durationS":	28.9,
 					"actualG":	36.92,
 					"avgFlowGS":	2.17,
@@ -3437,6 +3613,7 @@
 					"badReason":	null
 				}, {
 					"id":	94,
+					"number":	74,
 					"durationS":	23.7,
 					"actualG":	34.2,
 					"avgFlowGS":	2.52,
@@ -3456,6 +3633,7 @@
 					"badReason":	null
 				}, {
 					"id":	93,
+					"number":	73,
 					"durationS":	28.5,
 					"actualG":	39.28,
 					"avgFlowGS":	2.54,
@@ -3475,6 +3653,7 @@
 					"badReason":	null
 				}, {
 					"id":	92,
+					"number":	72,
 					"durationS":	24.4,
 					"actualG":	34.2,
 					"avgFlowGS":	2.55,
@@ -3494,6 +3673,7 @@
 					"badReason":	null
 				}, {
 					"id":	91,
+					"number":	71,
 					"durationS":	32.9,
 					"actualG":	35.93,
 					"avgFlowGS":	1.47,
@@ -3513,6 +3693,7 @@
 					"badReason":	null
 				}, {
 					"id":	90,
+					"number":	70,
 					"durationS":	21.6,
 					"actualG":	39.06,
 					"avgFlowGS":	1.35,
@@ -3532,6 +3713,7 @@
 					"badReason":	null
 				}, {
 					"id":	89,
+					"number":	69,
 					"durationS":	20.2,
 					"actualG":	38.52,
 					"avgFlowGS":	1.87,
@@ -3551,6 +3733,7 @@
 					"badReason":	null
 				}, {
 					"id":	88,
+					"number":	68,
 					"durationS":	31.2,
 					"actualG":	34.23,
 					"avgFlowGS":	2.72,
@@ -3570,6 +3753,7 @@
 					"badReason":	null
 				}, {
 					"id":	87,
+					"number":	67,
 					"durationS":	28.6,
 					"actualG":	40.87,
 					"avgFlowGS":	1.25,
@@ -3589,6 +3773,7 @@
 					"badReason":	null
 				}, {
 					"id":	86,
+					"number":	66,
 					"durationS":	34.5,
 					"actualG":	32.38,
 					"avgFlowGS":	2.8,
@@ -3608,6 +3793,7 @@
 					"badReason":	null
 				}, {
 					"id":	85,
+					"number":	65,
 					"durationS":	33.5,
 					"actualG":	32.82,
 					"avgFlowGS":	2.99,
@@ -3627,6 +3813,7 @@
 					"badReason":	null
 				}, {
 					"id":	84,
+					"number":	64,
 					"durationS":	21.8,
 					"actualG":	33.22,
 					"avgFlowGS":	1.31,
@@ -3646,6 +3833,7 @@
 					"badReason":	null
 				}, {
 					"id":	83,
+					"number":	63,
 					"durationS":	34.7,
 					"actualG":	36.94,
 					"avgFlowGS":	2.85,
@@ -3665,6 +3853,7 @@
 					"badReason":	null
 				}, {
 					"id":	82,
+					"number":	62,
 					"durationS":	20.2,
 					"actualG":	32.97,
 					"avgFlowGS":	2.23,
@@ -3684,6 +3873,7 @@
 					"badReason":	null
 				}, {
 					"id":	81,
+					"number":	61,
 					"durationS":	24.6,
 					"actualG":	40.2,
 					"avgFlowGS":	1.59,
@@ -3703,6 +3893,7 @@
 					"badReason":	null
 				}, {
 					"id":	80,
+					"number":	60,
 					"durationS":	25.1,
 					"actualG":	32.65,
 					"avgFlowGS":	2.89,
@@ -3722,6 +3913,7 @@
 					"badReason":	null
 				}, {
 					"id":	79,
+					"number":	59,
 					"durationS":	25.3,
 					"actualG":	33.79,
 					"avgFlowGS":	2.29,
@@ -3741,6 +3933,7 @@
 					"badReason":	null
 				}, {
 					"id":	78,
+					"number":	58,
 					"durationS":	22.1,
 					"actualG":	38.45,
 					"avgFlowGS":	null,
@@ -3760,6 +3953,7 @@
 					"badReason":	null
 				}, {
 					"id":	77,
+					"number":	57,
 					"durationS":	23.8,
 					"actualG":	37.27,
 					"avgFlowGS":	1.68,
@@ -3779,6 +3973,7 @@
 					"badReason":	null
 				}, {
 					"id":	76,
+					"number":	56,
 					"durationS":	24.1,
 					"actualG":	34.07,
 					"avgFlowGS":	2.92,
@@ -3798,6 +3993,7 @@
 					"badReason":	null
 				}, {
 					"id":	75,
+					"number":	55,
 					"durationS":	21,
 					"actualG":	34.16,
 					"avgFlowGS":	1.9,
@@ -3817,6 +4013,7 @@
 					"badReason":	null
 				}, {
 					"id":	74,
+					"number":	54,
 					"durationS":	29,
 					"actualG":	32.46,
 					"avgFlowGS":	1.35,
@@ -3836,6 +4033,7 @@
 					"badReason":	null
 				}, {
 					"id":	73,
+					"number":	null,
 					"durationS":	21.4,
 					"actualG":	35.5,
 					"avgFlowGS":	2.89,
@@ -3855,6 +4053,7 @@
 					"badReason":	null
 				}, {
 					"id":	72,
+					"number":	null,
 					"durationS":	32.1,
 					"actualG":	39.99,
 					"avgFlowGS":	2.19,
@@ -3874,6 +4073,7 @@
 					"badReason":	null
 				}, {
 					"id":	71,
+					"number":	null,
 					"durationS":	24.1,
 					"actualG":	39.42,
 					"avgFlowGS":	2.35,
@@ -3893,6 +4093,7 @@
 					"badReason":	null
 				}, {
 					"id":	70,
+					"number":	null,
 					"durationS":	20.6,
 					"actualG":	35.9,
 					"avgFlowGS":	1.52,
@@ -3912,6 +4113,7 @@
 					"badReason":	null
 				}, {
 					"id":	69,
+					"number":	null,
 					"durationS":	26.9,
 					"actualG":	36.03,
 					"avgFlowGS":	null,
@@ -3931,6 +4133,7 @@
 					"badReason":	null
 				}, {
 					"id":	68,
+					"number":	null,
 					"durationS":	34.4,
 					"actualG":	40.32,
 					"avgFlowGS":	2.37,
@@ -3950,6 +4153,7 @@
 					"badReason":	null
 				}, {
 					"id":	67,
+					"number":	null,
 					"durationS":	24.6,
 					"actualG":	38.38,
 					"avgFlowGS":	null,
@@ -3969,6 +4173,7 @@
 					"badReason":	null
 				}, {
 					"id":	66,
+					"number":	null,
 					"durationS":	32.1,
 					"actualG":	38.9,
 					"avgFlowGS":	1.09,
@@ -3988,6 +4193,7 @@
 					"badReason":	null
 				}, {
 					"id":	65,
+					"number":	null,
 					"durationS":	31.8,
 					"actualG":	35.3,
 					"avgFlowGS":	1.16,
@@ -4007,6 +4213,7 @@
 					"badReason":	null
 				}, {
 					"id":	64,
+					"number":	null,
 					"durationS":	22.4,
 					"actualG":	35.92,
 					"avgFlowGS":	1.68,
@@ -4026,6 +4233,7 @@
 					"badReason":	null
 				}, {
 					"id":	63,
+					"number":	null,
 					"durationS":	26.6,
 					"actualG":	39.58,
 					"avgFlowGS":	2.59,
@@ -4045,6 +4253,7 @@
 					"badReason":	null
 				}, {
 					"id":	62,
+					"number":	null,
 					"durationS":	31,
 					"actualG":	35.51,
 					"avgFlowGS":	null,
@@ -4064,6 +4273,7 @@
 					"badReason":	null
 				}, {
 					"id":	61,
+					"number":	null,
 					"durationS":	27,
 					"actualG":	40.56,
 					"avgFlowGS":	null,
@@ -4083,6 +4293,7 @@
 					"badReason":	null
 				}, {
 					"id":	60,
+					"number":	null,
 					"durationS":	25.8,
 					"actualG":	38.08,
 					"avgFlowGS":	2.68,
@@ -4102,6 +4313,7 @@
 					"badReason":	null
 				}, {
 					"id":	59,
+					"number":	null,
 					"durationS":	31.3,
 					"actualG":	40.18,
 					"avgFlowGS":	2.45,
@@ -4121,6 +4333,7 @@
 					"badReason":	null
 				}, {
 					"id":	58,
+					"number":	null,
 					"durationS":	28.9,
 					"actualG":	34.77,
 					"avgFlowGS":	2.96,
@@ -4140,6 +4353,7 @@
 					"badReason":	null
 				}, {
 					"id":	57,
+					"number":	null,
 					"durationS":	29.5,
 					"actualG":	39.04,
 					"avgFlowGS":	2.31,
@@ -4159,6 +4373,7 @@
 					"badReason":	null
 				}, {
 					"id":	56,
+					"number":	null,
 					"durationS":	27.7,
 					"actualG":	38.84,
 					"avgFlowGS":	1.94,
@@ -4178,6 +4393,7 @@
 					"badReason":	null
 				}, {
 					"id":	55,
+					"number":	null,
 					"durationS":	22.4,
 					"actualG":	34.14,
 					"avgFlowGS":	2.72,
@@ -4197,6 +4413,7 @@
 					"badReason":	null
 				}, {
 					"id":	54,
+					"number":	null,
 					"durationS":	22.3,
 					"actualG":	37.4,
 					"avgFlowGS":	null,
@@ -4216,6 +4433,7 @@
 					"badReason":	null
 				}, {
 					"id":	53,
+					"number":	null,
 					"durationS":	31.2,
 					"actualG":	36.1,
 					"avgFlowGS":	1.22,
@@ -4235,6 +4453,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	null,
 					"durationS":	34.5,
 					"actualG":	35.79,
 					"avgFlowGS":	1.48,
@@ -4254,6 +4473,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	null,
 					"durationS":	20.5,
 					"actualG":	33.88,
 					"avgFlowGS":	2.78,
@@ -4273,6 +4493,7 @@
 					"badReason":	null
 				}, {
 					"id":	50,
+					"number":	null,
 					"durationS":	22.3,
 					"actualG":	37.28,
 					"avgFlowGS":	1.63,
@@ -4292,6 +4513,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	null,
 					"durationS":	20,
 					"actualG":	36.03,
 					"avgFlowGS":	null,
@@ -4311,6 +4533,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	null,
 					"durationS":	33.6,
 					"actualG":	32.65,
 					"avgFlowGS":	2.59,
@@ -4330,6 +4553,7 @@
 					"badReason":	null
 				}, {
 					"id":	47,
+					"number":	null,
 					"durationS":	24.8,
 					"actualG":	39.29,
 					"avgFlowGS":	2.42,
@@ -4349,6 +4573,7 @@
 					"badReason":	null
 				}, {
 					"id":	46,
+					"number":	null,
 					"durationS":	24.9,
 					"actualG":	34.27,
 					"avgFlowGS":	2.07,
@@ -4368,6 +4593,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	null,
 					"durationS":	23,
 					"actualG":	35.25,
 					"avgFlowGS":	null,
@@ -4387,6 +4613,7 @@
 					"badReason":	null
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	25.9,
 					"actualG":	34.12,
 					"avgFlowGS":	2.95,
@@ -4406,6 +4633,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	29.6,
 					"actualG":	33.55,
 					"avgFlowGS":	2.28,
@@ -4425,6 +4653,7 @@
 					"badReason":	null
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	30.5,
 					"actualG":	39.1,
 					"avgFlowGS":	2.22,
@@ -4444,6 +4673,7 @@
 					"badReason":	null
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	30.6,
 					"actualG":	36.62,
 					"avgFlowGS":	2.65,
@@ -4485,7 +4715,7 @@
 					"f":	250,
 					"s":	320,
 					"v":	[2, 1, 1, 2, 2, 0, 2, 1, 1, 0, 1, 1, 2, 0, 2, 0, 0, 2, 1, 1, 2, 0, 1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 2, 0, 1, 2, 2, 2, 2, 1, 1, 0, 2, 2, 2, 0, 1, 1, 1, 2, 1, 0, 0, 0, 1, 2, 0, 0, 2, 1, 2, 1, 1, 2, 2, 0, 0, 1, 2, 1, 1, 2, 0, 0, 0, 0, 1, 0, 0, 2, 2, 2, 2, 0, 2, 0, 1, 1, 2, 2, 1, 0, 0, 1, 1, 1, 2, 1, 1],
-					"n":	[71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170]
+					"n":	[71, 72, 73, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150]
 				},
 				"facets":	{
 					"presets":	[[1, "House"]],
@@ -4497,7 +4727,7 @@
 					"p":	1,
 					"e":	[103, -190, 184, 192, -170, -150, -184, 445, -118, 406, 689, 324, 212, 353, 418, -96, 667, 350, 92, 645, 195, 100, 304, 60, 320, 491, -240, 308, -116, -290, -446, -358, 209, 324, 166, -329, -133, -429],
 					"g":	[0, 0, 2, 1, 2, 0, 2, 1, 0, 2, 0, 2, 2, 1, 2, 1, 1, 2, 1, 2, 1, 2, 0, 0, 1, 2, 0, 2, 0, 2, 2, 0, 0, 1, 1, 2, 1, 2],
-					"n":	[49, 53, 56, 64, 65, 73, 75, 78, 85, 90, 96, 98, 99, 103, 105, 108, 112, 113, 115, 117, 118, 119, 120, 121, 125, 127, 136, 143, 146, 149, 153, 162, 163, 165, 166, 168, 169, 170]
+					"n":	[49, 53, 56, 64, 65, 73, 55, 58, 65, 70, 76, 78, 79, 83, 85, 88, 92, 93, 95, 97, 98, 99, 100, 101, 105, 107, 116, 123, 126, 129, 133, 142, 143, 145, 146, 148, 149, 150]
 				}
 			}
 		}, {
@@ -4506,6 +4736,7 @@
 			"presetId":	5,
 			"rows":	[{
 					"id":	100,
+					"number":	80,
 					"durationS":	28,
 					"actualG":	33.18,
 					"avgFlowGS":	1.06,
@@ -4525,6 +4756,7 @@
 					"badReason":	null
 				}, {
 					"id":	99,
+					"number":	79,
 					"durationS":	20.4,
 					"actualG":	38.51,
 					"avgFlowGS":	1.68,
@@ -4544,6 +4776,7 @@
 					"badReason":	null
 				}, {
 					"id":	98,
+					"number":	78,
 					"durationS":	29.9,
 					"actualG":	40.44,
 					"avgFlowGS":	2.42,
@@ -4563,6 +4796,7 @@
 					"badReason":	null
 				}, {
 					"id":	97,
+					"number":	77,
 					"durationS":	22.6,
 					"actualG":	36.93,
 					"avgFlowGS":	1.84,
@@ -4582,6 +4816,7 @@
 					"badReason":	null
 				}, {
 					"id":	96,
+					"number":	76,
 					"durationS":	25.4,
 					"actualG":	35.5,
 					"avgFlowGS":	1.21,
@@ -4601,6 +4836,7 @@
 					"badReason":	null
 				}, {
 					"id":	95,
+					"number":	75,
 					"durationS":	32.4,
 					"actualG":	33.82,
 					"avgFlowGS":	1.19,
@@ -4620,6 +4856,7 @@
 					"badReason":	null
 				}, {
 					"id":	94,
+					"number":	74,
 					"durationS":	25,
 					"actualG":	38.37,
 					"avgFlowGS":	1.84,
@@ -4639,6 +4876,7 @@
 					"badReason":	null
 				}, {
 					"id":	93,
+					"number":	73,
 					"durationS":	29,
 					"actualG":	36.66,
 					"avgFlowGS":	1.71,
@@ -4658,6 +4896,7 @@
 					"badReason":	null
 				}, {
 					"id":	92,
+					"number":	72,
 					"durationS":	26.7,
 					"actualG":	40.69,
 					"avgFlowGS":	null,
@@ -4677,6 +4916,7 @@
 					"badReason":	null
 				}, {
 					"id":	91,
+					"number":	71,
 					"durationS":	25.5,
 					"actualG":	34.95,
 					"avgFlowGS":	2.75,
@@ -4696,6 +4936,7 @@
 					"badReason":	null
 				}, {
 					"id":	90,
+					"number":	70,
 					"durationS":	28.7,
 					"actualG":	37.76,
 					"avgFlowGS":	null,
@@ -4715,6 +4956,7 @@
 					"badReason":	null
 				}, {
 					"id":	89,
+					"number":	69,
 					"durationS":	26,
 					"actualG":	38.46,
 					"avgFlowGS":	1,
@@ -4734,6 +4976,7 @@
 					"badReason":	null
 				}, {
 					"id":	88,
+					"number":	68,
 					"durationS":	32.4,
 					"actualG":	36.95,
 					"avgFlowGS":	null,
@@ -4753,6 +4996,7 @@
 					"badReason":	null
 				}, {
 					"id":	87,
+					"number":	67,
 					"durationS":	29.3,
 					"actualG":	37.34,
 					"avgFlowGS":	2.36,
@@ -4772,6 +5016,7 @@
 					"badReason":	null
 				}, {
 					"id":	86,
+					"number":	66,
 					"durationS":	25.1,
 					"actualG":	38.47,
 					"avgFlowGS":	2.95,
@@ -4791,6 +5036,7 @@
 					"badReason":	null
 				}, {
 					"id":	85,
+					"number":	65,
 					"durationS":	24.1,
 					"actualG":	40.64,
 					"avgFlowGS":	1.18,
@@ -4810,6 +5056,7 @@
 					"badReason":	null
 				}, {
 					"id":	84,
+					"number":	64,
 					"durationS":	29.9,
 					"actualG":	37.33,
 					"avgFlowGS":	2.12,
@@ -4829,6 +5076,7 @@
 					"badReason":	null
 				}, {
 					"id":	83,
+					"number":	63,
 					"durationS":	22.7,
 					"actualG":	40.35,
 					"avgFlowGS":	2.26,
@@ -4848,6 +5096,7 @@
 					"badReason":	null
 				}, {
 					"id":	82,
+					"number":	62,
 					"durationS":	34.1,
 					"actualG":	33.18,
 					"avgFlowGS":	2.99,
@@ -4867,6 +5116,7 @@
 					"badReason":	null
 				}, {
 					"id":	81,
+					"number":	61,
 					"durationS":	24.4,
 					"actualG":	35.25,
 					"avgFlowGS":	2.76,
@@ -4886,6 +5136,7 @@
 					"badReason":	null
 				}, {
 					"id":	80,
+					"number":	60,
 					"durationS":	32.2,
 					"actualG":	38.94,
 					"avgFlowGS":	2.83,
@@ -4905,6 +5156,7 @@
 					"badReason":	null
 				}, {
 					"id":	79,
+					"number":	59,
 					"durationS":	28.2,
 					"actualG":	35.16,
 					"avgFlowGS":	2.72,
@@ -4924,6 +5176,7 @@
 					"badReason":	null
 				}, {
 					"id":	78,
+					"number":	58,
 					"durationS":	31.6,
 					"actualG":	36.98,
 					"avgFlowGS":	2.41,
@@ -4943,6 +5196,7 @@
 					"badReason":	null
 				}, {
 					"id":	77,
+					"number":	57,
 					"durationS":	24.8,
 					"actualG":	40.05,
 					"avgFlowGS":	2.92,
@@ -4962,6 +5216,7 @@
 					"badReason":	null
 				}, {
 					"id":	76,
+					"number":	56,
 					"durationS":	28.5,
 					"actualG":	35.66,
 					"avgFlowGS":	1.67,
@@ -4981,6 +5236,7 @@
 					"badReason":	null
 				}, {
 					"id":	75,
+					"number":	55,
 					"durationS":	30.7,
 					"actualG":	37.05,
 					"avgFlowGS":	1.19,
@@ -5000,6 +5256,7 @@
 					"badReason":	null
 				}, {
 					"id":	74,
+					"number":	54,
 					"durationS":	28.2,
 					"actualG":	36.3,
 					"avgFlowGS":	2.4,
@@ -5019,6 +5276,7 @@
 					"badReason":	null
 				}, {
 					"id":	73,
+					"number":	53,
 					"durationS":	31.9,
 					"actualG":	32.78,
 					"avgFlowGS":	1.9,
@@ -5038,6 +5296,7 @@
 					"badReason":	null
 				}, {
 					"id":	72,
+					"number":	52,
 					"durationS":	26.2,
 					"actualG":	36.99,
 					"avgFlowGS":	1.44,
@@ -5057,6 +5316,7 @@
 					"badReason":	null
 				}, {
 					"id":	71,
+					"number":	51,
 					"durationS":	29.6,
 					"actualG":	40.14,
 					"avgFlowGS":	1.14,
@@ -5076,6 +5336,7 @@
 					"badReason":	null
 				}, {
 					"id":	70,
+					"number":	50,
 					"durationS":	21.4,
 					"actualG":	32.76,
 					"avgFlowGS":	2.13,
@@ -5095,6 +5356,7 @@
 					"badReason":	null
 				}, {
 					"id":	69,
+					"number":	49,
 					"durationS":	25.1,
 					"actualG":	35,
 					"avgFlowGS":	null,
@@ -5114,6 +5376,7 @@
 					"badReason":	null
 				}, {
 					"id":	68,
+					"number":	48,
 					"durationS":	20.3,
 					"actualG":	38.97,
 					"avgFlowGS":	1.23,
@@ -5133,6 +5396,7 @@
 					"badReason":	null
 				}, {
 					"id":	67,
+					"number":	47,
 					"durationS":	20.7,
 					"actualG":	40.6,
 					"avgFlowGS":	1.12,
@@ -5152,6 +5416,7 @@
 					"badReason":	null
 				}, {
 					"id":	66,
+					"number":	46,
 					"durationS":	25.1,
 					"actualG":	35.44,
 					"avgFlowGS":	1.48,
@@ -5171,6 +5436,7 @@
 					"badReason":	null
 				}, {
 					"id":	65,
+					"number":	45,
 					"durationS":	31.8,
 					"actualG":	37.61,
 					"avgFlowGS":	1,
@@ -5190,6 +5456,7 @@
 					"badReason":	null
 				}, {
 					"id":	64,
+					"number":	44,
 					"durationS":	26,
 					"actualG":	37.48,
 					"avgFlowGS":	2.17,
@@ -5209,6 +5476,7 @@
 					"badReason":	null
 				}, {
 					"id":	63,
+					"number":	43,
 					"durationS":	21.7,
 					"actualG":	32.92,
 					"avgFlowGS":	2.31,
@@ -5228,6 +5496,7 @@
 					"badReason":	null
 				}, {
 					"id":	62,
+					"number":	42,
 					"durationS":	30,
 					"actualG":	32.16,
 					"avgFlowGS":	1.64,
@@ -5247,6 +5516,7 @@
 					"badReason":	null
 				}, {
 					"id":	61,
+					"number":	41,
 					"durationS":	28.5,
 					"actualG":	40.14,
 					"avgFlowGS":	2.95,
@@ -5266,6 +5536,7 @@
 					"badReason":	null
 				}, {
 					"id":	60,
+					"number":	40,
 					"durationS":	23.3,
 					"actualG":	39.48,
 					"avgFlowGS":	1.37,
@@ -5285,6 +5556,7 @@
 					"badReason":	null
 				}, {
 					"id":	59,
+					"number":	39,
 					"durationS":	21.3,
 					"actualG":	39.72,
 					"avgFlowGS":	1.42,
@@ -5304,6 +5576,7 @@
 					"badReason":	null
 				}, {
 					"id":	58,
+					"number":	38,
 					"durationS":	32.4,
 					"actualG":	34.14,
 					"avgFlowGS":	2.51,
@@ -5323,6 +5596,7 @@
 					"badReason":	null
 				}, {
 					"id":	57,
+					"number":	37,
 					"durationS":	29.1,
 					"actualG":	38.4,
 					"avgFlowGS":	2.07,
@@ -5342,6 +5616,7 @@
 					"badReason":	null
 				}, {
 					"id":	56,
+					"number":	36,
 					"durationS":	25.4,
 					"actualG":	32.98,
 					"avgFlowGS":	1.06,
@@ -5361,6 +5636,7 @@
 					"badReason":	null
 				}, {
 					"id":	55,
+					"number":	null,
 					"durationS":	31.2,
 					"actualG":	33.57,
 					"avgFlowGS":	1.24,
@@ -5380,6 +5656,7 @@
 					"badReason":	null
 				}, {
 					"id":	54,
+					"number":	null,
 					"durationS":	28.8,
 					"actualG":	39.11,
 					"avgFlowGS":	1.12,
@@ -5399,6 +5676,7 @@
 					"badReason":	null
 				}, {
 					"id":	53,
+					"number":	null,
 					"durationS":	30.5,
 					"actualG":	34.58,
 					"avgFlowGS":	1.08,
@@ -5418,6 +5696,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	null,
 					"durationS":	22.3,
 					"actualG":	39.36,
 					"avgFlowGS":	2.03,
@@ -5437,6 +5716,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	null,
 					"durationS":	30.8,
 					"actualG":	34.68,
 					"avgFlowGS":	2.62,
@@ -5456,6 +5736,7 @@
 					"badReason":	null
 				}, {
 					"id":	50,
+					"number":	null,
 					"durationS":	27.3,
 					"actualG":	36.49,
 					"avgFlowGS":	1.97,
@@ -5475,6 +5756,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	null,
 					"durationS":	27.1,
 					"actualG":	37.36,
 					"avgFlowGS":	2.75,
@@ -5494,6 +5776,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	null,
 					"durationS":	34.5,
 					"actualG":	33.58,
 					"avgFlowGS":	null,
@@ -5513,6 +5796,7 @@
 					"badReason":	null
 				}, {
 					"id":	47,
+					"number":	null,
 					"durationS":	33.3,
 					"actualG":	35.76,
 					"avgFlowGS":	1.96,
@@ -5532,6 +5816,7 @@
 					"badReason":	null
 				}, {
 					"id":	46,
+					"number":	null,
 					"durationS":	20.5,
 					"actualG":	37.82,
 					"avgFlowGS":	1.28,
@@ -5551,6 +5836,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	null,
 					"durationS":	21.3,
 					"actualG":	39.99,
 					"avgFlowGS":	null,
@@ -5570,6 +5856,7 @@
 					"badReason":	null
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	22.8,
 					"actualG":	37.35,
 					"avgFlowGS":	null,
@@ -5589,6 +5876,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	32.2,
 					"actualG":	34.9,
 					"avgFlowGS":	null,
@@ -5608,6 +5896,7 @@
 					"badReason":	null
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	21.3,
 					"actualG":	36.47,
 					"avgFlowGS":	null,
@@ -5627,6 +5916,7 @@
 					"badReason":	null
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	32.2,
 					"actualG":	34.34,
 					"avgFlowGS":	2.22,
@@ -5676,7 +5966,7 @@
 					"f":	250,
 					"s":	320,
 					"v":	[1, 1, 2, 2, 0, 1, 2, 0, 1, 1],
-					"n":	[91, 92, 93, 94, 95, 96, 97, 98, 99, 100]
+					"n":	[71, 72, 73, 74, 75, 76, 77, 78, 79, 80]
 				},
 				"facets":	{
 					"presets":	[[5, "Back\\slash"], [3, "Ethiopia"], [1, "House"], [2, "Decaf \"Swiss\""], [12, "Huila"], [6, "Tab\there"], [10, "Sidamo"], [4, "Kenya"]],
@@ -5688,7 +5978,7 @@
 					"p":	5,
 					"e":	[314, 199, -134, -182],
 					"g":	[0, 0, 1, 2],
-					"n":	[61, 72, 93, 100]
+					"n":	[41, 52, 73, 80]
 				}
 			}
 		}, {
@@ -5697,6 +5987,7 @@
 			"presetId":	1,
 			"rows":	[{
 					"id":	80,
+					"number":	60,
 					"durationS":	20.8,
 					"actualG":	37.99,
 					"avgFlowGS":	2.28,
@@ -5716,6 +6007,7 @@
 					"badReason":	null
 				}, {
 					"id":	79,
+					"number":	59,
 					"durationS":	26.2,
 					"actualG":	40.84,
 					"avgFlowGS":	2.03,
@@ -5735,6 +6027,7 @@
 					"badReason":	null
 				}, {
 					"id":	78,
+					"number":	null,
 					"durationS":	29.2,
 					"actualG":	1.11,
 					"avgFlowGS":	2.51,
@@ -5754,6 +6047,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	77,
+					"number":	57,
 					"durationS":	29.9,
 					"actualG":	40.18,
 					"avgFlowGS":	1.3,
@@ -5773,6 +6067,7 @@
 					"badReason":	null
 				}, {
 					"id":	76,
+					"number":	56,
 					"durationS":	26.6,
 					"actualG":	40.77,
 					"avgFlowGS":	1.37,
@@ -5792,6 +6087,7 @@
 					"badReason":	null
 				}, {
 					"id":	75,
+					"number":	null,
 					"durationS":	34.2,
 					"actualG":	0.88,
 					"avgFlowGS":	null,
@@ -5811,6 +6107,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	74,
+					"number":	54,
 					"durationS":	31.7,
 					"actualG":	40.45,
 					"avgFlowGS":	1.95,
@@ -5830,6 +6127,7 @@
 					"badReason":	null
 				}, {
 					"id":	73,
+					"number":	53,
 					"durationS":	29.5,
 					"actualG":	32.67,
 					"avgFlowGS":	1.95,
@@ -5849,6 +6147,7 @@
 					"badReason":	null
 				}, {
 					"id":	72,
+					"number":	null,
 					"durationS":	33.6,
 					"actualG":	0.6,
 					"avgFlowGS":	null,
@@ -5868,6 +6167,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	71,
+					"number":	51,
 					"durationS":	22.9,
 					"actualG":	35.62,
 					"avgFlowGS":	1.64,
@@ -5887,6 +6187,7 @@
 					"badReason":	null
 				}, {
 					"id":	70,
+					"number":	50,
 					"durationS":	30.3,
 					"actualG":	39.97,
 					"avgFlowGS":	null,
@@ -5906,6 +6207,7 @@
 					"badReason":	null
 				}, {
 					"id":	69,
+					"number":	null,
 					"durationS":	29.5,
 					"actualG":	0.69,
 					"avgFlowGS":	null,
@@ -5925,6 +6227,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	68,
+					"number":	48,
 					"durationS":	23.1,
 					"actualG":	36.33,
 					"avgFlowGS":	2.73,
@@ -5944,6 +6247,7 @@
 					"badReason":	null
 				}, {
 					"id":	67,
+					"number":	47,
 					"durationS":	28.1,
 					"actualG":	38.91,
 					"avgFlowGS":	1.64,
@@ -5963,6 +6267,7 @@
 					"badReason":	null
 				}, {
 					"id":	66,
+					"number":	null,
 					"durationS":	27,
 					"actualG":	1.97,
 					"avgFlowGS":	2.21,
@@ -5982,6 +6287,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	65,
+					"number":	45,
 					"durationS":	27.9,
 					"actualG":	35.76,
 					"avgFlowGS":	2.2,
@@ -6001,6 +6307,7 @@
 					"badReason":	null
 				}, {
 					"id":	64,
+					"number":	44,
 					"durationS":	21.8,
 					"actualG":	34.91,
 					"avgFlowGS":	2.62,
@@ -6020,6 +6327,7 @@
 					"badReason":	null
 				}, {
 					"id":	63,
+					"number":	null,
 					"durationS":	26.1,
 					"actualG":	0.66,
 					"avgFlowGS":	2.69,
@@ -6039,6 +6347,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	62,
+					"number":	42,
 					"durationS":	32.7,
 					"actualG":	39.26,
 					"avgFlowGS":	2.42,
@@ -6058,6 +6367,7 @@
 					"badReason":	null
 				}, {
 					"id":	61,
+					"number":	41,
 					"durationS":	24.3,
 					"actualG":	34.05,
 					"avgFlowGS":	2.99,
@@ -6077,6 +6387,7 @@
 					"badReason":	null
 				}, {
 					"id":	60,
+					"number":	null,
 					"durationS":	25.4,
 					"actualG":	0.58,
 					"avgFlowGS":	1.73,
@@ -6096,6 +6407,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	59,
+					"number":	39,
 					"durationS":	31.1,
 					"actualG":	33.08,
 					"avgFlowGS":	2.62,
@@ -6115,6 +6427,7 @@
 					"badReason":	null
 				}, {
 					"id":	58,
+					"number":	38,
 					"durationS":	32.7,
 					"actualG":	40.5,
 					"avgFlowGS":	2.41,
@@ -6134,6 +6447,7 @@
 					"badReason":	null
 				}, {
 					"id":	57,
+					"number":	null,
 					"durationS":	27,
 					"actualG":	1.96,
 					"avgFlowGS":	1.62,
@@ -6153,6 +6467,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	56,
+					"number":	36,
 					"durationS":	20.7,
 					"actualG":	36.9,
 					"avgFlowGS":	1.22,
@@ -6172,6 +6487,7 @@
 					"badReason":	null
 				}, {
 					"id":	55,
+					"number":	35,
 					"durationS":	34,
 					"actualG":	33.83,
 					"avgFlowGS":	1.34,
@@ -6191,6 +6507,7 @@
 					"badReason":	null
 				}, {
 					"id":	54,
+					"number":	null,
 					"durationS":	27.2,
 					"actualG":	1.67,
 					"avgFlowGS":	2.09,
@@ -6210,6 +6527,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	53,
+					"number":	33,
 					"durationS":	22.7,
 					"actualG":	38.03,
 					"avgFlowGS":	1.1,
@@ -6229,6 +6547,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	32,
 					"durationS":	34,
 					"actualG":	38.43,
 					"avgFlowGS":	1.47,
@@ -6248,6 +6567,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	null,
 					"durationS":	34.4,
 					"actualG":	1.59,
 					"avgFlowGS":	1.39,
@@ -6267,6 +6587,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	50,
+					"number":	null,
 					"durationS":	32.8,
 					"actualG":	39.19,
 					"avgFlowGS":	null,
@@ -6286,6 +6607,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	null,
 					"durationS":	34.4,
 					"actualG":	34.77,
 					"avgFlowGS":	2.43,
@@ -6305,6 +6627,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	null,
 					"durationS":	31.4,
 					"actualG":	1.06,
 					"avgFlowGS":	2.42,
@@ -6324,6 +6647,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	47,
+					"number":	null,
 					"durationS":	33,
 					"actualG":	34.32,
 					"avgFlowGS":	2.36,
@@ -6343,6 +6667,7 @@
 					"badReason":	null
 				}, {
 					"id":	46,
+					"number":	null,
 					"durationS":	34.7,
 					"actualG":	35.24,
 					"avgFlowGS":	1.46,
@@ -6362,6 +6687,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	null,
 					"durationS":	31.8,
 					"actualG":	0.99,
 					"avgFlowGS":	1.34,
@@ -6381,6 +6707,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	29.9,
 					"actualG":	35.08,
 					"avgFlowGS":	1.54,
@@ -6400,6 +6727,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	30.2,
 					"actualG":	38.55,
 					"avgFlowGS":	1.03,
@@ -6419,6 +6747,7 @@
 					"badReason":	null
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	32,
 					"actualG":	1.62,
 					"avgFlowGS":	1.13,
@@ -6438,6 +6767,7 @@
 					"badReason":	"low_yield"
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	30.2,
 					"actualG":	33.2,
 					"avgFlowGS":	2.52,
@@ -6487,7 +6817,7 @@
 					"f":	250,
 					"s":	320,
 					"v":	[0, 1, 2, 0, 2, 0, 0, 0, 2, 1, 1, 0, 2, 2, 1, 1, 2, 1, 0, 0, 2, 2, 1, 0, 0, 0, 1],
-					"n":	[41, 43, 44, 46, 47, 49, 50, 52, 53, 55, 56, 58, 59, 61, 62, 64, 65, 67, 68, 70, 71, 73, 74, 76, 77, 79, 80]
+					"n":	[41, 43, 44, 46, 47, 49, 50, 32, 33, 35, 36, 38, 39, 41, 42, 44, 45, 47, 48, 50, 51, 53, 54, 56, 57, 59, 60]
 				},
 				"facets":	{
 					"presets":	[[2, "Decaf \"Swiss\""], [3, "Ethiopia"], [1, "House"]],
@@ -6501,6 +6831,7 @@
 			"presetId":	1,
 			"rows":	[{
 					"id":	55,
+					"number":	35,
 					"durationS":	31.8,
 					"actualG":	35.58,
 					"avgFlowGS":	1.92,
@@ -6520,6 +6851,7 @@
 					"badReason":	null
 				}, {
 					"id":	54,
+					"number":	34,
 					"durationS":	24.3,
 					"actualG":	32.77,
 					"avgFlowGS":	1.35,
@@ -6539,6 +6871,7 @@
 					"badReason":	null
 				}, {
 					"id":	53,
+					"number":	33,
 					"durationS":	33.4,
 					"actualG":	34.3,
 					"avgFlowGS":	2.14,
@@ -6558,6 +6891,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	32,
 					"durationS":	31.8,
 					"actualG":	36.2,
 					"avgFlowGS":	2.3,
@@ -6577,6 +6911,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	31,
 					"durationS":	34.5,
 					"actualG":	35.62,
 					"avgFlowGS":	1.02,
@@ -6596,6 +6931,7 @@
 					"badReason":	null
 				}, {
 					"id":	50,
+					"number":	30,
 					"durationS":	31.5,
 					"actualG":	40.23,
 					"avgFlowGS":	2.33,
@@ -6615,6 +6951,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	29,
 					"durationS":	25.2,
 					"actualG":	32.74,
 					"avgFlowGS":	2.97,
@@ -6634,6 +6971,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	28,
 					"durationS":	25.9,
 					"actualG":	40.33,
 					"avgFlowGS":	1.2,
@@ -6653,6 +6991,7 @@
 					"badReason":	null
 				}, {
 					"id":	47,
+					"number":	27,
 					"durationS":	24.6,
 					"actualG":	35.86,
 					"avgFlowGS":	1.3,
@@ -6672,6 +7011,7 @@
 					"badReason":	null
 				}, {
 					"id":	46,
+					"number":	26,
 					"durationS":	20.3,
 					"actualG":	39.56,
 					"avgFlowGS":	null,
@@ -6691,6 +7031,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	25,
 					"durationS":	24.9,
 					"actualG":	34.76,
 					"avgFlowGS":	1.22,
@@ -6710,6 +7051,7 @@
 					"badReason":	null
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	34.3,
 					"actualG":	40.95,
 					"avgFlowGS":	1.57,
@@ -6729,6 +7071,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	28.4,
 					"actualG":	36.47,
 					"avgFlowGS":	1.95,
@@ -6748,6 +7091,7 @@
 					"badReason":	null
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	26,
 					"actualG":	34.21,
 					"avgFlowGS":	2.32,
@@ -6767,6 +7111,7 @@
 					"badReason":	null
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	25,
 					"actualG":	33.39,
 					"avgFlowGS":	2.85,
@@ -6807,7 +7152,7 @@
 					"p":	1,
 					"e":	[-224],
 					"g":	[1],
-					"n":	[45]
+					"n":	[25]
 				}
 			}
 		}, {
@@ -6839,6 +7184,7 @@
 			"presetId":	0,
 			"rows":	[{
 					"id":	100,
+					"number":	80,
 					"durationS":	25.2,
 					"actualG":	36.98,
 					"avgFlowGS":	1.45,
@@ -6858,6 +7204,7 @@
 					"badReason":	null
 				}, {
 					"id":	99,
+					"number":	79,
 					"durationS":	20.7,
 					"actualG":	32.18,
 					"avgFlowGS":	2.18,
@@ -6877,6 +7224,7 @@
 					"badReason":	null
 				}, {
 					"id":	98,
+					"number":	78,
 					"durationS":	22.6,
 					"actualG":	34.13,
 					"avgFlowGS":	2.1,
@@ -6896,6 +7244,7 @@
 					"badReason":	null
 				}, {
 					"id":	97,
+					"number":	77,
 					"durationS":	20.3,
 					"actualG":	36.24,
 					"avgFlowGS":	2.48,
@@ -6915,6 +7264,7 @@
 					"badReason":	null
 				}, {
 					"id":	96,
+					"number":	76,
 					"durationS":	23,
 					"actualG":	39.73,
 					"avgFlowGS":	2.09,
@@ -6934,6 +7284,7 @@
 					"badReason":	null
 				}, {
 					"id":	95,
+					"number":	75,
 					"durationS":	21.4,
 					"actualG":	38.3,
 					"avgFlowGS":	2.61,
@@ -6953,6 +7304,7 @@
 					"badReason":	null
 				}, {
 					"id":	94,
+					"number":	74,
 					"durationS":	20,
 					"actualG":	33.2,
 					"avgFlowGS":	2.99,
@@ -6972,6 +7324,7 @@
 					"badReason":	null
 				}, {
 					"id":	93,
+					"number":	73,
 					"durationS":	20.6,
 					"actualG":	36.19,
 					"avgFlowGS":	1.07,
@@ -6991,6 +7344,7 @@
 					"badReason":	null
 				}, {
 					"id":	92,
+					"number":	72,
 					"durationS":	21,
 					"actualG":	33.75,
 					"avgFlowGS":	null,
@@ -7010,6 +7364,7 @@
 					"badReason":	null
 				}, {
 					"id":	91,
+					"number":	71,
 					"durationS":	23.9,
 					"actualG":	32.28,
 					"avgFlowGS":	2.67,
@@ -7029,6 +7384,7 @@
 					"badReason":	null
 				}, {
 					"id":	90,
+					"number":	70,
 					"durationS":	22.9,
 					"actualG":	38.49,
 					"avgFlowGS":	1.17,
@@ -7048,6 +7404,7 @@
 					"badReason":	null
 				}, {
 					"id":	89,
+					"number":	69,
 					"durationS":	34.4,
 					"actualG":	34.24,
 					"avgFlowGS":	2.36,
@@ -7067,6 +7424,7 @@
 					"badReason":	null
 				}, {
 					"id":	88,
+					"number":	68,
 					"durationS":	30.7,
 					"actualG":	39.39,
 					"avgFlowGS":	null,
@@ -7086,6 +7444,7 @@
 					"badReason":	null
 				}, {
 					"id":	87,
+					"number":	67,
 					"durationS":	25.2,
 					"actualG":	39.34,
 					"avgFlowGS":	null,
@@ -7105,6 +7464,7 @@
 					"badReason":	null
 				}, {
 					"id":	86,
+					"number":	66,
 					"durationS":	28.1,
 					"actualG":	36.12,
 					"avgFlowGS":	null,
@@ -7124,6 +7484,7 @@
 					"badReason":	null
 				}, {
 					"id":	85,
+					"number":	65,
 					"durationS":	30.7,
 					"actualG":	33.22,
 					"avgFlowGS":	null,
@@ -7143,6 +7504,7 @@
 					"badReason":	null
 				}, {
 					"id":	84,
+					"number":	64,
 					"durationS":	21.2,
 					"actualG":	34.23,
 					"avgFlowGS":	2.79,
@@ -7162,6 +7524,7 @@
 					"badReason":	null
 				}, {
 					"id":	83,
+					"number":	63,
 					"durationS":	20.6,
 					"actualG":	34.69,
 					"avgFlowGS":	2.42,
@@ -7181,6 +7544,7 @@
 					"badReason":	null
 				}, {
 					"id":	82,
+					"number":	62,
 					"durationS":	24.7,
 					"actualG":	33.75,
 					"avgFlowGS":	2.24,
@@ -7200,6 +7564,7 @@
 					"badReason":	null
 				}, {
 					"id":	81,
+					"number":	61,
 					"durationS":	22.1,
 					"actualG":	38.29,
 					"avgFlowGS":	2.03,
@@ -7219,6 +7584,7 @@
 					"badReason":	null
 				}, {
 					"id":	80,
+					"number":	60,
 					"durationS":	24.2,
 					"actualG":	38.83,
 					"avgFlowGS":	1.01,
@@ -7238,6 +7604,7 @@
 					"badReason":	null
 				}, {
 					"id":	79,
+					"number":	59,
 					"durationS":	22.9,
 					"actualG":	39.06,
 					"avgFlowGS":	2.79,
@@ -7257,6 +7624,7 @@
 					"badReason":	null
 				}, {
 					"id":	78,
+					"number":	58,
 					"durationS":	20.3,
 					"actualG":	38.5,
 					"avgFlowGS":	2.08,
@@ -7276,6 +7644,7 @@
 					"badReason":	null
 				}, {
 					"id":	77,
+					"number":	57,
 					"durationS":	30.3,
 					"actualG":	37.27,
 					"avgFlowGS":	2.34,
@@ -7295,6 +7664,7 @@
 					"badReason":	null
 				}, {
 					"id":	76,
+					"number":	56,
 					"durationS":	25.3,
 					"actualG":	37.57,
 					"avgFlowGS":	1.49,
@@ -7314,6 +7684,7 @@
 					"badReason":	null
 				}, {
 					"id":	75,
+					"number":	55,
 					"durationS":	31,
 					"actualG":	35.91,
 					"avgFlowGS":	2.11,
@@ -7333,6 +7704,7 @@
 					"badReason":	null
 				}, {
 					"id":	74,
+					"number":	54,
 					"durationS":	25.1,
 					"actualG":	33.08,
 					"avgFlowGS":	2.58,
@@ -7352,6 +7724,7 @@
 					"badReason":	null
 				}, {
 					"id":	73,
+					"number":	53,
 					"durationS":	24.8,
 					"actualG":	33.8,
 					"avgFlowGS":	null,
@@ -7371,6 +7744,7 @@
 					"badReason":	null
 				}, {
 					"id":	72,
+					"number":	52,
 					"durationS":	31.6,
 					"actualG":	37.3,
 					"avgFlowGS":	2.42,
@@ -7390,6 +7764,7 @@
 					"badReason":	null
 				}, {
 					"id":	71,
+					"number":	51,
 					"durationS":	20.3,
 					"actualG":	37.74,
 					"avgFlowGS":	2.99,
@@ -7409,6 +7784,7 @@
 					"badReason":	null
 				}, {
 					"id":	70,
+					"number":	50,
 					"durationS":	23.2,
 					"actualG":	39.7,
 					"avgFlowGS":	2.74,
@@ -7428,6 +7804,7 @@
 					"badReason":	null
 				}, {
 					"id":	69,
+					"number":	49,
 					"durationS":	32.7,
 					"actualG":	33.72,
 					"avgFlowGS":	1.54,
@@ -7447,6 +7824,7 @@
 					"badReason":	null
 				}, {
 					"id":	68,
+					"number":	48,
 					"durationS":	25.1,
 					"actualG":	32.01,
 					"avgFlowGS":	null,
@@ -7466,6 +7844,7 @@
 					"badReason":	null
 				}, {
 					"id":	67,
+					"number":	47,
 					"durationS":	25.1,
 					"actualG":	37.65,
 					"avgFlowGS":	2.35,
@@ -7485,6 +7864,7 @@
 					"badReason":	null
 				}, {
 					"id":	66,
+					"number":	46,
 					"durationS":	29.3,
 					"actualG":	36.44,
 					"avgFlowGS":	1.2,
@@ -7504,6 +7884,7 @@
 					"badReason":	null
 				}, {
 					"id":	65,
+					"number":	45,
 					"durationS":	22.3,
 					"actualG":	33.46,
 					"avgFlowGS":	2.64,
@@ -7523,6 +7904,7 @@
 					"badReason":	null
 				}, {
 					"id":	64,
+					"number":	44,
 					"durationS":	32.4,
 					"actualG":	37.54,
 					"avgFlowGS":	2.16,
@@ -7542,6 +7924,7 @@
 					"badReason":	null
 				}, {
 					"id":	63,
+					"number":	43,
 					"durationS":	24.5,
 					"actualG":	32.87,
 					"avgFlowGS":	null,
@@ -7561,6 +7944,7 @@
 					"badReason":	null
 				}, {
 					"id":	62,
+					"number":	42,
 					"durationS":	26.8,
 					"actualG":	39.8,
 					"avgFlowGS":	1.83,
@@ -7580,6 +7964,7 @@
 					"badReason":	null
 				}, {
 					"id":	61,
+					"number":	41,
 					"durationS":	21.1,
 					"actualG":	34.64,
 					"avgFlowGS":	1.48,
@@ -7599,6 +7984,7 @@
 					"badReason":	null
 				}, {
 					"id":	60,
+					"number":	40,
 					"durationS":	31.1,
 					"actualG":	39.76,
 					"avgFlowGS":	2.61,
@@ -7618,6 +8004,7 @@
 					"badReason":	null
 				}, {
 					"id":	59,
+					"number":	39,
 					"durationS":	29.9,
 					"actualG":	33.43,
 					"avgFlowGS":	1.77,
@@ -7637,6 +8024,7 @@
 					"badReason":	null
 				}, {
 					"id":	58,
+					"number":	38,
 					"durationS":	27.3,
 					"actualG":	33.68,
 					"avgFlowGS":	1.39,
@@ -7656,6 +8044,7 @@
 					"badReason":	null
 				}, {
 					"id":	57,
+					"number":	37,
 					"durationS":	34.4,
 					"actualG":	33.16,
 					"avgFlowGS":	null,
@@ -7675,6 +8064,7 @@
 					"badReason":	null
 				}, {
 					"id":	56,
+					"number":	36,
 					"durationS":	20.5,
 					"actualG":	35.02,
 					"avgFlowGS":	2.45,
@@ -7694,6 +8084,7 @@
 					"badReason":	null
 				}, {
 					"id":	55,
+					"number":	null,
 					"durationS":	20.2,
 					"actualG":	39.5,
 					"avgFlowGS":	1.7,
@@ -7713,6 +8104,7 @@
 					"badReason":	null
 				}, {
 					"id":	54,
+					"number":	null,
 					"durationS":	25.2,
 					"actualG":	35.74,
 					"avgFlowGS":	2.02,
@@ -7732,6 +8124,7 @@
 					"badReason":	null
 				}, {
 					"id":	53,
+					"number":	null,
 					"durationS":	28.7,
 					"actualG":	32.19,
 					"avgFlowGS":	2.42,
@@ -7751,6 +8144,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	null,
 					"durationS":	29.4,
 					"actualG":	40.68,
 					"avgFlowGS":	2.32,
@@ -7770,6 +8164,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	null,
 					"durationS":	29.3,
 					"actualG":	37.36,
 					"avgFlowGS":	1.45,
@@ -7789,6 +8184,7 @@
 					"badReason":	null
 				}, {
 					"id":	50,
+					"number":	null,
 					"durationS":	24.8,
 					"actualG":	38.88,
 					"avgFlowGS":	2.62,
@@ -7808,6 +8204,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	null,
 					"durationS":	26.5,
 					"actualG":	40.44,
 					"avgFlowGS":	1.84,
@@ -7827,6 +8224,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	null,
 					"durationS":	30.7,
 					"actualG":	37.85,
 					"avgFlowGS":	2.32,
@@ -7846,6 +8244,7 @@
 					"badReason":	null
 				}, {
 					"id":	47,
+					"number":	null,
 					"durationS":	22.6,
 					"actualG":	40.65,
 					"avgFlowGS":	2.17,
@@ -7865,6 +8264,7 @@
 					"badReason":	null
 				}, {
 					"id":	46,
+					"number":	null,
 					"durationS":	23.4,
 					"actualG":	36.65,
 					"avgFlowGS":	2.76,
@@ -7884,6 +8284,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	null,
 					"durationS":	32.8,
 					"actualG":	38.35,
 					"avgFlowGS":	2.32,
@@ -7903,6 +8304,7 @@
 					"badReason":	null
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	32.7,
 					"actualG":	33.89,
 					"avgFlowGS":	2.87,
@@ -7922,6 +8324,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	26,
 					"actualG":	38.59,
 					"avgFlowGS":	1.23,
@@ -7941,6 +8344,7 @@
 					"badReason":	null
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	24,
 					"actualG":	37.49,
 					"avgFlowGS":	1.9,
@@ -7960,6 +8364,7 @@
 					"badReason":	null
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	34.3,
 					"actualG":	35.74,
 					"avgFlowGS":	1.71,
@@ -8001,7 +8406,7 @@
 					"f":	250,
 					"s":	320,
 					"v":	[2, 2, 0, 0, 1, 0, 1, 0, 2, 1, 0, 2, 2, 0, 0, 0, 2, 2, 2, 2, 2, 1, 2, 2, 0, 1, 0, 1, 1, 2, 1, 1, 1, 2, 0, 2, 0, 0, 0, 1, 0, 2, 1, 2, 1, 1, 0, 0, 2, 1],
-					"n":	[51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100]
+					"n":	[51, 52, 53, 54, 55, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]
 				},
 				"facets":	{
 					"presets":	[[2, "Decaf \"Swiss\""], [1, "House"], [3, "Ethiopia"]],
@@ -8013,7 +8418,7 @@
 					"p":	[1, 1, 3, 2, 2, 1, 3, 1, 2, 1, 2, 2, 1],
 					"e":	[465, 185, -26, 350, -257, 357, 27, -25, -478, 430, 173, -87, -482],
 					"g":	[0, 0, 0, 2, 1, 2, 2, 0, 2, 2, 2, 1, 2],
-					"n":	[47, 48, 54, 55, 59, 76, 77, 82, 85, 95, 96, 98, 99]
+					"n":	[47, 48, 54, 55, 39, 56, 57, 62, 65, 75, 76, 78, 79]
 				}
 			}
 		}, {
@@ -8022,6 +8427,7 @@
 			"presetId":	1,
 			"rows":	[{
 					"id":	160,
+					"number":	140,
 					"durationS":	24.9,
 					"actualG":	37.31,
 					"avgFlowGS":	2.93,
@@ -8041,6 +8447,7 @@
 					"badReason":	null
 				}, {
 					"id":	159,
+					"number":	139,
 					"durationS":	23.7,
 					"actualG":	34.93,
 					"avgFlowGS":	1.07,
@@ -8060,6 +8467,7 @@
 					"badReason":	null
 				}, {
 					"id":	158,
+					"number":	138,
 					"durationS":	24.8,
 					"actualG":	34.05,
 					"avgFlowGS":	2.9,
@@ -8079,6 +8487,7 @@
 					"badReason":	null
 				}, {
 					"id":	157,
+					"number":	137,
 					"durationS":	34.9,
 					"actualG":	36.06,
 					"avgFlowGS":	null,
@@ -8098,6 +8507,7 @@
 					"badReason":	null
 				}, {
 					"id":	156,
+					"number":	136,
 					"durationS":	21.7,
 					"actualG":	32.98,
 					"avgFlowGS":	2.35,
@@ -8117,6 +8527,7 @@
 					"badReason":	null
 				}, {
 					"id":	155,
+					"number":	135,
 					"durationS":	27.5,
 					"actualG":	35.89,
 					"avgFlowGS":	1.68,
@@ -8136,6 +8547,7 @@
 					"badReason":	null
 				}, {
 					"id":	154,
+					"number":	134,
 					"durationS":	22.5,
 					"actualG":	39.41,
 					"avgFlowGS":	2.92,
@@ -8155,6 +8567,7 @@
 					"badReason":	null
 				}, {
 					"id":	153,
+					"number":	133,
 					"durationS":	34.9,
 					"actualG":	36.31,
 					"avgFlowGS":	2.54,
@@ -8174,6 +8587,7 @@
 					"badReason":	null
 				}, {
 					"id":	152,
+					"number":	132,
 					"durationS":	32.9,
 					"actualG":	36.14,
 					"avgFlowGS":	2.56,
@@ -8193,6 +8607,7 @@
 					"badReason":	null
 				}, {
 					"id":	151,
+					"number":	131,
 					"durationS":	29.3,
 					"actualG":	34,
 					"avgFlowGS":	1.5,
@@ -8212,6 +8627,7 @@
 					"badReason":	null
 				}, {
 					"id":	150,
+					"number":	130,
 					"durationS":	21.1,
 					"actualG":	34.28,
 					"avgFlowGS":	null,
@@ -8231,6 +8647,7 @@
 					"badReason":	null
 				}, {
 					"id":	149,
+					"number":	129,
 					"durationS":	33.2,
 					"actualG":	32.25,
 					"avgFlowGS":	2.78,
@@ -8250,6 +8667,7 @@
 					"badReason":	null
 				}, {
 					"id":	148,
+					"number":	128,
 					"durationS":	34.2,
 					"actualG":	35.74,
 					"avgFlowGS":	2.14,
@@ -8269,6 +8687,7 @@
 					"badReason":	null
 				}, {
 					"id":	147,
+					"number":	127,
 					"durationS":	22.3,
 					"actualG":	32.56,
 					"avgFlowGS":	null,
@@ -8288,6 +8707,7 @@
 					"badReason":	null
 				}, {
 					"id":	146,
+					"number":	126,
 					"durationS":	31.4,
 					"actualG":	40.4,
 					"avgFlowGS":	1.71,
@@ -8307,6 +8727,7 @@
 					"badReason":	null
 				}, {
 					"id":	145,
+					"number":	125,
 					"durationS":	30.2,
 					"actualG":	32.14,
 					"avgFlowGS":	null,
@@ -8326,6 +8747,7 @@
 					"badReason":	null
 				}, {
 					"id":	144,
+					"number":	124,
 					"durationS":	27.8,
 					"actualG":	35.9,
 					"avgFlowGS":	1.73,
@@ -8345,6 +8767,7 @@
 					"badReason":	null
 				}, {
 					"id":	143,
+					"number":	123,
 					"durationS":	21.7,
 					"actualG":	32.38,
 					"avgFlowGS":	2.52,
@@ -8364,6 +8787,7 @@
 					"badReason":	null
 				}, {
 					"id":	142,
+					"number":	122,
 					"durationS":	34.1,
 					"actualG":	39.64,
 					"avgFlowGS":	null,
@@ -8383,6 +8807,7 @@
 					"badReason":	null
 				}, {
 					"id":	141,
+					"number":	121,
 					"durationS":	31,
 					"actualG":	35.75,
 					"avgFlowGS":	2.04,
@@ -8402,6 +8827,7 @@
 					"badReason":	null
 				}, {
 					"id":	140,
+					"number":	120,
 					"durationS":	24.8,
 					"actualG":	34.87,
 					"avgFlowGS":	2.94,
@@ -8421,6 +8847,7 @@
 					"badReason":	null
 				}, {
 					"id":	139,
+					"number":	119,
 					"durationS":	24.6,
 					"actualG":	38.29,
 					"avgFlowGS":	1.29,
@@ -8440,6 +8867,7 @@
 					"badReason":	null
 				}, {
 					"id":	138,
+					"number":	118,
 					"durationS":	34.1,
 					"actualG":	35.99,
 					"avgFlowGS":	2.71,
@@ -8459,6 +8887,7 @@
 					"badReason":	null
 				}, {
 					"id":	137,
+					"number":	117,
 					"durationS":	34.8,
 					"actualG":	32.82,
 					"avgFlowGS":	2.36,
@@ -8478,6 +8907,7 @@
 					"badReason":	null
 				}, {
 					"id":	136,
+					"number":	116,
 					"durationS":	20.9,
 					"actualG":	36.8,
 					"avgFlowGS":	1.23,
@@ -8497,6 +8927,7 @@
 					"badReason":	null
 				}, {
 					"id":	135,
+					"number":	115,
 					"durationS":	29.5,
 					"actualG":	33.09,
 					"avgFlowGS":	2.37,
@@ -8516,6 +8947,7 @@
 					"badReason":	null
 				}, {
 					"id":	134,
+					"number":	114,
 					"durationS":	34.3,
 					"actualG":	40.11,
 					"avgFlowGS":	null,
@@ -8535,6 +8967,7 @@
 					"badReason":	null
 				}, {
 					"id":	133,
+					"number":	113,
 					"durationS":	29.5,
 					"actualG":	40.57,
 					"avgFlowGS":	1.94,
@@ -8554,6 +8987,7 @@
 					"badReason":	null
 				}, {
 					"id":	132,
+					"number":	112,
 					"durationS":	30.7,
 					"actualG":	36.24,
 					"avgFlowGS":	1.71,
@@ -8573,6 +9007,7 @@
 					"badReason":	null
 				}, {
 					"id":	131,
+					"number":	111,
 					"durationS":	29.7,
 					"actualG":	35.91,
 					"avgFlowGS":	1.48,
@@ -8592,6 +9027,7 @@
 					"badReason":	null
 				}, {
 					"id":	130,
+					"number":	110,
 					"durationS":	27.3,
 					"actualG":	34.47,
 					"avgFlowGS":	2.41,
@@ -8611,6 +9047,7 @@
 					"badReason":	null
 				}, {
 					"id":	129,
+					"number":	109,
 					"durationS":	25.6,
 					"actualG":	32,
 					"avgFlowGS":	1.92,
@@ -8630,6 +9067,7 @@
 					"badReason":	null
 				}, {
 					"id":	128,
+					"number":	108,
 					"durationS":	32.2,
 					"actualG":	36.79,
 					"avgFlowGS":	2.66,
@@ -8649,6 +9087,7 @@
 					"badReason":	null
 				}, {
 					"id":	127,
+					"number":	107,
 					"durationS":	21.2,
 					"actualG":	36.98,
 					"avgFlowGS":	1.59,
@@ -8668,6 +9107,7 @@
 					"badReason":	null
 				}, {
 					"id":	126,
+					"number":	106,
 					"durationS":	27.4,
 					"actualG":	34.25,
 					"avgFlowGS":	2.29,
@@ -8687,6 +9127,7 @@
 					"badReason":	null
 				}, {
 					"id":	125,
+					"number":	105,
 					"durationS":	34.3,
 					"actualG":	33.51,
 					"avgFlowGS":	1.87,
@@ -8706,6 +9147,7 @@
 					"badReason":	null
 				}, {
 					"id":	124,
+					"number":	104,
 					"durationS":	34.3,
 					"actualG":	40.89,
 					"avgFlowGS":	1.24,
@@ -8725,6 +9167,7 @@
 					"badReason":	null
 				}, {
 					"id":	123,
+					"number":	103,
 					"durationS":	22.5,
 					"actualG":	35.91,
 					"avgFlowGS":	1.38,
@@ -8744,6 +9187,7 @@
 					"badReason":	null
 				}, {
 					"id":	122,
+					"number":	102,
 					"durationS":	28.1,
 					"actualG":	39.79,
 					"avgFlowGS":	1.67,
@@ -8763,6 +9207,7 @@
 					"badReason":	null
 				}, {
 					"id":	121,
+					"number":	101,
 					"durationS":	27.7,
 					"actualG":	32.9,
 					"avgFlowGS":	2.68,
@@ -8782,6 +9227,7 @@
 					"badReason":	null
 				}, {
 					"id":	120,
+					"number":	100,
 					"durationS":	25.7,
 					"actualG":	35.18,
 					"avgFlowGS":	1.77,
@@ -8801,6 +9247,7 @@
 					"badReason":	null
 				}, {
 					"id":	119,
+					"number":	99,
 					"durationS":	27.2,
 					"actualG":	37.06,
 					"avgFlowGS":	1.6,
@@ -8820,6 +9267,7 @@
 					"badReason":	null
 				}, {
 					"id":	118,
+					"number":	98,
 					"durationS":	29.1,
 					"actualG":	38,
 					"avgFlowGS":	1.19,
@@ -8839,6 +9287,7 @@
 					"badReason":	null
 				}, {
 					"id":	117,
+					"number":	97,
 					"durationS":	26.8,
 					"actualG":	37.14,
 					"avgFlowGS":	2.86,
@@ -8858,6 +9307,7 @@
 					"badReason":	null
 				}, {
 					"id":	116,
+					"number":	96,
 					"durationS":	32.5,
 					"actualG":	36.01,
 					"avgFlowGS":	2.16,
@@ -8877,6 +9327,7 @@
 					"badReason":	null
 				}, {
 					"id":	115,
+					"number":	95,
 					"durationS":	20.5,
 					"actualG":	40.91,
 					"avgFlowGS":	2.3,
@@ -8896,6 +9347,7 @@
 					"badReason":	null
 				}, {
 					"id":	114,
+					"number":	94,
 					"durationS":	25.7,
 					"actualG":	33.42,
 					"avgFlowGS":	1.77,
@@ -8915,6 +9367,7 @@
 					"badReason":	null
 				}, {
 					"id":	113,
+					"number":	93,
 					"durationS":	25.3,
 					"actualG":	37.9,
 					"avgFlowGS":	2.89,
@@ -8934,6 +9387,7 @@
 					"badReason":	null
 				}, {
 					"id":	112,
+					"number":	92,
 					"durationS":	33.3,
 					"actualG":	37.4,
 					"avgFlowGS":	2.98,
@@ -8953,6 +9407,7 @@
 					"badReason":	null
 				}, {
 					"id":	111,
+					"number":	91,
 					"durationS":	24.3,
 					"actualG":	36.39,
 					"avgFlowGS":	2.72,
@@ -8972,6 +9427,7 @@
 					"badReason":	null
 				}, {
 					"id":	110,
+					"number":	90,
 					"durationS":	23.1,
 					"actualG":	34.58,
 					"avgFlowGS":	1.16,
@@ -8991,6 +9447,7 @@
 					"badReason":	null
 				}, {
 					"id":	109,
+					"number":	89,
 					"durationS":	30,
 					"actualG":	36.78,
 					"avgFlowGS":	null,
@@ -9010,6 +9467,7 @@
 					"badReason":	null
 				}, {
 					"id":	108,
+					"number":	88,
 					"durationS":	28.9,
 					"actualG":	33.7,
 					"avgFlowGS":	1.25,
@@ -9029,6 +9487,7 @@
 					"badReason":	null
 				}, {
 					"id":	107,
+					"number":	87,
 					"durationS":	21.7,
 					"actualG":	32.02,
 					"avgFlowGS":	1.36,
@@ -9048,6 +9507,7 @@
 					"badReason":	null
 				}, {
 					"id":	106,
+					"number":	86,
 					"durationS":	27,
 					"actualG":	33.84,
 					"avgFlowGS":	null,
@@ -9067,6 +9527,7 @@
 					"badReason":	null
 				}, {
 					"id":	105,
+					"number":	85,
 					"durationS":	24.8,
 					"actualG":	35.57,
 					"avgFlowGS":	2.7,
@@ -9086,6 +9547,7 @@
 					"badReason":	null
 				}, {
 					"id":	104,
+					"number":	84,
 					"durationS":	33.2,
 					"actualG":	38.89,
 					"avgFlowGS":	1.51,
@@ -9105,6 +9567,7 @@
 					"badReason":	null
 				}, {
 					"id":	103,
+					"number":	83,
 					"durationS":	20.6,
 					"actualG":	39.57,
 					"avgFlowGS":	1.5,
@@ -9124,6 +9587,7 @@
 					"badReason":	null
 				}, {
 					"id":	102,
+					"number":	82,
 					"durationS":	22.2,
 					"actualG":	37.71,
 					"avgFlowGS":	1.29,
@@ -9143,6 +9607,7 @@
 					"badReason":	null
 				}, {
 					"id":	101,
+					"number":	81,
 					"durationS":	22.7,
 					"actualG":	35.19,
 					"avgFlowGS":	2.72,
@@ -9162,6 +9627,7 @@
 					"badReason":	null
 				}, {
 					"id":	100,
+					"number":	80,
 					"durationS":	22.8,
 					"actualG":	32.7,
 					"avgFlowGS":	null,
@@ -9181,6 +9647,7 @@
 					"badReason":	null
 				}, {
 					"id":	99,
+					"number":	79,
 					"durationS":	27.3,
 					"actualG":	39.99,
 					"avgFlowGS":	2.1,
@@ -9200,6 +9667,7 @@
 					"badReason":	null
 				}, {
 					"id":	98,
+					"number":	78,
 					"durationS":	22.4,
 					"actualG":	39.26,
 					"avgFlowGS":	1.11,
@@ -9219,6 +9687,7 @@
 					"badReason":	null
 				}, {
 					"id":	97,
+					"number":	77,
 					"durationS":	34,
 					"actualG":	34.72,
 					"avgFlowGS":	2.22,
@@ -9238,6 +9707,7 @@
 					"badReason":	null
 				}, {
 					"id":	96,
+					"number":	76,
 					"durationS":	26.6,
 					"actualG":	32.2,
 					"avgFlowGS":	null,
@@ -9257,6 +9727,7 @@
 					"badReason":	null
 				}, {
 					"id":	95,
+					"number":	75,
 					"durationS":	22,
 					"actualG":	40.46,
 					"avgFlowGS":	null,
@@ -9276,6 +9747,7 @@
 					"badReason":	null
 				}, {
 					"id":	94,
+					"number":	74,
 					"durationS":	23.1,
 					"actualG":	38.03,
 					"avgFlowGS":	2.8,
@@ -9295,6 +9767,7 @@
 					"badReason":	null
 				}, {
 					"id":	93,
+					"number":	73,
 					"durationS":	31.5,
 					"actualG":	38.98,
 					"avgFlowGS":	2.99,
@@ -9314,6 +9787,7 @@
 					"badReason":	null
 				}, {
 					"id":	92,
+					"number":	72,
 					"durationS":	27.1,
 					"actualG":	33.77,
 					"avgFlowGS":	null,
@@ -9333,6 +9807,7 @@
 					"badReason":	null
 				}, {
 					"id":	91,
+					"number":	71,
 					"durationS":	29,
 					"actualG":	35.76,
 					"avgFlowGS":	2.35,
@@ -9352,6 +9827,7 @@
 					"badReason":	null
 				}, {
 					"id":	90,
+					"number":	70,
 					"durationS":	27,
 					"actualG":	38.85,
 					"avgFlowGS":	null,
@@ -9371,6 +9847,7 @@
 					"badReason":	null
 				}, {
 					"id":	89,
+					"number":	69,
 					"durationS":	29.4,
 					"actualG":	32.34,
 					"avgFlowGS":	2.04,
@@ -9390,6 +9867,7 @@
 					"badReason":	null
 				}, {
 					"id":	88,
+					"number":	68,
 					"durationS":	27,
 					"actualG":	35.77,
 					"avgFlowGS":	1.03,
@@ -9409,6 +9887,7 @@
 					"badReason":	null
 				}, {
 					"id":	87,
+					"number":	67,
 					"durationS":	34.8,
 					"actualG":	40.21,
 					"avgFlowGS":	2.19,
@@ -9428,6 +9907,7 @@
 					"badReason":	null
 				}, {
 					"id":	86,
+					"number":	66,
 					"durationS":	30.1,
 					"actualG":	37.61,
 					"avgFlowGS":	1.34,
@@ -9447,6 +9927,7 @@
 					"badReason":	null
 				}, {
 					"id":	85,
+					"number":	65,
 					"durationS":	24.1,
 					"actualG":	39.59,
 					"avgFlowGS":	2.54,
@@ -9466,6 +9947,7 @@
 					"badReason":	null
 				}, {
 					"id":	84,
+					"number":	64,
 					"durationS":	29.5,
 					"actualG":	36.46,
 					"avgFlowGS":	1.11,
@@ -9485,6 +9967,7 @@
 					"badReason":	null
 				}, {
 					"id":	83,
+					"number":	63,
 					"durationS":	24.9,
 					"actualG":	38.45,
 					"avgFlowGS":	2.53,
@@ -9504,6 +9987,7 @@
 					"badReason":	null
 				}, {
 					"id":	82,
+					"number":	62,
 					"durationS":	22.2,
 					"actualG":	34.47,
 					"avgFlowGS":	1.89,
@@ -9523,6 +10007,7 @@
 					"badReason":	null
 				}, {
 					"id":	81,
+					"number":	61,
 					"durationS":	20.7,
 					"actualG":	37.02,
 					"avgFlowGS":	null,
@@ -9542,6 +10027,7 @@
 					"badReason":	null
 				}, {
 					"id":	80,
+					"number":	60,
 					"durationS":	25,
 					"actualG":	38.26,
 					"avgFlowGS":	1.43,
@@ -9561,6 +10047,7 @@
 					"badReason":	null
 				}, {
 					"id":	79,
+					"number":	59,
 					"durationS":	23.8,
 					"actualG":	39.91,
 					"avgFlowGS":	null,
@@ -9580,6 +10067,7 @@
 					"badReason":	null
 				}, {
 					"id":	78,
+					"number":	58,
 					"durationS":	34.2,
 					"actualG":	40.09,
 					"avgFlowGS":	1.89,
@@ -9599,6 +10087,7 @@
 					"badReason":	null
 				}, {
 					"id":	77,
+					"number":	57,
 					"durationS":	33,
 					"actualG":	36.55,
 					"avgFlowGS":	2.1,
@@ -9618,6 +10107,7 @@
 					"badReason":	null
 				}, {
 					"id":	76,
+					"number":	56,
 					"durationS":	22.8,
 					"actualG":	34.9,
 					"avgFlowGS":	1.32,
@@ -9637,6 +10127,7 @@
 					"badReason":	null
 				}, {
 					"id":	75,
+					"number":	55,
 					"durationS":	30.6,
 					"actualG":	38.53,
 					"avgFlowGS":	null,
@@ -9656,6 +10147,7 @@
 					"badReason":	null
 				}, {
 					"id":	74,
+					"number":	54,
 					"durationS":	28.7,
 					"actualG":	32.62,
 					"avgFlowGS":	1.54,
@@ -9675,6 +10167,7 @@
 					"badReason":	null
 				}, {
 					"id":	73,
+					"number":	53,
 					"durationS":	29.7,
 					"actualG":	33.84,
 					"avgFlowGS":	null,
@@ -9694,6 +10187,7 @@
 					"badReason":	null
 				}, {
 					"id":	72,
+					"number":	52,
 					"durationS":	25.9,
 					"actualG":	36.27,
 					"avgFlowGS":	1.99,
@@ -9713,6 +10207,7 @@
 					"badReason":	null
 				}, {
 					"id":	71,
+					"number":	51,
 					"durationS":	25,
 					"actualG":	33.75,
 					"avgFlowGS":	1.82,
@@ -9732,6 +10227,7 @@
 					"badReason":	null
 				}, {
 					"id":	70,
+					"number":	null,
 					"durationS":	33.9,
 					"actualG":	34.28,
 					"avgFlowGS":	1.79,
@@ -9751,6 +10247,7 @@
 					"badReason":	null
 				}, {
 					"id":	69,
+					"number":	null,
 					"durationS":	24.9,
 					"actualG":	38.52,
 					"avgFlowGS":	2.66,
@@ -9770,6 +10267,7 @@
 					"badReason":	null
 				}, {
 					"id":	68,
+					"number":	null,
 					"durationS":	32.3,
 					"actualG":	35.89,
 					"avgFlowGS":	1.73,
@@ -9789,6 +10287,7 @@
 					"badReason":	null
 				}, {
 					"id":	67,
+					"number":	null,
 					"durationS":	29.9,
 					"actualG":	32.47,
 					"avgFlowGS":	2.49,
@@ -9808,6 +10307,7 @@
 					"badReason":	null
 				}, {
 					"id":	66,
+					"number":	null,
 					"durationS":	22.9,
 					"actualG":	38.77,
 					"avgFlowGS":	2.29,
@@ -9827,6 +10327,7 @@
 					"badReason":	null
 				}, {
 					"id":	65,
+					"number":	null,
 					"durationS":	32.3,
 					"actualG":	39.27,
 					"avgFlowGS":	2.39,
@@ -9846,6 +10347,7 @@
 					"badReason":	null
 				}, {
 					"id":	64,
+					"number":	null,
 					"durationS":	26.1,
 					"actualG":	34.65,
 					"avgFlowGS":	1.99,
@@ -9865,6 +10367,7 @@
 					"badReason":	null
 				}, {
 					"id":	63,
+					"number":	null,
 					"durationS":	29.7,
 					"actualG":	40.28,
 					"avgFlowGS":	1.52,
@@ -9884,6 +10387,7 @@
 					"badReason":	null
 				}, {
 					"id":	62,
+					"number":	null,
 					"durationS":	33,
 					"actualG":	32.59,
 					"avgFlowGS":	1.21,
@@ -9903,6 +10407,7 @@
 					"badReason":	null
 				}, {
 					"id":	61,
+					"number":	null,
 					"durationS":	27.7,
 					"actualG":	33.21,
 					"avgFlowGS":	2.39,
@@ -9922,6 +10427,7 @@
 					"badReason":	null
 				}, {
 					"id":	60,
+					"number":	null,
 					"durationS":	34.1,
 					"actualG":	33.44,
 					"avgFlowGS":	1.58,
@@ -9941,6 +10447,7 @@
 					"badReason":	null
 				}, {
 					"id":	59,
+					"number":	null,
 					"durationS":	34.9,
 					"actualG":	33.06,
 					"avgFlowGS":	1.59,
@@ -9960,6 +10467,7 @@
 					"badReason":	null
 				}, {
 					"id":	58,
+					"number":	null,
 					"durationS":	31.1,
 					"actualG":	35.84,
 					"avgFlowGS":	1.22,
@@ -9979,6 +10487,7 @@
 					"badReason":	null
 				}, {
 					"id":	57,
+					"number":	null,
 					"durationS":	25.9,
 					"actualG":	33.1,
 					"avgFlowGS":	1.54,
@@ -9998,6 +10507,7 @@
 					"badReason":	null
 				}, {
 					"id":	56,
+					"number":	null,
 					"durationS":	32.7,
 					"actualG":	40.05,
 					"avgFlowGS":	2.58,
@@ -10017,6 +10527,7 @@
 					"badReason":	null
 				}, {
 					"id":	55,
+					"number":	null,
 					"durationS":	34.8,
 					"actualG":	40.6,
 					"avgFlowGS":	1.59,
@@ -10036,6 +10547,7 @@
 					"badReason":	null
 				}, {
 					"id":	54,
+					"number":	null,
 					"durationS":	26.3,
 					"actualG":	39.59,
 					"avgFlowGS":	null,
@@ -10055,6 +10567,7 @@
 					"badReason":	null
 				}, {
 					"id":	53,
+					"number":	null,
 					"durationS":	23.8,
 					"actualG":	36.85,
 					"avgFlowGS":	2.63,
@@ -10074,6 +10587,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	null,
 					"durationS":	32.6,
 					"actualG":	34.74,
 					"avgFlowGS":	1.41,
@@ -10093,6 +10607,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	null,
 					"durationS":	33.7,
 					"actualG":	38.75,
 					"avgFlowGS":	1.88,
@@ -10112,6 +10627,7 @@
 					"badReason":	null
 				}, {
 					"id":	50,
+					"number":	null,
 					"durationS":	30.6,
 					"actualG":	38.26,
 					"avgFlowGS":	2.36,
@@ -10131,6 +10647,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	null,
 					"durationS":	31.4,
 					"actualG":	32.69,
 					"avgFlowGS":	2.89,
@@ -10150,6 +10667,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	null,
 					"durationS":	23.1,
 					"actualG":	39.24,
 					"avgFlowGS":	null,
@@ -10169,6 +10687,7 @@
 					"badReason":	null
 				}, {
 					"id":	47,
+					"number":	null,
 					"durationS":	30.7,
 					"actualG":	36.48,
 					"avgFlowGS":	2.34,
@@ -10188,6 +10707,7 @@
 					"badReason":	null
 				}, {
 					"id":	46,
+					"number":	null,
 					"durationS":	33.2,
 					"actualG":	40.13,
 					"avgFlowGS":	1.59,
@@ -10207,6 +10727,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	null,
 					"durationS":	29.1,
 					"actualG":	36.81,
 					"avgFlowGS":	null,
@@ -10226,6 +10747,7 @@
 					"badReason":	null
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	30.9,
 					"actualG":	36.02,
 					"avgFlowGS":	null,
@@ -10245,6 +10767,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	20.2,
 					"actualG":	36.97,
 					"avgFlowGS":	1.26,
@@ -10264,6 +10787,7 @@
 					"badReason":	null
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	32.9,
 					"actualG":	35.08,
 					"avgFlowGS":	1.07,
@@ -10283,6 +10807,7 @@
 					"badReason":	null
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	21.9,
 					"actualG":	34.56,
 					"avgFlowGS":	2.69,
@@ -10324,7 +10849,7 @@
 					"f":	250,
 					"s":	320,
 					"v":	[2, 0, 1, 1, 1, 2, 1, 2, 0, 0, 0, 2, 1, 2, 2, 0, 0, 1, 2, 0, 0, 2, 0, 1, 1, 2, 1, 1, 1, 2, 1, 0, 2, 1, 2, 0, 1, 1, 0, 0, 0, 0, 0, 2, 0, 1, 1, 2, 1, 2, 2, 0, 1, 1, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 0, 2, 2, 2, 2, 0, 1, 2, 1, 2, 1, 0, 2, 0, 1, 2, 1, 0, 1, 0, 2, 1, 0, 1, 2, 2, 2, 1, 1, 2, 0, 0, 0, 1, 2, 1],
-					"n":	[61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160]
+					"n":	[61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140]
 				},
 				"facets":	{
 					"presets":	[[1, "House"]],
@@ -10336,7 +10861,7 @@
 					"p":	1,
 					"e":	[-144, 97, 226, -256, -135, 327, -353, -216, -338, 253, 245, 359, 421, 203, -380, -81, 171, 357, 78, -142, 106, 98, -400, -9, -318, 229, -113, -362, 440, -344, -375, -200, 14, -11],
 					"g":	[2, 0, 0, 1, 1, 2, 2, 2, 0, 2, 0, 0, 1, 1, 0, 2, 1, 1, 0, 0, 2, 1, 0, 2, 2, 1, 0, 2, 1, 1, 2, 2, 1, 2],
-					"n":	[41, 43, 50, 60, 64, 65, 67, 73, 74, 75, 83, 85, 87, 94, 96, 101, 102, 103, 109, 110, 119, 127, 129, 131, 137, 139, 140, 143, 146, 147, 149, 151, 152, 155]
+					"n":	[41, 43, 50, 60, 64, 65, 67, 53, 54, 55, 63, 65, 67, 74, 76, 81, 82, 83, 89, 90, 99, 107, 109, 111, 117, 119, 120, 123, 126, 127, 129, 131, 132, 135]
 				}
 			}
 		}, {
@@ -10346,6 +10871,7 @@
 			"presetId":	2,
 			"rows":	[{
 					"id":	70,
+					"number":	50,
 					"durationS":	23.2,
 					"actualG":	33.08,
 					"avgFlowGS":	1.49,
@@ -10365,6 +10891,7 @@
 					"badReason":	null
 				}, {
 					"id":	69,
+					"number":	49,
 					"durationS":	23.9,
 					"actualG":	38.44,
 					"avgFlowGS":	null,
@@ -10384,6 +10911,7 @@
 					"badReason":	null
 				}, {
 					"id":	68,
+					"number":	48,
 					"durationS":	24,
 					"actualG":	32.23,
 					"avgFlowGS":	2.23,
@@ -10403,6 +10931,7 @@
 					"badReason":	null
 				}, {
 					"id":	67,
+					"number":	47,
 					"durationS":	28.1,
 					"actualG":	39.92,
 					"avgFlowGS":	2.64,
@@ -10422,6 +10951,7 @@
 					"badReason":	null
 				}, {
 					"id":	66,
+					"number":	46,
 					"durationS":	28.5,
 					"actualG":	37.25,
 					"avgFlowGS":	1.76,
@@ -10441,6 +10971,7 @@
 					"badReason":	null
 				}, {
 					"id":	65,
+					"number":	45,
 					"durationS":	27.7,
 					"actualG":	34.08,
 					"avgFlowGS":	null,
@@ -10460,6 +10991,7 @@
 					"badReason":	null
 				}, {
 					"id":	64,
+					"number":	44,
 					"durationS":	32.3,
 					"actualG":	37.89,
 					"avgFlowGS":	1.56,
@@ -10479,6 +11011,7 @@
 					"badReason":	null
 				}, {
 					"id":	63,
+					"number":	43,
 					"durationS":	22.7,
 					"actualG":	40.15,
 					"avgFlowGS":	2.2,
@@ -10498,6 +11031,7 @@
 					"badReason":	null
 				}, {
 					"id":	62,
+					"number":	42,
 					"durationS":	32.9,
 					"actualG":	34.93,
 					"avgFlowGS":	2.93,
@@ -10517,6 +11051,7 @@
 					"badReason":	null
 				}, {
 					"id":	61,
+					"number":	41,
 					"durationS":	27.5,
 					"actualG":	39.66,
 					"avgFlowGS":	2.36,
@@ -10536,6 +11071,7 @@
 					"badReason":	null
 				}, {
 					"id":	60,
+					"number":	40,
 					"durationS":	27.1,
 					"actualG":	35.52,
 					"avgFlowGS":	2.07,
@@ -10555,6 +11091,7 @@
 					"badReason":	null
 				}, {
 					"id":	59,
+					"number":	39,
 					"durationS":	33.7,
 					"actualG":	38.1,
 					"avgFlowGS":	2.96,
@@ -10574,6 +11111,7 @@
 					"badReason":	null
 				}, {
 					"id":	58,
+					"number":	38,
 					"durationS":	21.9,
 					"actualG":	34.38,
 					"avgFlowGS":	1.11,
@@ -10593,6 +11131,7 @@
 					"badReason":	null
 				}, {
 					"id":	57,
+					"number":	37,
 					"durationS":	28.5,
 					"actualG":	39.68,
 					"avgFlowGS":	1.53,
@@ -10612,6 +11151,7 @@
 					"badReason":	null
 				}, {
 					"id":	56,
+					"number":	36,
 					"durationS":	21.7,
 					"actualG":	38.06,
 					"avgFlowGS":	1.16,
@@ -10631,6 +11171,7 @@
 					"badReason":	null
 				}, {
 					"id":	55,
+					"number":	35,
 					"durationS":	30.7,
 					"actualG":	40.42,
 					"avgFlowGS":	1.03,
@@ -10650,6 +11191,7 @@
 					"badReason":	null
 				}, {
 					"id":	54,
+					"number":	34,
 					"durationS":	23.9,
 					"actualG":	40.99,
 					"avgFlowGS":	1.98,
@@ -10669,6 +11211,7 @@
 					"badReason":	null
 				}, {
 					"id":	53,
+					"number":	33,
 					"durationS":	25.5,
 					"actualG":	32.79,
 					"avgFlowGS":	null,
@@ -10688,6 +11231,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	32,
 					"durationS":	22.4,
 					"actualG":	33.04,
 					"avgFlowGS":	null,
@@ -10707,6 +11251,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	31,
 					"durationS":	24.9,
 					"actualG":	35,
 					"avgFlowGS":	1.98,
@@ -10726,6 +11271,7 @@
 					"badReason":	null
 				}, {
 					"id":	50,
+					"number":	30,
 					"durationS":	28.5,
 					"actualG":	36.1,
 					"avgFlowGS":	1,
@@ -10745,6 +11291,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	29,
 					"durationS":	23.3,
 					"actualG":	40.87,
 					"avgFlowGS":	2.27,
@@ -10764,6 +11311,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	null,
 					"durationS":	27.7,
 					"actualG":	40.53,
 					"avgFlowGS":	1.9,
@@ -10783,6 +11331,7 @@
 					"badReason":	null
 				}, {
 					"id":	47,
+					"number":	null,
 					"durationS":	23.5,
 					"actualG":	34.01,
 					"avgFlowGS":	null,
@@ -10802,6 +11351,7 @@
 					"badReason":	null
 				}, {
 					"id":	46,
+					"number":	null,
 					"durationS":	22.8,
 					"actualG":	37.1,
 					"avgFlowGS":	1.47,
@@ -10821,6 +11371,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	null,
 					"durationS":	25.5,
 					"actualG":	34.76,
 					"avgFlowGS":	2.85,
@@ -10840,6 +11391,7 @@
 					"badReason":	null
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	25.1,
 					"actualG":	34.37,
 					"avgFlowGS":	1.83,
@@ -10859,6 +11411,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	21.7,
 					"actualG":	40.6,
 					"avgFlowGS":	2.51,
@@ -10878,6 +11431,7 @@
 					"badReason":	null
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	28.8,
 					"actualG":	38.05,
 					"avgFlowGS":	1.96,
@@ -10897,6 +11451,7 @@
 					"badReason":	null
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	27.1,
 					"actualG":	37.29,
 					"avgFlowGS":	2.63,
@@ -10946,7 +11501,7 @@
 					"f":	250,
 					"s":	320,
 					"v":	[0, 2, 0, 2, 1, 1, 1, 0, 1, 2, 0, 2, 0, 0],
-					"n":	[48, 49, 50, 51, 52, 53, 54, 55, 56, 58, 59, 60, 61, 62]
+					"n":	[48, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 40, 41, 42]
 				},
 				"facets":	{
 					"presets":	[[2, "Decaf \"Swiss\""], [1, "House"], [3, "Ethiopia"]],
@@ -10958,7 +11513,7 @@
 					"p":	2,
 					"e":	[387, 699],
 					"g":	[0, 2],
-					"n":	[49, 54]
+					"n":	[29, 34]
 				}
 			}
 		}, {
@@ -10968,6 +11523,7 @@
 			"presetId":	1,
 			"rows":	[{
 					"id":	70,
+					"number":	50,
 					"durationS":	29.8,
 					"actualG":	39.56,
 					"avgFlowGS":	2.16,
@@ -10987,6 +11543,7 @@
 					"badReason":	null
 				}, {
 					"id":	69,
+					"number":	49,
 					"durationS":	21.9,
 					"actualG":	32.99,
 					"avgFlowGS":	2.27,
@@ -11006,6 +11563,7 @@
 					"badReason":	null
 				}, {
 					"id":	68,
+					"number":	48,
 					"durationS":	21.7,
 					"actualG":	37.1,
 					"avgFlowGS":	null,
@@ -11025,6 +11583,7 @@
 					"badReason":	null
 				}, {
 					"id":	67,
+					"number":	47,
 					"durationS":	33.9,
 					"actualG":	36.01,
 					"avgFlowGS":	null,
@@ -11044,6 +11603,7 @@
 					"badReason":	null
 				}, {
 					"id":	66,
+					"number":	46,
 					"durationS":	30.4,
 					"actualG":	36.38,
 					"avgFlowGS":	1.25,
@@ -11063,6 +11623,7 @@
 					"badReason":	null
 				}, {
 					"id":	65,
+					"number":	45,
 					"durationS":	26.6,
 					"actualG":	40.74,
 					"avgFlowGS":	1.18,
@@ -11082,6 +11643,7 @@
 					"badReason":	null
 				}, {
 					"id":	64,
+					"number":	44,
 					"durationS":	34.6,
 					"actualG":	39.47,
 					"avgFlowGS":	2.77,
@@ -11101,6 +11663,7 @@
 					"badReason":	null
 				}, {
 					"id":	63,
+					"number":	43,
 					"durationS":	23.5,
 					"actualG":	33.26,
 					"avgFlowGS":	1.09,
@@ -11120,6 +11683,7 @@
 					"badReason":	null
 				}, {
 					"id":	62,
+					"number":	42,
 					"durationS":	22.3,
 					"actualG":	39.84,
 					"avgFlowGS":	1.49,
@@ -11139,6 +11703,7 @@
 					"badReason":	null
 				}, {
 					"id":	61,
+					"number":	41,
 					"durationS":	24.4,
 					"actualG":	35.16,
 					"avgFlowGS":	2.02,
@@ -11158,6 +11723,7 @@
 					"badReason":	null
 				}, {
 					"id":	60,
+					"number":	40,
 					"durationS":	34.6,
 					"actualG":	32.55,
 					"avgFlowGS":	null,
@@ -11177,6 +11743,7 @@
 					"badReason":	null
 				}, {
 					"id":	59,
+					"number":	39,
 					"durationS":	29.2,
 					"actualG":	33.19,
 					"avgFlowGS":	null,
@@ -11196,6 +11763,7 @@
 					"badReason":	null
 				}, {
 					"id":	58,
+					"number":	38,
 					"durationS":	25.8,
 					"actualG":	32.04,
 					"avgFlowGS":	1.14,
@@ -11215,6 +11783,7 @@
 					"badReason":	null
 				}, {
 					"id":	57,
+					"number":	37,
 					"durationS":	31.7,
 					"actualG":	33.3,
 					"avgFlowGS":	1.09,
@@ -11234,6 +11803,7 @@
 					"badReason":	null
 				}, {
 					"id":	56,
+					"number":	36,
 					"durationS":	21.6,
 					"actualG":	38.92,
 					"avgFlowGS":	2.84,
@@ -11253,6 +11823,7 @@
 					"badReason":	null
 				}, {
 					"id":	55,
+					"number":	35,
 					"durationS":	22.4,
 					"actualG":	40.34,
 					"avgFlowGS":	2.06,
@@ -11272,6 +11843,7 @@
 					"badReason":	null
 				}, {
 					"id":	54,
+					"number":	34,
 					"durationS":	33,
 					"actualG":	39.68,
 					"avgFlowGS":	null,
@@ -11291,6 +11863,7 @@
 					"badReason":	null
 				}, {
 					"id":	53,
+					"number":	33,
 					"durationS":	23.4,
 					"actualG":	32.77,
 					"avgFlowGS":	2.48,
@@ -11310,6 +11883,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	32,
 					"durationS":	23.7,
 					"actualG":	36.49,
 					"avgFlowGS":	1.61,
@@ -11329,6 +11903,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	31,
 					"durationS":	21.6,
 					"actualG":	40.42,
 					"avgFlowGS":	1.96,
@@ -11348,6 +11923,7 @@
 					"badReason":	null
 				}, {
 					"id":	50,
+					"number":	30,
 					"durationS":	25.8,
 					"actualG":	33.96,
 					"avgFlowGS":	2.1,
@@ -11367,6 +11943,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	29,
 					"durationS":	24.5,
 					"actualG":	33.99,
 					"avgFlowGS":	1.85,
@@ -11386,6 +11963,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	null,
 					"durationS":	23.9,
 					"actualG":	33.87,
 					"avgFlowGS":	2.9,
@@ -11405,6 +11983,7 @@
 					"badReason":	null
 				}, {
 					"id":	47,
+					"number":	null,
 					"durationS":	27,
 					"actualG":	39.78,
 					"avgFlowGS":	1.32,
@@ -11424,6 +12003,7 @@
 					"badReason":	null
 				}, {
 					"id":	46,
+					"number":	null,
 					"durationS":	30.4,
 					"actualG":	34.87,
 					"avgFlowGS":	2.64,
@@ -11443,6 +12023,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	null,
 					"durationS":	23,
 					"actualG":	36.25,
 					"avgFlowGS":	2.5,
@@ -11462,6 +12043,7 @@
 					"badReason":	null
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	32,
 					"actualG":	36.03,
 					"avgFlowGS":	2.76,
@@ -11481,6 +12063,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	21.2,
 					"actualG":	36.95,
 					"avgFlowGS":	2.62,
@@ -11500,6 +12083,7 @@
 					"badReason":	null
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	20.8,
 					"actualG":	34.74,
 					"avgFlowGS":	1.97,
@@ -11519,6 +12103,7 @@
 					"badReason":	null
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	22.1,
 					"actualG":	32.72,
 					"avgFlowGS":	1.93,
@@ -11568,7 +12153,7 @@
 					"f":	250,
 					"s":	320,
 					"v":	[1, 0, 0, 0],
-					"n":	[55, 56, 57, 58]
+					"n":	[35, 36, 37, 38]
 				},
 				"facets":	{
 					"presets":	[[1, "House"], [3, "Ethiopia"], [2, "Decaf \"Swiss\""]],
@@ -11583,6 +12168,7 @@
 			"presetId":	1,
 			"rows":	[{
 					"id":	220,
+					"number":	200,
 					"durationS":	27.7,
 					"actualG":	35.57,
 					"avgFlowGS":	1.78,
@@ -11602,6 +12188,7 @@
 					"badReason":	null
 				}, {
 					"id":	219,
+					"number":	199,
 					"durationS":	24.8,
 					"actualG":	38.95,
 					"avgFlowGS":	1.75,
@@ -11621,6 +12208,7 @@
 					"badReason":	null
 				}, {
 					"id":	218,
+					"number":	198,
 					"durationS":	22.8,
 					"actualG":	34.94,
 					"avgFlowGS":	1.93,
@@ -11640,6 +12228,7 @@
 					"badReason":	null
 				}, {
 					"id":	217,
+					"number":	197,
 					"durationS":	33.9,
 					"actualG":	38.6,
 					"avgFlowGS":	2.86,
@@ -11659,6 +12248,7 @@
 					"badReason":	null
 				}, {
 					"id":	216,
+					"number":	196,
 					"durationS":	32.5,
 					"actualG":	37.73,
 					"avgFlowGS":	2.93,
@@ -11678,6 +12268,7 @@
 					"badReason":	null
 				}, {
 					"id":	215,
+					"number":	195,
 					"durationS":	24.8,
 					"actualG":	35.94,
 					"avgFlowGS":	2.45,
@@ -11697,6 +12288,7 @@
 					"badReason":	null
 				}, {
 					"id":	214,
+					"number":	194,
 					"durationS":	22.6,
 					"actualG":	34.17,
 					"avgFlowGS":	2.85,
@@ -11716,6 +12308,7 @@
 					"badReason":	null
 				}, {
 					"id":	213,
+					"number":	193,
 					"durationS":	32.7,
 					"actualG":	40.46,
 					"avgFlowGS":	null,
@@ -11735,6 +12328,7 @@
 					"badReason":	null
 				}, {
 					"id":	212,
+					"number":	192,
 					"durationS":	34.7,
 					"actualG":	34.1,
 					"avgFlowGS":	2.96,
@@ -11754,6 +12348,7 @@
 					"badReason":	null
 				}, {
 					"id":	211,
+					"number":	191,
 					"durationS":	23.4,
 					"actualG":	34.33,
 					"avgFlowGS":	1.57,
@@ -11773,6 +12368,7 @@
 					"badReason":	null
 				}, {
 					"id":	210,
+					"number":	190,
 					"durationS":	25.1,
 					"actualG":	37.04,
 					"avgFlowGS":	2.11,
@@ -11792,6 +12388,7 @@
 					"badReason":	null
 				}, {
 					"id":	209,
+					"number":	189,
 					"durationS":	26.7,
 					"actualG":	35.14,
 					"avgFlowGS":	1.02,
@@ -11811,6 +12408,7 @@
 					"badReason":	null
 				}, {
 					"id":	208,
+					"number":	188,
 					"durationS":	21.2,
 					"actualG":	35.53,
 					"avgFlowGS":	null,
@@ -11830,6 +12428,7 @@
 					"badReason":	null
 				}, {
 					"id":	207,
+					"number":	187,
 					"durationS":	24.9,
 					"actualG":	32.99,
 					"avgFlowGS":	2.34,
@@ -11849,6 +12448,7 @@
 					"badReason":	null
 				}, {
 					"id":	206,
+					"number":	186,
 					"durationS":	32.1,
 					"actualG":	39.29,
 					"avgFlowGS":	2.1,
@@ -11868,6 +12468,7 @@
 					"badReason":	null
 				}, {
 					"id":	205,
+					"number":	185,
 					"durationS":	24.9,
 					"actualG":	36.52,
 					"avgFlowGS":	1.27,
@@ -11887,6 +12488,7 @@
 					"badReason":	null
 				}, {
 					"id":	204,
+					"number":	184,
 					"durationS":	25.4,
 					"actualG":	39.69,
 					"avgFlowGS":	1.44,
@@ -11906,6 +12508,7 @@
 					"badReason":	null
 				}, {
 					"id":	203,
+					"number":	183,
 					"durationS":	29.8,
 					"actualG":	38.98,
 					"avgFlowGS":	1.25,
@@ -11925,6 +12528,7 @@
 					"badReason":	null
 				}, {
 					"id":	202,
+					"number":	182,
 					"durationS":	34,
 					"actualG":	38.98,
 					"avgFlowGS":	1.87,
@@ -11944,6 +12548,7 @@
 					"badReason":	null
 				}, {
 					"id":	201,
+					"number":	181,
 					"durationS":	25,
 					"actualG":	36.75,
 					"avgFlowGS":	null,
@@ -11963,6 +12568,7 @@
 					"badReason":	null
 				}, {
 					"id":	200,
+					"number":	180,
 					"durationS":	28.2,
 					"actualG":	33.32,
 					"avgFlowGS":	null,
@@ -11982,6 +12588,7 @@
 					"badReason":	null
 				}, {
 					"id":	199,
+					"number":	179,
 					"durationS":	25.3,
 					"actualG":	38.5,
 					"avgFlowGS":	1.03,
@@ -12001,6 +12608,7 @@
 					"badReason":	null
 				}, {
 					"id":	198,
+					"number":	178,
 					"durationS":	32.9,
 					"actualG":	33.55,
 					"avgFlowGS":	null,
@@ -12020,6 +12628,7 @@
 					"badReason":	null
 				}, {
 					"id":	197,
+					"number":	177,
 					"durationS":	33.7,
 					"actualG":	40.9,
 					"avgFlowGS":	1.58,
@@ -12039,6 +12648,7 @@
 					"badReason":	null
 				}, {
 					"id":	196,
+					"number":	176,
 					"durationS":	33.9,
 					"actualG":	37.12,
 					"avgFlowGS":	2.04,
@@ -12058,6 +12668,7 @@
 					"badReason":	null
 				}, {
 					"id":	195,
+					"number":	175,
 					"durationS":	20.3,
 					"actualG":	37.27,
 					"avgFlowGS":	2.18,
@@ -12077,6 +12688,7 @@
 					"badReason":	null
 				}, {
 					"id":	194,
+					"number":	174,
 					"durationS":	21.1,
 					"actualG":	39.66,
 					"avgFlowGS":	2.8,
@@ -12096,6 +12708,7 @@
 					"badReason":	null
 				}, {
 					"id":	193,
+					"number":	173,
 					"durationS":	24.3,
 					"actualG":	36.51,
 					"avgFlowGS":	1.12,
@@ -12115,6 +12728,7 @@
 					"badReason":	null
 				}, {
 					"id":	192,
+					"number":	172,
 					"durationS":	30.8,
 					"actualG":	39.36,
 					"avgFlowGS":	1.48,
@@ -12134,6 +12748,7 @@
 					"badReason":	null
 				}, {
 					"id":	191,
+					"number":	171,
 					"durationS":	27.4,
 					"actualG":	36.81,
 					"avgFlowGS":	2.13,
@@ -12153,6 +12768,7 @@
 					"badReason":	null
 				}, {
 					"id":	190,
+					"number":	170,
 					"durationS":	31,
 					"actualG":	37.17,
 					"avgFlowGS":	null,
@@ -12172,6 +12788,7 @@
 					"badReason":	null
 				}, {
 					"id":	189,
+					"number":	169,
 					"durationS":	30.9,
 					"actualG":	36.68,
 					"avgFlowGS":	1.8,
@@ -12191,6 +12808,7 @@
 					"badReason":	null
 				}, {
 					"id":	188,
+					"number":	168,
 					"durationS":	22.2,
 					"actualG":	32.72,
 					"avgFlowGS":	2.28,
@@ -12210,6 +12828,7 @@
 					"badReason":	null
 				}, {
 					"id":	187,
+					"number":	167,
 					"durationS":	26.8,
 					"actualG":	39.4,
 					"avgFlowGS":	1.07,
@@ -12229,6 +12848,7 @@
 					"badReason":	null
 				}, {
 					"id":	186,
+					"number":	166,
 					"durationS":	21.9,
 					"actualG":	39.19,
 					"avgFlowGS":	2.16,
@@ -12248,6 +12868,7 @@
 					"badReason":	null
 				}, {
 					"id":	185,
+					"number":	165,
 					"durationS":	28.7,
 					"actualG":	40.75,
 					"avgFlowGS":	null,
@@ -12267,6 +12888,7 @@
 					"badReason":	null
 				}, {
 					"id":	184,
+					"number":	164,
 					"durationS":	24.2,
 					"actualG":	39.67,
 					"avgFlowGS":	null,
@@ -12286,6 +12908,7 @@
 					"badReason":	null
 				}, {
 					"id":	183,
+					"number":	163,
 					"durationS":	27,
 					"actualG":	36.77,
 					"avgFlowGS":	2.88,
@@ -12305,6 +12928,7 @@
 					"badReason":	null
 				}, {
 					"id":	182,
+					"number":	162,
 					"durationS":	29.4,
 					"actualG":	32.55,
 					"avgFlowGS":	2.4,
@@ -12324,6 +12948,7 @@
 					"badReason":	null
 				}, {
 					"id":	181,
+					"number":	161,
 					"durationS":	22.7,
 					"actualG":	36.51,
 					"avgFlowGS":	1.21,
@@ -12343,6 +12968,7 @@
 					"badReason":	null
 				}, {
 					"id":	180,
+					"number":	160,
 					"durationS":	31.6,
 					"actualG":	36.21,
 					"avgFlowGS":	1.95,
@@ -12362,6 +12988,7 @@
 					"badReason":	null
 				}, {
 					"id":	179,
+					"number":	159,
 					"durationS":	33.3,
 					"actualG":	35.11,
 					"avgFlowGS":	2.38,
@@ -12381,6 +13008,7 @@
 					"badReason":	null
 				}, {
 					"id":	178,
+					"number":	158,
 					"durationS":	21.5,
 					"actualG":	35.63,
 					"avgFlowGS":	1.75,
@@ -12400,6 +13028,7 @@
 					"badReason":	null
 				}, {
 					"id":	177,
+					"number":	157,
 					"durationS":	33.4,
 					"actualG":	39.61,
 					"avgFlowGS":	1.61,
@@ -12419,6 +13048,7 @@
 					"badReason":	null
 				}, {
 					"id":	176,
+					"number":	156,
 					"durationS":	27.9,
 					"actualG":	38.21,
 					"avgFlowGS":	1.01,
@@ -12438,6 +13068,7 @@
 					"badReason":	null
 				}, {
 					"id":	175,
+					"number":	155,
 					"durationS":	31.5,
 					"actualG":	39.95,
 					"avgFlowGS":	1.9,
@@ -12457,6 +13088,7 @@
 					"badReason":	null
 				}, {
 					"id":	174,
+					"number":	154,
 					"durationS":	27.4,
 					"actualG":	39.63,
 					"avgFlowGS":	null,
@@ -12476,6 +13108,7 @@
 					"badReason":	null
 				}, {
 					"id":	173,
+					"number":	153,
 					"durationS":	27,
 					"actualG":	35.6,
 					"avgFlowGS":	2.49,
@@ -12495,6 +13128,7 @@
 					"badReason":	null
 				}, {
 					"id":	172,
+					"number":	152,
 					"durationS":	26.6,
 					"actualG":	35.7,
 					"avgFlowGS":	2.59,
@@ -12514,6 +13148,7 @@
 					"badReason":	null
 				}, {
 					"id":	171,
+					"number":	151,
 					"durationS":	26.2,
 					"actualG":	35.74,
 					"avgFlowGS":	1.51,
@@ -12533,6 +13168,7 @@
 					"badReason":	null
 				}, {
 					"id":	170,
+					"number":	150,
 					"durationS":	26.9,
 					"actualG":	33.21,
 					"avgFlowGS":	2.59,
@@ -12552,6 +13188,7 @@
 					"badReason":	null
 				}, {
 					"id":	169,
+					"number":	149,
 					"durationS":	30.6,
 					"actualG":	34.62,
 					"avgFlowGS":	1.18,
@@ -12571,6 +13208,7 @@
 					"badReason":	null
 				}, {
 					"id":	168,
+					"number":	148,
 					"durationS":	23.5,
 					"actualG":	37.44,
 					"avgFlowGS":	1.2,
@@ -12590,6 +13228,7 @@
 					"badReason":	null
 				}, {
 					"id":	167,
+					"number":	147,
 					"durationS":	31.9,
 					"actualG":	36.2,
 					"avgFlowGS":	2.27,
@@ -12609,6 +13248,7 @@
 					"badReason":	null
 				}, {
 					"id":	166,
+					"number":	146,
 					"durationS":	33.9,
 					"actualG":	35.07,
 					"avgFlowGS":	2.76,
@@ -12628,6 +13268,7 @@
 					"badReason":	null
 				}, {
 					"id":	165,
+					"number":	145,
 					"durationS":	32.6,
 					"actualG":	32.76,
 					"avgFlowGS":	1.42,
@@ -12647,6 +13288,7 @@
 					"badReason":	null
 				}, {
 					"id":	164,
+					"number":	144,
 					"durationS":	24.3,
 					"actualG":	35.83,
 					"avgFlowGS":	1.53,
@@ -12666,6 +13308,7 @@
 					"badReason":	null
 				}, {
 					"id":	163,
+					"number":	143,
 					"durationS":	21.6,
 					"actualG":	37.96,
 					"avgFlowGS":	1.21,
@@ -12685,6 +13328,7 @@
 					"badReason":	null
 				}, {
 					"id":	162,
+					"number":	142,
 					"durationS":	24.6,
 					"actualG":	40.33,
 					"avgFlowGS":	1.64,
@@ -12704,6 +13348,7 @@
 					"badReason":	null
 				}, {
 					"id":	161,
+					"number":	141,
 					"durationS":	23.9,
 					"actualG":	37.68,
 					"avgFlowGS":	2.36,
@@ -12723,6 +13368,7 @@
 					"badReason":	null
 				}, {
 					"id":	160,
+					"number":	140,
 					"durationS":	29.6,
 					"actualG":	37.72,
 					"avgFlowGS":	2.32,
@@ -12742,6 +13388,7 @@
 					"badReason":	null
 				}, {
 					"id":	159,
+					"number":	139,
 					"durationS":	31.1,
 					"actualG":	34.27,
 					"avgFlowGS":	1.97,
@@ -12761,6 +13408,7 @@
 					"badReason":	null
 				}, {
 					"id":	158,
+					"number":	138,
 					"durationS":	22,
 					"actualG":	32.72,
 					"avgFlowGS":	2.73,
@@ -12780,6 +13428,7 @@
 					"badReason":	null
 				}, {
 					"id":	157,
+					"number":	137,
 					"durationS":	26.8,
 					"actualG":	38.39,
 					"avgFlowGS":	2.21,
@@ -12799,6 +13448,7 @@
 					"badReason":	null
 				}, {
 					"id":	156,
+					"number":	136,
 					"durationS":	27.8,
 					"actualG":	35.55,
 					"avgFlowGS":	2.12,
@@ -12818,6 +13468,7 @@
 					"badReason":	null
 				}, {
 					"id":	155,
+					"number":	135,
 					"durationS":	31.1,
 					"actualG":	36.13,
 					"avgFlowGS":	2.84,
@@ -12837,6 +13488,7 @@
 					"badReason":	null
 				}, {
 					"id":	154,
+					"number":	134,
 					"durationS":	28,
 					"actualG":	39.32,
 					"avgFlowGS":	1.63,
@@ -12856,6 +13508,7 @@
 					"badReason":	null
 				}, {
 					"id":	153,
+					"number":	133,
 					"durationS":	29.7,
 					"actualG":	35.26,
 					"avgFlowGS":	2.55,
@@ -12875,6 +13528,7 @@
 					"badReason":	null
 				}, {
 					"id":	152,
+					"number":	132,
 					"durationS":	28.1,
 					"actualG":	36.09,
 					"avgFlowGS":	2.23,
@@ -12894,6 +13548,7 @@
 					"badReason":	null
 				}, {
 					"id":	151,
+					"number":	131,
 					"durationS":	27.5,
 					"actualG":	40.35,
 					"avgFlowGS":	2.06,
@@ -12913,6 +13568,7 @@
 					"badReason":	null
 				}, {
 					"id":	150,
+					"number":	130,
 					"durationS":	22.6,
 					"actualG":	35.78,
 					"avgFlowGS":	2.52,
@@ -12932,6 +13588,7 @@
 					"badReason":	null
 				}, {
 					"id":	149,
+					"number":	129,
 					"durationS":	26.3,
 					"actualG":	34.16,
 					"avgFlowGS":	1.09,
@@ -12951,6 +13608,7 @@
 					"badReason":	null
 				}, {
 					"id":	148,
+					"number":	128,
 					"durationS":	22.7,
 					"actualG":	36.61,
 					"avgFlowGS":	1.3,
@@ -12970,6 +13628,7 @@
 					"badReason":	null
 				}, {
 					"id":	147,
+					"number":	127,
 					"durationS":	27,
 					"actualG":	35.04,
 					"avgFlowGS":	2.63,
@@ -12989,6 +13648,7 @@
 					"badReason":	null
 				}, {
 					"id":	146,
+					"number":	126,
 					"durationS":	31.2,
 					"actualG":	34.12,
 					"avgFlowGS":	1.61,
@@ -13008,6 +13668,7 @@
 					"badReason":	null
 				}, {
 					"id":	145,
+					"number":	125,
 					"durationS":	33.3,
 					"actualG":	36.28,
 					"avgFlowGS":	1.04,
@@ -13027,6 +13688,7 @@
 					"badReason":	null
 				}, {
 					"id":	144,
+					"number":	124,
 					"durationS":	29.7,
 					"actualG":	40.67,
 					"avgFlowGS":	1.46,
@@ -13046,6 +13708,7 @@
 					"badReason":	null
 				}, {
 					"id":	143,
+					"number":	123,
 					"durationS":	28.2,
 					"actualG":	39.77,
 					"avgFlowGS":	1.77,
@@ -13065,6 +13728,7 @@
 					"badReason":	null
 				}, {
 					"id":	142,
+					"number":	122,
 					"durationS":	24.8,
 					"actualG":	40.56,
 					"avgFlowGS":	1.32,
@@ -13084,6 +13748,7 @@
 					"badReason":	null
 				}, {
 					"id":	141,
+					"number":	121,
 					"durationS":	21.2,
 					"actualG":	36.95,
 					"avgFlowGS":	2.84,
@@ -13103,6 +13768,7 @@
 					"badReason":	null
 				}, {
 					"id":	140,
+					"number":	120,
 					"durationS":	24.5,
 					"actualG":	36.3,
 					"avgFlowGS":	1.5,
@@ -13122,6 +13788,7 @@
 					"badReason":	null
 				}, {
 					"id":	139,
+					"number":	119,
 					"durationS":	33.9,
 					"actualG":	35.28,
 					"avgFlowGS":	1.18,
@@ -13141,6 +13808,7 @@
 					"badReason":	null
 				}, {
 					"id":	138,
+					"number":	118,
 					"durationS":	30.2,
 					"actualG":	36.6,
 					"avgFlowGS":	1.47,
@@ -13160,6 +13828,7 @@
 					"badReason":	null
 				}, {
 					"id":	137,
+					"number":	117,
 					"durationS":	25.1,
 					"actualG":	38.57,
 					"avgFlowGS":	1.64,
@@ -13179,6 +13848,7 @@
 					"badReason":	null
 				}, {
 					"id":	136,
+					"number":	116,
 					"durationS":	29.4,
 					"actualG":	39.38,
 					"avgFlowGS":	2.56,
@@ -13198,6 +13868,7 @@
 					"badReason":	null
 				}, {
 					"id":	135,
+					"number":	115,
 					"durationS":	25.5,
 					"actualG":	32.12,
 					"avgFlowGS":	1.97,
@@ -13217,6 +13888,7 @@
 					"badReason":	null
 				}, {
 					"id":	134,
+					"number":	114,
 					"durationS":	21.9,
 					"actualG":	33.06,
 					"avgFlowGS":	null,
@@ -13236,6 +13908,7 @@
 					"badReason":	null
 				}, {
 					"id":	133,
+					"number":	113,
 					"durationS":	30.3,
 					"actualG":	38.98,
 					"avgFlowGS":	2.1,
@@ -13255,6 +13928,7 @@
 					"badReason":	null
 				}, {
 					"id":	132,
+					"number":	112,
 					"durationS":	24.3,
 					"actualG":	33.04,
 					"avgFlowGS":	1.94,
@@ -13274,6 +13948,7 @@
 					"badReason":	null
 				}, {
 					"id":	131,
+					"number":	111,
 					"durationS":	30.1,
 					"actualG":	36.69,
 					"avgFlowGS":	1.03,
@@ -13293,6 +13968,7 @@
 					"badReason":	null
 				}, {
 					"id":	130,
+					"number":	110,
 					"durationS":	26.1,
 					"actualG":	32.05,
 					"avgFlowGS":	2.2,
@@ -13312,6 +13988,7 @@
 					"badReason":	null
 				}, {
 					"id":	129,
+					"number":	109,
 					"durationS":	29.1,
 					"actualG":	33.84,
 					"avgFlowGS":	1.78,
@@ -13331,6 +14008,7 @@
 					"badReason":	null
 				}, {
 					"id":	128,
+					"number":	108,
 					"durationS":	33.3,
 					"actualG":	35.1,
 					"avgFlowGS":	1.46,
@@ -13350,6 +14028,7 @@
 					"badReason":	null
 				}, {
 					"id":	127,
+					"number":	107,
 					"durationS":	30.9,
 					"actualG":	40.73,
 					"avgFlowGS":	1.92,
@@ -13369,6 +14048,7 @@
 					"badReason":	null
 				}, {
 					"id":	126,
+					"number":	106,
 					"durationS":	21.8,
 					"actualG":	38.6,
 					"avgFlowGS":	2.39,
@@ -13388,6 +14068,7 @@
 					"badReason":	null
 				}, {
 					"id":	125,
+					"number":	105,
 					"durationS":	25.8,
 					"actualG":	38.79,
 					"avgFlowGS":	1.55,
@@ -13407,6 +14088,7 @@
 					"badReason":	null
 				}, {
 					"id":	124,
+					"number":	104,
 					"durationS":	26.3,
 					"actualG":	32.55,
 					"avgFlowGS":	1.66,
@@ -13426,6 +14108,7 @@
 					"badReason":	null
 				}, {
 					"id":	123,
+					"number":	103,
 					"durationS":	24.1,
 					"actualG":	32.23,
 					"avgFlowGS":	1.65,
@@ -13445,6 +14128,7 @@
 					"badReason":	null
 				}, {
 					"id":	122,
+					"number":	102,
 					"durationS":	28.6,
 					"actualG":	39.49,
 					"avgFlowGS":	null,
@@ -13464,6 +14148,7 @@
 					"badReason":	null
 				}, {
 					"id":	121,
+					"number":	101,
 					"durationS":	25.6,
 					"actualG":	38.97,
 					"avgFlowGS":	1.48,
@@ -13483,6 +14168,7 @@
 					"badReason":	null
 				}, {
 					"id":	120,
+					"number":	100,
 					"durationS":	21,
 					"actualG":	38.92,
 					"avgFlowGS":	1.84,
@@ -13502,6 +14188,7 @@
 					"badReason":	null
 				}, {
 					"id":	119,
+					"number":	99,
 					"durationS":	20.4,
 					"actualG":	34.23,
 					"avgFlowGS":	2.56,
@@ -13521,6 +14208,7 @@
 					"badReason":	null
 				}, {
 					"id":	118,
+					"number":	98,
 					"durationS":	26.6,
 					"actualG":	38.12,
 					"avgFlowGS":	1.67,
@@ -13540,6 +14228,7 @@
 					"badReason":	null
 				}, {
 					"id":	117,
+					"number":	97,
 					"durationS":	22,
 					"actualG":	40.38,
 					"avgFlowGS":	null,
@@ -13559,6 +14248,7 @@
 					"badReason":	null
 				}, {
 					"id":	116,
+					"number":	96,
 					"durationS":	22.1,
 					"actualG":	35.22,
 					"avgFlowGS":	1.95,
@@ -13578,6 +14268,7 @@
 					"badReason":	null
 				}, {
 					"id":	115,
+					"number":	95,
 					"durationS":	27.8,
 					"actualG":	37.35,
 					"avgFlowGS":	2.13,
@@ -13597,6 +14288,7 @@
 					"badReason":	null
 				}, {
 					"id":	114,
+					"number":	94,
 					"durationS":	32.9,
 					"actualG":	36.49,
 					"avgFlowGS":	2.01,
@@ -13616,6 +14308,7 @@
 					"badReason":	null
 				}, {
 					"id":	113,
+					"number":	93,
 					"durationS":	22.6,
 					"actualG":	39,
 					"avgFlowGS":	2.68,
@@ -13635,6 +14328,7 @@
 					"badReason":	null
 				}, {
 					"id":	112,
+					"number":	92,
 					"durationS":	29.8,
 					"actualG":	33.98,
 					"avgFlowGS":	2.7,
@@ -13654,6 +14348,7 @@
 					"badReason":	null
 				}, {
 					"id":	111,
+					"number":	91,
 					"durationS":	28.9,
 					"actualG":	33.24,
 					"avgFlowGS":	null,
@@ -13673,6 +14368,7 @@
 					"badReason":	null
 				}, {
 					"id":	110,
+					"number":	90,
 					"durationS":	29.4,
 					"actualG":	37.34,
 					"avgFlowGS":	1.93,
@@ -13692,6 +14388,7 @@
 					"badReason":	null
 				}, {
 					"id":	109,
+					"number":	89,
 					"durationS":	20.7,
 					"actualG":	40.76,
 					"avgFlowGS":	null,
@@ -13711,6 +14408,7 @@
 					"badReason":	null
 				}, {
 					"id":	108,
+					"number":	88,
 					"durationS":	29.1,
 					"actualG":	35.66,
 					"avgFlowGS":	1.06,
@@ -13730,6 +14428,7 @@
 					"badReason":	null
 				}, {
 					"id":	107,
+					"number":	87,
 					"durationS":	30.4,
 					"actualG":	39.2,
 					"avgFlowGS":	2.81,
@@ -13749,6 +14448,7 @@
 					"badReason":	null
 				}, {
 					"id":	106,
+					"number":	86,
 					"durationS":	34.1,
 					"actualG":	33.74,
 					"avgFlowGS":	2.87,
@@ -13768,6 +14468,7 @@
 					"badReason":	null
 				}, {
 					"id":	105,
+					"number":	85,
 					"durationS":	27.8,
 					"actualG":	35.35,
 					"avgFlowGS":	null,
@@ -13787,6 +14488,7 @@
 					"badReason":	null
 				}, {
 					"id":	104,
+					"number":	84,
 					"durationS":	30.2,
 					"actualG":	36.02,
 					"avgFlowGS":	2.15,
@@ -13806,6 +14508,7 @@
 					"badReason":	null
 				}, {
 					"id":	103,
+					"number":	83,
 					"durationS":	29.4,
 					"actualG":	38.82,
 					"avgFlowGS":	2.88,
@@ -13825,6 +14528,7 @@
 					"badReason":	null
 				}, {
 					"id":	102,
+					"number":	82,
 					"durationS":	24.2,
 					"actualG":	35.94,
 					"avgFlowGS":	null,
@@ -13844,6 +14548,7 @@
 					"badReason":	null
 				}, {
 					"id":	101,
+					"number":	81,
 					"durationS":	34.1,
 					"actualG":	33.85,
 					"avgFlowGS":	1.65,
@@ -13863,6 +14568,7 @@
 					"badReason":	null
 				}, {
 					"id":	100,
+					"number":	80,
 					"durationS":	28.3,
 					"actualG":	38.48,
 					"avgFlowGS":	1.13,
@@ -13882,6 +14588,7 @@
 					"badReason":	null
 				}, {
 					"id":	99,
+					"number":	79,
 					"durationS":	33.4,
 					"actualG":	39.57,
 					"avgFlowGS":	1.2,
@@ -13901,6 +14608,7 @@
 					"badReason":	null
 				}, {
 					"id":	98,
+					"number":	78,
 					"durationS":	31.4,
 					"actualG":	36.45,
 					"avgFlowGS":	null,
@@ -13920,6 +14628,7 @@
 					"badReason":	null
 				}, {
 					"id":	97,
+					"number":	77,
 					"durationS":	21.4,
 					"actualG":	35.57,
 					"avgFlowGS":	2.04,
@@ -13939,6 +14648,7 @@
 					"badReason":	null
 				}, {
 					"id":	96,
+					"number":	76,
 					"durationS":	32.9,
 					"actualG":	38.22,
 					"avgFlowGS":	1.08,
@@ -13958,6 +14668,7 @@
 					"badReason":	null
 				}, {
 					"id":	95,
+					"number":	75,
 					"durationS":	32.7,
 					"actualG":	32.3,
 					"avgFlowGS":	2.66,
@@ -13977,6 +14688,7 @@
 					"badReason":	null
 				}, {
 					"id":	94,
+					"number":	74,
 					"durationS":	31.3,
 					"actualG":	36.7,
 					"avgFlowGS":	2.02,
@@ -13996,6 +14708,7 @@
 					"badReason":	null
 				}, {
 					"id":	93,
+					"number":	73,
 					"durationS":	29.2,
 					"actualG":	32.9,
 					"avgFlowGS":	null,
@@ -14015,6 +14728,7 @@
 					"badReason":	null
 				}, {
 					"id":	92,
+					"number":	72,
 					"durationS":	27.4,
 					"actualG":	35.9,
 					"avgFlowGS":	2.89,
@@ -14034,6 +14748,7 @@
 					"badReason":	null
 				}, {
 					"id":	91,
+					"number":	71,
 					"durationS":	22.3,
 					"actualG":	33.63,
 					"avgFlowGS":	2.41,
@@ -14053,6 +14768,7 @@
 					"badReason":	null
 				}, {
 					"id":	90,
+					"number":	70,
 					"durationS":	32,
 					"actualG":	40.76,
 					"avgFlowGS":	2.81,
@@ -14072,6 +14788,7 @@
 					"badReason":	null
 				}, {
 					"id":	89,
+					"number":	69,
 					"durationS":	28.4,
 					"actualG":	32.7,
 					"avgFlowGS":	2.93,
@@ -14091,6 +14808,7 @@
 					"badReason":	null
 				}, {
 					"id":	88,
+					"number":	68,
 					"durationS":	20.7,
 					"actualG":	39.18,
 					"avgFlowGS":	2.85,
@@ -14110,6 +14828,7 @@
 					"badReason":	null
 				}, {
 					"id":	87,
+					"number":	67,
 					"durationS":	22.9,
 					"actualG":	32.23,
 					"avgFlowGS":	1.63,
@@ -14129,6 +14848,7 @@
 					"badReason":	null
 				}, {
 					"id":	86,
+					"number":	66,
 					"durationS":	27.4,
 					"actualG":	40.5,
 					"avgFlowGS":	2.96,
@@ -14148,6 +14868,7 @@
 					"badReason":	null
 				}, {
 					"id":	85,
+					"number":	null,
 					"durationS":	29.4,
 					"actualG":	40.31,
 					"avgFlowGS":	2.88,
@@ -14167,6 +14888,7 @@
 					"badReason":	null
 				}, {
 					"id":	84,
+					"number":	null,
 					"durationS":	28.7,
 					"actualG":	39.35,
 					"avgFlowGS":	1.95,
@@ -14186,6 +14908,7 @@
 					"badReason":	null
 				}, {
 					"id":	83,
+					"number":	null,
 					"durationS":	26.5,
 					"actualG":	36,
 					"avgFlowGS":	1.98,
@@ -14205,6 +14928,7 @@
 					"badReason":	null
 				}, {
 					"id":	82,
+					"number":	null,
 					"durationS":	22.3,
 					"actualG":	38.6,
 					"avgFlowGS":	1.81,
@@ -14224,6 +14948,7 @@
 					"badReason":	null
 				}, {
 					"id":	81,
+					"number":	null,
 					"durationS":	34.8,
 					"actualG":	32.27,
 					"avgFlowGS":	1.68,
@@ -14243,6 +14968,7 @@
 					"badReason":	null
 				}, {
 					"id":	80,
+					"number":	null,
 					"durationS":	32.8,
 					"actualG":	36.81,
 					"avgFlowGS":	1.92,
@@ -14262,6 +14988,7 @@
 					"badReason":	null
 				}, {
 					"id":	79,
+					"number":	null,
 					"durationS":	20,
 					"actualG":	34.51,
 					"avgFlowGS":	2.27,
@@ -14281,6 +15008,7 @@
 					"badReason":	null
 				}, {
 					"id":	78,
+					"number":	null,
 					"durationS":	29.4,
 					"actualG":	36.69,
 					"avgFlowGS":	1.54,
@@ -14300,6 +15028,7 @@
 					"badReason":	null
 				}, {
 					"id":	77,
+					"number":	null,
 					"durationS":	23.4,
 					"actualG":	39.53,
 					"avgFlowGS":	2.89,
@@ -14319,6 +15048,7 @@
 					"badReason":	null
 				}, {
 					"id":	76,
+					"number":	null,
 					"durationS":	27.8,
 					"actualG":	33.38,
 					"avgFlowGS":	2.83,
@@ -14338,6 +15068,7 @@
 					"badReason":	null
 				}, {
 					"id":	75,
+					"number":	null,
 					"durationS":	27,
 					"actualG":	36.34,
 					"avgFlowGS":	1.28,
@@ -14357,6 +15088,7 @@
 					"badReason":	null
 				}, {
 					"id":	74,
+					"number":	null,
 					"durationS":	22.6,
 					"actualG":	36.56,
 					"avgFlowGS":	2.87,
@@ -14376,6 +15108,7 @@
 					"badReason":	null
 				}, {
 					"id":	73,
+					"number":	null,
 					"durationS":	26.9,
 					"actualG":	33.13,
 					"avgFlowGS":	null,
@@ -14395,6 +15128,7 @@
 					"badReason":	null
 				}, {
 					"id":	72,
+					"number":	null,
 					"durationS":	28.4,
 					"actualG":	40.31,
 					"avgFlowGS":	1.39,
@@ -14414,6 +15148,7 @@
 					"badReason":	null
 				}, {
 					"id":	71,
+					"number":	null,
 					"durationS":	28.6,
 					"actualG":	40.91,
 					"avgFlowGS":	1.16,
@@ -14433,6 +15168,7 @@
 					"badReason":	null
 				}, {
 					"id":	70,
+					"number":	null,
 					"durationS":	21.1,
 					"actualG":	36.2,
 					"avgFlowGS":	2.47,
@@ -14452,6 +15188,7 @@
 					"badReason":	null
 				}, {
 					"id":	69,
+					"number":	null,
 					"durationS":	20.9,
 					"actualG":	36.23,
 					"avgFlowGS":	2.36,
@@ -14471,6 +15208,7 @@
 					"badReason":	null
 				}, {
 					"id":	68,
+					"number":	null,
 					"durationS":	26.8,
 					"actualG":	40.38,
 					"avgFlowGS":	1.99,
@@ -14490,6 +15228,7 @@
 					"badReason":	null
 				}, {
 					"id":	67,
+					"number":	null,
 					"durationS":	34.5,
 					"actualG":	39.68,
 					"avgFlowGS":	1.74,
@@ -14509,6 +15248,7 @@
 					"badReason":	null
 				}, {
 					"id":	66,
+					"number":	null,
 					"durationS":	20.9,
 					"actualG":	32.7,
 					"avgFlowGS":	2.58,
@@ -14528,6 +15268,7 @@
 					"badReason":	null
 				}, {
 					"id":	65,
+					"number":	null,
 					"durationS":	34.8,
 					"actualG":	37.12,
 					"avgFlowGS":	1.34,
@@ -14547,6 +15288,7 @@
 					"badReason":	null
 				}, {
 					"id":	64,
+					"number":	null,
 					"durationS":	23.3,
 					"actualG":	40.79,
 					"avgFlowGS":	1.91,
@@ -14566,6 +15308,7 @@
 					"badReason":	null
 				}, {
 					"id":	63,
+					"number":	null,
 					"durationS":	22.9,
 					"actualG":	39.86,
 					"avgFlowGS":	2.67,
@@ -14585,6 +15328,7 @@
 					"badReason":	null
 				}, {
 					"id":	62,
+					"number":	null,
 					"durationS":	25.3,
 					"actualG":	33.47,
 					"avgFlowGS":	1.1,
@@ -14604,6 +15348,7 @@
 					"badReason":	null
 				}, {
 					"id":	61,
+					"number":	null,
 					"durationS":	25.8,
 					"actualG":	34.41,
 					"avgFlowGS":	2.15,
@@ -14623,6 +15368,7 @@
 					"badReason":	null
 				}, {
 					"id":	60,
+					"number":	null,
 					"durationS":	22.4,
 					"actualG":	37.78,
 					"avgFlowGS":	2.37,
@@ -14642,6 +15388,7 @@
 					"badReason":	null
 				}, {
 					"id":	59,
+					"number":	null,
 					"durationS":	21.5,
 					"actualG":	33.35,
 					"avgFlowGS":	null,
@@ -14661,6 +15408,7 @@
 					"badReason":	null
 				}, {
 					"id":	58,
+					"number":	null,
 					"durationS":	30.7,
 					"actualG":	38.28,
 					"avgFlowGS":	2.32,
@@ -14680,6 +15428,7 @@
 					"badReason":	null
 				}, {
 					"id":	57,
+					"number":	null,
 					"durationS":	27.4,
 					"actualG":	39.33,
 					"avgFlowGS":	2.19,
@@ -14699,6 +15448,7 @@
 					"badReason":	null
 				}, {
 					"id":	56,
+					"number":	null,
 					"durationS":	20.3,
 					"actualG":	37.39,
 					"avgFlowGS":	2.89,
@@ -14718,6 +15468,7 @@
 					"badReason":	null
 				}, {
 					"id":	55,
+					"number":	null,
 					"durationS":	21.7,
 					"actualG":	37.71,
 					"avgFlowGS":	2.78,
@@ -14737,6 +15488,7 @@
 					"badReason":	null
 				}, {
 					"id":	54,
+					"number":	null,
 					"durationS":	21.3,
 					"actualG":	34.63,
 					"avgFlowGS":	null,
@@ -14756,6 +15508,7 @@
 					"badReason":	null
 				}, {
 					"id":	53,
+					"number":	null,
 					"durationS":	28.7,
 					"actualG":	34.99,
 					"avgFlowGS":	1.36,
@@ -14775,6 +15528,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	null,
 					"durationS":	33.2,
 					"actualG":	33.67,
 					"avgFlowGS":	2.58,
@@ -14794,6 +15548,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	null,
 					"durationS":	33.5,
 					"actualG":	40.6,
 					"avgFlowGS":	2.71,
@@ -14813,6 +15568,7 @@
 					"badReason":	null
 				}, {
 					"id":	50,
+					"number":	null,
 					"durationS":	28.7,
 					"actualG":	34.27,
 					"avgFlowGS":	2.27,
@@ -14832,6 +15588,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	null,
 					"durationS":	28.3,
 					"actualG":	38.2,
 					"avgFlowGS":	2.01,
@@ -14851,6 +15608,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	null,
 					"durationS":	24.9,
 					"actualG":	34.99,
 					"avgFlowGS":	1.57,
@@ -14870,6 +15628,7 @@
 					"badReason":	null
 				}, {
 					"id":	47,
+					"number":	null,
 					"durationS":	32.3,
 					"actualG":	34.62,
 					"avgFlowGS":	1.68,
@@ -14889,6 +15648,7 @@
 					"badReason":	null
 				}, {
 					"id":	46,
+					"number":	null,
 					"durationS":	26.2,
 					"actualG":	40.51,
 					"avgFlowGS":	2.86,
@@ -14908,6 +15668,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	null,
 					"durationS":	30,
 					"actualG":	34.66,
 					"avgFlowGS":	2.1,
@@ -14927,6 +15688,7 @@
 					"badReason":	null
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	34.7,
 					"actualG":	38.59,
 					"avgFlowGS":	2.06,
@@ -14946,6 +15708,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	27.2,
 					"actualG":	36.19,
 					"avgFlowGS":	2.61,
@@ -14965,6 +15728,7 @@
 					"badReason":	null
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	28.9,
 					"actualG":	38.43,
 					"avgFlowGS":	1.41,
@@ -14984,6 +15748,7 @@
 					"badReason":	null
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	25.5,
 					"actualG":	40.81,
 					"avgFlowGS":	null,
@@ -15025,7 +15790,7 @@
 					"f":	250,
 					"s":	320,
 					"v":	[0, 0, 2, 1, 2, 2, 2, 1, 1, 1, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 1, 2, 1, 1, 0, 2, 2, 1, 1, 0, 2, 1, 2, 1, 1, 2, 2, 1, 0, 2, 0, 0, 0, 1, 0, 1, 2, 2, 1, 2, 1, 0, 2, 0, 0, 1, 2, 1, 0, 1, 0, 0, 2, 0, 2, 2, 2, 0, 0, 0, 2, 1, 0, 1, 0, 2, 0, 1, 1, 2, 2, 1, 1, 2, 1, 2, 0, 2, 0, 0, 2, 0, 2, 2, 2, 1, 0],
-					"n":	[103, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 119, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 143, 145, 146, 147, 149, 150, 151, 152, 154, 155, 156, 157, 159, 160, 161, 162, 163, 164, 165, 167, 169, 170, 171, 172, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 192, 194, 195, 196, 197, 198, 199, 202, 203, 204, 205, 206, 207, 208, 209, 210, 212, 213, 214, 215, 216, 217, 218, 219, 220]
+					"n":	[83, 85, 86, 87, 88, 89, 90, 91, 92, 94, 95, 96, 97, 99, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 123, 125, 126, 127, 129, 130, 131, 132, 134, 135, 136, 137, 139, 140, 141, 142, 143, 144, 145, 147, 149, 150, 151, 152, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 172, 174, 175, 176, 177, 178, 179, 182, 183, 184, 185, 186, 187, 188, 189, 190, 192, 193, 194, 195, 196, 197, 198, 199, 200]
 				},
 				"facets":	{
 					"presets":	[[1, "House"]],
@@ -15037,7 +15802,7 @@
 					"p":	1,
 					"e":	[243, 459, 99, 560, -88, 531, -87, 181, -173, -477, 576, -337, -110, 170, 57, -115, -426, -76, -402, -65, 497, -277, 260, -295, -131, 198, 128, -5, 4, -222, 535, -91, 113, -273, -4, -224, -226, 21, 121, 319, 336, 127, -501, -147, 173, -206],
 					"g":	[0, 1, 0, 1, 1, 1, 2, 0, 1, 1, 1, 2, 2, 2, 1, 2, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 1, 1, 1, 0, 0, 1, 2, 2, 2, 0, 2, 1, 2, 0, 0, 2, 1, 1, 0, 2],
-					"n":	[42, 44, 48, 51, 65, 72, 73, 80, 81, 87, 90, 91, 93, 94, 97, 101, 106, 111, 112, 115, 121, 123, 126, 130, 131, 133, 139, 141, 147, 150, 151, 152, 155, 159, 163, 165, 171, 176, 180, 186, 192, 195, 207, 208, 216, 218]
+					"n":	[42, 44, 48, 51, 65, 72, 73, 80, 81, 67, 70, 71, 73, 74, 77, 81, 86, 91, 92, 95, 101, 103, 106, 110, 111, 113, 119, 121, 127, 130, 131, 132, 135, 139, 143, 145, 151, 156, 160, 166, 172, 175, 187, 188, 196, 198]
 				}
 			}
 		}, {
@@ -15047,6 +15812,7 @@
 			"presetId":	1,
 			"rows":	[{
 					"id":	60,
+					"number":	40,
 					"durationS":	27.6,
 					"actualG":	36.36,
 					"avgFlowGS":	2.14,
@@ -15066,6 +15832,7 @@
 					"badReason":	null
 				}, {
 					"id":	59,
+					"number":	39,
 					"durationS":	25.6,
 					"actualG":	40.29,
 					"avgFlowGS":	2.4,
@@ -15085,6 +15852,7 @@
 					"badReason":	null
 				}, {
 					"id":	58,
+					"number":	38,
 					"durationS":	32.5,
 					"actualG":	39.63,
 					"avgFlowGS":	2.77,
@@ -15104,6 +15872,7 @@
 					"badReason":	null
 				}, {
 					"id":	57,
+					"number":	37,
 					"durationS":	30.1,
 					"actualG":	37.67,
 					"avgFlowGS":	2.56,
@@ -15123,6 +15892,7 @@
 					"badReason":	null
 				}, {
 					"id":	56,
+					"number":	36,
 					"durationS":	32,
 					"actualG":	40.16,
 					"avgFlowGS":	1.49,
@@ -15142,6 +15912,7 @@
 					"badReason":	null
 				}, {
 					"id":	55,
+					"number":	35,
 					"durationS":	25.4,
 					"actualG":	38.4,
 					"avgFlowGS":	2.57,
@@ -15161,6 +15932,7 @@
 					"badReason":	null
 				}, {
 					"id":	54,
+					"number":	34,
 					"durationS":	32.4,
 					"actualG":	40.63,
 					"avgFlowGS":	2.21,
@@ -15180,6 +15952,7 @@
 					"badReason":	null
 				}, {
 					"id":	53,
+					"number":	33,
 					"durationS":	24.7,
 					"actualG":	35.17,
 					"avgFlowGS":	2.69,
@@ -15199,6 +15972,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	32,
 					"durationS":	20.5,
 					"actualG":	34.47,
 					"avgFlowGS":	null,
@@ -15218,6 +15992,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	31,
 					"durationS":	26,
 					"actualG":	33.96,
 					"avgFlowGS":	null,
@@ -15237,6 +16012,7 @@
 					"badReason":	null
 				}, {
 					"id":	50,
+					"number":	30,
 					"durationS":	31.8,
 					"actualG":	36.58,
 					"avgFlowGS":	2.24,
@@ -15256,6 +16032,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	29,
 					"durationS":	28.4,
 					"actualG":	37.97,
 					"avgFlowGS":	null,
@@ -15275,6 +16052,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	28,
 					"durationS":	20.9,
 					"actualG":	40.25,
 					"avgFlowGS":	2.67,
@@ -15294,6 +16072,7 @@
 					"badReason":	null
 				}, {
 					"id":	47,
+					"number":	27,
 					"durationS":	21.9,
 					"actualG":	37.59,
 					"avgFlowGS":	2.31,
@@ -15313,6 +16092,7 @@
 					"badReason":	null
 				}, {
 					"id":	46,
+					"number":	26,
 					"durationS":	29.8,
 					"actualG":	37.94,
 					"avgFlowGS":	null,
@@ -15332,6 +16112,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	null,
 					"durationS":	33.7,
 					"actualG":	33.84,
 					"avgFlowGS":	1.54,
@@ -15351,6 +16132,7 @@
 					"badReason":	null
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	24.8,
 					"actualG":	37.65,
 					"avgFlowGS":	1.81,
@@ -15370,6 +16152,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	34.2,
 					"actualG":	36.24,
 					"avgFlowGS":	2.53,
@@ -15389,6 +16172,7 @@
 					"badReason":	null
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	20.7,
 					"actualG":	36.53,
 					"avgFlowGS":	2.88,
@@ -15408,6 +16192,7 @@
 					"badReason":	null
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	23.3,
 					"actualG":	34.4,
 					"avgFlowGS":	2.26,
@@ -15451,6 +16236,7 @@
 			"presetId":	1,
 			"rows":	[{
 					"id":	70,
+					"number":	50,
 					"durationS":	22.6,
 					"actualG":	33.42,
 					"avgFlowGS":	2.9,
@@ -15470,6 +16256,7 @@
 					"badReason":	null
 				}, {
 					"id":	69,
+					"number":	49,
 					"durationS":	25.6,
 					"actualG":	37.51,
 					"avgFlowGS":	2.58,
@@ -15489,6 +16276,7 @@
 					"badReason":	null
 				}, {
 					"id":	68,
+					"number":	48,
 					"durationS":	20.3,
 					"actualG":	33.99,
 					"avgFlowGS":	1.89,
@@ -15508,6 +16296,7 @@
 					"badReason":	null
 				}, {
 					"id":	67,
+					"number":	47,
 					"durationS":	32,
 					"actualG":	35.17,
 					"avgFlowGS":	2.04,
@@ -15527,6 +16316,7 @@
 					"badReason":	null
 				}, {
 					"id":	66,
+					"number":	46,
 					"durationS":	32.5,
 					"actualG":	34.19,
 					"avgFlowGS":	1.47,
@@ -15546,6 +16336,7 @@
 					"badReason":	null
 				}, {
 					"id":	65,
+					"number":	45,
 					"durationS":	29.3,
 					"actualG":	34.62,
 					"avgFlowGS":	null,
@@ -15565,6 +16356,7 @@
 					"badReason":	null
 				}, {
 					"id":	64,
+					"number":	44,
 					"durationS":	26,
 					"actualG":	39.75,
 					"avgFlowGS":	2.26,
@@ -15584,6 +16376,7 @@
 					"badReason":	null
 				}, {
 					"id":	63,
+					"number":	43,
 					"durationS":	24,
 					"actualG":	32.14,
 					"avgFlowGS":	2.59,
@@ -15603,6 +16396,7 @@
 					"badReason":	null
 				}, {
 					"id":	62,
+					"number":	42,
 					"durationS":	31.1,
 					"actualG":	40.03,
 					"avgFlowGS":	2.16,
@@ -15622,6 +16416,7 @@
 					"badReason":	null
 				}, {
 					"id":	61,
+					"number":	41,
 					"durationS":	20.9,
 					"actualG":	36.9,
 					"avgFlowGS":	1.26,
@@ -15641,6 +16436,7 @@
 					"badReason":	null
 				}, {
 					"id":	60,
+					"number":	40,
 					"durationS":	22.6,
 					"actualG":	33.52,
 					"avgFlowGS":	1.71,
@@ -15660,6 +16456,7 @@
 					"badReason":	null
 				}, {
 					"id":	59,
+					"number":	39,
 					"durationS":	31.2,
 					"actualG":	35.59,
 					"avgFlowGS":	1.74,
@@ -15679,6 +16476,7 @@
 					"badReason":	null
 				}, {
 					"id":	58,
+					"number":	38,
 					"durationS":	25.9,
 					"actualG":	40.38,
 					"avgFlowGS":	1.05,
@@ -15698,6 +16496,7 @@
 					"badReason":	null
 				}, {
 					"id":	57,
+					"number":	37,
 					"durationS":	32.7,
 					"actualG":	33.62,
 					"avgFlowGS":	1.49,
@@ -15717,6 +16516,7 @@
 					"badReason":	null
 				}, {
 					"id":	56,
+					"number":	36,
 					"durationS":	29.2,
 					"actualG":	32.36,
 					"avgFlowGS":	null,
@@ -15736,6 +16536,7 @@
 					"badReason":	null
 				}, {
 					"id":	55,
+					"number":	35,
 					"durationS":	25.1,
 					"actualG":	32,
 					"avgFlowGS":	null,
@@ -15755,6 +16556,7 @@
 					"badReason":	null
 				}, {
 					"id":	54,
+					"number":	34,
 					"durationS":	32.1,
 					"actualG":	40.81,
 					"avgFlowGS":	2.02,
@@ -15774,6 +16576,7 @@
 					"badReason":	null
 				}, {
 					"id":	53,
+					"number":	33,
 					"durationS":	25.4,
 					"actualG":	36.98,
 					"avgFlowGS":	1.96,
@@ -15793,6 +16596,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	32,
 					"durationS":	21,
 					"actualG":	40.51,
 					"avgFlowGS":	2.27,
@@ -15812,6 +16616,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	31,
 					"durationS":	25.8,
 					"actualG":	33.55,
 					"avgFlowGS":	1.1,
@@ -15831,6 +16636,7 @@
 					"badReason":	null
 				}, {
 					"id":	50,
+					"number":	30,
 					"durationS":	29.7,
 					"actualG":	36.01,
 					"avgFlowGS":	1.29,
@@ -15850,6 +16656,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	29,
 					"durationS":	26.2,
 					"actualG":	37.7,
 					"avgFlowGS":	1.74,
@@ -15869,6 +16676,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	null,
 					"durationS":	29.3,
 					"actualG":	34.36,
 					"avgFlowGS":	2.34,
@@ -15888,6 +16696,7 @@
 					"badReason":	null
 				}, {
 					"id":	47,
+					"number":	null,
 					"durationS":	28.7,
 					"actualG":	32.78,
 					"avgFlowGS":	1.88,
@@ -15907,6 +16716,7 @@
 					"badReason":	null
 				}, {
 					"id":	46,
+					"number":	null,
 					"durationS":	20.6,
 					"actualG":	37.76,
 					"avgFlowGS":	null,
@@ -15926,6 +16736,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	null,
 					"durationS":	31.6,
 					"actualG":	32.65,
 					"avgFlowGS":	2.67,
@@ -15945,6 +16756,7 @@
 					"badReason":	null
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	29.5,
 					"actualG":	34.68,
 					"avgFlowGS":	2,
@@ -15964,6 +16776,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	31.5,
 					"actualG":	40.15,
 					"avgFlowGS":	2.6,
@@ -15983,6 +16796,7 @@
 					"badReason":	null
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	21.4,
 					"actualG":	32.14,
 					"avgFlowGS":	1.49,
@@ -16002,6 +16816,7 @@
 					"badReason":	null
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	33.3,
 					"actualG":	35.63,
 					"avgFlowGS":	null,
@@ -16051,7 +16866,7 @@
 					"f":	250,
 					"s":	320,
 					"v":	[2, 0, 2, 1, 1, 2, 1, 0, 0, 0, 0, 0, 0, 2, 2, 2, 0, 0, 1, 0, 0],
-					"n":	[41, 42, 43, 44, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 58, 60, 62, 63, 64, 65]
+					"n":	[41, 42, 43, 44, 46, 47, 48, 29, 30, 31, 32, 33, 34, 35, 36, 38, 40, 42, 43, 44, 45]
 				},
 				"facets":	{
 					"presets":	[[3, "Ethiopia"], [2, "Decaf \"Swiss\""], [1, "House"]],
@@ -16071,6 +16886,7 @@
 			"presetId":	1,
 			"rows":	[{
 					"id":	70,
+					"number":	50,
 					"durationS":	28,
 					"actualG":	39.07,
 					"avgFlowGS":	null,
@@ -16090,6 +16906,7 @@
 					"badReason":	null
 				}, {
 					"id":	69,
+					"number":	49,
 					"durationS":	33.6,
 					"actualG":	36.59,
 					"avgFlowGS":	2.79,
@@ -16109,6 +16926,7 @@
 					"badReason":	null
 				}, {
 					"id":	68,
+					"number":	48,
 					"durationS":	31.8,
 					"actualG":	38.11,
 					"avgFlowGS":	null,
@@ -16128,6 +16946,7 @@
 					"badReason":	null
 				}, {
 					"id":	67,
+					"number":	47,
 					"durationS":	24.3,
 					"actualG":	34.97,
 					"avgFlowGS":	1.64,
@@ -16147,6 +16966,7 @@
 					"badReason":	null
 				}, {
 					"id":	66,
+					"number":	46,
 					"durationS":	24.5,
 					"actualG":	32.68,
 					"avgFlowGS":	1.33,
@@ -16166,6 +16986,7 @@
 					"badReason":	null
 				}, {
 					"id":	65,
+					"number":	45,
 					"durationS":	34.8,
 					"actualG":	35.05,
 					"avgFlowGS":	2.98,
@@ -16185,6 +17006,7 @@
 					"badReason":	null
 				}, {
 					"id":	64,
+					"number":	44,
 					"durationS":	34,
 					"actualG":	34.62,
 					"avgFlowGS":	1.83,
@@ -16204,6 +17026,7 @@
 					"badReason":	null
 				}, {
 					"id":	63,
+					"number":	43,
 					"durationS":	26,
 					"actualG":	38.35,
 					"avgFlowGS":	1.85,
@@ -16223,6 +17046,7 @@
 					"badReason":	null
 				}, {
 					"id":	62,
+					"number":	42,
 					"durationS":	29.2,
 					"actualG":	36.89,
 					"avgFlowGS":	1.83,
@@ -16242,6 +17066,7 @@
 					"badReason":	null
 				}, {
 					"id":	61,
+					"number":	41,
 					"durationS":	25,
 					"actualG":	35.48,
 					"avgFlowGS":	1.55,
@@ -16261,6 +17086,7 @@
 					"badReason":	null
 				}, {
 					"id":	60,
+					"number":	40,
 					"durationS":	25,
 					"actualG":	35.31,
 					"avgFlowGS":	1.04,
@@ -16280,6 +17106,7 @@
 					"badReason":	null
 				}, {
 					"id":	59,
+					"number":	39,
 					"durationS":	30.8,
 					"actualG":	36.62,
 					"avgFlowGS":	2.52,
@@ -16299,6 +17126,7 @@
 					"badReason":	null
 				}, {
 					"id":	58,
+					"number":	38,
 					"durationS":	27.2,
 					"actualG":	37.32,
 					"avgFlowGS":	1.69,
@@ -16318,6 +17146,7 @@
 					"badReason":	null
 				}, {
 					"id":	57,
+					"number":	37,
 					"durationS":	24.4,
 					"actualG":	33.49,
 					"avgFlowGS":	1.71,
@@ -16337,6 +17166,7 @@
 					"badReason":	null
 				}, {
 					"id":	56,
+					"number":	36,
 					"durationS":	33.8,
 					"actualG":	39.93,
 					"avgFlowGS":	1.13,
@@ -16356,6 +17186,7 @@
 					"badReason":	null
 				}, {
 					"id":	55,
+					"number":	35,
 					"durationS":	31.1,
 					"actualG":	39.35,
 					"avgFlowGS":	1.62,
@@ -16375,6 +17206,7 @@
 					"badReason":	null
 				}, {
 					"id":	54,
+					"number":	34,
 					"durationS":	22.8,
 					"actualG":	40.68,
 					"avgFlowGS":	null,
@@ -16394,6 +17226,7 @@
 					"badReason":	null
 				}, {
 					"id":	53,
+					"number":	33,
 					"durationS":	34.2,
 					"actualG":	32.29,
 					"avgFlowGS":	2.34,
@@ -16413,6 +17246,7 @@
 					"badReason":	null
 				}, {
 					"id":	52,
+					"number":	32,
 					"durationS":	27.1,
 					"actualG":	40.57,
 					"avgFlowGS":	2.04,
@@ -16432,6 +17266,7 @@
 					"badReason":	null
 				}, {
 					"id":	51,
+					"number":	31,
 					"durationS":	21,
 					"actualG":	33.47,
 					"avgFlowGS":	2.79,
@@ -16451,6 +17286,7 @@
 					"badReason":	null
 				}, {
 					"id":	50,
+					"number":	30,
 					"durationS":	31.4,
 					"actualG":	38.92,
 					"avgFlowGS":	2.94,
@@ -16470,6 +17306,7 @@
 					"badReason":	null
 				}, {
 					"id":	49,
+					"number":	29,
 					"durationS":	32.2,
 					"actualG":	35.32,
 					"avgFlowGS":	1.65,
@@ -16489,6 +17326,7 @@
 					"badReason":	null
 				}, {
 					"id":	48,
+					"number":	null,
 					"durationS":	27.6,
 					"actualG":	34.93,
 					"avgFlowGS":	1.19,
@@ -16508,6 +17346,7 @@
 					"badReason":	null
 				}, {
 					"id":	47,
+					"number":	null,
 					"durationS":	21.1,
 					"actualG":	35.19,
 					"avgFlowGS":	2.84,
@@ -16527,6 +17366,7 @@
 					"badReason":	null
 				}, {
 					"id":	46,
+					"number":	null,
 					"durationS":	23.3,
 					"actualG":	39.55,
 					"avgFlowGS":	1.64,
@@ -16546,6 +17386,7 @@
 					"badReason":	null
 				}, {
 					"id":	45,
+					"number":	null,
 					"durationS":	32,
 					"actualG":	34.33,
 					"avgFlowGS":	2.3,
@@ -16565,6 +17406,7 @@
 					"badReason":	null
 				}, {
 					"id":	44,
+					"number":	null,
 					"durationS":	26.9,
 					"actualG":	32.33,
 					"avgFlowGS":	1.13,
@@ -16584,6 +17426,7 @@
 					"badReason":	null
 				}, {
 					"id":	43,
+					"number":	null,
 					"durationS":	24.9,
 					"actualG":	39.14,
 					"avgFlowGS":	2.05,
@@ -16603,6 +17446,7 @@
 					"badReason":	null
 				}, {
 					"id":	42,
+					"number":	null,
 					"durationS":	28.3,
 					"actualG":	40,
 					"avgFlowGS":	2.87,
@@ -16622,6 +17466,7 @@
 					"badReason":	null
 				}, {
 					"id":	41,
+					"number":	null,
 					"durationS":	22.9,
 					"actualG":	38.4,
 					"avgFlowGS":	2.76,
@@ -16670,7 +17515,7 @@
 					"g":	[0, 0, 1, 0, 2, 0, 0, 1, 0, 0, 0, 0, 2, 1, 0, 1, 0, 2, 0, 2, 0, 0, 0, 2, 2],
 					"f":	250,
 					"s":	320,
-					"n":	[46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70]
+					"n":	[46, 47, 48, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]
 				},
 				"facets":	{
 					"presets":	[[3, "Ethiopia"], [2, "Decaf \"Swiss\""], [1, "House"]],
@@ -16682,7 +17527,7 @@
 					"p":	1,
 					"e":	[435],
 					"g":	[2],
-					"n":	[63]
+					"n":	[43]
 				}
 			}
 		}]

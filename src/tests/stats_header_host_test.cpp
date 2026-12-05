@@ -74,6 +74,8 @@ uint8_t named(const char *value, const char *const *names, size_t count) {
 ShotLogRecord recordOf(const cJSON *row) {
   ShotLogRecord record{};
   record.id = static_cast<uint32_t>(scaled(row, "id", 1));
+  record.shotNumber = cJSON_IsNull(field(row, "number"))
+      ? 0 : static_cast<uint32_t>(scaled(row, "number", 1));
   record.durationDs = static_cast<uint16_t>(scaled(row, "durationS", 10));
   record.actualWeightCg = cJSON_IsNull(field(row, "actualG"))
       ? SHOT_LOG_WEIGHT_MISSING : static_cast<int16_t>(scaled(row, "actualG", 100));
@@ -166,6 +168,8 @@ cJSON *rowsOf(size_t count, const Shape &shape) {
     const uint16_t arrival = shape.arrivalTies ? static_cast<uint16_t>(270 + 5 * next(4))
                                                : static_cast<uint16_t>(200 + next(180));
     number(row, "id", id, 1);
+    // A good shot's own number; the oldest predate numbering and show their id.
+    number(row, "number", id - 20, 1, bad || index >= count * 3 / 4);
     number(row, "durationS", probe.durationDs, 10);
     number(row, "actualG", probe.actualWeightCg, 100,
            shotLogWeightIsMissing(probe.actualWeightCg));

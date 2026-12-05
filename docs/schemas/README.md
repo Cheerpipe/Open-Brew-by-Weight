@@ -103,14 +103,16 @@ Versioning:
   `fastBeforeDs`, `slowAfterDs` and `arrivalDs` = the seconds × 10,
   `actualWeightCg`, `cutLineCg` and `avgFlowCgS` = the grams × 100 (`null` is
   the missing value), `verdict` `on_recipe`/`fast`/`slow` is 0/1/2 and `null`
-  3, `shotType` and `stopDetail` are their wire names, `presetId`,
-  `presetName`, `scaleName`, `hasWallTime` and `endedAtLocalSec` as they are.
+  3, `shotType` and `stopDetail` are their wire names, `id`, `presetId`,
+  `presetName`, `scaleName`, `hasWallTime` and `endedAtLocalSec` as they are,
+  and `number` is `shotNumber` (`null` is 0: a shot from before numbering,
+  which `n` gives as its `id`).
   `badReason` is the reason that record derives (a check, not an input).
 - Regenerate after a deliberate change to the header with
   `STATS_HEADER_REGENERATE=1 build-host/normal/src/tests/stats_header_host_test`
   (from `./scripts/dev test normal`'s build), then update the companion's copy.
   SHA-256 of the current file:
-  `fd2ddccb9fb649adf89cbe006751038f9aab99156be80a2ebb56baeb02f30057`.
+  `b9778034a41b47cc89d665aa140daca937280a8f63a0b97a6544f3e94ee69c4e`.
 - Consumed by the firmware host test `src/tests/stats_header_host_test.cpp`,
   by the Web UI's offline copy (`src/tests/web_contracts/86-offline-copy.inc.js`)
   and by the companion's tests.

@@ -942,9 +942,9 @@ function statsHeaderOf(rows, window, active, days) {
       t: same(cuts, "goal") ? cuts[0].goal : cuts.map((r) => r.goal),
       p: same(cuts, "preset") ? cuts[0].preset : cuts.map((r) => r.preset),
       e: cuts.map((r) => r.actual - 10 * r.goal),
-      n: cuts.map((r) => r.number),
     };
     if (cuts.some((r) => r.guard)) header.cut.g = cuts.map((r) => r.guard);
+    header.cut.n = cuts.map((r) => r.number);
   }
   return header;
 }
