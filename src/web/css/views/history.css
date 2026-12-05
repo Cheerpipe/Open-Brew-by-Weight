@@ -771,74 +771,76 @@
    shot without one), Compact nothing more. Switching only folds or unfolds
    the card below its headline. The rating ends the pill row, so a shot can
    be rated at every level. */
-#shotTable[data-detail="compact"] tr:not(.histDay),
-#shotTable[data-detail="basic"] tr.noSpark {
+#shotTable tr[data-detail="compact"]:not(.histDay),
+#shotTable tr[data-detail="basic"].noSpark {
   grid-template-areas: "dur dur dur actual actual actual" "time time time time time time";
 }
 
-#shotTable[data-detail="compact"] tr:not(.histDay) {
+#shotTable tr[data-detail="compact"]:not(.histDay) {
   margin-bottom: 0.75rem;
   padding-bottom: 0.85rem;
 }
 
-#shotTable[data-detail="basic"] tr:not(.histDay, .noSpark) {
+#shotTable tr[data-detail="basic"]:not(.histDay, .noSpark) {
   grid-template-areas: "dur dur dur actual actual actual" "time time time time time time" "spark spark spark spark spark spark";
 }
 
-#shotTable[data-detail="basic"] tr:not(.histDay) {
+#shotTable tr[data-detail="basic"]:not(.histDay) {
   margin-bottom: 1rem;
 }
 
-#shotTable[data-detail="compact"]
+#shotTable
+  tr[data-detail="compact"]
   td:not(:first-child, .shotDur, .shotActual, .shotRateCell, .shotDel),
-#shotTable[data-detail="basic"]
+#shotTable
+  tr[data-detail="basic"]
   td:not(:first-child, .shotDur, .shotActual, .shotRateCell, .shotDel, .shotSparkCell),
-#shotTable[data-detail="basic"] .shotComboHost {
+#shotTable tr[data-detail="basic"] .shotComboHost {
   display: none;
 }
 
 /* The stars share the pill row, pinned to its end; the pills keep the rest
    and wrap whole, never inside a pill. */
-#shotTable:is([data-detail="compact"], [data-detail="basic"]) td:first-child {
+#shotTable tr:is([data-detail="compact"], [data-detail="basic"]) td:first-child {
   padding-right: 6.4rem;
 }
 
-#shotTable:is([data-detail="compact"], [data-detail="basic"]) .heroPill {
+#shotTable tr:is([data-detail="compact"], [data-detail="basic"]) .heroPill {
   white-space: nowrap;
 }
 
-#shotTable:is([data-detail="compact"], [data-detail="basic"]) td.shotRateCell {
+#shotTable tr:is([data-detail="compact"], [data-detail="basic"]) td.shotRateCell {
   grid-area: time;
   justify-self: end;
   align-self: center;
   padding-left: 0;
 }
 
-#shotTable:is([data-detail="compact"], [data-detail="basic"]) td.shotRateCell::before {
+#shotTable tr:is([data-detail="compact"], [data-detail="basic"]) td.shotRateCell::before {
   content: none;
 }
 
-#shotTable:is([data-detail="compact"], [data-detail="basic"]) .starRate {
+#shotTable tr:is([data-detail="compact"], [data-detail="basic"]) .starRate {
   margin: -0.55rem -0.3rem -0.55rem 0;
 }
 
 /* The narrowest phones have no room beside a day's pill: the stars take a
    line of their own under the pills. */
 @media (width <= 359px) {
-  #shotTable[data-detail="compact"] tr:not(.histDay),
-  #shotTable[data-detail="basic"] tr.noSpark {
+  #shotTable tr[data-detail="compact"]:not(.histDay),
+  #shotTable tr[data-detail="basic"].noSpark {
     grid-template-areas: "dur dur dur actual actual actual" "time time time time time time" "rate rate rate rate rate rate";
   }
 
-  #shotTable[data-detail="basic"] tr:not(.histDay, .noSpark) {
+  #shotTable tr[data-detail="basic"]:not(.histDay, .noSpark) {
     grid-template-areas: "dur dur dur actual actual actual" "time time time time time time" "rate rate rate rate rate rate" "spark spark spark spark spark spark";
   }
 
-  #shotTable:is([data-detail="compact"], [data-detail="basic"]) td:first-child {
+  #shotTable tr:is([data-detail="compact"], [data-detail="basic"]) td:first-child {
     padding-right: 0;
   }
 
-  #shotTable:is([data-detail="compact"], [data-detail="basic"]) td.shotRateCell {
+  #shotTable tr:is([data-detail="compact"], [data-detail="basic"]) td.shotRateCell {
     grid-area: rate;
     justify-self: start;
     margin-left: -0.15rem;

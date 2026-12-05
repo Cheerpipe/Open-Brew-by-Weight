@@ -1795,6 +1795,7 @@ function renderShots() {
       const row = body.appendChild(document.createElement("tr"));
       row.dataset.id = r.id;
       if (r._archive) row.dataset.gen = r.archiveGeneration;
+      row.dataset.detail = openShots.has(shotKey(row)) ? "full" : detailBase;
       // A scale-loss shot has no weighed yield: only its estimate, no error.
       // A bad shot shows what it stored, never a yield or flow from its curve.
       const bad = r.badReason,
@@ -3492,12 +3493,14 @@ const shotDetails = () => [
   ],
   ["full", __WEBUI_TEXT__("stats.card_detail_full"), __WEBUI_TEXT__("stats.card_detail_full_hint")],
 ];
-const shotDetail = () => $("shotTable").dataset.detail || "full";
-// The level this browser chose; a card's number tag unfolds every card to Full
-// and back without changing it.
+const shotCards = () => [...$("shotRows").rows].filter((r) => !r.classList.contains("histDay"));
+const shotKey = (r) => r.dataset.gen + ":" + r.dataset.id;
+// The level this browser chose; a card's number tag unfolds that card alone to
+// Full and back. The unfolded cards survive a redraw.
 let detailBase = "full";
-function showShotDetail(v) {
-  $("shotTable").dataset.detail = v;
+const openShots = new Set();
+function showShotDetail(v, cards = shotCards()) {
+  for (const r of cards) r.dataset.detail = v;
   $("shotTable").classList.toggle("foldable", detailBase !== "full");
   $("shotDetailButton").querySelector(".t").textContent = shotDetails().find(
     (d) => d[0] === detailBase,
@@ -3513,22 +3516,23 @@ const starsAt = (r) => {
 };
 let detailSeq = 0,
   detailAnims = [];
-// The switch folds or unfolds the cards on screen: what leaves fades first,
+// The switch folds or unfolds the cards on screen (or one card, from its tag): what leaves fades first,
 // then each card eases to its new height while what arrives fades in and the
 // stars glide to their new row. The card whose tag was clicked, else the first
 // card below the toolbar, keeps its place on screen throughout. Cards off
 // screen, and reduced motion, switch at once.
-async function setShotDetail(next, pick = true, from = null) {
-  if (pick) {
+async function setShotDetail(next, from = null) {
+  const rows = from ? [from] : shotCards();
+  if (from) openShots[next === "full" ? "add" : "delete"](shotKey(from));
+  else {
     detailBase = next;
+    openShots.clear();
     saveStatsChart("detail", next);
   }
-  if (next === shotDetail()) return showShotDetail(next);
-  const prev = shotDetail(),
+  if (rows.every((r) => r.dataset.detail === next)) return showShotDetail(next);
+  const prev = new Map(rows.map((r) => [r, r.dataset.detail])),
     seq = ++detailSeq,
-    table = $("shotTable"),
     root = document.documentElement.style,
-    rows = [...$("shotRows").rows].filter((r) => !r.classList.contains("histDay")),
     line = $("shotStickySentinel").nextElementSibling.getBoundingClientRect().bottom,
     anchor = from || rows.find((r) => r.getBoundingClientRect().bottom > line + 24),
     anchorTop = anchor?.getBoundingClientRect().top,
@@ -3553,12 +3557,12 @@ async function setShotDetail(next, pick = true, from = null) {
     ),
     fold = { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" };
   detailAnims.forEach((a) => a.cancel());
-  showShotDetail(next);
+  showShotDetail(next, rows);
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return hold();
   // What the next level hides, read before anything paints, fades out in place.
   const leaving = [...before.values()].flatMap((b) => [...b.on].filter((p) => !rendered(p)));
   if (leaving.length) {
-    table.dataset.detail = prev;
+    for (const [r, v] of prev) r.dataset.detail = v;
     detailAnims = leaving.map((p) =>
       p.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: 140,
@@ -3568,7 +3572,7 @@ async function setShotDetail(next, pick = true, from = null) {
     );
     await Promise.all(detailAnims.map((a) => a.finished)).catch(() => {});
     if (seq !== detailSeq) return;
-    table.dataset.detail = next;
+    showShotDetail(next, rows);
     detailAnims.forEach((a) => a.cancel());
   }
   root.overflowAnchor = "none";
@@ -3641,8 +3645,9 @@ export function init() {
   detailBase = ["compact", "basic"].includes(saved.detail) ? saved.detail : "full";
   showShotDetail(detailBase);
   $("shotRows").onclick = (e) => {
-    if (detailBase !== "full" && e.target.closest(".shotNum"))
-      setShotDetail(shotDetail() === "full" ? detailBase : "full", false, e.target.closest("tr"));
+    const row = e.target.closest(".shotNum") && e.target.closest("tr");
+    if (detailBase !== "full" && row)
+      setShotDetail(row.dataset.detail === "full" ? detailBase : "full", row);
   };
   R.setStatsRenderers({
     renderShots,
