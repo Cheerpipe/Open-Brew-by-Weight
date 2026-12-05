@@ -2964,10 +2964,14 @@ function closeCard(card, text, commit, revert, never) {
     if (e.animationName === "undoTime") strip.remove();
   });
   // Hidden first, so a renderer that animates (reveal) has nothing to fold.
+  // Only a keyboard close hands focus to Undo; a pointer close would leave it
+  // focus-visible on some browsers, which pauses the line.
+  const keyboard =
+    card.contains(document.activeElement) && document.activeElement.matches(":focus-visible");
   card.hidden = true;
   commit();
   card.after(strip);
-  undo.focus({ preventScroll: true });
+  if (keyboard) undo.focus({ preventScroll: true });
 }
 // The firmware result card. This browser acknowledges the running image and
 // the rolled back one it reported; on its first visit it takes what already

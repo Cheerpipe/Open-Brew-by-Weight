@@ -384,18 +384,24 @@
     setAttribute() {}, append(...c) { (this.kids ||= []).push(...c); }, focus() { this.focused = true; },
     addEventListener(kind, f) { this[kind] = f; },
     style: {setProperty(k, v) { this[k] = v; }}});
+  const key = {matches: (q) => q === ':focus-visible'};
   const card = () => {
     const c = {hidden: false, refocused: false, after(strip) { this.strip = strip; },
+      contains: (n) => n === key,
       querySelector: () => ({focus: () => { c.refocused = true; }})};
     return c;
   };
   const stored = new Map();
   const close = {__WEBUI_TEXT__: (k) => k, getComputedStyle: () => ({borderLeftColor: 'rgb(1, 2, 3)'}),
-    dismissCard: (k, v = '1') => (v ? stored.set(k, v) : stored.delete(k)), document: {createElement: el}};
+    dismissCard: (k, v = '1') => (v ? stored.set(k, v) : stored.delete(k)), document: {createElement: el, activeElement: key}};
   vm.runInNewContext(closeSrc + ';this.closeCard = closeCard;', close);
   const actions = (c) => c.strip.kids[1].kids;
   const lineEnds = (c, animationName = 'undoTime') => c.strip.animationend({animationName});
-  const commits = [], reverts = [], a = card(), b = card();
+  const commits = [], reverts = [], a = card(), b = card(), p = card();
+  close.document.activeElement = null;
+  close.closeCard(p, 'gone', () => {}, () => {});
+  assert.ok(!actions(p)[0].focused, 'A pointer close leaves Undo unfocused so its line runs');
+  close.document.activeElement = key;
   close.closeCard(a, 'gone', () => commits.push('a'), () => reverts.push('a'));
   assert.ok(a.hidden && a.strip.kids[0].textContent === 'gone' && actions(a).length === 1 &&
       actions(a)[0].textContent === 'runtime.undo' && actions(a)[0].focused,
