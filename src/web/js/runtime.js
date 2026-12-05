@@ -2940,7 +2940,6 @@ function closeCard(card, text, commit, revert, never) {
   if (never)
     act(__WEBUI_TEXT__("runtime.dont_show_again"), () => {
       const key = "obbwCard:never:" + never[0];
-      strip.remove();
       closeCard(
         card,
         never[1],
@@ -2950,6 +2949,7 @@ function closeCard(card, text, commit, revert, never) {
           revert();
         },
       );
+      strip.remove();
     });
   const undo = act(__WEBUI_TEXT__("runtime.undo"), () => {
     strip.remove();
@@ -2958,16 +2958,21 @@ function closeCard(card, text, commit, revert, never) {
     card.querySelector(".cardClose")?.focus();
   });
   strip.append(msg, acts);
-  // The strip goes when its line ends. Hiding the view (display: none) and
-  // the page boot freeze cancel the line, which then replays from full.
-  strip.addEventListener("animationend", (e) => {
-    if (e.animationName === "undoTime") strip.remove();
-  });
+  // The strip goes when its line ends or stops: leaving the view (display:
+  // none) or a page change's boot freeze ends the offer, so the line never
+  // replays later with an Undo that would restore a stale dismissal.
+  for (const type of ["animationend", "animationcancel"])
+    strip.addEventListener(type, (e) => {
+      if (e.animationName === "undoTime") strip.remove();
+    });
   // Hidden first, so a renderer that animates (reveal) has nothing to fold.
-  // Only a keyboard close hands focus to Undo; a pointer close would leave it
-  // focus-visible on some browsers, which pauses the line.
-  const keyboard =
-    card.contains(document.activeElement) && document.activeElement.matches(":focus-visible");
+  // Only a keyboard close, from the card or its Don't show again, hands focus
+  // to Undo; a pointer close would leave it focus-visible on some browsers,
+  // which pauses the line.
+  const focus = document.activeElement,
+    keyboard =
+      focus?.matches(":focus-visible") &&
+      (card.contains(focus) || card.nextElementSibling?.contains(focus.closest(".cardUndo")));
   card.hidden = true;
   commit();
   card.after(strip);

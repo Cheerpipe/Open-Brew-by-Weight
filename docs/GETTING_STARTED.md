@@ -105,10 +105,10 @@ that takes you straight there and a **×** in its corner. Tapping **×** closes
 the note for good on this phone or browser; your other phones, tablets and
 computers keep showing it until you close it there too. For a few seconds a
 strip with **Undo** sits where the note was, in case you tapped it by mistake,
-and it waits while your mouse pointer or keyboard focus is on it. Close several
-cards in a row and each keeps its own **Undo**. Notes also leave on their own
-once you're done: the recipe note, for example, goes away after your first
-shot or when you change a recipe.
+and it waits while your mouse pointer or keyboard focus is on it; moving to
+another page ends it. Close several cards in a row and each keeps its own
+**Undo**. Notes also leave on their own once you're done: the recipe note, for
+example, goes away after your first shot or when you change a recipe.
 
 Other Home cards close the same way but come back when there is news: a
 firmware update, a Wi-Fi change, new grind advice, or your next shot for the

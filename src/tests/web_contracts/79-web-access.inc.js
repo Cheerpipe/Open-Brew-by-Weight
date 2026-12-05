@@ -374,19 +374,19 @@
       !codeIncludes(rawPartialHtml.home, 'type="checkbox"'));
   // A close hides its card and stores its dismissal at once; its Undo strip
   // is only the timed offer to take that back, so Undo re-shows the card and
-  // reverts, and the strip goes when its line ends. Closes in a row keep
-  // independent strips, each with its own line. A card that comes back on
+  // reverts, and the strip goes when its line ends or stops (leaving the
+  // view). Closes in a row keep independent strips, each with its own line. A card that comes back on
   // its own also offers Don't show again, which swaps in a fresh strip whose
   // Undo takes both back.
   const closeSrc = rawRuntimeJs.slice(rawRuntimeJs.indexOf('function closeCard('),
       rawRuntimeJs.indexOf('function firmwareResult('));
-  const el = () => ({remove() { this.removed = true; },
+  const el = () => ({remove() { this.removed = true; }, contains(n) { return n === this; },
     setAttribute() {}, append(...c) { (this.kids ||= []).push(...c); }, focus() { this.focused = true; },
     addEventListener(kind, f) { this[kind] = f; },
     style: {setProperty(k, v) { this[k] = v; }}});
   const key = {matches: (q) => q === ':focus-visible'};
   const card = () => {
-    const c = {hidden: false, refocused: false, after(strip) { this.strip = strip; },
+    const c = {hidden: false, refocused: false, after(strip) { this.strip = this.nextElementSibling = strip; },
       contains: (n) => n === key,
       querySelector: () => ({focus: () => { c.refocused = true; }})};
     return c;
@@ -422,12 +422,16 @@
   assert.ok(!a.strip.removed, 'The strip\'s fade-in is not its line');
   lineEnds(a);
   assert.ok(a.strip.removed, 'The strip goes when its own line ends');
-  assert.deepEqual(commits, ['a', 'a2', 'b'], 'A strip\'s end commits and reverts nothing');
+  close.closeCard(b, 'gone', () => commits.push('b2'), () => reverts.push('b2'));
+  b.strip.animationcancel({animationName: 'undoTime'});
+  assert.ok(b.strip.removed, 'Leaving the view ends the strip instead of replaying its line later');
+  assert.deepEqual(commits, ['a', 'a2', 'b', 'b2'], 'A strip\'s end commits and reverts nothing');
   assert.deepEqual(reverts, ['a', 'b'], 'Every Undo took its own dismissal back');
   close.closeCard(a, 'until next', () => commits.push('n'), () => reverts.push('n'), ['image', 'off here']);
   const first = a.strip, [never, undo] = actions(a);
   assert.ok(never.textContent === 'runtime.dont_show_again' && undo.textContent === 'runtime.undo' &&
       undo.focused, 'A card that comes back offers Don\'t show again before Undo');
+  close.document.activeElement = {matches: key.matches, closest: () => first};
   never.onclick();
   assert.ok(first.removed && a.strip !== first && a.hidden && a.strip.kids[0].textContent === 'off here' &&
       stored.get('obbwCard:never:image') === '1' && actions(a).length === 1 && actions(a)[0].focused,
