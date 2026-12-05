@@ -2224,7 +2224,6 @@ const errorReasonTexts = {
   AUTH_REQUIRED: __WEBUI_TEXT__("err.auth_required"),
   BAD_IMAGE: __WEBUI_TEXT__("err.bad_image"),
   BAD_LENGTH: __WEBUI_TEXT__("err.bad_length"),
-  CARD_DISMISS_INVALID: __WEBUI_TEXT__("err.card_dismiss_invalid"),
   BBW_ALGORITHM_INVALID: __WEBUI_TEXT__("err.bbw_algorithm_invalid"),
   BBW_ALPHA_BASELINE_INVALID: __WEBUI_TEXT__("err.bbw_alpha_baseline_invalid"),
   BBW_LEARNING_READ_ONLY: __WEBUI_TEXT__("err.bbw_learning_read_only"),
@@ -2894,69 +2893,85 @@ function noteFirmwareFlash(flash) {
     // Storage blocked or full: no card reports this update.
   }
 }
-// Cards the controller dismisses for every browser and address: the
-// firmware image and rolled back image acknowledged, the ignored grind
-// advice, the Home notes, and the Wi-Fi change result. The page hides a card at once; the
-// status confirms it.
-let dismissed = { image: "", rollback: "", grind: [] };
-function dismissOnController(card, key = "", restore = false) {
-  if (card === "grind")
-    dismissed.grind = restore
-      ? dismissed.grind.filter((k) => k !== key)
-      : [key, ...dismissed.grind];
-  else if (restore) dismissed[card] = key ? "" : false;
-  else dismissed[card] = key || true;
-  const body = { card };
-  if (key) body.key = key;
-  if (restore) body.restore = true;
-  api("/api/v1/home/dismiss", { method: "POST", body: JSON.stringify(body) }).catch(() => {});
+// Home cards closed in this browser only, under "obbwCard:<card>": the
+// occurrence a close hid (an image prefix, a Wi-Fi result, a recording, the
+// ignored advice) or "1" for a note closed for good; "obbwCard:never:<kind>"
+// turns off a kind of card that comes back. Admin's restore forgets them all
+// but the firmware acknowledgements, so an old update never returns as news.
+function cardDismissed(key) {
+  try {
+    return localStorage.getItem(key) || "";
+  } catch {
+    return "";
+  }
+}
+function dismissCard(key, value = "1") {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    // Storage blocked or full: the dismissal is not remembered.
+  }
   renderHomeCards();
 }
-// Closing a card hides it and sends its dismissal at once; an Undo strip
-// stands in its place for 6 s (the strip's countdown in bars.css), and its
-// Undo runs the caller's revert, which brings the card back. Each card keeps
-// its own strip. The strip takes the card's accent for its edge and countdown
-// line.
-function closeCard(card, text, commit, revert) {
+// Closing a card hides it and stores its dismissal at once; an Undo strip
+// stands in its place until its line runs out (6 s in bars.css, paused under
+// the mouse or keyboard focus), and its Undo runs the caller's revert, which
+// brings the card back. A card that comes back on its own also offers Don't
+// show again: never = [kind, text] turns that kind off in this browser and
+// swaps in a fresh strip saying so, whose Undo takes both back. Each card
+// keeps its own strip, in the card's accent.
+function closeCard(card, text, commit, revert, never) {
   const strip = document.createElement("div"),
-    undo = document.createElement("button");
+    msg = document.createElement("span"),
+    acts = document.createElement("span"),
+    act = (label, run) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.onclick = run;
+      acts.append(b);
+      return b;
+    };
   strip.className = "cardUndo";
   strip.setAttribute("role", "status");
   strip.style.setProperty("--cardAc", getComputedStyle(card).borderLeftColor);
-  // One window for the wait and the strip's bar: bars.css runs the line out
-  // with the same 6 s.
-  const undoMs = 6e3;
-  let timer = 0;
-  const end = () => {
-    clearTimeout(timer);
+  msg.textContent = text;
+  if (never)
+    act(__WEBUI_TEXT__("runtime.dont_show_again"), () => {
+      const key = "obbwCard:never:" + never[0];
+      strip.remove();
+      closeCard(
+        card,
+        never[1],
+        () => dismissCard(key),
+        () => {
+          dismissCard(key, "");
+          revert();
+        },
+      );
+    });
+  const undo = act(__WEBUI_TEXT__("runtime.undo"), () => {
     strip.remove();
-  };
-  // Hiding the view (display: none) and the page boot freeze cancel the bar's
-  // animation; each restart replays the bar from full, and the wait restarts
-  // with it, so the strip never dies while its bar still runs.
-  const rearm = () => {
-    clearTimeout(timer);
-    timer = setTimeout(end, undoMs);
-  };
-  undo.type = "button";
-  undo.textContent = __WEBUI_TEXT__("runtime.undo");
-  undo.onclick = () => {
-    end();
     card.hidden = false;
     revert();
     card.querySelector(".cardClose")?.focus();
-  };
-  strip.append(text, undo);
+  });
+  strip.append(msg, acts);
+  // The strip goes when its line ends. Hiding the view (display: none) and
+  // the page boot freeze cancel the line, which then replays from full.
+  strip.addEventListener("animationend", (e) => {
+    if (e.animationName === "undoTime") strip.remove();
+  });
   // Hidden first, so a renderer that animates (reveal) has nothing to fold.
   card.hidden = true;
   commit();
   card.after(strip);
-  rearm();
-  strip.addEventListener("animationstart", (e) => {
-    if (e.animationName === "undoTime") rearm();
-  });
   undo.focus({ preventScroll: true });
 }
+// The firmware result card. This browser acknowledges the running image and
+// the rolled back one it reported; on its first visit it takes what already
+// runs as known, unless it flashed that version itself.
 function firmwareResult(s) {
   let flash = null;
   try {
@@ -2966,21 +2981,33 @@ function firmwareResult(s) {
   }
   if (!Number.isInteger(s.bootId) || flash?.bootId === s.bootId) return null;
   const image = s.rolledBackImage,
-    close = (card, key) => ({
+    version = s.firmwareVersion,
+    running = s.runningImage,
+    flashed = flash?.version === version,
+    acked = (card) => cardDismissed("obbwCard:" + card);
+  if (running && !flashed && !acked("image")) {
+    dismissCard("obbwCard:image", running);
+    if (image) dismissCard("obbwCard:rollback", image);
+  }
+  const close = (card, key) => {
+    const before = acked(card);
+    return {
+      closed: __WEBUI_TEXT__("runtime.closed_until_update"),
       dismiss: () => {
         noteFirmwareFlash(null);
-        dismissOnController(card, key);
+        dismissCard("obbwCard:" + card, key);
       },
       // Undo also brings back what this browser had flashed, so the card
       // still names its version after the next boot.
       undo: () => {
         noteFirmwareFlash(flash);
-        dismissOnController(card, key, true);
+        dismissCard("obbwCard:" + card, before);
       },
-    });
+    };
+  };
   if (image) {
     const named = flash?.imageSha256?.startsWith(image);
-    if (dismissed.rollback === image && !named) return null;
+    if (acked("rollback") === image && !named) return null;
     return {
       failed: true,
       ...close("rollback", image),
@@ -2992,16 +3019,15 @@ function firmwareResult(s) {
   }
   // Another version than this browser flashed: this flash is over. Any other
   // image than the one acknowledged, from the Web UI or the command line, even
-  // a build with the same version, is news on every page until dismissed.
-  const version = s.firmwareVersion,
-    running = s.runningImage,
-    flashed = flash?.version === version;
+  // a build with the same version, is news here until dismissed, unless this
+  // browser turned update notices off.
   if (flash && !flashed) noteFirmwareFlash(null);
-  return !running || (dismissed.image === running && !flashed)
+  return !running || acked("never:image") || (acked("image") === running && !flashed)
     ? null
     : {
         failed: false,
         ...close("image", running),
+        never: ["image", __WEBUI_TEXT__("runtime.never_image")],
         title: __WEBUI_TEXT__("shell.firmware_updated_title"),
         text:
           sub(__WEBUI_TEXT__("shell.firmware_updated_text"), [version]) +
@@ -3012,21 +3038,19 @@ function firmwareResult(s) {
 }
 // The firmware says how the last network change ended and which network it
 // tried, empty until it has; a name alone can't tell a wrong password on the
-// same network.
+// same network. A close hides that report in this browser.
 function wifiResult(s) {
   if (!s.wifiChangeResult) return null;
   const failed = s.wifiChangeResult !== "CONFIRMED",
-    result = s.wifiChangeResult;
+    key = [s.bootId, s.wifiChangeResult, s.wifiChangeSsid].join(":"),
+    before = cardDismissed("obbwCard:wifi");
+  if (before === key || (!failed && cardDismissed("obbwCard:never:wifi"))) return null;
   return {
     failed,
-    dismiss: () => {
-      s.wifiChangeResult = "";
-      dismissOnController("wifi");
-    },
-    undo: () => {
-      s.wifiChangeResult = result;
-      dismissOnController("wifi", "", true);
-    },
+    closed: __WEBUI_TEXT__("runtime.closed_until_wifi"),
+    never: failed ? null : ["wifi", __WEBUI_TEXT__("runtime.never_wifi")],
+    dismiss: () => dismissCard("obbwCard:wifi", key),
+    undo: () => dismissCard("obbwCard:wifi", before),
     title: failed
       ? __WEBUI_TEXT__("shell.wifi_failed_title")
       : __WEBUI_TEXT__("shell.wifi_connected_title"),
@@ -3041,7 +3065,6 @@ function wifiResult(s) {
 // Each card is moved to the view showing it: on Home with the other cards, and
 // on Admin, the only page compatibility mode has, above the unlock form.
 function renderResultCards(s) {
-  if (s.dismissed) dismissed = s.dismissed;
   const host = $(activeView === "admin" ? "adminLockPanel" : "grindHintCard"),
     shown = activeView === "admin" || activeView === "home";
   for (const [id, result] of [
@@ -3067,7 +3090,7 @@ function renderResultCards(s) {
     $(id + "Dismiss").onclick = () =>
       closeCard(
         card,
-        __WEBUI_TEXT__("runtime.card_closed"),
+        view.closed,
         () => {
           view.dismiss();
           renderResultCards(s);
@@ -3076,6 +3099,7 @@ function renderResultCards(s) {
           view.undo();
           renderResultCards(s);
         },
+        view.never,
       );
   }
 }
@@ -7907,24 +7931,6 @@ function liveShotDash(d, model, m) {
         prev?.firstDropS ? sub(__WEBUI_TEXT__("shell.live_last"), [strong(prev.firstDropS)]) : "",
       );
 }
-// Home cards dismissed in this browser only: the scale recording card, and
-// notes dismissed before the controller kept them (see dismissOnController).
-// Admin's restore forgets them.
-function cardDismissed(key) {
-  try {
-    return localStorage.getItem(key) || "";
-  } catch {
-    return "";
-  }
-}
-function dismissCard(key, value = "1") {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Storage blocked or full: the dismissal is not remembered.
-  }
-  renderHomeCards();
-}
 // Grind hint card: the firmware decides (state, direction, tier, size,
 // level, band); this only words it and places it on the window bar.
 function grindHintView(p) {
@@ -8013,10 +8019,15 @@ function renderHomeCards() {
     card = $("grindHintCard"),
     // D9: while a Mahlkönig grinder corrects the grind from the active
     // preset's shots, one line stands in for the advice; a spread stays.
-    paused = !!v && v.cls !== "isSpread" && homeStatusCache()?.gbs?.adjusts === true;
-  reveal($("grindHintGbs"), paused);
+    paused = !!v && v.cls !== "isSpread" && homeStatusCache()?.gbs?.adjusts === true,
+    // Grind advice turned off here hides the paused line too.
+    off = !!cardDismissed("obbwCard:never:grind");
+  reveal($("grindHintGbs"), paused && !off);
   if (card) {
-    reveal(card, !!v && !paused && !dismissed.grind.includes(v.key));
+    reveal(
+      card,
+      !!v && !paused && !off && !cardDismissed("obbwCard:grind").split(" ").includes(v.key),
+    );
     if (v) {
       card.dataset.key = v.key;
       card.className = "homeCard ghCard " + v.cls;
@@ -8706,7 +8717,6 @@ export {
   cardDismissed,
   closeCard,
   dismissCard,
-  dismissOnController,
   shotCycle,
   startNewCoffee,
   invalidateSettingsHydration,

@@ -34,19 +34,15 @@
     assert.ok(network.includes(route), `Missing access route ${route}`);
   }
   assert.ok(network.includes('if (matched->open) return matched->handler(request);'));
-  // The open-access note is one more Home dismissal. Restore alone in its
-  // body brings back every note and ignored advice; a named card's restore is
-  // that card's Undo, and acknowledged images come back only by their prefix.
-  const dismiss = body(access, 'esp_err_t OpenBrewByWeightNetwork::cardDismissHandler(');
-  const restore = dismiss.slice(dismiss.indexOf('if (card[0] == \'\\0\') {'),
-      dismiss.indexOf('} else if', dismiss.indexOf('if (card[0] == \'\\0\') {')));
-  assert.ok(!network.includes('/api/v1/auth/notice') &&
-      dismiss.includes('jsonBoolean(root, "restore", restore) && restore') &&
-      restore.includes('g_cardDismissals.notes = 0;') &&
-      restore.includes('memset(g_cardDismissals.grind, 0, sizeof(g_cardDismissals.grind));') &&
-      restore.includes('g_webAccess.stored.noticeDismissed = 0;') && !restore.includes('image') &&
-      dismiss.includes('} else if (strcmp(card, "access") == 0) {') &&
-      network.includes('",\\"access\\":%s}"'), 'Home dismissals cover the access note and restore');
+  // Each browser keeps its own Home dismissals: the controller serves no
+  // dismissal route and sends no dismissal record, the access note shows
+  // whenever the login is off (SoftAP setup aside), and the record older
+  // firmware kept for every browser goes at boot.
+  assert.ok(!network.includes('/api/v1/auth/notice') && !network.includes('/api/v1/home/dismiss') &&
+      !network.includes('"dismissed"') && !network.includes('\\"dismissed\\"') && !network.includes('noticeDismissed') &&
+      network.includes('notice = !login && !session.fromSoftAp;') &&
+      body(network, 'bool OpenBrewByWeightNetwork::begin(').includes('if (!eraseStaleCardDismissals()) {') &&
+      core.includes('stored.reserved <= 1'), 'Home dismissals stay in the browser');
   // NET-02: every registered handler passes the DNS-rebinding Host gate
   // first; captive-probe hosts pass only while the SoftAP is up.
   const timed = body(network, 'esp_err_t timedHandler(');
@@ -224,21 +220,20 @@
       codeIncludes(blockAt(rawRuntimeJs, 'function setInactiveHint(text) {'), 'h.dataset.d||=h.textContent'),
       'The direct takeover explains itself and the overlay keeps its own text');
   // Home cards show independently, each whenever its own condition holds, and
-  // none waits for another or for the grind hint. The controller keeps every
-  // dismissal; one left in the browser under a legacy card key is handed over.
-  // A close (×) leaves an Undo strip and commits only when it ends.
+  // none waits for another or for the grind hint. Each browser keeps its own
+  // dismissals; a close (×) stores its own at once and leaves an Undo strip.
   const order = ['laMarzoccoPolicyHint', 'laMarzoccoAccountHint', 'companionHint', 'companionPairHint', 'accessHint', 'laMarzoccoCloudHint',
     'recipeHint', 'scaleOnlyHint'];
   const nodes = {grindHintCard: {hidden: true}};
   for (const id of order) nodes[id] = {hidden: true};
   const $ = (id) => nodes[id] ||= {textContent: '', hidden: false, dataset: {},
     classList: {toggle() {}, add() {}, remove() {}, contains: () => false}};
-  const cards = new Map(), here = {companionHere: null}, posted = [];
+  const cards = new Map(), here = {companionHere: null};
   let recorded = false, pairable = false, cycle = '1/7';
   const closes = [];
   const home = {R: {$, applyHomeStatus() {}, reveal() {}, homeStatusCache: () => null, presetState: {items: []},
-    cardDismissed: (k) => cards.get(k) || '', dismissCard: (k, v = '1') => cards.set(k, v),
-    dismissOnController: (card) => posted.push(card), shotRecorded: () => recorded,
+    cardDismissed: (k) => cards.get(k) || '',
+    dismissCard: (k, v = '1') => (v ? cards.set(k, v) : cards.delete(k)), shotRecorded: () => recorded,
     shotCycle: () => cycle, closeCard: (card, text, commit, undo) => closes.push({card, text, commit, undo}),
     controlsMutable: true, uiState: here, companionHere: () => Promise.resolve(here.companionHere),
     companionPairable: () => pairable, sub: (t, a) => t + ':' + a.join(',')},
@@ -250,8 +245,10 @@
   const shown = (s) => (home.applyStatus(s), order.filter((id) => !nodes[id].hidden));
   assert.deepEqual(shown(fresh), ['accessHint', 'laMarzoccoCloudHint', 'recipeHint', 'scaleOnlyHint']);
   assert.deepEqual(shown({...fresh, access: {notice: false}}), ['laMarzoccoCloudHint', 'recipeHint', 'scaleOnlyHint']);
-  assert.deepEqual(shown({...fresh, dismissed: {access: true}}), ['laMarzoccoCloudHint', 'recipeHint', 'scaleOnlyHint'],
-      'The access note follows its controller dismissal');
+  cards.set('obbwCard:access', '1');
+  assert.deepEqual(shown(fresh), ['laMarzoccoCloudHint', 'recipeHint', 'scaleOnlyHint'],
+      'The access note closed in this browser');
+  cards.delete('obbwCard:access');
   const noCloud = {...fresh, access: {notice: false}, laMarzocco: {accountConfigured: true}};
   assert.deepEqual(shown(noCloud), ['recipeHint', 'scaleOnlyHint']);
   recorded = true;
@@ -279,25 +276,19 @@
       !partialHtml.home.includes('laMarzoccoPolicyHintDismiss'), 'The terms card offers Accept, no dismissal');
   assert.ok(partialHtml.home.includes('id="laMarzoccoAccountHint"') &&
       !partialHtml.home.includes('laMarzoccoAccountHintDismiss'), 'The account card sends to Settings, no dismissal');
-  // A preset change retires the recipe hint for good, in every browser.
+  // A preset change retires the recipe hint for good, in this browser.
   recorded = false;
   shown({...noCloud, presetsTag: 8});
-  assert.deepEqual(posted.splice(0), ['recipe']);
-  const gone = {recipe: true, scaleOnly: true, companionPair: false, laMarzoccoCloud: false};
-  assert.deepEqual(shown({...noCloud, presetsTag: 9, dismissed: gone}), []);
-  assert.deepEqual(posted, [], 'A dismissed note is not sent again');
-  // A note dismissed in this browser before the controller kept it is handed over.
-  cards.set('obbwCard:laMarzoccoCloud', '1');
-  assert.deepEqual(shown({...fresh, dismissed: gone}), ['accessHint']);
-  assert.deepEqual(posted.splice(0), ['laMarzoccoCloud']);
-  cards.delete('obbwCard:laMarzoccoCloud');
-  assert.ok(codeIncludes(viewJs.home, 'R.closeCard($(id),"You won’t see this again.",()=>{R.dismissOnController(cardName(id));renderHints(R.homeStatusCache());},()=>{R.dismissOnController(cardName(id),"",true);renderHints(R.homeStatusCache())') &&
-      !viewJs.home.includes('/api/v1/auth/notice'), 'Closing a note is sent to the controller at once and its Undo takes it back');
+  assert.equal(cards.get('obbwCard:recipe'), '1');
+  cards.set('obbwCard:scaleOnly', '1');
+  assert.deepEqual(shown({...noCloud, presetsTag: 9}), []);
+  assert.ok(codeIncludes(viewJs.home, 'R.closeCard($(id),"You won’t see this again.",()=>{R.dismissCard(cardKey(id));renderHints(R.homeStatusCache());},()=>{R.dismissCard(cardKey(id),"");renderHints(R.homeStatusCache())') &&
+      !viewJs.home.includes('/api/v1/auth/notice') && !rawAllJs.includes('/api/v1/home/dismiss'),
+      'Closing a note keeps it closed in this browser and its Undo takes it back');
   for (const id of order.slice(3))
     assert.ok(codeIncludes(partialHtml.home, `<button id="${id}Dismiss" class="cardClose" type="button" aria-label="Dismiss">×</button>`), id);
   for (const id of order.slice(0, 3))
     assert.ok(!partialHtml.home.includes(id + 'Dismiss'), id + ' has no close');
-  fresh.dismissed = gone;
   // A page that came through an unpaired companion offers to pair it; the
   // request it sends then replaces that offer, with the code typed in Admin.
   pairable = true;
@@ -310,8 +301,8 @@
   here.companionHere = {name: 'nas', paired: false, pairing: {state: 'pending', code: '123456'}};
   assert.deepEqual(shown(asking), ['companionHint', 'accessHint', 'laMarzoccoCloudHint']);
   assert.match(nodes.companionHintText.textContent, /^Its code is .*:123456$/);
-  fresh.dismissed = {...gone, companionPair: true};
-  assert.deepEqual(shown(fresh), ['accessHint', 'laMarzoccoCloudHint'], 'the pairing offer can be dismissed for every browser');
+  cards.set('obbwCard:companionPair', '1');
+  assert.deepEqual(shown(fresh), ['accessHint', 'laMarzoccoCloudHint'], 'the pairing offer can be closed in this browser');
   pairable = false;
   nodes.grindHintCard.hidden = false;
   assert.deepEqual(shown(fresh), ['accessHint', 'laMarzoccoCloudHint'], 'the grind hint holds no card back');
@@ -364,11 +355,15 @@
   assert.equal(nodes.scaleRecCard.hidden, true);
   shown({...held, scaleRecordingId: 5});
   assert.equal(nodes.scaleRecCard.hidden, false);
+  cards.set('obbwCard:never:scaleRec', '1');
+  shown({...held, scaleRecordingId: 6});
+  assert.equal(nodes.scaleRecCard.hidden, true, 'Scale recording cards turned off in this browser');
+  cards.delete('obbwCard:never:scaleRec');
   shown({...held, scaleRecording: '', scaleRecordingId: 0});
-  assert.ok(nodes.scaleRecCard.hidden && cards.get('obbwCard:scaleRec') === '');
+  assert.ok(nodes.scaleRecCard.hidden && !cards.has('obbwCard:scaleRec'));
   assert.ok(codeIncludes(rawPartialHtml.home, '<section id="scaleRecCard" class="homeCard warnHint" hidden>') &&
       codeIncludes(partialHtml.home, '<button id="scaleRecDismiss" class="cardClose" type="button" aria-label="Hide for now">×</button>') &&
-      codeIncludes(viewJs.home, 'R.closeCard($("scaleRecCard"),"Hidden until your next shot.",()=>{R.dismissCard(cardKey("scaleRec"),key);renderHints(R.homeStatusCache());},()=>{R.dismissCard(cardKey("scaleRec"),"");renderHints(R.homeStatusCache())') &&
+      codeIncludes(viewJs.home, 'R.closeCard($("scaleRecCard"),"Hidden until your next shot.",()=>{R.dismissCard(cardKey("scaleRec"),key);renderHints(R.homeStatusCache());},()=>{R.dismissCard(cardKey("scaleRec"),"");renderHints(R.homeStatusCache());},["scaleRec","Scale recording cards are off in this browser. Recordings stay in Diagnostic."]') &&
       codeIncludes(viewJs.home, 'R.command("/api/v1/diagnostic/scale-profile",{action:"stop"})') &&
       codeIncludes(viewJs.home, '"Delete this scale recording? It cannot be recovered.")&&handled(await R.command("/api/v1/diagnostic/scale-profile",{action:"delete"}))') &&
       codeIncludes(viewJs.home, '$("scaleRecDownload").onclick=async()=>handled(await R.downloadScaleProfile());') &&
@@ -377,14 +372,16 @@
   assert.ok(codeIncludes(rawPartialHtml.home, 'href="/settings#recipeSettings"') &&
       codeIncludes(rawPartialHtml.settings, 'id="recipeSettings"') &&
       !codeIncludes(rawPartialHtml.home, 'type="checkbox"'));
-  // A close hides its card and sends its dismissal at once; its Undo strip is
-  // only the timed offer to take that back, so Undo re-shows the card and
-  // reverts, and the strip's end just removes it. Closes in a row keep
-  // independent strips, each with its own countdown.
+  // A close hides its card and stores its dismissal at once; its Undo strip
+  // is only the timed offer to take that back, so Undo re-shows the card and
+  // reverts, and the strip goes when its line ends. Closes in a row keep
+  // independent strips, each with its own line. A card that comes back on
+  // its own also offers Don't show again, which swaps in a fresh strip whose
+  // Undo takes both back.
   const closeSrc = rawRuntimeJs.slice(rawRuntimeJs.indexOf('function closeCard('),
       rawRuntimeJs.indexOf('function firmwareResult('));
-  const timers = [], el = () => ({remove() { this.removed = true; },
-    setAttribute() {}, append(...c) { this.kids = c; }, focus() { this.focused = true; },
+  const el = () => ({remove() { this.removed = true; },
+    setAttribute() {}, append(...c) { (this.kids ||= []).push(...c); }, focus() { this.focused = true; },
     addEventListener(kind, f) { this[kind] = f; },
     style: {setProperty(k, v) { this[k] = v; }}});
   const card = () => {
@@ -392,51 +389,69 @@
       querySelector: () => ({focus: () => { c.refocused = true; }})};
     return c;
   };
-  const close = {__WEBUI_TEXT__: (k) => k, clearTimeout(t) { if (t) t.cleared = true; },
-    getComputedStyle: () => ({borderLeftColor: 'rgb(1, 2, 3)'}),
-    setTimeout: (f, ms, ...a) => {
-      const t = () => t.cleared || f(...a);
-      timers.push(t);
-      return t;
-    },
-    document: {createElement: el}};
+  const stored = new Map();
+  const close = {__WEBUI_TEXT__: (k) => k, getComputedStyle: () => ({borderLeftColor: 'rgb(1, 2, 3)'}),
+    dismissCard: (k, v = '1') => (v ? stored.set(k, v) : stored.delete(k)), document: {createElement: el}};
   vm.runInNewContext(closeSrc + ';this.closeCard = closeCard;', close);
+  const actions = (c) => c.strip.kids[1].kids;
+  const lineEnds = (c, animationName = 'undoTime') => c.strip.animationend({animationName});
   const commits = [], reverts = [], a = card(), b = card();
   close.closeCard(a, 'gone', () => commits.push('a'), () => reverts.push('a'));
-  assert.ok(a.hidden && a.strip.kids[0] === 'gone' && a.strip.kids[1].focused,
+  assert.ok(a.hidden && a.strip.kids[0].textContent === 'gone' && actions(a).length === 1 &&
+      actions(a)[0].textContent === 'runtime.undo' && actions(a)[0].focused,
       'A close hides its card at once and offers Undo');
-  assert.deepEqual(commits, ['a'], 'The dismissal is sent when the card closes');
+  assert.deepEqual(commits, ['a'], 'The dismissal is stored when the card closes');
   assert.deepEqual(reverts, [], 'The strip has reverted nothing yet');
   assert.equal(a.strip.style['--cardAc'], 'rgb(1, 2, 3)', 'The strip takes its card\'s accent');
-  a.strip.kids[1].onclick();
+  actions(a)[0].onclick();
   assert.ok(!a.hidden && a.strip.removed && a.refocused, 'Undo brings the card back');
   assert.deepEqual(reverts, ['a'], 'Undo reverts the dismissal it closed');
   close.closeCard(a, 'gone', () => commits.push('a2'), () => reverts.push('a2'));
   close.closeCard(b, 'gone', () => commits.push('b'), () => reverts.push('b'));
   assert.ok(!a.strip.removed && !b.strip.removed,
       'Another close keeps the first strip and its Undo');
-  b.strip.kids[1].onclick();
+  actions(b)[0].onclick();
   assert.ok(!b.hidden && b.strip.removed && a.hidden, 'Each Undo restores only its own card');
-  timers.forEach((fire) => fire());
-  assert.ok(a.strip.removed && b.strip.removed, 'Each strip ends with its own countdown');
+  lineEnds(a, 'undoIn');
+  assert.ok(!a.strip.removed, 'The strip\'s fade-in is not its line');
+  lineEnds(a);
+  assert.ok(a.strip.removed, 'The strip goes when its own line ends');
   assert.deepEqual(commits, ['a', 'a2', 'b'], 'A strip\'s end commits and reverts nothing');
   assert.deepEqual(reverts, ['a', 'b'], 'Every Undo took its own dismissal back');
-  // Coming back to a view replays the strip: display: none canceled the bar's
-  // animation, so the bar restarts from full, and the wait restarts with it
-  // while the stale one stops being able to end the strip.
-  close.closeCard(a, 'gone', () => {}, () => {});
-  const stale = timers[timers.length - 1];
-  a.strip.animationstart({animationName: 'undoIn'});
-  assert.ok(timers[timers.length - 1] === stale, 'A replayed reveal alone re-arms nothing');
-  a.strip.animationstart({animationName: 'undoTime'});
-  assert.ok(timers[timers.length - 1] !== stale && stale.cleared,
-      'A replayed bar re-arms the wait and clears the stale one');
-  stale();
-  assert.ok(!a.strip.removed, 'The stale wait no longer ends the strip');
-  // Admin brings every hidden note back, on the controller and in this browser.
+  close.closeCard(a, 'until next', () => commits.push('n'), () => reverts.push('n'), ['image', 'off here']);
+  const first = a.strip, [never, undo] = actions(a);
+  assert.ok(never.textContent === 'runtime.dont_show_again' && undo.textContent === 'runtime.undo' &&
+      undo.focused, 'A card that comes back offers Don\'t show again before Undo');
+  never.onclick();
+  assert.ok(first.removed && a.strip !== first && a.hidden && a.strip.kids[0].textContent === 'off here' &&
+      stored.get('obbwCard:never:image') === '1' && actions(a).length === 1 && actions(a)[0].focused,
+      'Don\'t show again turns the kind off here and swaps in its own strip');
+  actions(a)[0].onclick();
+  assert.ok(!a.hidden && !stored.has('obbwCard:never:image') && reverts.at(-1) === 'n',
+      'Its Undo takes both back');
+  // Admin counts and names what this browser hides; its restore brings all
+  // of it back but the firmware acknowledgements.
+  const notesStore = {}, adminNodes = {};
+  const renderHidden = new Function('$', 'R', 'localStorage',
+      'let notesRestored = false;' + blockAt(viewJs.admin, 'const NOTE_OCCURRENCE') + '\n' +
+      blockAt(viewJs.admin, 'function renderHiddenNotes(') +
+      ';return (restored) => { notesRestored = restored; renderHiddenNotes(); };')(
+      (id) => (adminNodes[id] ||= {}),
+      {cardDismissed: (k) => notesStore[k] || '', sub: (t, v) => t.replace('{0}', v[0])}, notesStore);
+  renderHidden(false);
+  assert.ok(adminNodes.hiddenNotesState.textContent === 'None' && adminNodes.restoreNotesButton.disabled);
+  Object.assign(notesStore, {'obbwCard:image': 'a'.repeat(16), 'obbwCard:rollback': 'b'.repeat(16),
+    'obbwCard:wifi': '7:CONFIRMED:Home', 'obbwCard:scaleRec': '4', 'obbwCard:recipe': '1',
+    'obbwCard:grind': '3:41:vary: 4:7:finer:likely', 'obbwCard:never:grind': '1', 'obbwCard:never:image': '1',
+    obbwFwResult: '{}'});
+  renderHidden(false);
+  assert.ok(adminNodes.hiddenNotesState.textContent ===
+      '5 hidden · turned off: grind advice, firmware update notices' && !adminNodes.restoreNotesButton.disabled,
+      'Admin counts notes, each ignored advice and each kind turned off, and names the kinds');
+  for (const k of Object.keys(notesStore)) if (!/^obbwCard:(image|wifi|scaleRec|rollback)$/.test(k)) delete notesStore[k];
+  renderHidden(true);
+  assert.equal(adminNodes.hiddenNotesState.textContent, 'Back on Home', 'Occurrence acknowledgements are not counted');
   assert.ok(codeIncludes(partialHtml.admin, '<button id="restoreNotesButton" class="btnGlyph mutable" type="button">') &&
-      codeIncludes(viewJs.admin, 'if(k.startsWith("obbwCard:"))localStorage.removeItem(k);') &&
-      codeIncludes(viewJs.admin, 'R.command("/api/v1/home/dismiss",{restore:true},false,"","Could not bring back the hidden notes."') &&
-      codeIncludes(viewJs.admin, 'Object.values(d).filter((v)=>v===true).length+(d.grind?.length||0)'),
-      'Admin restores hidden notes');
+      codeIncludes(viewJs.admin, 'for(const k of cardKeys())if(!/^obbwCard:(image|rollback)$/.test(k))R.dismissCard(k,"");renderHiddenNotes();'),
+      'Admin restores hidden notes in this browser, firmware acknowledgements aside');
 }

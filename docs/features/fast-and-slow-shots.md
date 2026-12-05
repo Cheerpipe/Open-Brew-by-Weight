@@ -189,7 +189,7 @@ up. When your shots run clearly fast or slow, Home shows a card:
   beans age. This card waits until several shots agree.
 - **Checking your change**: your last shot moved the way the card suggested. No
   new advice until the next shot confirms the new setting. The card's **×**
-  hides this waiting card on every phone and browser until the advice changes.
+  hides this waiting card on that phone or browser until the advice changes.
 - **Shots vary**: your shots spread more than this window allows. A grind
   change can't fix that; weigh each dose, check your puck prep, or widen the
   window.
@@ -206,9 +206,12 @@ You don't need to tell the controller when you adjust the grind; it notices the
 change from your next shots and starts reading the new setting. Use
 **Relearn**, on the card or in **Settings → Presets**, after a new bag or a
 change to your dose, basket or grinder. The **×** in the card's corner hides
-it on every phone and browser until the advice changes: another direction, a
-firmer suggestion or a new grind setting brings it back. **Show hidden notes again**, in **Admin →
-Frontend**, brings back every hidden piece of advice at once.
+it on that phone or browser until the advice changes: another direction, a
+firmer suggestion or a new grind setting brings it back. The strip that
+replaces it also offers **Don't show again**, which turns grind advice off on
+that phone or browser while the controller keeps learning. **Show hidden notes
+again**, in **Admin → Frontend**, brings back every hidden piece of advice in
+that browser at once.
 
 With a [Mahlkönig grinder](../settings/mahlkonig.md) that received your
 active preset's last shot, the grinder corrects the grind itself, so Home
@@ -218,6 +221,8 @@ vary** stays, because a grind change can't fix a spread. The preset's
 **Grind hints** setting is not changed, and the controller keeps learning
 meanwhile; the cards return by themselves after a shot the grinder didn't
 receive (a cancelled shot, the grinder away, or the integration turned off).
+With grind advice turned off on a phone or browser, that line doesn't show there
+either.
 
 ## Examples
 

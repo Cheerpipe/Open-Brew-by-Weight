@@ -122,11 +122,8 @@ struct NetworkStatusSnapshot {
   uint8_t staIpMode = static_cast<uint8_t>(StaIpMode::DHCP);
   uint8_t staConfigState = static_cast<uint8_t>(StaConfigState::CONFIRMED);
   // How the last network change ended: "", "CONFIRMED" or "REVERTED", and
-  // the network it tried; a Home card dismissal clears the result.
+  // the network it tried; string literals only, so no owner is needed.
   const char *staChangeResult = "";
-  // The result the dismissal set aside, restored by the card's Undo; string
-  // literals only, so no owner is needed.
-  const char *staChangeResultHidden = "";
   char staChangeSsid[WIFI_SSID_CAPACITY] = {};
   int8_t staRssi = 0;
   uint8_t staSignalLevel = 0;
@@ -1084,7 +1081,6 @@ class OpenBrewByWeightNetwork {
   static esp_err_t authLoginHandler(httpd_req_t *request);
   static esp_err_t authLogoutHandler(httpd_req_t *request);
   static esp_err_t authAccessHandler(httpd_req_t *request);
-  static esp_err_t cardDismissHandler(httpd_req_t *request);
   static esp_err_t authPairingHandler(httpd_req_t *request);
   bool integrationAccessRoute(httpd_req_t *request, esp_err_t &result);
   bool appendWebAccessStatus(httpd_req_t *request, size_t *used) const;

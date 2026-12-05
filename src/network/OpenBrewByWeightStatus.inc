@@ -112,18 +112,14 @@ esp_err_t OpenBrewByWeightNetwork::statusHandler(httpd_req_t *request) {
       configLockReason(control));
   if (ok) {
     escapeJsonString(network.staChangeSsid, g_work->historyJson, NetworkWorkBuf::kHistoryJson);
-    {
-      TaskLockGuard lock(self.dataMux_);
-      formatCardDismissals(g_work->jsonItem, NetworkWorkBuf::kJsonItem);
-    }
     ok = statusJsonAppend(&used,
                           ",\"firmwareBuiltAt\":%lu,\"rolledBackImage\":\"%.16s\","
                           "\"runningImage\":\"%.16s\",\"wifiChangeResult\":\"%s\","
-                          "\"wifiChangeSsid\":\"%s\",\"dismissed\":%s",
+                          "\"wifiChangeSsid\":\"%s\"",
                           static_cast<unsigned long>(FW_BUILD_EPOCH),
                           OpenBrewByWeightOta::instance().rolledBackImage(),
                           OpenBrewByWeightOta::instance().runningImage(),
-                          network.staChangeResult, g_work->historyJson, g_work->jsonItem);
+                          network.staChangeResult, g_work->historyJson);
   }
   if (ok) {
     ok = statusJsonAppend(

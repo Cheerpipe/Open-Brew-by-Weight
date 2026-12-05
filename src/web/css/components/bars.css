@@ -86,6 +86,64 @@ dialog .btnBar {
   text-decoration: none;
 }
 
+/* Card actions look like what they do: a link with "›" on the left goes
+   somewhere, a compact filled pill on the right does something, an outline
+   pill is the lesser choice. Pills are drawn 2.25rem tall; ::before keeps the
+   2.75rem tap target. */
+.homeCard .btnBar {
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.45rem;
+}
+
+.homeCard .btnGlyph {
+  position: relative;
+  flex: none;
+  min-height: 2.25rem;
+  min-width: 0;
+  padding: 0.35rem 0.95rem;
+}
+
+.homeCard .btnGlyph::before {
+  content: "";
+  position: absolute;
+  inset: -0.25rem -0.1rem;
+}
+
+.homeCard .btnGlyph .t {
+  font-size: 0.82rem;
+}
+
+.homeCard .btnGlyph.go {
+  min-height: var(--tap);
+  margin: 0 auto 0 -0.5rem;
+  padding: 0 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--ac);
+}
+
+.homeCard .btnGlyph.go::before {
+  content: none;
+}
+
+.homeCard .btnGlyph.go .t {
+  font-weight: 700;
+}
+
+.homeCard .btnGlyph.go .t::after {
+  content: " ›";
+}
+
+.homeCard .btnGlyph.go:hover .t {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.homeCard .btnBar:has(> .go:only-child) {
+  margin: 0.15rem 0 0.05rem;
+}
+
 /* Close (×): a bare glyph on a full tap target in the card's corner. */
 .homeCard:has(> .cardClose) > :first-child {
   padding-right: 2rem;
@@ -114,10 +172,14 @@ dialog .btnBar {
   color: var(--fg);
 }
 
-/* Undo strip: says what the close did; the line runs out with its 6 s. */
+/* Undo strip: says what the close did, with Undo last and Don't show again,
+   quieter, before it; it wraps on narrow phones. The strip goes when its 6 s
+   line ends, and the line pauses under the mouse or keyboard focus. */
 .cardUndo {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.25rem;
   align-items: center;
   min-height: var(--tap);
   margin: 1rem 0;
@@ -131,10 +193,21 @@ dialog .btnBar {
   animation: undoIn 0.18s ease-out;
 }
 
+.cardUndo > span:first-child {
+  flex: 1 1 10rem;
+  min-width: 0;
+  padding: 0.6rem 0;
+}
+
+.cardUndo > span:last-child {
+  display: flex;
+  margin-left: auto;
+}
+
 .cardUndo button {
   min-height: var(--tap);
-  margin-left: auto;
   padding: 0 1rem;
+  white-space: nowrap;
   border: 0;
   outline: 0;
   border-radius: 2rem;
@@ -144,6 +217,20 @@ dialog .btnBar {
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+}
+
+.cardUndo button:not(:last-child) {
+  color: var(--mu);
+  font-weight: 600;
+}
+
+.cardUndo button:not(:last-child):hover {
+  color: var(--fg);
+}
+
+.cardUndo button:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: -4px;
 }
 
 .cardUndo::after {
@@ -156,6 +243,16 @@ dialog .btnBar {
   background: var(--cardAc, var(--ac));
   transform-origin: left;
   animation: undoTime 6s linear forwards;
+}
+
+.cardUndo:has(:focus-visible)::after {
+  animation-play-state: paused;
+}
+
+@media (hover: hover) {
+  .cardUndo:hover::after {
+    animation-play-state: paused;
+  }
 }
 
 @keyframes undoIn {

@@ -1007,7 +1007,7 @@ during a shot or scan.
 | State | Meaning |
 | --- | --- |
 | `CONFIRMED` | Current STA addressing is committed. |
-| `PENDING` | A new static IP (or similar) is on probation (~3 min). Unreachable config **reverts**. `wifiChangeResult`, in the status and the Home stream, is empty here and then says `CONFIRMED` or `REVERTED`, with the network tried in `wifiChangeSsid`, until the next change, a restart or a dismissal of its card (`POST /api/v1/home/dismiss` `{"card":"wifi"}`); the card's Undo posts the same body with `"restore":true` and the report comes back, unless a newer change has started. |
+| `PENDING` | A new static IP (or similar) is on probation (~3 min). Unreachable config **reverts**. `wifiChangeResult`, in the status and the Home stream, is empty here and then says `CONFIRMED` or `REVERTED`, with the network tried in `wifiChangeSsid`, until the next change or a restart. Each browser hides its card on its own (`obbwCard:wifi` holds the boot, result and network it closed), so closing it changes nothing on the controller. |
 
 ---
 

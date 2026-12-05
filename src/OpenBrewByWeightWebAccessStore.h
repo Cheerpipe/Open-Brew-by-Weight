@@ -26,9 +26,16 @@ inline bool saveWebAccessStored(WebAccessStored &stored) {
   return saveSettingsBlob(NvsSubsystem::WEB_ACCESS, WEB_ACCESS_KEY, stored);
 }
 
-// Factory reset forgets everything, including the Home notice choice.
+// Factory reset forgets everything.
 inline bool eraseWebAccessStored() {
   return eraseSettingsNvsKey(NvsSubsystem::WEB_ACCESS, WEB_ACCESS_KEY);
+}
+
+// Each browser keeps its own Home card dismissals now; the network service
+// removes the record older firmware kept for all of them once, at boot (a
+// no-op when it is absent).
+inline bool eraseStaleCardDismissals() {
+  return eraseSettingsNvsKey(NvsSubsystem::CARD_DISMISSALS, "cardDismissals");
 }
 #endif
 

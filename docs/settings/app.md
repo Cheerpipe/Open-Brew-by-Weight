@@ -7,7 +7,9 @@ keep their own. Tabs and windows of the same browser share the same choices.
 In a browser tab, the group leaves out the settings marked *installed app only*.
 
 The [preset lock](../features/presets.md#lock-the-preset-list-on-home) on
-Home is kept the same way, per device, though you set it on Home itself.
+Home is kept the same way, per device, though you set it on Home itself, and so
+are the Home notes and cards you close, which **Admin → Frontend → Show hidden
+notes again** brings back.
 
 Like the [theme](theme.md), these choices live in the browser's own storage.
 Clearing its data returns them to their defaults, and a

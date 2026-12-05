@@ -48,13 +48,16 @@ little longer. If a shot is pouring, the screen says so and the restart waits
 until it ends.
 
 The result card stays until you close it with its **×**, and the next update
-starts over. The controller remembers that, so closing it on one phone or
-browser clears it everywhere:
+starts over. Each phone and browser keeps its own answer, so closing the card
+on one of them leaves it on the others:
 
 - **Firmware updated** names the version now running and when it was built. It appears the same way
-  after an update from the Web UI or the command line, in every browser and at
-  every address. Installing again the exact image already running only shows it
-  in the browser that did it from Admin.
+  after an update from the Web UI or the command line, in every browser that
+  has opened the Web UI before. A browser that opens it for the first time
+  shows no card for the version already running, unless it installed that
+  version itself. Installing again the exact image already running only shows it
+  in the browser that did it from Admin. After closing the card, **Don't show
+  again** stops these cards in that browser; a failed update still shows.
 - **Firmware update failed** means the new version failed while starting and the
   controller went back to the previous one. This can appear some time after the
   success card, because a new firmware is on trial for its first moments. The
@@ -275,16 +278,18 @@ digest. `bootState` uses IDF image states (unknown read failure is -2).
 the Unix time of the build, also shown in **Diagnostic → Misc**. `runningImage`, in
 the same places, is
 the first 16 hex digits of the running image's digest, which the Web UI compares
-with `dismissed.image`, the prefix last acknowledged. `rolledBackImage`, in the same places, is that prefix
+with the prefix the browser last acknowledged. `rolledBackImage`, in the same places, is that prefix
 for the image a rollback left in the spare slot, and empty otherwise. It comes from the slot's ABORTED or INVALID
 otadata state, read once at boot, so it survives restarts until the next commit
 or a USB installation rewrites otadata (writing only the application with
-`--image` leaves it); `dismissed.rollback` is the one acknowledged. Dismissing
-a card sends `POST /api/v1/home/dismiss` with `{"card":"image"}` or
-`{"card":"rollback"}` and that prefix as `key`; the controller keeps it in NVS
-key `cardDismissals`. `{"restore":true}` (Admin's **Show hidden notes again**)
-clears the Home notes and ignored grind advice but keeps these two prefixes,
-so an old update never comes back as news. The Web UI's wait after a flash ends only on a `200` status
+`--image` leaves it). Each browser keeps its acknowledgements in its own
+storage, `obbwCard:image` and `obbwCard:rollback`; on its first visit it records
+the running and rolled back prefixes without showing a card, unless its own
+flash record (`obbwFwResult`) names the running version. Admin's **Show hidden
+notes again** keeps these two keys, so an old update never comes back as news.
+The controller keeps no card dismissal: it serves no dismissal route, its status
+carries no `dismissed` record, and at boot it removes the NVS key
+`cardDismissals` that older firmware wrote. The Web UI's wait after a flash ends only on a `200` status
 whose `bootId` changed, or on `AUTH_REQUIRED`: the old boot keeps answering until
 it restarts, and a companion answers for a controller that is down. That status
 needs the Web UI claim, which a restart clears, so a `UI_TAKEN_OVER` answer makes

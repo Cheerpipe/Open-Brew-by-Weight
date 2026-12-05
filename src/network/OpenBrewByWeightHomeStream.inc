@@ -106,11 +106,6 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
   delta.field("wifiChangeResult", "\"%s\"", network.staChangeResult);
   escapeJsonString(network.staChangeSsid, g_work->historyJson, NetworkWorkBuf::kHistoryJson);
   delta.field("wifiChangeSsid", "\"%s\"", g_work->historyJson);
-  {
-    TaskLockGuard lock(dataMux_);
-    formatCardDismissals(g_work->historyJson, NetworkWorkBuf::kHistoryJson);
-  }
-  delta.field("dismissed", "%s", g_work->historyJson);
   delta.field("runningImage", "\"%.16s\"", OpenBrewByWeightOta::instance().runningImage());
   delta.field("configMutable", bool(controlAllowsConfiguration(control)));
   delta.field("snapshotStale", bool(control.snapshotStale));
@@ -158,7 +153,7 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
       const uint32_t now = millis();
       webAccessTickPairing(g_webAccess, now);
       login = g_webAccess.stored.enabled != 0 && !passwordIsFactoryDefault(settings_);
-      notice = !login && g_webAccess.stored.noticeDismissed == 0 && !session.fromSoftAp;
+      notice = !login && !session.fromSoftAp;
       if (login && g_webAccess.pairing.state == WebAccessPairing::PENDING) {
         pairId = g_webAccess.pairing.id;
         pairRemainingS = (g_webAccess.pairing.untilMs - now + 999U) / 1000U;

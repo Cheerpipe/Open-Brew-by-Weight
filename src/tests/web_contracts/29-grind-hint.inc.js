@@ -53,15 +53,41 @@
   assert.notEqual(view(preset(hint(), {id: 4})).key, key({}));
   assert.equal(key({state: 'vary', direction: null, tier: null}), '3:41:vary:');
 
-  // Its close ignores the advice it showed at once; its Undo takes it back.
-  if (!codeIncludes(viewJs.home, 'const key = $("grindHintCard").dataset.key;') ||
-      !codeIncludes(viewJs.home, 'R.closeCard($("grindHintCard"), "Hidden until the advice changes.", () => R.dismissOnController("grind", key), () => R.dismissOnController("grind", key, true)') ||
-      !codeIncludes(viewJs.home, '$("grindHintNewBeans").onclick = () => R.startNewCoffee()') ||
+  // Its close ignores the advice it showed at once, in this browser: one
+  // advice per preset, newest first, eight at most. Its Undo puts the list
+  // back, and the strip's Don't show again turns grind advice off here.
+  if (!codeIncludes(viewJs.home, '$("grindHintNewBeans").onclick = () => R.startNewCoffee()') ||
       !codeIncludes(partialHtml.home, '<button id="grindHintDismiss" class="cardClose" type="button" aria-label="Hide for now">×</button>') ||
       !partialHtml.home.includes('<span class="t">Relearn</span>') ||
-      !codeIncludes(runtimeJs, 'reveal(card, !!v && !paused && !dismissed.grind.includes(v.key))') ||
       !codeIncludes(runtimeJs, '$("grindHintNewBeans").hidden = !v.relearn'))
-    throw new Error('Grind hint card must offer Relearn and a close that holds per advice on the controller (D6)');
+    throw new Error('Grind hint card must offer Relearn and a close (D6)');
+  const ignoreAt = viewJs.home.indexOf('$("grindHintDismiss").onclick');
+  const ignoreSrc = viewJs.home.slice(ignoreAt, viewJs.home.indexOf('\n    };', ignoreAt) + 7);
+  const stored = new Map(), closes = [], cardNodes = {grindHintCard: {dataset: {}}, grindHintDismiss: {}};
+  new Function('$', 'R', 'cardKey', ignoreSrc)((id) => cardNodes[id], {
+    cardDismissed: (k) => stored.get(k) || '',
+    dismissCard: (k, v = '1') => (v ? stored.set(k, v) : stored.delete(k)),
+    closeCard: (card, text, commit, undo, never) => closes.push({card, text, commit, undo, never}),
+  }, (id) => 'obbwCard:' + id.replace(/Hint$/, ''));
+  const ignore = (advice) => {
+    cardNodes.grindHintCard.dataset.key = advice;
+    cardNodes.grindHintDismiss.onclick();
+    closes.at(-1).commit();
+    return closes.at(-1);
+  };
+  ignore('3:41:vary:');
+  ignore('4:7:finer:likely');
+  const newer = ignore('3:42:coarser:tentative');
+  assert.equal(stored.get('obbwCard:grind'), '3:42:coarser:tentative 4:7:finer:likely',
+      'a preset\'s newer advice replaces its older one at the front');
+  assert.deepEqual([newer.card, newer.text, newer.never],
+      [cardNodes.grindHintCard, 'Hidden until the advice changes.', ['grind', 'Grind advice is off in this browser.']]);
+  newer.undo();
+  assert.equal(stored.get('obbwCard:grind'), '4:7:finer:likely 3:41:vary:', 'Undo puts the list back');
+  for (let id = 10; id < 20; id++) ignore(id + ':1:vary:');
+  assert.deepEqual(stored.get('obbwCard:grind').split(' '),
+      ['19:1:vary:', '18:1:vary:', '17:1:vary:', '16:1:vary:', '15:1:vary:', '14:1:vary:', '13:1:vary:', '12:1:vary:'],
+      'the oldest entries age out');
 
   // D9: while the Mahlkönig grinder corrects the active preset's grind (its
   // last shot reached the grinder), one line stands in for Grind hint,
@@ -70,18 +96,25 @@
   const shown = {};
   const el = (id) => ({id, dataset: {}, style: {}, set className(v) {}, replaceChildren() {}});
   const render = (adjusts, state) => {
-    const fn = new Function('$', 'reveal', 'homeStatusCache', 'presetState', 'dismissed', 'grindHintView',
+    const fn = new Function('$', 'reveal', 'homeStatusCache', 'presetState', 'cardDismissed', 'grindHintView',
         'document', `${blockAt(runtimeJs, 'function renderHomeCards(')};return renderHomeCards;`)(
         el, (node, on) => (shown[node.id] = on), () => ({gbs: {adjusts}}),
         {activeId: 3, items: [preset(hint(state ? {state, direction: null, tier: null} : {}))]},
-        {grind: []}, view, {createElement: () => ({})});
+        (k) => stored.get(k) || '', view, {createElement: () => ({})});
     fn();
     return [shown.grindHintCard, shown.grindHintGbs];
   };
+  stored.clear();
   assert.deepEqual(render(true), [false, true], 'a delivered shot pauses Grind hint');
   assert.deepEqual(render(true, 'checking'), [false, true], 'and Checking your change');
   assert.deepEqual(render(true, 'vary'), [true, false], 'Shots vary stays');
   assert.deepEqual(render(false), [true, false], 'the advice resumes once a shot is not delivered');
+  stored.set('obbwCard:grind', '7:1:vary: ' + view(preset(hint())).key);
+  assert.deepEqual(render(false), [false, false], 'ignored advice stays hidden here');
+  stored.clear();
+  stored.set('obbwCard:never:grind', '1');
+  assert.deepEqual(render(false), [false, false], 'grind advice turned off here');
+  assert.deepEqual(render(true), [false, false], 'takes the paused line with it');
   if (!partialHtml.home.includes('id="grindHintGbs"') ||
       !partialHtml.home.includes('Your Mahlkönig adjusts the grind'))
     throw new Error('Home must carry the line that replaces paused grind advice (D9)');

@@ -142,10 +142,6 @@
   padding: 0 12%;
 }
 
-.ghCard .btnBar {
-  max-width: none;
-}
-
 /* Live closes the header signals as one more borderless control; on a phone
    it gives up its spacing so the header still fits one row at 360 px. */
 .headerSignals .liveBtn {

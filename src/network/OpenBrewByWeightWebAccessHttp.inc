@@ -140,43 +140,25 @@ void OpenBrewByWeightNetwork::serviceWebAccess() {
       !networkFlashWriteAllowed()) {
     return;
   }
-  // Disjoint scopes let the two stack copies share one slot.
-  const char *failed = nullptr;
+  WebAccessStored stored;
+  bool dirty = false;
   {
-    WebAccessStored stored;
-    bool dirty = false;
-    {
-      TaskLockGuard lock(dataMux_);
-      if ((dirty = g_webAccess.dirty)) stored = g_webAccess.stored;
-      g_webAccess.dirty = false;
-    }
-    if (dirty && !saveWebAccessStored(stored)) {
-      TaskLockGuard lock(dataMux_);
-      g_webAccess.dirty = true;
-      failed = "Web UI access settings could not be saved; retrying";
-    }
-    memset(&stored, 0, sizeof(stored));
+    TaskLockGuard lock(dataMux_);
+    if ((dirty = g_webAccess.dirty)) stored = g_webAccess.stored;
+    g_webAccess.dirty = false;
   }
-  {
-    CardDismissals dismissals;
-    bool dirty = false;
-    {
-      TaskLockGuard lock(dataMux_);
-      if ((dirty = g_cardDismissalsDirty)) dismissals = g_cardDismissals;
-      g_cardDismissalsDirty = false;
-    }
-    if (dirty && !saveCardDismissals(dismissals)) {
-      TaskLockGuard lock(dataMux_);
-      g_cardDismissalsDirty = true;
-      failed = "Dismissed Home cards could not be saved; retrying";
-    }
-  }
-  if (failed == nullptr) {
+  const bool saved = !dirty || saveWebAccessStored(stored);
+  memset(&stored, 0, sizeof(stored));
+  if (saved) {
     webAccessRetryAtMs_ = 0;
     return;
   }
+  {
+    TaskLockGuard lock(dataMux_);
+    g_webAccess.dirty = true;
+  }
   webAccessRetryAtMs_ = (now + 30000U) | 1U;
-  lifecycleLog(failed);
+  lifecycleLog("Web UI access settings could not be saved; retrying");
 }
 
 bool OpenBrewByWeightNetwork::readWebAccessBody(httpd_req_t *request,
@@ -425,91 +407,6 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
   }
   return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST",
                    nullptr, "UNKNOWN_ACCESS_ACTION");
-}
-
-// One Home card dismissed for every browser: {"card":"image"|"rollback"|
-// "grind","key":...} names the image prefix or advice key the page showed,
-// so a stale page can only dismiss what it showed; {"card":"wifi"} ends the
-// Wi-Fi change report; "access" or a CARD_NOTES name dismisses that Home
-// note. The same card with "restore":true is the Undo of its dismissal: the
-// note or advice comes back, and only an acknowledged image whose prefix
-// matches comes back. {"restore":true} alone is Admin's restore, every note
-// and ignored advice at once.
-esp_err_t OpenBrewByWeightNetwork::cardDismissHandler(httpd_req_t *request) {
-  OpenBrewByWeightNetwork &self = *instance_;
-  esp_err_t sent = self.lockJsonBody(request, nullptr, "OTA_JSON_REQUEST_REQUIRED");
-  if (sent != ESP_OK) return sent;
-  char card[16] = {}, key[CARD_GRIND_KEY_BYTES] = {};
-  bool restore = false;
-  cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
-  static const char *const fields[] = {"card", "key", "restore"};
-  const bool parsed = root != nullptr && jsonHasOnlyUniqueFields(root, fields, 3) &&
-                      (!jsonFieldPresent(root, "restore") ||
-                       (jsonBoolean(root, "restore", restore) && restore)) &&
-                      (!jsonFieldPresent(root, "card") ||
-                       jsonString(root, "card", card, sizeof(card), false)) &&
-                      (!jsonFieldPresent(root, "key") ||
-                       jsonString(root, "key", key, sizeof(key), false));
-  if (root != nullptr) cJSON_Delete(root);
-  self.unlockJsonBody();
-  const bool image = strcmp(card, "image") == 0, rollback = strcmp(card, "rollback") == 0;
-  const uint8_t note = cardNoteBit(card);
-  bool known = parsed;
-  if (known) {
-    TaskLockGuard lock(self.dataMux_);
-    if (card[0] == '\0') {
-      // No card names Admin's restore, every note and advice at once.
-      if (restore) {
-        g_cardDismissalsDirty |=
-            g_cardDismissals.notes != 0 || g_cardDismissals.grind[0][0] != '\0';
-        g_cardDismissals.notes = 0;
-        memset(g_cardDismissals.grind, 0, sizeof(g_cardDismissals.grind));
-        g_webAccess.dirty |= g_webAccess.stored.noticeDismissed != 0;
-        g_webAccess.stored.noticeDismissed = 0;
-      } else {
-        known = false;
-      }
-    } else if ((image || rollback) && key[0] != '\0' && cardImageValid(key)) {
-      char (&slot)[CARD_IMAGE_CHARS + 1] =
-          image ? g_cardDismissals.image : g_cardDismissals.rollback;
-      if (restore) {
-        g_cardDismissalsDirty |= strcmp(slot, key) == 0 && cardDismissImage(slot, "");
-      } else {
-        g_cardDismissalsDirty |= cardDismissImage(slot, key);
-      }
-    } else if (strcmp(card, "grind") == 0 && cardGrindPreset(key) != 0) {
-      g_cardDismissalsDirty |=
-          restore ? cardRestoreGrind(g_cardDismissals, key)
-                  : cardIgnoreGrind(g_cardDismissals, key);
-    } else if (note) {
-      if (restore) {
-        g_cardDismissalsDirty |= (g_cardDismissals.notes & note) != 0;
-        g_cardDismissals.notes &= static_cast<uint8_t>(~note);
-      } else {
-        g_cardDismissalsDirty |= (g_cardDismissals.notes & note) == 0;
-        g_cardDismissals.notes |= note;
-      }
-    } else if (strcmp(card, "access") == 0) {
-      const uint8_t target = restore ? 0 : 1;
-      g_webAccess.dirty |= g_webAccess.stored.noticeDismissed != target;
-      g_webAccess.stored.noticeDismissed = target;
-    } else if (strcmp(card, "wifi") == 0) {
-      // The result is RAM state: the dismissal keeps it aside so the card's
-      // Undo can bring it back, and a new change forgets it.
-      if (restore) {
-        self.status_.staChangeResult = self.status_.staChangeResultHidden;
-        self.status_.staChangeResultHidden = "";
-      } else {
-        self.status_.staChangeResultHidden = self.status_.staChangeResult;
-        self.status_.staChangeResult = "";
-      }
-    } else {
-      known = false;
-    }
-  }
-  return known ? sendJson(request, STATUS_OK, "{\"ok\":true}")
-               : sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST", nullptr,
-                           "CARD_DISMISS_INVALID");
 }
 
 esp_err_t OpenBrewByWeightNetwork::authPairingHandler(httpd_req_t *request) {
