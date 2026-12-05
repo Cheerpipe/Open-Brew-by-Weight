@@ -63,7 +63,6 @@
 #include <sys/socket.h>
 
 #include "OpenBrewByWeightIntegrationRequest.h"
-#include "OpenBrewByWeightCardDismissals.h"
 #include "network/OpenBrewByWeightCompanionStore.h"
 #include "OpenBrewByWeightMahlkonigStore.h"
 #include <arpa/inet.h>
@@ -241,32 +240,6 @@ static OPEN_BREW_BY_WEIGHT_PSRAM_BSS PersistedSettings g_networkSettings;
 static OPEN_BREW_BY_WEIGHT_PSRAM_BSS PersistedSettings g_networkWorkingSettings;
 // Web UI login state; dataMux_ guards it and the network task persists it.
 static OPEN_BREW_BY_WEIGHT_PSRAM_BSS WebAccessState g_webAccess;
-// Home cards dismissed for every browser; dataMux_ guards them and
-// serviceWebAccess persists them.
-static OPEN_BREW_BY_WEIGHT_PSRAM_BSS CardDismissals g_cardDismissals;
-static bool g_cardDismissalsDirty = false;
-
-// The dismissals as the status "dismissed" object, under dataMux_, with the
-// open-access note kept by g_webAccess. Image prefixes and advice keys are
-// JSON safe once validated.
-static void formatCardDismissals(char *out, size_t cap) {
-  int used = snprintf(out, cap, "{\"image\":\"%s\",\"rollback\":\"%s\",\"grind\":[",
-                      g_cardDismissals.image, g_cardDismissals.rollback);
-  const auto fits = [&] { return used >= 0 && static_cast<size_t>(used) < cap; };
-  const char *separator = "";
-  for (const char *key : g_cardDismissals.grind) {
-    if (key[0] == '\0' || !fits()) continue;
-    used += snprintf(out + used, cap - used, "%s\"%s\"", separator, key);
-    separator = ",";
-  }
-  for (size_t i = 0; i < CARD_NOTE_COUNT && fits(); ++i) {
-    used += snprintf(out + used, cap - used, "%s\"%s\":%s", i == 0 ? "]," : ",", CARD_NOTES[i],
-                     (g_cardDismissals.notes >> i) & 1U ? "true" : "false");
-  }
-  if (fits())
-    snprintf(out + used, cap - used, ",\"access\":%s}",
-             g_webAccess.stored.noticeDismissed ? "true" : "false");
-}
 // Companion pairing, link and relay; dataMux_ guards it (network/OpenBrewByWeightCompanion.inc).
 static OPEN_BREW_BY_WEIGHT_PSRAM_BSS CompanionState g_companion;
 // Mahlkönig Grind-by-Sync (network/OpenBrewByWeightMahlkonig.inc): the

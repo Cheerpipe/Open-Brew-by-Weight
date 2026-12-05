@@ -1827,21 +1827,45 @@ const WEBHOOK_IDS = [
   "webhookFirstDrop",
   "webhookEnd",
 ];
-// Notes and advice closed for good on the controller; restoring them also
-// forgets what this browser hid.
+// What this browser hides on Home (see R.cardDismissed): notes closed for
+// good, each ignored grind advice, and each kind of card turned off with
+// Don't show again, named here. Cards hidden until their next update, Wi-Fi
+// change or recording are not counted, and the restore keeps the firmware
+// acknowledgements, so an old update never returns as news.
 let notesRestored = false;
-const hiddenNotes = (d = {}) =>
-  Object.values(d).filter((v) => v === true).length + (d.grind?.length || 0);
-export function applyStatus(s) {
-  applyAdminStatus(s);
-  const notes = hiddenNotes(s.dismissed);
+const NOTE_OCCURRENCE = /^obbwCard:(image|rollback|wifi|scaleRec)$/,
+  NOTE_KINDS = {
+    image: __WEBUI_TEXT__("admin.hidden_notes_image"),
+    wifi: __WEBUI_TEXT__("admin.hidden_notes_wifi"),
+    grind: __WEBUI_TEXT__("admin.hidden_notes_grind"),
+    scaleRec: __WEBUI_TEXT__("admin.hidden_notes_scale_rec"),
+  };
+function cardKeys() {
+  try {
+    return Object.keys(localStorage).filter((k) => k.startsWith("obbwCard:"));
+  } catch {
+    return [];
+  }
+}
+function renderHiddenNotes() {
+  const keys = cardKeys().filter((k) => !NOTE_OCCURRENCE.test(k)),
+    off = keys.map((k) => NOTE_KINDS[k.replace(/^obbwCard:never:/, "")]).filter(Boolean),
+    notes = keys.reduce(
+      (n, k) => n + (k === "obbwCard:grind" ? R.cardDismissed(k).split(" ").length : 1),
+      0,
+    );
   notesRestored &&= !notes;
   $("restoreNotesButton").disabled = !notes;
   $("hiddenNotesState").textContent = notes
-    ? R.sub(__WEBUI_TEXT__("admin.hidden_notes_count"), [notes])
+    ? R.sub(__WEBUI_TEXT__("admin.hidden_notes_count"), [notes]) +
+      (off.length ? " · " + R.sub(__WEBUI_TEXT__("admin.hidden_notes_off"), [off.join(", ")]) : "")
     : notesRestored
       ? __WEBUI_TEXT__("admin.hidden_notes_restored")
       : __WEBUI_TEXT__("admin.hidden_notes_none");
+}
+export function applyStatus(s) {
+  applyAdminStatus(s);
+  renderHiddenNotes();
   const compat = !!s.compatibilityMode;
   $("integrationsPanel").classList.toggle("hidden", compat);
   ["blePanel", "dateTimePanel", "webhookPanel", "companionPanel", "machineControlPanel"].forEach(
@@ -2385,19 +2409,8 @@ export function init() {
   $("syncTimeButton").onclick = () => R.command("/api/v1/time/sync");
   $("restoreNotesButton").onclick = () => {
     notesRestored = true;
-    try {
-      for (const k of Object.keys(localStorage))
-        if (k.startsWith("obbwCard:")) localStorage.removeItem(k);
-    } catch {
-      // Storage blocked: this browser kept nothing to forget.
-    }
-    R.command(
-      "/api/v1/home/dismiss",
-      { restore: true },
-      false,
-      "",
-      __WEBUI_TEXT__("admin.restore_notes_failed"),
-    );
+    for (const k of cardKeys()) if (!/^obbwCard:(image|rollback)$/.test(k)) R.dismissCard(k, "");
+    renderHiddenNotes();
   };
   const webhookChanged = () => {
     webhookDirty = true;

@@ -20,7 +20,7 @@ bool OpenBrewByWeightNetwork::begin(const PersistedSettings &settings,
   settings_ = settings;
   callbacks_ = callbacks;
   // A factory password (paddle recovery, USB reset) cannot back a login:
-  // drop everything but the notice choice before the first request.
+  // the login and every session go before the first request.
   WebAccessStored access;
   if (loadWebAccessStored(access) == WebAccessLoad::INVALID) {
     lifecycleLog("Web UI access settings unreadable; the Web UI password is off");
@@ -29,11 +29,9 @@ bool OpenBrewByWeightNetwork::begin(const PersistedSettings &settings,
   g_webAccess.stored = access;
   if (passwordIsFactoryDefault(settings_)) webAccessDisable(g_webAccess);
   memset(&access, 0, sizeof(access));
-  CardDismissals dismissals;
-  if (loadCardDismissals(dismissals) == SettingsBlobLoad::INVALID) {
-    lifecycleLog("Dismissed Home cards unreadable; they show again");
+  if (!eraseStaleCardDismissals()) {
+    lifecycleLog("Old record of dismissed Home cards not removed; retrying at the next restart");
   }
-  g_cardDismissals = dismissals;
   beginCompanion();
   stopRequested_.store(false, std::memory_order_release);
   acceptedCommandQueue_.reset(

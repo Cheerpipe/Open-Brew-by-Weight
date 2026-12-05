@@ -112,11 +112,10 @@ void revocationKeepsOnlyWhatItShould() {
   assert(!webAccessSessionValid(state, keep, {1, T0}));
 
   state.stored.enabled = 1;
-  state.stored.noticeDismissed = 1;
   webAccessIssueSession(state, keep, true, {0, T0}, "Test");
   assert(webAccessStartPairing(state, {7, 1234}, {0}));
   webAccessDisable(state);
-  assert(state.stored.enabled == 0 && state.stored.noticeDismissed == 1);
+  assert(state.stored.enabled == 0);
   assert(state.stored.rememberedMask == 0 && state.stored.homeAssistant == 0);
   assert(!webAccessHomeAssistantValid(state, ha));
   assert(state.pairing.state == WebAccessPairing::NONE);

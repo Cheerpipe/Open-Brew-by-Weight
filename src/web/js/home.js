@@ -92,20 +92,19 @@ export function applyStatus(s) {
   renderLaMarzoccoBoilers();
 }
 // A card shows whenever its condition holds, independently of the others.
-// The controller keeps each note's dismissal for every phone; one dismissed
-// here before it did is handed over. A companion's pairing request
-// has no dismissal: it lasts ten minutes at most, Admin's Ignore is the
-// lasting answer, and a key could not tell a new request from an old one.
+// Each browser keeps its own dismissals (see R.cardDismissed): a note closed
+// here stays closed here for good. A companion's pairing request has no
+// dismissal: it lasts ten minutes at most, Admin's Ignore is the lasting
+// answer, and a key could not tell a new request from an old one.
 // A page that came through an unpaired companion offers to pair it; a request
 // coming or going refreshes that companion's own status (its code, its state).
-const cardName = (id) => id.replace(/Hint$/, ""),
-  cardKey = (id) => "obbwCard:" + cardName(id);
+const cardKey = (id) => "obbwCard:" + id.replace(/Hint$/, "");
 let companionAsked = false;
 function renderHints(s) {
   if (!s) return;
   // A preset change means the recipe has been looked at.
-  if (recipeTag && s.presetsTag !== recipeTag && !s.dismissed?.recipe)
-    R.dismissOnController("recipe");
+  if (recipeTag && s.presetsTag !== recipeTag && !R.cardDismissed(cardKey("recipeHint")))
+    R.dismissCard(cardKey("recipeHint"));
   recipeTag = s.presetsTag;
   // A refused La Marzocco account blocks the machine link: shown first, no
   // dismissal, gone once the account works again.
@@ -157,13 +156,7 @@ function renderHints(s) {
     ["scaleOnlyHint", s.config?.scaleMacCacheMode === "prefer" && !!s.scale?.preferredMac],
   ]) {
     const el = $(id);
-    if (!el) continue;
-    const name = cardName(id),
-      local = R.cardDismissed(cardKey(id));
-    // The controller keeps these notes for every browser; one dismissed here
-    // before it did is handed over.
-    if (local && s.dismissed?.[name] === false) R.dismissOnController(name);
-    el.hidden = !(want && !local && !s.dismissed?.[name]);
+    if (el) el.hidden = !(want && !R.cardDismissed(cardKey(id)));
   }
   if ($("scaleOnlyHintUse")) $("scaleOnlyHintUse").disabled = !R.controlsMutable;
   // One card per recording: Stop while it runs, Delete once it is held.
@@ -177,7 +170,10 @@ function renderHints(s) {
     locked = !R.webUiOwner || !(R.adminUnlockedFor(s) || s.development || R.diagnosticVisible);
   if (!id && R.cardDismissed(cardKey("scaleRec"))) R.dismissCard(cardKey("scaleRec"), "");
   rec.dataset.snooze = id + (running ? "r" : "h") + R.shotCycle();
-  rec.hidden = !id || [id, rec.dataset.snooze].includes(R.cardDismissed(cardKey("scaleRec")));
+  rec.hidden =
+    !id ||
+    !!R.cardDismissed("obbwCard:never:scaleRec") ||
+    [id, rec.dataset.snooze].includes(R.cardDismissed(cardKey("scaleRec")));
   $("scaleRecTitle").textContent = running
     ? __WEBUI_TEXT__("home.scale_rec_title")
     : __WEBUI_TEXT__("home.scale_rec_held_title");
@@ -420,12 +416,18 @@ export function init() {
   if ($("grindHintNewBeans")) $("grindHintNewBeans").onclick = () => R.startNewCoffee();
   if ($("grindHintDismiss"))
     $("grindHintDismiss").onclick = () => {
-      const key = $("grindHintCard").dataset.key;
+      // One ignored advice per preset, newest first, eight at most: a
+      // deleted preset's entry ages out.
+      const key = $("grindHintCard").dataset.key,
+        before = R.cardDismissed(cardKey("grind")),
+        preset = key.split(":")[0],
+        kept = before.split(" ").filter((k) => k && k.split(":")[0] !== preset);
       R.closeCard(
         $("grindHintCard"),
         __WEBUI_TEXT__("home.closed_until_advice"),
-        () => R.dismissOnController("grind", key),
-        () => R.dismissOnController("grind", key, true),
+        () => R.dismissCard(cardKey("grind"), [key, ...kept].slice(0, 8).join(" ")),
+        () => R.dismissCard(cardKey("grind"), before),
+        ["grind", __WEBUI_TEXT__("home.never_grind")],
       );
     };
   for (const id of [
@@ -445,17 +447,16 @@ export function init() {
         R.renderRoute(open.pathname);
       };
     if (!dismiss) continue;
-    // Dismissals are kept on the controller, so other phones skip them too.
     dismiss.onclick = () =>
       R.closeCard(
         $(id),
         __WEBUI_TEXT__("runtime.card_closed"),
         () => {
-          R.dismissOnController(cardName(id));
+          R.dismissCard(cardKey(id));
           renderHints(R.homeStatusCache());
         },
         () => {
-          R.dismissOnController(cardName(id), "", true);
+          R.dismissCard(cardKey(id), "");
           renderHints(R.homeStatusCache());
         },
       );
@@ -484,6 +485,7 @@ export function init() {
           R.dismissCard(cardKey("scaleRec"), "");
           renderHints(R.homeStatusCache());
         },
+        ["scaleRec", __WEBUI_TEXT__("home.never_scale_rec")],
       );
     };
   }

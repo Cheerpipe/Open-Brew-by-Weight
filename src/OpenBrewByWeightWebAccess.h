@@ -53,7 +53,9 @@ struct WebAccessStored {
   uint16_t version = WEB_ACCESS_VERSION;
   uint16_t structureSize = sizeof(WebAccessStored);
   uint8_t enabled = 0;
-  uint8_t noticeDismissed = 0;
+  // Was the open-access note's dismissal, which each browser keeps now;
+  // ignored, and still checked so older records stay valid.
+  uint8_t reserved = 0;
   uint8_t homeAssistant = 0;
   uint8_t rememberedMask = 0;
   uint32_t homeAssistantSinceUtc = 0;
@@ -109,7 +111,7 @@ inline bool validWebAccessStored(const WebAccessStored &stored) {
   return stored.magic == WEB_ACCESS_MAGIC &&
          stored.version == WEB_ACCESS_VERSION &&
          stored.structureSize == sizeof(WebAccessStored) &&
-         stored.enabled <= 1 && stored.noticeDismissed <= 1 &&
+         stored.enabled <= 1 && stored.reserved <= 1 &&
          stored.homeAssistant <= 1 &&
          stored.checksum == webAccessChecksum(stored);
 }

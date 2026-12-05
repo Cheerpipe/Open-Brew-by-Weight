@@ -199,24 +199,16 @@ async function restartWaitChecks() {
 }
 
 function firmwareResultChecks() {
-  const store = new Map(), posted = [];
-  // The controller's record of dismissed cards, as each status carries it.
-  let seen = {image: '', rollback: '', grind: []};
+  // This browser's storage: its flash record and its own card dismissals.
+  const store = new Map();
   const context = vm.createContext({JSON, Number, __WEBUI_TEXT__: key => key,
     localStorage: {getItem: key => store.get(key) ?? null,
       setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key)},
-    api: async (url, options) => {
-      assert.equal(url, '/api/v1/home/dismiss');
-      const body = JSON.parse(options.body);
-      posted.push(body);
-      if (body.restore) seen = {...seen, [body.card]: body.key ? '' : false};
-      else if (body.key) seen = {...seen, [body.card]: body.key};
-    },
     renderHomeCards() {}, sub: (text, values) => text + ':' + values.join(',')});
   vm.runInContext('let firmwareRestart = null, fwReloading = false;' + restartSource + wifiSource, context);
   const result = status => {
     context.status = status;
-    return vm.runInContext('dismissed = status.dismissed; firmwareResult(status)', context);
+    return vm.runInContext('firmwareResult(status)', context);
   };
   const flash = {version: '2.0', imageSha256: 'abcdef0123456789' + 'f'.repeat(48), bootId: 7};
   const note = () => {
@@ -225,27 +217,35 @@ function firmwareResultChecks() {
   };
   const image = flash.imageSha256.slice(0, 16), oldImage = '1'.repeat(16);
   const run = (bootId, firmwareVersion, runningImage, rolledBackImage = '') =>
-    result({bootId, firmwareVersion, runningImage, rolledBackImage, dismissed: seen});
-  // With nothing acknowledged yet, the running image is news once.
-  let card = run(8, '1.0', oldImage);
+    result({bootId, firmwareVersion, runningImage, rolledBackImage});
+  // A browser's first visit takes what already runs as known: no old update
+  // is news there.
+  assert.equal(run(8, '1.0', oldImage, '2'.repeat(16)), null, 'first visit');
+  assert.equal(store.get('obbwCard:image'), oldImage);
+  assert.equal(store.get('obbwCard:rollback'), '2'.repeat(16));
+  assert.equal(run(9, '1.0', oldImage, '2'.repeat(16)), null);
+  // Any later image is news here until dismissed here; the card's Undo brings
+  // it back, and only the success card offers Don't show again.
+  let card = run(9, '2.0', image);
   assert.equal(card.failed, false);
-  card.dismiss();
-  assert.deepEqual(posted.at(-1), {card: 'image', key: oldImage});
-  assert.equal(run(9, '1.0', oldImage), null);
-  // The card's Undo is its dismissal's undo: the update reaches this browser
-  // again until it is dismissed once more.
-  card.undo();
-  assert.deepEqual(posted.at(-1), {card: 'image', key: oldImage, restore: true});
-  assert.equal(run(9, '1.0', oldImage).failed, false, 'Undo brings the update card back');
-  card.dismiss();
-  // An update from anywhere reaches every browser until one dismisses it.
-  card = run(9, '2.0', image);
   assert.match(card.text, /firmware_updated_text:2\.0/);
-  store.clear();
-  assert.ok(run(9, '2.0', image), 'another browser');
+  assert.deepEqual([...card.never], ['image', 'runtime.never_image']);
+  assert.equal(card.closed, 'runtime.closed_until_update');
   card.dismiss();
-  assert.equal(run(10, '2.0', image), null, 'dismissed for every browser');
-  // A reinstall from this browser reports here, from the next boot on.
+  assert.equal(store.get('obbwCard:image'), image);
+  assert.equal(run(10, '2.0', image), null);
+  card.undo();
+  assert.equal(store.get('obbwCard:image'), oldImage, 'Undo puts the earlier acknowledgement back');
+  assert.equal(run(10, '2.0', image).failed, false, 'Undo brings the update card back');
+  card.dismiss();
+  // Every browser decides for itself: another one has its own first visit.
+  const here = new Map(store);
+  store.clear();
+  assert.equal(run(10, '2.0', image), null, 'another browser opening the Web UI later');
+  store.clear();
+  for (const [key, value] of here) store.set(key, value);
+  // A reinstall from this browser reports here, from the next boot on, even
+  // in a browser that never acknowledged anything before.
   note();
   assert.equal(run(7, '2.0', image), null, 'same boot');
   card = run(8, '2.0', image);
@@ -253,20 +253,25 @@ function firmwareResultChecks() {
   card.dismiss();
   assert.equal(store.has('obbwFwResult'), false, 'dismissing ends this flash');
   assert.equal(run(9, '2.0', image), null);
+  store.clear();
+  note();
+  assert.equal(run(8, '2.0', image).failed, false, 'a flash here is news on a first visit');
+  assert.equal(store.has('obbwCard:image'), false, 'and sets no baseline');
+  run(8, '2.0', image).dismiss();
   // A rollback overrides success, including a reinstall of the same version,
-  // which only the firmware's record can tell.
+  // which only the firmware's record can tell; it never offers Don't show again.
   note();
   card = run(9, '2.0', image, image);
   assert.equal(card.failed, true);
+  assert.equal(card.never, undefined);
   assert.match(card.text, /firmware_rollback_named:2\.0,2\.0/);
   card = run(9, '1.0', oldImage, image);
   assert.match(card.text, /firmware_rollback_named:2\.0,1\.0/);
-  // Dismissed stays dismissed everywhere, until this browser flashes it again.
+  // Dismissed stays dismissed here, until this browser flashes it again.
   card.dismiss();
-  assert.deepEqual(posted.at(-1), {card: 'rollback', key: image});
+  assert.equal(store.get('obbwCard:rollback'), image);
   assert.equal(run(10, '1.0', oldImage, image), null);
   card.undo();
-  assert.deepEqual(posted.at(-1), {card: 'rollback', key: image, restore: true});
   assert.equal(run(10, '1.0', oldImage, image).failed, true, 'Undo brings the rollback back');
   card.dismiss();
   assert.equal(run(10, '1.0', oldImage, image), null);
@@ -292,30 +297,46 @@ function firmwareResultChecks() {
   card = run(13, '4.0', '5'.repeat(16));
   assert.match(card.text, /firmware_updated_text:4\.0$/);
   card = result({bootId: 13, firmwareVersion: '4.0', runningImage: '5'.repeat(16), rolledBackImage: '',
-    firmwareBuiltAt: 1793900000, dismissed: seen});
+    firmwareBuiltAt: 1793900000});
   assert.match(card.text, /firmware_updated_text:4\.0 shell\.firmware_built_text:.*2026/);
-  card.dismiss();
+  // Update notices turned off here silence the success card only: a failed
+  // update still shows.
+  store.set('obbwCard:never:image', '1');
+  assert.equal(run(13, '4.0', '5'.repeat(16)), null, 'update notices off');
+  assert.equal(run(14, '4.0', '6'.repeat(16)), null);
+  assert.equal(run(14, '4.0', '6'.repeat(16), '7'.repeat(16)).failed, true, 'a rollback still shows');
+  store.delete('obbwCard:never:image');
   // A Wi-Fi change waits for the firmware's word, which a name could not give
-  // for a wrong password on the same network; every browser shows it, and
-  // Dismiss ends it for all of them.
+  // for a wrong password on the same network; a close hides that report in
+  // this browser until the next change or restart.
   const wifi = status => {
     context.status = status;
     return vm.runInContext('wifiResult(status)', context);
   };
-  assert.equal(wifi({wifiChangeResult: '', wifiChangeSsid: 'Home'}), null, 'pending');
-  assert.equal(wifi({wifiChangeResult: 'CONFIRMED', wifiChangeSsid: 'Home'}).failed, false);
-  const reverted = {wifiChangeResult: 'REVERTED', wifiChangeSsid: 'Home'};
+  assert.equal(wifi({bootId: 5, wifiChangeResult: '', wifiChangeSsid: 'Home'}), null, 'pending');
+  const confirmed = {bootId: 5, wifiChangeResult: 'CONFIRMED', wifiChangeSsid: 'Home'};
+  card = wifi(confirmed);
+  assert.equal(card.failed, false);
+  assert.deepEqual([...card.never], ['wifi', 'runtime.never_wifi']);
+  assert.equal(card.closed, 'runtime.closed_until_wifi');
+  const reverted = {bootId: 5, wifiChangeResult: 'REVERTED', wifiChangeSsid: 'Home'};
   card = wifi(reverted);
   assert.equal(card.failed, true);
+  assert.equal(card.never, null, 'no Don\'t show again on a failed change');
   assert.match(card.text, /wifi_failed_text:Home/);
   card.dismiss();
-  assert.deepEqual(posted.at(-1), {card: 'wifi'});
+  assert.equal(store.get('obbwCard:wifi'), '5:REVERTED:Home');
   assert.equal(wifi(reverted), null, 'hidden at once');
   card.undo();
-  assert.deepEqual(posted.at(-1), {card: 'wifi', restore: true});
+  assert.equal(store.has('obbwCard:wifi'), false);
   assert.equal(wifi(reverted).failed, true, 'Undo brings the Wi-Fi report back');
   card.dismiss();
   assert.equal(wifi(reverted), null, 'hidden again');
+  assert.ok(wifi(confirmed), 'another result is another report');
+  assert.ok(wifi({...reverted, bootId: 6}), 'so is the same result after a restart');
+  store.set('obbwCard:never:wifi', '1');
+  assert.equal(wifi(confirmed), null, 'Wi-Fi change notices off');
+  assert.equal(wifi({...reverted, bootId: 6}).failed, true, 'a failed change still shows');
   // Saving starts the result over, and only the two endings set it.
   const firmware = fs.readFileSync(path.join(__dirname, '../network/OpenBrewByWeightWifi.inc'), 'utf8');
   for (const [fn, value] of [['::armPendingConfirmWindow', ''], ['::confirmPendingNetwork', 'CONFIRMED'],

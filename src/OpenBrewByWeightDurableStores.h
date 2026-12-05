@@ -12,7 +12,6 @@
 #include "OpenBrewByWeightCrashArchive.h"
 #include "OpenBrewByWeightAuditStore.h"
 #include "OpenBrewByWeightWebAccessStore.h"
-#include "OpenBrewByWeightCardDismissals.h"
 #include "OpenBrewByWeightMahlkonigStore.h"
 #include "network/OpenBrewByWeightCompanionStore.h"
 
@@ -126,7 +125,7 @@ inline bool resetAllDurableStores(PersistedSettings &settings,
   // without a learning record the drip learning starts empty.
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) ||                                      \
     defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
-  if (!clearFirmwareMode() || !eraseWebAccessStored() || !eraseCardDismissals() ||
+  if (!clearFirmwareMode() || !eraseWebAccessStored() ||
       !eraseGbsIdentity() ||
       !eraseSettingsNvsKey(NvsSubsystem::SETTINGS, QUICK_START_KEY) ||
       !eraseSettingsNvsKey(NvsSubsystem::SETTINGS, BBW_LEARNING_KEY) ||
