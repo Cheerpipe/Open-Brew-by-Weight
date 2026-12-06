@@ -41,9 +41,10 @@ void noteLastWordsLocked(Instant at, LogLevel level, DebugCategory category, Deb
     copyCString(event.text, sizeof(event.text), line.text);
     char message[DEBUG_EVENT_TEXT_CAPACITY], restored[DEBUG_EVENT_TEXT_CAPACITY];
     formatDebugEventMessage(event, message, sizeof(message), FW_VERSION);
-    // The ring keeps 127 characters: the prefix takes at most 42 of them.
-    snprintf(restored, sizeof(restored), "Before the restart, %lu s after boot: %.85s",
-             static_cast<unsigned long>(line.atMs / 1000U), message);
+    // The ring keeps 127 characters: a short prefix leaves the rest to the line.
+    const int prefix = snprintf(restored, sizeof(restored), "Before restart, %lu s up: ",
+                                static_cast<unsigned long>(line.atMs / 1000U));
+    copyCString(restored + prefix, sizeof(restored) - prefix, message);
     TaskLockGuard lock(debugLogMutex);
     debugLog.add({millis(), line.wallSec}, static_cast<LogLevel>(line.level),
                  static_cast<DebugCategory>(line.category), DebugCode::LOG_TEXT, 0, 0, restored);

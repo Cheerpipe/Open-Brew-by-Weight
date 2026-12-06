@@ -15838,7 +15838,9 @@ void n01d_last_words_outlive_a_restart() {
 
   // Through the log pipeline, whatever the ring retains.
   restoreLastWords(1);  // power-on boot: arms the capture
-  serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK, "esp-tls: handshake failed");
+  char longLine[DEBUG_EVENT_TEXT_CAPACITY];
+  snprintf(longLine, sizeof(longLine), "esp-tls: handshake failed %0100d|", 7);
+  serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK, longLine);
   serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK, "an info line");
   const uint32_t before = debugLog.latestSequence();
   restoreLastWords(3);  // software restart
@@ -15846,8 +15848,10 @@ void n01d_last_words_outlive_a_restart() {
   const size_t restored = debugLog.copyAfter(before, events, 4);
   CHECK(restored == 1);
   CHECK(events[0].level == LogLevel::WARNING && events[0].category == DebugCategory::NETWORK);
-  CHECK(strstr(events[0].text, "Before the restart, ") == events[0].text &&
-        strstr(events[0].text, "esp-tls: handshake failed") != nullptr);
+  // The restored line fills the ring's width; only the line's tail is cut.
+  CHECK(strstr(events[0].text, "Before restart, ") == events[0].text &&
+        strstr(events[0].text, "esp-tls: handshake failed 0000") != nullptr &&
+        strlen(events[0].text) == DEBUG_EVENT_TEXT_CAPACITY - 1);
   CHECK(collectLastWords(lastWords, true, out) == 0);
 }
 

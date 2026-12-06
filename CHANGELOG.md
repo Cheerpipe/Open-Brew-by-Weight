@@ -31,6 +31,9 @@ Web UI footer.
 - **Full audit log downloads:** the audit log download stopped at the first
   long entry, such as a detailed loop-gap record, so it could come out
   nearly empty. Every entry is now included.
+- **More of each warning kept across a restart:** the warnings restored at
+  boot now start with a shorter "Before restart, N s up:" label and keep
+  more of the original line.
 
 ## 2.1.0 — 2026-11-29
 
