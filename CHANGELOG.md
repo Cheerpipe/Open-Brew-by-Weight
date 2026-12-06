@@ -27,7 +27,8 @@ Web UI footer.
   off yourself.
 - **Power-off results reported correctly:** a scale that switched off as
   asked was logged as a failed "scale debug command". The log now says the
-  power-off was sent, and warns only when the scale was already gone.
+  power-off was sent, and reports a problem only when the scale was already
+  gone or the command really failed.
 - **Full audit log downloads:** the audit log download stopped at the first
   long entry, such as a detailed loop-gap record, so it could come out
   nearly empty. Every entry is now included.

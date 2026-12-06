@@ -1720,9 +1720,10 @@ void executeScalePowerOffCommand() {
     return;
   }
   // A scale acting on the power-off may end the link before the write
-  // completes: that remote disconnect is the command's success.
+  // completes: that remote disconnect is the command's success. A write that
+  // never went out (NotConnected) is not.
   const bool succeeded = scaleCommandOk(result) ||
-      (!scale.isConnected() &&
+      (result == ScaleCommandResult::WriteFailed && !scale.isConnected() &&
        scale.lastDisconnectReason() == ScaleDisconnectReason::REMOTE_DISCONNECTED);
   yieldBetweenScaleAttOps();
   if (succeeded) {
