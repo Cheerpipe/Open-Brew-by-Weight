@@ -142,6 +142,13 @@ void testBookooFlowRateFrame() {
   float weight = 0;
   float flow = 0;
   CHECK(bookoo.parseWeight(frame, sizeof(frame), &weight) && weight == 36.0f);
+  frame[9] = 0x19;  // A Themis Ultra sends 36.1 g as 3609 (float tenths x100 truncated).
+  frame[6] = '-';
+  seal();
+  CHECK(bookoo.parseWeight(frame, sizeof(frame), &weight) && weight == -36.1f);
+  frame[9] = 0x10;
+  frame[6] = '+';
+  seal();
   CHECK(bookoo.parseFlowRate(frame, sizeof(frame), &flow) && flow == 1.57f);
   frame[10] = '-';
   seal();

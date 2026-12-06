@@ -47,10 +47,12 @@ bool parseGenericWeight(const uint8_t *data, int length, float *weight) {
         !genericSign(data[6]) || scaleXorBytes(data, 19) != data[19]) {
         return false;
     }
-    const uint32_t raw = (static_cast<uint32_t>(data[7]) << 16) |
-                         (static_cast<uint32_t>(data[8]) << 8) |
-                         data[9];
-    *weight = static_cast<float>(raw) / 100.0f;
+    // Bookoo weighs in tenths but sends them as float32 x100 truncated, so
+    // 36.1 g arrives as 3609; rounding to tenths restores the shown value.
+    const uint32_t raw = ((static_cast<uint32_t>(data[7]) << 16) |
+                          (static_cast<uint32_t>(data[8]) << 8) | data[9]) +
+                         5;
+    *weight = static_cast<float>(raw / 10) / 10.0f;
     if (data[6] == '-') {
         *weight = -*weight;
     }
