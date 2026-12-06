@@ -25,6 +25,9 @@ Web UI footer.
   could then ask the cloud to put the already-off machine in standby again.
   Standby when the scale turns off now reacts only when you switch the scale
   off yourself.
+- **Power-off results reported correctly:** a scale that switched off as
+  asked was logged as a failed "scale debug command". The log now says the
+  power-off was sent, and warns only when the scale was already gone.
 
 ## 2.1.0 — 2026-11-29
 

@@ -6102,11 +6102,11 @@ void d13_idle_delays_relax_without_scale() {
   CHECK(controlLoopTickDelayMs(getScaleLinkSnapshot()) == 1);
 }
 
-bool scaleWarningContains(const char *fragment) {
+bool scaleWarningContains(const char *fragment, LogLevel level = LogLevel::WARNING) {
   DebugEvent events[DEBUG_EVENT_CAPACITY] = {};
   const size_t count = copyDebugEvents(0, events, DEBUG_EVENT_CAPACITY);
   for (size_t i = 0; i < count; ++i) {
-    if (events[i].level == LogLevel::WARNING &&
+    if (events[i].level == level &&
         strstr(events[i].text, fragment) != nullptr) return true;
   }
   return false;
@@ -6133,6 +6133,7 @@ void d13b_scale_power_off_is_terminal_for_connection_generation() {
   executeScalePowerOffCommand();
   CHECK(scale.commandLog.size() == 1);
   CHECK(scale.commandLog[0] == "powerOff");
+  CHECK(scaleWarningContains("Power off sent to the scale", LogLevel::INFO));
   ScaleDiscoveryState discovery;
   serviceScaleWorkerDiscovery(discovery);
   CHECK(getScaleLinkSnapshot().state == ScaleLinkState::CONNECTED);
@@ -6156,6 +6157,24 @@ void d13b_scale_power_off_is_terminal_for_connection_generation() {
   hostMillis+=SCALE_DISCONNECT_SILENCE_MS;
   serviceScaleWorkerDiscovery(discovery);
   CHECK(!scaleDiscoveryPaused()); CHECK(scale.startScanCalls==1);
+}
+
+// A scale that drops the link while acting on the power-off has obeyed it;
+// a write that failed for another reason is still an error.
+void d13b2_scale_power_off_outcome_follows_the_link_end() {
+  for (const bool remote : {true, false}) {
+    resetHarness(false, false);
+    scale.connectedFeatures.flags |= ScaleFeaturePowerOff;
+    scale.powerOffSucceeds = false;
+    scale.disconnectReason = remote ? ScaleDisconnectReason::REMOTE_DISCONNECTED
+                                    : ScaleDisconnectReason::COMMAND_WRITE_FAILED;
+    setScaleConnected(true);
+    requestScalePowerOff();
+    CHECK(takeScalePowerOff());
+    executeScalePowerOffCommand();
+    CHECK(scaleWarningContains("Power off sent to the scale", LogLevel::INFO) == remote);
+    CHECK(scaleWarningContains("Power off not sent: write failed", LogLevel::ERROR) == !remote);
+  }
 }
 
 // The Mini supports shutdown with the same 0x15 opcode as the Ultra
@@ -27782,6 +27801,7 @@ const TestCase testCases[] = {
     {"D01", d01_idle_scan_stays_enabled_between_ticks},
     {"D13", d13_idle_delays_relax_without_scale},
     {"D13B", d13b_scale_power_off_is_terminal_for_connection_generation},
+    {"D13B2", d13b2_scale_power_off_outcome_follows_the_link_end},
     {"D13D", d13d_known_mini_accepts_shutdown_like_the_ultra},
     {"D13D2", d13d2_scale_without_power_off_support_keeps_pending_commands},
     {"D13E", d13e_ultra_volume_rejection_preserves_saved_level},

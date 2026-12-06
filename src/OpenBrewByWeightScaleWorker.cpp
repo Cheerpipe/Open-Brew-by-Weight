@@ -1696,7 +1696,8 @@ void executeScalePowerOffCommand() {
   if (!scale.isConnected()) {
     updateWorkerLinkState();
     setScaleLinkState(ScaleLinkState::DISCONNECTED);
-    addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_DEBUG_FAILED);
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::SCALE,
+                         "Power off not sent: scale already disconnected");
     return;
   }
   if (!scale.supportsPowerOff()) {
@@ -1718,11 +1719,21 @@ void executeScalePowerOffCommand() {
     addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_DEBUG_UNSUPPORTED);
     return;
   }
-  const bool succeeded = scaleCommandOk(result);
+  // A scale acting on the power-off may end the link before the write
+  // completes: that remote disconnect is the command's success.
+  const bool succeeded = scaleCommandOk(result) ||
+      (!scale.isConnected() &&
+       scale.lastDisconnectReason() == ScaleDisconnectReason::REMOTE_DISCONNECTED);
   yieldBetweenScaleAttOps();
-  addDebugEvent(DebugCategory::SCALE,
-                succeeded ? DebugCode::SCALE_DEBUG_OK
-                          : DebugCode::SCALE_DEBUG_FAILED);
+  if (succeeded) {
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::SCALE, "Power off sent to the scale");
+  } else {
+    serialTraceCategoryf(result == ScaleCommandResult::NotConnected ? LogLevel::WARNING
+                                                                    : LogLevel::ERROR,
+                         DebugCategory::SCALE, "Power off not sent: %s",
+                         result == ScaleCommandResult::NotConnected ? "scale already disconnected"
+                                                                    : "write failed");
+  }
   updateWorkerLinkState();
 }
 
