@@ -67,20 +67,14 @@ struct ShotTracePersistState {
 };
 ShotTracePersistState shotTracePersist;
 
-#ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
 bool shotStoreWorkerWriteAllowed(bool &maintenance);
-#endif
 
 // The durable write gate, and no shot trace capture open: the capture spans
 // cycle start to drip finalize, so the pool's flash I/O never meets a shot.
 bool shotTracePoolGateOpen() {
   if (shotTrace().capturing()) return false;
-#ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
   bool maintenance = false;
   return shotStoreWorkerWriteAllowed(maintenance);
-#else
-  return !session.active && !maintenanceLease.active;
-#endif
 }
 
 bool readPendingShotTrace(void *context, size_t offset, uint8_t *out, size_t bytes) {

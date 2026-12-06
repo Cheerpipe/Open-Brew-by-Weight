@@ -2041,6 +2041,13 @@ inline bool controlAllowsConfiguration(const ControlStatusSnapshot &status) {
   return controlAllowsConfiguration(controlGateOf(status));
 }
 
+// Machine activity that defers durable flash writes. A paddle left on after a
+// stop (REQUIRES_OFF, relay open) cannot pour: the next shot needs an off edge.
+inline bool controlDefersDurableWrites(const ControlGateSnapshot &control) {
+  return control.activeCycle || control.relayClosed || control.machineRunning ||
+         (control.physicalActivatorOn && control.state != StopperState::REQUIRES_OFF);
+}
+
 // Shot-log / last-shot NVS. WebUI override may mutate config during a pour;
 // it must not disable flash cache while the machine is working.
 inline bool controlAllowsHistoryMutation(const ControlGateSnapshot &status) {

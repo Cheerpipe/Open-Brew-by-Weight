@@ -362,7 +362,9 @@ The settings_persist worker owns the pool:
    capture is open: a curve never leaves without the trace that belongs with
    it.
 3. Steps run only while the gate stays open, which excludes the whole capture
-   window (cycle start to drip finalize), an active machine, a scale being
+   window (cycle start to drip finalize), an active machine (a closed relay,
+   a running machine, or the activator on, except a paddle left on after an
+   automatic stop: the next shot needs it off first), a scale being
    connected and a maintenance lease. When it closes the append pauses and
    the next pass resumes it; a flash lock timeout leaves the staged append in
    place, and the next step resumes it at the same address.

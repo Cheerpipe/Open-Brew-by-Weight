@@ -658,19 +658,16 @@ bool serviceBleScanPersist();
 void serviceBbwQuickStartPersist();
 void serviceBbwLearningPersist();
 
-#ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
 bool shotStoreWorkerWriteAllowed(bool &maintenance) {
   ControlGateSnapshot control;
   copyControlGate(control);
   const ScaleLinkSnapshot link = getScaleLinkSnapshot();
   maintenance = control.maintenanceLeaseActive;
   return !maintenance &&
-         durableFlashWriteAllowed(control.activeCycle || control.relayClosed ||
-                                      control.machineRunning ||
-                                      control.physicalActivatorOn,
-                                  link.connecting);
+         durableFlashWriteAllowed(controlDefersDurableWrites(control), link.connecting);
 }
 
+#ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
 // With abandonOnMaintenance, returns false once a maintenance lease closes the
 // gate: a paused shot-store write must not resume over a factory reset.
 bool waitForShotStoreWriteGate(bool abandonOnMaintenance = false) {
@@ -832,14 +829,8 @@ void settingsPersistTask(void *parameter) {
                       pdMS_TO_TICKS(SETTINGS_PERSIST_IDLE_WAIT_MS)) !=
         pdTRUE) {
       feedOrTripCurrentTaskWatchdog();
-      ControlGateSnapshot control;
-      copyControlGate(control);
-      const ScaleLinkSnapshot link = getScaleLinkSnapshot();
-      if (!control.maintenanceLeaseActive &&
-          durableFlashWriteAllowed(control.activeCycle || control.relayClosed ||
-                                   control.machineRunning ||
-                                   control.physicalActivatorOn,
-                                   link.connecting)) {
+      bool maintenance = false;
+      if (shotStoreWorkerWriteAllowed(maintenance)) {
         (void)persistResetUptimeCheckpoint(millis());
         serviceBleScanPersist();
         serviceBbwQuickStartPersist();

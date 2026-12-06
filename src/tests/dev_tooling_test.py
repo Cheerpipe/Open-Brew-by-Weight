@@ -1904,9 +1904,17 @@ assert "SHOT_TRACE_POOL_RETRY_MAX_MS" in pool_service
 persistence_runtime = (ROOT / "src/persistence/OpenBrewByWeightCommandPersistence.inc").read_text()
 checkpoint = persistence_runtime.split("SETTINGS_PERSIST_IDLE_WAIT_MS", 1)[1].split(
     "yieldSettingsNvs", 1)[0]
-for gate in ("copyControlGate(control)", "control.activeCycle", "control.relayClosed",
-             "control.machineRunning", "control.physicalActivatorOn", "link.connecting"):
-    assert gate in checkpoint
+assert "shotStoreWorkerWriteAllowed(maintenance)" in checkpoint
+worker_gate = persistence_runtime.split("bool shotStoreWorkerWriteAllowed(bool &maintenance) {", 1)[1]
+worker_gate = worker_gate.split("\n}\n", 1)[0]
+for gate in ("copyControlGate(control)", "control.maintenanceLeaseActive",
+             "controlDefersDurableWrites(control)", "link.connecting"):
+    assert gate in worker_gate
+defers = (ROOT / "src/OpenBrewByWeightDomain.h").read_text().split(
+    "inline bool controlDefersDurableWrites", 1)[1].split("\n}\n", 1)[0]
+for gate in ("control.activeCycle", "control.relayClosed", "control.machineRunning",
+             "control.physicalActivatorOn", "StopperState::REQUIRES_OFF"):
+    assert gate in defers
 assert checkpoint.index("feedOrTripCurrentTaskWatchdog()") < checkpoint.index(
     "persistResetUptimeCheckpoint")
 ota_service = (ROOT / "src/network/OpenBrewByWeightNetworkOta.inc").read_text()

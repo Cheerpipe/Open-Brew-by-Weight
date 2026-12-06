@@ -26144,6 +26144,12 @@ void trc11_idle_placement_evidence_reaches_the_next_trace() {
 
 using PoolFlash = ShotTracePoolHostFlash;
 
+// The pool's gate reads the published control gate, as on the device.
+void setPoolTestShotActive(bool active) {
+  session.active = active;
+  publishControlGate();
+}
+
 void freshShotTracePool() {
   PoolFlash::reset();
   PoolFlash::setEraseSpy(nullptr);
@@ -26247,17 +26253,17 @@ void tpw02_appends_wait_for_the_gate_and_resume_where_they_paused() {
   CHECK(shotTracePool().ready());
   completePoolTestTrace(5, 7, 100000);
   const std::vector<uint8_t> exported = shot_trace_test::exportBytes();
-  session.active = true;  // Another shot started first.
+  setPoolTestShotActive(true);  // Another shot started first.
   const size_t ops = PoolFlash::operations();
   serviceShotTracePool();
   CHECK(shotTracePool().count() == 0 && PoolFlash::operations() == ops);
-  session.active = false;
+  setPoolTestShotActive(false);
   // The gate closes during the append (at its first erase): it pauses.
-  PoolFlash::setEraseSpy([](size_t) { session.active = true; });
+  PoolFlash::setEraseSpy([](size_t) { setPoolTestShotActive(true); });
   serviceShotTracePool();
   PoolFlash::setEraseSpy(nullptr);
   CHECK(shotTracePool().appending() && shotTracePool().count() == 0);
-  session.active = false;
+  setPoolTestShotActive(false);
   serviceShotTracePool();
   CHECK(!shotTracePool().appending() && shotTracePool().count() == 1);
   CHECK(PoolFlash::erases(0) == 1);  // Resumed, not restarted.
@@ -26282,11 +26288,11 @@ void tpw03_back_to_back_traces_are_both_saved_and_drops_are_counted() {
   // A shot starts while an append is paused (at its first erase; 8 KiB need
   // one): its buffer is the saved one, so the append resumes after it.
   completePoolTestTrace(3, 7, 300000, 900);
-  PoolFlash::setEraseSpy([](size_t) { session.active = true; });
+  PoolFlash::setEraseSpy([](size_t) { setPoolTestShotActive(true); });
   serviceShotTracePool();
   PoolFlash::setEraseSpy(nullptr);
   CHECK(shotTracePool().appending());
-  session.active = false;
+  setPoolTestShotActive(false);
   completePoolTestTrace(4, 7, 400000);
   serviceShotTracePool();
   CHECK(!shotTracePool().appending() && shotTracePool().count() == 3 &&
@@ -26745,12 +26751,12 @@ void tpw10_the_cache_keeps_the_newest_curves_and_loads_them_back_after_boot() {
   static size_t storeLocks;
   storeLocks = 0;
   TaskMutex::hostObserver = [](const TaskMutex *mutex, bool acquired) {
-    if (mutex == &shotStoreMutex && acquired && ++storeLocks == 1) session.active = true;
+    if (mutex == &shotStoreMutex && acquired && ++storeLocks == 1) setPoolTestShotActive(true);
   };
   const size_t before = shotCurves.count();
   serviceShotTracePool();
   TaskMutex::hostObserver = nullptr;
-  session.active = false;
+  setPoolTestShotActive(false);
   CHECK(shotCurves.count() == before);
   for (int pass = 0; pass < 100 && debugLogTextCount("Shot curves loaded: 500") < 2; ++pass)
     serviceShotTracePool();
@@ -26769,10 +26775,10 @@ void tpw11_flash_is_never_read_during_a_shot() {
   }
   poolTestFlashReads = 0;
   PoolFlash::setReadHook(poolTestReadSpy);
-  session.active = true;
+  setPoolTestShotActive(true);
   CHECK(poolTestRead(1) == ShotCurveRead::BUSY);
   CHECK(poolTestRead(SHOT_CURVE_CAPACITY + 1U) == ShotCurveRead::FOUND);  // Cached.
-  session.active = false;
+  setPoolTestShotActive(false);
   // The drip delay still has the capture open: busy too.
   shotTrace().begin(hostMillis);
   CHECK(shotTrace().capturing() && poolTestRead(1) == ShotCurveRead::BUSY);
@@ -26960,9 +26966,9 @@ void tpw17_a_shots_trace_downloads_from_its_record() {
   CHECK(downloadTrace(id, 100000, cached, download.crc) == ShotTraceRead::NOT_MODIFIED &&
         cached.chunks == 0 && poolTestFlashReads == 1);  // The record header only.
   // A shot starting while the record is looked up: busy, before any CRC pass.
-  PoolFlash::setReadHook([] { session.active = true; });
+  PoolFlash::setReadHook([] { setPoolTestShotActive(true); });
   CHECK(downloadTrace(id, 100000, cached) == ShotTraceRead::BUSY && cached.chunks == 0);
-  session.active = false;
+  setPoolTestShotActive(false);
   PoolFlash::setReadHook(nullptr);
   // Only through its summary's identity.
   TraceDownload other;
@@ -26972,9 +26978,9 @@ void tpw17_a_shots_trace_downloads_from_its_record() {
   // Never during a shot or its drip delay, and no flash read either.
   poolTestFlashReads = 0;
   PoolFlash::setReadHook(poolTestReadSpy);
-  session.active = true;
+  setPoolTestShotActive(true);
   CHECK(downloadTrace(id, 100000, other) == ShotTraceRead::BUSY);
-  session.active = false;
+  setPoolTestShotActive(false);
   shotTrace().begin(hostMillis);
   CHECK(downloadTrace(id, 100000, other) == ShotTraceRead::BUSY);
   shotTrace().complete(0, currentBootId(), hostMillis, 0);
@@ -27001,9 +27007,9 @@ void tpw17_a_shots_trace_downloads_from_its_record() {
   const uint32_t next = storePoolTestShot(300000);
   serviceShotTracePool();
   TraceDownload cut;
-  cut.onChunk = [](size_t) { session.active = true; };
+  cut.onChunk = [](size_t) { setPoolTestShotActive(true); };
   CHECK(downloadTrace(next, 300000, cut) == ShotTraceRead::UNAVAILABLE && cut.chunks == 1);
-  session.active = false;
+  setPoolTestShotActive(false);
   TraceDownload recycled;
   recycled.onChunk = [](size_t) { CHECK(shotTracePool().clear()); };
   CHECK(downloadTrace(next, 300000, recycled) == ShotTraceRead::UNAVAILABLE &&
@@ -27075,9 +27081,9 @@ void tpw19_shot_storage_splits_the_pool_by_what_its_records_hold() {
   // Never during a shot, and no flash read.
   poolTestFlashReads = 0;
   PoolFlash::setReadHook(poolTestReadSpy);
-  session.active = true;
+  setPoolTestShotActive(true);
   CHECK(copyShotStorage(s, storageTags, SHOT_LOG_CAPACITY) == ShotTraceRead::BUSY && poolTestFlashReads == 0);
-  session.active = false;
+  setPoolTestShotActive(false);
   PoolFlash::setReadHook(nullptr);
   // A record whose commit word is gone (torn by an interrupted erase) counts
   // as nothing.
@@ -27110,9 +27116,9 @@ void tpw19_shot_storage_splits_the_pool_by_what_its_records_hold() {
   // The whole log against the full index: every summary's record is live
   // and the split stays exact. Busy during a shot even with nothing stored.
   freshPoolShotLog();
-  session.active = true;
+  setPoolTestShotActive(true);
   CHECK(copyShotStorage(s, storageTags, SHOT_LOG_CAPACITY) == ShotTraceRead::BUSY);
-  session.active = false;
+  setPoolTestShotActive(false);
   for (uint32_t n = 1; n <= SHOT_LOG_CAPACITY; ++n) {
     storePoolTestShot(n * 1000U, false, 4, n % 10U == 0 ? 50 : 300);
     serviceShotTracePool();
@@ -27135,6 +27141,33 @@ void tpw20_the_published_status_carries_the_open_capture() {
   shotTrace().complete(0, currentBootId(), hostMillis, 0);
   serviceControlStatusPublish();
   CHECK(!publishedControlStatus.traceCapturing);
+}
+
+// Field log: the paddle stays on after each automatic stop and a flick starts
+// the next cycle; traces save during REQUIRES_OFF, so a third cycle drops none.
+void tpw21_traces_save_while_the_paddle_stays_on_after_a_stop() {
+  freshShotTracePool();
+  resetHarness(false, true);
+  reachReadyFromBoot();
+  for (uint32_t shotEnd = 1; shotEnd <= 2; ++shotEnd) {
+    startCycle();
+    advanceToBrew();
+    endBbwProtectionForTests();
+    publishWeight(1.0f, hostMillis + 200);
+    shot.expectedEndS = 1.0f;
+    runLoopAfter(1000);
+    loop();
+    CHECK(stopperState == StopperState::REQUIRES_OFF && rawActivatorOn);
+    for (uint32_t waited = 0; shotTrace().capturing() && waited < 30000; waited += 100)
+      runLoopAfter(100);
+    CHECK(!shotTrace().capturing());
+    for (int pass = 0; pass < 4; ++pass) serviceShotTracePool();
+    CHECK(shotTracePool().count() == shotEnd);
+    setRawPaddle(false);
+    runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  }
+  startCycle();
+  CHECK(shotTrace().tracesDropped() == 0);
 }
 
 void tpw16_transient_failures_are_retried_not_counted() {
@@ -27921,6 +27954,7 @@ const TestCase testCases[] = {
     {"TPW18", tpw18_an_interrupted_trace_downloads_by_its_crashed_boot},
     {"TPW19", tpw19_shot_storage_splits_the_pool_by_what_its_records_hold},
     {"TPW20", tpw20_the_published_status_carries_the_open_capture},
+    {"TPW21", tpw21_traces_save_while_the_paddle_stays_on_after_a_stop},
     {"S01b", s01b_shot_log_stop_detail_names_end_reasons},
     {"S02", s02_shot_log_appends_after_drip_delay},
     {"S02E", s02e_shot_log_appends_auto_bbw_after_drip_delay},

@@ -1014,6 +1014,26 @@ void p47d_durable_flash_write_gate() {
   CHECK(!durableFlashWriteAllowed(true, false));
   CHECK(!durableFlashWriteAllowed(false, true));
   CHECK(!durableFlashWriteAllowed(true, true));
+  ControlGateSnapshot idle;
+  idle.state = StopperState::READY;
+  CHECK(!controlDefersDurableWrites(idle));
+  for (bool ControlGateSnapshot::*busy :
+       {&ControlGateSnapshot::activeCycle, &ControlGateSnapshot::relayClosed,
+        &ControlGateSnapshot::machineRunning, &ControlGateSnapshot::physicalActivatorOn}) {
+    ControlGateSnapshot control = idle;
+    control.*busy = true;
+    CHECK(controlDefersDurableWrites(control));
+  }
+  // A paddle left on after a stop defers nothing until it starts a cycle.
+  ControlGateSnapshot leftOn = idle;
+  leftOn.state = StopperState::REQUIRES_OFF;
+  leftOn.physicalActivatorOn = true;
+  CHECK(!controlDefersDurableWrites(leftOn));
+  leftOn.relayClosed = true;
+  CHECK(controlDefersDurableWrites(leftOn));
+  leftOn.state = StopperState::BREW;
+  leftOn.relayClosed = false;
+  CHECK(controlDefersDurableWrites(leftOn));
 }
 
 void p46_ring_retain_log_level_persists_round_trip() {
