@@ -18,8 +18,9 @@ Web UI footer.
   that stayed on and kept failing to connect could keep the controller off
   the network after any Wi-Fi drop, until a restart; brewing and the paddle
   kept working, but the Web UI, the companion and the cloud did not. The
-  controller now rests such a scale for 30 s after three failed connections
-  and always reconnects to Wi-Fi within about a minute.
+  controller now leaves such a scale alone for 30 s after three failed
+  connections, and a connecting scale no longer holds back the Wi-Fi
+  reconnection for more than about a minute.
 - **No second standby request after the Micra turns off:** when the
   controller switched the scale off because the Micra went to standby, it
   could then ask the cloud to put the already-off machine in standby again.
