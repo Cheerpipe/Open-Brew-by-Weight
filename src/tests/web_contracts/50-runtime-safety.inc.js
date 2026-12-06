@@ -429,8 +429,10 @@ if (!network.includes('WiFi.mode(WIFI_STA)') ||
     !network.includes('associate aborted; brew RF active') ||
     !network.includes('STA reconnect deferred; brew RF active') ||
     !network.includes('associate deferred; scale connecting') ||
-    !network.includes('associate aborted; scale connecting') ||
+    network.includes('associate aborted; scale connecting') ||
     !network.includes('STA reconnect deferred; scale connecting') ||
+    (network.match(/scaleDefersStation\(/g) || []).length < 2 ||
+    !network.includes('staDownSinceMs_ = now') ||
     network.includes('esp_coex_preference_set') ||
     network.includes('findBestStaCandidate') ||
     !network.includes('stopSoftApKeepStation') ||

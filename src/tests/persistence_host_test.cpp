@@ -1000,6 +1000,13 @@ void p47c_desired_wifi_power_save_policy() {
   CHECK(strcmp(wifiPsLiveName(WifiPsLive::MIN_MODEM), "MIN_MODEM") == 0);
   CHECK(strcmp(wifiPsLiveName(WifiPsLive::MAX_MODEM), "MAX_MODEM") == 0);
   CHECK(strcmp(wifiPsLiveName(WifiPsLive::UNKNOWN), "UNKNOWN") == 0);
+  // A scale connection defers reassociation only up to the limit after a
+  // lost link; while the link is not lost (0) it defers as before.
+  CHECK(!scaleDefersStation(false, 1000, 1000));
+  CHECK(scaleDefersStation(true, 0, 500000));
+  CHECK(scaleDefersStation(true, 1000, 1000 + STA_SCALE_DEFER_LIMIT_MS - 1));
+  CHECK(!scaleDefersStation(true, 1000, 1000 + STA_SCALE_DEFER_LIMIT_MS));
+  CHECK(!scaleDefersStation(true, UINT32_MAX - 10, STA_SCALE_DEFER_LIMIT_MS));
 }
 
 void p47d_durable_flash_write_gate() {

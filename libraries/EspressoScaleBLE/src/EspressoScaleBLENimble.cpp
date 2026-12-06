@@ -55,6 +55,8 @@ constexpr size_t kRxFrameCount = 16;
 constexpr size_t kProtocolCapacity = 11;
 constexpr uint32_t kScanCancelTimeoutMs = 1000;
 constexpr uint32_t kUnsupportedCooldownMs = 60000;
+constexpr uint8_t kFailedConnectCooldownAttempts = 3;
+constexpr uint32_t kFailedConnectCooldownMs = 30000;
 constexpr uint32_t kConnectCallbackMarginMs = 50;
 constexpr uint8_t kScaleLogInfoSeverity = 4;
 constexpr uint8_t kScaleLogWarningSeverity = 1;
@@ -603,13 +605,7 @@ class NimbleScaleClient {
             state_ == State::Subscribing || state_ == State::Initializing);
   }
 
-  void disconnect() {
-    portENTER_CRITICAL(&mux_);
-    acquisitionHeld_ = false;
-    portEXIT_CRITICAL(&mux_);
-    notifyAcquisition(false, nowMs());
-    finishLink(true, ScaleDisconnectReason::USER_REQUEST, 0);
-  }
+  void disconnect() { finishLink(true, ScaleDisconnectReason::USER_REQUEST, 0); }
 
   bool isConnected() {
     service();
@@ -2774,6 +2770,13 @@ class NimbleScaleClient {
 
   bool finishLink(bool terminatePeer, ScaleDisconnectReason reason,
                   int32_t rawStatus) {
+    // The acquisition hold covers one attempt. A failed one must release it:
+    // a scale that keeps advertising restarts the absence timer forever.
+    portENTER_CRITICAL(&mux_);
+    const bool acquisitionReleased = acquisitionHeld_;
+    acquisitionHeld_ = false;
+    portEXIT_CRITICAL(&mux_);
+    if (acquisitionReleased) notifyAcquisition(false, nowMs());
     if (reason == ScaleDisconnectReason::HOST_RESET) {
       portENTER_CRITICAL(&mux_);
       linkCleanupOperation_ = 0;
@@ -2916,6 +2919,13 @@ class NimbleScaleClient {
                           generation_ << 8);
       const uint32_t delayMs = backoff_.schedule(nowMs());
       ++backoffCount_;
+      // A peer that keeps failing its connection rests, so its advertisements
+      // stop starting attempts that hold the radio for the whole sequence.
+      if (previous != State::Ready && previous != State::Scanning &&
+          previous != State::Backoff &&
+          backoff_.failureCount() >= kFailedConnectCooldownAttempts) {
+        cooldownSelected(kFailedConnectCooldownMs);
+      }
       if (reason == ScaleDisconnectReason::SCAN_START_FAILED || communicationSilenced() ||
           linkCleanupPending()) {
         backoffScanActive_ = false;

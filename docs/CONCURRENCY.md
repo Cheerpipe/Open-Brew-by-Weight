@@ -373,8 +373,12 @@ New WSS setup and reconnection wait for acquisition, setup, BLE quiet and scale
 connection gates to clear; admission is rechecked after session preparation and
 before SDK init/start. A handshake already in flight can still finish.
 Ready
-clears acquisition; disappearance requires five seconds of actual active scan
-opportunity. Setup, communication quiet, shot and maintenance reasons remain
+clears acquisition, and so does the end of any attempt (failure, cancel or
+user disconnect); disappearance requires five seconds of actual active scan
+opportunity. A peer whose attempts fail three times in a row rests 30 s in the
+negative cache, so its advertisements cannot re-arm acquisition meanwhile.
+Station reassociation waits for acquisition at most 60 s after a lost link,
+and a scale connection never aborts an association already started. Setup, communication quiet, shot and maintenance reasons remain
 independent; stale periodic connecting snapshots cannot release acquisition.
 Acquisition closes admission before updating its fence; release publishes the
 new fence before opening admission, so an old callback cannot cross the release.

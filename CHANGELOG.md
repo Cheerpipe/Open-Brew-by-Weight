@@ -14,6 +14,12 @@ Web UI footer.
   0.01 g low. Weights and ratios that fall exactly halfway now always round
   up, as the controller does: 36.05 g reads 36.1 g and 36.9 g from 18 g reads
   1:2.1, where some of them used to round down.
+- **Back online after a Wi-Fi drop, even with a misbehaving scale:** a scale
+  that stayed on and kept failing to connect could keep the controller off
+  the network after any Wi-Fi drop, until a restart; brewing and the paddle
+  kept working, but the Web UI, the companion and the cloud did not. The
+  controller now rests such a scale for 30 s after three failed connections
+  and always reconnects to Wi-Fi within about a minute.
 
 ## 2.1.0 — 2026-11-29
 

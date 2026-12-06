@@ -2,7 +2,10 @@
 
 Outbound cloud communication, webhook delivery and time synchronization pause
 while a detected compatible scale is being acquired. Wi-Fi scan/reconnect work
-follows the same acquisition gate. The local Web UI remains available; the
+follows the same acquisition gate, with two limits: a reconnection already
+under way always finishes, and once the home network has been lost for a
+minute the controller reconnects even if a scale is still connecting (a shot
+in progress still comes first). The local Web UI remains available; the
 controller does not deliberately disconnect station Wi-Fi. Already-started
 network setup can take a moment to finish before its owner closes the connection.
 

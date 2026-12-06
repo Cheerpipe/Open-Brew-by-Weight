@@ -1442,6 +1442,16 @@ inline bool durableFlashWriteAllowed(bool shotOrMachineBusy,
   return !shotOrMachineBusy && !scaleMidConnect;
 }
 
+// A scale connection defers starting a station association, but never longer
+// than this after a lost link (downSinceMs, 0 = link not lost): a scale that
+// keeps failing to connect must not keep the controller off the network.
+constexpr uint32_t STA_SCALE_DEFER_LIMIT_MS = 60000;
+inline bool scaleDefersStation(bool scaleConnecting, uint32_t downSinceMs,
+                               uint32_t nowMs) {
+  return scaleConnecting &&
+         (downSinceMs == 0 || nowMs - downSinceMs < STA_SCALE_DEFER_LIMIT_MS);
+}
+
 // Live STA power-save reported by the driver (diagnostic). May be MAX_MODEM
 // if IDF restored it; applyWifiPowerSave never requests that.
 enum class WifiPsLive : uint8_t {

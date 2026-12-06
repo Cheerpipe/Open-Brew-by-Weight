@@ -681,6 +681,7 @@ class OpenBrewByWeightNetwork {
   uint8_t lastApClients_ = 0;
   uint32_t staConnectStartedAtMs_ = 0;
   uint32_t staReconnectAttemptAtMs_ = 0;
+  uint32_t staDownSinceMs_ = 0;  // link loss time; 0 while connected
   uint32_t staReconnectIntervalMs_ = STA_RECONNECT_INTERVAL_MS;
   uint32_t extendedStatusAtMs_ = 0;
   uint32_t staRssiSampledAtMs_ = 0;

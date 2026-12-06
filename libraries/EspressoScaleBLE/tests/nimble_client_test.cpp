@@ -695,9 +695,15 @@ static void run() {
               std::string::npos);
   }
   {
+    // An advertising scale that never completes a connection: every failed
+    // attempt releases the acquisition hold, and after a few its
+    // advertisements rest for the cooldown instead of re-arming it.
     NimbleScaleClient c(false);
+    static bool held = false;
+    EspressoScaleBLE facade(false);
+    facade.setAcquisitionObserver([](bool value, uint32_t) { held = value; });
     CHECK(c.beginConfiguredScan(false));
-    for (unsigned attempt = 0; attempt < 12; ++attempt) {
+    auto attempt = [&] {
       if (c.state_ == NimbleScaleClient::State::Backoff) {
         testNowMs += c.backoff_.remainingMs(testNowMs);
         c.service();
@@ -706,16 +712,20 @@ static void run() {
       c.service();
       testNowMs += SCALE_CONNECT_SETTLE_MS;
       c.service();
-      CHECK(c.state_ == NimbleScaleClient::State::Backoff);
+    };
+    for (unsigned count = 0; count < kFailedConnectCooldownAttempts; ++count) {
+      attempt();
+      CHECK(c.state_ == NimbleScaleClient::State::Backoff && !held);
     }
-    CHECK(c.connectAttemptsTotal_ == 12);
-    CHECK(c.backoff_.failureCount() == 12);
-    testNowMs += c.backoff_.remainingMs(testNowMs);
-    c.service();
-    advertise(c, BLE_HCI_ADV_RPT_EVTYPE_ADV_IND);
-    c.service();
-    CHECK(c.connectAttemptsTotal_ == 13);
-    CHECK(c.state_ == NimbleScaleClient::State::Backoff);
+    CHECK(c.connectAttemptsTotal_ == kFailedConnectCooldownAttempts);
+    attempt();
+    CHECK(!held && c.connectAttemptsTotal_ == kFailedConnectCooldownAttempts);
+    testNowMs += kFailedConnectCooldownMs;
+    attempt();
+    CHECK(c.connectAttemptsTotal_ == kFailedConnectCooldownAttempts + 1U);
+    CHECK(c.backoff_.failureCount() == kFailedConnectCooldownAttempts + 1U);
+    CHECK(c.state_ == NimbleScaleClient::State::Backoff && !held);
+    facade.setAcquisitionObserver(nullptr);
   }
   {
     NimbleScaleClient c(false); ready(c);

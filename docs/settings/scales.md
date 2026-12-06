@@ -357,6 +357,11 @@ rejects readings older than 1 s, before that link timeout. Check
    On a La Marzocco Linea Micra, the
    [machine-aware scan options](linea-micra.md#machine-aware-scale-search)
    can search harder while the machine is on and ease off while it is off.
+5. If the scale is found but fails to connect three times in a row, the
+   controller leaves it alone for 30 s before trying again, and keeps doing
+   so until a connection works. A scale stuck like this usually needs to be
+   switched off and on; meanwhile Wi-Fi, the companion and the cloud keep
+   working normally.
 
 Related: [Brew by weight](../features/brew-by-weight.md), [Tare](tare.md),
 [Alerts](../alerts.md).

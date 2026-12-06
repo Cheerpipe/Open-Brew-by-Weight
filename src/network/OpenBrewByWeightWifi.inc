@@ -612,7 +612,8 @@ bool OpenBrewByWeightNetwork::beginStationConnect(const NetworkSettingsSnapshot 
     lifecycleLog("WiFi STA associate deferred; brew RF active");
     return false;
   }
-  if (scaleConnecting_.load(std::memory_order_relaxed)) {
+  if (scaleDefersStation(scaleConnecting_.load(std::memory_order_relaxed),
+                         staDownSinceMs_, now)) {
     lifecycleLog("WiFi STA associate deferred; scale connecting");
     return false;
   }
@@ -1041,13 +1042,13 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
   if (!status.wifiConfigured || WiFi.status() == WL_STOPPED) return;
 
   const bool brewRf = brewRfActive();
-  const bool scaleConnecting =
-      scaleConnecting_.load(std::memory_order_relaxed);
+  const bool scaleConnecting = scaleDefersStation(
+      scaleConnecting_.load(std::memory_order_relaxed), staDownSinceMs_, now);
   const bool reconnectHeld =
       staReconnectHeld_ || setupHoldsReconnect(status.setupPhase);
-  // Abort an in-flight scan/associate only. A STA that already has an IP
-  // must promote to CONNECTED: associated traffic can coexist under PREFER_BT.
-  if ((brewRf || scaleConnecting) && status.staState == StaState::CONNECTING &&
+  // Abort an in-flight scan/associate for a shot only (a scale connection lets
+  // it finish); a STA with an IP promotes: its traffic coexists under PREFER_BT.
+  if (brewRf && status.staState == StaState::CONNECTING &&
       WiFi.status() != WL_CONNECTED) {
     WiFi.disconnect(false, false);
     setStaState(StaState::DISCONNECTED);
@@ -1058,8 +1059,7 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
       advanceSetupPhase(SetupEvent::ATTEMPT_FAILED);
       lifecycleLog("WiFi STA onboarding attempt aborted; retry from the page");
     }
-    lifecycleLog(brewRf ? "WiFi STA associate aborted; brew RF active"
-                        : "WiFi STA associate aborted; scale connecting");
+    lifecycleLog("WiFi STA associate aborted; brew RF active");
     applyWifiPowerSave();
     finishOwnedHeapLifecycle(wifiHeap_, HeapLifecycleResult::CANCELLED);
     return;
@@ -1082,8 +1082,7 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
       g_wallClock.markDisabled();
       // After a prior successful STA join this session, never auto-raise SoftAP
       // on link loss — only retry station (SoftAP via AP_START or reboot).
-      staConnectStartedAtMs_ = now;
-      staReconnectAttemptAtMs_ = now;
+      staConnectStartedAtMs_ = staReconnectAttemptAtMs_ = staDownSinceMs_ = now;
       lifecycleLog("WiFi STA disconnected; retrying STA (no SoftAP after prior connect)");
       applyWifiPowerSave();
       finishOwnedHeapLifecycle(wifiHeap_, HeapLifecycleResult::SUCCESS);
@@ -1150,6 +1149,7 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
     const bool httpReady = mayStartHttp && startHttpServer();
     httpRetryAtMs_ = httpReady || httpStartHeld_ ? 0 : now + HTTP_RETRY_MS;
     staEverConnected_ = true;
+    staDownSinceMs_ = 0;
     {
       const int32_t rssi = WiFi.RSSI();
       char bssidText[18] = {};
