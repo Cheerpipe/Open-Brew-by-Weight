@@ -28,8 +28,7 @@ std::atomic<uint8_t> laMarzoccoScaleOptions{0};
 std::atomic<bool> laMarzoccoAccountConfigured{false};
 
 // A standby command is pointless once the machine is already effectively off.
-// Skipping it also keeps the remote disconnect that follows our own scale
-// power-off command from re-arming the shutdown cycle. A stale poll cache or
+// A stale poll cache or
 // a retained OFF counts as unknown, not off: the redundant command is
 // re-validated anyway. Only our own standby in flight (optimistic OFF) skips.
 bool machineEffectivelyOff() {
@@ -94,13 +93,13 @@ uint16_t machineIntegrationShotTargetDeciC() {
 void serviceMachineIntegrationScaleLink(uint32_t now, bool scaleLinkUp,
                                         uint32_t scaleDisconnectSequence,
                                         uint8_t scaleDisconnectReason,
-                                        bool machineBusy) {
+                                        bool disconnectCommanded, bool machineBusy) {
   const uint8_t options = laMarzoccoOptions.load(std::memory_order_relaxed);
   const bool accountConfigured =
       laMarzoccoAccountConfigured.load(std::memory_order_relaxed);
   const LaMarzoccoScaleShutdownTracker::Snapshot shutdownSnapshot{
       scaleDisconnectSequence, scaleDisconnectReason, scaleLinkUp,
-      machineBusy};
+      machineBusy, disconnectCommanded};
   if (scaleShutdown.service(now, shutdownSnapshot, options,
                             accountConfigured) &&
       !machineEffectivelyOff()) {

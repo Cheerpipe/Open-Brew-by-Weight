@@ -25,6 +25,7 @@ class LaMarzoccoScaleShutdownTracker {
     uint8_t disconnectReason = 0;
     bool linkUp = false;
     bool relayClosed = false;
+    bool disconnectCommanded = false;  // the controller powered the scale off
   };
 
   // Returns true exactly once per accepted trigger: an explicit scale
@@ -38,8 +39,10 @@ class LaMarzoccoScaleShutdownTracker {
     if (observed.disconnectSequence != lastDisconnectSequence_) {
       lastDisconnectSequence_ = observed.disconnectSequence;
       // A closed relay (shot or rinse in progress, wake passthrough) means
-      // the event is ignored completely, never deferred.
+      // the event is ignored completely, never deferred. So is a power-off
+      // the controller sent itself (the machine turned off first).
       pending_ = enabled && !observed.linkUp && !observed.relayClosed &&
+                 !observed.disconnectCommanded &&
                  observed.disconnectReason == LA_MARZOCCO_SCALE_EXPLICIT_DISCONNECT;
       fireAtMs_ = now + graceMs(laMarzoccoOptions);
     } else if (pending_) {

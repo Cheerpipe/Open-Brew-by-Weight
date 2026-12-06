@@ -20,6 +20,11 @@ Web UI footer.
   kept working, but the Web UI, the companion and the cloud did not. The
   controller now rests such a scale for 30 s after three failed connections
   and always reconnects to Wi-Fi within about a minute.
+- **No second standby request after the Micra turns off:** when the
+  controller switched the scale off because the Micra went to standby, it
+  could then ask the cloud to put the already-off machine in standby again.
+  Standby when the scale turns off now reacts only when you switch the scale
+  off yourself.
 
 ## 2.1.0 — 2026-11-29
 

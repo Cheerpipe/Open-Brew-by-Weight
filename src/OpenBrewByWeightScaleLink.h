@@ -163,6 +163,7 @@ struct ScaleLinkSnapshot {
   uint32_t rejectedPackets = 0;
   uint32_t reconnects = 0;
   uint8_t lastDisconnectReason = 0;
+  bool lastDisconnectCommanded = false;  // a power-off the controller sent
   ScaleBleDiagnostics bleDiagnostics = {};
   uint32_t workerProgressAtMs = 0;
   bool timerValid = false;

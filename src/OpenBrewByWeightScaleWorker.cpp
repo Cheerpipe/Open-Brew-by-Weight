@@ -198,6 +198,7 @@ ScaleLinkState scaleLinkState = ScaleLinkState::DISCONNECTED;
 bool scaleConnecting = false;
 bool pendingScaleConnectIdleSync = false;
 uint32_t scaleDisconnectSequence = 0;
+bool scaleDisconnectCommanded = false;  // the last one ended a link we powered off
 uint32_t scaleConnectionGeneration = 0;
 uint32_t scalePacketSequence = 0;
 uint32_t scalePacketGaps = 0;
@@ -552,6 +553,7 @@ ScaleLinkSnapshot getScaleLinkSnapshot() {
   snapshot.rejectedPackets = scaleRejectedPackets;
   snapshot.reconnects = scaleReconnects;
   snapshot.lastDisconnectReason = scaleLastDisconnectReason;
+  snapshot.lastDisconnectCommanded = scaleDisconnectCommanded;
   snapshot.bleDiagnostics = scaleBleDiagnostics;
   snapshot.workerProgressAtMs = scaleWorkerProgressAtMs;
   snapshot.timerValid = scaleTimerValid;
@@ -584,11 +586,22 @@ void setScaleLinkState(ScaleLinkState state) {
   ScaleLinkState previous;
   uint32_t disconnectedGeneration = 0;
   uint32_t connectedGeneration = 0;
+  bool commandedPowerOff = false;
+  // Only a disconnect needs it; a connect never waits on the beep lock.
+  uint32_t poweredOffGeneration = 0;
+  if (state == ScaleLinkState::DISCONNECTED) {
+    portENTER_CRITICAL(&scaleBeepMux);
+    poweredOffGeneration = scalePowerOffBlockedGeneration;
+    portEXIT_CRITICAL(&scaleBeepMux);
+  }
   portENTER_CRITICAL(&scaleLinkMux);
   previous = scaleLinkState;
   if (scaleLinkState == ScaleLinkState::CONNECTED &&
       state == ScaleLinkState::DISCONNECTED) {
     disconnectedGeneration = scaleConnectionGeneration;
+    commandedPowerOff = poweredOffGeneration != 0 &&
+                        poweredOffGeneration == disconnectedGeneration;
+    scaleDisconnectCommanded = commandedPowerOff;
     ++scaleDisconnectSequence;
     lastScaleWeightAtMs = 0;
     scaleWeightUpdateIntervalMs = 0;
@@ -626,8 +639,7 @@ void setScaleLinkState(ScaleLinkState state) {
     scaleBatteryPct = 0;
   }
   portEXIT_CRITICAL(&scaleLinkMux);
-  if (disconnectedGeneration != 0 &&
-      scalePowerOffBlocksGeneration(disconnectedGeneration)) {
+  if (commandedPowerOff) {
     clearScalePowerOffLifecycle();
   } else if (previous != ScaleLinkState::CONNECTED &&
              state == ScaleLinkState::CONNECTED) {

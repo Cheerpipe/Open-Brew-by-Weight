@@ -15,6 +15,7 @@ void serviceMachineIntegrationScaleLink([[maybe_unused]] uint32_t now,
                                         [[maybe_unused]] bool scaleLinkUp,
                                         [[maybe_unused]] uint32_t scaleDisconnectSequence,
                                         [[maybe_unused]] uint8_t scaleDisconnectReason,
+                                        [[maybe_unused]] bool disconnectCommanded,
                                         [[maybe_unused]] bool machineBusy) {}
 void serviceMachineIntegrationMachinePower([[maybe_unused]] bool scaleLinkUp,
                                            [[maybe_unused]] bool scaleSupportsPowerOff,

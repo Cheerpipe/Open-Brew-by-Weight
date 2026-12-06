@@ -582,7 +582,9 @@ scale is switched off during one, that power-off is ignored completely and
 the shot finishes with its normal protections; nothing is queued for later.
 Starting a shot or rinse also cancels a shutdown command still waiting to run.
 If the live connection already shows the machine in standby, or the cloud
-reports it offline, nothing is sent.
+reports it offline, nothing is sent. Nothing is sent either when the scale
+turned off because the controller switched it off after the Micra went to
+standby (**Turn the scale off with the Micra**).
 
 The option only works with scales that report their power-off to the
 controller. Because the command travels through the La Marzocco cloud, a

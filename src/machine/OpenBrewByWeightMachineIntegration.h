@@ -39,7 +39,7 @@ inline void publishMachineIntegrationNetworkState(bool, bool, bool,
 inline bool hostMachineManualPower = false;
 inline void publishMachineIntegrationManualPower(bool enabled) { hostMachineManualPower = enabled; }
 inline void serviceMachineIntegrationScaleLink(uint32_t, bool, uint32_t,
-                                               uint8_t, bool) {}
+                                               uint8_t, bool, bool) {}
 inline void serviceMachineIntegrationMachinePower(bool, bool, bool) {}
 inline MachinePower hostMachinePowerState = MachinePower::UNKNOWN;
 inline MachinePower machineIntegrationPowerState() { return hostMachinePowerState; }
@@ -102,10 +102,11 @@ void publishMachineIntegrationManualPower(bool enabled);
 // integration can apply its own scale power-off policy. The stopper stays a
 // coordinator and owns no machine logic. machineBusy: relay closed or a
 // backflush in progress (the loop's own backflush observation).
+// disconnectCommanded: the controller powered that link off itself.
 void serviceMachineIntegrationScaleLink(uint32_t now, bool scaleLinkUp,
                                         uint32_t scaleDisconnectSequence,
                                         uint8_t scaleDisconnectReason,
-                                        bool machineBusy);
+                                        bool disconnectCommanded, bool machineBusy);
 // Forwards one machine power observation per control loop plus the scale
 // link's ability to accept a power-off command; the integration decides
 // whether the connected scale is switched off and publishes its discovery

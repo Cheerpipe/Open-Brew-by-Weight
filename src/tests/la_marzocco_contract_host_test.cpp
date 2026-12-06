@@ -588,6 +588,12 @@ int main() {
   assert(!shutdown.service(121000, scale, shutdownOff, true));
   assert(!shutdown.pending());
   assert(!shutdown.service(140000, scale, shutdownOptions15s, true));
+  // The controller's own power-off (the machine went off first) never arms.
+  scale.disconnectSequence = 9;
+  scale.disconnectCommanded = true;
+  assert(!shutdown.service(150000, scale, shutdownOptionsImmediate, true));
+  assert(!shutdown.pending());
+  scale.disconnectCommanded = false;
 
   const uint8_t powerOnOptions =
       LA_MARZOCCO_DEFAULT_OPTIONS | LA_MARZOCCO_POWER_ON_WITH_SCALE;

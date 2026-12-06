@@ -1061,7 +1061,8 @@ void loop() {
       loopScaleLink.state == ScaleLinkState::CONNECTED;
   serviceMachineIntegrationScaleLink(
       loopStartedAtMs, loopScaleConnected, loopScaleLink.disconnectSequence,
-      loopScaleLink.lastDisconnectReason, loopMachineBusy);
+      loopScaleLink.lastDisconnectReason, loopScaleLink.lastDisconnectCommanded,
+      loopMachineBusy);
   serviceMachineIntegrationMachinePower(
       loopScaleConnected, loopScaleLink.features.has(ScaleFeaturePowerOff),
       loopMachineBusy);
