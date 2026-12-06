@@ -3,6 +3,8 @@
 #include "OpenBrewByWeightDomain.h"
 #include "OpenBrewByWeightLoopGapAudit.h"
 
+#include <time.h>
+
 namespace openbrewbyweight {
 
 // Curated audit classification for the durable audit latch: rare, high-signal
@@ -158,6 +160,35 @@ inline void formatAuditRecordDetail(const AuditRecord &record, char *output,
     snprintf(output + used, capacity - used, "%s%s", used > 0 ? " " : "",
              excerpt);
   }
+}
+
+// One tab-separated export line (when, level, category, event, detail),
+// holding the same detail as the Web UI so no record ends the export. A record with
+// no wall time was captured before the clock synchronized: the line says so
+// instead of inventing a date. Manual UTC formatting keeps the newlib locale
+// machinery (strftime) out of the image.
+constexpr size_t AUDIT_EXPORT_LINE_BYTES = AUDIT_DETAIL_BYTES + 128;
+inline size_t formatAuditExportLine(const AuditRecord &record, char *output,
+                                    size_t capacity) {
+  char when[80] = "unset";  // GCC's worst-case int widths
+  if (record.wallSec != 0) {
+    const time_t seconds = static_cast<time_t>(record.wallSec);
+    struct tm utc = {};
+    gmtime_r(&seconds, &utc);
+    snprintf(when, sizeof(when), "%04d-%02d-%02d %02d:%02d:%02d UTC",
+             utc.tm_year + 1900, utc.tm_mon + 1, utc.tm_mday, utc.tm_hour,
+             utc.tm_min, utc.tm_sec);
+  }
+  const int prefix = snprintf(
+      output, capacity, "%s\t%s\t%s\t%s\t", when,
+      logLevelName(static_cast<LogLevel>(record.level)),
+      debugCategoryName(static_cast<DebugCategory>(record.category)),
+      debugCodeName(static_cast<DebugCode>(record.code)));
+  if (prefix <= 0 || static_cast<size_t>(prefix) >= capacity) return 0;
+  const size_t room = capacity - static_cast<size_t>(prefix);
+  formatAuditRecordDetail(record, output + prefix,
+                          room < AUDIT_DETAIL_BYTES ? room : AUDIT_DETAIL_BYTES);
+  return strlen(output);
 }
 
 // Ring latch for classified audit events only; common debug traffic never

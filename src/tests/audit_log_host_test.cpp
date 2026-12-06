@@ -305,6 +305,41 @@ static void testLoopGapEpisodes() {
   assert(latched && decision.detail);
 }
 
+// A loop-gap record carries the longest detail: its export line must hold
+// all of it, past the 256 characters that once ended the export.
+void testExportLineHoldsTheLongestDetail() {
+  LoopGapAudit gap;
+  gap.idleMs = gap.delayMs = gap.dispatchMs = gap.core0IdleMs = 65535;
+  gap.powerProfile = gap.cpuMhz = 240;
+  for (size_t i = 0; i < GAP_TOP_PHASES; ++i) {
+    gap.phase[i] = static_cast<uint8_t>(i + 1);
+    gap.phase100us[i] = 65535;
+  }
+  gap.activity = 0xffff;
+  gap.mutex = 1;
+  gap.mutex100us = gap.core0TaskMs = gap.core1TaskMs = 65535;
+  gap.core0Task = gap.core1Task = 1;
+  gap.context = 0xff;
+  gap.rssi = -128;
+  gap.wifi = 1;
+  gap.windowHighGaps = gap.core1MissedTicks4ms = gap.core0MissedTicks4ms = 255;
+  AuditRecord record;
+  record.code = static_cast<uint8_t>(DebugCode::HEALTH_LOOP_GAP);
+  record.level = static_cast<uint8_t>(LogLevel::WARNING);
+  record.argument1 = 65535;
+  encodeLoopGapAudit(gap, record.extension);
+  char detail[AUDIT_DETAIL_BYTES];
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  char line[AUDIT_EXPORT_LINE_BYTES];
+  const size_t length = formatAuditExportLine(record, line, sizeof(line));
+  assert(length > 256 && length == strlen(line));
+  assert(strncmp(line, "unset\t", 6) == 0);
+  assert(strcmp(line + length - strlen(detail), detail) == 0);
+  record.wallSec = 1796515200;  // 2026-12-06 00:00:00 UTC
+  assert(formatAuditExportLine(record, line, sizeof(line)) > length);
+  assert(strncmp(line, "2026-12-06 00:00:00 UTC\t", 24) == 0);
+}
+
 int main() {
   testClassification();
   testLatchCaptureAndPaging();
@@ -314,6 +349,7 @@ int main() {
   testFormatAuditRecordDetail();
   testTickOccupancy();
   testLoopGapEpisodes();
+  testExportLineHoldsTheLongestDetail();
   printf("audit_log_host_test PASSED\n");
   return 0;
 }

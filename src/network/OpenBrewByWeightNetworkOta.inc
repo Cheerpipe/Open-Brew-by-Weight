@@ -745,9 +745,7 @@ esp_err_t OpenBrewByWeightNetwork::scaleProfileDownloadHandler(
 
 // Full audit-log export: the merged durable window + latch, oldest first,
 // one record per line with the composed detail rebuilt from the stored
-// whole-gram arguments and excerpt. When a record has no wall time it was
-// captured before the clock synchronized; the line says so instead of
-// inventing a date.
+// whole-gram arguments and excerpt.
 esp_err_t OpenBrewByWeightNetwork::auditLogExportHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.requireAdminUnlock(request)) return ESP_OK;
@@ -785,27 +783,9 @@ esp_err_t OpenBrewByWeightNetwork::auditLogExportHandler(httpd_req_t *request) {
     if (count == 0) break;
     for (size_t index = 0; ok && index < count; ++index) {
       const AuditRecord &record = batch[index];
-      // Sized for GCC's worst-case int widths; manual UTC formatting keeps
-      // the newlib locale machinery (strftime) out of the image.
-      char when[80];
-      if (record.wallSec != 0) {
-        const time_t seconds = static_cast<time_t>(record.wallSec);
-        struct tm utc = {};
-        gmtime_r(&seconds, &utc);
-        snprintf(when, sizeof(when), "%04d-%02d-%02d %02d:%02d:%02d UTC",
-                 utc.tm_year + 1900, utc.tm_mon + 1, utc.tm_mday, utc.tm_hour,
-                 utc.tm_min, utc.tm_sec);
-      } else {
-        snprintf(when, sizeof(when), "unset");
-      }
-      char detail[AUDIT_DETAIL_BYTES];
-      formatAuditRecordDetail(record, detail, sizeof(detail));
-      ok = sink.linef("%s\t%s\t%s\t%s\t%s", when,
-                      logLevelName(static_cast<LogLevel>(record.level)),
-                      debugCategoryName(
-                          static_cast<DebugCategory>(record.category)),
-                      debugCodeName(static_cast<DebugCode>(record.code)),
-                      detail);
+      char line[AUDIT_EXPORT_LINE_BYTES];
+      const size_t length = formatAuditExportLine(record, line, sizeof(line));
+      ok = length != 0 && sink.line(line, length);
       after = record.sequence;
     }
     if (count < 8) break;
