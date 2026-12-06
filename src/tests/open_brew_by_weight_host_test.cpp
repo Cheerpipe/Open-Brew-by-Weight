@@ -7772,6 +7772,29 @@ void w87c_runtime_persist_io_backoff_is_bounded_and_resets() {
   CHECK(runtimePersistIoRetryMs == 0);
 }
 
+// Field log: the learned offset waited for the paddle to go down after an
+// automatic stop. It waits through the shot and lands while the paddle stays on.
+void w87d_runtime_persist_lands_while_the_paddle_stays_on_after_a_stop() {
+  resetHarness(false, true);
+  reachReadyFromBoot();
+  startCycle();
+  advanceToBrew();
+  const uint32_t attempts = hostRuntimePersistAttempts;
+  queueRuntimePersist(RUNTIME_PERSIST_REASON_OFFSET);
+  runLoopAfter(RUNTIME_PERSIST_DEBOUNCE_MS + 1);
+  CHECK(runtimePersistPending && hostRuntimePersistAttempts == attempts);
+  endBbwProtectionForTests();
+  publishWeight(1.0f, hostMillis + 200);
+  shot.expectedEndS = 1.0f;
+  runLoopAfter(1000);
+  loop();
+  for (uint32_t waited = 0; shotTrace().capturing() && waited < 30000; waited += 100)
+    runLoopAfter(100);
+  runLoopAfter(RUNTIME_PERSIST_DEBOUNCE_MS + 1);
+  CHECK(stopperState == StopperState::REQUIRES_OFF && rawActivatorOn);
+  CHECK(!runtimePersistPending && hostRuntimePersistAttempts > attempts);
+}
+
 void w88_save_network_flush_includes_live_runtime() {
   resetHarness(false, false);
   reachReadyFromBoot();
@@ -27973,6 +27996,7 @@ const TestCase testCases[] = {
     {"W95", w95_default_preset_loads_on_first_scale_connect},
     {"W90d", w90d_partial_preset_save_writes_only_sent_fields},
     {"W87c", w87c_runtime_persist_io_backoff_is_bounded_and_resets},
+    {"W87d", w87d_runtime_persist_lands_while_the_paddle_stays_on_after_a_stop},
     {"HQ01", hq01_quick_settings_are_session_only},
     {"HQ02", hq02_quick_settings_revert_after_duration},
     {"HQ03", hq03_quick_settings_patch_is_one_change},

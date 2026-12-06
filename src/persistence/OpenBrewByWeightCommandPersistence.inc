@@ -1379,8 +1379,9 @@ void serviceRuntimePersistence(
   settingsPersistMux.unlock();
   if (inFlight || maintenanceLease.active ||
       tickBefore(millis(), runtimePersistRetryAtMs) ||
-      !controlAllowsConfigurationNow() ||
-      !durableFlashWriteAllowed(false, link.connecting)) {
+      !durableFlashWriteAllowed(
+          session.active || controlDefersDurableWrites(publishedControlGate),
+          link.connecting)) {
     return;
   }
   if (!dispatchSettingsPersist()) {
@@ -1397,8 +1398,9 @@ void serviceRuntimePersistence(
   }
   if (!runtimePersistPending || maintenanceLease.active ||
       tickBefore(millis(), runtimePersistRetryAtMs) ||
-      !controlAllowsConfigurationNow() ||
-      !durableFlashWriteAllowed(false, link.connecting)) {
+      !durableFlashWriteAllowed(
+          session.active || controlDefersDurableWrites(publishedControlGate),
+          link.connecting)) {
     return;
   }
   ++hostRuntimePersistAttempts;
