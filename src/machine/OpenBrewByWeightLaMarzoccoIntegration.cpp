@@ -28,9 +28,9 @@ std::atomic<uint8_t> laMarzoccoScaleOptions{0};
 std::atomic<bool> laMarzoccoAccountConfigured{false};
 
 // A standby command is pointless once the machine is already effectively off.
-// A stale poll cache or
-// a retained OFF counts as unknown, not off: the redundant command is
-// re-validated anyway. Only our own standby in flight (optimistic OFF) skips.
+// A stale poll cache or a retained OFF counts as unknown, not off: the
+// redundant command is re-validated anyway. Only our own standby in flight
+// (optimistic OFF) skips.
 bool machineEffectivelyOff() {
   const LaMarzoccoStatus status = service.statusPoll();
   const bool trusted = !service.statusPollStale();
