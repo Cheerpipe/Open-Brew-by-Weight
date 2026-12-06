@@ -1969,7 +1969,12 @@ class NimbleScaleClient {
     stateEnteredAtMs_ = nowMs();
     stateTimeoutMs_ = timeoutMs;
     stateDeadlineArmed_ = timeoutMs != 0;
-    const bool released = state == State::Ready && acquisitionHeld_;
+    // Ready and the end of every attempt (Idle) release the acquisition hold
+    // in the same lock as the state change: an advertisement racing a failed
+    // attempt cannot re-arm it, and a scale that keeps advertising cannot
+    // keep it past the attempt.
+    const bool released = (state == State::Ready || state == State::Idle) &&
+                          acquisitionHeld_;
     if (released) acquisitionHeld_ = false;
     portEXIT_CRITICAL(&mux_);
     if (released) notifyAcquisition(false, nowMs());
@@ -2770,13 +2775,6 @@ class NimbleScaleClient {
 
   bool finishLink(bool terminatePeer, ScaleDisconnectReason reason,
                   int32_t rawStatus) {
-    // The acquisition hold covers one attempt. A failed one must release it:
-    // a scale that keeps advertising restarts the absence timer forever.
-    portENTER_CRITICAL(&mux_);
-    const bool acquisitionReleased = acquisitionHeld_;
-    acquisitionHeld_ = false;
-    portEXIT_CRITICAL(&mux_);
-    if (acquisitionReleased) notifyAcquisition(false, nowMs());
     if (reason == ScaleDisconnectReason::HOST_RESET) {
       portENTER_CRITICAL(&mux_);
       linkCleanupOperation_ = 0;

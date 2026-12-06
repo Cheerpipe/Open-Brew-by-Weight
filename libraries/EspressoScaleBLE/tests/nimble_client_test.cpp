@@ -728,6 +728,25 @@ static void run() {
     facade.setAcquisitionObserver(nullptr);
   }
   {
+    // An advertisement that races the release at the end of an attempt
+    // cannot re-arm the hold after the attempt is over.
+    NimbleScaleClient c(false);
+    static NimbleScaleClient *racing = nullptr;
+    static bool held = false;
+    racing = &c;
+    EspressoScaleBLE facade(false);
+    facade.setAcquisitionObserver([](bool value, uint32_t) {
+      held = value;
+      if (!value) advertise(*racing, BLE_HCI_ADV_RPT_EVTYPE_ADV_IND);
+    });
+    CHECK(c.beginConfiguredScan(false));
+    advertise(c, BLE_HCI_ADV_RPT_EVTYPE_ADV_IND);
+    CHECK(held);
+    c.disconnect();
+    CHECK(!held && !c.acquisitionHeld_);
+    facade.setAcquisitionObserver(nullptr);
+  }
+  {
     NimbleScaleClient c(false); ready(c);
     testOnSubmit=[] { xTaskNotifyGive(xTaskGetCurrentTaskHandle()); };
     testOnWait=[] { complete(); };
