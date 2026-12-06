@@ -6174,7 +6174,14 @@ void d13b2_scale_power_off_outcome_follows_the_link_end() {
     executeScalePowerOffCommand();
     CHECK(scaleWarningContains("Power off sent to the scale", LogLevel::INFO) == remote);
     CHECK(scaleWarningContains("Power off not sent: write failed", LogLevel::ERROR) == !remote);
+    // The link it ends is published as one the controller powered off.
+    setScaleConnected(false);
+    CHECK(getScaleLinkSnapshot().lastDisconnectCommanded);
   }
+  // A scale switched off by hand afterwards is not.
+  setScaleConnected(true);
+  setScaleConnected(false);
+  CHECK(!getScaleLinkSnapshot().lastDisconnectCommanded);
 }
 
 // The Mini supports shutdown with the same 0x15 opcode as the Ultra
