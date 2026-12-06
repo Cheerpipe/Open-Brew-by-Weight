@@ -697,6 +697,7 @@ class NimbleScaleClient {
         lastWeightPacket_ = frame.receivedAtMs;
         hasWeightPacket_ = true;
         backoff_.reset();
+        failedConnects_ = 0;
         portENTER_CRITICAL(&mux_);
         if (!timing_.has(ScaleBleTimingFirstWeight)) {
           timing_.firstWeightMs = frame.receivedAtMs;
@@ -2917,12 +2918,16 @@ class NimbleScaleClient {
                           generation_ << 8);
       const uint32_t delayMs = backoff_.schedule(nowMs());
       ++backoffCount_;
-      // A peer that keeps failing its connection rests, so its advertisements
-      // stop starting attempts that hold the radio for the whole sequence.
+      // A peer whose connection fails three times in a row rests, so its
+      // advertisements stop starting attempts that hold the radio. Unlike the
+      // backoff, the count leaves out lost working links; both restart at
+      // the first weight.
       if (previous != State::Ready && previous != State::Scanning &&
-          previous != State::Backoff &&
-          backoff_.failureCount() >= kFailedConnectCooldownAttempts) {
-        cooldownSelected(kFailedConnectCooldownMs);
+          previous != State::Backoff) {
+        if (failedConnects_ < kFailedConnectCooldownAttempts) ++failedConnects_;
+        if (failedConnects_ == kFailedConnectCooldownAttempts) {
+          cooldownSelected(kFailedConnectCooldownMs);
+        }
       }
       if (reason == ScaleDisconnectReason::SCAN_START_FAILED || communicationSilenced() ||
           linkCleanupPending()) {
@@ -3193,6 +3198,7 @@ class NimbleScaleClient {
   uint32_t cleanupCount_ = 0;
   uint32_t duplicateCleanups_ = 0;
   uint32_t backoffCount_ = 0;
+  uint8_t failedConnects_ = 0;
   uint32_t lastAdvertisementToConnectMs_ = 0;
   uint32_t lastAdvertisementToReadyMs_ = 0;
   uint32_t lastAdvertisementToFirstWeightMs_ = 0;

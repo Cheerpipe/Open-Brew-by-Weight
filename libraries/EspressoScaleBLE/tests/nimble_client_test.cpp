@@ -696,13 +696,15 @@ static void run() {
   }
   {
     // An advertising scale that never completes a connection: every failed
-    // attempt releases the acquisition hold, and after a few its
-    // advertisements rest for the cooldown instead of re-arming it.
-    NimbleScaleClient c(false);
+    // attempt releases the acquisition hold, and after three its
+    // advertisements rest for the cooldown instead of re-arming it. The
+    // working link it lost first (the scale switched off) is not one of them.
+    NimbleScaleClient c(false); ready(c);
+    c.finishLink(false, ScaleDisconnectReason::REMOTE_DISCONNECTED,
+                 BLE_HS_HCI_ERR(0x15));
     static bool held = false;
     EspressoScaleBLE facade(false);
     facade.setAcquisitionObserver([](bool value, uint32_t) { held = value; });
-    CHECK(c.beginConfiguredScan(false));
     auto attempt = [&] {
       if (c.state_ == NimbleScaleClient::State::Backoff) {
         testNowMs += c.backoff_.remainingMs(testNowMs);
@@ -723,7 +725,7 @@ static void run() {
     testNowMs += kFailedConnectCooldownMs;
     attempt();
     CHECK(c.connectAttemptsTotal_ == kFailedConnectCooldownAttempts + 1U);
-    CHECK(c.backoff_.failureCount() == kFailedConnectCooldownAttempts + 1U);
+    CHECK(c.backoff_.failureCount() == kFailedConnectCooldownAttempts + 2U);
     CHECK(c.state_ == NimbleScaleClient::State::Backoff && !held);
     facade.setAcquisitionObserver(nullptr);
   }
