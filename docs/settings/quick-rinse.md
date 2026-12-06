@@ -20,6 +20,21 @@ from the original start, and the reported duration matches. A rinse that
 starts from idle (Released hold, Armed, web) runs for the full duration
 from its start.
 
+## Stop a rinse early
+
+You can end a rinse before its time is up:
+
+- **Paddle:** flip it ON and back OFF. The rinse stops as soon as the paddle
+  is OFF again.
+- **Switch:** press it once. The rinse stops on the press, or when you let go
+  if **Start/stop on** is set to **Released**.
+
+While the paddle is ON, the rinse timer waits for you. If you leave the paddle
+ON for longer than the **Rinse gesture** time, the rinse turns into a manual
+shot: the group keeps running until you flip the paddle OFF, with no stop by
+weight. Its time counts from when the water first started. The switch can only
+stop a rinse; it never turns one into a shot.
+
 **Settings → Shared settings → Quick rinse** is shown on paddle, momentary,
 and reed firmware. Home **Start rinse** follows the same Quick rinse setting.
 

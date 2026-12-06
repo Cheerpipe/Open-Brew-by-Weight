@@ -619,6 +619,31 @@ void t_rinse_press_demotes_and_pulses() {
   CHECK(!rinseActuationActive);
 }
 
+void t_press_during_rinse_ends_it_with_one_stop_pulse() {
+  resetMomentaryHarness();
+  enableFirmwareRinseForTest();
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS + 1);
+  pressDown();
+  runLoopAfter(runtimeConfig.rinseGestureMs);
+  runLoopAfter(runtimeStopPulseMs(runtimeConfig) + 1);
+  releaseUp();
+  CHECK(stopperState == StopperState::RINSE);
+  const size_t closedBefore = hostRelayClosedWrites;
+  pressDown();
+  CHECK(stopperState == StopperState::REQUIRES_OFF);
+  CHECK(session.endReason == EndReason::ACTIVATOR);
+  CHECK(!rinseActuationActive);
+  CHECK(!momentarySkipFirmwareStopPulse);
+  CHECK(pulseOutputActive);
+  CHECK(!pulseOutputIsStart);
+  runLoopAfter(runtimeStopPulseMs(runtimeConfig) + 1);
+  CHECK(!getRelaySafetySnapshot().closed);
+  CHECK(hostRelayClosedWrites == closedBefore + 1);
+  releaseUp();
+  CHECK(stopperState == StopperState::READY);
+  CHECK(!getRelaySafetySnapshot().closed);
+}
+
 void t_rinse_release_mode_starts_directly() {
   prepareQueuedIdleTare();
   enableFirmwareRinseForTest();
@@ -2461,6 +2486,7 @@ const TestCase kTests[] = {
     {"P41", t_release_mode_long_press_ignored_as_start},
     {"P60", t_rinse_press_demotes_and_pulses},
     {"P61", t_rinse_release_mode_starts_directly},
+    {"P61B", t_press_during_rinse_ends_it_with_one_stop_pulse},
     {"P62", t_rinse_does_not_start_during_running_shot},
     {"P63", t_rinse_armed_noscale_long_press_consumes_guard},
     {"P63B", t_rinse_armed_noscale_long_press_allowed_runs},

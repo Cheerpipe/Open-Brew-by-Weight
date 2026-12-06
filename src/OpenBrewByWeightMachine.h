@@ -106,6 +106,8 @@ inline bool machineSupportsRinse() { return runtimeConfig.rinseEnabled; }
 // A paddle ON may still classify as a short ON->OFF rinse. Keep a rejected
 // start pending until that gesture window has elapsed.
 constexpr bool machineBlockedStartNeedsHoldQualification() { return true; }
+// A held paddle keeps the group running, so it can take a rinse over.
+constexpr bool machineActivatorHoldsRun() { return true; }
 inline void machineNoteFirmwareStop() {
   if (activatorOn || rawActivatorOn) {
     machineActivatorDriveSuppressedThisHold = true;
@@ -164,6 +166,8 @@ inline uint32_t machineStopCommandLatencyMs() {
 // A momentary start edge is already a complete attempt. In particular,
 // release mode has no active hold left by the time REQUEST_START is emitted.
 constexpr bool machineBlockedStartNeedsHoldQualification() { return false; }
+// A press only toggles the machine: during a rinse it can only stop it.
+constexpr bool machineActivatorHoldsRun() { return false; }
 inline void machineBeginCycle(bool) {}
 inline void machineEndCycle() { rinseActuationActive = false; }
 constexpr bool machineHidesPhysicalStop() { return false; }

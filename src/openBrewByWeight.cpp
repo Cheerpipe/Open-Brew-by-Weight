@@ -264,6 +264,8 @@ struct CycleSession {
   uint32_t circuitClosedAtMs = 0;
   // Mirror of rinseClock.startedAtMs after the stopper accepts. Tests only.
   uint32_t rinseStartedAtMs = 0;
+  // Activator hold that took a running rinse over (0 = none).
+  uint32_t rinseTakeoverAtMs = 0;
   uint32_t postTareBaselineDeadlineMs = 0;
   uint32_t stopTimerRetryDeadlineMs = 0;
   uint32_t stopTimerLastAttemptMs = 0;

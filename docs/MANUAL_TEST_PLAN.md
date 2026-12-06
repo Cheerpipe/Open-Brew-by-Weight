@@ -97,6 +97,7 @@ and [target traces](P2_TARGET_TRACE.md), not by a historical pass.
 | ID | Procedure | Expected result |
 | --- | --- | --- |
 | M03 | With **Quick rinse** ON, from Ready turn paddle ON for less than the rinse gesture threshold, then OFF. | Rinse starts, machine circuit remains closed for configured rinse duration, then opens. With Quick rinse OFF, the same short ON→OFF is a shot, not `RINSE`. |
+| M03b | With **Quick rinse** ON, start a rinse; during it flip the paddle ON→OFF quickly. Start another and leave the paddle ON past the rinse gesture, then OFF. On a momentary build, press the switch once during a rinse. | Quick ON→OFF opens the machine circuit at OFF. A held ON keeps the group running past the rinse duration as a manual shot until OFF. The switch press ends the rinse with one stop pulse and the machine stays off. The Web UI log shows each cycle end. |
 | M04 | Hold paddle ON past the rinse gesture with a connected scale. | State becomes `BREW` quickly (after debounce/BLE); first drops beep when coffee starts (independent of the retare window). |
 | M05 | Repeat M04 with beep disabled. | Brew starts normally and no first-drops beep command is sent. |
 | M06 | With Natural paddle mode and Quick rinse off, turn paddle OFF during brew/manual. | Machine circuit opens immediately; next cycle requires normal rearm. |

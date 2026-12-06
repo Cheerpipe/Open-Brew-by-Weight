@@ -263,7 +263,7 @@ Source: `OpenBrewByWeightBrewTypes.h`, orchestrated in `openBrewByWeight.cpp`.
 | `REQUIRES_OFF` | Cycle over (or start refused after a trip) while the activator is still ON. Machine circuit must stay open until a stable activator OFF. Prevents an immediate re-close. |
 | `READY` | Idle. Waiting for a start gesture. Machine circuit is open. |
 | `BREW` | Shot in progress with weight and/or timer policy. Machine circuit is closed (unless safety already opened it). Includes timer-only BBW-off shots that started with a scale (Max BBW time not armed; 60 s cap only). |
-| `RINSE` | Timed group-head rinse. Activator edges are ignored until the rinse duration elapses. A rinse demoted from a running shot anchors the clock to the original activation, so the pre-classification time counts toward the duration and the reported duration equals the configured one; a rinse started from idle runs the full duration from its start. Not stored in shot history. |
+| `RINSE` | Timed group-head rinse. A stop edge (paddle OFF, momentary stop press) ends it at once (`EndReason::ACTIVATOR`). A paddle ON takes it over: the rinse timer pauses, and a hold reaching the rinse gesture turns it into `MANUAL_NO_SCALE` timed from the original activation; momentary presses never take a rinse over (`machineActivatorHoldsRun()`). A rinse demoted from a running shot anchors the clock to the original activation, so the pre-classification time counts toward the duration and the reported duration equals the configured one; a rinse started from idle runs the full duration from its start. Not stored in shot history. |
 | `MANUAL_NO_SCALE` | Shot in progress without weight stop (no usable scale at start, or BBW off without treating it as timer-only brew). Ends on activator OFF, rinse demotion, or the 60 s firmware cap — not Max BBW time. |
 
 ### Events (inputs)
@@ -277,7 +277,8 @@ Source: `OpenBrewByWeightBrewTypes.h`, orchestrated in `openBrewByWeight.cpp`.
 | Weight cut due | Weight control | `finalizeCycle` with `SCALE_THRESHOLD` or a guard `EndReason`. |
 | Cup removed | Cup presence | Optional cut (`CUP_REMOVED`) if cup-stop is enabled. |
 | A→M deadline | Weight control suspended | Cut (`AUTO_TO_MANUAL_GUARD`) if the guard is enforced. |
-| Rinse duration elapsed | Timer | `RINSE_COMPLETE` → `READY` or `REQUIRES_OFF`. |
+| Rinse duration elapsed | Timer | `RINSE_COMPLETE` → `READY` or `REQUIRES_OFF`, unless a paddle hold has taken the rinse over. |
+| Activator edge during `RINSE` | User intent | Stop edge: end the rinse (`ACTIVATOR`). Paddle ON: take over; OFF ends it, a hold through the rinse gesture continues as `MANUAL_NO_SCALE`. |
 | Web Stop / Web start / rinse | Web command | Same as the activator, but `ControlSource::WEB`. Physical activator always wins (`PHYSICAL_OVERRIDE`). |
 | Safety trip / arm failure | Relay safety | `RELAY_SAFETY_FAILURE` or wall/hard-limit reasons; next state `REQUIRES_OFF` if the activator is ON. |
 | Physical activator while Web cycle | User intent | Immediate finalize, `PHYSICAL_OVERRIDE`. |

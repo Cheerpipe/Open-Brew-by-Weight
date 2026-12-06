@@ -601,6 +601,19 @@ bool enterRinse() {
   return true;
 }
 
+// The shot keeps the rinse's start, so its time counts from the activation.
+void promoteRinseToManualShot() {
+  rinseClear();
+  session.rinseStartedAtMs = 0;
+  session.rinseTakeoverAtMs = 0;
+  session.retareEnded = true;
+  session.bbwProtectionEnded = true;
+  outboundShotActive.store(true, std::memory_order_release);
+  inhibitMachineIntegrationCloud();
+  addDebugEvent(DebugCategory::STATE, DebugCode::MANUAL_CYCLE_STARTED);
+  transitionTo(StopperState::MANUAL_NO_SCALE);
+}
+
 void enterBrewOrManualFromStart() {
   if (session.config.timerOnly && session.startedWithScale) {
     addDebugEvent(DebugCategory::STATE, DebugCode::TIMER_ONLY_BREW_STARTED);
@@ -815,8 +828,18 @@ void stateMachineTask() {
       return;
 
     case StopperState::RINSE:
-      // Physical edges are consumed by the machine while rinsing.
-      if (rinseDeadlineReached()) {
+      // A stop edge ends the rinse at once. A paddle ON takes it over: the
+      // rinse timer pauses, and a hold through the rinse gesture keeps the
+      // group running as a manual shot.
+      if (intent.turnedOff) {
+        finalizeCycle(EndReason::ACTIVATOR, nextStateForUserHold(intent));
+      } else if (intent.turnedOn && machineActivatorHoldsRun()) {
+        session.rinseTakeoverAtMs = millis();
+      } else if (session.rinseTakeoverAtMs != 0) {
+        if (elapsedMs(session.rinseTakeoverAtMs) >= runtimeConfig.rinseGestureMs) {
+          promoteRinseToManualShot();
+        }
+      } else if (rinseDeadlineReached()) {
         finalizeCycle(EndReason::RINSE_COMPLETE, nextStateForUserHold(intent));
       }
       return;

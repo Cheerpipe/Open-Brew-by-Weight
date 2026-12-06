@@ -1422,28 +1422,44 @@ void t07_scale_prediction_requires_release_after_stop() {
   CHECK(commandCount(ScaleCommandType::STOP_TIMER) == 1);
 }
 
-void t08_on_during_rinse_is_ignored() {
+void t08_on_during_rinse_pauses_rinse_timer() {
   resetHarness(false, false);
   reachReadyFromBoot();
   const uint32_t rawOnAt = startCycle();
   releaseAtPhysicalDuration(rawOnAt, 500);
   CHECK(stopperState == StopperState::RINSE);
-  const uint32_t rinseStarted = session.rinseStartedAtMs;
+  const uint32_t deadline = session.rinseStartedAtMs + runtimeConfig.rinseDurationMs;
+  runLoopAfter(deadline - hostMillis - 2 * ACTIVATOR_DEBOUNCE_MS);
   setRawPaddle(true);
   runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  runLoopAfter(runtimeConfig.rinseGestureMs / 2);
+  CHECK(tickAfter(hostMillis, deadline));
   CHECK(stopperState == StopperState::RINSE);
-  CHECK(session.rinseStartedAtMs == rinseStarted);
+  CHECK(getRelaySafetySnapshot().closed);
+  setRawPaddle(false);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  CHECK(stopperState == StopperState::READY);
+  CHECK(session.endReason == EndReason::ACTIVATOR);
+  CHECK(!getRelaySafetySnapshot().closed);
 }
 
-void t09_rinse_ending_on_requires_off() {
+void t09_on_held_through_gesture_turns_rinse_into_manual_shot() {
   resetHarness(false, false);
   reachReadyFromBoot();
   const uint32_t rawOnAt = startCycle();
   releaseAtPhysicalDuration(rawOnAt, 500);
   setRawPaddle(true);
   runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
-  runLoopAfter(runtimeConfig.rinseDurationMs - elapsedMs(session.rinseStartedAtMs));
-  CHECK(stopperState == StopperState::REQUIRES_OFF);
+  runLoopAfter(runtimeConfig.rinseGestureMs);
+  CHECK(stopperState == StopperState::MANUAL_NO_SCALE);
+  CHECK(session.startedAtMs == rawOnAt + ACTIVATOR_DEBOUNCE_MS);
+  runLoopAfter(runtimeConfig.rinseDurationMs);
+  CHECK(stopperState == StopperState::MANUAL_NO_SCALE);
+  CHECK(getRelaySafetySnapshot().closed);
+  setRawPaddle(false);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  CHECK(stopperState == StopperState::READY);
+  CHECK(session.endReason == EndReason::ACTIVATOR);
   CHECK(!getRelaySafetySnapshot().closed);
 }
 
@@ -1741,26 +1757,22 @@ void t27_configuration_is_rejected_while_cycle_is_active() {
   CHECK(session.config.goalWeightDg == DEFAULT_GOAL_WEIGHT_DG + 60);
 }
 
-void t28_paddle_motion_cannot_cancel_or_extend_rinse() {
+void t28_paddle_on_off_ends_rinse() {
   resetHarness(false, false);
   reachReadyFromBoot();
   const uint32_t rawOnAt = startCycle();
   releaseAtPhysicalDuration(rawOnAt, 400);
-  const uint32_t rinseDeadline = session.rinseStartedAtMs + runtimeConfig.rinseDurationMs;
+  CHECK(stopperState == StopperState::RINSE);
 
   setRawPaddle(true);
   runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
   setRawPaddle(false);
   runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
-  setRawPaddle(true);
-  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
-  CHECK(stopperState == StopperState::RINSE);
-  CHECK(session.rinseStartedAtMs + runtimeConfig.rinseDurationMs == rinseDeadline);
-
-  runLoopAfter(rinseDeadline - hostMillis - 1);
-  CHECK(stopperState == StopperState::RINSE);
-  runLoopAfter(1);
-  CHECK(stopperState == StopperState::REQUIRES_OFF);
+  CHECK(stopperState == StopperState::READY);
+  CHECK(session.endReason == EndReason::ACTIVATOR);
+  CHECK(!getRelaySafetySnapshot().closed);
+  runLoopAfter(runtimeConfig.rinseDurationMs);
+  CHECK(stopperState == StopperState::READY);
   CHECK(!getRelaySafetySnapshot().closed);
 }
 
@@ -24204,7 +24216,7 @@ void pm29_paddle_gestures_are_logged_and_traced() {
           "on off>stop" + std::to_string(static_cast<int>(mode)));
   }
 
-  // A rinse gesture, then edges the rinse consumes: no result for those.
+  // A rinse gesture, then ON→OFF ends the rinse: no paddle result for those.
   resetHarness(false, true);
   reachReadyFromBoot();
   runtimeConfig.paddleMode = static_cast<uint8_t>(PaddleMode::AUTO);
@@ -24212,13 +24224,12 @@ void pm29_paddle_gestures_are_logged_and_traced() {
   const uint32_t rawOnAt = startCycle();
   releaseAtPhysicalDuration(rawOnAt, runtimeConfig.rinseGestureMs);
   CHECK(stopperState == StopperState::RINSE);
-  const uint32_t rinseDeadline = session.rinseStartedAtMs + runtimeConfig.rinseDurationMs;
   for (const bool on : {true, false}) {
     setRawPaddle(on);
     runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
   }
-  CHECK(stopperState == StopperState::RINSE);
-  CHECK(session.rinseStartedAtMs + runtimeConfig.rinseDurationMs == rinseDeadline);
+  CHECK(stopperState == StopperState::READY);
+  CHECK(session.endReason == EndReason::ACTIVATOR);
   CHECK(paddleLogAfter(mark) == "on off>rinse2 on off");
 
   // Rinse off: an Auto OFF inside the gesture window still stops.
@@ -27202,8 +27213,8 @@ const TestCase testCases[] = {
     {"T05", t05_release_between_rinse_and_brew_is_short_shot},
     {"T06", t06_paddle_off_during_brew},
     {"T07", t07_scale_prediction_requires_release_after_stop},
-    {"T08", t08_on_during_rinse_is_ignored},
-    {"T09", t09_rinse_ending_on_requires_off},
+    {"T08", t08_on_during_rinse_pauses_rinse_timer},
+    {"T09", t09_on_held_through_gesture_turns_rinse_into_manual_shot},
     {"T10", t10_paddle_bounce_does_not_start_cycle},
     {"T11", t11_ble_loss_suspends_brew_without_late_stop},
     {"T12", t12_global_limit_opens_manual_and_brew_cycles},
@@ -27222,7 +27233,7 @@ const TestCase testCases[] = {
     {"T25", t25_ble_loss_during_rinse_window_preserves_classification},
     {"T26", t26_reconnected_suspended_cycle_sends_one_stop_on_release},
     {"T27", t27_configuration_is_rejected_while_cycle_is_active},
-    {"T28", t28_paddle_motion_cannot_cancel_or_extend_rinse},
+    {"T28", t28_paddle_on_off_ends_rinse},
     {"PM01", pm01_original_bbw_release_after_rinse_keeps_machine_running},
     {"PM02", pm02_original_bbw_release_inside_rinse_is_rinse},
     {"PM03", pm03_original_no_scale_paddle_off_ends_shot},

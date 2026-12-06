@@ -298,9 +298,12 @@ inline bool machineBeginRinse(uint32_t operationalLimitMs,
   return emitFirmwarePulse(FirmwarePulseKind::START);
 }
 
+// The firmware pulse below is the stop: a press during the rinse was never
+// forwarded, so its skip flag must not linger into the next shot's stop.
 inline bool machineEndRinse() {
   latchMomentaryElapsed();
   momentaryLogicalRunActive = false;
+  momentarySkipFirmwareStopPulse = false;
   machineActivatorDriveSuppressedThisHold = true;
   noteMomentaryLogicalStop();
   abortFirmwarePulseIfActive();
