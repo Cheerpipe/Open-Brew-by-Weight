@@ -137,10 +137,10 @@ struct CleaningStatus {
 class CleaningProgram {
  public:
   void configure(const CleaningStage *stages, uint8_t count,
-                 CleaningControl control, uint32_t sensorWaitMs) {
+                 CleaningControl kind, uint32_t sensorWaitMs) {
     stages_ = stages;
     count_ = count;
-    control_ = control;
+    control_ = kind;
     sensorWaitMs_ = sensorWaitMs;
   }
   bool available() const { return count_ != 0; }

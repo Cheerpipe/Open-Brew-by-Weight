@@ -239,7 +239,8 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
   delta.field("backflush.stopReason", "\"%s\"", control.backflushStopReason);
   // Guided cleaning: present on every page so its sheet follows the barista.
   // Countdowns are separate fields so a tick resends only a number.
-  if (CLEANING_PROGRAM_STAGES != 0) {
+#ifdef OPEN_BREW_BY_WEIGHT_CLEANING_STAGES
+  {
     // The build's program never changes: format it once.
     static char json[64 + CLEANING_MAX_STAGES * 96] = "";
     if (json[0] == '\0') {
@@ -269,6 +270,7 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
     delta.field("cleaning.rinseNeeded", bool(control.cleaningRinseNeeded));
     delta.field("cleaning.lastUtc", static_cast<unsigned long>(control.cleaningLastUtc));
   }
+#endif
   delta.field("scale.available", bool(control.scaleAvailable));
   delta.field("scale.streamState", "\"%s\"", weightStreamStateName(control.weightStreamState));
   // Disconnected readings are never inspected. One null transition clears UI.
