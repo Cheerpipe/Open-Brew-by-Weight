@@ -243,8 +243,8 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   backflushPermit = {};
   backflushStopReason = "none";
   cleaning = CleaningProgram{};
-  cleaningForward = cleaningRinseNeeded = false;
-  cleaningStartedAtMs = cleaningLastUtc = 0;
+  cleaningForward = cleaningRinseNeeded = cleaningDatePending = false;
+  cleaningStartedAtMs = cleaningLastUtc = cleaningEndedAtMs = 0;
   cleaningLastEnd = CleaningEnd::NONE;
   machineActivatorRestExpected = false;
   relayHardLimitMs = HARD_MAX_CIRCUIT_CLOSED_MS;
@@ -1235,6 +1235,30 @@ void cl01_paddle_run_closes_only_while_pumping() {
   setRawPaddle(false);
   runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
   CHECK(stopperState == StopperState::READY);
+}
+
+// A Full clean that ended before the clock was set is dated once it is, so
+// Home counts days from it instead of reading it as none on record.
+void cl05_undated_full_clean_takes_its_date_from_the_clock() {
+  startCleaningFixture();
+  cleaningCommand(WebCommandType::CLEANING_START);
+  setRawPaddle(true);
+  runLoopAfter(3000);
+  cleaningBarista(120000);
+  CHECK((newestHistoryRecord().flags & HISTORY_FLAG_WALL_TIME) == 0);
+  publishControlStatus();
+  CHECK(cleaningDatePending && publishedControlStatus.cleaningLastUtc == 0);
+  runLoopAfter(90000);
+  g_wallClock.setSyncing("pool.ntp.org", hostMillis);
+  g_wallClock.queueSyncFromCallback(1'800'000'000U);
+  CHECK(g_wallClock.applyPendingSync(hostMillis));
+  publishControlStatus();
+  CHECK(!cleaningDatePending && publishedControlStatus.cleaningLastUtc ==
+                                    1'800'000'000U - (hostMillis - cleaningEndedAtMs) / 1000U);
+  cleaningEndedAtMs = 0;  // An earlier boot's record: no later than this boot's start.
+  loadCleaningMemory();
+  publishControlStatus();
+  CHECK(cleaningLastUtc == 1'800'000'000U - hostMillis / 1000U);
 }
 
 void cl02_web_stop_opens_and_rinse_clears_the_cleaner() {
@@ -28104,6 +28128,7 @@ const TestCase testCases[] = {
     {"CL02", cl02_web_stop_opens_and_rinse_clears_the_cleaner},
     {"CL03", cl03_safety_trip_and_exit_gesture_end_the_run},
     {"CL04", cl04_rinse_skip_keeps_the_mark_and_rests_stay_quiet},
+    {"CL05", cl05_undated_full_clean_takes_its_date_from_the_clock},
     {"D16", d16_cloud_pause_requires_a_real_cycle},
     {"D14", d14_control_status_publishes_on_cycle_edge},
     {"D02", d02_first_mode_uses_name_scan},

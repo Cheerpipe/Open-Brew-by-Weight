@@ -13,9 +13,20 @@ void loadCleaningMemory() {
   HistoryRecord record;
   const bool found =
       historyLog.copyNewest(record, 1U << static_cast<uint8_t>(HistoryType::CLEANING));
+  const bool dated = found && (record.flags & HISTORY_FLAG_WALL_TIME) != 0;
   cleaningRinseNeeded = found && (record.flags & HISTORY_FLAG_CLEANER_LEFT) != 0;
-  cleaningLastUtc =
-      found && (record.flags & HISTORY_FLAG_WALL_TIME) != 0 ? record.endedAtUnixSec : 0;
+  cleaningLastUtc = dated ? record.endedAtUnixSec : 0;
+  cleaningDatePending = found && !dated;
+}
+
+// A Full clean that ended before the clock was set takes its date once it is:
+// its end on this boot's uptime, or this boot's start for an earlier boot's
+// record (it is at least that old), so Home never reads it as none on record.
+void dateCleaningMemory(uint32_t now) {
+  const uint32_t utc = cleaningDatePending ? g_wallClock.snapshot(now).utcSec : 0;
+  if (utc == 0) return;
+  cleaningLastUtc = utc - (now - cleaningEndedAtMs) / 1000U;
+  cleaningDatePending = false;
 }
 
 // A run that started water lands in History as a Full clean, the only record
@@ -29,6 +40,8 @@ void endCleaning(CleaningEnd end) {
     cleaningRinseNeeded =
         cleaning.cleanerPumped() || (end != CleaningEnd::DONE && cleaningRinseNeeded);
     cleaningLastUtc = wall.available ? wall.utcSec : 0;
+    cleaningDatePending = !wall.available;
+    cleaningEndedAtMs = wall.endedAtMs;
     appendHistoryRecord(HistoryType::CLEANING, elapsedMs(cleaningStartedAtMs), true, &wall,
                         cleaningRinseNeeded ? HISTORY_FLAG_CLEANER_LEFT : 0);
   }

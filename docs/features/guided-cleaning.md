@@ -142,7 +142,10 @@ A week after the last Full clean, Home shows **Time to clean the group.** with
 how many days have passed and a **Clean the group** link to Admin →
 Maintenance. A new controller, or one whose History was cleared, shows it
 until the first Full clean. The reminder needs the controller's clock to be
-set, and it never shows during a shot or while a cleaning runs.
+set, and it never shows during a shot or while a cleaning runs. A Full clean
+done before the clock was set still counts: once the clock is set, the
+controller dates it, using the time it last started up if it has restarted
+since.
 
 Close it with × and it stays hidden until tomorrow; it comes back every day,
 with the days counted again, until the next Full clean. **Undo** brings it

@@ -301,6 +301,7 @@ void publishControlStatus() {
   next.cleaningLeftS = counting ? static_cast<uint16_t>((clean.phaseLeftMs + 999U) / 1000U) : 0;
   next.cleaningWaitS = static_cast<uint16_t>(clean.waitLeftMs > CLEANING_WARN_MS
       ? (clean.waitLeftMs + 59999U) / 60000U * 60U : (clean.waitLeftMs + 999U) / 1000U);
+  dateCleaningMemory(now);
   next.cleaningLastUtc = cleaningLastUtc;
   next.safetyTimersReady = relay.timersReady;
   next.taskWatchdogReady = relay.watchdogReady;

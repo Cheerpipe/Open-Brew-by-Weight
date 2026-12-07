@@ -575,10 +575,10 @@ MachineBackflushPermit backflushPermit;
 uint32_t backflushRelayGeneration = 0, backflushSequence = 0, backflushReadyAlertEpisode = 0;
 const char *backflushStopReason = "none";
 // Guided cleaning: the program, the forward bit drive permission reads, and
-// what the newest Backflush record says (rebuilt from History at boot).
+// what the newest Full clean record says (rebuilt from History at boot).
 CleaningProgram cleaning;
-bool cleaningForward = false, cleaningRinseNeeded = false;
-uint32_t cleaningStartedAtMs = 0, cleaningLastUtc = 0;
+bool cleaningForward = false, cleaningRinseNeeded = false, cleaningDatePending = false;
+uint32_t cleaningStartedAtMs = 0, cleaningLastUtc = 0, cleaningEndedAtMs = 0;
 uint8_t cleaningLoggedStage = 0;
 CleaningView cleaningLoggedView = CleaningView::IDLE;
 CleaningEnd cleaningLastEnd = CleaningEnd::NONE;
