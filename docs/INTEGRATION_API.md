@@ -619,7 +619,10 @@ completion. `cleaning` (the Web UI's **Full clean**) is a
 [guided cleaning](features/guided-cleaning.md) or rinse only that ran water,
 measured from start to end. Neither updates shot statistics. Both additive
 types preserve the existing history record layout and schema; firmware older
-than the `cleaning` type reports such a record as `unknown`.
+than the `cleaning` type reports such a record as `unknown`. Later firmware
+may add types here and in `integration_history_end`: a client should show a
+type it does not know as unknown rather than reject the snapshot or event
+(the Home Assistant integration 0.9.2 and earlier rejects `cleaning`).
 
 `stats` carries the rolling aggregate the Web UI Stats page shows by default:
 `window`, `shotCount`, `totalDurationS`, `avgDurationS`, `avgYieldG`,
