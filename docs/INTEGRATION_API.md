@@ -609,14 +609,17 @@ the new field.
 
 `lastActivation` mirrors the newest activation-history record (the Web UI
 History page). It is null before the first activation after a full data reset
-and otherwise carries `id`, `type` (`shot`, `rinse`, `other`, `backflush`, `power_on`, or
-`no_scale_guard_aborted`), `durationS`, `hasWallTime`, `endedAtUnixSec`, and
-`endedAtLocalSec`.
+and otherwise carries `id`, `type` (`shot`, `rinse`, `other`, `backflush`, `cleaning`,
+`power_on`, or `no_scale_guard_aborted`), `durationS`, `hasWallTime`,
+`endedAtUnixSec`, and `endedAtLocalSec`.
 
 `backflush` identifies a confirmed automatic-cleaning activation, including an
 interrupted one. Duration measures electrical activation, not certified program
-completion. It does not update shot statistics. The additive type preserves
-the existing history record layout and schema.
+completion. `cleaning` (the Web UI's **Full clean**) is a
+[guided cleaning](features/guided-cleaning.md) or rinse only that ran water,
+measured from start to end. Neither updates shot statistics. Both additive
+types preserve the existing history record layout and schema; firmware older
+than the `cleaning` type reports such a record as `unknown`.
 
 `stats` carries the rolling aggregate the Web UI Stats page shows by default:
 `window`, `shotCount`, `totalDurationS`, `avgDurationS`, `avgYieldG`,
@@ -1345,8 +1348,11 @@ Builds whose machine profile carries a `cleaning_program` stream
 as a unit: `view`, the last `end`, `stage`, `cycle`, `rest`, `confirmed`,
 `armedOff`, `water`, `fromStart`), `cleaning.leftS` (whole seconds left in a
 pump, rest or pause, else 0), `cleaning.waitS` (time before an idle step ends
-the run: whole minutes above 60 s, seconds below), `cleaning.rinseNeeded`, and
-`cleaning.lastUtc` (0 when unknown). Countdowns change once per second only
+the run: whole minutes above 60 s, seconds below), `cleaning.rinseNeeded`,
+`cleaning.lastUtc` (the newest Full clean, 0 when unknown), and
+`cleaning.reminder` (**Admin → Maintenance → Weekly cleaning reminder**,
+`cleaningReminderEnabled` in `/api/v1/config`, which needs Admin unlock).
+Countdowns change once per second only
 while a phase runs. The state is `CLEANING` while a run is active. The Web UI
 drives it with `POST /api/v1/control/cleaning` and `{"action":"start"|"rinse"|"confirm"|"stop"}`
 after Admin unlock; the result arrives as `lastCommand`, where an action the
@@ -1570,7 +1576,7 @@ subscribes with the page window:
 ```
 
 `types` (optional) lists the activation types to show — `shot`, `rinse`,
-`backflush`, `power_on`, `other`, `no_scale_guard_aborted` — and a subscribe
+`backflush`, `cleaning`, `power_on`, `other`, `no_scale_guard_aborted` — and a subscribe
 without it shows every type. The session keeps this standing window and
 filter. Scrolling to the page sentinel sends a one-shot append fetch for the
 next window without disturbing the subscription; a fetch without `types`
@@ -1903,7 +1909,8 @@ reconciliation. The existing
 `integration_history_end`.
 
 `integration_history_end` mirrors the newest activation-history record
-(shot, rinse, other, power on, or a no-scale guard abort) and carries `id`,
+(shot, rinse, other, backflush, Full clean, power on, or a no-scale guard
+abort) and carries `id`,
 `type`, `durationS`, `hasWallTime`, `endedAtUnixSec`, and `endedAtLocalSec` —
 the same shape as the snapshot's `lastActivation`. It is emitted only after
 the activation record is confirmed in history, including after controller

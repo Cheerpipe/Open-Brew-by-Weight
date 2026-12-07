@@ -229,9 +229,10 @@
   const $ = (id) => nodes[id] ||= {textContent: '', hidden: false, dataset: {},
     classList: {toggle() {}, add() {}, remove() {}, contains: () => false}};
   const cards = new Map(), here = {companionHere: null};
-  let recorded = false, pairable = false, cycle = '1/7';
+  let recorded = false, pairable = false, cycle = '1/7', utc = 0;
   const closes = [];
   const home = {R: {$, applyHomeStatus() {}, reveal() {}, homeStatusCache: () => null, presetState: {items: []},
+    deviceUtcSec: () => utc, deviceLocalSec: () => utc && utc + 3600,
     cardDismissed: (k) => cards.get(k) || '',
     dismissCard: (k, v = '1') => (v ? cards.set(k, v) : cards.delete(k)), shotRecorded: () => recorded,
     shotCycle: () => cycle, closeCard: (card, text, commit, undo) => closes.push({card, text, commit, undo}),
@@ -369,6 +370,36 @@
       codeIncludes(viewJs.home, '$("scaleRecDownload").onclick=async()=>handled(await R.downloadScaleProfile());') &&
       codeIncludes(rawRuntimeJs, 'apiBinary("/api/v1/diagnostic/scale-profile/download")'),
       'The recording card stops and deletes through the Diagnostic actions and downloads without stopping');
+  // The weekly Full clean reminder, from the controller's clock: seven days
+  // after the last one or with none on record, never during a shot or a
+  // cleaning; its close lasts until the next local day, Don't show again for
+  // good in this browser, and Admin's switch everywhere.
+  const day = 86400;
+  const cleanAt = (lastUtc, extra = {}, cleaning = {}) =>
+    ({...noCloud, cleaning: {reminder: true, lastUtc, status: {view: 'idle'}, ...cleaning}, ...extra});
+  const reminder = (s) => (shown(s), !nodes.cleanReminderHint.hidden);
+  assert.ok(!reminder(cleanAt(0)), 'No reminder before the controller knows the time');
+  utc = 100 * day;
+  assert.ok(reminder(cleanAt(0)) && /^No full clean on record yet\./.test(nodes.cleanReminderHintText.textContent));
+  assert.ok(!reminder(cleanAt(utc - 7 * day + 1)), 'Six days and change is not a week');
+  assert.ok(reminder(cleanAt(utc - 7 * day)) && /^It has been \{0\} days.*:7$/.test(nodes.cleanReminderHintText.textContent));
+  for (const [s, why] of [[cleanAt(utc - 8 * day, {liveShot: true}), 'a shot'],
+    [cleanAt(utc - 8 * day, {}, {status: {view: 'pump'}}), 'a cleaning'],
+    [cleanAt(utc - 8 * day, {}, {reminder: false}), 'the Admin switch'],
+    [cleanAt(utc - 8 * day, {compatibilityMode: true}), 'compatibility mode'],
+    [{...noCloud}, 'a build without a cleaning program']])
+    assert.ok(!reminder(s), 'No reminder with ' + why);
+  cards.set('obbwCard:cleanReminder', nodes.cleanReminderHint.dataset.day);
+  assert.ok(!reminder(cleanAt(utc - 8 * day)), 'A close hides it for the rest of the day');
+  utc += day;
+  assert.ok(reminder(cleanAt(utc - 9 * day)) && /:9$/.test(nodes.cleanReminderHintText.textContent),
+      'It comes back the next day with the days counted again');
+  cards.set('obbwCard:never:cleanReminder', '1');
+  assert.ok(!reminder(cleanAt(utc - 9 * day)), 'Don\'t show again turns it off in this browser');
+  cards.delete('obbwCard:never:cleanReminder');
+  assert.ok(codeIncludes(viewJs.home, 'R.closeCard(card,"Hidden until tomorrow.",()=>R.dismissCard(key,card.dataset.day),()=>R.dismissCard(key,before),["cleanReminder","Cleaning reminders are off in this browser. Admin → Maintenance turns them off everywhere."]') &&
+      codeIncludes(rawPartialHtml.home, 'href="/admin#maintenancePanel"'),
+      'The reminder closes until tomorrow and sends to Admin → Maintenance');
   assert.ok(codeIncludes(rawPartialHtml.home, 'href="/settings#recipeSettings"') &&
       codeIncludes(rawPartialHtml.settings, 'id="recipeSettings"') &&
       !codeIncludes(rawPartialHtml.home, 'type="checkbox"'));

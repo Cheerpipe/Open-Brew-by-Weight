@@ -25,6 +25,7 @@ const historyTypeLabel = (t) =>
     rinse: __WEBUI_TEXT__("runtime.type_rinse"),
     other: __WEBUI_TEXT__("runtime.type_other"),
     backflush: __WEBUI_TEXT__("runtime.type_backflush"),
+    cleaning: __WEBUI_TEXT__("runtime.type_cleaning"),
     power_on: __WEBUI_TEXT__("runtime.type_power_on"),
     no_scale_guard_aborted: __WEBUI_TEXT__("runtime.type_no_scale_guard_aborted"),
   })[t];
@@ -36,6 +37,7 @@ const HIST_TYPE_SVG = {
 };
 HIST_TYPE_SVG.power_on = '<svg class="o"><use href="#hPW"/></svg>';
 HIST_TYPE_SVG.backflush = '<svg viewBox="0 0 256 256"><use href="#hBF"/></svg>';
+HIST_TYPE_SVG.cleaning = '<svg class="o"><use href="#hFC"/></svg>';
 HIST_TYPE_SVG.no_scale_guard_aborted = '<svg class="o"><use href="#g-noScale"/></svg>';
 // Parsed once per type, then cloned: rows never re-parse kilobytes of path data.
 const histIcons = {};
@@ -123,7 +125,12 @@ function renderHistory() {
     R.wrapTimeEl(time, r);
     const dur = document.createElement("td");
     dur.className = "shotDur";
-    dur.innerHTML = (r.durationS || 0).toFixed(1) + `<small>${__WEBUI_TEXT__("runtime.s")}</small>`;
+    // A Full clean lasts minutes: m:ss reads better than hundreds of seconds.
+    const sec = Math.round(r.durationS || 0);
+    dur.innerHTML =
+      r.type === "cleaning"
+        ? `${Math.floor(sec / 60)}:${R.pad2(sec % 60)}<small>${__WEBUI_TEXT__("runtime.min")}</small>`
+        : (r.durationS || 0).toFixed(1) + `<small>${__WEBUI_TEXT__("runtime.s")}</small>`;
     const type = document.createElement("td");
     type.className = "histType";
     const badge = document.createElement("span");
@@ -204,6 +211,7 @@ const HISTORY_TYPE_KEYS = [
   "shot",
   "rinse",
   "backflush",
+  "cleaning",
   "power_on",
   "other",
   "no_scale_guard_aborted",

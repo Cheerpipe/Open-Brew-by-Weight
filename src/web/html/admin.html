@@ -620,6 +620,7 @@
   <details id="maintenancePanel" data-g="maintenance" class="cfgGroup hidden">
     <summary>{{webui:admin.maintenance}}</summary>
     <p class="scopeNote">{{webui:admin.cleaning_note}}</p>
+    <p class="readyMsg" role="note">{{webui:admin.cleaning_maker_note}}</p>
     <small id="cleaningRinseHint" class="warn hidden">{{webui:admin.cleaning_rinse_hint}}</small>
     <div class="btnBar">
       <button id="cleaningStartButton" class="btnGlyph mutable btnInvert" type="button">
@@ -630,6 +631,35 @@
         ><span class="t">{{webui:admin.cleaning_rinse}}</span>
       </button>
     </div>
+    <label
+      ><input id="cleaningReminderEnabled" type="checkbox" role="switch" checked />
+      {{webui:admin.cleaning_reminder}}<small class="fieldHint"
+        >{{webui:admin.cleaning_reminder_hint}}</small
+      ></label
+    >
+    <div class="btnBar">
+      <button
+        id="saveMaintenanceButton"
+        class="btnGlyph mutable btnInvert"
+        data-dirty="0"
+        disabled
+        type="button"
+      >
+        <span class="g" aria-hidden="true">✓</span
+        ><span class="t">{{webui:admin.save_maintenance}}</span></button
+      ><button
+        id="revertMaintenanceButton"
+        class="btnGlyph mutable btnRevert"
+        data-dirty="0"
+        disabled
+        title="{{webui:runtime.revert_unsaved_changes}}"
+        aria-label="{{webui:runtime.revert_unsaved_changes}}"
+        type="button"
+      >
+        <span class="g" aria-hidden="true">↺</span>
+      </button>
+    </div>
+    <small id="maintenanceDirtyHint" class="warn hidden">{{webui:admin.unsaved_changes}}</small>
   </details>
   <details id="accessPanel" data-g="access" class="cfgGroup">
     <summary>{{webui:admin.access}}</summary>

@@ -744,3 +744,9 @@
     animation: none !important;
   }
 }
+
+/* The weekly cleaning reminder: a notice-level yellow edge on the plain card,
+   without warnHint's tint. */
+#cleanReminderHint {
+  border-left-color: var(--lw);
+}

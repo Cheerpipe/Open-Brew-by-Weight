@@ -116,12 +116,13 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
       jsonFieldPresent(root, "scheduledRestartEnabled") ||
       jsonFieldPresent(root, "scheduledRestartMinuteOfDay");
   // Log/debug fields stay public with the Diagnostic page; the visibility
-  // toggle, Frontend, Machine control and Integrations always need Admin.
+  // toggle, Frontend, Machine control, Integrations and Maintenance always need Admin.
   const bool diagnosticPagePatch = jsonFieldPresent(root, "showDiagnosticPage") ||
       jsonFieldPresent(root, "machinePowerControlEnabled") ||
       jsonFieldPresent(root, "idlePowerSavingEnabled") ||
       jsonFieldPresent(root, "performanceBoostEnabled") || jsonFieldPresent(root, "heroCardMode") ||
-      jsonFieldPresent(root, "integrationBeanconqueror") || jsonFieldPresent(root, "integrationMahlkonig");
+      jsonFieldPresent(root, "integrationBeanconqueror") || jsonFieldPresent(root, "integrationMahlkonig") ||
+      jsonFieldPresent(root, "cleaningReminderEnabled");
   // Patch: seed live effective config; only present keys overwrite.
   RuntimeConfig candidate = {};
   if (self.callbacks_.copyRuntimeConfig != nullptr) {
@@ -197,7 +198,7 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
       "serialLogLevel", "ringRetainLogLevel", "showDiagnosticPage",
       "idlePowerSavingEnabled", "performanceBoostEnabled", "heroCardMode", "beanconquerorEndpoint",
       "machinePowerControlEnabled", "integrationBeanconqueror", "integrationMahlkonig",
-      "defaultPresetId"};
+      "cleaningReminderEnabled", "defaultPresetId"};
   ValidationFailure parseError;
   size_t settingFieldCount = 0;
   if (root != nullptr) {
@@ -519,6 +520,8 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
     parseError = validationFailure("FIELD_BOOLEAN", "integrationBeanconqueror");
   } else if (!jsonOptionalBoolean(root, "integrationMahlkonig", candidate.integrationMahlkonig)) {
     parseError = validationFailure("FIELD_BOOLEAN", "integrationMahlkonig");
+  } else if (!jsonOptionalBoolean(root, "cleaningReminderEnabled", candidate.cleaningReminderEnabled)) {
+    parseError = validationFailure("FIELD_BOOLEAN", "cleaningReminderEnabled");
   } else if (jsonFieldPresent(root, "mahlkonigModel") &&
              !jsonEnumId(root, "mahlkonigModel", GBS_MODEL_COUNT, gbsModelId, candidate.mahlkonigModel)) {
     parseError = validationFailure("FIELD_ENUM", "mahlkonigModel", "none, e64ws, e65w, e65t, e80w, or e80t");

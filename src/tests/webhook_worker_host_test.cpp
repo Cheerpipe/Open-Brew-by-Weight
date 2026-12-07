@@ -445,6 +445,9 @@ static void testIntegrationPayloads() {
   event.activationType = static_cast<uint8_t>(HistoryType::BACKFLUSH);
   assert(WebhookDispatcherTest::payload(d, event, payload, sizeof(payload)));
   assert(strstr(payload, "\"type\":\"backflush\"") != nullptr);
+  event.activationType = static_cast<uint8_t>(HistoryType::CLEANING);
+  assert(WebhookDispatcherTest::payload(d, event, payload, sizeof(payload)));
+  assert(strstr(payload, "\"type\":\"cleaning\"") != nullptr);
 }
 static void testFailedDeliveryRetriesWithBackoff() {
   for (unsigned scenario = 0; scenario != 3; ++scenario) {

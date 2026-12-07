@@ -269,6 +269,8 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
     delta.field("cleaning.waitS", static_cast<unsigned long>(control.cleaningWaitS));
     delta.field("cleaning.rinseNeeded", bool(control.cleaningRinseNeeded));
     delta.field("cleaning.lastUtc", static_cast<unsigned long>(control.cleaningLastUtc));
+    // Admin's switch for Home's weekly reminder, sent on change only.
+    delta.field("cleaning.reminder", bool(control.config.cleaningReminderEnabled));
   }
 #endif
   delta.field("scale.available", bool(control.scaleAvailable));

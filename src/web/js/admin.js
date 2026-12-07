@@ -14,6 +14,7 @@ const REVERT_BUTTONS = {
   saveMachineControlButton: "revertMachineControlButton",
   saveIntegrationsButton: "revertIntegrationsButton",
   saveCompanionButton: "revertCompanionButton",
+  saveMaintenanceButton: "revertMaintenanceButton",
 };
 function setSaveDirty(id, hintId, dirty) {
   const b = $(id);
@@ -1194,6 +1195,7 @@ function applyAdminStatus(s) {
   for (const id of POWER_KEYS.concat(
     "showDiagnosticPage",
     "machinePowerControlEnabled",
+    "cleaningReminderEnabled",
     ...INTEGRATION_KEYS,
   )) {
     const el = $(id),
@@ -1205,6 +1207,7 @@ function applyAdminStatus(s) {
         {
           showDiagnosticPage: "frontendDirty",
           machinePowerControlEnabled: "machineControlDirty",
+          cleaningReminderEnabled: "maintenanceDirty",
           integrationBeanconqueror: "integrationsDirty",
           integrationMahlkonig: "integrationsDirty",
         }[id] || "powerDirty"
@@ -1225,14 +1228,11 @@ function applyAdminStatus(s) {
     R.uiState.frontendBaseline = R.snapshotControls(
       document.querySelectorAll("#frontendPanel input,#frontendPanel select"),
     );
-  if (!R.uiState.machineControlDirty)
-    R.uiState.machineControlBaseline = R.snapshotControls(
-      document.querySelectorAll("#machineControlPanel input"),
-    );
-  if (!R.uiState.integrationsDirty)
-    R.uiState.integrationsBaseline = R.snapshotControls(
-      document.querySelectorAll("#integrationsPanel input"),
-    );
+  for (const name of ["machineControl", "integrations", "maintenance"])
+    if (!R.uiState[name + "Dirty"])
+      R.uiState[name + "Baseline"] = R.snapshotControls(
+        document.querySelectorAll("#" + name + "Panel input"),
+      );
   companionBcNeedsArchive();
   $("restartButton").disabled = !R.controlsMutable;
   applyOtaStatus(s.ota);
@@ -1830,15 +1830,16 @@ const WEBHOOK_IDS = [
 // What this browser hides on Home (see R.cardDismissed): notes closed for
 // good, each ignored grind advice, and each kind of card turned off with
 // Don't show again, named here. Cards hidden until their next update, Wi-Fi
-// change or recording are not counted, and the restore keeps the firmware
+// change, recording or day are not counted, and the restore keeps the firmware
 // acknowledgements, so an old update never returns as news.
 let notesRestored = false;
-const NOTE_OCCURRENCE = /^obbwCard:(image|rollback|wifi|scaleRec)$/,
+const NOTE_OCCURRENCE = /^obbwCard:(image|rollback|wifi|scaleRec|cleanReminder)$/,
   NOTE_KINDS = {
     image: __WEBUI_TEXT__("admin.hidden_notes_image"),
     wifi: __WEBUI_TEXT__("admin.hidden_notes_wifi"),
     grind: __WEBUI_TEXT__("admin.hidden_notes_grind"),
     scaleRec: __WEBUI_TEXT__("admin.hidden_notes_scale_rec"),
+    cleanReminder: __WEBUI_TEXT__("admin.hidden_notes_clean_reminder"),
   };
 function cardKeys() {
   try {
@@ -2081,18 +2082,16 @@ async function saveFrontendSettings() {
   }
   return ok;
 }
-// Admin → Machine control: the firmware refuses every manual power command
-// while the switch is off, so the explicit Save is the only way to arm it.
-async function saveMachineControlSettings() {
-  if (!R.uiState.machineControlDirty) return;
-  const b = $("saveMachineControlButton");
+// One-switch sections. Machine control: the firmware refuses every manual
+// power command while the switch is off, so the explicit Save is the only way
+// to arm it. Maintenance: Home's cleaning reminder on every screen.
+async function saveSwitchSection(name, key, label) {
+  if (!R.uiState[name + "Dirty"]) return;
+  const b = $("save" + name[0].toUpperCase() + name.slice(1) + "Button");
   b.classList.add("busy");
   try {
-    await saveDurableConfigKey(
-      "machinePowerControlEnabled",
-      __WEBUI_TEXT__("admin.machine_power_control_setting"),
-    );
-    sectionDirty("machineControl", false);
+    await saveDurableConfigKey(key, label);
+    sectionDirty(name, false);
     return true;
   } catch (e) {
     R.message(e.message, "error");
@@ -2303,7 +2302,14 @@ export function init() {
       el.addEventListener("change", mark);
     });
   };
-  for (const name of ["ble", "power", "frontend", "machineControl", "scheduledRestart"])
+  for (const name of [
+    "ble",
+    "power",
+    "frontend",
+    "machineControl",
+    "scheduledRestart",
+    "maintenance",
+  ])
     sectionChanged("#" + name + "Panel", () => sectionDirty(name, true));
   sectionChanged("#integrationsPanel", () => sectionDirty("integrations", true));
   // Two-digit hours and minutes once a value settles (stepper keys or blur).
@@ -2324,8 +2330,20 @@ export function init() {
   $("revertIntegrationsButton").onclick = () =>
     revertSection("integrations", companionBcNeedsArchive);
   $("revertFrontendButton").onclick = () => revertSection("frontend");
+  $("saveMaintenanceButton").onclick = () =>
+    saveSwitchSection(
+      "maintenance",
+      "cleaningReminderEnabled",
+      __WEBUI_TEXT__("admin.cleaning_reminder_setting"),
+    );
+  $("revertMaintenanceButton").onclick = () => revertSection("maintenance");
   if (__LA_MARZOCCO__) {
-    $("saveMachineControlButton").onclick = saveMachineControlSettings;
+    $("saveMachineControlButton").onclick = () =>
+      saveSwitchSection(
+        "machineControl",
+        "machinePowerControlEnabled",
+        __WEBUI_TEXT__("admin.machine_power_control_setting"),
+      );
     $("revertMachineControlButton").onclick = () => revertSection("machineControl");
   }
   initCompanion();

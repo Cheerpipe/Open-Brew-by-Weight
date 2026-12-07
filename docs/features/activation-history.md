@@ -23,9 +23,10 @@ offset when the activation ends, as well as its duration and type:
   a cleaning-drop icon. Duration measures how long its activation circuit was
   closed. An interrupted confirmed backflush keeps this label; it does not
   certify that detergent cleaning finished, and it never counts in Stats.
-  A [guided cleaning](guided-cleaning.md) that ran water is also recorded as
-  Backflush, with its duration from start to end, whether it finished or
-  stopped early.
+- **Full clean** — a [guided cleaning](guided-cleaning.md) or a rinse only
+  that ran water, shown with arrows circling a drop. Its duration runs from
+  start to end, whether it finished or stopped early, and reads in minutes
+  and seconds, such as "9:05 min". It never counts in Stats.
 - **Other** — a confirmed activation that ended within the protection
   window or exactly at its end, such as a brief paddle blip.
   A backflush attempt that opened the circuit before confirmation also records
@@ -71,14 +72,15 @@ as "Today at 08:47", and the duration on the right.
 Hovering the time shows the exact date and time. Shots carry a coffee-cup
 icon on the left of the card; the cup is only outlined when the scale had no
 valid weight at the end of the shot. Rinses carry a droplet, and other
-activations carry a lightning bolt, Power ON entries use the power symbol,
+activations carry a lightning bolt, Full clean entries arrows circling a
+drop, Power ON entries use the power symbol,
 and Blocked: no scale entries show the crossed-out scale of the scale guard. When the clock
 was not synced when the entry was recorded, the card shows "no time"
 instead of a date, and those entries share a "no time" heading.
 
 Narrow the diary to what you care about with the Filter control next to the
 sort order. It opens a checklist of activation types — Shot, Rinse, Backflush,
-Power ON, Other, and Blocked: no scale — and you can tick as many as you
+Full clean, Power ON, Other, and Blocked: no scale — and you can tick as many as you
 like. With nothing ticked the diary shows everything; ticking one or more
 types shows only those, and the list updates as you tick. While a filter is
 active the Filter button shows a count badge and stays highlighted, so the

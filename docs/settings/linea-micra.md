@@ -412,7 +412,8 @@ never waits on the cloud: return the paddle OFF and move it ON again.
 
 History records a confirmed activation as **Backflush**, including an
 interrupted one. Its duration is the time the activation circuit was enabled;
-the record does not certify a successful cleaning. Cloud updates can arrive
+the record does not certify a successful cleaning, and it is separate from a
+[guided cleaning](../features/guided-cleaning.md)'s **Full clean**. Cloud updates can arrive
 late, so opening follows the received state, manual stop or local safety limit,
 not a guarantee of simultaneous physical completion. With firmware enabled,
 API monitoring and other machine profiles retain their normal 60-second cap.

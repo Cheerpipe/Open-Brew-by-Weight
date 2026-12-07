@@ -286,7 +286,8 @@ profile through the existing dual-slot owner.
 `beanconquerorEndpoint` (tag 91, Off when a blob predates it),
 `integrationBeanconqueror`/`integrationMahlkonig` (tags 96/97, on/off when a
 blob predates them), `mahlkonigModel` and `mahlkonigPushCadenceS` (tags 98/99,
-none and 20 s when a blob predates them), webhook preset
+none and 20 s when a blob predates them), `cleaningReminderEnabled` (tag 103,
+on when a blob predates it), webhook preset
 delivery, and Rinse without a scale are current explicit fields.
 Presets never copy the global power settings.
 `touchStopFallbackEnabled` is a device-level runtime field, defaulting to true. Revisions and

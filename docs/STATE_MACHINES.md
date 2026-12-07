@@ -1170,10 +1170,11 @@ maintenance lease, or a state change outside `CLEANING`; with a reed
 still reading steady water and no stop press out, it sends one), and
 `STOP_UNCONFIRMED` (reed). A start is refused while the machine runs or a
 paddle wake passes through.
-A run that pumped water appends one `BACKFLUSH` history record measured from
-start; `HISTORY_FLAG_CLEANER_LEFT` marks cleaner pumped without a finished
-rinse, and the newest Backflush record restores that mark and the last
-cleaning time at boot. A safe restart waits for the program to end.
+A run that pumped water appends one `CLEANING` (Full clean) history record
+measured from start; `HISTORY_FLAG_CLEANER_LEFT` marks cleaner pumped without a
+finished rinse, and the newest `CLEANING` record restores that mark and the
+last cleaning time at boot and after every History edit. The machine's
+supervised `BACKFLUSH` record never changes either. A safe restart waits for the program to end.
 
 ## Linea Micra power observer and wake qualification
 

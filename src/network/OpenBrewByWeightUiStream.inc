@@ -52,7 +52,7 @@ bool uiStreamIntInRange(const cJSON *node, double low, double high) {
 // rejects the op. History types are HistoryType names, one bit each.
 __attribute__((optimize("Os")))
 bool uiStreamParseHistoryTypes(const cJSON *types, uint8_t &out) {
-  constexpr uint8_t kLast = static_cast<uint8_t>(HistoryType::BACKFLUSH);
+  constexpr uint8_t kLast = static_cast<uint8_t>(HistoryType::CLEANING);
   if (!types) return true;
   if (!cJSON_IsArray(types) || cJSON_GetArraySize(types) > kLast + 1) return false;
   uint8_t mask = 0;

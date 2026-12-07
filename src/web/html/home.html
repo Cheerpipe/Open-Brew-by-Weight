@@ -226,6 +226,24 @@
     </button>
   </div>
 </section>
+<section id="cleanReminderHint" class="homeCard" role="status" hidden>
+  <p>
+    <strong>{{webui:home.clean_reminder_title}}</strong> <span id="cleanReminderHintText"></span>
+  </p>
+  <button
+    id="cleanReminderHintClose"
+    class="cardClose"
+    type="button"
+    aria-label="{{webui:home.dismiss}}"
+  >
+    ×
+  </button>
+  <div class="btnBar">
+    <a id="cleanReminderHintOpen" class="btnGlyph go" href="/admin#maintenancePanel"
+      ><span class="t">{{webui:home.clean_reminder_open}}</span></a
+    >
+  </div>
+</section>
 <fieldset id="presetPanel">
   <legend>
     {{webui:home.presets}}

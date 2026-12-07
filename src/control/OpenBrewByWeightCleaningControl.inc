@@ -6,23 +6,25 @@ void configureCleaningProgram() {
                      machineCleaningSensorWaitMs());
 }
 
-// The newest Backflush record says when the group was last cleaned and
+// The newest Full clean record says when the group was last cleaned and
 // whether cleaner may still be in it; none after a clear. Caller holds the
 // store mutex.
 void loadCleaningMemory() {
   HistoryRecord record;
   const bool found =
-      historyLog.copyNewest(record, 1U << static_cast<uint8_t>(HistoryType::BACKFLUSH));
+      historyLog.copyNewest(record, 1U << static_cast<uint8_t>(HistoryType::CLEANING));
   cleaningRinseNeeded = found && (record.flags & HISTORY_FLAG_CLEANER_LEFT) != 0;
   cleaningLastUtc =
       found && (record.flags & HISTORY_FLAG_WALL_TIME) != 0 ? record.endedAtUnixSec : 0;
 }
 
+// Only a Full clean moves that memory: the machine's own quick backflush
+// (Backflush or Other) never clears the Rinse needed mark.
 void appendCleaningHistory(HistoryType type, uint32_t durationMs, bool cleanerLeft) {
   const CycleWallTime wall = captureCycleWallTime();
   appendHistoryRecord(type, durationMs, true, &wall,
                       cleanerLeft ? HISTORY_FLAG_CLEANER_LEFT : 0);
-  if (type != HistoryType::BACKFLUSH) return;
+  if (type != HistoryType::CLEANING) return;
   cleaningRinseNeeded = cleanerLeft;
   cleaningLastUtc = wall.available ? wall.utcSec : 0;
 }
@@ -33,7 +35,7 @@ void endCleaning(CleaningEnd end) {
   if (cleaning.control() == CleaningControl::LATCH && relayCircuitClosed()) machineRequestStop();
   cleaningForward = false;
   if (cleaning.pumpedThisRun()) {
-    appendCleaningHistory(HistoryType::BACKFLUSH, elapsedMs(cleaningStartedAtMs),
+    appendCleaningHistory(HistoryType::CLEANING, elapsedMs(cleaningStartedAtMs),
                           cleaning.cleanerPumped() ||
                               (end != CleaningEnd::DONE && cleaningRinseNeeded));
   }

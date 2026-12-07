@@ -47,12 +47,14 @@
   for (const id of ['saveWebhookButton',
     'saveNetworkButton', 'saveDateTimeButton', 'changeDevicePasswordButton',
     'saveFirmwareModeButton', 'saveBleButton', 'savePowerButton', 'saveFrontendButton',
-    'saveMachineControlButton', 'saveScheduledRestartButton', 'saveIntegrationsButton'])
+    'saveMachineControlButton', 'saveScheduledRestartButton', 'saveIntegrationsButton',
+    'saveMaintenanceButton'])
     assert(new RegExp(`id="${id}"[^>]*data-dirty="0"[^>]*disabled`).test(normalizedUi),
         `${id} must start visibly disabled`);
   for (const id of ['revertWebhookButton', 'revertNetworkButton', 'revertDateTimeButton', 'revertDevicePasswordButton',
     'revertFirmwareModeButton', 'revertBleButton', 'revertPowerButton', 'revertFrontendButton',
-    'revertMachineControlButton', 'revertScheduledRestartButton', 'revertIntegrationsButton'])
+    'revertMachineControlButton', 'revertScheduledRestartButton', 'revertIntegrationsButton',
+    'revertMaintenanceButton'])
     assert(new RegExp(`id="${id}"[^>]*data-dirty="0"[^>]*disabled`).test(normalizedUi),
         `${id} must start visibly disabled next to its save button`);
   // Settings saves every edit by itself: no Save/Revert button or unsaved hint.
@@ -70,7 +72,7 @@
          codeIncludes(adminUi, "R.command('/api/v1/network',payload,true,undefined,undefined,'saveNetworkButton').then(saved)") &&
          codeIncludes(adminUi, "R.command('/api/v1/device/password',{newPassword:") &&
          // Every Admin section marks itself dirty through one named helper.
-         codeIncludes(adminUi, "for(const name of['ble','power','frontend','machineControl','scheduledRestart'])sectionChanged('#'+name+'Panel',()=>sectionDirty(name,true))") &&
+         codeIncludes(adminUi, "for(const name of['ble','power','frontend','machineControl','scheduledRestart','maintenance',])sectionChanged('#'+name+'Panel',()=>sectionDirty(name,true))") &&
          codeIncludes(adminUi, "sectionChanged('#integrationsPanel',()=>sectionDirty('integrations',true))") &&
          codeIncludes(adminUi, "R.setSaveDirty('save'+name[0].toUpperCase()+name.slice(1)+'Button',name+'DirtyHint',on)") &&
          codeIncludes(adminUi, "const b=$('savePowerButton');b.classList.add('busy')") &&

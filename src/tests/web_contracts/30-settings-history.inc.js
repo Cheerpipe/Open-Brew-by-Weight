@@ -1175,6 +1175,24 @@ if (!historyTypesIo.includes('BACKFLUSH = 5') ||
   throw new Error('Backflush must preserve history ordinals, supplied icon and state-driven guidance');
 }
 {
+  // Every History type the firmware names (Full clean included) has a label,
+  // an icon and a filter entry, and the stream's filter parser accepts it.
+  const assert = require('assert').strict;
+  const names = [...historyTypesIo.matchAll(/case HistoryType::\w+: return "(\w+)";/g)].map((m) => m[1]);
+  const members = [...historyTypesIo.matchAll(/^  ([A-Z_]+) = \d+,/gm)].map((m) => m[1]);
+  const source = fs.readFileSync(path.join(sketchDir, 'web', 'js', 'history.js'), 'utf8');
+  const keys = /const HISTORY_TYPE_KEYS = \[([^\]]*)\]/.exec(source)[1].match(/\w+/g);
+  assert.deepEqual([...keys].sort(), [...names].sort(), 'the History filter lists every type');
+  assert(network.includes(`kLast = static_cast<uint8_t>(HistoryType::${members.at(-1)})`),
+      'the History filter parser accepts the last type');
+  assert(historyTypesIo.includes('CLEANING = 6') && names.includes('cleaning'));
+  for (const name of names)
+    assert(source.includes(`${name}: __WEBUI_TEXT__("runtime.type_${name}")`) &&
+        (source.includes(`HIST_TYPE_SVG.${name} =`) || new RegExp(`^  ${name}:`, 'm').test(source)),
+        `History type ${name} needs a label and an icon`);
+  assert(partialHtml.history.includes('id="hFC" viewBox="0 0 24 24"'), 'Full clean draws its own icon');
+}
+{
   const formatter = blockAt(runtimeJs, 'function formatBackflushState(');
   const format = new Function(formatter + ';return formatBackflushState;')();
   for (const [state, backflush, expected] of [

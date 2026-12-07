@@ -14,6 +14,9 @@ the La Marzocco Linea Micra that is:
 4. **Rinse**: ten 5-second cycles with the rinsed blind basket, to clear what is
    left of the cleaner.
 
+Because it is the maker's full routine, it takes longer than quicker cleans,
+such as the one in the La Marzocco app; **Admin → Maintenance** says so too.
+
 Guided cleaning is available on builds whose machine has a cleaning program;
 today that is the Linea Micra. It is not offered in
 [compatibility mode](../settings/firmware-mode.md).
@@ -103,9 +106,10 @@ shot.
 When a cleaning stopped after cleaner went into the group and before the rinse
 finished, Admin → Maintenance shows **Rinse needed** and offers **Rinse only**.
 It starts straight at the flush and the rinse, so you can clear the cleaner
-without repeating the whole program. The reminder stays until a cleaning or a
-rinse finishes, even across a restart. It belongs to that cleaning's History
-entry, so deleting the entry or clearing History removes it too.
+without repeating the whole program. **Rinse needed** stays until a cleaning
+or a rinse finishes, even across a restart. It belongs to that cleaning's Full
+clean entry in History, so deleting the entry or clearing History removes it
+too.
 
 ## Sounds
 
@@ -124,9 +128,28 @@ They play on the controller's buzzer only, never on the scale.
 ## History
 
 Every cleaning that ran water appears in
-[History](activation-history.md) as **Backflush**, with how long the cleaning
-lasted from start to end. The panel that opens with **Clean the group** shows
-when the group was last cleaned, taken from the newest of those entries.
+[History](activation-history.md) as **Full clean**, with how long the cleaning
+lasted from start to end in minutes and seconds, whether it finished or
+stopped early; a rinse only is recorded the same way. The panel that opens with **Clean the
+group** shows when the group was last cleaned, taken from the newest Full
+clean. The machine's own quick backflush is a separate **Backflush** entry: it
+does not count as a cleaning, and it never changes **Rinse needed** or when
+the group was last cleaned.
+
+## Weekly reminder
+
+A week after the last Full clean, Home shows **Time to clean the group.** with
+how many days have passed and a **Clean the group** link to Admin →
+Maintenance. A new controller, or one whose History was cleared, shows it
+until the first Full clean. The reminder needs the controller's clock to be
+set, and it never shows during a shot or while a cleaning runs.
+
+Close it with × and it stays hidden until tomorrow; it comes back every day,
+with the days counted again, until the next Full clean. **Undo** brings it
+back at once. **Don't show again** turns the reminder off in that browser
+only. To turn it off on every phone and computer, unlock Admin, switch off
+**Weekly cleaning reminder** in **Admin → Maintenance** and choose **Save
+maintenance**. The reminder is on by default.
 
 ## Safety
 

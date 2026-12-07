@@ -81,6 +81,7 @@ void p01_defaults_are_valid() {
   CHECK(settings.staWifiSleep);
   CHECK(!settings.runtime.showDiagnosticPage);
   CHECK(!settings.runtime.machinePowerControlEnabled);  // Factory reset: off.
+  CHECK(settings.runtime.cleaningReminderEnabled);
   CHECK(settings.runtime.ntpSyncEnabled);
   CHECK(settings.runtime.scheduledRestartEnabled == 0);
   CHECK(settings.runtime.scheduledRestartMinuteOfDay == 720);
@@ -2237,6 +2238,7 @@ void p69_history_log_round_trip_eviction_and_paging() {
   CHECK(strcmp(historyTypeName(HistoryType::OTHER), "other") == 0);
   CHECK(strcmp(historyTypeName(HistoryType::POWER_ON), "power_on") == 0);
   CHECK(strcmp(historyTypeName(HistoryType::BACKFLUSH), "backflush") == 0);
+  CHECK(strcmp(historyTypeName(HistoryType::CLEANING), "cleaning") == 0);
   CHECK(strcmp(historyTypeName(static_cast<HistoryType>(255)), "unknown") == 0);
   CHECK(strcmp(historyTypeName(HistoryType::NO_SCALE_GUARD_ABORTED),
                "no_scale_guard_aborted") == 0);
@@ -3457,11 +3459,13 @@ void p91g_beanconqueror_endpoint_tag() {
   CHECK(strcmp(beanconquerorEndpointId(BEANCONQUEROR_GAGGIUINO), "gaggiuino") == 0);
 }
 
-// Tags 96-99 are additive: an older blob, so every OTA from an earlier
-// image, starts with Beanconqueror on, the Mahlkönig grinder off and unset,
-// and the 20 s cadence; written values round-trip, others repair.
+// Tags 96-99 and 103 are additive: an older blob, so every OTA from an
+// earlier image, starts with Beanconqueror on, the Mahlkönig grinder off and
+// unset, the 20 s cadence and the cleaning reminder on; written values
+// round-trip, others repair.
 void p91k_integrations_and_mahlkonig_tags() {
-  const std::vector<uint8_t> runtime = {96, 1, 0, 97, 1, 1, 98, 1, GBS_MODEL_E80T, 99, 1, 15};
+  const std::vector<uint8_t> runtime = {96, 1, 0, 97, 1, 1, 98, 1, GBS_MODEL_E80T, 99, 1, 15,
+                                        103, 1, 0};
   std::vector<uint8_t> body = {SETTINGS_GROUP_RUNTIME, static_cast<uint8_t>(runtime.size())};
   body.insert(body.end(), runtime.begin(), runtime.end());
   PersistedSettings settings;
@@ -3469,12 +3473,14 @@ void p91k_integrations_and_mahlkonig_tags() {
   std::vector<uint8_t> blob = settingsBlobWithBody(body);
   CHECK(decodePersistedSettings(blob.data(), blob.size(), settings, malformed) && malformed == 0);
   CHECK(!settings.runtime.integrationBeanconqueror && settings.runtime.integrationMahlkonig &&
-        settings.runtime.mahlkonigModel == GBS_MODEL_E80T && settings.runtime.mahlkonigPushCadenceS == 15);
+        settings.runtime.mahlkonigModel == GBS_MODEL_E80T && settings.runtime.mahlkonigPushCadenceS == 15 &&
+        !settings.runtime.cleaningReminderEnabled);
   blob = settingsBlobWithBody({});
   PersistedSettings older;
   CHECK(decodePersistedSettings(blob.data(), blob.size(), older, malformed));
   CHECK(older.runtime.integrationBeanconqueror && !older.runtime.integrationMahlkonig &&
-        older.runtime.mahlkonigModel == GBS_MODEL_NONE && older.runtime.mahlkonigPushCadenceS == 20);
+        older.runtime.mahlkonigModel == GBS_MODEL_NONE && older.runtime.mahlkonigPushCadenceS == 20 &&
+        older.runtime.cleaningReminderEnabled);
   older.runtime.mahlkonigModel = GBS_MODEL_COUNT;
   older.runtime.mahlkonigPushCadenceS = 16;
   CHECK(repairPersistedSettings(older) && older.runtime.mahlkonigModel == GBS_MODEL_NONE &&

@@ -632,6 +632,7 @@ struct RuntimeConfig {
   uint32_t retareWindowMs = DEFAULT_RETARE_WINDOW_MS;
   float minimumCupWeightG = DEFAULT_MINIMUM_CUP_WEIGHT_G;
   uint8_t retareStabilitySamples = DEFAULT_RETARE_STABILITY_SAMPLES;
+  bool cleaningReminderEnabled = true;  // Admin → Maintenance; fills padding.
   uint16_t dripMaxWaitMs = DEFAULT_DRIP_MAX_WAIT_MS;
   float retareStabilityToleranceG = DEFAULT_RETARE_STABILITY_TOLERANCE_G;
   uint32_t retareStabilityMaxGapMs = DEFAULT_RETARE_STABILITY_MAX_GAP_MS;

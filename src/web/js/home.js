@@ -159,6 +159,30 @@ function renderHints(s) {
     if (el) el.hidden = !(want && !R.cardDismissed(cardKey(id)));
   }
   if ($("scaleOnlyHintUse")) $("scaleOnlyHintUse").disabled = !R.controlsMutable;
+  // The weekly Full clean reminder, from the controller's own clock: seven
+  // days after the last one (or with none on record), never during a shot or
+  // a cleaning; its close lasts until the next local day.
+  const reminder = $("cleanReminderHint");
+  if (reminder) {
+    const clean = s.cleaning,
+      local = R.deviceLocalSec(),
+      days = clean?.lastUtc ? Math.floor((R.deviceUtcSec() - clean.lastUtc) / 86400) : -1;
+    reminder.dataset.day = String(Math.floor(local / 86400));
+    reminder.hidden = !(
+      clean?.reminder &&
+      !s.compatibilityMode &&
+      local &&
+      !s.liveShot &&
+      clean.status?.view === "idle" &&
+      (days < 0 || days >= 7) &&
+      !R.cardDismissed("obbwCard:never:cleanReminder") &&
+      R.cardDismissed(cardKey("cleanReminderHint")) !== reminder.dataset.day
+    );
+    $("cleanReminderHintText").textContent =
+      days < 0
+        ? __WEBUI_TEXT__("home.clean_reminder_none")
+        : R.sub(__WEBUI_TEXT__("home.clean_reminder_days"), [days]);
+  }
   // One card per recording: Stop while it runs, Delete once it is held.
   // Download or Delete hides it until the next recording, its close until the
   // next shot or a change of state; Stop and Delete follow the Diagnostic
@@ -437,6 +461,7 @@ export function init() {
     "laMarzoccoCloudHint",
     "recipeHint",
     "scaleOnlyHint",
+    "cleanReminderHint",
   ]) {
     const open = $(id + "Open"),
       dismiss = $(id + "Dismiss");
@@ -461,6 +486,20 @@ export function init() {
         },
       );
   }
+  // Unlike the notes above, the reminder's close lasts until tomorrow.
+  if ($("cleanReminderHintClose"))
+    $("cleanReminderHintClose").onclick = () => {
+      const card = $("cleanReminderHint"),
+        key = cardKey("cleanReminderHint"),
+        before = R.cardDismissed(key);
+      R.closeCard(
+        card,
+        __WEBUI_TEXT__("home.closed_until_tomorrow"),
+        () => R.dismissCard(key, card.dataset.day),
+        () => R.dismissCard(key, before),
+        ["cleanReminder", __WEBUI_TEXT__("home.never_clean_reminder")],
+      );
+    };
   if ($("laMarzoccoPolicyHintAccept"))
     $("laMarzoccoPolicyHintAccept").onclick = () => R.laMarzoccoAction("acceptPolicy");
   if ($("scaleRecStop")) {

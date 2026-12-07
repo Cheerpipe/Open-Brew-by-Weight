@@ -23,7 +23,7 @@ constexpr uint8_t HISTORY_FLAG_WALL_TIME = 0x01;
 // Set when the activation ended without any registered scale weight; clear
 // means weight was registered.
 constexpr uint8_t HISTORY_FLAG_NO_WEIGHT = 0x02;
-// Backflush only: cleaner went into the group and no rinse finished after it.
+// Full clean only: cleaner went into the group and no rinse finished after it.
 constexpr uint8_t HISTORY_FLAG_CLEANER_LEFT = 0x04;
 
 enum class HistoryType : uint8_t {
@@ -33,6 +33,7 @@ enum class HistoryType : uint8_t {
   POWER_ON = 3,
   NO_SCALE_GUARD_ABORTED = 4,
   BACKFLUSH = 5,
+  CLEANING = 6,  // Guided cleaning (Full clean); BACKFLUSH is the machine's own.
 };
 
 inline const char *historyTypeName(HistoryType type) {
@@ -43,6 +44,7 @@ inline const char *historyTypeName(HistoryType type) {
     case HistoryType::POWER_ON: return "power_on";
     case HistoryType::NO_SCALE_GUARD_ABORTED: return "no_scale_guard_aborted";
     case HistoryType::BACKFLUSH: return "backflush";
+    case HistoryType::CLEANING: return "cleaning";
   }
   return "unknown";
 }

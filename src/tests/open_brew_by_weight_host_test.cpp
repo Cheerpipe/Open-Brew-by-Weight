@@ -1195,6 +1195,26 @@ HistoryRecord newestHistoryRecord() {
   return record;
 }
 
+// The machine's quick backflush is not a Full clean: it never clears the
+// Rinse needed mark or moves "last cleaned", directly or at the next reload.
+void bf03_quick_backflush_keeps_the_full_clean_memory() {
+  startBackflushFixture();
+  HistoryRecord clean = {};
+  clean.type = static_cast<uint8_t>(HistoryType::CLEANING);
+  clean.flags = HISTORY_FLAG_WALL_TIME | HISTORY_FLAG_CLEANER_LEFT;
+  clean.endedAtUnixSec = 1700000000;
+  CHECK(historyLog.append(clean, false));
+  loadCleaningMemory();
+  CHECK(cleaningRinseNeeded && cleaningLastUtc == 1700000000);
+  hostBackflushObservations.observe(MachineBackflushPhase::ACTIVE, backflushPermit.attempt);
+  hostBackflushObservations.observe(MachineBackflushPhase::INACTIVE, backflushPermit.attempt);
+  loop();
+  CHECK(newestHistoryRecord().type == static_cast<uint8_t>(HistoryType::BACKFLUSH));
+  CHECK(cleaningRinseNeeded && cleaningLastUtc == 1700000000);
+  publishControlStatus();
+  CHECK(cleaningRinseNeeded && cleaningLastUtc == 1700000000);
+}
+
 void cl01_paddle_run_closes_only_while_pumping() {
   startCleaningFixture();
   cleaningCommand(WebCommandType::CLEANING_START);
@@ -1210,7 +1230,7 @@ void cl01_paddle_run_closes_only_while_pumping() {
   CHECK(stopperState == StopperState::REQUIRES_OFF && !getRelaySafetySnapshot().closed);
   CHECK(historyLog.count() == 1);
   const HistoryRecord record = newestHistoryRecord();
-  CHECK(record.type == static_cast<uint8_t>(HistoryType::BACKFLUSH));
+  CHECK(record.type == static_cast<uint8_t>(HistoryType::CLEANING));
   CHECK((record.flags & HISTORY_FLAG_CLEANER_LEFT) == 0 && !cleaningRinseNeeded);
   setRawPaddle(false);
   runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
@@ -28073,6 +28093,7 @@ const TestCase testCases[] = {
     {"D15", d15_control_housekeeping_has_wrap_safe_10ms_cadence},
     {"BF01", bf01_confirmed_bounds_and_final_history},
     {"BF02", bf02_unconfirmed_loss_and_ordering},
+    {"BF03", bf03_quick_backflush_keeps_the_full_clean_memory},
     {"BF03", bf03_promotion_races_and_absolute_cap},
     {"BF04", bf04_deadline_boundaries_and_physical_release},
     {"BF05", bf05_no_adoption_reuse_or_false_history},
