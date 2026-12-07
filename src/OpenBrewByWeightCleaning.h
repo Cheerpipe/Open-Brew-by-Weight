@@ -81,7 +81,7 @@ constexpr uint32_t CLEANING_WARN_MS = 60UL * 1000UL;
 enum class CleaningView : uint8_t {
   IDLE,
   ARM,         // Basket gate: confirm in the Web UI, then start.
-  STARTING,    // Paddle ON qualifying, or a press waiting for the brew sensor.
+  STARTING,    // Brew sensor: a forwarded press waits for the water.
   PUMP,
   REST,
   PAUSED,      // The barista stopped the water mid-phase.
@@ -146,7 +146,7 @@ class CleaningProgram {
   bool available() const { return count_ != 0; }
   bool active() const { return view_ != CleaningView::IDLE; }
   CleaningControl control() const { return control_; }
-  // Cleaner went into the group and no rinse has finished since.
+  // This run pumped cleaner and its rinse has not finished.
   bool cleanerPumped() const { return cleanerPumped_; }
   bool fromStart() const { return fromStart_; }
   // Water ran in the current (or last) run, so it belongs in History.
@@ -170,7 +170,7 @@ class CleaningProgram {
     if (first >= count_) return false;
     if (!active()) {
       fromStart_ = false;
-      cleanerPumped_ = true;
+      cleanerPumped_ = false;
       pumpedThisRun_ = false;
       lastForwardMs_ = nowMs - CLEANING_PRESS_GESTURE_MS;
     } else if (!waitingForBarista()) {
@@ -326,6 +326,7 @@ class CleaningProgram {
   void startPhase(bool rest, uint32_t durationMs, uint32_t nowMs) {
     view_ = rest ? CleaningView::REST : CleaningView::PUMP;
     rest_ = rest;
+    phaseFromMs_ = nowMs;
     phaseEndsAtMs_ = nowMs + durationMs;
     waitLimitMs_ = 0;
     if (!rest) {
@@ -509,7 +510,9 @@ class CleaningProgram {
           pause(now);
         } else if (left(now, phaseEndsAtMs_) == 0) {
           if (reed) {
-            stopPressNow_ = true;
+            // A press forwarded in this phase is the barista's own stop, still
+            // settling on the sensor: a press now would start the water again.
+            stopPressNow_ = static_cast<int32_t>(lastForwardMs_ - phaseFromMs_) < 0;
             enterStopping(now, CleaningEnd::NONE);
           } else {
             view_ = CleaningView::PRESS_STOP;
@@ -565,7 +568,7 @@ class CleaningProgram {
   CleaningView startFrom_ = CleaningView::PRESS;
   bool pumpedThisRun_ = false;
   bool cleanerPumped_ = false, fromStart_ = false;
-  uint32_t phaseEndsAtMs_ = 0, phaseLeftMs_ = 0, onSinceMs_ = 0;
+  uint32_t phaseFromMs_ = 0, phaseEndsAtMs_ = 0, phaseLeftMs_ = 0, onSinceMs_ = 0;
   uint32_t waitFromMs_ = 0, waitLimitMs_ = 0, stoppingFromMs_ = 0;
   uint32_t lastForwardMs_ = 0;
   uint32_t edges_[3] = {};

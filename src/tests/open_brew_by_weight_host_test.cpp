@@ -246,6 +246,7 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   cleaningForward = cleaningRinseNeeded = false;
   cleaningStartedAtMs = cleaningLastUtc = 0;
   cleaningLastEnd = CleaningEnd::NONE;
+  machineActivatorRestExpected = false;
   relayHardLimitMs = HARD_MAX_CIRCUIT_CLOSED_MS;
   relayPurpose = RelayPurpose::NORMAL;
   hostMachineTemperatureRequestCount = 0;
@@ -1281,6 +1282,38 @@ void cl03_safety_trip_and_exit_gesture_end_the_run() {
   runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
   CHECK(!cleaning.active() && cleaningLastEnd == CleaningEnd::GESTURE);
   CHECK(!getRelaySafetySnapshot().closed && stopperState == StopperState::READY);
+}
+
+// Skipping to the rinse keeps an earlier run's cleaner mark until a rinse
+// finishes, and a rest with the paddle ON plays no paddle-return reminder.
+void cl04_rinse_skip_keeps_the_mark_and_rests_stay_quiet() {
+  startCleaningFixture();
+  runtimeConfig.alertOutputChannel = static_cast<uint8_t>(AlertOutputChannel::BUZZER_ONLY);
+  runtimeConfig.paddleReturnReminderIntervalMs = 200;
+  reachCleaningPump();
+  runLoopAfter(3000);
+  CHECK(cleaning.status(millis()).view == CleaningView::REST);
+  const uint32_t beeps = localBuzzer.acceptedRequests;
+  for (int step = 0; step < 30; ++step) runLoopAfter(50);
+  CHECK(cleaning.status(millis()).view == CleaningView::REST);
+  CHECK(localBuzzer.acceptedRequests == beeps);
+  cleaningCommand(WebCommandType::CLEANING_STOP);
+  runLoopAfter(50);
+  CHECK(cleaningRinseNeeded);
+  setRawPaddle(false);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  cleaningCommand(WebCommandType::CLEANING_START);
+  cleaningCommand(WebCommandType::CLEANING_RINSE);  // From the first basket.
+  CHECK(cleaning.status(millis()).stage == 2);
+  cleaningCommand(WebCommandType::CLEANING_CONFIRM);
+  setRawPaddle(true);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  runLoopAfter(CLEANING_START_HOLD_MS + 50);
+  CHECK(getRelaySafetySnapshot().closed);
+  cleaningCommand(WebCommandType::CLEANING_STOP);
+  runLoopAfter(50);
+  CHECK(cleaningLastEnd == CleaningEnd::STOPPED && historyLog.count() == 2);
+  CHECK(cleaningRinseNeeded && (newestHistoryRecord().flags & HISTORY_FLAG_CLEANER_LEFT) != 0);
 }
 
 void t02b_off_wake_bypasses_brew_guards_and_records_power_on() {
@@ -28049,6 +28082,7 @@ const TestCase testCases[] = {
     {"CL01", cl01_paddle_run_closes_only_while_pumping},
     {"CL02", cl02_web_stop_opens_and_rinse_clears_the_cleaner},
     {"CL03", cl03_safety_trip_and_exit_gesture_end_the_run},
+    {"CL04", cl04_rinse_skip_keeps_the_mark_and_rests_stay_quiet},
     {"D16", d16_cloud_pause_requires_a_real_cycle},
     {"D14", d14_control_status_publishes_on_cycle_edge},
     {"D02", d02_first_mode_uses_name_scan},

@@ -151,7 +151,8 @@ void machineServiceReminders() {
   const RelaySafetySnapshot relay = getRelaySafetySnapshot();
   // Read the GPIO here rather than a debounced state: this reminder describes
   // the physical paddle circuit as it is wired at this instant.
-  const bool paddleOnCircuitOff = readRawActivatorOn() && !relay.closed;
+  const bool paddleOnCircuitOff =
+      readRawActivatorOn() && !relay.closed && !machineActivatorRestExpected;
   const AlertOutputChannel channel = currentAlertOutputChannel();
   const bool localBuzzerUsable =
       BUZZER_SUPPORT_ENABLED && localBuzzer.ready;

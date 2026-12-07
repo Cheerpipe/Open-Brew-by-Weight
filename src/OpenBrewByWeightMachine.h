@@ -2,7 +2,6 @@
 
 #include "OpenBrewByWeightHardware.h"
 #include "OpenBrewByWeightMachineTypes.h"
-#include "OpenBrewByWeightCleaning.h"
 #include "OpenBrewByWeightSafety.h"
 
 // =============================================================================
@@ -64,6 +63,13 @@ inline void machineObserveSense(const MachineSense &sense) {
 
 inline void machineSetPreferBleAirtime(bool prefer) {
   machinePreferBleAirtime = prefer;
+}
+
+// Stopper push: the activator stays ON with the circuit open by design (a
+// guided cleaning rest), so the paddle-return reminder stays quiet.
+bool machineActivatorRestExpected = false;
+inline void machineSetActivatorRestExpected(bool expected) {
+  machineActivatorRestExpected = expected;
 }
 
 // Dumb drive bit + hold-continuity latch. Specializations must not know why

@@ -1153,16 +1153,20 @@ Actuation:
   rest or at an unconfirmed gate never reach the machine. Control never calls
   `machineRequestStart` on a momentary build, so no logical run starts. With a
   reed, `PUMP` begins when the reed reads water and the program asks for one
-  `emitFirmwareStopPulse()` at its end; button-only builds never pulse. While
-  that stop press settles (`STOPPING`, `STUCK`) no second one is sent and, in
-  `STOPPING`, no press is forwarded: either would start the water again. A
-  Web stop during `STARTING` waits for the reed and presses only if water
-  started.
+  `emitFirmwareStopPulse()` at its end, unless a press forwarded during that
+  phase (the barista's own stop) is still settling; button-only builds never
+  pulse. While that stop press settles (`STOPPING`, `STUCK`) no second one is
+  sent and, in `STOPPING`, no press is forwarded: either would start the
+  water again. A Web stop during `STARTING` waits for the reed and presses
+  only if water started.
+- `REST` pushes `machineSetActivatorRestExpected(true)`, which keeps the
+  paddle-return reminder quiet while the paddle stays ON with the circuit open.
 
 Ends: `DONE`, Web `STOPPED`, `GESTURE` (three paddle OFF edges within 3 s or
-three presses within 2 s), `TIMEOUT` (15 min at the first gate, 5 min after
-any action, a call 1 min before), `SAFETY` (relay trip, operational trip,
-lockout, a maintenance lease, or a state change outside `CLEANING`; with a reed
+three presses within 2 s), `TIMEOUT` (15 min at a gate before any water ran,
+5 min at every later wait, a call 1 min before; an edge or confirmation
+restarts the wait), `SAFETY` (relay trip, operational trip, lockout, a
+maintenance lease, or a state change outside `CLEANING`; with a reed
 still reading steady water and no stop press out, it sends one), and
 `STOP_UNCONFIRMED` (reed). A start is refused while the machine runs or a
 paddle wake passes through.

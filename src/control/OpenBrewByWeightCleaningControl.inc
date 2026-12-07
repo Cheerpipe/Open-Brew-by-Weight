@@ -27,15 +27,15 @@ void appendCleaningHistory(HistoryType type, uint32_t durationMs, bool cleanerLe
   cleaningLastUtc = wall.available ? wall.utcSec : 0;
 }
 
-// A run that started water lands in History; a rinse-only run leaves the
-// earlier cleaner mark unless it finishes.
+// A run that started water lands in History; unless it finished its rinse,
+// it keeps an earlier cleaner mark (a rinse only, or a skip to the rinse).
 void endCleaning(CleaningEnd end) {
   if (cleaning.control() == CleaningControl::LATCH && relayCircuitClosed()) machineRequestStop();
   cleaningForward = false;
   if (cleaning.pumpedThisRun()) {
     appendCleaningHistory(HistoryType::BACKFLUSH, elapsedMs(cleaningStartedAtMs),
-                          cleaning.cleanerPumped() &&
-                              (cleaning.fromStart() || cleaningRinseNeeded));
+                          cleaning.cleanerPumped() ||
+                              (end != CleaningEnd::DONE && cleaningRinseNeeded));
   }
   cleaningLastEnd = end;
   serialTraceCategoryf(LogLevel::INFO, DebugCategory::STATE, "Guided cleaning ended: %s",
@@ -83,6 +83,7 @@ void serviceCleaning(const MachineIntention &intent) {
   const CleaningOutputs out = cleaning.update(
       {now, intent.physicalOn, intent.pressed, latch && intent.turnedOff, machineCleaningWater()});
   cleaningForward = out.forward;
+  machineSetActivatorRestExpected(cleaning.status(now).view == CleaningView::REST);
   if (out.stopPress && !machineCleaningStopPress()) {
     serialTraceCategoryf(LogLevel::WARNING, DebugCategory::RELAY, "Guided cleaning stop press failed");
   }

@@ -14,7 +14,9 @@ its actual maintained-input circuit passes the manual checks.
 In **Settings → Shared settings → Alerts**, choose **Paddle-off reminder**: **OFF**, **15**, **30**,
 **60**, or **120** seconds. The reminder is on at 30 seconds after a factory
 reset. OFF silences it. The separate **Paddle reminder limit** still stops
-repeating beeps after the chosen number of minutes. A change is saved as soon
+repeating beeps after the chosen number of minutes. It stays quiet between the
+timed cycles of a [guided cleaning](../features/guided-cleaning.md), while the
+paddle is meant to stay ON. A change is saved as soon
 as you choose it and is shared across presets. An existing saved interval
 outside the listed choices keeps running and appears in the selector as it
 is, until you choose another one.

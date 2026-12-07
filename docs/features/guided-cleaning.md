@@ -113,7 +113,8 @@ The local buzzer plays three cleaning sounds, following **Sound alerts** in
 [Alerts](../alerts.md):
 
 - a short triple call when the cleaning needs you: a basket change, your turn
-  to press, a paused cycle, or a cleaning about to end for inactivity;
+  to press, water that did not stop, or a cleaning about to end for
+  inactivity;
 - a rising tune when the cleaning finished;
 - a falling tune when you ended it from the machine, or when it ended because
   nothing happened for a while. Stopping it from the panel is silent.

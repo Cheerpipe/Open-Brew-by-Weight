@@ -363,6 +363,26 @@ void reedNeverSendsASecondStopPress() {
   CHECK(rig.stopPresses == 1);
 }
 
+// The barista's own stop press just before a pump ends settles on the sensor:
+// the controller adds no press of its own, which would start the water again.
+void reedBaristaStopAtPhaseEnd() {
+  Rig rig(CleaningControl::REED);
+  rig.begin();
+  rig.run(50);
+  rig.press();
+  rig.run(100);
+  CHECK(rig.view() == CleaningView::PUMP);
+  rig.run(14800);
+  rig.press();          // The machine stops...
+  rig.machine = true;   // ...but the sensor still sees water.
+  rig.run(300);         // The phase ends meanwhile.
+  CHECK(rig.view() == CleaningView::STOPPING);
+  rig.machine = false;
+  rig.run(100);
+  CHECK(rig.view() == CleaningView::REST);
+  CHECK(rig.stopPresses == 0);
+}
+
 // A Web stop while a start settles presses only if the water did start; a
 // safety stop sends the one stop press a running machine needs.
 void reedStopsSettleOnTheSensor() {
@@ -444,6 +464,7 @@ int main() {
   reedWebStopWaitsForTheSensor();
   reedNeverSendsASecondStopPress();
   reedStopsSettleOnTheSensor();
+  reedBaristaStopAtPhaseEnd();
   guideFullRun();
   guideAsksForTheStopPress();
   if (failures) {
