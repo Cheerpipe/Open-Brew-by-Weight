@@ -1197,7 +1197,7 @@ HistoryRecord newestHistoryRecord() {
 
 // The machine's quick backflush is not a Full clean: it never clears the
 // Rinse needed mark or moves "last cleaned", directly or at the next reload.
-void bf03_quick_backflush_keeps_the_full_clean_memory() {
+void bf09_quick_backflush_keeps_the_full_clean_memory() {
   startBackflushFixture();
   HistoryRecord clean = {};
   clean.type = static_cast<uint8_t>(HistoryType::CLEANING);
@@ -28093,13 +28093,13 @@ const TestCase testCases[] = {
     {"D15", d15_control_housekeeping_has_wrap_safe_10ms_cadence},
     {"BF01", bf01_confirmed_bounds_and_final_history},
     {"BF02", bf02_unconfirmed_loss_and_ordering},
-    {"BF03", bf03_quick_backflush_keeps_the_full_clean_memory},
     {"BF03", bf03_promotion_races_and_absolute_cap},
     {"BF04", bf04_deadline_boundaries_and_physical_release},
     {"BF05", bf05_no_adoption_reuse_or_false_history},
     {"BF06", bf06_normal_flow_matches_absent_backflush},
     {"BF07", bf07_configuration_retirement_opens_and_rearms_normally},
     {"BF08", bf08_ready_cue_once_per_awaiting_episode},
+    {"BF09", bf09_quick_backflush_keeps_the_full_clean_memory},
     {"CL01", cl01_paddle_run_closes_only_while_pumping},
     {"CL02", cl02_web_stop_opens_and_rinse_clears_the_cleaner},
     {"CL03", cl03_safety_trip_and_exit_gesture_end_the_run},

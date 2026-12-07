@@ -3,8 +3,9 @@
 void endBackflush(bool confirmed, const char *reason) {
   machineRequestStop();
   const auto relay = getRelaySafetySnapshot();
-  appendCleaningHistory(confirmed ? HistoryType::BACKFLUSH : HistoryType::OTHER,
-      relay.electricalOpenedAtMs - relay.electricalClosedAtMs, false);
+  // The machine's own quick backflush: never a Full clean (Rinse needed stays).
+  appendHistoryRecord(confirmed ? HistoryType::BACKFLUSH : HistoryType::OTHER,
+      relay.electricalOpenedAtMs - relay.electricalClosedAtMs, true);
   finishMachineIntegrationBackflush(backflushPermit.attempt);
   backflushPermit = {};
   backflushStopReason = !confirmed && strcmp(reason, "mode_ended") == 0 ? "unconfirmed_end" : reason;

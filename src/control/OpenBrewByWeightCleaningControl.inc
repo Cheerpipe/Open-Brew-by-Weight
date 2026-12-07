@@ -18,26 +18,19 @@ void loadCleaningMemory() {
       found && (record.flags & HISTORY_FLAG_WALL_TIME) != 0 ? record.endedAtUnixSec : 0;
 }
 
-// Only a Full clean moves that memory: the machine's own quick backflush
-// (Backflush or Other) never clears the Rinse needed mark.
-void appendCleaningHistory(HistoryType type, uint32_t durationMs, bool cleanerLeft) {
-  const CycleWallTime wall = captureCycleWallTime();
-  appendHistoryRecord(type, durationMs, true, &wall,
-                      cleanerLeft ? HISTORY_FLAG_CLEANER_LEFT : 0);
-  if (type != HistoryType::CLEANING) return;
-  cleaningRinseNeeded = cleanerLeft;
-  cleaningLastUtc = wall.available ? wall.utcSec : 0;
-}
-
-// A run that started water lands in History; unless it finished its rinse,
-// it keeps an earlier cleaner mark (a rinse only, or a skip to the rinse).
+// A run that started water lands in History as a Full clean, the only record
+// that moves that memory; unless it finished its rinse, it keeps an earlier
+// cleaner mark (a rinse only, or a skip to the rinse).
 void endCleaning(CleaningEnd end) {
   if (cleaning.control() == CleaningControl::LATCH && relayCircuitClosed()) machineRequestStop();
   cleaningForward = false;
   if (cleaning.pumpedThisRun()) {
-    appendCleaningHistory(HistoryType::CLEANING, elapsedMs(cleaningStartedAtMs),
-                          cleaning.cleanerPumped() ||
-                              (end != CleaningEnd::DONE && cleaningRinseNeeded));
+    const CycleWallTime wall = captureCycleWallTime();
+    cleaningRinseNeeded =
+        cleaning.cleanerPumped() || (end != CleaningEnd::DONE && cleaningRinseNeeded);
+    cleaningLastUtc = wall.available ? wall.utcSec : 0;
+    appendHistoryRecord(HistoryType::CLEANING, elapsedMs(cleaningStartedAtMs), true, &wall,
+                        cleaningRinseNeeded ? HISTORY_FLAG_CLEANER_LEFT : 0);
   }
   cleaningLastEnd = end;
   serialTraceCategoryf(LogLevel::INFO, DebugCategory::STATE, "Guided cleaning ended: %s",
