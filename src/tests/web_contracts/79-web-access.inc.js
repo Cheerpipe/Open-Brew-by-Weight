@@ -382,6 +382,7 @@
   utc = 100 * day;
   assert.ok(reminder(cleanAt(0)) && /^No full clean on record yet\./.test(nodes.cleanReminderHintText.textContent));
   assert.ok(!reminder(cleanAt(utc - 7 * day + 1)), 'Six days and change is not a week');
+  assert.ok(!reminder(cleanAt(utc + 60)), 'A clean the clock now puts ahead is recent, not missing');
   assert.ok(reminder(cleanAt(utc - 7 * day)) && /^It has been \{0\} days.*:7$/.test(nodes.cleanReminderHintText.textContent));
   for (const [s, why] of [[cleanAt(utc - 8 * day, {liveShot: true}), 'a shot'],
     [cleanAt(utc - 8 * day, {}, {status: {view: 'pump'}}), 'a cleaning'],

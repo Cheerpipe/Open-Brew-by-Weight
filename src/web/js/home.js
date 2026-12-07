@@ -166,7 +166,7 @@ function renderHints(s) {
   if (reminder) {
     const clean = s.cleaning,
       local = R.deviceLocalSec(),
-      days = clean?.lastUtc ? Math.floor((R.deviceUtcSec() - clean.lastUtc) / 86400) : -1;
+      days = clean?.lastUtc ? Math.floor((R.deviceUtcSec() - clean.lastUtc) / 86400) : null;
     reminder.dataset.day = String(Math.floor(local / 86400));
     reminder.hidden = !(
       clean?.reminder &&
@@ -174,12 +174,12 @@ function renderHints(s) {
       local &&
       !s.liveShot &&
       clean.status?.view === "idle" &&
-      (days < 0 || days >= 7) &&
+      (days === null || days >= 7) &&
       !R.cardDismissed("obbwCard:never:cleanReminder") &&
       R.cardDismissed(cardKey("cleanReminderHint")) !== reminder.dataset.day
     );
     $("cleanReminderHintText").textContent =
-      days < 0
+      days === null
         ? __WEBUI_TEXT__("home.clean_reminder_none")
         : R.sub(__WEBUI_TEXT__("home.clean_reminder_days"), [days]);
   }
