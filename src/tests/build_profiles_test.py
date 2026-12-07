@@ -163,6 +163,7 @@ for mutate, text in (
         (cleaning_stage(1, cycles=0), "stages[1].cycles must be"),
         (cleaning_stage(2, group="cup"), "stages[2].group must be one of"),
         (cleaning_stage(3, group="none"), "must start with cleaner and end with a clean rinse"),
+        (cleaning_stage(1, rest_ms=0), "stages[1].rest_ms must be at least 1000"),
         (lambda value: value["cleaning_program"].update(stages=[]), "must list 1 to 6 stages"),
         (lambda value: value["cleaning_program"].pop("cleaner_dose_g"),
          "machine.cleaning_program is missing: cleaner_dose_g")):

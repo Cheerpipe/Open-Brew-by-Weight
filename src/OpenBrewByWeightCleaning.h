@@ -16,7 +16,9 @@
 //       starts on a paddle ON held for CLEANING_START_HOLD_MS; on a momentary
 //       machine every pump phase starts on the barista's own press, forwarded
 //       only while the program waits for one. A stop always wins: paddle OFF
-//       opens at once, and a press that stops water is always forwarded.
+//       opens at once, and a press that stops water is forwarded unless the
+//       controller's own stop press is already out: a second one would start
+//       the water again.
 //
 // BOUNDARY: Control owns one instance and translates its outputs through the
 //       machine façade. Programs come from the machine profile.
@@ -188,6 +190,12 @@ class CleaningProgram {
   // stop press first, so the end waits for the water to stop.
   void stop(uint32_t nowMs) {
     if (!active()) return;
+    // A start or a stop is still settling on the brew sensor: let it decide.
+    if (view_ == CleaningView::STARTING || view_ == CleaningView::STOPPING ||
+        view_ == CleaningView::STUCK) {
+      stoppingThen_ = CleaningEnd::STOPPED;
+      return;
+    }
     if (control_ == CleaningControl::LATCH || !water_) {
       finish(CleaningEnd::STOPPED);
       return;
@@ -195,9 +203,12 @@ class CleaningProgram {
     if (control_ == CleaningControl::REED) stopPressNow_ = true;
     enterStopping(nowMs, CleaningEnd::STOPPED);
   }
-  // Safety trip, lockout, reset of the brew state: the relay is already open.
-  void abort() {
-    if (active()) finish(CleaningEnd::SAFETY);
+  // Safety trip, lockout, reset of the brew state: the relay is already open,
+  // but a momentary machine keeps pumping until it gets its stop press.
+  void abort(uint32_t nowMs) {
+    if (!active()) return;
+    if (needsStopPress(water_, nowMs)) stopPressNow_ = true;
+    finish(CleaningEnd::SAFETY);
   }
 
   CleaningOutputs update(const CleaningInputs &in) {
@@ -213,9 +224,11 @@ class CleaningProgram {
     out.stopPress = stopPressNow_;
     stopPressNow_ = false;
     out.pump = view_ == CleaningView::PUMP && control_ == CleaningControl::LATCH;
+    // The stop press is out: a barista press now would start the water again.
     forward_ = active() && control_ != CleaningControl::LATCH &&
-               (water_ || view_ == CleaningView::STARTING || (waitingForStart() &&
-                           since(in.nowMs, lastForwardMs_) >= CLEANING_PRESS_GESTURE_MS));
+               ((water_ && !(control_ == CleaningControl::REED && view_ == CleaningView::STOPPING)) ||
+                view_ == CleaningView::STARTING ||
+                (waitingForStart() && since(in.nowMs, lastForwardMs_) >= CLEANING_PRESS_GESTURE_MS));
     out.forward = forward_;
     out_ = nullptr;
     return out;
@@ -243,6 +256,13 @@ class CleaningProgram {
     return d > 0 ? static_cast<uint32_t>(d) : 0;
   }
   const CleaningStage &stage() const { return stages_[stage_]; }
+  // Brew sensor: water running steadily since the last forwarded press, with
+  // no stop press out yet, needs one. A press-and-stop pair may still be
+  // settling, and a second stop press would start the water again.
+  bool needsStopPress(bool water, uint32_t now) const {
+    return control_ == CleaningControl::REED && water && view_ != CleaningView::STOPPING &&
+           view_ != CleaningView::STUCK && since(now, lastForwardMs_) >= 2 * sensorWaitMs_;
+  }
   bool timed() const { return view_ == CleaningView::PUMP || view_ == CleaningView::REST; }
   bool waitingForStart() const {
     return (view_ == CleaningView::ARM && confirmed_) || view_ == CleaningView::PRESS ||
@@ -383,12 +403,8 @@ class CleaningProgram {
 
     if (gesture(in)) {
       edgeCount_ = 0;
-      // The gesture's own forwarded presses leave the water off; only water
-      // that has run steadily since the last forwarded press needs a stop.
-      if (control_ == CleaningControl::REED && in.water &&
-          since(now, lastForwardMs_) >= 2 * sensorWaitMs_) {
-        stopPressNow_ = true;
-      }
+      // The gesture's own forwarded presses leave the water off.
+      if (needsStopPress(in.water, now)) stopPressNow_ = true;
       finish(CleaningEnd::GESTURE);
       return;
     }
@@ -448,15 +464,14 @@ class CleaningProgram {
       case CleaningView::ARM:
       case CleaningView::PRESS:
       case CleaningView::PAUSED:
-        // A press-and-stop pair may still be settling on the sensor.
-        if (reed && water_ && !forwarded &&
-            since(now, lastForwardMs_) >= 2 * sensorWaitMs_) {
+        if (!forwarded && needsStopPress(water_, now)) {
           stopPressNow_ = true;
           enterStopping(now, CleaningEnd::UNEXPECTED_WATER);
         } else if (forwarded && waitingForStart()) {
           if (reed) {
             startFrom_ = view_;
             view_ = CleaningView::STARTING;
+            stoppingThen_ = CleaningEnd::NONE;
             stoppingFromMs_ = now;
           } else if (view_ == CleaningView::PAUSED) {
             resume(now);
@@ -467,10 +482,18 @@ class CleaningProgram {
         }
         return;
       case CleaningView::STARTING:
-        // A second press before the sensor confirms is the stop of that start.
+        // A second press before the sensor confirms is the stop of that start;
+        // a Web stop meanwhile presses only if the water did start.
         if (forwarded || (!water_ && since(now, stoppingFromMs_) >= sensorWaitMs_)) {
-          view_ = startFrom_;
-          waitFor(now, CLEANING_WAIT_MS);
+          if (stoppingThen_ != CleaningEnd::NONE) {
+            finish(stoppingThen_);
+          } else {
+            view_ = startFrom_;
+            waitFor(now, CLEANING_WAIT_MS);
+          }
+        } else if (water_ && stoppingThen_ != CleaningEnd::NONE) {
+          stopPressNow_ = true;
+          enterStopping(now, stoppingThen_);
         } else if (water_ && startFrom_ == CleaningView::PAUSED) {
           resume(now);
         } else if (water_) {

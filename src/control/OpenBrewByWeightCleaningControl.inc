@@ -46,6 +46,7 @@ bool beginCleaning(bool rinseOnly) {
   const bool wasActive = cleaning.active();
   if (!wasActive && ((stopperState != StopperState::READY &&
                       stopperState != StopperState::REQUIRES_OFF) || session.active ||
+                     machineIsRunning() || machineWakePassthroughActive ||
                      backflushObservation.busy() || !firmwareInitializationComplete ||
                      maintenanceLease.active)) {
     return false;
@@ -60,6 +61,7 @@ bool beginCleaning(bool rinseOnly) {
   cleaningStartedAtMs = now;
   cleaningForward = false;
   cleaningLastEnd = CleaningEnd::NONE;
+  cleaningLoggedView = CleaningView::IDLE;
   transitionTo(StopperState::CLEANING);
   serialTraceCategoryf(LogLevel::INFO, DebugCategory::STATE, "Guided cleaning started%s",
                        rinseOnly ? " (rinse only)" : "");
@@ -68,11 +70,12 @@ bool beginCleaning(bool rinseOnly) {
 
 void serviceCleaning(const MachineIntention &intent) {
   const auto relay = getRelaySafetySnapshot();
-  if (relay.tripped || relay.operationalTripped || relay.state == RelaySafetyState::LOCKOUT ||
-      stopperState != StopperState::CLEANING) {
-    cleaning.abort();
-  }
   const uint32_t now = millis();
+  // A maintenance lease (an unsafe Web UI override) holds the relay open.
+  if (relay.tripped || relay.operationalTripped || relay.state == RelaySafetyState::LOCKOUT ||
+      stopperState != StopperState::CLEANING || maintenanceLease.active) {
+    cleaning.abort(now);
+  }
   const bool latch = cleaning.control() == CleaningControl::LATCH;
   const CleaningOutputs out = cleaning.update(
       {now, intent.physicalOn, intent.pressed, latch && intent.turnedOff, machineCleaningWater()});
@@ -86,7 +89,7 @@ void serviceCleaning(const MachineIntention &intent) {
     // A refused close ends the run as a safety stop on the next loop.
     if (!servicePowerManagement() ||
         !machineRequestStart(cleaning.status(now).phaseLeftMs + 1000U, false)) {
-      cleaning.abort();
+      cleaning.abort(now);
     }
   } else if (latch && !out.pump && relay.closed) {
     machineRequestStop();

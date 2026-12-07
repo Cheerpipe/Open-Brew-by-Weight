@@ -32,7 +32,7 @@ group**. A panel rises from the bottom of the screen with how long it takes and
 what you need. Choose **Start** when you are ready.
 
 The controller can start a cleaning only while the machine is idle: no shot,
-rinse or update running. From that moment the panel follows you on every page
+rinse, water or update running. From that moment the panel follows you on every page
 of the Web UI until the cleaning ends. Close it to look at something else; a
 **Cleaning** button stays at the bottom of the screen to bring it back, and the
 panel comes back by itself whenever the next step needs you. Opening the Web UI
@@ -73,9 +73,10 @@ when it is your turn. Presses during a soak or before you confirm the basket do
 not reach the machine, so an early press does nothing.
 
 - **With a brew sensor**, the controller stops the water itself at the end of
-  each cycle. If the sensor still sees water running after the stop press, the
-  panel asks you to press the brew button to stop it. The controller never
-  presses again on its own.
+  each cycle. A press while it waits for the sensor to see the water stop
+  does not reach the machine. If the sensor still sees water running after
+  that, the panel asks you to press the brew button to stop it. The controller
+  never presses again on its own.
 - **Without a brew sensor**, the controller cannot press for you. The panel
   counts each cycle down and asks you to press the brew button again when it
   reaches 0.
@@ -113,7 +114,8 @@ The local buzzer plays three cleaning sounds, following **Sound alerts** in
 - a short triple call when the cleaning needs you: a basket change, your turn
   to press, a paused cycle, or a cleaning about to end for inactivity;
 - a rising tune when the cleaning finished;
-- a falling tune when it ended early.
+- a falling tune when you ended it from the machine, or when it ended because
+  nothing happened for a while. Stopping it from the panel is silent.
 
 They play on the controller's buzzer only, never on the scale.
 

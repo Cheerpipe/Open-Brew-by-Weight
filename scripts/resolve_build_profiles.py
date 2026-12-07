@@ -427,6 +427,13 @@ def cleaning_program(value: Any) -> None:
         integer(stage["rest_ms"], 0, 60000, f"{at}.rest_ms")
     if stages[0]["group"] != "blind_cleaner" or stages[-1]["group"] != "blind_clean":
         fail(f"{where} must start with cleaner and end with a clean rinse")
+    # A rest opens the relay between pumps; without one, the next pump would
+    # run on the previous close and its limit.
+    for index, stage in enumerate(stages):
+        joined = index + 1 < len(stages) and stages[index + 1]["group"] == stage["group"]
+        if (stage["cycles"] > 1 or joined) and stage["rest_ms"] < 1000:
+            fail(f"{where}.stages[{index}].rest_ms must be at least 1000 "
+                 "when another pump follows without a basket change")
 
 
 def cpp_string(value: str) -> str:

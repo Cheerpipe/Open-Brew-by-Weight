@@ -38,7 +38,8 @@ stops, subject to **Sound alerts** and the available sound output.
 
 [Guided cleaning](features/guided-cleaning.md) plays its own three sounds on
 the local buzzer: a short triple call when it needs you, a rising tune when it
-finishes, and a falling tune when it ends early. They have no switch of their
+finishes, and a falling tune when it ends from the machine (the exit gesture)
+or after a long wait. They have no switch of their
 own: they follow **Sound alerts**, and stay silent when Play alerts on is Scale
 only.
 

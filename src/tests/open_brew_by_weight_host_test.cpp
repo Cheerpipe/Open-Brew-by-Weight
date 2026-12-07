@@ -1218,6 +1218,10 @@ void cl01_paddle_run_closes_only_while_pumping() {
 
 void cl02_web_stop_opens_and_rinse_clears_the_cleaner() {
   startCleaningFixture();
+  machineWakePassthroughActive = true;  // A paddle wake passes through.
+  cleaningCommand(WebCommandType::CLEANING_START);
+  CHECK(!cleaning.active() && stopperState == StopperState::READY);
+  machineWakePassthroughActive = false;
   cleaningCommand(WebCommandType::CLEANING_CONFIRM);
   cleaningCommand(WebCommandType::CLEANING_STOP);
   CHECK(!cleaning.active() && stopperState == StopperState::READY);
@@ -1252,6 +1256,14 @@ void cl03_safety_trip_and_exit_gesture_end_the_run() {
   CHECK(!cleaning.active() && cleaningLastEnd == CleaningEnd::SAFETY);
   CHECK(!getRelaySafetySnapshot().closed && stopperState != StopperState::CLEANING);
   CHECK(cleaningRinseNeeded && historyLog.count() == 1);
+
+  // An unsafe Web UI override that takes a maintenance lease ends the run.
+  startCleaningFixture();
+  reachCleaningPump();
+  maintenanceLease.active = true;
+  runLoopAfter(50);
+  CHECK(!cleaning.active() && cleaningLastEnd == CleaningEnd::SAFETY);
+  CHECK(!getRelaySafetySnapshot().closed);
 
   startCleaningFixture();
   reachCleaningPump();

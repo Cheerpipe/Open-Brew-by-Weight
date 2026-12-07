@@ -235,7 +235,7 @@ void webStopAndAbort() {
   CHECK(rig.pumpRunMs == 0);
   CHECK(rig.program.beginRinse(rig.now, true));
   CHECK(rig.program.status(rig.now).stage == 2);
-  rig.program.abort();
+  rig.program.abort(rig.now);
   rig.run(50);
   CHECK(rig.ended == CleaningEnd::SAFETY);
 }
@@ -326,6 +326,63 @@ void reedWebStopWaitsForTheSensor() {
   CHECK(rig.ended == CleaningEnd::STOPPED);
 }
 
+// One stop press per stop: a Web stop, a press or the exit gesture while it
+// settles never adds a second one, which would start the water again.
+void reedNeverSendsASecondStopPress() {
+  Rig rig(CleaningControl::REED);
+  rig.begin();
+  rig.run(50);
+  rig.press();
+  rig.failStop = true;
+  rig.run(15100);
+  CHECK(rig.view() == CleaningView::STOPPING);
+  rig.program.stop(rig.now);
+  rig.press();  // Held back: the stop press is out.
+  CHECK(rig.machine);
+  rig.press();
+  rig.press();
+  CHECK(rig.ended == CleaningEnd::GESTURE);
+  CHECK(rig.stopPresses == 1);
+}
+
+// A Web stop while a start settles presses only if the water did start; a
+// safety stop sends the one stop press a running machine needs.
+void reedStopsSettleOnTheSensor() {
+  Rig started(CleaningControl::REED);
+  started.begin();
+  started.run(50);
+  started.press();
+  CHECK(started.view() == CleaningView::STARTING);
+  started.program.stop(started.now);
+  started.run(100);
+  CHECK(started.ended == CleaningEnd::STOPPED);
+  CHECK(started.stopPresses == 1);
+  CHECK(!started.machine);
+
+  Rig ignored(CleaningControl::REED);
+  ignored.begin();
+  ignored.run(50);
+  ignored.press();
+  ignored.machine = false;  // The machine missed the press.
+  ignored.program.stop(ignored.now);
+  ignored.run(SENSOR_MS + 100);
+  CHECK(ignored.ended == CleaningEnd::STOPPED);
+  CHECK(ignored.stopPresses == 0);
+  CHECK(!ignored.machine);
+
+  Rig aborted(CleaningControl::REED);
+  aborted.begin();
+  aborted.run(50);
+  aborted.press();
+  aborted.run(3000);
+  CHECK(aborted.view() == CleaningView::PUMP);
+  aborted.program.abort(aborted.now);
+  aborted.run(50);
+  CHECK(aborted.ended == CleaningEnd::SAFETY);
+  CHECK(aborted.stopPresses == 1);
+  CHECK(!aborted.machine);
+}
+
 void guideFullRun() {
   Rig rig(CleaningControl::GUIDE);
   rig.begin();
@@ -366,6 +423,8 @@ int main() {
   reedStopNotConfirmed();
   reedGestureLeavesWaterOff();
   reedWebStopWaitsForTheSensor();
+  reedNeverSendsASecondStopPress();
+  reedStopsSettleOnTheSensor();
   guideFullRun();
   guideAsksForTheStopPress();
   if (failures) {

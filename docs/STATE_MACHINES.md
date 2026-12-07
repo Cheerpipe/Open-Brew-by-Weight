@@ -1150,15 +1150,22 @@ Actuation:
   close nears the 60 s hard limit. A refused close aborts the run.
 - Momentary: drive is allowed only while the program forwards a barista press
   (`cleaningForward`) or the hold already mirrored is still down; presses in a
-  rest or at an unconfirmed gate never reach the machine. Logical starts are
-  canceled each loop. With a reed, `PUMP` begins when the reed reads water and
-  the program asks for one `emitFirmwareStopPulse()` at its end; button-only
-  builds never pulse.
+  rest or at an unconfirmed gate never reach the machine. Control never calls
+  `machineRequestStart` on a momentary build, so no logical run starts. With a
+  reed, `PUMP` begins when the reed reads water and the program asks for one
+  `emitFirmwareStopPulse()` at its end; button-only builds never pulse. While
+  that stop press settles (`STOPPING`, `STUCK`) no second one is sent and, in
+  `STOPPING`, no press is forwarded: either would start the water again. A
+  Web stop during `STARTING` waits for the reed and presses only if water
+  started.
 
 Ends: `DONE`, Web `STOPPED`, `GESTURE` (three paddle OFF edges within 3 s or
 three presses within 2 s), `TIMEOUT` (15 min at the first gate, 5 min after
 any action, a call 1 min before), `SAFETY` (relay trip, operational trip,
-lockout, or a state change outside `CLEANING`), `STOP_UNCONFIRMED` (reed).
+lockout, a maintenance lease, or a state change outside `CLEANING`; with a reed
+still reading steady water and no stop press out, it sends one), and
+`STOP_UNCONFIRMED` (reed). A start is refused while the machine runs or a
+paddle wake passes through.
 A run that pumped water appends one `BACKFLUSH` history record measured from
 start; `HISTORY_FLAG_CLEANER_LEFT` marks cleaner pumped without a finished
 rinse, and the newest Backflush record restores that mark and the last
