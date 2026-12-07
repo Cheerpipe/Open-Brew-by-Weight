@@ -104,7 +104,8 @@ When a cleaning stopped after cleaner went into the group and before the rinse
 finished, Admin → Maintenance shows **Rinse needed** and offers **Rinse only**.
 It starts straight at the flush and the rinse, so you can clear the cleaner
 without repeating the whole program. The reminder stays until a cleaning or a
-rinse finishes, even across a restart.
+rinse finishes, even across a restart. It belongs to that cleaning's History
+entry, so deleting the entry or clearing History removes it too.
 
 ## Sounds
 
@@ -124,7 +125,7 @@ They play on the controller's buzzer only, never on the scale.
 Every cleaning that ran water appears in
 [History](activation-history.md) as **Backflush**, with how long the cleaning
 lasted from start to end. The panel that opens with **Clean the group** shows
-when the group was last cleaned.
+when the group was last cleaned, taken from the newest of those entries.
 
 ## Safety
 

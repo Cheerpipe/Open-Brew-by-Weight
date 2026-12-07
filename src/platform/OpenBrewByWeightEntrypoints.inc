@@ -521,7 +521,6 @@ void startAfterBootRecovery() {
     // finish every load before the network task can serve endpoints.
     TaskLockGuard storeLock(shotStoreMutex);
     bootIdentityDurable = activationStores.begin();
-    loadCleaningMemory();
     lastShotStore.load();
     lastShotNvsDirty = false;
   }
@@ -532,7 +531,6 @@ void startAfterBootRecovery() {
   {
     TaskLockGuard storeLock(shotStoreMutex);
     activationStores.begin();
-    loadCleaningMemory();
     lastShotStore.load();
     lastShotNvsDirty = false;
   }

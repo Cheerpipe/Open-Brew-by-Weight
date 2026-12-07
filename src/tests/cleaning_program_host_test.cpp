@@ -252,6 +252,24 @@ void reedFullRun() {
   CHECK(!rig.machine);
 }
 
+// A machine that starts its water on release: a long hold is not a failed start.
+void reedStartsOnRelease() {
+  Rig rig(CleaningControl::REED);
+  rig.begin();
+  rig.run(50);
+  rig.paddle = true;  // The brew button stays down.
+  rig.press();
+  rig.machine = false;
+  rig.run(3 * SENSOR_MS);
+  CHECK(rig.view() == CleaningView::STARTING);
+  rig.paddle = false;
+  rig.run(200);
+  rig.machine = true;
+  rig.run(100);
+  CHECK(rig.view() == CleaningView::PUMP);
+  CHECK(rig.stopPresses == 0 && rig.ended == CleaningEnd::NONE);
+}
+
 void reedHoldsPressesBackDuringRest() {
   Rig rig(CleaningControl::REED);
   rig.begin();
@@ -419,6 +437,7 @@ int main() {
   waitTimeouts();
   webStopAndAbort();
   reedFullRun();
+  reedStartsOnRelease();
   reedHoldsPressesBackDuringRest();
   reedStopNotConfirmed();
   reedGestureLeavesWaterOff();

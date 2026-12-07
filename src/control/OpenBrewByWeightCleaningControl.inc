@@ -7,12 +7,15 @@ void configureCleaningProgram() {
 }
 
 // The newest Backflush record says when the group was last cleaned and
-// whether cleaner may still be in it. Caller holds the store mutex.
+// whether cleaner may still be in it; none after a clear. Caller holds the
+// store mutex.
 void loadCleaningMemory() {
   HistoryRecord record;
-  if (!historyLog.copyNewest(record, 1U << static_cast<uint8_t>(HistoryType::BACKFLUSH))) return;
-  cleaningRinseNeeded = (record.flags & HISTORY_FLAG_CLEANER_LEFT) != 0;
-  cleaningLastUtc = (record.flags & HISTORY_FLAG_WALL_TIME) != 0 ? record.endedAtUnixSec : 0;
+  const bool found =
+      historyLog.copyNewest(record, 1U << static_cast<uint8_t>(HistoryType::BACKFLUSH));
+  cleaningRinseNeeded = found && (record.flags & HISTORY_FLAG_CLEANER_LEFT) != 0;
+  cleaningLastUtc =
+      found && (record.flags & HISTORY_FLAG_WALL_TIME) != 0 ? record.endedAtUnixSec : 0;
 }
 
 void appendCleaningHistory(HistoryType type, uint32_t durationMs, bool cleanerLeft) {

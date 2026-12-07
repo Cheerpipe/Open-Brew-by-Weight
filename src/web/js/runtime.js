@@ -8850,7 +8850,14 @@ function cleanPaint() {
   if (!active && !cleanPage) return cleanOpen(false);
   const [head, body] = cleanRender(c, !!homeStatusCache().physicalActivatorOn);
   b.head.innerHTML = head;
-  b.body.innerHTML = body;
+  // Countdowns redraw every second; unchanged buttons stay in place so a tap
+  // in progress still lands. They always close the page.
+  const cut = body.lastIndexOf('<div class="cleanActs">'),
+    acts = cut < 0 ? "" : body.slice(cut),
+    kept = acts && acts === b.acts && b.body.lastElementChild;
+  b.body.innerHTML = kept ? body.slice(0, cut) : body;
+  if (kept) b.body.append(kept);
+  b.acts = acts;
   // CSP drops style attributes in markup; the CSSOM sets the bar.
   const bar = b.body.querySelector(".cleanBar");
   if (bar) bar.firstChild.style.width = bar.dataset.w + "%";

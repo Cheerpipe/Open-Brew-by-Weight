@@ -1237,13 +1237,16 @@ void cl02_web_stop_opens_and_rinse_clears_the_cleaner() {
   cleaningRinseNeeded = false;
   loadCleaningMemory();  // The mark survives a restart through History.
   CHECK(cleaningRinseNeeded);
+  CHECK(clearHistoryLog());  // Clearing History forgets it at the next publish.
+  publishControlStatus();
+  CHECK(!cleaningRinseNeeded && !publishedControlStatus.cleaningRinseNeeded);
   cleaningCommand(WebCommandType::CLEANING_RINSE);  // Paddle still ON.
   CHECK(stopperState == StopperState::CLEANING);
   CHECK(cleaning.status(millis()).stage == 2 && !cleaning.status(millis()).confirmed);
   runLoopAfter(2000);
   CHECK(!getRelaySafetySnapshot().closed);
   cleaningBarista(120000);
-  CHECK(cleaningLastEnd == CleaningEnd::DONE && historyLog.count() == 2);
+  CHECK(cleaningLastEnd == CleaningEnd::DONE && historyLog.count() == 1);
   CHECK((newestHistoryRecord().flags & HISTORY_FLAG_CLEANER_LEFT) == 0 && !cleaningRinseNeeded);
 }
 

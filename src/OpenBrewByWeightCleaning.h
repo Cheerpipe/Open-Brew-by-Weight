@@ -113,7 +113,7 @@ inline const char *cleaningViewName(CleaningView view) {
 
 struct CleaningInputs {
   uint32_t nowMs = 0;
-  bool on = false;         // Paddle held ON (debounced). Unused on momentary.
+  bool on = false;         // Paddle held ON, or the brew button held down.
   bool turnedOn = false;   // Paddle ON edge, or a momentary press.
   bool turnedOff = false;  // Paddle OFF edge.
   bool water = false;      // Brew sensor (REED only).
@@ -482,6 +482,9 @@ class CleaningProgram {
         }
         return;
       case CleaningView::STARTING:
+        // A machine that starts on release runs water only once the button
+        // is up: the sensor wait counts from then.
+        if (in.on) stoppingFromMs_ = now;
         // A second press before the sensor confirms is the stop of that start;
         // a Web stop meanwhile presses only if the water did start.
         if (forwarded || (!water_ && since(now, stoppingFromMs_) >= sensorWaitMs_)) {

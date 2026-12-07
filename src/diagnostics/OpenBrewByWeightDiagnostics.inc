@@ -217,6 +217,9 @@ void publishControlStatus() {
     statusStoreCacheGeneration = gatherGeneration;
     statusStoreCacheIncludeGoodHistory = includeGoodHistory;
     statusStoreCacheValid = true;
+    // Boot and every History edit (a delete or a clear) re-read the cleaning mark.
+    TaskLockGuard lock(shotStoreMutex);
+    loadCleaningMemory();
   }
   if (!statusDripCacheValid || statusDripCacheGeneration != gatherGeneration ||
       statusDripCachePreset != presetBank.activeId) {
