@@ -131,8 +131,7 @@ They play on the controller's buzzer only, never on the scale.
 
 Every cleaning that ran water appears in
 [History](activation-history.md) as **Full clean**, with how long the cleaning
-lasted from start to end in minutes and seconds (to the nearest 10 seconds),
-whether it finished or
+lasted from start to end in minutes and seconds, whether it finished or
 stopped early; a rinse only is recorded the same way. The panel that opens with **Clean the
 group** shows when the group was last cleaned, taken from the newest Full
 clean. The machine's own quick backflush is a separate **Backflush** entry: it

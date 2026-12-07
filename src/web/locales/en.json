@@ -1812,6 +1812,7 @@
     "runtime.learned_stop_offset_reset": "Drip compensation updated.",
     "runtime.log_retain_level_saved": "Log retain level saved.",
     "runtime.lowest_rating": "Lowest rating",
+    "runtime.m": "m",
     "runtime.manual": "Manual",
     "runtime.margin_down_to": "\u2192 down to {0} g (1:{1})",
     "runtime.margin_up_to": "\u2192 up to {0} g (1:{1})",
