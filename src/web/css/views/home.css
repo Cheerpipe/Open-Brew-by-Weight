@@ -673,14 +673,6 @@
   transition: transform 0.18s ease-out;
 }
 
-.machinePower.touch.holding .mpRing {
-  transform: rotate(-90deg) scale(2.4);
-}
-
-.machinePower.touch.holding .mpRing circle {
-  stroke-width: 2.2;
-}
-
 .mpRing circle {
   fill: none;
   stroke-width: 3.5;
@@ -725,15 +717,24 @@
   transition: stroke-dashoffset 0.9s linear;
 }
 
-.machinePower.touch.holding .mpHold {
-  transition-duration: 1.2s;
-}
-
 .machinePower.armed .mpHold {
   opacity: 1;
   stroke-dashoffset: 50;
   transition: none;
   animation: hPulse 1s ease-in-out infinite;
+}
+
+/* A touch hold runs longer, under a finger-sized ring. */
+.machinePower.touch.holding .mpRing {
+  transform: rotate(-90deg) scale(2.4);
+}
+
+.machinePower.touch.holding .mpRing circle {
+  stroke-width: 2.2;
+}
+
+.machinePower.touch.holding .mpHold {
+  transition-duration: 1.2s;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -219,6 +219,11 @@ dialog .btnBar {
   cursor: pointer;
 }
 
+.cardUndo button:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: -4px;
+}
+
 .cardUndo button:not(:last-child) {
   color: var(--mu);
   font-weight: 600;
@@ -226,11 +231,6 @@ dialog .btnBar {
 
 .cardUndo button:not(:last-child):hover {
   color: var(--fg);
-}
-
-.cardUndo button:focus-visible {
-  outline: 2px solid var(--ac);
-  outline-offset: -4px;
 }
 
 .cardUndo::after {

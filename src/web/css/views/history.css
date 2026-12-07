@@ -503,10 +503,6 @@
 
 /* The corner tag fuses to the card's top-left border; the card's deeper
    top padding gives it a band of its own clear of the metrics. */
-#shotTable.foldable .shotNum {
-  cursor: pointer;
-}
-
 #shotTable .shotNum {
   position: absolute;
   top: -1px;
@@ -520,6 +516,10 @@
   letter-spacing: 0.02em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+#shotTable.foldable .shotNum {
+  cursor: pointer;
 }
 
 /* A bad shot takes no number, and a shot only the companion keeps: grey,
@@ -794,8 +794,7 @@
   td:not(:first-child, .shotDur, .shotActual, .shotRateCell, .shotDel),
 #shotTable
   tr[data-detail="basic"]
-  td:not(:first-child, .shotDur, .shotActual, .shotRateCell, .shotDel, .shotSparkCell),
-#shotTable tr[data-detail="basic"] .shotComboHost {
+  td:not(:first-child, .shotDur, .shotActual, .shotRateCell, .shotDel, .shotSparkCell) {
   display: none;
 }
 
@@ -811,17 +810,12 @@
 
 #shotTable tr:is([data-detail="compact"], [data-detail="basic"]) td.shotRateCell {
   grid-area: time;
-  justify-self: end;
-  align-self: center;
+  place-self: center end;
   padding-left: 0;
 }
 
 #shotTable tr:is([data-detail="compact"], [data-detail="basic"]) td.shotRateCell::before {
   content: none;
-}
-
-#shotTable tr:is([data-detail="compact"], [data-detail="basic"]) .starRate {
-  margin: -0.55rem -0.3rem -0.55rem 0;
 }
 
 /* The narrowest phones have no room beside a day's pill: the stars take a
@@ -1043,9 +1037,14 @@
   min-width: 0;
 }
 
-/* The weight/flow chart opens its own block under the preset chart's legend. */
+/* The weight/flow chart opens its own block under the preset chart's legend;
+   basic cards leave it out. */
 .shotComboHost {
   padding-top: 1rem;
+}
+
+#shotTable tr[data-detail="basic"] .shotComboHost {
+  display: none;
 }
 
 .rvLeg .shotKey {
@@ -1160,6 +1159,10 @@
 
 #shotTable .starRate {
   margin: -0.55rem 0 -0.55rem -0.15rem;
+}
+
+#shotTable tr:is([data-detail="compact"], [data-detail="basic"]) .starRate {
+  margin: -0.55rem -0.3rem -0.55rem 0;
 }
 
 .starRate button {
