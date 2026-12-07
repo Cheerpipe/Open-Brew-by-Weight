@@ -125,8 +125,8 @@ function renderHistory() {
     R.wrapTimeEl(time, r);
     const dur = document.createElement("td");
     dur.className = "shotDur";
-    // A Full clean lasts minutes: m:ss reads better than hundreds of seconds.
-    const sec = Math.round(r.durationS || 0);
+    // A Full clean lasts minutes: m:ss to the nearest 10 s reads at a glance.
+    const sec = Math.round((r.durationS || 0) / 10) * 10;
     dur.innerHTML =
       r.type === "cleaning"
         ? `${Math.floor(sec / 60)}:${R.pad2(sec % 60)}<small>${__WEBUI_TEXT__("runtime.min")}</small>`

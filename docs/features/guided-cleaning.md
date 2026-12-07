@@ -40,7 +40,9 @@ of the Web UI until the cleaning ends. Close it to look at something else; a
 **Cleaning** button stays at the bottom of the screen to bring it back, and the
 panel comes back by itself whenever the next step needs you. Opening the Web UI
 on another phone or computer during a cleaning shows the same panel at the same
-step.
+step. While the panel is open, your phone or tablet keeps its screen on so the
+countdown stays in view; this needs the Web UI opened over HTTPS, such as
+through [the companion](companion.md).
 
 While a cleaning runs, the controller does not accept setting changes or
 firmware updates; save them after it ends.
@@ -49,8 +51,8 @@ firmware updates; save them after it ends.
 
 Every basket change follows the same pattern:
 
-1. The panel names what goes in the group, for example **Lock in the blind
-   basket with cleaner**, and how to prepare it.
+1. The panel tells you what to put in the group, for example **Lock in the
+   blind basket with cleaner**, how to prepare it, and what happens next.
 2. Do it, then choose **It's locked in**. The controller never runs water until
    you confirm the basket.
 3. Start the water as the panel says. The controller runs the cycles of that
@@ -129,7 +131,8 @@ They play on the controller's buzzer only, never on the scale.
 
 Every cleaning that ran water appears in
 [History](activation-history.md) as **Full clean**, with how long the cleaning
-lasted from start to end in minutes and seconds, whether it finished or
+lasted from start to end in minutes and seconds (to the nearest 10 seconds),
+whether it finished or
 stopped early; a rinse only is recorded the same way. The panel that opens with **Clean the
 group** shows when the group was last cleaned, taken from the newest Full
 clean. The machine's own quick backflush is a separate **Backflush** entry: it

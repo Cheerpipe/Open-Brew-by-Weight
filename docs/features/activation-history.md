@@ -26,7 +26,8 @@ offset when the activation ends, as well as its duration and type:
 - **Full clean** — a [guided cleaning](guided-cleaning.md) or a rinse only
   that ran water, shown with arrows circling a drop. Its duration runs from
   start to end, whether it finished or stopped early, and reads in minutes
-  and seconds, such as "9:05 min". It never counts in Stats.
+  and seconds rounded to the nearest 10 seconds, such as "9:10 min". It never
+  counts in Stats.
 - **Other** — a confirmed activation that ended within the protection
   window or exactly at its end, such as a brief paddle blip.
   A backflush attempt that opened the circuit before confirmation also records

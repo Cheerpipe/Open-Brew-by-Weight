@@ -398,8 +398,8 @@ bottom sheet on phones, its handle pinned while its content scrolls. */
   background: var(--mw);
 }
 
-.cleanGroup.change small {
-  color: var(--wn);
+.cleanGroup.change strong {
+  font-size: 1.1rem;
 }
 
 .cleanTitle {
@@ -481,7 +481,6 @@ bottom sheet on phones, its handle pinned while its content scrolls. */
   height: 100%;
   border-radius: inherit;
   background: var(--ac);
-  transition: width 0.25s linear;
 }
 
 .cleanBar.rest i {

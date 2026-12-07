@@ -8394,7 +8394,8 @@ const CLEAN_STAGE = {
   flush: [__WEBUI_TEXT__("runtime.clean_flush"), __WEBUI_TEXT__("runtime.clean_flush_title")],
   rinse: [__WEBUI_TEXT__("runtime.clean_rinse"), __WEBUI_TEXT__("runtime.clean_rinse_title")],
 };
-// What the group holds, and what the barista confirms before the stage starts.
+// What the group holds while water runs ([name, detail]), and the instruction
+// and its result when the barista changes it ([instruction, detail]).
 const CLEAN_GROUP = {
   blind_cleaner: [
     __WEBUI_TEXT__("runtime.clean_group_cleaner"),
@@ -8421,8 +8422,10 @@ const CLEAN_GROUP = {
     __WEBUI_TEXT__("runtime.clean_locked_in"),
   ],
   regular: [
-    __WEBUI_TEXT__("runtime.clean_group_regular"),
-    __WEBUI_TEXT__("runtime.clean_group_regular_sub"),
+    null,
+    null,
+    __WEBUI_TEXT__("runtime.clean_arm_regular"),
+    __WEBUI_TEXT__("runtime.clean_arm_regular_lead"),
   ],
 };
 let cleanBox = null,
@@ -8430,6 +8433,11 @@ let cleanBox = null,
   cleanWasActive = false,
   // Client pages: intro (from Admin), ask (stop?), ended (done or stopped).
   cleanPage = "";
+// Countdowns run on the client's clock between frames: leftS is a ceiling of
+// whole seconds, so each frame narrows the end to (now + leftS - 1, now + leftS].
+let cleanClock = { key: "", end: 0 },
+  cleanRaf = 0,
+  cleanLock = null;
 // Stroke and fill come from CSS classes: markup attributes cannot use var().
 function cleanGroupSvg(kind) {
   let g = '<rect class="ln" x="12" y="6" width="40" height="10" rx="3"/>';
@@ -8467,6 +8475,11 @@ function cleanRender(c, paddleOn) {
     latch = P.control === "latch",
     reed = P.control === "reed",
     S = stages[st.stage] || stages[0],
+    leftMs =
+      cleanClock.key === [st.view, st.stage, st.cycle].join()
+        ? Math.max(0, cleanClock.end - Date.now())
+        : c.leftS * 1e3,
+    leftS = Math.ceil(leftMs / 1e3),
     [name, title] = CLEAN_STAGE[S.name],
     multi = S.cycles > 1,
     cyc = multi ? `${st.cycle + 1}<i> / ${S.cycles}</i>` : "",
@@ -8481,10 +8494,13 @@ function cleanRender(c, paddleOn) {
       )
       .join("") +
     "</ol>";
-  const group = (kind, change) =>
-    `<div class="cleanGroup${change ? " change" : ""}">${cleanGroupSvg(kind)}<div><small>${
-      change ? __WEBUI_TEXT__("runtime.clean_change_to") : __WEBUI_TEXT__("runtime.clean_in_group")
-    }</small><strong>${CLEAN_GROUP[kind][0]}</strong><span>${sub(CLEAN_GROUP[kind][1], [P.doseG])}</span></div></div>`;
+  // A change reads as the instruction and its result; otherwise what is in.
+  const group = (kind, change) => {
+    const G = CLEAN_GROUP[kind];
+    return `<div class="cleanGroup${change ? " change" : ""}">${cleanGroupSvg(kind)}<div>${
+      change ? "" : `<small>${__WEBUI_TEXT__("runtime.clean_in_group")}</small>`
+    }<strong>${G[change ? 2 : 0]}</strong><span>${sub(G[change ? 3 : 1], [P.doseG])}</span></div></div>`;
+  };
   const ctrl = (text, wait) => {
     const [on, label] = latch
       ? [
@@ -8512,8 +8528,10 @@ function cleanRender(c, paddleOn) {
       .join("") +
     "</div>";
   const stop = acts([["stop", "ask", __WEBUI_TEXT__("runtime.clean_stop")]]);
-  const count = (big, right, bar, rest) =>
-    `<div class="cleanCount"><b>${big}</b>${right}</div><div class="cleanBar${rest ? " rest" : ""}" data-w="${Math.round(bar)}"><i></i></div>` +
+  const count = (big, right, bar, rest, total) =>
+    `<div class="cleanCount"><b>${big}</b>${right}</div><div class="cleanBar${rest ? " rest" : ""}" data-w="${bar}"${
+      total ? ` data-total="${total}" data-s="${leftS}"` : ""
+    }><i></i></div>` +
     (multi
       ? '<ol class="cleanDots" aria-hidden="true">' +
         Array.from(
@@ -8649,9 +8667,7 @@ function cleanRender(c, paddleOn) {
       return [
         head,
         steps() +
-          group(S.group, st.stage > 0) +
-          titled(G[2]) +
-          `<p class="cleanLead">${sub(G[3], [P.doseG])}</p>` +
+          group(S.group, true) +
           list([
             ...(P.control === "guide"
               ? []
@@ -8678,7 +8694,8 @@ function cleanRender(c, paddleOn) {
     case "paused": {
       const paused = st.view === "paused",
         pump = st.view === "pump" || st.view === "starting",
-        total = (st.rest ? S.restMs : S.pumpMs) / 1000 || 1,
+        total = (st.rest ? S.restMs : S.pumpMs) || 1e3,
+        timed = !paused && st.view !== "starting",
         label = paused
           ? __WEBUI_TEXT__("runtime.clean_paused")
           : st.view === "starting"
@@ -8693,7 +8710,7 @@ function cleanRender(c, paddleOn) {
           ? st.armedOff
             ? sub(__WEBUI_TEXT__("runtime.clean_resume_latch"), [cycleText])
             : __WEBUI_TEXT__("runtime.clean_resume_latch_off")
-          : sub(__WEBUI_TEXT__("runtime.clean_resume_press"), [cycleText, cleanSecs(c.leftS)])
+          : sub(__WEBUI_TEXT__("runtime.clean_resume_press"), [cycleText, cleanSecs(leftS)])
         : latch
           ? __WEBUI_TEXT__("runtime.clean_keep_on")
           : !pump
@@ -8707,12 +8724,13 @@ function cleanRender(c, paddleOn) {
           group(S.group) +
           titled(title) +
           count(
-            multi ? cyc : cleanSecs(c.leftS),
+            multi ? cyc : cleanSecs(leftS),
             `<span class="cleanPhase${pump && !paused ? " pump" : ""}">${label}${
-              multi && !paused ? " · " + cleanSecs(c.leftS) : ""
+              multi && !paused ? " · " + cleanSecs(leftS) : ""
             }</span>`,
-            paused || st.view === "starting" ? 0 : 100 - (c.leftS / total) * 100,
+            timed ? 100 - (leftMs / total) * 100 : 0,
             !pump,
+            timed && total,
           ) +
           ctrl(text, paused) +
           stop,
@@ -8785,6 +8803,8 @@ function cleanSheet() {
   peek.className = "cleanPeek";
   peek.hidden = true;
   document.body.append(backdrop, box, peek);
+  // A hidden page loses its wake lock; showing it again asks anew.
+  document.addEventListener("visibilitychange", cleanPaint);
   box.getBoundingClientRect();
   cleanBox = {
     box,
@@ -8841,6 +8861,14 @@ function cleanPaint() {
   if (!b || !c?.program || !c.status) return;
   const active = c.status.view !== "idle",
     S = c.program.stages[c.status.stage];
+  // The screen stays on while the open sheet follows a run (HTTPS only).
+  if (active && b.open && !document.hidden) {
+    if (!cleanLock && navigator.wakeLock)
+      cleanLock = navigator.wakeLock.request("screen").catch(() => null);
+  } else if (cleanLock) {
+    cleanLock.then((l) => l?.release());
+    cleanLock = null;
+  }
   b.peek.hidden = !active || b.open;
   b.peek.textContent = sub(__WEBUI_TEXT__("runtime.clean_peek"), [
     CLEAN_STAGE[S?.name || "dissolve"][0],
@@ -8860,6 +8888,17 @@ function cleanPaint() {
   // CSP drops style attributes in markup; the CSSOM sets the bar.
   const bar = b.body.querySelector(".cleanBar");
   if (bar) bar.firstChild.style.width = bar.dataset.w + "%";
+  cancelAnimationFrame(cleanRaf);
+  cleanTick();
+}
+// A timed bar moves every frame; the sheet redraws when the seconds change.
+function cleanTick() {
+  const bar = cleanBox?.open && cleanBox.body.querySelector(".cleanBar[data-total]");
+  if (!bar) return;
+  const left = Math.max(0, cleanClock.end - Date.now());
+  if (Math.ceil(left / 1e3) !== +bar.dataset.s) return cleanPaint();
+  bar.firstChild.style.width = 100 - (left / bar.dataset.total) * 100 + "%";
+  cleanRaf = requestAnimationFrame(cleanTick);
 }
 // Every Home frame: the sheet follows the program on whichever page is open.
 // A view that waits for the barista brings it up, as does a page opened while
@@ -8871,6 +8910,11 @@ function applyCleaning(s) {
   const st = c.status,
     active = st.view !== "idle",
     key = [st.view, st.stage, st.cycle].join();
+  if (st.view === "pump" || st.view === "rest") {
+    const hi = Date.now() + c.leftS * 1e3;
+    cleanClock.end = cleanClock.key === key ? Math.min(Math.max(cleanClock.end, hi - 1e3), hi) : hi;
+    cleanClock.key = key;
+  } else cleanClock.key = "";
   if (active) {
     if (cleanPage === "intro" || cleanPage === "ended") cleanPage = "";
     if (

@@ -99,6 +99,7 @@ from a shopping list to your first shot by weight in six steps:
 | Handle cup removal or bumps | [Cup protection](docs/features/cup-protection.md) |
 | Limit a shot after scale loss | [Scale-loss backup](docs/features/auto-to-manual.md): a timed limit takes over if the scale drops out |
 | Rinse with a switch gesture | [Quick rinse](docs/settings/quick-rinse.md), with a machine-profile default |
+| Keep the group clean | [Guided cleaning](docs/features/guided-cleaning.md): a complete four-step backflush with cleaner (dissolve, wash, flush, rinse), guided and timed step by step on your phone. The Micra's own automatic clean is a short, basic cycle; this one follows La Marzocco's full recommended routine, and the controller runs it the same way on paddle and brew-button machines. Available today on Linea Micra builds |
 | Use the scale you have | Bookoo, Acaia, Felicita, Decent, DiFluid, Varia, Eureka, and more; see [scale compatibility](libraries/EspressoScaleBLE/README.md#scale-compatibility) |
 | Fit your machine | Paddle, momentary, and momentary-plus-reed builds; see [Machine types](docs/HARDWARE.md#machine-types) |
 | Run on a small, inexpensive board | Extremely efficient use of the ESP32-S3: careful memory use and as few Wi-Fi transmissions as possible keep the radio free for your scale |
