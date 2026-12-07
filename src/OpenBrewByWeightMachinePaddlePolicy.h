@@ -119,6 +119,7 @@ MachineIntention machinePollIntention() {
   out.holdActive = activatorOn || rawActivatorOn;
   out.physicalOn = activatorOn;
   out.stablyOff = activatorIsStablyOff();
+  out.pressed = activatorTurnedOn;
 
   const bool swallowStop = activatorTurnedOff && !machineReportsStopOnRelease();
   if (activatorTurnedOn) {

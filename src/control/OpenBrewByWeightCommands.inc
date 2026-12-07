@@ -18,6 +18,10 @@ bool webCommandBlockedInCompatibilityMode(WebCommandType type) {
     case WebCommandType::FORCE_SWITCH_PULSE:
     case WebCommandType::STATE_OVERRIDE_OFF:
     case WebCommandType::STATE_OVERRIDE_ON:
+    case WebCommandType::CLEANING_START:
+    case WebCommandType::CLEANING_RINSE:
+    case WebCommandType::CLEANING_CONFIRM:
+    case WebCommandType::CLEANING_STOP:
     case WebCommandType::BLE_SCAN_INTENSITY:
     case WebCommandType::RESET_WEIGHT_OFFSET:
     case WebCommandType::RESET_AUTO_TO_MANUAL_GUARD_SAMPLES:
@@ -156,6 +160,19 @@ void processWebCommand(const WebCommand &command) {
       if (session.active) {
         finalizeCycle(EndReason::WEB_STOP,
                       nextStateForUserHold(machineLastIntention()));
+      }
+      addDebugEvent(DebugCategory::WEB, DebugCode::WEB_COMMAND_ACCEPTED,
+                    static_cast<int32_t>(command.type));
+      reportControlCommandResult(command, CommandResultState::APPLIED);
+      return;
+
+    case WebCommandType::CLEANING_START:
+    case WebCommandType::CLEANING_RINSE:
+    case WebCommandType::CLEANING_CONFIRM:
+    case WebCommandType::CLEANING_STOP:
+      if (!applyCleaningCommand(command.type)) {
+        rejectWebCommand(command);
+        return;
       }
       addDebugEvent(DebugCategory::WEB, DebugCode::WEB_COMMAND_ACCEPTED,
                     static_cast<int32_t>(command.type));

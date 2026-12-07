@@ -408,6 +408,7 @@ const expected = new Map([
   ['POST /api/v1/control/rinse', 'ownedApiHandler'],
   ['POST /api/v1/control/stop', 'ownedApiHandler'],
   ['POST /api/v1/control/state-override', 'ownedApiHandler'],
+  ['POST /api/v1/control/cleaning', 'ownedApiHandler'],
   ['POST /api/v1/control/restart', 'ownedApiHandler'],
   ['POST /api/v1/diagnostic/reset-history', 'ownedApiHandler'],
   ['POST /api/v1/factory-reset', 'ownedApiHandler'],

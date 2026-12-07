@@ -311,6 +311,7 @@ void setup() {
   // digitalWrite until the pad is a GPIO, so the OPEN level is latched by
   // direct register write before the pin becomes an output.
   machineInitialize();
+  configureCleaningProgram();
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
   crashArchivePrepareBoot();
 #endif
@@ -520,6 +521,7 @@ void startAfterBootRecovery() {
     // finish every load before the network task can serve endpoints.
     TaskLockGuard storeLock(shotStoreMutex);
     bootIdentityDurable = activationStores.begin();
+    loadCleaningMemory();
     lastShotStore.load();
     lastShotNvsDirty = false;
   }
@@ -530,6 +532,7 @@ void startAfterBootRecovery() {
   {
     TaskLockGuard storeLock(shotStoreMutex);
     activationStores.begin();
+    loadCleaningMemory();
     lastShotStore.load();
     lastShotNvsDirty = false;
   }
@@ -1006,7 +1009,7 @@ void loop() {
     const bool faultRestart =
         criticalTaskWatchdogFaulted();
     if (faultRestart ||
-        (!session.active && !relayCircuitClosed())) {
+        (!session.active && !cleaning.active() && !relayCircuitClosed())) {
       machineRequestStop();
       serviceSafetyHeartbeat(false);
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST

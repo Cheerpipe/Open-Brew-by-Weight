@@ -282,6 +282,23 @@ void publishControlStatus() {
   next.backflushReady = backflushReadyForPaddle();
   next.backflushUnresolved = backflushObservation.unresolved;
   copyCString(next.backflushStopReason, sizeof(next.backflushStopReason), backflushStopReason);
+  const CleaningStatus clean = cleaning.status(millis());
+  const bool counting = clean.view == CleaningView::PUMP || clean.view == CleaningView::REST ||
+                        clean.view == CleaningView::PAUSED;
+  next.cleaningView = clean.view;
+  next.cleaningLastEnd = cleaningLastEnd;
+  next.cleaningStage = clean.stage;
+  next.cleaningCycle = clean.cycle;
+  next.cleaningRest = clean.restPhase;
+  next.cleaningConfirmed = clean.confirmed;
+  next.cleaningArmedOff = clean.armedOff;
+  next.cleaningWater = clean.water;
+  next.cleaningFromStart = cleaning.fromStart();
+  next.cleaningRinseNeeded = cleaningRinseNeeded;
+  next.cleaningLeftS = counting ? static_cast<uint16_t>((clean.phaseLeftMs + 999U) / 1000U) : 0;
+  next.cleaningWaitS = static_cast<uint16_t>(clean.waitLeftMs > CLEANING_WARN_MS
+      ? (clean.waitLeftMs + 59999U) / 60000U * 60U : (clean.waitLeftMs + 999U) / 1000U);
+  next.cleaningLastUtc = cleaningLastUtc;
   next.safetyTimersReady = relay.timersReady;
   next.taskWatchdogReady = relay.watchdogReady;
   next.externalSafetyPresent = relay.externalSafetyPresent;

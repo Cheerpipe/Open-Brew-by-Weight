@@ -86,20 +86,17 @@ class HistoryLog
     page.hasMore = page.start + page.count < page.total;
   }
 
-  // Copies the newest record without materializing a HistoryPage; equivalent
-  // to copyPage(page, 0, 1, Desc) without the page frame. Caller holds the
-  // store mutex.
-  bool copyNewest(HistoryRecord &record) const {
-    if (store_.header.count == 0) {
-      return false;
+  // Copies the newest record whose HistoryType bit is set in `types` (0 =
+  // any) without materializing a HistoryPage. Caller holds the store mutex.
+  bool copyNewest(HistoryRecord &record, uint8_t types = 0) const {
+    for (size_t step = 1; step <= store_.header.count; ++step) {
+      const HistoryRecord &candidate = store_.records[
+          (store_.header.writeIndex + HISTORY_CAPACITY - step) % HISTORY_CAPACITY];
+      if (types && (candidate.type > 7 || !((types >> candidate.type) & 1U))) continue;
+      record = candidate;
+      return true;
     }
-    size_t index = store_.header.writeIndex;
-    if (index == 0) {
-      index = HISTORY_CAPACITY;
-    }
-    --index;
-    record = store_.records[index];
-    return true;
+    return false;
   }
 };
 

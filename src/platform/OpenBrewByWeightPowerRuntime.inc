@@ -5,7 +5,7 @@ bool servicePowerManagement(bool physicalEdge = false,
   inputs.idleSaving = runtimeConfig.idlePowerSavingEnabled;
   inputs.performanceBoost = runtimeConfig.performanceBoostEnabled != 0;
   inputs.machinePower = machineIntegrationPowerState();
-  inputs.machineBusy = session.active ||
+  inputs.machineBusy = session.active || cleaning.active() ||
       machineRunState() != MachineRunState::IDLE ||
       relayCircuitClosed();
   inputs.scaleBusy = link.connecting || scaleLinkAvailable(link) ||

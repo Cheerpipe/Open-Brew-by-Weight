@@ -205,6 +205,9 @@ void resetMomentaryHarness() {
   noScaleShotGuardNeedsFreshActivator = false;
   resetNoScaleRequireBypassGesture();
   noScaleRequireBypassCompletedThisLoop = false;
+  cleaning = CleaningProgram{};
+  cleaningForward = cleaningRinseNeeded = false;
+  cleaningLastEnd = CleaningEnd::NONE;
 }
 
 void runLoopAfter(uint32_t deltaMs) {
@@ -2364,6 +2367,62 @@ void t_reed_getters_use_sampled_state() {
 }
 #endif
 
+void cleaningCommand(WebCommandType type) {
+  WebCommand command;
+  command.type = type;
+  command.requestId = 1;
+  processWebCommand(command);
+}
+
+// Guided cleaning never presses for the barista: an unconfirmed basket and a
+// rest hold the press back; with a brew sensor the controller ends each pulse.
+void t_cleaning_forwards_only_the_barista_press() {
+  static const CleaningStage program[] = {
+      {CleaningStageName::WASH, CleaningGroup::BLIND_CLEANER, 2, 3000, 2000},
+      {CleaningStageName::RINSE, CleaningGroup::BLIND_CLEAN, 1, 2000, 0},
+  };
+  resetMomentaryHarness();
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS + 1);
+  cleaning.configure(program, 2, cleaningControlFor(OPEN_BREW_BY_WEIGHT_MACHINE_TYPE),
+                     machineCleaningSensorWaitMs());
+  cleaningCommand(WebCommandType::CLEANING_START);
+  CHECK(stopperState == StopperState::CLEANING);
+  pressDown();
+  CHECK(!getRelaySafetySnapshot().closed);
+  releaseUp();
+  cleaningCommand(WebCommandType::CLEANING_CONFIRM);
+  runLoopAfter(50);
+  pressDown();
+  CHECK(getRelaySafetySnapshot().closed);
+  releaseUp();
+  CHECK(!getRelaySafetySnapshot().closed);
+#if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 2
+  setRawReed(true);
+  CHECK(cleaning.status(millis()).view == CleaningView::PUMP);
+  runLoopAfter(3000);
+  CHECK(pulseOutputActive || firmwarePulsePending);  // The stop press.
+  for (int i = 0; i < 40 && (pulseOutputActive || firmwarePulsePending); ++i) runLoopAfter(50);
+  CHECK(!getRelaySafetySnapshot().closed);
+  setRawReed(false);
+  CHECK(cleaning.status(millis()).view == CleaningView::REST);
+#else
+  runLoopAfter(50);
+  CHECK(cleaning.status(millis()).view == CleaningView::PUMP);
+  runLoopAfter(3000);
+  CHECK(cleaning.status(millis()).view == CleaningView::PRESS_STOP);
+  CHECK(!pulseOutputActive && !firmwarePulsePending);  // Button only: never pressed.
+  shortPress(50);
+  CHECK(cleaning.status(millis()).view == CleaningView::REST);
+#endif
+  pressDown();  // Held back while the cleaner soaks.
+  CHECK(!getRelaySafetySnapshot().closed);
+  releaseUp();
+  cleaningCommand(WebCommandType::CLEANING_STOP);
+  runLoopAfter(50);
+  CHECK(!cleaning.active() && cleaningLastEnd == CleaningEnd::STOPPED);
+  CHECK(stopperState != StopperState::CLEANING && cleaningRinseNeeded);
+}
+
 void t_logical_wall_trips_existing_flags() {
   resetMomentaryHarness();
   runtimeConfig.operationalWallMs = 2000;
@@ -2583,6 +2642,7 @@ const TestCase kTests[] = {
 #endif
     {"P20", t_boot_hold_released_in_grace_never_drives_relay},
     {"P08", t_logical_wall_trips_existing_flags},
+    {"P80", t_cleaning_forwards_only_the_barista_press},
 };
 
 }  // namespace

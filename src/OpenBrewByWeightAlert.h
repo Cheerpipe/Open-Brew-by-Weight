@@ -20,7 +20,10 @@ enum class AlertEvent : uint8_t {
   CUP_START_BLOCKED,
   EXTENDED_PULSE,
   SCALE_CONNECTED,
-  BACKFLUSH_READY
+  BACKFLUSH_READY,
+  CLEANING_CALL,
+  CLEANING_DONE,
+  CLEANING_EXIT
 };
 
 enum class AlertKind : uint8_t {
@@ -64,6 +67,9 @@ inline bool alertEventScaleCapable(AlertEvent event) {
     case AlertEvent::EXTENDED_PULSE:
     case AlertEvent::SCALE_CONNECTED:
     case AlertEvent::BACKFLUSH_READY:
+    case AlertEvent::CLEANING_CALL:
+    case AlertEvent::CLEANING_DONE:
+    case AlertEvent::CLEANING_EXIT:
       return false;
     default:
       return true;

@@ -419,6 +419,15 @@ API monitoring and other machine profiles retain their normal 60-second cap.
 [Compatibility mode](firmware-mode.md) mirrors the physical paddle without a
 duration cap and does not supervise automatic backflush.
 
+### Guided cleaning with cleaner
+
+Automatic backflush runs the program set in the La Marzocco app. For the full
+cleaning routine from the Micra's quick start guide, with cleaner, a flush and
+a ten-cycle rinse, use [guided cleaning](../features/guided-cleaning.md) from
+**Admin → Maintenance** instead. It needs no La Marzocco connection: you move
+the paddle, and the controller times every cycle and tells you when to change
+the basket.
+
 ### Cloud diagnostics and logs
 
 **Diagnostic → La Marzocco cloud**, immediately above **Compile flags**, shows the saved

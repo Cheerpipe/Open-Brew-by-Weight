@@ -242,6 +242,10 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   backflushObservation = {};
   backflushPermit = {};
   backflushStopReason = "none";
+  cleaning = CleaningProgram{};
+  cleaningForward = cleaningRinseNeeded = false;
+  cleaningStartedAtMs = cleaningLastUtc = 0;
+  cleaningLastEnd = CleaningEnd::NONE;
   relayHardLimitMs = HARD_MAX_CIRCUIT_CLOSED_MS;
   relayPurpose = RelayPurpose::NORMAL;
   hostMachineTemperatureRequestCount = 0;
@@ -513,8 +517,11 @@ void verifySafetyInvariants() {
       stopperState == StopperState::MANUAL_NO_SCALE ||
       backflushActive(stopperState) ||
       machineWakePassthroughActive || compatibilityMirror;
+  // Guided cleaning closes the circuit only for a timed pump phase.
+  const bool cleaningPump = stopperState == StopperState::CLEANING &&
+                            cleaning.status(millis()).view == CleaningView::PUMP;
 
-  if (relay.closed &&
+  if (relay.closed && !cleaningPump &&
       (!stateMayCloseRelay ||
        (!session.active && !machineWakePassthroughActive &&
         !compatibilityMirror && !backflushActive(stopperState)))) {
@@ -1130,6 +1137,135 @@ void bf08_ready_cue_once_per_awaiting_episode() {
       CHECK(localBuzzer.acceptedRequests == before + (enabled ? episode : 0));
     }
   }
+}
+
+// A short program with every kind of stage, so a full run stays quick.
+const CleaningStage CLEANING_TEST_PROGRAM[] = {
+    {CleaningStageName::DISSOLVE, CleaningGroup::BLIND_CLEANER, 1, 3000, 2000},
+    {CleaningStageName::WASH, CleaningGroup::BLIND_CLEANER, 2, 2000, 2000},
+    {CleaningStageName::FLUSH, CleaningGroup::NONE, 1, 2000, 0},
+    {CleaningStageName::RINSE, CleaningGroup::BLIND_CLEAN, 2, 2000, 2000},
+};
+
+void startCleaningFixture() {
+  resetHarness(false, false);
+  reachReadyFromBoot();
+  historyLog.clear();
+  cleaning.configure(CLEANING_TEST_PROGRAM, 4, CleaningControl::LATCH, 1000);
+}
+
+void cleaningCommand(WebCommandType type) { processWebCommand(webControlCommand(type)); }
+
+// Start, confirm the first basket and hold the paddle ON into the first pump.
+void reachCleaningPump() {
+  cleaningCommand(WebCommandType::CLEANING_START);
+  cleaningCommand(WebCommandType::CLEANING_CONFIRM);
+  setRawPaddle(true);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  runLoopAfter(CLEANING_START_HOLD_MS + 50);
+}
+
+// The barista follows the sheet until the program ends: paddle OFF and a
+// confirmation at every basket, paddle ON to start. Returns the longest close.
+uint32_t cleaningBarista(uint32_t limitMs) {
+  uint32_t closedMs = 0, longestMs = 0;
+  for (uint32_t spent = 0; cleaning.active() && spent < limitMs; spent += 50) {
+    const CleaningStatus s = cleaning.status(millis());
+    const bool on = machineLastIntention().physicalOn;
+    if (s.view == CleaningView::ARM && !s.confirmed) {
+      if (on) {
+        setRawPaddle(false);
+        runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+      }
+      cleaningCommand(WebCommandType::CLEANING_CONFIRM);
+    } else if ((s.view == CleaningView::ARM || s.view == CleaningView::PAUSED) && !on) {
+      setRawPaddle(true);
+    }
+    runLoopAfter(50);
+    closedMs = getRelaySafetySnapshot().closed ? closedMs + 50 : 0;
+    if (closedMs > longestMs) longestMs = closedMs;
+  }
+  return longestMs;
+}
+
+HistoryRecord newestHistoryRecord() {
+  HistoryRecord record;
+  CHECK_VALUE(historyLog.copyNewest(record), record);
+  return record;
+}
+
+void cl01_paddle_run_closes_only_while_pumping() {
+  startCleaningFixture();
+  cleaningCommand(WebCommandType::CLEANING_START);
+  CHECK(stopperState == StopperState::CLEANING && cleaning.active());
+  publishControlGate();
+  CHECK(!controlAllowsConfiguration(publishedControlGate));
+  setRawPaddle(true);
+  runLoopAfter(3000);
+  CHECK(!getRelaySafetySnapshot().closed);  // The first basket is not confirmed.
+  const uint32_t longestMs = cleaningBarista(120000);
+  CHECK(!cleaning.active() && cleaningLastEnd == CleaningEnd::DONE);
+  CHECK(longestMs >= 3000 && longestMs <= 3100);
+  CHECK(stopperState == StopperState::REQUIRES_OFF && !getRelaySafetySnapshot().closed);
+  CHECK(historyLog.count() == 1);
+  const HistoryRecord record = newestHistoryRecord();
+  CHECK(record.type == static_cast<uint8_t>(HistoryType::BACKFLUSH));
+  CHECK((record.flags & HISTORY_FLAG_CLEANER_LEFT) == 0 && !cleaningRinseNeeded);
+  setRawPaddle(false);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  CHECK(stopperState == StopperState::READY);
+}
+
+void cl02_web_stop_opens_and_rinse_clears_the_cleaner() {
+  startCleaningFixture();
+  cleaningCommand(WebCommandType::CLEANING_CONFIRM);
+  cleaningCommand(WebCommandType::CLEANING_STOP);
+  CHECK(!cleaning.active() && stopperState == StopperState::READY);
+  reachCleaningPump();
+  CHECK(getRelaySafetySnapshot().closed && cleaning.status(millis()).view == CleaningView::PUMP);
+  cleaningCommand(WebCommandType::CLEANING_START);  // Never restarts a run.
+  CHECK(cleaning.status(millis()).view == CleaningView::PUMP);
+  cleaningCommand(WebCommandType::CLEANING_STOP);
+  runLoopAfter(50);
+  CHECK(!getRelaySafetySnapshot().closed && cleaningLastEnd == CleaningEnd::STOPPED);
+  CHECK(stopperState == StopperState::REQUIRES_OFF && cleaningRinseNeeded);
+  CHECK((newestHistoryRecord().flags & HISTORY_FLAG_CLEANER_LEFT) != 0);
+  cleaningRinseNeeded = false;
+  loadCleaningMemory();  // The mark survives a restart through History.
+  CHECK(cleaningRinseNeeded);
+  cleaningCommand(WebCommandType::CLEANING_RINSE);  // Paddle still ON.
+  CHECK(stopperState == StopperState::CLEANING);
+  CHECK(cleaning.status(millis()).stage == 2 && !cleaning.status(millis()).confirmed);
+  runLoopAfter(2000);
+  CHECK(!getRelaySafetySnapshot().closed);
+  cleaningBarista(120000);
+  CHECK(cleaningLastEnd == CleaningEnd::DONE && historyLog.count() == 2);
+  CHECK((newestHistoryRecord().flags & HISTORY_FLAG_CLEANER_LEFT) == 0 && !cleaningRinseNeeded);
+}
+
+void cl03_safety_trip_and_exit_gesture_end_the_run() {
+  startCleaningFixture();
+  reachCleaningPump();
+  CHECK(getRelaySafetySnapshot().closed);
+  tripRelaySafety(RelaySafetyFault::TASK_WATCHDOG_FAILURE);
+  runLoopAfter(50);
+  CHECK(!cleaning.active() && cleaningLastEnd == CleaningEnd::SAFETY);
+  CHECK(!getRelaySafetySnapshot().closed && stopperState != StopperState::CLEANING);
+  CHECK(cleaningRinseNeeded && historyLog.count() == 1);
+
+  startCleaningFixture();
+  reachCleaningPump();
+  for (int flip = 0; flip < 3; ++flip) {
+    setRawPaddle(false);
+    runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+    CHECK(!getRelaySafetySnapshot().closed);
+    setRawPaddle(true);
+    runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  }
+  setRawPaddle(false);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  CHECK(!cleaning.active() && cleaningLastEnd == CleaningEnd::GESTURE);
+  CHECK(!getRelaySafetySnapshot().closed && stopperState == StopperState::READY);
 }
 
 void t02b_off_wake_bypasses_brew_guards_and_records_power_on() {
@@ -7081,7 +7217,7 @@ void w99_rtttl_parser_decodes_notes_and_rests() {
   CHECK(parseRtttlBounded(RTTTL_START_TIMER, notes, kNotes, count));
   CHECK(count == 1);
   CHECK(notes[0].freqHz >= 1040 && notes[0].freqHz <= 1055);
-  for (uint8_t i = 1; i <= static_cast<uint8_t>(BuzzerCue::BACKFLUSH_READY);
+  for (uint8_t i = 1; i <= static_cast<uint8_t>(BuzzerCue::CLEANING_EXIT);
        ++i) {
     const BuzzerCue cue = static_cast<BuzzerCue>(i);
     const char *rtttl = rtttlForCue(cue);
@@ -27895,6 +28031,9 @@ const TestCase testCases[] = {
     {"BF06", bf06_normal_flow_matches_absent_backflush},
     {"BF07", bf07_configuration_retirement_opens_and_rearms_normally},
     {"BF08", bf08_ready_cue_once_per_awaiting_episode},
+    {"CL01", cl01_paddle_run_closes_only_while_pumping},
+    {"CL02", cl02_web_stop_opens_and_rinse_clears_the_cleaner},
+    {"CL03", cl03_safety_trip_and_exit_gesture_end_the_run},
     {"D16", d16_cloud_pause_requires_a_real_cycle},
     {"D14", d14_control_status_publishes_on_cycle_edge},
     {"D02", d02_first_mode_uses_name_scan},

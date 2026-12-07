@@ -202,7 +202,7 @@ struct StatsStreamCache;
 // companion's (uiStreamFreeSlot).
 constexpr size_t UI_STREAM_SESSIONS = 3;
 struct UiStreamFingerprints {
-  static constexpr size_t kHomeFields = 148, kDiagFields = 224, kCardFields = 32,
+  static constexpr size_t kHomeFields = 154, kDiagFields = 224, kCardFields = 32,
                           kSettingsFields = 100;
   // The shot card's ten curve scalars (forEachShotCurveScalar) follow its
   // card fields in cardHashes.
@@ -907,6 +907,7 @@ class OpenBrewByWeightNetwork {
   static esp_err_t stopHandler(httpd_req_t *request);
   static esp_err_t forcePulseHandler(httpd_req_t *request);
   static esp_err_t stateOverrideHandler(httpd_req_t *request);
+  static esp_err_t cleaningHandler(httpd_req_t *request);
   static esp_err_t restartHandler(httpd_req_t *request);
   static esp_err_t firmwareModeHandler(httpd_req_t *request);
   static esp_err_t clearResetHistoryHandler(httpd_req_t *request);

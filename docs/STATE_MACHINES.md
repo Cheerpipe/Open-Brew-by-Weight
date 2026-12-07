@@ -265,6 +265,7 @@ Source: `OpenBrewByWeightBrewTypes.h`, orchestrated in `openBrewByWeight.cpp`.
 | `BREW` | Shot in progress with weight and/or timer policy. Machine circuit is closed (unless safety already opened it). Includes timer-only BBW-off shots that started with a scale (Max BBW time not armed; 60 s cap only). |
 | `RINSE` | Timed group-head rinse. A stop edge (paddle OFF, momentary stop press) ends it at once (`EndReason::ACTIVATOR`). A paddle ON takes it over: the rinse timer pauses, and a hold reaching the rinse gesture turns it into `MANUAL_NO_SCALE` timed from the original activation; momentary presses never take a rinse over (`machineActivatorHoldsRun()`). A rinse demoted from a running shot anchors the clock to the original activation, so the pre-classification time counts toward the duration and the reported duration equals the configured one; a rinse started from idle runs the full duration from its start. Not stored in shot history. |
 | `MANUAL_NO_SCALE` | Shot in progress without weight stop (no usable scale at start, or BBW off without treating it as timer-only brew). Ends on activator OFF, rinse demotion, or the 60 s firmware cap — not Max BBW time. |
+| `CLEANING` | [Guided cleaning](#guided-cleaning) owns the activator. No brew session, scale command, guard or shot statistic. Configuration and OTA are refused (`controlAllowsConfiguration`). Ends in `REQUIRES_OFF`. |
 
 ### Events (inputs)
 
@@ -1124,6 +1125,44 @@ new request; only control drains the bounded transition handoff. Loss and
 first-ingress provenance survive batching and cannot be repaired by a pong.
 On the companion route, supervision uses the route's own liveness: a ping
 within 30 seconds, none expected during the sync hold the closed relay starts.
+
+## Guided cleaning
+
+`CleaningProgram` (`OpenBrewByWeightCleaning.h`) is a pure sequencer over the
+build profile's `cleaning_program`; `OpenBrewByWeightCleaningControl.inc` is
+its only owner and translates its outputs through the machine façade. A Web
+command (`/api/v1/control/cleaning`, Admin unlock) starts it from `READY` or
+`REQUIRES_OFF` with no session, backflush observation or maintenance lease, and
+enters `CLEANING`. Every loop, `serviceMachineWakeGesture` consumes the
+intention for the program; `stateMachineTask` then returns early.
+
+Views: `ARM` (basket gate; water needs a Web confirmation and, on a paddle,
+OFF then ON held `CLEANING_START_HOLD_MS`), `STARTING` (momentary + reed:
+press forwarded, waiting for the reed), `PUMP` and `REST` (timed), `PAUSED`
+(paddle OFF in a pump; the remaining time is kept), `PRESS` / `PRESS_STOP`
+(momentary: the barista's turn), `STOPPING` (stop press sent or asked for),
+`STUCK` (reed still on after the stop wait; never retried), `IDLE`.
+
+Actuation:
+
+- Paddle (`LATCH`): the circuit closes only in `PUMP`, through
+  `machineRequestStart(phaseLeft + 1 s)`, and opens on every other view, so no
+  close nears the 60 s hard limit. A refused close aborts the run.
+- Momentary: drive is allowed only while the program forwards a barista press
+  (`cleaningForward`) or the hold already mirrored is still down; presses in a
+  rest or at an unconfirmed gate never reach the machine. Logical starts are
+  canceled each loop. With a reed, `PUMP` begins when the reed reads water and
+  the program asks for one `emitFirmwareStopPulse()` at its end; button-only
+  builds never pulse.
+
+Ends: `DONE`, Web `STOPPED`, `GESTURE` (three paddle OFF edges within 3 s or
+three presses within 2 s), `TIMEOUT` (15 min at the first gate, 5 min after
+any action, a call 1 min before), `SAFETY` (relay trip, operational trip,
+lockout, or a state change outside `CLEANING`), `STOP_UNCONFIRMED` (reed).
+A run that pumped water appends one `BACKFLUSH` history record measured from
+start; `HISTORY_FLAG_CLEANER_LEFT` marks cleaner pumped without a finished
+rinse, and the newest Backflush record restores that mark and the last
+cleaning time at boot. A safe restart waits for the program to end.
 
 ## Linea Micra power observer and wake qualification
 

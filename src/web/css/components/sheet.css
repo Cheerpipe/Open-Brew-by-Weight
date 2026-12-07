@@ -239,3 +239,460 @@ bottom sheet on phones, its handle pinned while its content scrolls. */
     transform: translateY(100%);
   }
 }
+
+/* Guided cleaning: the sheet that follows the program on every page, and the
+   peek button that reopens it while the program runs. */
+.cleanSheet .sheetBody {
+  padding: 0.2rem 1rem calc(1rem + env(safe-area-inset-bottom));
+}
+
+.cleanSheet .sheetHead b {
+  color: var(--fg);
+}
+
+.cleanPeek {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: auto;
+  min-height: 2.6rem;
+  padding: 0 1.1rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--ln);
+  border-radius: 2rem;
+  background: var(--sf);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 700;
+  box-shadow: var(--popSh);
+  cursor: pointer;
+}
+
+.cleanPeek::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--ac);
+  animation: cleanPulse 1.2s ease-in-out infinite;
+}
+
+.cleanSteps {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 0.3rem;
+  margin: 0.55rem 0 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+
+.cleanSteps li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--mu);
+}
+
+.cleanSteps li::before {
+  content: "";
+  height: 0.3rem;
+  border-radius: 1rem;
+  background: var(--ln);
+}
+
+.cleanSteps li.done::before {
+  background: var(--mu);
+}
+
+.cleanSteps li.now {
+  color: var(--fg);
+}
+
+.cleanSteps li.now::before {
+  background: var(--ac);
+}
+
+.cleanGroup {
+  display: grid;
+  grid-template-columns: 3.4rem 1fr;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0 0 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--ln);
+  border-radius: var(--r);
+  background: var(--in);
+}
+
+.cleanGroup svg {
+  width: 3.4rem;
+  height: 3.4rem;
+  color: var(--fg);
+}
+
+.cleanGroup .ln,
+.cleanGroup .hd {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.cleanGroup .hd {
+  stroke-width: 4.5;
+}
+
+.cleanGroup .dot {
+  fill: var(--gSlow);
+}
+
+.cleanGroup .cf {
+  fill: var(--cf);
+}
+
+.cleanGroup .cfl,
+.cleanGroup .dash {
+  stroke: var(--cf);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.cleanGroup .dash {
+  stroke: var(--gSlow);
+  stroke-width: 1.6;
+  stroke-dasharray: 2 3;
+}
+
+.cleanGroup small {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mu);
+}
+
+.cleanGroup strong {
+  display: block;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.cleanGroup span {
+  display: block;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--mu);
+}
+
+.cleanGroup.change {
+  border-color: var(--lw);
+  background: var(--mw);
+}
+
+.cleanGroup.change small {
+  color: var(--wn);
+}
+
+.cleanTitle {
+  margin: 0 0 0.25rem;
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+.cleanLead {
+  margin: 0 0 0.9rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--mu);
+}
+
+.cleanCount {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0 0 0.4rem;
+}
+
+.cleanSheet .cleanCount b {
+  font-size: 1.9rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.cleanCount b i {
+  font-size: 1.1rem;
+  font-style: normal;
+  color: var(--mu);
+}
+
+.cleanPhase {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cleanPhase::before {
+  content: "";
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--mu);
+}
+
+.cleanPhase.pump {
+  color: var(--ac);
+}
+
+.cleanPhase.pump::before {
+  background: var(--ac);
+  animation: cleanPulse 1s ease-in-out infinite;
+}
+
+@keyframes cleanPulse {
+  50% {
+    transform: scale(0.55);
+    opacity: 0.5;
+  }
+}
+
+.cleanBar {
+  height: 0.45rem;
+  margin: 0 0 0.55rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--ln);
+}
+
+.cleanSheet .cleanBar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ac);
+  transition: width 0.25s linear;
+}
+
+.cleanBar.rest i {
+  background: var(--mu);
+}
+
+.cleanDots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+
+.cleanDots li {
+  flex: 1 1 0;
+  min-width: 0.9rem;
+  height: 0.45rem;
+  border-radius: 1rem;
+  background: var(--ln);
+}
+
+.cleanDots li.done {
+  background: var(--mu);
+}
+
+.cleanDots li.now {
+  background: var(--ac);
+}
+
+.cleanPaddle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.9rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: var(--r);
+  background: var(--pa);
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.cleanPaddle .pdl {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.2rem;
+  height: 1.8rem;
+  padding: 0 0.55rem;
+  border: 1px solid var(--ln);
+  border-radius: 2rem;
+  background: var(--sf);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.cleanPaddle .pdl.on {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.cleanPaddle.wait {
+  background: var(--mw);
+}
+
+.cleanPaddle.wait .pdl {
+  border-color: var(--lw);
+  box-shadow: 0 0 0 0 var(--lw);
+  animation: cleanCall 1.4s ease-out infinite;
+}
+
+@keyframes cleanCall {
+  70% {
+    box-shadow: 0 0 0 0.45rem transparent;
+  }
+}
+
+.cleanList {
+  margin: 0 0 0.9rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.cleanList li {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr;
+  gap: 0.35rem;
+  padding: 0.3rem 0;
+}
+
+.cleanList li::before {
+  content: "○";
+  font-weight: 700;
+  color: var(--mu);
+}
+
+.cleanList li.ok {
+  color: var(--mu);
+}
+
+.cleanList li.ok::before {
+  content: "✓";
+  color: var(--ok);
+}
+
+.cleanPlan {
+  margin: 0 0 0.9rem;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--ln);
+  border-radius: var(--r);
+}
+
+.cleanPlan li {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr auto;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--ln);
+  font-size: 0.86rem;
+}
+
+.cleanPlan li:first-child {
+  border-top: 0;
+}
+
+.cleanSheet .cleanPlan li b {
+  color: var(--ac);
+  font-variant-numeric: tabular-nums;
+}
+
+.cleanPlan li span {
+  font-size: 0.78rem;
+  color: var(--mu);
+  font-variant-numeric: tabular-nums;
+}
+
+.cleanNote {
+  margin: 0 0 0.9rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--mu);
+}
+
+.cleanNote.warn {
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--r);
+  background: var(--me);
+  color: var(--fg);
+}
+
+.cleanActs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cleanActs button {
+  min-height: 3rem;
+  border: 1px solid var(--ln);
+  border-radius: 1.6rem;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cleanActs .pri {
+  border-color: var(--pri);
+  background: var(--pri);
+  color: var(--on);
+}
+
+.cleanActs .stop {
+  color: var(--dn);
+}
+
+.cleanActs .yes {
+  border-color: var(--dn);
+  background: var(--dn);
+  color: var(--sf);
+}
+
+.cleanDone {
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  margin: 0.4rem auto 0.7rem;
+  border-radius: 50%;
+  background: var(--mo);
+  color: var(--ok);
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.cleanCenter {
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cleanPeek::before,
+  .cleanPhase.pump::before,
+  .cleanPaddle.wait .pdl {
+    animation: none;
+  }
+}

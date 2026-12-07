@@ -127,6 +127,9 @@ the scale clears those readings. **Equipment → Machine** follows the machine a
 brew states; on a Linea Micra, it also shows power and **Machine cleaning
 (backflush)**, with the same cleaning state shown in Diagnostics. Cleaning status
 requires the Micra WebSocket connection and state observation to be enabled.
+To clean the group with cleaner, step by step, use
+[guided cleaning](features/guided-cleaning.md) from **Admin → Maintenance**;
+while it runs, the machine state reads **Guided cleaning**.
 
 To follow a shot from a tablet or a phone propped next to the machine, tap
 **Live** in the header, on any page. The dot on it pulses red while a shot is

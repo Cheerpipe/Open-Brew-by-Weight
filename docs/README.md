@@ -21,6 +21,7 @@ needed rather than reading the entire directory.
 - [Tare and retare](features/tare-retare.md), [cup protection](features/cup-protection.md)
 - [Fast and slow shots](features/fast-and-slow-shots.md),
   [scale-loss backup](features/auto-to-manual.md)
+- [Guided cleaning](features/guided-cleaning.md): a step-by-step backflush with cleaner
 - [Alerts](alerts.md), [shot history](features/shot-history.md),
   [activation history](features/activation-history.md)
 - [Home Assistant integration](features/home-assistant.md) ([integration repository](https://github.com/Cheerpipe/ha-open-brew-by-weight))
@@ -42,7 +43,7 @@ needed rather than reading the entire directory.
 | Network | [Wi-Fi](settings/wifi.md) / [access point](settings/ap.md) / [device name](settings/wifi.md#discovery-by-name) / [Web UI access](settings/web-access.md) |
 | Energy | [Power management](settings/power-management.md) |
 | Interface | [Theme](settings/theme.md) / [shot card colors](settings/theme.md#shot-card-colors) / [settings for this device](settings/app.md) |
-| Maintenance | [Scheduled restart](settings/scheduled-restart.md) |
+| Maintenance | [Guided cleaning](features/guided-cleaning.md) / [scheduled restart](settings/scheduled-restart.md) |
 | Reset | [Factory reset](settings/factory-reset.md) / [clear a history](settings/factory-reset.md#clear-a-history) / [firmware mode](settings/firmware-mode.md) |
 
 ## Developer map

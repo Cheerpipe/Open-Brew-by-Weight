@@ -484,6 +484,17 @@ These cases require explicit hardware authorization. Use
 isolation and existing relay/watchdog limits. Synthetic host fixtures do not
 qualify the provider or radio behavior.
 
+## Guided cleaning qualification
+
+Guided cleaning adds these pending cases. Each needs explicit hardware
+authorization; record measured relay close times per pump phase.
+
+| ID | Procedure | Pass condition |
+| --- | --- | --- |
+| M-CL-01 | On a hot Micra, start **Admin → Maintenance → Clean the group**, follow every basket gate, include one paddle OFF pause and resume per stage, and finish. Open a second browser mid-run. | The relay closes only during timed pump phases (each within one loop of its configured time), never before the basket is confirmed, and opens on paddle OFF; the pause resumes with the remaining time. The second browser opens the panel on the same step. Calls, done tune, one Backflush History row, and `REQUIRES_OFF` until paddle OFF. |
+| M-CL-02 | Leave a run at the first gate for 15 minutes, at a later gate for 5 minutes, end one with three paddle flips within 3 s, one with **Stop cleaning** mid-pump, and one with a relay safety trip. | Each ends with the relay open, the matching end page and sound; runs that pumped cleaner show **Rinse needed**, which survives a reboot and clears after **Rinse only** finishes. No setting save or OTA is accepted while a run is active. |
+| M-CL-03 | Once a Rancilio Silvia Pro X program exists, repeat M-CL-01/02 on the reed and button-only builds, pressing early during rests and before confirmation. | Early presses never reach the machine. With a reed, one stop press per cycle and **The water did not stop** when the reed stays on, with no retry; button-only builds never press. |
+
 | ID | Procedure | Pass condition |
 | --- | --- | --- |
 | M-WS-01 | Capture sanitized real dashboard frames and cleaning transitions. | Routing, mode/offline/removal mappings match the gateway. Qualify Requested/Cleaning/Off as cycle-level states before backflush release; record provider/firmware versions, replay behavior and unavailable transitions. |

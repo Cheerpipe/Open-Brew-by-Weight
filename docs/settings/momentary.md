@@ -72,6 +72,15 @@ cycle. It is an advanced recovery action; a pulse can toggle in either
 direction and still obeys electrical safety. Default firmware disables
 close-producing remote controls.
 
+## Guided cleaning
+
+[Guided cleaning](../features/guided-cleaning.md) supports machines with a brew
+button once their build carries a cleaning program; the Rancilio Silvia Pro X
+builds don't have one yet. You press the brew button to start every cycle. With
+a brew sensor, the controller sends the stop press at the end of each cycle;
+without one, the panel tells you when to press again. Presses during a soak are
+held back, so they never reach the machine.
+
 ## Parameters
 
 | Setting | Default | Values | Effect |

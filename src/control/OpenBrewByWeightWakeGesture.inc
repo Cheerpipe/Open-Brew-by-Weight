@@ -3,8 +3,8 @@
 void endBackflush(bool confirmed, const char *reason) {
   machineRequestStop();
   const auto relay = getRelaySafetySnapshot();
-  appendHistoryRecord(confirmed ? HistoryType::BACKFLUSH : HistoryType::OTHER,
-      relay.electricalOpenedAtMs - relay.electricalClosedAtMs, true);
+  appendCleaningHistory(confirmed ? HistoryType::BACKFLUSH : HistoryType::OTHER,
+      relay.electricalOpenedAtMs - relay.electricalClosedAtMs, false);
   finishMachineIntegrationBackflush(backflushPermit.attempt);
   backflushPermit = {};
   backflushStopReason = !confirmed && strcmp(reason, "mode_ended") == 0 ? "unconfirmed_end" : reason;
@@ -95,6 +95,11 @@ void serviceBackflush(const MachineIntention &intent) {
 
 bool serviceMachineWakeGesture(const MachineIntention &intent) {
   machineWakeGestureConsumedThisLoop = false;
+  if (cleaning.active() || stopperState == StopperState::CLEANING) {
+    machineWakeGestureConsumedThisLoop = true;
+    serviceCleaning(intent);
+    return true;
+  }
   if (backflushActive(stopperState)) {
     machineWakeGestureConsumedThisLoop = true;
     serviceBackflush(intent);

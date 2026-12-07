@@ -167,6 +167,7 @@ params substituted in order (see the example above).
 
 | Reason | `message` sentence |
 | --- | --- |
+| ``ACTION_FIELD_INVALID`` | The action field must be start, rinse, confirm, or stop. |
 | ``CALIBRATION_LOCKED_ACTIVE_CYCLE`` | Calibration is locked while a cycle is active. |
 | ``CALIBRATION_RESET_BUSY`` | Control is busy; calibration was not reset. |
 | ``CONTROL_QUEUE_FULL`` | Control queue is full. |
@@ -1336,6 +1337,22 @@ from it and the later `readyAtUtcSec` on its own clock. `machineControl.power`
 is `true` while **Admin → Machine control → Allow turning the machine on and
 off** is on (Micra firmware only); it decides whether Home offers the power
 button and authorizes nothing by itself.
+
+Builds whose machine profile carries a `cleaning_program` stream
+[guided cleaning](features/guided-cleaning.md): `cleaning.program` (sent once:
+`control` `latch`, `reed` or `guide`, `doseG`, and `stages` with `name`,
+`group`, `cycles`, `pumpMs`, `restMs`), `cleaning.status` (an object replaced
+as a unit: `view`, the last `end`, `stage`, `cycle`, `rest`, `confirmed`,
+`armedOff`, `water`, `fromStart`), `cleaning.leftS` (whole seconds left in a
+pump, rest or pause, else 0), `cleaning.waitS` (time before an idle step ends
+the run: whole minutes above 60 s, seconds below), `cleaning.rinseNeeded`, and
+`cleaning.lastUtc` (0 when unknown). Countdowns change once per second only
+while a phase runs. The state is `CLEANING` while a run is active. The Web UI
+drives it with `POST /api/v1/control/cleaning` and `{"action":"start"|"rinse"|"confirm"|"stop"}`
+after Admin unlock; the result arrives as `lastCommand`, where an action the
+current state refuses ends `FAILED`. It is not a public integration route
+and is unaffected by remote machine control: the barista's paddle or press
+still starts all water.
 
 Every build streams `companion.requestName` and `companion.requestAddress`
 while a companion asks to pair (empty strings otherwise), and

@@ -165,7 +165,8 @@ enum class StopperState : uint8_t {
   RINSE,
   MANUAL_NO_SCALE,
   BACKFLUSH_CANDIDATE,
-  BACKFLUSH_RUNNING
+  BACKFLUSH_RUNNING,
+  CLEANING
 };
 
 inline bool backflushActive(StopperState state) {
@@ -207,12 +208,13 @@ inline constexpr struct {
     {"MANUAL_NO_SCALE", "Manual shot without scale"},
     {"BACKFLUSH_CANDIDATE", "Checking backflush"},
     {"BACKFLUSH_RUNNING", "Backflush in progress"},
+    {"CLEANING", "Guided cleaning in progress"},
 };
 
 constexpr size_t kStopperStateLabelCount =
     sizeof(kStopperStateLabels) / sizeof(kStopperStateLabels[0]);
 
-static_assert(kStopperStateLabelCount == 7,
+static_assert(kStopperStateLabelCount == 8,
               "keep kStopperStateLabels in sync with StopperState");
 
 inline const char *stopperStateName(StopperState state) {

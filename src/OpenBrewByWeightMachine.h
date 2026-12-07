@@ -2,6 +2,7 @@
 
 #include "OpenBrewByWeightHardware.h"
 #include "OpenBrewByWeightMachineTypes.h"
+#include "OpenBrewByWeightCleaning.h"
 #include "OpenBrewByWeightSafety.h"
 
 // =============================================================================
@@ -43,6 +44,8 @@ struct MachineIntention {
   bool turnedOn = false;
   bool turnedOff = false;
   bool stablyOff = false;
+  // A physical press or paddle ON edge, before any logical start/stop.
+  bool pressed = false;
 };
 
 MachineIntention lastPolledIntention;
@@ -197,6 +200,7 @@ inline MachineIntention machinePollIntention() {
   out.holdActive = momentaryPhysicalOn || rawActivatorOn;
   out.physicalOn = momentaryPhysicalOn;
   out.stablyOff = activatorIsStablyOff();
+  out.pressed = momentaryPressedThisCycle;
   if (momentaryRinseRequested) {
     out.intent = UserIntent::REQUEST_RINSE;
   } else if (activatorTurnedOn) {
@@ -234,6 +238,23 @@ inline bool machineConfirmBackflush(uint32_t generation) {
 #else
 constexpr bool machineStartBackflush() { return false; }
 constexpr bool machineConfirmBackflush(uint32_t) { return false; }
+#endif
+
+// Guided cleaning: the brew sensor reading and the single stop press it may
+// send. Paddle builds close and open the circuit through the normal façade;
+// button-only builds never press for it.
+#if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 2
+inline bool machineCleaningWater() { return reedOn; }
+inline bool machineCleaningStopPress() {
+  return !momentaryPhysicalOn && emitFirmwareStopPulse();
+}
+inline uint32_t machineCleaningSensorWaitMs() {
+  return runtimeStopPulseMs(runtimeConfig) + runtimeReedConfirmTimeoutMs(runtimeConfig);
+}
+#else
+constexpr bool machineCleaningWater() { return false; }
+constexpr bool machineCleaningStopPress() { return false; }
+constexpr uint32_t machineCleaningSensorWaitMs() { return 1000; }
 #endif
 
 inline void machineInitialize() {

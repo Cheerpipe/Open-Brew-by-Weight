@@ -237,6 +237,38 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
   delta.field("backflush.ready", bool(control.backflushReady));
   delta.field("backflush.unresolved", bool(control.backflushUnresolved));
   delta.field("backflush.stopReason", "\"%s\"", control.backflushStopReason);
+  // Guided cleaning: present on every page so its sheet follows the barista.
+  // Countdowns are separate fields so a tick resends only a number.
+  if (CLEANING_PROGRAM_STAGES != 0) {
+    // The build's program never changes: format it once.
+    static char json[64 + CLEANING_MAX_STAGES * 96] = "";
+    if (json[0] == '\0') {
+      int used = snprintf(json, sizeof(json), "{\"control\":\"%s\",\"doseG\":%u,\"stages\":[",
+                          cleaningControlId(cleaningControlFor(OPEN_BREW_BY_WEIGHT_MACHINE_TYPE)),
+                          static_cast<unsigned>(CLEANING_DOSE_G));
+      for (uint8_t i = 0; i < CLEANING_PROGRAM_STAGES; ++i) {
+        const CleaningStage &stage = CLEANING_PROGRAM[i];
+        used += snprintf(json + used, sizeof(json) - used,
+                         "%s{\"name\":\"%s\",\"group\":\"%s\",\"cycles\":%u,\"pumpMs\":%u,\"restMs\":%u}",
+                         i ? "," : "", cleaningStageNameId(stage.name), cleaningGroupId(stage.group),
+                         static_cast<unsigned>(stage.cycles), static_cast<unsigned>(stage.pumpMs),
+                         static_cast<unsigned>(stage.restMs));
+      }
+      snprintf(json + used, sizeof(json) - used, "]}");
+    }
+    delta.field("cleaning.program", "%s", json);
+    delta.field("cleaning.status", "{\"view\":\"%s\",\"end\":\"%s\",\"stage\":%u,\"cycle\":%u,"
+                "\"rest\":%s,\"confirmed\":%s,\"armedOff\":%s,\"water\":%s,\"fromStart\":%s}",
+                cleaningViewName(control.cleaningView), cleaningEndName(control.cleaningLastEnd),
+                static_cast<unsigned>(control.cleaningStage), static_cast<unsigned>(control.cleaningCycle),
+                control.cleaningRest ? "true" : "false", control.cleaningConfirmed ? "true" : "false",
+                control.cleaningArmedOff ? "true" : "false", control.cleaningWater ? "true" : "false",
+                control.cleaningFromStart ? "true" : "false");
+    delta.field("cleaning.leftS", static_cast<unsigned long>(control.cleaningLeftS));
+    delta.field("cleaning.waitS", static_cast<unsigned long>(control.cleaningWaitS));
+    delta.field("cleaning.rinseNeeded", bool(control.cleaningRinseNeeded));
+    delta.field("cleaning.lastUtc", static_cast<unsigned long>(control.cleaningLastUtc));
+  }
   delta.field("scale.available", bool(control.scaleAvailable));
   delta.field("scale.streamState", "\"%s\"", weightStreamStateName(control.weightStreamState));
   // Disconnected readings are never inspected. One null transition clears UI.

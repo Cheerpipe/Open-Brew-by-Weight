@@ -281,7 +281,8 @@ void beginCycle(ControlSource source = ControlSource::PHYSICAL) {
 void enqueueActivationHistoryWebhook(uint32_t id, const HistoryRecord &record);
 
 void appendHistoryRecord(HistoryType type, uint32_t durationMs,
-                         bool noWeight, const CycleWallTime *end) {
+                         bool noWeight, const CycleWallTime *end,
+                         uint8_t extraFlags) {
   HistoryRecord record = {};
   record.durationDs = static_cast<uint16_t>(
       durationMs / 100U > UINT16_MAX ? UINT16_MAX : durationMs / 100U);
@@ -293,9 +294,7 @@ void appendHistoryRecord(HistoryType type, uint32_t durationMs,
         shotLogLocalSecFromUtc(wall.utcSec, wall.offsetMinutes);
     record.flags = HISTORY_FLAG_WALL_TIME;
   }
-  if (noWeight) {
-    record.flags |= HISTORY_FLAG_NO_WEIGHT;
-  }
+  record.flags |= extraFlags | (noWeight ? HISTORY_FLAG_NO_WEIGHT : 0);
   // O(1) PSRAM append under the existing store mutex; the deferred flush in
   // ActivationStores::service() performs the flash write outside the loop.
   uint32_t activationId = 0;
@@ -801,6 +800,7 @@ void stateMachineTask() {
   switch (stopperState) {
     case StopperState::BACKFLUSH_CANDIDATE:
     case StopperState::BACKFLUSH_RUNNING:
+    case StopperState::CLEANING:
       return;  // Serviced before brew guards and scale effects.
     case StopperState::REQUIRES_OFF:
       if (intent.intent == UserIntent::STABLE_IDLE || intent.stablyOff) {

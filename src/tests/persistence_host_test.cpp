@@ -1213,8 +1213,9 @@ void p24_preset_bank_size_and_crud_budgets() {
   // for its ten shots; 7432: the delta-stream curve record (external
   // work-area growth; see OpenBrewByWeightControlStatusTypes.inc); 7448: +16
   // for the charted shots' drip notes; 7616: their details, in the external
-  // half; 7656: +40 for each charted shot's number.
-  CHECK(sizeof(ControlStatusSnapshot) <= 7656);
+  // half; 7656: +40 for each charted shot's number; 7680: +24 for the guided
+  // cleaning status.
+  CHECK(sizeof(ControlStatusSnapshot) <= 7680);
   CHECK(sizeof(ControlGateSnapshot) <= 32);
   CHECK(sizeof(WebCommand) <= 440);
   WebCommand command;

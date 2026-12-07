@@ -28,7 +28,10 @@ enum class BuzzerCue : uint8_t {
   FACTORY_RESET_OK,
   BULLSEYE,
   RECOVERY_ERROR,
-  BACKFLUSH_READY
+  BACKFLUSH_READY,
+  CLEANING_CALL,
+  CLEANING_DONE,
+  CLEANING_EXIT
 };
 
 // Tare
@@ -85,6 +88,15 @@ constexpr const char *RTTTL_RECOVERY_ERROR =
 // Backflush ready: two pickups and a higher accent invite paddle ON
 constexpr const char *RTTTL_BACKFLUSH_READY =
     "backflush_ready:d=16,o=5,b=200:a,32p,a,8e6";
+// Guided cleaning needs the barista: change the basket, press, or act now.
+constexpr const char *RTTTL_CLEANING_CALL =
+    "cleaning_call:d=16,o=5,b=200:e6,32p,e6,32p,e6";
+// Guided cleaning finished: a rising resolve.
+constexpr const char *RTTTL_CLEANING_DONE =
+    "cleaning_done:d=16,o=5,b=200:g,c6,e6,8g6";
+// Guided cleaning ended early (exit gesture or timeout): a falling close.
+constexpr const char *RTTTL_CLEANING_EXIT =
+    "cleaning_exit:d=16,o=5,b=180:c6,a,f,8c";
 
 inline const char *rtttlForCue(BuzzerCue cue) {
   switch (cue) {
@@ -129,6 +141,12 @@ inline const char *rtttlForCue(BuzzerCue cue) {
       return RTTTL_RECOVERY_ERROR;
     case BuzzerCue::BACKFLUSH_READY:
       return RTTTL_BACKFLUSH_READY;
+    case BuzzerCue::CLEANING_CALL:
+      return RTTTL_CLEANING_CALL;
+    case BuzzerCue::CLEANING_DONE:
+      return RTTTL_CLEANING_DONE;
+    case BuzzerCue::CLEANING_EXIT:
+      return RTTTL_CLEANING_EXIT;
     case BuzzerCue::NONE:
       break;
   }

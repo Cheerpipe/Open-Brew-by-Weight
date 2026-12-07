@@ -586,6 +586,15 @@ void pushActivatorDrivePermission(const ScaleLinkSnapshot &link) {
                                     !tripPending);
     return;
   }
+  // Cleaning: a paddle closes only through the program's own start; a press
+  // reaches a momentary machine only while the program forwards it, and a
+  // hold already forwarded stays forwarded until release.
+  if (stopperState == StopperState::CLEANING) {
+    machineSetActivatorDriveAllowed(
+        !tripPending && (cleaning.control() == CleaningControl::LATCH || cleaningForward ||
+                         (relay.closed && machineLastIntention().holdActive)));
+    return;
+  }
   machineSetActivatorDriveAllowed(
       !tripPending &&
       (machineWakePassthroughActive || backflushActive(stopperState) ||

@@ -64,6 +64,12 @@ inline BuzzerCue buzzerCueForAlertEvent(AlertEvent event, bool slowExtended) {
       return BuzzerCue::NO_SCALE;
     case AlertEvent::BACKFLUSH_READY:
       return BuzzerCue::BACKFLUSH_READY;
+    case AlertEvent::CLEANING_CALL:
+      return BuzzerCue::CLEANING_CALL;
+    case AlertEvent::CLEANING_DONE:
+      return BuzzerCue::CLEANING_DONE;
+    case AlertEvent::CLEANING_EXIT:
+      return BuzzerCue::CLEANING_EXIT;
   }
   return BuzzerCue::NONE;
 }

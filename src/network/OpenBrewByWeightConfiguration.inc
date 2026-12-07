@@ -1336,6 +1336,40 @@ esp_err_t OpenBrewByWeightNetwork::stateOverrideHandler(httpd_req_t *request) {
   return self.sendAccepted(request, command.requestId);
 }
 
+// Guided cleaning never starts water itself (the barista's paddle or press
+// does), so it is not gated by remote machine control. Control decides.
+esp_err_t OpenBrewByWeightNetwork::cleaningHandler(httpd_req_t *request) {
+  OpenBrewByWeightNetwork &self = *instance_;
+  if (!self.requireAdminUnlock(request)) {
+    return ESP_OK;
+  }
+  const esp_err_t bodyStatus =
+      self.lockJsonBody(request, nullptr, "JSON_BODY_REQUIRED");
+  if (bodyStatus != ESP_OK) {
+    return bodyStatus;
+  }
+  cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
+  char action[8] = {};
+  static const char *const fields[] = {"action"};
+  const bool parsed = root != nullptr &&
+                      jsonHasOnlyUniqueFields(root, fields, 1) &&
+                      jsonString(root, "action", action, sizeof(action), false);
+  if (root != nullptr) {
+    cJSON_Delete(root);
+  }
+  self.unlockJsonBody();
+  static const char *const actions[] = {"start", "rinse", "confirm", "stop"};
+  size_t index = 0;
+  while (parsed && index < 4 && strcmp(action, actions[index]) != 0) ++index;
+  if (!parsed || index == 4) {
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD",
+                     nullptr, "ACTION_FIELD_INVALID");
+  }
+  return self.enqueueAcceptedCommand(
+      request, static_cast<WebCommandType>(static_cast<uint8_t>(WebCommandType::CLEANING_START) + index),
+      false, nullptr, nullptr, "CONTROL_QUEUE_FULL");
+}
+
 esp_err_t OpenBrewByWeightNetwork::restartHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.requireAdminUnlock(request)) {

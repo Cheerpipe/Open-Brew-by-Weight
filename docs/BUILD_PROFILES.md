@@ -292,12 +292,13 @@ A machine profile adds these required identity and integration fields:
 | `factory_defaults` | Defaults appropriate to the selected control topology. |
 | `machine_icon` | The machine's own icon, drawn as a short list of SVG shapes; see [Machine icon](#machine-icon). |
 
-Two more fields may appear:
+Three more fields may appear:
 
 | Field | Contract |
 | --- | --- |
 | `short_model` | The everyday name the Web UI copy uses for the machine, for example `Micra` in **Paddle wakes the Micra**. A profile without it is called by its `model`. `--flags` cannot override it. |
 | `cloud_model` | Required with `la_marzocco_cloud` and rejected with `none`. La Marzocco's model code for the machine: `LINEAMICRA`, `LINEAMINIR`, or `LINEAMINI`. The controller lists only account machines of this model. It selects no other behavior: the firmware reads whichever steam boiler report the machine sends, a level or a temperature. `--flags` cannot override it. |
+| `cleaning_program` | The maker's detergent backflush for [guided cleaning](features/guided-cleaning.md); without it Admin offers no Maintenance group. `cleaner_dose_g` (1–10) and 1–6 `stages`, each with `name` (`dissolve`, `wash`, `flush`, `rinse`), `group` (what is locked in: `blind_cleaner`, `none`, `blind_clean`), `cycles` (1–20), `pump_ms` (1000–15000) and `rest_ms` (0–60000). The first stage holds cleaner and the last rinses with a clean basket; a change of `group` adds a basket gate. Every pump phase is an ordinary relay close, so it stays far below the 60 s limit. `--flags` cannot override it. |
 
 The brand, model, and integration are not parsed from the file name, ID, or
 display name. Brand and model are compiled separately and shown separately in

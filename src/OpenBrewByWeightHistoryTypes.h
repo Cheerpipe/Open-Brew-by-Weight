@@ -23,6 +23,8 @@ constexpr uint8_t HISTORY_FLAG_WALL_TIME = 0x01;
 // Set when the activation ended without any registered scale weight; clear
 // means weight was registered.
 constexpr uint8_t HISTORY_FLAG_NO_WEIGHT = 0x02;
+// Backflush only: cleaner went into the group and no rinse finished after it.
+constexpr uint8_t HISTORY_FLAG_CLEANER_LEFT = 0x04;
 
 enum class HistoryType : uint8_t {
   SHOT = 0,

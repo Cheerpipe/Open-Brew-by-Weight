@@ -43,6 +43,8 @@ struct Rig {
     program.configure(MICRA, 4, control, SENSOR_MS);
   }
   CleaningView view() const { return program.status(now).view; }
+  // Start and confirm the first basket, as the Web UI does in two steps.
+  bool begin(bool paddleOn = false) { return program.begin(now, paddleOn) && program.confirm(now); }
 
   void tick(bool turnedOn = false, bool turnedOff = false) {
     CleaningInputs in;
@@ -113,6 +115,7 @@ struct Rig {
 void latchFullRun() {
   Rig rig(CleaningControl::LATCH);
   CHECK(rig.program.begin(rig.now, false));
+  CHECK(!rig.program.status(rig.now).confirmed);  // The first basket is confirmed too.
   rig.barista();
   CHECK(rig.ended == CleaningEnd::DONE);
   CHECK(rig.lastAlert == CleaningAlert::DONE);
@@ -127,7 +130,7 @@ void latchFullRun() {
 void latchNeedsConfirmationOffAndHold() {
   Rig rig(CleaningControl::LATCH);
   rig.paddle = true;
-  CHECK(rig.program.begin(rig.now, true));
+  CHECK(rig.begin(true));
   rig.run(3000);
   CHECK(rig.view() == CleaningView::ARM);  // Held from before: needs OFF first.
   rig.setPaddle(false);
@@ -138,7 +141,7 @@ void latchNeedsConfirmationOffAndHold() {
   CHECK(rig.view() == CleaningView::PUMP);
   // A gate refuses the paddle until the Web UI confirms the basket.
   Rig gate(CleaningControl::LATCH);
-  gate.program.begin(gate.now, false);
+  gate.begin();
   gate.barista(60000);
   gate.run(40000);
   CHECK(gate.view() == CleaningView::ARM);
@@ -152,7 +155,7 @@ void latchNeedsConfirmationOffAndHold() {
 
 void latchPauseKeepsRemainingTime() {
   Rig rig(CleaningControl::LATCH);
-  rig.program.begin(rig.now, false);
+  rig.begin();
   rig.setPaddle(true);
   rig.run(1000 + 6000);
   rig.setPaddle(false);
@@ -169,7 +172,7 @@ void latchPauseKeepsRemainingTime() {
 
 void latchExitGesture() {
   Rig rig(CleaningControl::LATCH);
-  rig.program.begin(rig.now, false);
+  rig.begin();
   rig.setPaddle(true);
   rig.run(3000);
   CHECK(rig.view() == CleaningView::PUMP);
@@ -187,7 +190,7 @@ void latchExitGesture() {
   CHECK(rig.program.cleanerPumped());
   // Three slow flips are pauses and resumes, not an exit.
   Rig slow(CleaningControl::LATCH);
-  slow.program.begin(slow.now, false);
+  slow.begin();
   for (int i = 0; i < 3; ++i) {
     slow.setPaddle(true);
     slow.run(1500);
@@ -208,7 +211,7 @@ void waitTimeouts() {
   CHECK(!first.program.cleanerPumped());
 
   Rig rig(CleaningControl::LATCH);
-  rig.program.begin(rig.now, false);
+  rig.begin();
   rig.barista(60000);
   rig.run(40000);  // Finish washing; now at the flush gate.
   CHECK(rig.view() == CleaningView::ARM);
@@ -223,7 +226,7 @@ void waitTimeouts() {
 
 void webStopAndAbort() {
   Rig rig(CleaningControl::LATCH);
-  rig.program.begin(rig.now, false);
+  rig.begin();
   rig.setPaddle(true);
   rig.run(3000);
   rig.program.stop(rig.now);
@@ -239,7 +242,7 @@ void webStopAndAbort() {
 
 void reedFullRun() {
   Rig rig(CleaningControl::REED);
-  rig.program.begin(rig.now, false);
+  rig.begin();
   rig.run(50);
   rig.barista();
   CHECK(rig.ended == CleaningEnd::DONE);
@@ -251,7 +254,7 @@ void reedFullRun() {
 
 void reedHoldsPressesBackDuringRest() {
   Rig rig(CleaningControl::REED);
-  rig.program.begin(rig.now, false);
+  rig.begin();
   rig.run(50);
   rig.press();
   rig.run(16000);
@@ -264,7 +267,7 @@ void reedHoldsPressesBackDuringRest() {
 
 void reedStopNotConfirmed() {
   Rig rig(CleaningControl::REED);
-  rig.program.begin(rig.now, false);
+  rig.begin();
   rig.run(50);
   rig.press();
   rig.failStop = true;
@@ -282,7 +285,7 @@ void reedStopNotConfirmed() {
 
 void reedGestureLeavesWaterOff() {
   Rig idle(CleaningControl::REED);
-  idle.program.begin(idle.now, false);
+  idle.begin();
   idle.run(50);
   idle.press();
   idle.run(250);
@@ -295,7 +298,7 @@ void reedGestureLeavesWaterOff() {
   CHECK(idle.stopPresses == 0);
 
   Rig running(CleaningControl::REED);
-  running.program.begin(running.now, false);
+  running.begin();
   running.run(50);
   running.press();
   running.run(3000);
@@ -312,7 +315,7 @@ void reedGestureLeavesWaterOff() {
 
 void reedWebStopWaitsForTheSensor() {
   Rig rig(CleaningControl::REED);
-  rig.program.begin(rig.now, false);
+  rig.begin();
   rig.run(50);
   rig.press();
   rig.run(3000);
@@ -325,7 +328,7 @@ void reedWebStopWaitsForTheSensor() {
 
 void guideFullRun() {
   Rig rig(CleaningControl::GUIDE);
-  rig.program.begin(rig.now, false);
+  rig.begin();
   rig.run(50);
   rig.barista();
   CHECK(rig.ended == CleaningEnd::DONE);
@@ -336,7 +339,7 @@ void guideFullRun() {
 
 void guideAsksForTheStopPress() {
   Rig rig(CleaningControl::GUIDE);
-  rig.program.begin(rig.now, false);
+  rig.begin();
   rig.run(50);
   rig.press();
   rig.run(16000);

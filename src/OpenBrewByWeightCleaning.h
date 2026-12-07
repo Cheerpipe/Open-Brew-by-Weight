@@ -1,5 +1,7 @@
 #pragma once
 
+#include "OpenBrewByWeightBuildProfile.h"
+
 #include <stdint.h>
 
 // =============================================================================
@@ -35,6 +37,36 @@ struct CleaningStage {
 
 constexpr uint8_t CLEANING_MAX_STAGES = 6;
 constexpr uint16_t CLEANING_MAX_PUMP_MS = 15000;
+
+// The machine profile's program; empty when the profile declares none.
+#ifdef OPEN_BREW_BY_WEIGHT_CLEANING_STAGES
+inline constexpr CleaningStage CLEANING_PROGRAM[] = OPEN_BREW_BY_WEIGHT_CLEANING_STAGES;
+inline constexpr uint8_t CLEANING_PROGRAM_STAGES = sizeof(CLEANING_PROGRAM) / sizeof(CLEANING_PROGRAM[0]);
+inline constexpr uint8_t CLEANING_DOSE_G = OPEN_BREW_BY_WEIGHT_CLEANING_DOSE_G;
+#else
+inline constexpr const CleaningStage *CLEANING_PROGRAM = nullptr;
+inline constexpr uint8_t CLEANING_PROGRAM_STAGES = 0;
+inline constexpr uint8_t CLEANING_DOSE_G = 0;
+#endif
+static_assert(CLEANING_PROGRAM_STAGES <= CLEANING_MAX_STAGES, "cleaning program too long");
+
+inline const char *cleaningStageNameId(CleaningStageName name) {
+  static const char *const names[] = {"dissolve", "wash", "flush", "rinse"};
+  return names[static_cast<uint8_t>(name)];
+}
+inline const char *cleaningGroupId(CleaningGroup group) {
+  static const char *const names[] = {"blind_cleaner", "none", "blind_clean"};
+  return names[static_cast<uint8_t>(group)];
+}
+// Paddle/latch, momentary + brew sensor, momentary button only.
+constexpr CleaningControl cleaningControlFor(int machineType) {
+  return machineType == 0 ? CleaningControl::LATCH
+         : machineType == 2 ? CleaningControl::REED : CleaningControl::GUIDE;
+}
+inline const char *cleaningControlId(CleaningControl control) {
+  static const char *const names[] = {"latch", "reed", "guide"};
+  return names[static_cast<uint8_t>(control)];
+}
 // Paddle: a pump phase starts only after the paddle stays ON this long, so the
 // quick flips of the exit gesture never run water.
 constexpr uint32_t CLEANING_START_HOLD_MS = 1000;
@@ -115,14 +147,18 @@ class CleaningProgram {
   // Cleaner went into the group and no rinse has finished since.
   bool cleanerPumped() const { return cleanerPumped_; }
   bool fromStart() const { return fromStart_; }
+  // Water ran in the current (or last) run, so it belongs in History.
+  bool pumpedThisRun() const { return pumpedThisRun_; }
+  void setSensorWaitMs(uint32_t ms) { sensorWaitMs_ = ms; }
 
-  // Web: basket confirmed at the first gate; the program takes the machine.
+  // Web: the program takes the machine; the first basket still needs confirm().
   bool begin(uint32_t nowMs, bool paddleOn) {
     if (!available() || active()) return false;
     fromStart_ = true;
     cleanerPumped_ = false;
+    pumpedThisRun_ = false;
     lastForwardMs_ = nowMs - CLEANING_PRESS_GESTURE_MS;
-    enterArm(0, nowMs, paddleOn, true);
+    enterArm(0, nowMs, paddleOn, false);
     return true;
   }
   // Web: rinse only, from the first stage after the cleaner stages.
@@ -133,6 +169,7 @@ class CleaningProgram {
     if (!active()) {
       fromStart_ = false;
       cleanerPumped_ = true;
+      pumpedThisRun_ = false;
       lastForwardMs_ = nowMs - CLEANING_PRESS_GESTURE_MS;
     } else if (!waitingForBarista()) {
       return false;
@@ -258,7 +295,6 @@ class CleaningProgram {
     rest_ = false;
     confirmed_ = confirmed;
     armedOff_ = !paddleOn;
-    pumpedThisRun_ = pumpedThisRun_ && !confirmed;
     waitFor(nowMs, pumpedThisRun_ ? CLEANING_WAIT_MS : CLEANING_FIRST_WAIT_MS);
   }
   void enterStopping(uint32_t nowMs, CleaningEnd then) {
@@ -312,8 +348,6 @@ class CleaningProgram {
       return;
     } else {
       enterArm(stage_ + 1, nowMs, onNow_, false);
-      pumpedThisRun_ = true;
-      waitFor(nowMs, CLEANING_WAIT_MS);
       alert(CleaningAlert::TURN);
       return;
     }

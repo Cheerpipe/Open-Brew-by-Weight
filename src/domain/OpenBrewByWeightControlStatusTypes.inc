@@ -41,6 +41,15 @@ struct ControlStatusFields : ScaleLinkMetrics {
   uint32_t safetyRemainingMs = 0;
   bool backflushWaiting = false, backflushReady = false, backflushUnresolved = false;
   char backflushStopReason[25] = "none";
+  // Guided cleaning. Whole seconds (minutes for long waits) keep the Home
+  // stream from resending a countdown every loop.
+  CleaningView cleaningView = CleaningView::IDLE;
+  CleaningEnd cleaningLastEnd = CleaningEnd::NONE;
+  uint8_t cleaningStage = 0, cleaningCycle = 0;
+  bool cleaningRest = false, cleaningConfirmed = false, cleaningArmedOff = false;
+  bool cleaningWater = false, cleaningFromStart = false, cleaningRinseNeeded = false;
+  uint16_t cleaningLeftS = 0, cleaningWaitS = 0;
+  uint32_t cleaningLastUtc = 0;
   bool safetyTimersReady = false;
   bool taskWatchdogReady = false;
   bool externalSafetyPresent = false;
@@ -214,8 +223,9 @@ static_assert(sizeof(ControlStatusFields) <= 2048,
 // external work-area growth, internal budget unchanged; 7448: +16 for what
 // each charted shot did to the drip; 7616: the charted shots' details for
 // the drip chart pill, moved to the external half (internal -30); 7656: +40
-// for each charted shot's number (external half).
-static_assert(sizeof(ControlStatusSnapshot) <= 7656,
+// for each charted shot's number (external half); 7680: +24 for the guided
+// cleaning status (internal half).
+static_assert(sizeof(ControlStatusSnapshot) <= 7680,
               "ControlStatusSnapshot exceeds its external workspace budget");
 
 // Gate checks use this compact internal view. The full scalar/curve snapshot

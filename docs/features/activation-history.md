@@ -23,6 +23,9 @@ offset when the activation ends, as well as its duration and type:
   a cleaning-drop icon. Duration measures how long its activation circuit was
   closed. An interrupted confirmed backflush keeps this label; it does not
   certify that detergent cleaning finished, and it never counts in Stats.
+  A [guided cleaning](guided-cleaning.md) that ran water is also recorded as
+  Backflush, with its duration from start to end, whether it finished or
+  stopped early.
 - **Other** — a confirmed activation that ended within the protection
   window or exactly at its end, such as a brief paddle blip.
   A backflush attempt that opened the circuit before confirmation also records

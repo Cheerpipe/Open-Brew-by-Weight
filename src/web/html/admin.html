@@ -30,6 +30,9 @@
   <symbol id="g-machine" class="laMarzoccoOnly" viewBox="0 0 24 24">
     <path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0" />
   </symbol>
+  <symbol id="g-maintenance" viewBox="0 0 24 24">
+    <path d="M3 5h18M5 5v2.5h14V5M6.5 10h11l-1.4 5H7.9zM10 18.5v1.5m4-1.5v2" />
+  </symbol>
   <symbol id="g-access" viewBox="0 0 24 24">
     <circle cx="8" cy="15" r="4" />
     <path d="m11 12 9-9m-4 4 3 3m-6 0 2 2" />
@@ -613,6 +616,20 @@
       </button>
     </div>
     <small id="machineControlDirtyHint" class="warn hidden">{{webui:admin.unsaved_changes}}</small>
+  </details>
+  <details id="maintenancePanel" data-g="maintenance" class="cfgGroup hidden">
+    <summary>{{webui:admin.maintenance}}</summary>
+    <p class="scopeNote">{{webui:admin.cleaning_note}}</p>
+    <small id="cleaningRinseHint" class="warn hidden">{{webui:admin.cleaning_rinse_hint}}</small>
+    <div class="btnBar">
+      <button id="cleaningStartButton" class="btnGlyph mutable btnInvert" type="button">
+        <span class="g" aria-hidden="true">▶</span
+        ><span class="t">{{webui:admin.cleaning_start}}</span></button
+      ><button id="cleaningRinseButton" class="btnGlyph mutable hidden" type="button">
+        <span class="g" aria-hidden="true">↻</span
+        ><span class="t">{{webui:admin.cleaning_rinse}}</span>
+      </button>
+    </div>
   </details>
   <details id="accessPanel" data-g="access" class="cfgGroup">
     <summary>{{webui:admin.access}}</summary>

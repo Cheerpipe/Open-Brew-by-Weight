@@ -1863,6 +1863,15 @@ function renderHiddenNotes() {
       ? __WEBUI_TEXT__("admin.hidden_notes_restored")
       : __WEBUI_TEXT__("admin.hidden_notes_none");
 }
+// Maintenance: only builds whose machine profile carries a cleaning program.
+// Home frames carry its state, so the panel follows them between REST reads.
+function applyCleaningPanel(h) {
+  const clean = h?.cleaning;
+  $("maintenancePanel").classList.toggle("hidden", !!h?.compatibilityMode || !clean?.program);
+  $("cleaningRinseHint").classList.toggle("hidden", !clean?.rinseNeeded);
+  $("cleaningRinseButton").classList.toggle("hidden", !clean?.rinseNeeded);
+  renderAdminRows();
+}
 export function applyStatus(s) {
   applyAdminStatus(s);
   renderHiddenNotes();
@@ -1874,6 +1883,7 @@ export function applyStatus(s) {
       if (el) el.classList.toggle("hidden", compat);
     },
   );
+  applyCleaningPanel(R.homeStatusCache());
   const diagToggle = $("showDiagnosticPage");
   if (diagToggle && diagToggle.closest("label"))
     diagToggle.closest("label").classList.toggle("hidden", compat);
@@ -2205,6 +2215,14 @@ const ADMIN_SUMMARIES = {
   clock: () => ($("timezoneId").value || R.uiState.savedTimezoneId || "").replaceAll("_", " "),
   frontend: () => onOff("showDiagnosticPage") + " · " + ($("heroCardMode")?.value ?? ""),
   machine: () => onOff("machinePowerControlEnabled"),
+  maintenance: () => {
+    const c = R.homeStatusCache()?.cleaning;
+    return c?.status?.view && c.status.view !== "idle"
+      ? __WEBUI_TEXT__("admin.sum_cleaning_running")
+      : c?.rinseNeeded
+        ? __WEBUI_TEXT__("admin.sum_cleaning_rinse")
+        : "";
+  },
   integrations: () =>
     [
       $("integrationBeanconqueror").checked && __WEBUI_TEXT__("admin.integration_bc"),
@@ -2269,6 +2287,7 @@ async function clearRecords(path, confirm, ask, done, fail, reset) {
 export function init() {
   if (ready) return;
   ready = true;
+  R.registerViewStatus("adminCleaning", applyCleaningPanel);
   R.registerViewStatus("admin", (s) => {
     applyStatus(s);
     renderAdminRows();
@@ -2379,6 +2398,8 @@ export function init() {
     if (confirm(__WEBUI_TEXT__("admin.restart_the_controller")))
       R.command("/api/v1/control/restart");
   };
+  $("cleaningStartButton").onclick = () => R.openCleaning(false);
+  $("cleaningRinseButton").onclick = () => R.openCleaning(true);
   $("scanNetworkButton").onclick = startWifiScan;
   $("staNetwork").onchange = selectDetectedNetwork;
   $("staOpen").onchange = R.updateNetworkPasswordState;

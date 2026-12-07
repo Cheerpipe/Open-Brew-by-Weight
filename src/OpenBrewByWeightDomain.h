@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "OpenBrewByWeightBuildProfile.h"
+#include "OpenBrewByWeightCleaning.h"
 #include "OpenBrewByWeightShotCurveRecord.h"
 #include "OpenBrewByWeightSafety.h"
 #include "OpenBrewByWeightHwmon.h"
@@ -1640,7 +1641,11 @@ enum class WebCommandType : uint8_t {
   STATE_OVERRIDE_ON,
   FORCE_SWITCH_PULSE,
   MAINTENANCE_COMPLETE,
-  SET_SCALE_FRIENDLY_NAME
+  SET_SCALE_FRIENDLY_NAME,
+  CLEANING_START,
+  CLEANING_RINSE,
+  CLEANING_CONFIRM,
+  CLEANING_STOP
 };
 inline const char *webCommandTypeName(WebCommandType type) {
   switch (type) {
@@ -1702,6 +1707,10 @@ inline const char *webCommandTypeName(WebCommandType type) {
       return "maintenance result";
     case WebCommandType::SET_SCALE_FRIENDLY_NAME:
       return "rename scale";
+    case WebCommandType::CLEANING_START: return "start guided cleaning";
+    case WebCommandType::CLEANING_RINSE: return "start cleaning rinse";
+    case WebCommandType::CLEANING_CONFIRM: return "confirm cleaning basket";
+    case WebCommandType::CLEANING_STOP: return "stop guided cleaning";
   }
   return "unknown web command";
 }

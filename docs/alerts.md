@@ -2,7 +2,8 @@
 
 Sounds and the optional onboard LED that tell you what the controller is
 doing: tare, first drops, paddle left ON, scale disconnected or connected,
-extended-shot pulses, and a machine ready for its cleaning backflush.
+extended-shot pulses, a machine ready for its cleaning backflush, and the
+steps of a guided cleaning.
 
 First-drop sound plays at most once per shot. A confirmed late-cup retare can
 clear an earlier first-drop record, but cannot recall a sound already played.
@@ -34,6 +35,12 @@ stops wait for the load to make sense again; see
 
 A **Sustained weight** ending uses the same completion cue as other automatic
 stops, subject to **Sound alerts** and the available sound output.
+
+[Guided cleaning](features/guided-cleaning.md) plays its own three sounds on
+the local buzzer: a short triple call when it needs you, a rising tune when it
+finishes, and a falling tune when it ends early. They have no switch of their
+own: they follow **Sound alerts**, and stay silent when Play alerts on is Scale
+only.
 
 A recognized Linea Micra standby wake is relay-only and intentionally silent:
 it does not play shot start/stop, missing-scale, or missing-cup cues. See

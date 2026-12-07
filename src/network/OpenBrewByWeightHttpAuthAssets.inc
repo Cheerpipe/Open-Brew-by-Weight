@@ -461,6 +461,7 @@ esp_err_t OpenBrewByWeightNetwork::ownedApiHandler(httpd_req_t *request) {
       {"/api/v1/control/stop", HTTP_POST, stopHandler},
       {"/api/v1/control/force-pulse", HTTP_POST, forcePulseHandler},
       {"/api/v1/control/state-override", HTTP_POST, stateOverrideHandler},
+      {"/api/v1/control/cleaning", HTTP_POST, cleaningHandler},
       {"/api/v1/control/restart", HTTP_POST, restartHandler},
       {"/api/v1/firmware-mode", HTTP_POST, firmwareModeHandler},
       {"/api/v1/diagnostic/reset-history", HTTP_POST, clearResetHistoryHandler,

@@ -28,6 +28,7 @@ uint32_t momentaryLogicalOperationalLimitMs = HARD_MAX_CIRCUIT_CLOSED_MS;
 bool momentaryElapsedLatched = false;
 uint32_t momentaryLatchedElapsedMs = 0;
 bool momentaryGesturePending = false;
+bool momentaryPressedThisCycle = false;
 bool momentaryGestureRestoreRunning = false;
 bool momentaryRinseRequested = false;
 bool momentaryRinseHoldFromIdle = false;
@@ -185,6 +186,7 @@ void updateActivatorInput() {
   momentaryUserStopThisCycle = false;
   momentaryStartEdgeThisCycle = false;
   momentaryRinseRequested = false;
+  momentaryPressedThisCycle = false;
 
   const bool sampledOn = readRawActivatorOn();
   if (sampledOn != momentaryRawOn) {
@@ -208,6 +210,7 @@ void updateActivatorInput() {
   const bool startOnPress = runtimeConfig.momentaryStartOnPress;
 
   if (physicalTurnedOn) {
+    momentaryPressedThisCycle = true;
     momentaryPressHeld = true;
     momentaryPressStartedAtMs = millis();
     momentaryRinseEmittedThisHold = false;

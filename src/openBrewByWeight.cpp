@@ -574,6 +574,14 @@ MachineBackflushSnapshot backflushObservation;
 MachineBackflushPermit backflushPermit;
 uint32_t backflushRelayGeneration = 0, backflushSequence = 0, backflushReadyAlertEpisode = 0;
 const char *backflushStopReason = "none";
+// Guided cleaning: the program, the forward bit drive permission reads, and
+// what the newest Backflush record says (rebuilt from History at boot).
+CleaningProgram cleaning;
+bool cleaningForward = false, cleaningRinseNeeded = false;
+uint32_t cleaningStartedAtMs = 0, cleaningLastUtc = 0;
+uint8_t cleaningLoggedStage = 0;
+CleaningView cleaningLoggedView = CleaningView::IDLE;
+CleaningEnd cleaningLastEnd = CleaningEnd::NONE;
 // Boot-scoped master switch: FULL by default, COMPATIBILITY only when the
 // persisted fwmode record says so. setup() assigns it once; nothing else
 // writes it (toggling persists the record and restarts instead).
@@ -1555,9 +1563,11 @@ StopperState nextStateForUserHold(const MachineIntention &intent) {
 }
 
 void appendHistoryRecord(HistoryType type, uint32_t durationMs,
-                         bool noWeight, const CycleWallTime *end = nullptr);
+                         bool noWeight, const CycleWallTime *end = nullptr,
+                         uint8_t extraFlags = 0);
 
 #include "platform/OpenBrewByWeightPowerRuntime.inc"
+#include "control/OpenBrewByWeightCleaningControl.inc"
 #include "control/OpenBrewByWeightWakeGesture.inc"
 #include "control/OpenBrewByWeightCycleRuntime.inc"
 #include "control/OpenBrewByWeightCycleFinalize.inc"

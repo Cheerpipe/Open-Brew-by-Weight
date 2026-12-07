@@ -2202,6 +2202,7 @@ function message(text, kind = "") {
 // through errorText() to the server's own message prose.
 const errorReasonTexts = {
   ACCESS_PAIRING_BUSY: __WEBUI_TEXT__("err.access_pairing_busy"),
+  ACTION_FIELD_INVALID: __WEBUI_TEXT__("err.action_field_invalid"),
   ACTIVATION_HISTORY_CLEAR_FAILED: __WEBUI_TEXT__("err.activation_history_clear_failed"),
   ACTIVATION_HISTORY_CLEAR_NOT_CONFIRMED: __WEBUI_TEXT__(
     "err.activation_history_clear_not_confirmed",
@@ -5909,6 +5910,12 @@ function startUiStream() {
         )
           finishShotClock();
         paint(renderHomeStream);
+        if (
+          Object.keys(data.changes).some(
+            (k) => k.startsWith("cleaning.") || k === "physicalActivatorOn",
+          )
+        )
+          paint(() => applyCleaning(homeFrame.status));
         if (activeView === "diagnostic") scheduleDiagPaint();
         // Live weight only moves the Settings cup hint.
         if (activeView === "settings")
@@ -8356,6 +8363,7 @@ const stopperStateTexts = {
   MANUAL_NO_SCALE: __WEBUI_TEXT__("runtime.state_manual_no_scale"),
   BACKFLUSH_CANDIDATE: __WEBUI_TEXT__("runtime.backflush_checking"),
   BACKFLUSH_RUNNING: __WEBUI_TEXT__("runtime.state_backflush_running"),
+  CLEANING: __WEBUI_TEXT__("runtime.state_cleaning"),
   UNKNOWN: __WEBUI_TEXT__("runtime.state_unknown"),
 };
 function formatBackflushState(s) {
@@ -8373,6 +8381,510 @@ function formatBackflushState(s) {
   return (b.waiting || b.unresolved) && !s.cycle?.active
     ? __WEBUI_TEXT__("runtime.backflush_restart")
     : "";
+}
+// Guided cleaning: one bottom sheet on every page while the firmware runs the
+// program. It opens on its own when the program needs the barista; closed,
+// a peek button keeps it one tap away. Admin → Maintenance starts it.
+const CLEAN_STAGE = {
+  dissolve: [
+    __WEBUI_TEXT__("runtime.clean_dissolve"),
+    __WEBUI_TEXT__("runtime.clean_dissolve_title"),
+  ],
+  wash: [__WEBUI_TEXT__("runtime.clean_wash"), __WEBUI_TEXT__("runtime.clean_wash_title")],
+  flush: [__WEBUI_TEXT__("runtime.clean_flush"), __WEBUI_TEXT__("runtime.clean_flush_title")],
+  rinse: [__WEBUI_TEXT__("runtime.clean_rinse"), __WEBUI_TEXT__("runtime.clean_rinse_title")],
+};
+// What the group holds, and what the barista confirms before the stage starts.
+const CLEAN_GROUP = {
+  blind_cleaner: [
+    __WEBUI_TEXT__("runtime.clean_group_cleaner"),
+    __WEBUI_TEXT__("runtime.clean_group_cleaner_sub"),
+    __WEBUI_TEXT__("runtime.clean_arm_cleaner"),
+    __WEBUI_TEXT__("runtime.clean_arm_cleaner_lead"),
+    __WEBUI_TEXT__("runtime.clean_arm_cleaner_item"),
+    __WEBUI_TEXT__("runtime.clean_locked_in"),
+  ],
+  none: [
+    __WEBUI_TEXT__("runtime.clean_group_none"),
+    __WEBUI_TEXT__("runtime.clean_group_none_sub"),
+    __WEBUI_TEXT__("runtime.clean_arm_none"),
+    __WEBUI_TEXT__("runtime.clean_arm_none_lead"),
+    __WEBUI_TEXT__("runtime.clean_arm_none_item"),
+    __WEBUI_TEXT__("runtime.clean_portafilter_out"),
+  ],
+  blind_clean: [
+    __WEBUI_TEXT__("runtime.clean_group_clean"),
+    __WEBUI_TEXT__("runtime.clean_group_clean_sub"),
+    __WEBUI_TEXT__("runtime.clean_arm_clean"),
+    __WEBUI_TEXT__("runtime.clean_arm_clean_lead"),
+    __WEBUI_TEXT__("runtime.clean_arm_clean_item"),
+    __WEBUI_TEXT__("runtime.clean_locked_in"),
+  ],
+  regular: [
+    __WEBUI_TEXT__("runtime.clean_group_regular"),
+    __WEBUI_TEXT__("runtime.clean_group_regular_sub"),
+  ],
+};
+let cleanBox = null,
+  cleanSeen = "",
+  cleanWasActive = false,
+  // Client pages: intro (from Admin), ask (stop?), ended (done or stopped).
+  cleanPage = "";
+// Stroke and fill come from CSS classes: markup attributes cannot use var().
+function cleanGroupSvg(kind) {
+  let g = '<rect class="ln" x="12" y="6" width="40" height="10" rx="3"/>';
+  if (kind === "none")
+    g +=
+      '<g class="dot"><circle cx="26" cy="24" r="2"/><circle cx="32" cy="31" r="2"/><circle cx="38" cy="25" r="2"/><circle cx="29" cy="40" r="2"/><circle cx="36" cy="44" r="2"/></g>';
+  else {
+    g += '<path class="ln" d="M17 19h30l-3 12H20z"/><path class="hd" d="M46 24l15 7"/>';
+    if (kind === "blind_cleaner")
+      g +=
+        '<g class="dot"><circle cx="25" cy="24" r="1.9"/><circle cx="31" cy="26.5" r="1.9"/><circle cx="37" cy="24" r="1.9"/><circle cx="34" cy="21.6" r="1.4"/></g>';
+    if (kind === "regular")
+      g +=
+        '<path class="ln" d="M32 31v5"/><g class="cf"><circle cx="32" cy="41" r="1.8"/><circle cx="32" cy="47" r="1.5"/></g><path class="cfl" d="M24 23h16"/>';
+    if (kind === "blind_clean") g += '<path class="dash" d="M24 25h16"/>';
+  }
+  return `<svg viewBox="0 0 64 54" aria-hidden="true">${g}</svg>`;
+}
+const cleanSecs = (s) => sub(__WEBUI_TEXT__("runtime.clean_secs"), [s]);
+function cleanAgo(utc) {
+  if (!utc) return "";
+  const days = Math.floor((Date.now() / 1000 - utc) / 86400);
+  return days < 1
+    ? __WEBUI_TEXT__("runtime.clean_today")
+    : days < 2
+      ? __WEBUI_TEXT__("runtime.clean_yesterday")
+      : sub(__WEBUI_TEXT__("runtime.clean_days_ago"), [days]);
+}
+// One frame of the sheet: head and body for the firmware's status, or for a
+// client page (intro, stop question, end).
+function cleanRender(c, paddleOn) {
+  const P = c.program,
+    st = c.status,
+    stages = P.stages,
+    latch = P.control === "latch",
+    reed = P.control === "reed",
+    S = stages[st.stage] || stages[0],
+    [name, title] = CLEAN_STAGE[S.name],
+    multi = S.cycles > 1,
+    cyc = multi ? `${st.cycle + 1}<i> / ${S.cycles}</i>` : "",
+    idle = latch ? st.armedOff : !st.water,
+    head = sub(__WEBUI_TEXT__("runtime.clean_head_stage"), [st.stage + 1, stages.length]);
+  const steps = (done) =>
+    '<ol class="cleanSteps">' +
+    stages
+      .map(
+        (x, i) =>
+          `<li class="${done || i < st.stage ? "done" : i === st.stage ? "now" : ""}">${i + 1} · ${CLEAN_STAGE[x.name][0]}</li>`,
+      )
+      .join("") +
+    "</ol>";
+  const group = (kind, change) =>
+    `<div class="cleanGroup${change ? " change" : ""}">${cleanGroupSvg(kind)}<div><small>${
+      change ? __WEBUI_TEXT__("runtime.clean_change_to") : __WEBUI_TEXT__("runtime.clean_in_group")
+    }</small><strong>${CLEAN_GROUP[kind][0]}</strong><span>${sub(CLEAN_GROUP[kind][1], [P.doseG])}</span></div></div>`;
+  const ctrl = (text, wait) => {
+    const [on, label] = latch
+      ? [
+          paddleOn,
+          paddleOn ? __WEBUI_TEXT__("runtime.clean_on") : __WEBUI_TEXT__("runtime.clean_off"),
+        ]
+      : reed
+        ? [
+            st.water,
+            st.water ? __WEBUI_TEXT__("runtime.clean_water") : __WEBUI_TEXT__("runtime.clean_idle"),
+          ]
+        : [false, __WEBUI_TEXT__("runtime.clean_button")];
+    return `<div class="cleanPaddle${wait ? " wait" : ""}" role="status"><span class="pdl${on ? " on" : ""}">${label}</span><span>${text}</span></div>`;
+  };
+  const list = (items) =>
+    '<ul class="cleanList">' +
+    items.map(([ok, t]) => `<li class="${ok ? "ok" : ""}">${t}</li>`).join("") +
+    "</ul>";
+  const acts = (btns) =>
+    '<div class="cleanActs">' +
+    btns
+      .map(
+        ([cls, act, t]) => `<button type="button" class="${cls}" data-act="${act}">${t}</button>`,
+      )
+      .join("") +
+    "</div>";
+  const stop = acts([["stop", "ask", __WEBUI_TEXT__("runtime.clean_stop")]]);
+  const count = (big, right, bar, rest) =>
+    `<div class="cleanCount"><b>${big}</b>${right}</div><div class="cleanBar${rest ? " rest" : ""}" data-w="${Math.round(bar)}"><i></i></div>` +
+    (multi
+      ? '<ol class="cleanDots" aria-hidden="true">' +
+        Array.from(
+          { length: S.cycles },
+          (_, i) => `<li class="${i < st.cycle ? "done" : i === st.cycle ? "now" : ""}"></li>`,
+        ).join("") +
+        "</ol>"
+      : "");
+  const cycleText = multi
+    ? sub(__WEBUI_TEXT__("runtime.clean_cycle_of"), [st.cycle + 1, S.cycles])
+    : name.toLowerCase();
+  const titled = (t) => `<h2 class="cleanTitle">${t}</h2>`;
+  if (cleanPage === "intro") {
+    const total = stages.reduce((n, x) => n + x.cycles * (x.pumpMs + x.restMs), 0) / 1000,
+      presses = stages.reduce((n, x) => n + x.cycles, 0);
+    return [
+      __WEBUI_TEXT__("runtime.clean_head"),
+      titled(__WEBUI_TEXT__("runtime.clean_intro_title")) +
+        `<p class="cleanLead">${sub(
+          latch
+            ? __WEBUI_TEXT__("runtime.clean_intro_latch")
+            : reed
+              ? __WEBUI_TEXT__("runtime.clean_intro_reed")
+              : __WEBUI_TEXT__("runtime.clean_intro_guide"),
+          [Math.ceil(total / 60) + 1, presses],
+        )}</p>` +
+        '<ol class="cleanPlan">' +
+        stages
+          .map((x, i) => {
+            const t =
+              x.cycles > 1
+                ? sub(__WEBUI_TEXT__("runtime.clean_plan_cycles"), [x.cycles, x.pumpMs / 1000])
+                : x.group === "none"
+                  ? sub(__WEBUI_TEXT__("runtime.clean_plan_no_pf"), [x.pumpMs / 1000])
+                  : x.restMs
+                    ? sub(__WEBUI_TEXT__("runtime.clean_plan_soak"), [
+                        x.pumpMs / 1000,
+                        x.restMs / 1000,
+                      ])
+                    : cleanSecs(x.pumpMs / 1000);
+            return `<li><b>${i + 1}</b>${CLEAN_STAGE[x.name][0]}<span>${t}</span></li>`;
+          })
+          .join("") +
+        "</ol>" +
+        `<p class="cleanNote">${sub(__WEBUI_TEXT__("runtime.clean_intro_need"), [P.doseG])}</p>` +
+        (c.lastUtc
+          ? `<p class="cleanNote">${sub(__WEBUI_TEXT__("runtime.clean_last"), [cleanAgo(c.lastUtc)])}</p>`
+          : "") +
+        acts([
+          ["pri", "start", __WEBUI_TEXT__("runtime.clean_start")],
+          ["", "close", __WEBUI_TEXT__("runtime.clean_not_now")],
+        ]),
+    ];
+  }
+  if (cleanPage === "ask") {
+    const cleaner = S.group === "blind_cleaner";
+    const can = ["arm", "press", "paused"].includes(st.view) && S.group === "blind_cleaner";
+    return [
+      head,
+      '<div class="cleanCenter">' +
+        titled(__WEBUI_TEXT__("runtime.clean_stop_q")) +
+        `<p class="cleanLead">${
+          cleaner
+            ? __WEBUI_TEXT__("runtime.clean_stop_cleaner")
+            : __WEBUI_TEXT__("runtime.clean_stop_rinse")
+        }</p></div>` +
+        acts([
+          ["yes", "stop", __WEBUI_TEXT__("runtime.clean_stop")],
+          ...(can ? [["", "rinse", __WEBUI_TEXT__("runtime.clean_skip_rinse")]] : []),
+          ["", "keep", __WEBUI_TEXT__("runtime.clean_keep")],
+        ]),
+    ];
+  }
+  if (cleanPage === "ended") {
+    if (st.end === "done")
+      return [
+        __WEBUI_TEXT__("runtime.clean_head_done"),
+        steps(true) +
+          '<div class="cleanDone" aria-hidden="true">✓</div><div class="cleanCenter">' +
+          titled(__WEBUI_TEXT__("runtime.clean_done_title")) +
+          "</div>" +
+          group("regular", true) +
+          list([
+            ...(latch ? [[!paddleOn, __WEBUI_TEXT__("runtime.clean_paddle_off")]] : []),
+            [false, __WEBUI_TEXT__("runtime.clean_done_shot")],
+          ]) +
+          acts([["pri", "close", __WEBUI_TEXT__("runtime.clean_finish")]]),
+      ];
+    return [
+      __WEBUI_TEXT__("runtime.clean_head"),
+      '<div class="cleanCenter">' +
+        titled(__WEBUI_TEXT__("runtime.clean_stopped_title")) +
+        `<p class="cleanLead">${
+          st.end === "stop_unconfirmed"
+            ? __WEBUI_TEXT__("runtime.clean_end_unconfirmed")
+            : st.end === "timeout"
+              ? __WEBUI_TEXT__("runtime.clean_end_timeout")
+              : st.end === "safety" || st.end === "unexpected_water"
+                ? __WEBUI_TEXT__("runtime.clean_end_safety")
+                : __WEBUI_TEXT__("runtime.clean_end_stopped")
+        }</p></div>` +
+        (latch && paddleOn ? ctrl(__WEBUI_TEXT__("runtime.clean_move_off"), true) : "") +
+        (c.rinseNeeded
+          ? `<p class="cleanNote warn">${__WEBUI_TEXT__("runtime.clean_rinse_needed")}</p>`
+          : "") +
+        acts([
+          ...(c.rinseNeeded ? [["pri", "rinse", __WEBUI_TEXT__("runtime.clean_rinse_now")]] : []),
+          ["", "close", __WEBUI_TEXT__("runtime.clean_close")],
+        ]),
+    ];
+  }
+  const press = latch
+    ? ""
+    : reed
+      ? __WEBUI_TEXT__("runtime.clean_reed_stops")
+      : __WEBUI_TEXT__("runtime.clean_guide_press_again");
+  switch (st.view) {
+    case "arm": {
+      const G = CLEAN_GROUP[S.group];
+      const text = latch
+        ? !st.armedOff
+          ? __WEBUI_TEXT__("runtime.clean_arm_off_first")
+          : !st.confirmed
+            ? __WEBUI_TEXT__("runtime.clean_arm_leave_off")
+            : sub(__WEBUI_TEXT__("runtime.clean_arm_go_latch"), [S.pumpMs / 1000])
+        : st.water
+          ? __WEBUI_TEXT__("runtime.clean_arm_water")
+          : !st.confirmed
+            ? __WEBUI_TEXT__("runtime.clean_arm_no_press")
+            : reed
+              ? sub(__WEBUI_TEXT__("runtime.clean_arm_go_reed"), [S.pumpMs / 1000])
+              : __WEBUI_TEXT__("runtime.clean_arm_go_guide");
+      return [
+        head,
+        steps() +
+          group(S.group, st.stage > 0) +
+          titled(G[2]) +
+          `<p class="cleanLead">${sub(G[3], [P.doseG])}</p>` +
+          list([
+            ...(P.control === "guide"
+              ? []
+              : [
+                  [
+                    idle,
+                    latch
+                      ? __WEBUI_TEXT__("runtime.clean_paddle_off")
+                      : __WEBUI_TEXT__("runtime.clean_group_idle"),
+                  ],
+                ]),
+            [st.confirmed, G[4]],
+          ]) +
+          ctrl(text, (st.confirmed && idle) || !idle) +
+          acts([
+            ...(st.confirmed ? [] : [["pri", "confirm", G[5]]]),
+            ["stop", "ask", __WEBUI_TEXT__("runtime.clean_stop")],
+          ]),
+      ];
+    }
+    case "starting":
+    case "pump":
+    case "rest":
+    case "paused": {
+      const paused = st.view === "paused",
+        pump = st.view === "pump" || st.view === "starting",
+        total = (st.rest ? S.restMs : S.pumpMs) / 1000 || 1,
+        label = paused
+          ? __WEBUI_TEXT__("runtime.clean_paused")
+          : st.view === "starting"
+            ? __WEBUI_TEXT__("runtime.clean_starting")
+            : pump
+              ? __WEBUI_TEXT__("runtime.clean_pump_on")
+              : S.name === "dissolve"
+                ? __WEBUI_TEXT__("runtime.clean_soaking")
+                : __WEBUI_TEXT__("runtime.clean_pause");
+      const text = paused
+        ? latch
+          ? st.armedOff
+            ? sub(__WEBUI_TEXT__("runtime.clean_resume_latch"), [cycleText])
+            : __WEBUI_TEXT__("runtime.clean_resume_latch_off")
+          : sub(__WEBUI_TEXT__("runtime.clean_resume_press"), [cycleText, cleanSecs(c.leftS)])
+        : latch
+          ? st.view === "starting"
+            ? __WEBUI_TEXT__("runtime.clean_hold_on")
+            : __WEBUI_TEXT__("runtime.clean_keep_on")
+          : !pump
+            ? __WEBUI_TEXT__("runtime.clean_wait_call")
+            : reed
+              ? __WEBUI_TEXT__("runtime.clean_leave_button")
+              : __WEBUI_TEXT__("runtime.clean_press_at_zero");
+      return [
+        head,
+        steps() +
+          group(S.group) +
+          titled(title) +
+          count(
+            multi ? cyc : cleanSecs(c.leftS),
+            `<span class="cleanPhase${pump && !paused ? " pump" : ""}">${label}${
+              multi && !paused ? " · " + cleanSecs(c.leftS) : ""
+            }</span>`,
+            paused || st.view === "starting" ? 0 : 100 - (c.leftS / total) * 100,
+            !pump,
+          ) +
+          ctrl(text, paused) +
+          stop,
+      ];
+    }
+    case "press":
+      return [
+        head,
+        steps() +
+          group(S.group) +
+          titled(title) +
+          count(
+            cyc,
+            `<span class="cleanPhase">${__WEBUI_TEXT__("runtime.clean_your_turn")}</span>`,
+            0,
+            true,
+          ) +
+          ctrl(sub(__WEBUI_TEXT__("runtime.clean_press_start"), [cycleText]), true) +
+          (press ? `<p class="cleanNote">${sub(press, [S.pumpMs / 1000])}</p>` : "") +
+          stop,
+      ];
+    case "press_stop":
+    case "stopping":
+      return [
+        head,
+        steps() +
+          group(S.group) +
+          titled(title) +
+          count(
+            multi ? cyc : cleanSecs(0),
+            `<span class="cleanPhase pump">${
+              reed
+                ? __WEBUI_TEXT__("runtime.clean_stopping")
+                : __WEBUI_TEXT__("runtime.clean_press_now")
+            }</span>`,
+            100,
+          ) +
+          ctrl(
+            reed
+              ? __WEBUI_TEXT__("runtime.clean_stopping_wait")
+              : __WEBUI_TEXT__("runtime.clean_press_stop"),
+            !reed,
+          ) +
+          stop,
+      ];
+    default:
+      return [
+        head,
+        steps() +
+          group(S.group) +
+          titled(__WEBUI_TEXT__("runtime.clean_stuck_title")) +
+          `<p class="cleanNote warn">${__WEBUI_TEXT__("runtime.clean_stuck")}</p>` +
+          ctrl(__WEBUI_TEXT__("runtime.clean_press_stop"), true),
+      ];
+  }
+}
+function cleanSheet() {
+  if (cleanBox) return cleanBox;
+  const backdrop = document.createElement("div"),
+    box = document.createElement("section"),
+    peek = document.createElement("button");
+  backdrop.className = "sheetBackdrop";
+  box.className = "sheet pageSheet cleanSheet";
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-label", __WEBUI_TEXT__("runtime.clean_head"));
+  box.tabIndex = -1;
+  box.innerHTML =
+    '<div class="sheetGrab"><i aria-hidden="true"></i><p class="sheetHead"></p></div><div class="sheetBody"></div>';
+  peek.type = "button";
+  peek.className = "cleanPeek";
+  peek.hidden = true;
+  document.body.append(backdrop, box, peek);
+  box.getBoundingClientRect();
+  cleanBox = {
+    box,
+    backdrop,
+    peek,
+    head: box.querySelector(".sheetHead"),
+    body: box.lastChild,
+    open: false,
+  };
+  const shut = () => cleanOpen(false);
+  sheetGrip(box, [box.firstChild], shut);
+  backdrop.onclick = shut;
+  box.addEventListener("keydown", (e) => e.key === "Escape" && shut());
+  peek.onclick = () => cleanOpen(true);
+  box.addEventListener("click", (e) => {
+    const act = e.target.closest("button")?.dataset.act;
+    if (act) cleanAction(act);
+  });
+  return cleanBox;
+}
+function cleanOpen(on) {
+  const b = cleanSheet();
+  b.open = on;
+  if (!on) cleanPage = "";
+  showSheet(b.box, b.backdrop, on);
+  if (on) b.box.focus();
+  cleanPaint();
+}
+function cleanAction(act) {
+  if (act === "close") return cleanOpen(false);
+  if (act === "ask" || act === "keep") {
+    cleanPage = act === "ask" ? "ask" : "";
+    return cleanPaint();
+  }
+  const fail = {
+    start: __WEBUI_TEXT__("runtime.clean_fail_start"),
+    rinse: __WEBUI_TEXT__("runtime.clean_fail_start"),
+    confirm: __WEBUI_TEXT__("runtime.clean_fail_confirm"),
+    stop: __WEBUI_TEXT__("runtime.clean_fail_stop"),
+  }[act];
+  if (act === "stop" || act === "rinse") cleanPage = "";
+  command("/api/v1/control/cleaning", { action: act }, false, "", fail);
+}
+// Admin → Maintenance: the intro page, or the rinse when cleaner was left.
+function openCleaning(rinse) {
+  if (rinse) return cleanAction("rinse");
+  cleanPage = "intro";
+  cleanOpen(true);
+}
+function cleanPaint() {
+  const c = homeStatusCache()?.cleaning,
+    b = cleanBox;
+  if (!b || !c?.program || !c.status) return;
+  const active = c.status.view !== "idle",
+    S = c.program.stages[c.status.stage];
+  b.peek.hidden = !active || b.open;
+  b.peek.textContent = sub(__WEBUI_TEXT__("runtime.clean_peek"), [
+    CLEAN_STAGE[S?.name || "dissolve"][0],
+  ]);
+  if (!b.open) return;
+  if (!active && !cleanPage) return cleanOpen(false);
+  const [head, body] = cleanRender(c, !!homeStatusCache().physicalActivatorOn);
+  b.head.innerHTML = head;
+  b.body.innerHTML = body;
+  // CSP drops style attributes in markup; the CSSOM sets the bar.
+  const bar = b.body.querySelector(".cleanBar");
+  if (bar) bar.firstChild.style.width = bar.dataset.w + "%";
+}
+// Every Home frame: the sheet follows the program on whichever page is open.
+// A view that waits for the barista brings it up, as does a page opened while
+// cleaning runs; the end shows how it finished.
+function applyCleaning(s) {
+  if (activeView === "admin") viewStatusHandlers.adminCleaning?.(s);
+  const c = s.cleaning;
+  if (!c?.program || !c.status) return;
+  const st = c.status,
+    active = st.view !== "idle",
+    key = [st.view, st.stage, st.cycle].join();
+  if (active) {
+    if (cleanPage === "intro" || cleanPage === "ended") cleanPage = "";
+    if (
+      key !== cleanSeen &&
+      (!cleanWasActive || ["arm", "press", "press_stop", "paused", "stuck"].includes(st.view))
+    ) {
+      cleanSeen = key;
+      cleanWasActive = true;
+      return cleanOpen(true);
+    }
+  } else if (cleanWasActive) {
+    cleanWasActive = false;
+    cleanSeen = "";
+    if (st.end !== "none") {
+      cleanPage = "ended";
+      return cleanOpen(true);
+    }
+  }
+  cleanSeen = key;
+  cleanPaint();
 }
 function applyHomeStatus(s) {
   const admin = adminUnlockedFor(s),
@@ -8538,9 +9050,10 @@ async function command(path, value = {}, soft, okMsg, failMsg, busyId) {
       const noReconnect =
           path.endsWith("/network") && value.action === "save" && value._noReconnectWait,
         firmwareModeSave = path.endsWith("/firmware-mode"),
+        cleanOp = path.endsWith("/control/cleaning"),
         presetOp = path.endsWith("/presets"),
         quickOp = path.endsWith("/quick-settings"),
-        waitForRevision = presetOp || quickOp || path.endsWith("/config"),
+        waitForRevision = presetOp || quickOp || path.endsWith("/config") || cleanOp,
         previousRevision = configRevision;
       const payload = value;
       delete payload._noReconnectWait;
@@ -8576,7 +9089,7 @@ async function command(path, value = {}, soft, okMsg, failMsg, busyId) {
           // A duration or an unchanged Quick Setting keeps the revision.
           applied =
             (result.state === "PERSISTED" || (!presetOp && result.state === "APPLIED")) &&
-            (quickOp || configRevision !== previousRevision);
+            (quickOp || cleanOp || configRevision !== previousRevision);
         }
         if (!applied) throw new Error(__WEBUI_TEXT__("runtime.device_did_not_apply_the_change"));
         // Repaint the REST-backed Admin form once; other views follow streams.
@@ -8605,6 +9118,7 @@ async function command(path, value = {}, soft, okMsg, failMsg, busyId) {
 }
 export {
   SHELL_FW_VERSION,
+  openCleaning,
   commandFailMessage,
   offlineView,
   offlineViewNote,
