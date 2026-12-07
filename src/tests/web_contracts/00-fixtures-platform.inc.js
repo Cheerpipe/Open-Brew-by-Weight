@@ -76,6 +76,7 @@ const network = readSources([
   'diagnostics/OpenBrewByWeightNetworkDiagnostics.inc',
   'diagnostics/OpenBrewByWeightShotTraceRoutes.inc',
   'network/OpenBrewByWeightConfiguration.inc',
+  'network/OpenBrewByWeightControlRoutes.inc',
   'network/OpenBrewByWeightLaMarzoccoWeb.inc',
   'network/OpenBrewByWeightNetworkOta.inc',
 ]);

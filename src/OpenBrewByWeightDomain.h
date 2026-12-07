@@ -1653,13 +1653,10 @@ inline const char *webCommandTypeName(WebCommandType type) {
     case WebCommandType::REMOTE_OFF: return "remote web off";
     case WebCommandType::RINSE: return "rinse web";
     case WebCommandType::STOP: return "web stop";
-    case WebCommandType::STOP_HEARTBEAT:
-      return "web heartbeat stop";
-    case WebCommandType::FORCE_SWITCH_PULSE:
-      return "forced web switch pulse";
+    case WebCommandType::STOP_HEARTBEAT: return "web heartbeat stop";
+    case WebCommandType::FORCE_SWITCH_PULSE: return "forced web switch pulse";
     case WebCommandType::APPLY_CONFIG: return "save workflow";
-    case WebCommandType::RESET_WEIGHT_OFFSET:
-      return "reset learned weight offset";
+    case WebCommandType::RESET_WEIGHT_OFFSET: return "reset learned weight offset";
     case WebCommandType::RESET_AUTO_TO_MANUAL_GUARD_SAMPLES:
       return "reset auto-to-manual guard samples";
     case WebCommandType::QUICK_SETTING: return "change quick setting";
@@ -1667,8 +1664,7 @@ inline const char *webCommandTypeName(WebCommandType type) {
     case WebCommandType::SAVE_NETWORK: return "save STA network";
     case WebCommandType::FORGET_NETWORK: return "forget STA network";
     case WebCommandType::CHANGE_DEVICE_PASSWORD: return "change device password";
-    case WebCommandType::RESET_DEVICE_PASSWORD:
-      return "restore device password";
+    case WebCommandType::RESET_DEVICE_PASSWORD: return "restore device password";
     case WebCommandType::RESTART: return "restart";
     case WebCommandType::RESET_NETWORK_AP: return "recover network/AP";
     case WebCommandType::FACTORY_RESET: return "restore factory settings";
@@ -1676,10 +1672,8 @@ inline const char *webCommandTypeName(WebCommandType type) {
     case WebCommandType::CLEAR_RESET_HISTORY: return "clear reset history";
     case WebCommandType::SAVE_WEBHOOK: return "save webhook";
     case WebCommandType::SAVE_LA_MARZOCCO: return "save La Marzocco settings";
-    case WebCommandType::CLEAR_PREFERRED_SCALE:
-      return "forget paired scale";
-    case WebCommandType::SELECT_PREFERRED_SCALE:
-      return "select preferred scale";
+    case WebCommandType::CLEAR_PREFERRED_SCALE: return "forget paired scale";
+    case WebCommandType::SELECT_PREFERRED_SCALE: return "select preferred scale";
     case WebCommandType::PERSIST_RUNTIME: return "persist workflow";
     case WebCommandType::START_WIFI_SCAN: return "scan Wi-Fi networks";
     case WebCommandType::BUZZER_TEST: return "buzzer test";
@@ -1699,14 +1693,10 @@ inline const char *webCommandTypeName(WebCommandType type) {
     case WebCommandType::SCALE_PROFILE_STOP: return "stop scale profile";
     case WebCommandType::SCALE_PROFILE_DELETE: return "delete scale profile";
     case WebCommandType::SCALE_PROFILE_AUTO: return "set automatic scale recording";
-    case WebCommandType::STATE_OVERRIDE_OFF:
-      return "override inferred idle";
-    case WebCommandType::STATE_OVERRIDE_ON:
-      return "override inferred brewing";
-    case WebCommandType::MAINTENANCE_COMPLETE:
-      return "maintenance result";
-    case WebCommandType::SET_SCALE_FRIENDLY_NAME:
-      return "rename scale";
+    case WebCommandType::STATE_OVERRIDE_OFF: return "override inferred idle";
+    case WebCommandType::STATE_OVERRIDE_ON: return "override inferred brewing";
+    case WebCommandType::MAINTENANCE_COMPLETE: return "maintenance result";
+    case WebCommandType::SET_SCALE_FRIENDLY_NAME: return "rename scale";
     case WebCommandType::CLEANING_START: return "start guided cleaning";
     case WebCommandType::CLEANING_RINSE: return "start cleaning rinse";
     case WebCommandType::CLEANING_CONFIRM: return "confirm cleaning basket";
