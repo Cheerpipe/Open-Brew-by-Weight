@@ -316,7 +316,7 @@ def validate_machine(obj: dict[str, Any]) -> dict[str, Any]:
     exact(obj, {"schema_version", "id", "display_name", "compatibility_revision",
                 "hardware", "brand", "model", "integration_revision", "integration",
                 "interface", "factory_defaults", "machine_icon"}, where,
-          optional={"short_model", "cloud_model"})
+          optional={"short_model", "cloud_model", "cleaning_program"})
     common_profile(obj, where)
     machine_icon(obj["machine_icon"], "machine.machine_icon")
     profile_text(obj["brand"], "machine.brand")
@@ -399,7 +399,34 @@ def validate_machine(obj: dict[str, Any]) -> dict[str, Any]:
         if feedback == "reed":
             integer(momentary["reed_confirm_timeout_ms"], 200, 5000,
                     "machine.factory_defaults.momentary.reed_confirm_timeout_ms")
+    if "cleaning_program" in obj:
+        cleaning_program(obj["cleaning_program"])
     return obj
+
+
+CLEANING_GROUPS = ("blind_cleaner", "none", "blind_clean")
+CLEANING_STAGES = ("dissolve", "wash", "flush", "rinse")
+
+
+# The manufacturer's detergent backflush. Every pump phase is an ordinary
+# relay close, so it stays far below the 60 s hard limit.
+def cleaning_program(value: Any) -> None:
+    where = "machine.cleaning_program"
+    program = exact(value, {"cleaner_dose_g", "stages"}, where)
+    integer(program["cleaner_dose_g"], 1, 10, f"{where}.cleaner_dose_g")
+    stages = program["stages"]
+    if not isinstance(stages, list) or not 1 <= len(stages) <= 6:
+        fail(f"{where}.stages must list 1 to 6 stages")
+    for index, stage in enumerate(stages):
+        at = f"{where}.stages[{index}]"
+        exact(stage, {"name", "group", "cycles", "pump_ms", "rest_ms"}, at)
+        choice(stage["name"], set(CLEANING_STAGES), f"{at}.name")
+        choice(stage["group"], set(CLEANING_GROUPS), f"{at}.group")
+        integer(stage["cycles"], 1, 20, f"{at}.cycles")
+        integer(stage["pump_ms"], 1000, 15000, f"{at}.pump_ms")
+        integer(stage["rest_ms"], 0, 60000, f"{at}.rest_ms")
+    if stages[0]["group"] != "blind_cleaner" or stages[-1]["group"] != "blind_clean":
+        fail(f"{where} must start with cleaner and end with a clean rinse")
 
 
 def cpp_string(value: str) -> str:
@@ -692,6 +719,15 @@ def header_for(resolved: dict[str, Any]) -> str:
         if machine_type == 2:
             define(lines, "OPEN_BREW_BY_WEIGHT_REED_CONFIRM_TIMEOUT_MS",
                    momentary["reed_confirm_timeout_ms"])
+    if "cleaning_program" in machine:
+        program = machine["cleaning_program"]
+        stages = ",".join(
+            "{CleaningStageName::%s,CleaningGroup::%s,%d,%d,%d}" % (
+                stage["name"].upper(), stage["group"].upper(), stage["cycles"],
+                stage["pump_ms"], stage["rest_ms"])
+            for stage in program["stages"])
+        lines.append("#define OPEN_BREW_BY_WEIGHT_CLEANING_STAGES {" + stages + "}")
+        define(lines, "OPEN_BREW_BY_WEIGHT_CLEANING_DOSE_G", program["cleaner_dose_g"])
     lines.append("")
     return "\n".join(lines)
 

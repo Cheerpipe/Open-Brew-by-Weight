@@ -151,6 +151,27 @@ for source, mutate, text in (
         expect_failure(machine=fixture, text=text)
     finally:
         fixture.unlink()
+# The cleaning program is manufacturer data: every pump phase stays an
+# ordinary relay close (at most 15 s), and it starts with cleaner and ends
+# with a clean rinse.
+def cleaning_stage(index, **fields):
+    return lambda value: value["cleaning_program"]["stages"][index].update(fields)
+
+
+for mutate, text in (
+        (cleaning_stage(0, pump_ms=15001), "stages[0].pump_ms must be"),
+        (cleaning_stage(1, cycles=0), "stages[1].cycles must be"),
+        (cleaning_stage(2, group="cup"), "stages[2].group must be one of"),
+        (cleaning_stage(3, group="none"), "must start with cleaner and end with a clean rinse"),
+        (lambda value: value["cleaning_program"].update(stages=[]), "must list 1 to 6 stages"),
+        (lambda value: value["cleaning_program"].pop("cleaner_dose_g"),
+         "machine.cleaning_program is missing: cleaner_dose_g")):
+    fixture = changed(MICRA, mutate)
+    try:
+        expect_failure(machine=fixture, text=text)
+    finally:
+        fixture.unlink()
+
 # The model belongs to the profile's identity: a build flag cannot change it.
 expect_failure(machine=MICRA,
                flags='-DOPEN_BREW_BY_WEIGHT_MACHINE_CLOUD_MODEL=\\"GS3AV\\"',
