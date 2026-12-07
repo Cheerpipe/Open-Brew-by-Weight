@@ -1430,7 +1430,6 @@
     "runtime.clean_head": "Group cleaning",
     "runtime.clean_head_done": "Group cleaning · <b>done</b>",
     "runtime.clean_head_stage": "Group cleaning · <b>stage {0} of {1}</b>",
-    "runtime.clean_hold_on": "Keep the paddle ON: the pump starts in a moment.",
     "runtime.clean_idle": "IDLE",
     "runtime.clean_in_group": "In the group",
     "runtime.clean_intro_guide": "About {0} minutes with the machine hot. Your machine has no brew sensor, so the controller cannot stop the water for you: this panel times each part and tells you when to press the brew button to start it and to stop it.",

@@ -8570,7 +8570,7 @@ function cleanRender(c, paddleOn) {
   }
   if (cleanPage === "ask") {
     const cleaner = S.group === "blind_cleaner";
-    const can = ["arm", "press", "paused"].includes(st.view) && S.group === "blind_cleaner";
+    const can = cleaner && ["arm", "press", "paused"].includes(st.view);
     return [
       head,
       '<div class="cleanCenter">' +
@@ -8695,9 +8695,7 @@ function cleanRender(c, paddleOn) {
             : __WEBUI_TEXT__("runtime.clean_resume_latch_off")
           : sub(__WEBUI_TEXT__("runtime.clean_resume_press"), [cycleText, cleanSecs(c.leftS)])
         : latch
-          ? st.view === "starting"
-            ? __WEBUI_TEXT__("runtime.clean_hold_on")
-            : __WEBUI_TEXT__("runtime.clean_keep_on")
+          ? __WEBUI_TEXT__("runtime.clean_keep_on")
           : !pump
             ? __WEBUI_TEXT__("runtime.clean_wait_call")
             : reed
@@ -8833,7 +8831,8 @@ function cleanAction(act) {
 // Admin → Maintenance: the intro page, or the rinse when cleaner was left.
 function openCleaning(rinse) {
   if (rinse) return cleanAction("rinse");
-  cleanPage = "intro";
+  // A run in progress shows its step.
+  cleanPage = homeStatusCache()?.cleaning?.status?.view === "idle" ? "intro" : "";
   cleanOpen(true);
 }
 function cleanPaint() {

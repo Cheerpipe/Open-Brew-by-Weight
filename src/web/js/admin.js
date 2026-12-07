@@ -1866,10 +1866,12 @@ function renderHiddenNotes() {
 // Maintenance: only builds whose machine profile carries a cleaning program.
 // Home frames carry its state, so the panel follows them between REST reads.
 function applyCleaningPanel(h) {
-  const clean = h?.cleaning;
+  // Rinse only follows a stopped run.
+  const clean = h?.cleaning,
+    rinse = clean?.rinseNeeded && clean.status?.view === "idle";
   $("maintenancePanel").classList.toggle("hidden", !!h?.compatibilityMode || !clean?.program);
-  $("cleaningRinseHint").classList.toggle("hidden", !clean?.rinseNeeded);
-  $("cleaningRinseButton").classList.toggle("hidden", !clean?.rinseNeeded);
+  $("cleaningRinseHint").classList.toggle("hidden", !rinse);
+  $("cleaningRinseButton").classList.toggle("hidden", !rinse);
   renderAdminRows();
 }
 export function applyStatus(s) {
