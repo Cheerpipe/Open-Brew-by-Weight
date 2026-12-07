@@ -620,7 +620,11 @@
   <details id="maintenancePanel" data-g="maintenance" class="cfgGroup hidden">
     <summary>{{webui:admin.maintenance}}</summary>
     <p class="scopeNote">{{webui:admin.cleaning_note}}</p>
-    <p class="readyMsg" role="note">{{webui:admin.cleaning_maker_note}}</p>
+    <p class="readyMsg" role="note">
+      {{webui:admin.cleaning_maker_note}}<span class="laMarzoccoOnly">
+        {{webui:admin.cleaning_maker_note_lm}}</span
+      >
+    </p>
     <small id="cleaningRinseHint" class="warn hidden">{{webui:admin.cleaning_rinse_hint}}</small>
     <div class="btnBar">
       <button id="cleaningStartButton" class="btnGlyph mutable btnInvert" type="button">
