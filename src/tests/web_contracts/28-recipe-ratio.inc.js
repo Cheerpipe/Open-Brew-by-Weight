@@ -60,6 +60,14 @@
   assert.equal(dose.value, '22.5', 'A value still being typed outside its range moves nothing');
   assert.equal(ratio(), 2, 'A pending edit keeps the linked ratio');
 
+  // A yield whose dose falls between tenths, saved after each step, keeps
+  // the ratio: 36.0 → 35.8 → 36.0 in 0.1 g steps at 1:2 comes back to 18.0.
+  show('18.0', '36.0');
+  for (const g of ['35.9', '35.8', '35.9', '36.0']) {
+    uiState.brewDirty = true; goal.value = g; linkRecipe('goalWeightG'); show(dose.value, g);
+  }
+  assert.deepEqual([dose.value, ratio()], ['18.0', 2]);
+
   // The held ratio, not the rounded grams, drives each step: no drift.
   show('17.0', '36.0');
   uiState.brewDirty = true;
