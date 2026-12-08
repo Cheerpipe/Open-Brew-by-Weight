@@ -733,6 +733,13 @@ obbw_idf_verify_firmware() {
   fi
   echo "EspressoScaleBLE log bridge: $nm_line"
 
+  nm_line="$(xtensa-esp32s3-elf-nm "$IDF_ELF" | grep -E '[[:space:]]T[[:space:]]+__wrap_esp_panic_handler$' || true)"
+  if [[ -z "$nm_line" ]]; then
+    echo "The final ELF lacks __wrap_esp_panic_handler: the panic hook would never open the relay." >&2
+    exit 1
+  fi
+  echo "Panic hook wrapper: $nm_line"
+
   if [[ ! -f "$IDF_IMAGE" ]]; then
     echo "$IDF_IMAGE does not exist, so the OTA marker could not be verified." >&2
     echo "Do not upload an unverified image over Wi-Fi." >&2

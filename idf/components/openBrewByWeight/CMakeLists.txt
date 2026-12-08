@@ -62,6 +62,10 @@ idf_component_register(
     soc
 )
 
+# set_arduino_panic_handler (relay open, crash record) runs only through
+# Arduino's esp_panic_handler wrapper, which its component does not link.
+idf_build_set_property(LINK_OPTIONS "-Wl,--wrap=esp_panic_handler" APPEND)
+
 
 # API error prose for reason-coded responses is generated from the Web UI
 # locale catalog (en.json err.*) — the single editable copy of the sentences —
