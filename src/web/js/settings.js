@@ -1288,7 +1288,7 @@ function linkRecipe(id) {
 }
 // Unlinked, the ratio is the fields'. Linked, it is re-read from them only
 // when no edit is pending and it explains them in neither direction (preset
-// switch): 35.9 g over 18.0 g still reads as 1:2 once 17.95 rounds to 18.0.
+// switch): 35.9 g over 18.0 g keeps 1:2 once 17.95 rounds to 18.0.
 function paintRecipeRatio() {
   const range = $("recipeRatio");
   if (!range) return;
@@ -1298,7 +1298,8 @@ function paintRecipeRatio() {
     d = R.formNumber("doseG"),
     g = R.formNumber("goalWeightG");
   const explains = R.roundTo(d * linkRatio) === g || R.roundTo(g / linkRatio) === d;
-  if (d > 0 && g > 0 && (!linked || (!R.uiState.brewDirty && !explains))) linkRatio = g / d;
+  if (d > 0 && g > 0 && (!linked || (!R.uiState.brewDirty && !explains)))
+    linkRatio = R.linkedRatio(d, g);
   const ok = linkRatio > 0 && Number.isFinite(linkRatio),
     r = R.roundTo(linkRatio),
     shown = ok ? r.toFixed(1) : "?",

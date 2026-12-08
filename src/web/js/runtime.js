@@ -4217,6 +4217,16 @@ function roundTo(v, places = 1) {
 function fixed(v, places = 1) {
   return roundTo(v, places).toFixed(places);
 }
+// The ratio a linked recipe holds, read from its 0.1 g fields: the simplest,
+// to three decimals, that explains them in either direction (35.9 g from
+// 18.0 g is 1:2, as 17.95 g reads 18.0 g), so a reload never drifts it.
+function linkedRatio(dose, goal) {
+  for (const places of [1, 2, 3]) {
+    const r = roundTo(goal / dose, places);
+    if (r > 0 && (roundTo(dose * r) === goal || roundTo(goal / r) === dose)) return r;
+  }
+  return goal / dose;
+}
 function updateStaticIpFieldsState() {
   if (!$("staIpMode")) return;
   const on = $("staIpMode").value === "static";
@@ -9188,6 +9198,7 @@ export {
   pad2,
   roundTo,
   fixed,
+  linkedRatio,
   randomHex,
   sleep,
   diagnosticVisible,

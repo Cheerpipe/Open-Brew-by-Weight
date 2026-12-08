@@ -99,8 +99,9 @@ const {allHtml, allJs} = authoring;
 // the stream registry the views subscribe through.
 const uiStateDecl = blockAt(runtimeJs, 'const uiState = {') + ';\n';
 // ...and the decimal rounder the weight and ratio formatters call.
-const roundingJs = blockAt(runtimeJs, 'function roundTo(') + blockAt(runtimeJs, 'function fixed(');
-const rounding = new Function(roundingJs + ';return {roundTo, fixed};')();
+const roundingJs = blockAt(runtimeJs, 'function roundTo(') + blockAt(runtimeJs, 'function fixed(') +
+    blockAt(runtimeJs, 'function linkedRatio(');
+const rounding = new Function(roundingJs + ';return {roundTo, fixed, linkedRatio};')();
 const runtimeStreamRegistry = 'const streamHandlers = {};\n' +
     blockAt(runtimeJs, 'function registerStream(') + blockAt(runtimeJs, 'function eachStream(') + '\n';
 const runtimeStateDecl = uiStateDecl + runtimeStreamRegistry;

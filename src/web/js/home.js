@@ -604,9 +604,12 @@ function initQuickWeight() {
     limitMin = $("qwLimitMin"),
     limitMax = $("qwLimitMax"),
     ratio = $("qwRatio");
-  // Firmware preset goal: decigrams, 10.0–200.0 g (settings validation).
+  // Firmware preset goal and dose: decigrams, 10.0–200.0 g and 5.0–30.0 g
+  // (settings validation).
   const MIN = 10,
     MAX = 200,
+    DOSE_MIN = 5,
+    DOSE_MAX = 30,
     PX_PER_DG = 6, // 60 px per gram: tenths read clearly
     BASE_DG_PER_PX = 1 / PX_PER_DG, // the ruler tracks the finger 1:1
     SPEED_CAP = 3, // gentle gearing: only quick flicks go past 1:1
@@ -644,8 +647,10 @@ function initQuickWeight() {
     value = MIN * 10,
     openValue = MIN * 10,
     dose = 0,
+    link = 0, // the held ratio while the preset links dose and yield
     opener = null;
   const clamp = (d) => Math.max(lo, Math.min(hi, d));
+  const doseAt = (dg) => (link ? R.roundTo(dg / 10 / link) : dose);
   const speedMul = (v) => 1 + Math.min(SPEED_CAP - 1, Math.abs(v || 0) * SPEED_K);
   let nowIdx = -1,
     outLo = -1,
@@ -662,8 +667,11 @@ function initQuickWeight() {
     ticks[nowIdx].node.classList.add("now");
     num.textContent = (value / 10).toFixed(1);
     ratio.hidden = !dose;
-    ratio.firstChild.textContent = __WEBUI_TEXT__("home.dose_in").replace("%1", dose.toFixed(1));
-    ratio.lastChild.textContent = "1:" + R.fixed(value / 10 / dose);
+    ratio.firstChild.textContent = __WEBUI_TEXT__("home.dose_in").replace(
+      "%1",
+      R.fixed(doseAt(value)),
+    );
+    ratio.lastChild.textContent = "1:" + R.fixed(link || value / 10 / dose);
     zone.setAttribute("aria-valuenow", (value / 10).toFixed(1));
     zone.setAttribute("aria-valuetext", (value / 10).toFixed(1) + __WEBUI_TEXT__("runtime.g_2"));
     limitMin.hidden = value > lo;
@@ -685,6 +693,13 @@ function initQuickWeight() {
         1e-6,
     );
     hi = Math.floor((MAX - (fast ? +preset.fastMarginG : 0)) * 10 + 1e-6);
+    dose = +preset.doseG || 0;
+    link = preset.ratioLinked && dose > 0 ? R.linkedRatio(dose, +preset.goalWeightG) : 0;
+    // Linked, the dose follows and keeps to its own 5–30 g range.
+    if (link) {
+      lo = Math.max(lo, Math.ceil(DOSE_MIN * link * 10 - 1e-6));
+      hi = Math.min(hi, Math.floor(DOSE_MAX * link * 10 + 1e-6));
+    }
     if (hi < lo) {
       lo = MIN * 10;
       hi = MAX * 10;
@@ -700,7 +715,6 @@ function initQuickWeight() {
     limitMin.classList.toggle("toneSlow", slow);
     limitMax.classList.toggle("toneFast", fast);
     value = openValue = clamp(Math.round(+preset.goalWeightG * 10));
-    dose = +preset.doseG || 0;
     presetEl.textContent = preset.name || "";
     zone.setAttribute("aria-valuemin", (lo / 10).toFixed(1));
     zone.setAttribute("aria-valuemax", (hi / 10).toFixed(1));
@@ -714,15 +728,17 @@ function initQuickWeight() {
     if (sheet.classList.contains("open") && !sheet.contains(e.relatedTarget)) zone.focus();
   });
   const commit = async (dg) => {
+    // Linked, the dose travels with the yield in the same patch.
+    const patch = { goalWeightG: dg / 10, ...(link && { doseG: doseAt(dg) }) };
     try {
       if (!(await R.cleanBrewForm())) return;
-      const field = $("goalWeightG"),
-        rejected = String(field.value);
-      field.value = (dg / 10).toFixed(1);
+      const fields = Object.entries(patch).map(([id, v]) => [$(id), $(id).value, v.toFixed(1)]);
+      for (const [field, , text] of fields) field.value = text;
       // A rejected value must not linger in the form as a phantom edit: put
-      // the previous value back so the brew baseline and the live warnings
+      // the previous values back so the brew baseline and the live warnings
       // keep describing the real saved state.
-      if (!(await R.saveBrewPreset({ goalWeightG: dg / 10 }))) field.value = rejected;
+      if (!(await R.saveBrewPreset(patch)))
+        for (const [field, rejected] of fields) field.value = rejected;
     } catch (e) {
       R.message(R.formatCommandError(__WEBUI_TEXT__("runtime.could_not_save_preset"), e), "error");
     }

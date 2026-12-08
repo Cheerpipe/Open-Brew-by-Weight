@@ -739,7 +739,8 @@ after it when the matching guard is enabled, nothing is cut before
 target, oldest first), `firstDropS` is their median first drop (`firstDropN`
 shots; `0` falls back to other presets), and `grindHint` is the Web UI grind
 hint object or `null`. `ratioLinked` is the Web UI's dose and yield link
-(the Recipe chain button); it never changes the cut. `laMarzoccoBrewTargetC`, `laMarzoccoSteamEnabled`
+(the Recipe chain button), which Settings and Home's target dial both follow;
+it never changes the cut. `laMarzoccoBrewTargetC`, `laMarzoccoSteamEnabled`
 and `laMarzoccoSteamLevel` (1–3) only matter on La Marzocco builds; other
 builds refuse them with `LA_MARZOCCO_PRESET_TARGET_UNSUPPORTED`. A save may
 change the brew target only while the connected machine has reported its brew

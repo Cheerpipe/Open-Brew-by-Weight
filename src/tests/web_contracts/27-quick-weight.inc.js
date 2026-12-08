@@ -50,13 +50,13 @@
     'Sheet bounds must equal the firmware preset goal bounds');
 
   // Commit order: flush any pending Settings autosave and hydrate the form,
-  // write the goal, then save a patch carrying only the goal.
+  // write the goal (and, linked, the dose), then save a patch of just those.
   // A rejected save must put the previous value back so no phantom edit
   // lingers in the form (the live warnings and the brew baseline would
   // otherwise describe a value the device never accepted).
   const qwHydrate = qwFirst('if (!(await R.cleanBrewForm())) return;'),
-    qwWrite = qwFirst('field.value = (dg / 10).toFixed(1)'),
-    qwSave = qwFirst('R.saveBrewPreset({ goalWeightG: dg / 10 })'),
+    qwWrite = qwFirst('field.value = text;'),
+    qwSave = qwFirst('R.saveBrewPreset(patch)'),
     qwRestore = qwFirst('field.value = rejected;');
   qwAssert.ok(0 <= qwHydrate && qwHydrate < qwWrite && qwWrite < qwSave,
     'Closing must hydrate, then write the goal field, then save the preset');
@@ -168,7 +168,7 @@
     });
     const qwIds = ['qwSheet', 'qwBackdrop', 'qwZone', 'qwScale', 'qwMinus', 'qwPlus', 'qwNum', 'qwRatio', 'qwDef',
       'qwReset', 'qwPreset', 'qwDone', 'qwGrab', 'qwHead',
-      'goalWeightG', 'qwLimitMin', 'qwLimitMax'];
+      'goalWeightG', 'doseG', 'qwLimitMin', 'qwLimitMax'];
     const qwEls = Object.fromEntries(qwIds.map((id) => {
       const node = qwNode();
       node.classList = qwClassSet(node);
@@ -181,7 +181,7 @@
       ...rounding,
       presetState: {activeId: 2, items: [{id: 2, name: 'Espresso', goalWeightG: 36, doseG: 18}]},
       cleanBrewForm: async () => { qwRuntime.hydrated++; return true; },
-      saveBrewPreset: async () => { qwRuntime.saved++; return true; },
+      saveBrewPreset: async (patch) => { qwRuntime.saved++; qwRuntime.patch = patch; return true; },
       message: () => {},
       formatCommandError: (m) => m,
       hydrated: 0,
@@ -373,6 +373,8 @@
     qwAssert.equal(qwEls.goalWeightG.value, qwEdited,
       'Done must write the one-decimal goal into goalWeightG');
     qwAssert.equal(qwRuntime.saved, 1, 'Done must save the brew preset');
+    qwAssert.deepEqual(qwRuntime.patch, {goalWeightG: +qwEdited},
+      'Unlinked, Done saves the goal alone');
 
     // A long grab-row drag dismisses and still commits an edited value.
     qwCtl.open();
@@ -441,6 +443,22 @@
     await new Promise((r) => setTimeout(r, 0));
     qwAssert.equal(qwRuntime.saved, 2,
       'A guard-bounded session closed without edits must not save');
+
+    // Linked, the dose follows at the held ratio (35.9 g from 18.0 g holds
+    // 1:2), its 5–30 g range bounds the dial, and both grams save together.
+    qwRuntime.presetState.items = [
+      {id: 2, name: 'Espresso', goalWeightG: 35.9, doseG: 18, ratioLinked: true}];
+    qwCtl.open();
+    qwAssert.deepEqual([qwZoneAttrs['aria-valuemin'], qwZoneAttrs['aria-valuemax']], ['10.0', '60.0'],
+      'Linked at 1:2, the dial stops where the dose would leave 5–30 g');
+    qwEls.qwPlus.onpointerdown({preventDefault() {}});
+    qwEls.qwPlus.onpointerup();
+    qwAssert.deepEqual([qwEls.qwRatio.firstChild.textContent, qwEls.qwRatio.lastChild.textContent],
+      ['18.0 g in', '1:2.0'], 'Linked, the dose pill follows and the ratio holds');
+    qwEls.qwDone.onclick();
+    await new Promise((r) => setTimeout(r, 0));
+    qwAssert.deepEqual([qwRuntime.patch, qwEls.goalWeightG.value, qwEls.doseG.value],
+      [{goalWeightG: 36, doseG: 18}, '36.0', '18.0'], 'Linked, Done saves both grams in one patch');
     delete globalThis.scrollTo;
     delete globalThis.scrollY;
   })().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -20,7 +20,7 @@
   };
   const zones = [0, 1, 2].map(() => ({style: {}, classList: classes()}));
   const uiState = {};
-  const {roundTo, fixed} = rounding;
+  const {roundTo, fixed, linkedRatio} = rounding;
   // Hundredths ending in 5 are doubles just below the tie; they round up as
   // the firmware's lroundf does, sign-symmetric, with no "-0.0".
   assert.deepEqual([36.05, 3605 / 100, 36.05 - 36, -0.05, -0.04, 36.9 / 18, 327.65].map((v) => fixed(v)),
@@ -30,7 +30,10 @@
     const m = Math.abs(cg), d = Math.floor(m / 10) + (m % 10 >= 5 ? 1 : 0);
     assert.equal(fixed(cg / 100), (cg < 0 && d ? '-' : '') + (d / 10).toFixed(1), `${cg} cg`);
   }
-  const R = {uiState, roundTo, fixed, formNumber: (id) => Number(els[id].value),
+  // The held ratio is the simplest that explains the 0.1 g fields.
+  assert.deepEqual([[18, 35.9], [18, 36.9], [17, 36], [18, 35], [7, 29.3]].map(([d, g]) => linkedRatio(d, g)),
+      [2, 2.05, 2.12, 1.94, 4.2]);
+  const R = {uiState, roundTo, fixed, linkedRatio, formNumber: (id) => Number(els[id].value),
     sub: (t, v) => t.replace(/\{(\d)\}/g, (_, i) => v[+i])};
   const engine = viewJs.settings.slice(viewJs.settings.indexOf('let linkRatio = 0;'),
       viewJs.settings.indexOf('// The page header shrinks while scrolling'));
@@ -67,6 +70,10 @@
     uiState.brewDirty = true; goal.value = g; linkRecipe('goalWeightG'); show(dose.value, g);
   }
   assert.deepEqual([dose.value, ratio()], ['18.0', 2]);
+  show('18.0', '35.9');
+  assert.equal(ratio(), 2, 'A reload of 18.0 g → 35.9 g reads the ratio as 1:2');
+  uiState.brewDirty = true; goal.value = '36.0'; linkRecipe('goalWeightG');
+  assert.equal(dose.value, '18.0', 'and stepping back to 36.0 g gives 18.0 g');
 
   // The held ratio, not the rounded grams, drives each step: no drift.
   show('17.0', '36.0');
