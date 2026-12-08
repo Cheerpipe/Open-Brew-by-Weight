@@ -531,13 +531,15 @@ uint32_t commitPendingShotLog(const PendingShotFinalize &snapshot, float finalWe
     }
   }
 
-  // Ratio snapshot: the recorded yield over the snapshotted dose. The
+  // Ratio snapshot: the recorded yield over the snapshotted dose, rounded
+  // to hundredths (35.99 g over 18.0 g is 2.00, not 1.99). The
   // positive-weight guard keeps the uint16 cast from wrapping on a
   // non-positive recorded yield.
   if (record.doseDg >= MIN_DOSE_DG && record.actualWeightCg > 0 &&
       !shotLogWeightIsMissing(record.actualWeightCg)) {
     record.ratioX100 = static_cast<uint16_t>(
-        static_cast<int32_t>(record.actualWeightCg) * 10 / record.doseDg);
+        (static_cast<int32_t>(record.actualWeightCg) * 10 + record.doseDg / 2) /
+        record.doseDg);
   }
 
   const corridor::ArrivalVerdict verdict =

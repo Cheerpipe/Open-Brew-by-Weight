@@ -12978,14 +12978,14 @@ void shot_record_snapshots_target_temp_dose_and_ratio() {
   CHECK(pendingFinalize.activePresetDoseDg ==
         activeShotPreset(presetBank).doseDg);
   session.active = false;
-  commitPendingShotLog(pendingFinalize, 36.0f, true,
+  commitPendingShotLog(pendingFinalize, 35.99f, true,
                        ActualWeightSource::LAST_KNOWN);
   ShotLogRecord record = {};
   CHECK(shotLog.copyNewestFirst(&record, 1) == 1);
   CHECK(record.targetTempDeciC == 935);
-  CHECK(record.doseDg == activeShotPreset(presetBank).doseDg);
-  // 3600 cg over a 180 dg dose: 2.00.
-  CHECK(record.ratioX100 == 3600 * 10 / record.doseDg);
+  CHECK(record.doseDg == 180);
+  // 3599 cg over a 180 dg dose is 1.9994: rounded to 2.00, not cut to 1.99.
+  CHECK(record.actualWeightCg == 3599);
   CHECK(record.ratioX100 == 200);
 
   // No machine target and no weighed yield: temp and ratio stay missing
