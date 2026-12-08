@@ -146,7 +146,8 @@ inline void formatAuditRecordDetail(const AuditRecord &record, char *output,
     if (used >= capacity) used = capacity - 1;
   }
   if (record.extension[0] != AUDIT_LAYOUT_NONE &&
-      formatAuditExtension(record.extension, output, capacity, used)) {
+      formatAuditExtension(record.extension, record.argument2, output, capacity,
+                           used)) {
     return;
   }
   if (record.textLen > 0 && used + 1 < capacity) {

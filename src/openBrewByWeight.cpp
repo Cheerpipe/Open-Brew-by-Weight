@@ -988,6 +988,7 @@ void commitLiveRuntimeConfig(const RuntimeConfig &composed, int32_t reasonBits,
 bool settingsPersistenceAvailable();
 void serviceHealthThresholdAlerts(uint32_t intervalMaxGapMs);
 void emitBootAuditRecord();
+void emitCrashCaptureRecords(bool crashSaved);
 
 WebhookEvent baseWebhookEvent(WebhookEventType type, uint32_t cycleId,
                               uint32_t occurredAtMs);

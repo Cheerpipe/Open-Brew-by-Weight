@@ -192,38 +192,38 @@ void IRAM_ATTR crashArchiveRecordPanic(const arduino_panic_info_t *info) {
   g_panicRecord.magic = kAddressMagic;
 }
 
-void crashArchivePromote(uint32_t resetReason) {
+bool crashArchivePromote(uint32_t resetReason) {
 #if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH
   const esp_partition_t *history = historyPartition();
   const esp_partition_t *capture = capturePartition();
   g_status.state = history && capture && capture->size == 0xA0000
                        ? CrashArchiveState::READY : CrashArchiveState::UNSUPPORTED;
-  if (g_status.state != CrashArchiveState::READY) return;
+  if (g_status.state != CrashArchiveState::READY) return false;
   if (!tryLockFlashIo()) {
     g_status.state = CrashArchiveState::IO_ERROR;
-    return;
+    return false;
   }
   if (!scanHistory(history)) {
     g_status.state = CrashArchiveState::IO_ERROR;
     unlockFlashIo();
-    return;
+    return false;
   }
   size_t address = 0, length = 0;
   const esp_err_t found = esp_core_dump_image_get(&address, &length);
   if (found == ESP_ERR_NOT_FOUND) {
     unlockFlashIo();
-    return;
+    return false;
   }
   if (found != ESP_OK || address != capture->address ||
       esp_core_dump_image_check() != ESP_OK) {
     g_status.state = CrashArchiveState::INVALID_CAPTURE;
     unlockFlashIo();
-    return;
+    return false;
   }
   if (length > CRASH_HISTORY_DATA_BYTES) {
     g_status.state = CrashArchiveState::TOO_LARGE;
     unlockFlashIo();
-    return;
+    return false;
   }
   const bool hasPanicRecord =
       validRecord(g_panicRecord) && g_panicRecord.bootId != 0;
@@ -234,13 +234,13 @@ void crashArchivePromote(uint32_t resetReason) {
   if (crashBootId == 0) {
     g_status.state = CrashArchiveState::BOOT_ID_UNAVAILABLE;
     unlockFlashIo();
-    return;
+    return false;
   }
   uint8_t digest[32];
   if (!digestPartition(capture, {0, length}, digest)) {
     g_status.state = CrashArchiveState::IO_ERROR;
     unlockFlashIo();
-    return;
+    return false;
   }
   for (uint8_t i = 0; i < g_status.count; ++i) {
     const CrashArchiveEntry &old = g_status.entries[i];
@@ -249,7 +249,7 @@ void crashArchivePromote(uint32_t resetReason) {
         !hasPanicRecord && old.bootId != crashBootId) {
       g_status.state = CrashArchiveState::BOOT_ID_UNAVAILABLE;
       unlockFlashIo();
-      return;
+      return false;
     }
     if (old.bootId == crashBootId && old.dumpBytes == length &&
         memcmp(old.dumpSha256, digest, sizeof(digest)) == 0) {
@@ -259,7 +259,7 @@ void crashArchivePromote(uint32_t resetReason) {
         g_panicRecord.magic = 0;
       }
       unlockFlashIo();
-      return;
+      return false;
     }
   }
   const uint8_t slot = g_status.count == 2 ? g_status.slots[1]
@@ -316,9 +316,20 @@ void crashArchivePromote(uint32_t resetReason) {
   }
   if (!ok) g_status.state = CrashArchiveState::IO_ERROR;
   unlockFlashIo();
+  return ok;
 #else
   (void)resetReason;
+  return false;
 #endif
+}
+
+bool crashArchiveTakePanicRecord(CrashAddressRecord &out, bool consume) {
+  if (!validRecord(g_panicRecord) || g_panicRecord.bootId == 0) return false;
+  const volatile uint8_t *source = reinterpret_cast<const volatile uint8_t *>(&g_panicRecord);
+  uint8_t *dest = reinterpret_cast<uint8_t *>(&out);
+  for (size_t i = 0; i < sizeof(out); ++i) dest[i] = source[i];
+  if (consume) g_panicRecord.magic = 0;
+  return true;
 }
 
 CrashArchiveStatus crashArchiveStatus(bool verifyDumps) {

@@ -2237,11 +2237,14 @@ enum class DebugCode : uint8_t {
   DRIP_LEARN_SKIPPED,
   // A latched loop-gap episode: hourly while it lasts, then once when it
   // clears. argument1: episode max gap (ms); argument2: duration (s).
-  HEALTH_LOOP_GAP_EPISODE
+  HEALTH_LOOP_GAP_EPISODE,
+  // What became of a crash at the next boot (OpenBrewByWeightLoopGapAudit.h
+  // layout 4). argument1: crashed bootId (0: unknown); argument2: PC (0: none).
+  CRASH_CAPTURE
 };
 // Codes in use; a code appended above must move this (asserted after
 // debugCodeName).
-constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::HEALTH_LOOP_GAP_EPISODE) + 1U;
+constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::CRASH_CAPTURE) + 1U;
 
 enum class ScheduledRestartCause : uint8_t {
   NONE = 0,
@@ -2522,6 +2525,7 @@ inline LogLevel debugCodeDefaultLevel(DebugCode code) {
     case DebugCode::SCALE_BEEP_UNSUPPORTED:
     case DebugCode::SCALE_PADDLE_REMINDER_BEEP_UNSUPPORTED:
     case DebugCode::SCALE_DEBUG_UNSUPPORTED:
+    case DebugCode::CRASH_CAPTURE:
       return LogLevel::ERROR;
     case DebugCode::SCALE_SAMPLE_REJECTED_INVALID:
     case DebugCode::SCALE_SAMPLE_REJECTED_RANGE:
@@ -2824,6 +2828,7 @@ constexpr const char *debugCodeName(DebugCode code) {
     case DebugCode::OTA_ROLLBACK_FAILED: return "OTA rollback failed";
     case DebugCode::RELAY_GPIO_DESYNC:
       return "relay GPIO desync";
+    case DebugCode::CRASH_CAPTURE: return "crash capture";
   }
   return "unknown";
 }
@@ -3011,9 +3016,22 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
       snprintf(message, capacity, "firmware boot (bootId=%ld)",
                static_cast<long>(event.argument1));
       return true;
-    case DebugCode::BOOT_RESET_REASON:
-      snprintf(message, capacity, "reset reason code=%ld",
-               static_cast<long>(event.argument1));
+    case DebugCode::BOOT_RESET_REASON: {
+      // argument2: uptime the reset ended (s), 0 when unknown.
+      char uptime[24] = {};
+      formatResetUptime(static_cast<uint32_t>(event.argument2), uptime, sizeof(uptime));
+      snprintf(message, capacity, "reset reason %s%s%s",
+               safetyResetReasonName(static_cast<uint32_t>(event.argument1)),
+               event.argument2 > 0 ? " after " : "", event.argument2 > 0 ? uptime : "");
+      return true;
+    }
+    case DebugCode::CRASH_CAPTURE:
+      snprintf(message, capacity, "crash of boot %ld", static_cast<long>(event.argument1));
+      if (event.argument2 != 0) {
+        const size_t used = strlen(message);
+        snprintf(message + used, capacity - used, ", PC 0x%08lx",
+                 static_cast<unsigned long>(static_cast<uint32_t>(event.argument2)));
+      }
       return true;
     case DebugCode::BOOT_RECOVERY_STACK:
       snprintf(message, capacity, "%s left %ld B of loopTask stack unused",

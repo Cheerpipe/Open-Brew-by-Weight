@@ -9,6 +9,7 @@
 
 #include "OpenBrewByWeightGapActivity.h"
 #include "OpenBrewByWeightPowerPolicy.h"
+#include "OpenBrewByWeightResetHistory.h"
 #include "OpenBrewByWeightLoopPhase.h"
 
 #if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
@@ -27,6 +28,10 @@ constexpr uint8_t AUDIT_LAYOUT_NONE = 0;
 constexpr uint8_t AUDIT_LAYOUT_LOOP_GAP = 1;
 constexpr uint8_t AUDIT_LAYOUT_LOOP_GAP_EPISODE = 2;
 constexpr uint8_t AUDIT_LAYOUT_BOOT = 3;
+constexpr uint8_t AUDIT_LAYOUT_CRASH = 4;
+// Layout 3 bytes; arg2 holds the uptime the reset ended (s) instead of the
+// packed firmware version, which the version text already carries.
+constexpr uint8_t AUDIT_LAYOUT_BOOT_UPTIME = 5;
 // Room for the longest readable rendering of any layout.
 constexpr size_t AUDIT_DETAIL_BYTES = 384;
 
@@ -352,15 +357,44 @@ struct LoopGapEpisodeAudit {
   uint16_t limitMs = 0;
 };
 
-// Layout 3: the audited boot record (BOOT_BANNER). arg1 = bootId, arg2 =
-// packed firmware version.
+// Layouts 3 and 5: the audited boot record (BOOT_BANNER). arg1 = bootId,
+// arg2 = packed firmware version (3) or the uptime the reset ended, s (5).
 constexpr size_t BOOT_AUDIT_VERSION_BYTES = 20;
 constexpr size_t BOOT_AUDIT_MACHINE_BYTES = 14;
 struct BootAudit {
+  bool hasUptime = false;     // layout 5
   char version[BOOT_AUDIT_VERSION_BYTES + 1] = {};
   uint8_t resetReason = 0;
   uint8_t settings = 0;       // GAP_CONTEXT_* power bits at boot
   char machine[BOOT_AUDIT_MACHINE_BYTES + 1] = {};
+};
+
+// Layout 4: CRASH_CAPTURE. arg1 = crashed bootId, arg2 = PC. A summary
+// record (first == 0) names the outcome; up to CRASH_AUDIT_RECORDS - 1
+// backtrace records follow it with CRASH_AUDIT_FRAMES frames each.
+// Outcome ids are persisted: never renumber or reuse one.
+enum class CrashOutcome : uint8_t {
+  SAVED = 1,                // core dump kept in the crash archive
+  NOT_WRITTEN = 2,          // ESP-IDF left the capture partition blank
+  INVALID = 3,              // capture present but failed its check
+  TOO_LARGE = 4,
+  IO_ERROR = 5,
+  BOOT_ID_UNAVAILABLE = 6,
+};
+constexpr uint8_t CRASH_AUDIT_FRAMES = 7;
+constexpr uint8_t CRASH_AUDIT_RECORDS = 4;
+constexpr uint8_t CRASH_AUDIT_TASK_BYTES = CRASH_AUDIT_FRAMES * 4;
+constexpr uint8_t CRASH_FLAG_CORE1 = 0x10;
+constexpr uint8_t CRASH_FLAG_CORRUPT = 0x20;     // backtrace ended corrupt
+constexpr uint8_t CRASH_FLAG_TRUNCATED = 0x40;   // more frames than recorded
+struct CrashAudit {
+  uint8_t outcome = 0;        // CrashOutcome | CRASH_FLAG_* bits
+  uint8_t resetReason = 0;
+  uint32_t elfPrefix = 0;     // first 4 bytes of the crashed image's ELF SHA-256
+  uint8_t first = 0;          // 0: summary; else the first frame (1-based)
+  uint8_t count = 0;          // summary: frames recorded; else frames here
+  uint32_t frames[CRASH_AUDIT_FRAMES] = {};
+  char task[CRASH_AUDIT_TASK_BYTES + 1] = {};  // summary of a saved dump
 };
 
 namespace loop_gap_audit_detail {
@@ -502,7 +536,7 @@ inline bool decodeLoopGapEpisodeAudit(const uint8_t *in, LoopGapEpisodeAudit &ou
 inline void encodeBootAudit(const BootAudit &in, uint8_t *out) {
   using namespace loop_gap_audit_detail;
   uint8_t *cursor = out;
-  *cursor++ = AUDIT_LAYOUT_BOOT;
+  *cursor++ = AUDIT_LAYOUT_BOOT_UPTIME;
   putText(cursor, in.version, BOOT_AUDIT_VERSION_BYTES);
   *cursor++ = in.resetReason;
   *cursor++ = in.settings;
@@ -512,7 +546,8 @@ inline void encodeBootAudit(const BootAudit &in, uint8_t *out) {
 inline bool decodeBootAudit(const uint8_t *in, BootAudit &out) {
   using namespace loop_gap_audit_detail;
   out = BootAudit{};
-  if (in[0] != AUDIT_LAYOUT_BOOT) return false;
+  if (in[0] != AUDIT_LAYOUT_BOOT && in[0] != AUDIT_LAYOUT_BOOT_UPTIME) return false;
+  out.hasUptime = in[0] == AUDIT_LAYOUT_BOOT_UPTIME;
   const uint8_t *cursor = in + 1;
   getText(cursor, out.version, BOOT_AUDIT_VERSION_BYTES);
   out.resetReason = *cursor++;
@@ -527,6 +562,52 @@ static_assert(1 + 4 * 2 + 2 + GAP_TOP_PHASES * 3 + 2 + 3 + 3 + 3 + 6 <=
 static_assert(1 + BOOT_AUDIT_VERSION_BYTES + 2 + BOOT_AUDIT_MACHINE_BYTES <=
                   AUDIT_EXTENSION_BYTES,
               "boot layout outgrew the audit extension");
+
+inline void encodeCrashAudit(const CrashAudit &in, uint8_t *out) {
+  using namespace loop_gap_audit_detail;
+  uint8_t *cursor = out;
+  *cursor++ = AUDIT_LAYOUT_CRASH;
+  *cursor++ = in.outcome;
+  *cursor++ = in.resetReason;
+  put16(cursor, static_cast<uint16_t>(in.elfPrefix));
+  put16(cursor, static_cast<uint16_t>(in.elfPrefix >> 16));
+  *cursor++ = in.first;
+  *cursor++ = in.count;
+  if (in.first == 0) {
+    putText(cursor, in.task, CRASH_AUDIT_TASK_BYTES);
+    return;
+  }
+  for (uint8_t i = 0; i < CRASH_AUDIT_FRAMES; ++i) {
+    put16(cursor, static_cast<uint16_t>(in.frames[i]));
+    put16(cursor, static_cast<uint16_t>(in.frames[i] >> 16));
+  }
+}
+
+inline bool decodeCrashAudit(const uint8_t *in, CrashAudit &out) {
+  using namespace loop_gap_audit_detail;
+  out = CrashAudit{};
+  if (in[0] != AUDIT_LAYOUT_CRASH) return false;
+  const uint8_t *cursor = in + 1;
+  out.outcome = *cursor++;
+  out.resetReason = *cursor++;
+  out.elfPrefix = get16(cursor);
+  out.elfPrefix |= static_cast<uint32_t>(get16(cursor)) << 16;
+  out.first = *cursor++;
+  out.count = *cursor++;
+  if (out.first == 0) {
+    getText(cursor, out.task, CRASH_AUDIT_TASK_BYTES);
+    return true;
+  }
+  if (out.count > CRASH_AUDIT_FRAMES) out.count = CRASH_AUDIT_FRAMES;
+  for (uint8_t i = 0; i < CRASH_AUDIT_FRAMES; ++i) {
+    out.frames[i] = get16(cursor);
+    out.frames[i] |= static_cast<uint32_t>(get16(cursor)) << 16;
+  }
+  return true;
+}
+
+static_assert(1 + 2 + 4 + 2 + CRASH_AUDIT_TASK_BYTES <= AUDIT_EXTENSION_BYTES,
+              "crash layout outgrew the audit extension");
 
 inline void formatLoopGapAudit(const LoopGapAudit &gap, char *output, size_t capacity,
                                size_t &used) {
@@ -598,14 +679,54 @@ inline void formatLoopGapEpisodeAudit(const LoopGapEpisodeAudit &episode, char *
       episode.gaps, episode.records);
 }
 
-inline void formatBootAudit(const BootAudit &boot, char *output, size_t capacity,
-                            size_t &used) {
+inline void formatBootAudit(const BootAudit &boot, int32_t argument2, char *output,
+                            size_t capacity, size_t &used) {
+  char uptime[24] = {};
+  const bool hasUptime = boot.hasUptime && argument2 > 0;
+  if (hasUptime) formatResetUptime(static_cast<uint32_t>(argument2), uptime, sizeof(uptime));
   loop_gap_audit_detail::append(
       output, capacity, used,
-      "; firmware %s, machine %s, reset reason %u, idle saving %s, boost %s",
+      "; firmware %s, machine %s, reset reason %s%s%s, idle saving %s, boost %s",
       boot.version, boot.machine[0] != '\0' ? boot.machine : "unknown",
-      boot.resetReason, (boot.settings & GAP_CONTEXT_IDLE_SAVING) ? "on" : "off",
+      safetyResetReasonName(boot.resetReason), hasUptime ? " after " : "", uptime,
+      (boot.settings & GAP_CONTEXT_IDLE_SAVING) ? "on" : "off",
       (boot.settings & GAP_CONTEXT_PERFORMANCE_BOOST) ? "on" : "off");
+}
+
+inline const char *crashOutcomeName(uint8_t outcome) {
+  switch (static_cast<CrashOutcome>(outcome & 0x0F)) {
+    case CrashOutcome::SAVED: return "core dump saved";
+    case CrashOutcome::NOT_WRITTEN: return "no core dump was written";
+    case CrashOutcome::INVALID: return "core dump failed its check";
+    case CrashOutcome::TOO_LARGE: return "core dump too large to keep";
+    case CrashOutcome::IO_ERROR: return "core dump not copied (flash error)";
+    case CrashOutcome::BOOT_ID_UNAVAILABLE: return "core dump not matched to a boot";
+  }
+  return "unknown outcome";
+}
+
+// Starts with "; " like every layout; the Web UI log line skips those two.
+inline void formatCrashAudit(const CrashAudit &crash, char *output, size_t capacity,
+                             size_t &used) {
+  using loop_gap_audit_detail::append;
+  if (crash.first != 0) {
+    append(output, capacity, used, "; frames %u-%u:", crash.first,
+           crash.first + crash.count - 1U);
+    for (uint8_t i = 0; i < crash.count; ++i)
+      append(output, capacity, used, " 0x%08lx", static_cast<unsigned long>(crash.frames[i]));
+    return;
+  }
+  append(output, capacity, used, "; %s", crashOutcomeName(crash.outcome));
+  if (crash.resetReason != 0)
+    append(output, capacity, used, ", reset %s", safetyResetReasonName(crash.resetReason));
+  if (crash.elfPrefix != 0)
+    append(output, capacity, used, ", core %u, ELF %08lx",
+           (crash.outcome & CRASH_FLAG_CORE1) ? 1U : 0U,
+           static_cast<unsigned long>(crash.elfPrefix));
+  if (crash.task[0] != '\0') append(output, capacity, used, ", task %s", crash.task);
+  if (crash.count > 0) append(output, capacity, used, ", %u frames", crash.count);
+  if (crash.outcome & CRASH_FLAG_TRUNCATED) append(output, capacity, used, " (more not kept)");
+  if (crash.outcome & CRASH_FLAG_CORRUPT) append(output, capacity, used, ", backtrace corrupt");
 }
 
 // Latched loop-gap episodes (one health window per call). The first window at
@@ -683,17 +804,20 @@ class LoopGapEpisodeTracker {
 };
 
 // Renders any known extension after `used` bytes already in `output`.
-inline bool formatAuditExtension(const uint8_t *extension, char *output, size_t capacity,
-                                 size_t &used) {
+inline bool formatAuditExtension(const uint8_t *extension, int32_t argument2, char *output,
+                                 size_t capacity, size_t &used) {
   LoopGapAudit gap;
   LoopGapEpisodeAudit episode;
   BootAudit boot;
+  CrashAudit crash;
   if (decodeLoopGapAudit(extension, gap)) {
     formatLoopGapAudit(gap, output, capacity, used);
   } else if (decodeLoopGapEpisodeAudit(extension, episode)) {
     formatLoopGapEpisodeAudit(episode, output, capacity, used);
   } else if (decodeBootAudit(extension, boot)) {
-    formatBootAudit(boot, output, capacity, used);
+    formatBootAudit(boot, argument2, output, capacity, used);
+  } else if (decodeCrashAudit(extension, crash)) {
+    formatCrashAudit(crash, output, capacity, used);
   } else {
     return false;
   }

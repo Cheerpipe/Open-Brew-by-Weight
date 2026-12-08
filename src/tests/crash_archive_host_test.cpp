@@ -150,5 +150,75 @@ int main() {
         "corrupted committed dump survived download verification");
   check(crashArchiveClear() && crashArchiveStatus().count == 0,
         "confirmed archive clear failed");
+
+  // Boot reports. A saved dump names its task and PC in one record.
+  resetArchive();
+  stageCrash(20, 0x55);
+  crashArchivePrepareBoot();
+  crashArchiveSetBootId(21);
+  check(crashArchivePromote(5), "a promoted dump was not reported as saved");
+  CrashAddressRecord panic;
+  check(!crashArchiveTakePanicRecord(panic, false),
+        "a saved dump left its panic record behind");
+  CrashReport report = composeCrashReport(5, true, crashArchiveStatus(), nullptr);
+  check(report.records == 1 && report.bootId == 20 &&
+            report.audit[0].outcome == uint8_t(CrashOutcome::SAVED) &&
+            report.audit[0].resetReason == 5,
+        "saved dump report");
+
+  // A blank capture partition: the summary plus the RTC backtrace, which
+  // the boot then consumes.
+  resetArchive();
+  stageCrash(22, 0x66);
+  std::fill(fakeCapture.bytes.begin(), fakeCapture.bytes.end(), 0xFF);
+  arduino_panic_info_t deep;
+  deep.core = 0;
+  deep.pc = reinterpret_cast<void *>(0x40378000);
+  deep.backtrace_len = 30;
+  for (uint32_t i = 0; i < 30; ++i) deep.backtrace[i] = 0x42000000 + i;
+  crashArchiveRecordPanic(&deep);
+  crashArchivePrepareBoot();
+  crashArchiveSetBootId(23);
+  check(!crashArchivePromote(5) && crashArchiveStatus().state == CrashArchiveState::READY,
+        "a blank capture was promoted");
+  check(crashArchiveTakePanicRecord(panic, true) && !crashArchiveTakePanicRecord(panic, false),
+        "the panic record was not consumed");
+  report = composeCrashReport(5, false, crashArchiveStatus(), &panic);
+  const uint8_t kept = (CRASH_AUDIT_RECORDS - 1) * CRASH_AUDIT_FRAMES;
+  check(report.records == CRASH_AUDIT_RECORDS && report.bootId == 22 &&
+            report.pc == 0x40378000 &&
+            report.audit[0].outcome ==
+                (uint8_t(CrashOutcome::NOT_WRITTEN) | CRASH_FLAG_TRUNCATED) &&
+            report.audit[0].count == kept && report.audit[0].elfPrefix == 0x01000000 &&
+            report.audit[1].first == 1 && report.audit[1].frames[0] == 0x42000000 &&
+            report.audit[3].first == 15 && report.audit[3].count == CRASH_AUDIT_FRAMES &&
+            report.audit[3].frames[6] == 0x42000000 + kept - 1,
+        "blank capture report");
+  // A record an earlier boot left behind is reported even after a planned
+  // restart, without claiming this reset's cause.
+  report = composeCrashReport(3, false, crashArchiveStatus(), &panic);
+  check(report.records == CRASH_AUDIT_RECORDS && report.audit[0].resetReason == 0,
+        "stale panic record report");
+  check(composeCrashReport(3, false, crashArchiveStatus(), nullptr).records == 0,
+        "an ordinary boot reported a crash");
+  report = composeCrashReport(6, false, crashArchiveStatus(), nullptr);
+  check(report.records == 1 && report.bootId == 0 && report.audit[0].count == 0,
+        "a watchdog reset without a record must still report the missing dump");
+
+  // A refused capture keeps its panic record and reports one summary.
+  resetArchive();
+  stageCrash(24, 0x77);
+  fakeCaptureValid = false;
+  crashArchivePrepareBoot();
+  crashArchiveSetBootId(25);
+  check(!crashArchivePromote(4), "an invalid capture was promoted");
+  check(crashArchiveTakePanicRecord(panic, false) && crashArchiveTakePanicRecord(panic, false),
+        "a pending capture lost its panic record");
+  report = composeCrashReport(4, false, crashArchiveStatus(), &panic);
+  check(report.records == 1 && (report.audit[0].outcome & 0x0F) == uint8_t(CrashOutcome::INVALID) &&
+            (report.audit[0].outcome & CRASH_FLAG_CORE1) && report.audit[0].count == 2,
+        "refused capture report");
+  check(composeCrashReport(3, false, crashArchiveStatus(), &panic).records == 0,
+        "a refused capture was reported again after a planned restart");
   return 0;
 }

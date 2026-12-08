@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <stdio.h>
 
 namespace openbrewbyweight {
 
@@ -28,6 +29,36 @@ inline uint32_t resetHistoryChecksum(uint32_t seed,
     checksum = (checksum * 16777619UL) ^ history[i].uptimeMs;
   }
   return checksum;
+}
+
+inline const char *safetyResetReasonName(uint32_t code) {
+  switch (code) {
+    case 0: return "Unknown";
+    case 1: return "Power-on";
+    case 2: return "External";
+    case 3: return "Software";
+    case 4: return "Panic";
+    case 5: return "Interrupt WDT";
+    case 6: return "Task WDT";
+    case 7: return "Watchdog";
+    case 8: return "Deep sleep";
+    case 9: return "Brownout";
+    case 10: return "SDIO";
+    case 11: return "USB";
+    case 12: return "JTAG";
+    case 13: return "eFuse";
+    case 14: return "Power glitch";
+    case 15: return "CPU lockup";
+    default: return "Unknown";
+  }
+}
+
+// "7h 18m 1s", "18m 1s" or "1s": the uptime a reset ended.
+inline void formatResetUptime(uint32_t seconds, char *output, size_t capacity) {
+  const unsigned long h = seconds / 3600UL, m = seconds / 60UL % 60UL, s = seconds % 60UL;
+  if (h > 0) snprintf(output, capacity, "%luh %lum %lus", h, m, s);
+  else if (m > 0) snprintf(output, capacity, "%lum %lus", m, s);
+  else snprintf(output, capacity, "%lus", s);
 }
 
 }  // namespace openbrewbyweight

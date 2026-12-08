@@ -499,7 +499,8 @@ void startAfterBootRecovery() {
 
   logEmit(safetyResetStatus.unsafeReset ? LogLevel::WARNING : LogLevel::INFO,
           DebugCategory::BOOT, DebugCode::BOOT_RESET_REASON,
-          static_cast<int32_t>(safetyResetStatus.reasonCode));
+          static_cast<int32_t>(safetyResetStatus.reasonCode),
+          safetyResetUptimeSec(safetyResetStatus));
   logEmit(relaySafetyTimersReady ? LogLevel::INFO : LogLevel::CRITICAL,
           DebugCategory::BOOT, DebugCode::BOOT_SUBSYSTEM,
           BOOT_SUBSYSTEM_RELAY_TIMERS, relaySafetyTimersReady ? 1 : 0);
@@ -536,13 +537,14 @@ void startAfterBootRecovery() {
   }
 #endif
 
+  bool crashSaved = false;
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
   if (bootRecoveryAbandoned)
     logEmit(LogLevel::CRITICAL, DebugCategory::BOOT, DebugCode::BOOT_SUBSYSTEM,
             BOOT_SUBSYSTEM_RECOVERY, 0);
   publishBootRecoveryStack();
   crashArchiveSetBootId(bootIdentityDurable ? activationStores.bootId() : 0);
-  crashArchivePromote(safetyResetStatus.reasonCode);
+  crashSaved = crashArchivePromote(safetyResetStatus.reasonCode);
   // A planned restart resets through esp_restart(): write the trace back too.
   if (esp_register_shutdown_handler(&shotTraceWriteBackOnShutdown) != ESP_OK)
     serialTraceCategory(LogLevel::WARNING, DebugCategory::BOOT,
@@ -564,6 +566,7 @@ void startAfterBootRecovery() {
   // After the audit window is recovered, so the boot record takes the next
   // durable sequence.
   emitBootAuditRecord();
+  emitCrashCaptureRecords(crashSaved);
   recoverShotTraceAtBoot(safetyResetStatus.reasonCode);
   scaleProfiler().setContextProvider(&composeScaleProfileContext);
 
@@ -919,6 +922,31 @@ void captureLoopGapAudit(const LoopGap &gap, uint32_t epoch) {
       (runtimeConfig.performanceBoostEnabled ? GAP_CONTEXT_PERFORMANCE_BOOST : 0U));
 }
 
+// What became of the previous boot's crash (OpenBrewByWeightCrashArchive.h);
+// ESP-IDF reports a failed capture on the USB console only.
+void emitCrashCaptureRecords(bool crashSaved) {
+#ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
+  const CrashArchiveStatus archive = crashArchiveStatus();
+  const bool pending = archive.state != CrashArchiveState::READY &&
+                       archive.state != CrashArchiveState::UNSUPPORTED;
+  CrashAddressRecord panic;
+  const bool hasPanic = !crashSaved && crashArchiveTakePanicRecord(panic, !pending);
+  const CrashReport report = composeCrashReport(safetyResetStatus.reasonCode, crashSaved,
+                                                archive, hasPanic ? &panic : nullptr);
+  for (uint8_t i = 0; i < report.records; ++i) {
+    uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
+    encodeCrashAudit(report.audit[i], extension);
+    char detail[DEBUG_EVENT_TEXT_CAPACITY] = {};
+    size_t used = 0;
+    formatCrashAudit(report.audit[i], detail, sizeof(detail), used);
+    addDebugEventAudit(DebugCategory::BOOT, DebugCode::CRASH_CAPTURE, report.bootId,
+                       report.pc, used > 2 ? detail + 2 : detail, extension);
+  }
+#else
+  (void)crashSaved;
+#endif
+}
+
 // One audited record per boot: the firmware, machine build, reset reason and
 // power settings behind every later record (OpenBrewByWeightLoopGapAudit.h).
 void emitBootAuditRecord() {
@@ -933,7 +961,7 @@ void emitBootAuditRecord() {
   encodeBootAudit(boot, extension);
   addDebugEventAudit(DebugCategory::BOOT, DebugCode::BOOT_BANNER,
                      static_cast<int32_t>(activationStores.bootId()),
-                     static_cast<int32_t>(FW_VERSION_PACKED), nullptr, extension);
+                     safetyResetUptimeSec(safetyResetStatus), nullptr, extension);
 }
 
 bool controlHousekeepingDue(uint32_t now) {

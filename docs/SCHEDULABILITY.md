@@ -324,8 +324,12 @@ slept past its wake-up, which `missed ticks` on core 0 ties to a tick held off
 there; a long phase with little idle means the loop's own work; `during` and
 `last wait` name a lock or flash contender. Every boot also writes one
 `firmware boot` audit record with the firmware version, machine build, reset
-reason and the idle-saving and boost settings, so later records can be read
-against the configuration that produced them.
+reason, the uptime the previous run ended at, and the idle-saving and boost
+settings, so later records can be read against the configuration that
+produced them. A boot that follows a crash adds `crash capture` records: the
+fate of the core dump and, when none was kept, the panic callback's crash
+address, backtrace (up to 21 frames, 7 per record) and ELF fingerprint prefix
+from RTC memory.
 
 Older firmware reads these records too: the slot keeps its version and
 checksum, so a downgrade lists them with an empty detail instead of

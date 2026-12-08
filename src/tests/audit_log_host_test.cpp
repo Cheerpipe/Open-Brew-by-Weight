@@ -299,7 +299,7 @@ static void testLoopGapEpisodes() {
   char text[AUDIT_DETAIL_BYTES];
   size_t used = 0;
   text[0] = '\0';
-  assert(formatAuditExtension(extension, text, sizeof(text), used) && used > 0);
+  assert(formatAuditExtension(extension, 0, text, sizeof(text), used) && used > 0);
   // A new episode starts from scratch and records its first window.
   decision = tracker.onWindow(latched, 9000 + hour, 220, 1, 200, 80);
   assert(latched && decision.detail);
@@ -340,6 +340,63 @@ void testExportLineHoldsTheLongestDetail() {
   assert(strncmp(line, "2026-12-06 00:00:00 UTC\t", 24) == 0);
 }
 
+// Boot records name the reset and the uptime it ended; layout-3 records keep
+// arg2 as the packed version and show no uptime. Crash records spell the
+// capture outcome and the backtrace.
+void testBootAndCrashRecordDetail() {
+  AuditRecord record;
+  record.code = static_cast<uint8_t>(DebugCode::BOOT_BANNER);
+  record.argument1 = 342;
+  record.argument2 = 7 * 3600 + 18 * 60 + 1;
+  BootAudit boot;
+  snprintf(boot.version, sizeof(boot.version), "%s", "2.1.0+132763d");
+  snprintf(boot.machine, sizeof(boot.machine), "%s", "la-marzocco-li");
+  boot.resetReason = 5;
+  encodeBootAudit(boot, record.extension);
+  char detail[AUDIT_DETAIL_BYTES];
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  assert(strstr(detail, "firmware boot (bootId=342)") != nullptr);
+  assert(strstr(detail, "reset reason Interrupt WDT after 7h 18m 1s,") != nullptr);
+  record.extension[0] = AUDIT_LAYOUT_BOOT;
+  record.argument2 = 0x00020100;
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  assert(strstr(detail, "reset reason Interrupt WDT, idle") != nullptr);
+
+  record = AuditRecord{};
+  record.code = static_cast<uint8_t>(DebugCode::CRASH_CAPTURE);
+  record.argument1 = 341;
+  record.argument2 = static_cast<int32_t>(0x4201abcdU);
+  CrashAudit crash;
+  crash.outcome = static_cast<uint8_t>(CrashOutcome::NOT_WRITTEN) | CRASH_FLAG_CORE1 |
+                  CRASH_FLAG_TRUNCATED;
+  crash.resetReason = 5;
+  crash.elfPrefix = 0x1a2b3c4d;
+  crash.count = 21;
+  encodeCrashAudit(crash, record.extension);
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  assert(strcmp(detail, "crash of boot 341, PC 0x4201abcd; no core dump was written, "
+                        "reset Interrupt WDT, core 1, ELF 1a2b3c4d, 21 frames "
+                        "(more not kept)") == 0);
+  crash.first = 8;
+  crash.count = 2;
+  crash.frames[0] = 0x40378000;
+  crash.frames[1] = 0x4201abcd;
+  encodeCrashAudit(crash, record.extension);
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  assert(strstr(detail, "; frames 8-9: 0x40378000 0x4201abcd") != nullptr);
+  CrashAudit saved;
+  saved.outcome = static_cast<uint8_t>(CrashOutcome::SAVED);
+  snprintf(saved.task, sizeof(saved.task), "%s", "loopTask");
+  encodeCrashAudit(saved, record.extension);
+  CrashAudit decoded;
+  assert(decodeCrashAudit(record.extension, decoded) &&
+         strcmp(decoded.task, "loopTask") == 0 && decoded.first == 0);
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  assert(strstr(detail, "; core dump saved, task loopTask") != nullptr);
+  assert(auditWorthy(debugCodeDefaultLevel(DebugCode::CRASH_CAPTURE),
+                     DebugCode::CRASH_CAPTURE));
+}
+
 int main() {
   testClassification();
   testLatchCaptureAndPaging();
@@ -350,6 +407,7 @@ int main() {
   testTickOccupancy();
   testLoopGapEpisodes();
   testExportLineHoldsTheLongestDetail();
+  testBootAndCrashRecordDetail();
   printf("audit_log_host_test PASSED\n");
   return 0;
 }

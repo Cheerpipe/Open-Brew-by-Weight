@@ -938,10 +938,14 @@ the newest records (`sequence`, `wallSec`, `level`, `category`, `code`,
 human-readable detail, rebuilt from the record's
 stored arguments and excerpt — for example
 `health heap low free=31000 largest=12000 (limits 49152/16384 bytes)`. Loop-gap
-(`health loop gap high`, `health loop gap episode`) and boot (`firmware boot`)
-records store a binary context instead of an excerpt, and their `text` renders
-it after the headline, up to 383 characters; see
-[loop-gap audit records](SCHEDULABILITY.md#loop-gap-audit-records). The
+(`health loop gap high`, `health loop gap episode`), boot (`firmware boot`)
+and crash (`crash capture`) records store a binary context instead of an
+excerpt, and their `text` renders it after the headline, up to 383 characters;
+see [loop-gap audit records](SCHEDULABILITY.md#loop-gap-audit-records). A
+`firmware boot` record's `argument2` is the uptime, in seconds, at which the
+previous run ended (records from earlier firmware hold the packed firmware
+version there); a `crash capture` record's `argument1` is the crashed boot id
+(0 when unknown) and `argument2` the crash PC (0 when unknown). The
 debug export's `audit` section carries the same records for the whole
 retained window.
 

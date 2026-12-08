@@ -438,6 +438,15 @@ An incomplete panic or a reboot loop before the record is copied can leave
 fewer than two records. The screen reports an error if a temporary dump cannot
 be archived. The 8 MB profile does not offer persistent crash downloads.
 
+After every crash, the next startup adds a `crash capture` row to the log and
+the audit log. It says whether the core dump was saved and, if not, why: a
+dump that failed its check or could not be copied, or none written at all
+(ESP-IDF explains that last case only on the USB console). When no dump keeps
+the crash, the row and up to three `frames` rows that follow it hold the
+crash address, the backtrace the panic callback saw, and the start of the
+firmware ELF fingerprint, enough to decode the crash with the ELF of that
+exact build.
+
 If Wi-Fi, the scale or the machine cloud connection drops out intermittently,
 memory may be fragmented rather than short. **Diagnostic → HEAP → Heap map →
 download** saves a `heap-map.csv` file listing every block of the controller's
@@ -458,7 +467,8 @@ shows what happened in plain words (for example how low the memory fell or
 which task held a lock too long), and tapping a row unfolds the complete
 detail; a slow control-loop entry also names the CPU speed, the tasks that
 held each core and what the controller was doing at that moment, and each
-restart adds a `firmware boot` row with the version and reset reason. Phone screens leave out the level column; the unfolded detail still
+restart adds a `firmware boot` row with the version, the reset reason and how
+long the previous run lasted, to the minute. Phone screens leave out the level column; the unfolded detail still
 shows it. A missing time means the device clock was not yet synchronized when it
 happened. **Download**
 saves the whole saved log as a text file, and **Delete** there (or the
