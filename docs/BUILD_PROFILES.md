@@ -88,8 +88,8 @@ No flash, OTA upload, or hardware action is part of `build`.
 
 The Linea Mini R and Linea Mini profiles are **experimental**. They reuse the
 Linea Micra firmware, guided cleaning included, with each machine's own
-identity, and the project's author has neither machine to test them on. They may not work, and no support
-is offered beyond the Linea Micra. If you try one, you do so at your own risk;
+identity, and the project's author has neither machine to test them on. They
+may not work, and no support is offered beyond the Linea Micra. If you try one, you do so at your own risk;
 reports of what you find are welcome.
 
 Both use the same ESP32-S3 Relay X1 controller as the Micra. Build and install

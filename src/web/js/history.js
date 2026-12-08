@@ -125,11 +125,18 @@ function renderHistory() {
     R.wrapTimeEl(time, r);
     const dur = document.createElement("td");
     dur.className = "shotDur";
-    // A Full clean lasts minutes: "3m 48s" reads as a duration, not a time.
-    const sec = Math.round(r.durationS || 0);
+    // A Full clean lasts minutes: "3m 48s" reads as a duration, not a time;
+    // a zero part is left out ("3m", "45s").
+    const sec = Math.round(r.durationS || 0),
+      m = Math.floor(sec / 60);
     dur.innerHTML =
       r.type === "cleaning"
-        ? `${Math.floor(sec / 60)}<small>${__WEBUI_TEXT__("runtime.m")}</small> ${sec % 60}<small>${__WEBUI_TEXT__("runtime.s")}</small>`
+        ? [
+            m && `${m}<small>${__WEBUI_TEXT__("runtime.m")}</small>`,
+            (sec % 60 || !m) && `${sec % 60}<small>${__WEBUI_TEXT__("runtime.s")}</small>`,
+          ]
+            .filter(Boolean)
+            .join(" ")
         : (r.durationS || 0).toFixed(1) + `<small>${__WEBUI_TEXT__("runtime.s")}</small>`;
     const type = document.createElement("td");
     type.className = "histType";
