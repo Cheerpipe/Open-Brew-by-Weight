@@ -25,7 +25,7 @@
     applyCommonStatus: value => { common.push(value); mutable = !!value.configMutable; },
     applyPairingPrompt() {},
     setMutable: value => { mutable = value; }, noteReachOk: () => { reachOk++; }, noteReachFail() {}, hideHomeBoot() {},
-    clearCupWeights() {}, updateHeaderSignals() {}, updateHomeAdminActions() {}, setHomeSub() {},
+    clearCupWeights() {}, updateHeaderSignals() {}, cleanPaint() {}, updateHomeAdminActions() {}, setHomeSub() {},
     deactivateWebUi: (reason) => { owner = false; takenBy = reason; }, $: () => null, console: {error() {}}, ingestPresets() {},
   };
   vm.runInNewContext(validator + source, context);
@@ -308,7 +308,7 @@ int main(){
     performance: {now: () => perf}, statusUtcAnchorSec: 0, statusUtcAnchorAt: 0, statusLiveShot: false,
     viewStatusHandlers: {}, applyCommonStatus() {}, setMutable: on => { if (!on) mutableOff++; }, noteReachOk() {},
     noteReachFail: () => { reachFails++; },
-    hideHomeBoot() {}, clearCupWeights() {}, updateHeaderSignals() {}, updateHomeAdminActions() {},
+    hideHomeBoot() {}, clearCupWeights() {}, updateHeaderSignals() {}, cleanPaint() {}, updateHomeAdminActions() {},
     setHomeSub() {}, $: () => null,
   };
   vm.runInNewContext('var setupSession=false;' + source + ';this.setSetup=v=>{setupSession=v};this.ui=()=>uiState;' +

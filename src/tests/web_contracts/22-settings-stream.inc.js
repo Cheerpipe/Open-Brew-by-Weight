@@ -134,7 +134,7 @@
     performance: {now: () => 1}, statusUtcAnchorSec: 0, statusUtcAnchorAt: 0,
     viewStatusHandlers: {home() {}, settings: (s) => painted.push(s)},
     applyCommonStatus() {}, applyPairingPrompt() {}, setMutable() {}, noteReachOk() {}, noteReachFail() {},
-    hideHomeBoot() {}, clearCupWeights() {}, updateHeaderSignals() {}, updateHomeAdminActions() {},
+    hideHomeBoot() {}, clearCupWeights() {}, updateHeaderSignals() {}, cleanPaint() {}, updateHomeAdminActions() {},
     setHomeSub() {}, ingestPresets() {}, deactivateWebUi() {}, $: () => null, console: {error() {}},
   };
   vm.runInNewContext(validator + source, context);

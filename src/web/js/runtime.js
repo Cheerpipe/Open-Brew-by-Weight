@@ -5566,6 +5566,7 @@ function renderHomeStream() {
 }
 function invalidateHomeStream() {
   homeStale = true;
+  cleanPaint();
   homeResolve(false);
   setMutable(false);
   updateHeaderSignals();
@@ -8857,18 +8858,23 @@ function openCleaning(rinse) {
 }
 function cleanPaint() {
   const c = homeStatusCache()?.cleaning,
-    b = cleanBox;
-  if (!b || !c?.program || !c.status) return;
-  const active = c.status.view !== "idle",
-    S = c.program.stages[c.status.stage];
-  // The screen stays on while the open sheet follows a run (HTTPS only).
-  if (active && b.open && !document.hidden) {
-    if (!cleanLock && navigator.wakeLock)
-      cleanLock = navigator.wakeLock.request("screen").catch(() => null);
+    b = cleanBox,
+    active = !!c?.status && c.status.view !== "idle";
+  // The screen stays on while the open sheet follows a live run (HTTPS only);
+  // a refused request is asked again on the next paint.
+  if (active && b?.open && !document.hidden) {
+    if (!cleanLock && navigator.wakeLock) {
+      const p = navigator.wakeLock.request("screen").catch(() => {
+        if (cleanLock === p) cleanLock = null;
+      });
+      cleanLock = p;
+    }
   } else if (cleanLock) {
     cleanLock.then((l) => l?.release());
     cleanLock = null;
   }
+  if (!b || !c?.program || !c.status) return;
+  const S = c.program.stages[c.status.stage];
   b.peek.hidden = !active || b.open;
   b.peek.textContent = sub(__WEBUI_TEXT__("runtime.clean_peek"), [
     CLEAN_STAGE[S?.name || "dissolve"][0],
@@ -8898,7 +8904,7 @@ function cleanTick() {
   const left = Math.max(0, cleanClock.end - Date.now());
   if (Math.ceil(left / 1e3) !== +bar.dataset.s) return cleanPaint();
   bar.firstChild.style.width = 100 - (left / bar.dataset.total) * 100 + "%";
-  cleanRaf = requestAnimationFrame(cleanTick);
+  if (left) cleanRaf = requestAnimationFrame(cleanTick);
 }
 // Every Home frame: the sheet follows the program on whichever page is open.
 // A view that waits for the barista brings it up, as does a page opened while
