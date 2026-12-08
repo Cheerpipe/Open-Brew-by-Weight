@@ -76,7 +76,7 @@ inline uint32_t crashElfPrefix(const uint8_t *sha) {
          static_cast<uint32_t>(sha[2]) << 8 | sha[3];
 }
 
-inline CrashReport composeCrashReport(uint32_t resetReason, bool saved,
+inline CrashReport composeCrashReport(uint32_t resetReason, uint8_t romReason, bool saved,
                                       const CrashArchiveStatus &archive,
                                       const CrashAddressRecord *panic) {
   CrashReport report;
@@ -109,6 +109,10 @@ inline CrashReport composeCrashReport(uint32_t resetReason, bool saved,
   }
   // A record left by an earlier boot does not know this reset's cause.
   summary.resetReason = crashReset ? saturate8(resetReason) : 0;
+  // A watchdog that reset the chip itself never let the panic handler write
+  // the dump (an Interrupt WDT's second stage, for one).
+  if (crashReset && resetReason != 4 && romReason != 0 && !romResetIsSoftware(romReason))
+    summary.outcome |= CRASH_FLAG_HARDWARE;
   report.records = 1;
   if (panic == nullptr) return report;
   report.bootId = static_cast<int32_t>(panic->bootId);

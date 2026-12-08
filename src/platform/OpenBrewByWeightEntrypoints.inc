@@ -499,7 +499,8 @@ void startAfterBootRecovery() {
 
   logEmit(safetyResetStatus.unsafeReset ? LogLevel::WARNING : LogLevel::INFO,
           DebugCategory::BOOT, DebugCode::BOOT_RESET_REASON,
-          static_cast<int32_t>(safetyResetStatus.reasonCode),
+          static_cast<int32_t>((safetyResetStatus.reasonCode & 0xFFU) |
+                               (uint32_t(safetyResetStatus.romReasonCode) << 8)),
           safetyResetUptimeSec(safetyResetStatus));
   logEmit(relaySafetyTimersReady ? LogLevel::INFO : LogLevel::CRITICAL,
           DebugCategory::BOOT, DebugCode::BOOT_SUBSYSTEM,
@@ -931,8 +932,9 @@ void emitCrashCaptureRecords(bool crashSaved) {
                        archive.state != CrashArchiveState::UNSUPPORTED;
   CrashAddressRecord panic;
   const bool hasPanic = !crashSaved && crashArchiveTakePanicRecord(panic, !pending);
-  const CrashReport report = composeCrashReport(safetyResetStatus.reasonCode, crashSaved,
-                                                archive, hasPanic ? &panic : nullptr);
+  const CrashReport report =
+      composeCrashReport(safetyResetStatus.reasonCode, safetyResetStatus.romReasonCode,
+                         crashSaved, archive, hasPanic ? &panic : nullptr);
   for (uint8_t i = 0; i < report.records; ++i) {
     uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
     encodeCrashAudit(report.audit[i], extension);
@@ -955,6 +957,7 @@ void emitBootAuditRecord() {
   copyCString(boot.machine, sizeof(boot.machine), FW_MACHINE_COMPAT);
   boot.resetReason = saturate8(safetyResetStatus.reasonCode);
   boot.settings = static_cast<uint8_t>(
+      (safetyResetStatus.romReasonCode & BOOT_AUDIT_ROM_REASON_MASK) |
       (runtimeConfig.idlePowerSavingEnabled ? GAP_CONTEXT_IDLE_SAVING : 0U) |
       (runtimeConfig.performanceBoostEnabled ? GAP_CONTEXT_PERFORMANCE_BOOST : 0U));
   uint8_t extension[AUDIT_EXTENSION_BYTES] = {};

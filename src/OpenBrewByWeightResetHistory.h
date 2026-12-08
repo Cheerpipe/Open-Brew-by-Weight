@@ -53,6 +53,35 @@ inline const char *safetyResetReasonName(uint32_t code) {
   }
 }
 
+// The ESP32-S3 chip reset cause behind esp_reset_reason(): it tells a
+// software restart after a finished panic (3, 12) from a watchdog that reset
+// the chip in hardware. 0 when unknown.
+inline const char *romResetReasonName(uint8_t code) {
+  switch (code) {
+    case 0x01: return "power-on";
+    case 0x03: return "software, core";
+    case 0x05: return "deep sleep";
+    case 0x07: return "TIMG0 watchdog, core";
+    case 0x08: return "TIMG1 watchdog, core";
+    case 0x09: return "RTC watchdog, core";
+    case 0x0B: return "TIMG0 watchdog, CPU";
+    case 0x0C: return "software, CPU";
+    case 0x0D: return "RTC watchdog, CPU";
+    case 0x0F: return "brownout";
+    case 0x10: return "RTC watchdog, system";
+    case 0x11: return "TIMG1 watchdog, CPU";
+    case 0x12: return "super watchdog";
+    case 0x13: return "clock glitch";
+    case 0x14: return "eFuse CRC";
+    case 0x15: return "USB UART";
+    case 0x16: return "USB JTAG";
+    case 0x17: return "power glitch";
+    default: return "unknown";
+  }
+}
+
+inline bool romResetIsSoftware(uint8_t code) { return code == 0x03 || code == 0x0C; }
+
 // "7h 18m 1s", "18m 1s" or "1s": the uptime a reset ended.
 inline void formatResetUptime(uint32_t seconds, char *output, size_t capacity) {
   const unsigned long h = seconds / 3600UL, m = seconds / 60UL % 60UL, s = seconds % 60UL;

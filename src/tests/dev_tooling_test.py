@@ -1836,6 +1836,7 @@ profile_arch = {
               'CONFIG_SPIRAM_MODE_OCT=y',
               'CONFIG_SPIRAM_XIP_FROM_PSRAM=y',
               'CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y',
+              'CONFIG_APP_RETRIEVE_LEN_ELF_SHA=64',
               'CONFIG_MDNS_TASK_CREATE_FROM_INTERNAL=y'],
 }
 for arch, arch_selectors in profile_arch.items():

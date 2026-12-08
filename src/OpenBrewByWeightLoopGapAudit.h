@@ -361,11 +361,12 @@ struct LoopGapEpisodeAudit {
 // arg2 = packed firmware version (3) or the uptime the reset ended, s (5).
 constexpr size_t BOOT_AUDIT_VERSION_BYTES = 20;
 constexpr size_t BOOT_AUDIT_MACHINE_BYTES = 14;
+constexpr uint8_t BOOT_AUDIT_ROM_REASON_MASK = 0x3F;
 struct BootAudit {
   bool hasUptime = false;     // layout 5
   char version[BOOT_AUDIT_VERSION_BYTES + 1] = {};
   uint8_t resetReason = 0;
-  uint8_t settings = 0;       // GAP_CONTEXT_* power bits at boot
+  uint8_t settings = 0;       // GAP_CONTEXT_* power bits | chip reset cause (bits 0-5)
   char machine[BOOT_AUDIT_MACHINE_BYTES + 1] = {};
 };
 
@@ -387,6 +388,7 @@ constexpr uint8_t CRASH_AUDIT_TASK_BYTES = CRASH_AUDIT_FRAMES * 4;
 constexpr uint8_t CRASH_FLAG_CORE1 = 0x10;
 constexpr uint8_t CRASH_FLAG_CORRUPT = 0x20;     // backtrace ended corrupt
 constexpr uint8_t CRASH_FLAG_TRUNCATED = 0x40;   // more frames than recorded
+constexpr uint8_t CRASH_FLAG_HARDWARE = 0x80;    // a watchdog reset the chip, not the panic handler
 struct CrashAudit {
   uint8_t outcome = 0;        // CrashOutcome | CRASH_FLAG_* bits
   uint8_t resetReason = 0;
@@ -681,14 +683,16 @@ inline void formatLoopGapEpisodeAudit(const LoopGapEpisodeAudit &episode, char *
 
 inline void formatBootAudit(const BootAudit &boot, int32_t argument2, char *output,
                             size_t capacity, size_t &used) {
-  char uptime[24] = {};
+  char uptime[24] = {}, chip[40] = {};
   const bool hasUptime = boot.hasUptime && argument2 > 0;
   if (hasUptime) formatResetUptime(static_cast<uint32_t>(argument2), uptime, sizeof(uptime));
+  const uint8_t rom = boot.settings & BOOT_AUDIT_ROM_REASON_MASK;
+  if (rom != 0) snprintf(chip, sizeof(chip), " (chip: %s)", romResetReasonName(rom));
   loop_gap_audit_detail::append(
       output, capacity, used,
-      "; firmware %s, machine %s, reset reason %s%s%s, idle saving %s, boost %s",
+      "; firmware %s, machine %s, reset reason %s%s%s%s, idle saving %s, boost %s",
       boot.version, boot.machine[0] != '\0' ? boot.machine : "unknown",
-      safetyResetReasonName(boot.resetReason), hasUptime ? " after " : "", uptime,
+      safetyResetReasonName(boot.resetReason), chip, hasUptime ? " after " : "", uptime,
       (boot.settings & GAP_CONTEXT_IDLE_SAVING) ? "on" : "off",
       (boot.settings & GAP_CONTEXT_PERFORMANCE_BOOST) ? "on" : "off");
 }
@@ -727,6 +731,8 @@ inline void formatCrashAudit(const CrashAudit &crash, char *output, size_t capac
   if (crash.count > 0) append(output, capacity, used, ", %u frames", crash.count);
   if (crash.outcome & CRASH_FLAG_TRUNCATED) append(output, capacity, used, " (more not kept)");
   if (crash.outcome & CRASH_FLAG_CORRUPT) append(output, capacity, used, ", backtrace corrupt");
+  if (crash.outcome & CRASH_FLAG_HARDWARE)
+    append(output, capacity, used, ", the watchdog reset the chip before the panic handler finished");
 }
 
 // Latched loop-gap episodes (one health window per call). The first window at

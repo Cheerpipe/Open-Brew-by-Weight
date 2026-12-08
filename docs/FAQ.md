@@ -445,7 +445,8 @@ dump that failed its check or could not be copied, or none written at all
 the crash, the row and up to three `frames` rows that follow it hold the
 crash address, the backtrace the panic callback saw, and the start of the
 firmware ELF fingerprint, enough to decode the crash with the ELF of that
-exact build.
+exact build. When a watchdog reset the chip by itself before the panic
+handler could finish, the row says so: no dump could have been written.
 
 If Wi-Fi, the scale or the machine cloud connection drops out intermittently,
 memory may be fragmented rather than short. **Diagnostic → HEAP → Heap map →
@@ -467,7 +468,8 @@ shows what happened in plain words (for example how low the memory fell or
 which task held a lock too long), and tapping a row unfolds the complete
 detail; a slow control-loop entry also names the CPU speed, the tasks that
 held each core and what the controller was doing at that moment, and each
-restart adds a `firmware boot` row with the version, the reset reason and how
+restart adds a `firmware boot` row with the version, the reset reason (with
+the chip's own reset cause in parentheses) and how
 long the previous run lasted, to the minute. Phone screens leave out the level column; the unfolded detail still
 shows it. A missing time means the device clock was not yet synchronized when it
 happened. **Download**

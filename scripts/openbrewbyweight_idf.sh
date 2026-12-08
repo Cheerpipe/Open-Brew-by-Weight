@@ -553,6 +553,7 @@ obbw_idf_verify_production_profile() {
   )
   required+=("CONFIG_SPIRAM_XIP_FROM_PSRAM=y"
              "CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y"
+             "CONFIG_APP_RETRIEVE_LEN_ELF_SHA=64"
              "CONFIG_MDNS_TASK_CREATE_FROM_INTERNAL=y")
   # Admin unlock and remote machine control come only from this run's checked
   # -D defines, never from a retained menuconfig choice; the console follows

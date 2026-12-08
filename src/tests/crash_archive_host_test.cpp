@@ -160,7 +160,7 @@ int main() {
   CrashAddressRecord panic;
   check(!crashArchiveTakePanicRecord(panic, false),
         "a saved dump left its panic record behind");
-  CrashReport report = composeCrashReport(5, true, crashArchiveStatus(), nullptr);
+  CrashReport report = composeCrashReport(5, 0x0C, true, crashArchiveStatus(), nullptr);
   check(report.records == 1 && report.bootId == 20 &&
             report.audit[0].outcome == uint8_t(CrashOutcome::SAVED) &&
             report.audit[0].resetReason == 5,
@@ -183,7 +183,7 @@ int main() {
         "a blank capture was promoted");
   check(crashArchiveTakePanicRecord(panic, true) && !crashArchiveTakePanicRecord(panic, false),
         "the panic record was not consumed");
-  report = composeCrashReport(5, false, crashArchiveStatus(), &panic);
+  report = composeCrashReport(5, 0x0C, false, crashArchiveStatus(), &panic);
   const uint8_t kept = (CRASH_AUDIT_RECORDS - 1) * CRASH_AUDIT_FRAMES;
   check(report.records == CRASH_AUDIT_RECORDS && report.bootId == 22 &&
             report.pc == 0x40378000 &&
@@ -196,14 +196,24 @@ int main() {
         "blank capture report");
   // A record an earlier boot left behind is reported even after a planned
   // restart, without claiming this reset's cause.
-  report = composeCrashReport(3, false, crashArchiveStatus(), &panic);
+  report = composeCrashReport(3, 0x0C, false, crashArchiveStatus(), &panic);
   check(report.records == CRASH_AUDIT_RECORDS && report.audit[0].resetReason == 0,
         "stale panic record report");
-  check(composeCrashReport(3, false, crashArchiveStatus(), nullptr).records == 0,
+  check(composeCrashReport(3, 0x0C, false, crashArchiveStatus(), nullptr).records == 0,
         "an ordinary boot reported a crash");
-  report = composeCrashReport(6, false, crashArchiveStatus(), nullptr);
+  report = composeCrashReport(6, 0x0C, false, crashArchiveStatus(), nullptr);
   check(report.records == 1 && report.bootId == 0 && report.audit[0].count == 0,
         "a watchdog reset without a record must still report the missing dump");
+
+  // An Interrupt WDT whose second stage reset the chip: the panic handler
+  // never ran, so no dump and no record.
+  report = composeCrashReport(5, 0x08, false, crashArchiveStatus(), nullptr);
+  check(report.records == 1 && (report.audit[0].outcome & CRASH_FLAG_HARDWARE) &&
+            (report.audit[0].outcome & 0x0F) == uint8_t(CrashOutcome::NOT_WRITTEN),
+        "a hardware watchdog reset was not flagged");
+  check(!(composeCrashReport(4, 0x08, false, crashArchiveStatus(), nullptr).audit[0].outcome &
+          CRASH_FLAG_HARDWARE),
+        "a panic reset was flagged as hardware");
 
   // A refused capture keeps its panic record and reports one summary.
   resetArchive();
@@ -214,11 +224,11 @@ int main() {
   check(!crashArchivePromote(4), "an invalid capture was promoted");
   check(crashArchiveTakePanicRecord(panic, false) && crashArchiveTakePanicRecord(panic, false),
         "a pending capture lost its panic record");
-  report = composeCrashReport(4, false, crashArchiveStatus(), &panic);
+  report = composeCrashReport(4, 0x0C, false, crashArchiveStatus(), &panic);
   check(report.records == 1 && (report.audit[0].outcome & 0x0F) == uint8_t(CrashOutcome::INVALID) &&
             (report.audit[0].outcome & CRASH_FLAG_CORE1) && report.audit[0].count == 2,
         "refused capture report");
-  check(composeCrashReport(3, false, crashArchiveStatus(), &panic).records == 0,
+  check(composeCrashReport(3, 0x0C, false, crashArchiveStatus(), &panic).records == 0,
         "a refused capture was reported again after a planned restart");
   return 0;
 }

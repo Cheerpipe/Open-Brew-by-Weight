@@ -352,15 +352,18 @@ void testBootAndCrashRecordDetail() {
   snprintf(boot.version, sizeof(boot.version), "%s", "2.1.0+132763d");
   snprintf(boot.machine, sizeof(boot.machine), "%s", "la-marzocco-li");
   boot.resetReason = 5;
+  boot.settings = GAP_CONTEXT_IDLE_SAVING | 0x08;
   encodeBootAudit(boot, record.extension);
   char detail[AUDIT_DETAIL_BYTES];
   formatAuditRecordDetail(record, detail, sizeof(detail));
   assert(strstr(detail, "firmware boot (bootId=342)") != nullptr);
-  assert(strstr(detail, "reset reason Interrupt WDT after 7h 18m 1s,") != nullptr);
+  assert(strstr(detail, "reset reason Interrupt WDT (chip: TIMG1 watchdog, core) after "
+                        "7h 18m 1s, idle saving on") != nullptr);
   record.extension[0] = AUDIT_LAYOUT_BOOT;
   record.argument2 = 0x00020100;
   formatAuditRecordDetail(record, detail, sizeof(detail));
-  assert(strstr(detail, "reset reason Interrupt WDT, idle") != nullptr);
+  assert(strstr(detail, "reset reason Interrupt WDT (chip: TIMG1 watchdog, core), idle") !=
+         nullptr);
 
   record = AuditRecord{};
   record.code = static_cast<uint8_t>(DebugCode::CRASH_CAPTURE);

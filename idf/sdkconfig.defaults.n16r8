@@ -16,5 +16,8 @@ CONFIG_NVS_ALLOCATE_CACHE_IN_SPIRAM=y
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
 CONFIG_ESP_COREDUMP_CHECK_BOOT=y
 CONFIG_ESP_COREDUMP_MAX_TASKS_NUM=64
+# The dump summary names the whole firmware ELF SHA-256 (64 hex digits, 55 B
+# more DRAM than the 9-digit default) so a crash record matches its build.
+CONFIG_APP_RETRIEVE_LEN_ELF_SHA=64
 # The panic writer cannot safely read a task stack in cache-backed PSRAM.
 CONFIG_MDNS_TASK_CREATE_FROM_INTERNAL=y

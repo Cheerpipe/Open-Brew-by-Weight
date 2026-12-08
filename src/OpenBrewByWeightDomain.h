@@ -3017,12 +3017,19 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
                static_cast<long>(event.argument1));
       return true;
     case DebugCode::BOOT_RESET_REASON: {
-      // argument2: uptime the reset ended (s), 0 when unknown.
+      // argument1: reason | chip reset cause << 8; argument2: uptime the
+      // reset ended (s), 0 when unknown.
       char uptime[24] = {};
       formatResetUptime(static_cast<uint32_t>(event.argument2), uptime, sizeof(uptime));
-      snprintf(message, capacity, "reset reason %s%s%s",
-               safetyResetReasonName(static_cast<uint32_t>(event.argument1)),
-               event.argument2 > 0 ? " after " : "", event.argument2 > 0 ? uptime : "");
+      const uint8_t rom = static_cast<uint8_t>(event.argument1 >> 8);
+      snprintf(message, capacity, "reset reason %s%s%s%s%s",
+               safetyResetReasonName(static_cast<uint32_t>(event.argument1 & 0xFF)),
+               rom != 0 ? " (chip: " : "", rom != 0 ? romResetReasonName(rom) : "",
+               rom != 0 ? ")" : "", event.argument2 > 0 ? " after " : "");
+      if (event.argument2 > 0) {
+        const size_t used = strlen(message);
+        snprintf(message + used, capacity - used, "%s", uptime);
+      }
       return true;
     }
     case DebugCode::CRASH_CAPTURE:

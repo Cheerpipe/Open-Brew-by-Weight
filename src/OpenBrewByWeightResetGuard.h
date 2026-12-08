@@ -8,6 +8,7 @@
 
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
 #include <esp_attr.h>
+#include <esp_rom_sys.h>
 #include <esp_system.h>
 #endif
 
@@ -38,6 +39,8 @@ static_assert(std::is_trivially_default_constructible_v<SafetyResetRecord>);
 
 struct SafetyResetSnapshot {
   uint32_t reasonCode = 0;
+  // The chip's own reset cause (soc_reset_reason_t, CPU 0); 0 when unknown.
+  uint8_t romReasonCode = 0;
   uint32_t unsafeResetCount = 0;
   bool resetDuringClose = false;
   bool unsafeReset = false;
@@ -205,6 +208,9 @@ inline SafetyResetSnapshot beginSafetyResetGuard() {
       valid ? safetyResetRecord.unsafeResetCount : 0;
 
   snapshot.reasonCode = currentSafetyResetReasonCode();
+#ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
+  snapshot.romReasonCode = static_cast<uint8_t>(esp_rom_get_reset_reason(0));
+#endif
   const uint32_t previousUptimeMs =
       valid && safetyResetRecord.currentUptimeMsInverse ==
                    ~safetyResetRecord.currentUptimeMs
