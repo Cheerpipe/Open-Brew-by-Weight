@@ -90,4 +90,25 @@ inline void formatResetUptime(uint32_t seconds, char *output, size_t capacity) {
   else snprintf(output, capacity, "%lus", s);
 }
 
+// "reset reason Interrupt WDT (chip: TIMG1 watchdog, core) after 7h 18m 1s".
+// packed: reason | chip cause << 8; a zero cause or uptime (s) is left out.
+inline void formatResetReasonLine(int32_t packed, int32_t uptimeSec, char *output,
+                                  size_t capacity) {
+  char uptime[24] = {};
+  formatResetUptime(static_cast<uint32_t>(uptimeSec), uptime, sizeof(uptime));
+  const uint8_t rom = static_cast<uint8_t>(packed >> 8);
+  snprintf(output, capacity, "reset reason %s%s%s%s%s%s",
+           safetyResetReasonName(static_cast<uint32_t>(packed & 0xFF)),
+           rom != 0 ? " (chip: " : "", rom != 0 ? romResetReasonName(rom) : "",
+           rom != 0 ? ")" : "", uptimeSec > 0 ? " after " : "", uptimeSec > 0 ? uptime : "");
+}
+
+// The CRASH_CAPTURE headline: "crash of boot 341, PC 0x4201abcd" (no PC at 0).
+inline void formatCrashHeadline(int32_t bootId, int32_t pc, char *output, size_t capacity) {
+  const int used = snprintf(output, capacity, "crash of boot %ld", static_cast<long>(bootId));
+  if (pc != 0 && used > 0 && static_cast<size_t>(used) < capacity)
+    snprintf(output + used, capacity - used, ", PC 0x%08lx",
+             static_cast<unsigned long>(static_cast<uint32_t>(pc)));
+}
+
 }  // namespace openbrewbyweight

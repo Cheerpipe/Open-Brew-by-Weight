@@ -683,16 +683,12 @@ inline void formatLoopGapEpisodeAudit(const LoopGapEpisodeAudit &episode, char *
 
 inline void formatBootAudit(const BootAudit &boot, int32_t argument2, char *output,
                             size_t capacity, size_t &used) {
-  char uptime[24] = {}, chip[40] = {};
-  const bool hasUptime = boot.hasUptime && argument2 > 0;
-  if (hasUptime) formatResetUptime(static_cast<uint32_t>(argument2), uptime, sizeof(uptime));
-  const uint8_t rom = boot.settings & BOOT_AUDIT_ROM_REASON_MASK;
-  if (rom != 0) snprintf(chip, sizeof(chip), " (chip: %s)", romResetReasonName(rom));
+  char reason[96] = {};
+  formatResetReasonLine(boot.resetReason | (boot.settings & BOOT_AUDIT_ROM_REASON_MASK) << 8,
+                        boot.hasUptime ? argument2 : 0, reason, sizeof(reason));
   loop_gap_audit_detail::append(
-      output, capacity, used,
-      "; firmware %s, machine %s, reset reason %s%s%s%s, idle saving %s, boost %s",
-      boot.version, boot.machine[0] != '\0' ? boot.machine : "unknown",
-      safetyResetReasonName(boot.resetReason), chip, hasUptime ? " after " : "", uptime,
+      output, capacity, used, "; firmware %s, machine %s, %s, idle saving %s, boost %s",
+      boot.version, boot.machine[0] != '\0' ? boot.machine : "unknown", reason,
       (boot.settings & GAP_CONTEXT_IDLE_SAVING) ? "on" : "off",
       (boot.settings & GAP_CONTEXT_PERFORMANCE_BOOST) ? "on" : "off");
 }

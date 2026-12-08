@@ -2238,9 +2238,7 @@ enum class DebugCode : uint8_t {
   // A latched loop-gap episode: hourly while it lasts, then once when it
   // clears. argument1: episode max gap (ms); argument2: duration (s).
   HEALTH_LOOP_GAP_EPISODE,
-  // What became of a crash at the next boot (OpenBrewByWeightLoopGapAudit.h
-  // layout 4). argument1: crashed bootId (0: unknown); argument2: PC (0: none).
-  CRASH_CAPTURE
+  CRASH_CAPTURE  // OpenBrewByWeightLoopGapAudit.h layout 4; arg1: crashed bootId, arg2: PC
 };
 // Codes in use; a code appended above must move this (asserted after
 // debugCodeName).
@@ -2826,8 +2824,7 @@ constexpr const char *debugCodeName(DebugCode code) {
     case DebugCode::OTA_IMAGE_CONFIRMED: return "OTA image confirmed";
     case DebugCode::OTA_ROLLBACK_ARMED: return "OTA rollback armed";
     case DebugCode::OTA_ROLLBACK_FAILED: return "OTA rollback failed";
-    case DebugCode::RELAY_GPIO_DESYNC:
-      return "relay GPIO desync";
+    case DebugCode::RELAY_GPIO_DESYNC: return "relay GPIO desync";
     case DebugCode::CRASH_CAPTURE: return "crash capture";
   }
   return "unknown";
@@ -3016,29 +3013,11 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
       snprintf(message, capacity, "firmware boot (bootId=%ld)",
                static_cast<long>(event.argument1));
       return true;
-    case DebugCode::BOOT_RESET_REASON: {
-      // argument1: reason | chip reset cause << 8; argument2: uptime the
-      // reset ended (s), 0 when unknown.
-      char uptime[24] = {};
-      formatResetUptime(static_cast<uint32_t>(event.argument2), uptime, sizeof(uptime));
-      const uint8_t rom = static_cast<uint8_t>(event.argument1 >> 8);
-      snprintf(message, capacity, "reset reason %s%s%s%s%s",
-               safetyResetReasonName(static_cast<uint32_t>(event.argument1 & 0xFF)),
-               rom != 0 ? " (chip: " : "", rom != 0 ? romResetReasonName(rom) : "",
-               rom != 0 ? ")" : "", event.argument2 > 0 ? " after " : "");
-      if (event.argument2 > 0) {
-        const size_t used = strlen(message);
-        snprintf(message + used, capacity - used, "%s", uptime);
-      }
+    case DebugCode::BOOT_RESET_REASON:
+      formatResetReasonLine(event.argument1, event.argument2, message, capacity);
       return true;
-    }
     case DebugCode::CRASH_CAPTURE:
-      snprintf(message, capacity, "crash of boot %ld", static_cast<long>(event.argument1));
-      if (event.argument2 != 0) {
-        const size_t used = strlen(message);
-        snprintf(message + used, capacity - used, ", PC 0x%08lx",
-                 static_cast<unsigned long>(static_cast<uint32_t>(event.argument2)));
-      }
+      formatCrashHeadline(event.argument1, event.argument2, message, capacity);
       return true;
     case DebugCode::BOOT_RECOVERY_STACK:
       snprintf(message, capacity, "%s left %ld B of loopTask stack unused",
