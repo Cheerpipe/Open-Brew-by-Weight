@@ -1109,6 +1109,50 @@ esp_err_t OpenBrewByWeightNetwork::historyDeleteHandler(httpd_req_t *request) {
 
 // Verbose audit hunt session toggle: marked DEBUG codes join the latch for
 // thirty minutes. Needs a synced clock (the deadline is wall-clock based).
+// Admin's deliberate crash, to verify crash capture over Wi-Fi. It rides the
+// planned restart (the shot wins, the relay opens first, a fault restart drops
+// it); a full or failed archive refuses it, so a test never evicts a real crash.
+esp_err_t OpenBrewByWeightNetwork::crashTestHandler(httpd_req_t *request) {
+  OpenBrewByWeightNetwork &self = *instance_;
+  if (!self.requireAdminUnlock(request)) return ESP_OK;
+  if (!self.historyMutationAllowed(request, self.controlGate()))
+    return sendError(request, STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
+                     nullptr, "CRASH_TEST_REQUIRES_IDLE");
+  const CrashArchiveStatus archive = crashArchiveStatus();
+  if (archive.state != CrashArchiveState::READY || archive.count >= 2)
+    return sendError(request, STATUS_CONFLICT, "CRASH_TEST_ARCHIVE_UNAVAILABLE",
+                     nullptr, "CRASH_TEST_ARCHIVE_UNAVAILABLE");
+  const esp_err_t bodyStatus = self.lockJsonBody(request, nullptr, "BOUNDED_JSON_REQUIRED");
+  if (bodyStatus != ESP_OK) return bodyStatus;
+  cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
+  static const char *const fields[] = {"confirm", "mode"};
+  char confirm[16] = {}, name[24] = {};
+  const bool parsed = root != nullptr && jsonHasOnlyUniqueFields(root, fields, 2) &&
+                      jsonString(root, "confirm", confirm, sizeof(confirm), false) &&
+                      jsonString(root, "mode", name, sizeof(name), false) &&
+                      strcmp(confirm, "CRASH_TEST") == 0;
+  if (root != nullptr) cJSON_Delete(root);
+  self.unlockJsonBody();
+  const CrashTestMode mode = parsed ? crashTestModeFromName(name) : CrashTestMode::NONE;
+  if (mode == CrashTestMode::NONE)
+    return sendError(request, STATUS_UNPROCESSABLE, "CRASH_TEST_NOT_CONFIRMED",
+                     nullptr, "CRASH_TEST_NOT_CONFIRMED");
+  if (!crashTestArm(mode))
+    return sendError(request, STATUS_CONFLICT, "CRASH_TEST_PENDING", nullptr,
+                     "CRASH_TEST_PENDING");
+  // Logged before the restart is queued, so the restart waits for this record.
+  self.log(DebugCategory::SYSTEM, DebugCode::CRASH_TEST, static_cast<int32_t>(mode));
+  WebCommand restart;
+  restart.type = WebCommandType::RESTART;
+  restart.requestId = self.allocateRequestId();
+  if (!self.callbacks_.enqueueWebCommand(restart)) {
+    crashTestTake();
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL", nullptr,
+                     "CONTROL_QUEUE_FULL");
+  }
+  return self.sendAccepted(request, restart.requestId, nullptr);
+}
+
 esp_err_t OpenBrewByWeightNetwork::auditVerboseHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   const esp_err_t bodyStatus =

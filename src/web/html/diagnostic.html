@@ -1402,5 +1402,32 @@
         </div>
       </form>
     </dialog>
+    <dialog id="crashTestDialog" class="logSheet" aria-labelledby="crashTestTitle">
+      <form method="dialog">
+        <h2 id="crashTestTitle">{{webui:diagnostic.crash_test_title}}</h2>
+        <p class="fieldHint">{{webui:diagnostic.crash_test_hint}}</p>
+        <div class="setupChoices" role="radiogroup" aria-labelledby="crashTestTitle">
+          <label class="setupChoice"
+            ><input type="radio" name="crashTestMode" value="interrupt_watchdog" checked /><span
+              ><b>{{webui:diagnostic.crash_test_interrupt}}</b
+              ><small>{{webui:diagnostic.crash_test_interrupt_hint}}</small></span
+            ></label
+          >
+          <label class="setupChoice"
+            ><input type="radio" name="crashTestMode" value="hardware_watchdog" /><span
+              ><b>{{webui:diagnostic.crash_test_hardware}}</b
+              ><small>{{webui:diagnostic.crash_test_hardware_hint}}</small></span
+            ></label
+          >
+        </div>
+        <div class="btnBar">
+          <button class="btnGlyph" type="submit" value="cancel" formnovalidate>
+            <span class="t">{{webui:shell.cancel}}</span></button
+          ><button class="btnGlyph btnInvert" type="submit" value="crash">
+            <span class="t">{{webui:diagnostic.crash_test_go}}</span>
+          </button>
+        </div>
+      </form>
+    </dialog>
   </fieldset>
 </div>

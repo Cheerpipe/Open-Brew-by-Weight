@@ -431,6 +431,7 @@ esp_err_t OpenBrewByWeightNetwork::ownedApiHandler(httpd_req_t *request) {
       {"/api/v1/debug/export", HTTP_GET, debugExportHandler, false, false, true},
       {"/api/v1/diagnostic/crashes", HTTP_GET, crashArchiveDownloadHandler},
       {"/api/v1/diagnostic/crashes/empty", HTTP_POST, crashArchiveClearHandler},
+      {"/api/v1/diagnostic/crashes/test", HTTP_POST, crashTestHandler},
       {"/api/v1/diagnostic/audit/empty", HTTP_POST, auditLogClearHandler},
       {"/api/v1/diagnostic/audit", HTTP_GET, auditLogExportHandler},
       {"/api/v1/diagnostic/heap-map", HTTP_GET, heapMapDownloadHandler, false, false, true},

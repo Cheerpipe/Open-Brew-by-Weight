@@ -829,6 +829,7 @@ class OpenBrewByWeightNetwork {
   static esp_err_t rootHandler(httpd_req_t *request);
   static esp_err_t crashArchiveDownloadHandler(httpd_req_t *request);
   static esp_err_t crashArchiveClearHandler(httpd_req_t *request);
+  static esp_err_t crashTestHandler(httpd_req_t *request);
   static esp_err_t auditLogClearHandler(httpd_req_t *request);
   static esp_err_t auditLogExportHandler(httpd_req_t *request);
   static esp_err_t heapMapDownloadHandler(httpd_req_t *request);

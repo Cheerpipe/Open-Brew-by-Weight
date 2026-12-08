@@ -398,6 +398,15 @@ void testBootAndCrashRecordDetail() {
   assert(strstr(detail, "; core dump saved, task loopTask") != nullptr);
   assert(auditWorthy(debugCodeDefaultLevel(DebugCode::CRASH_CAPTURE),
                      DebugCode::CRASH_CAPTURE));
+
+  AuditRecord test{};
+  test.code = static_cast<uint8_t>(DebugCode::CRASH_TEST);
+  test.argument1 = static_cast<int32_t>(crashTestModeFromName("hardware_watchdog"));
+  formatAuditRecordDetail(test, detail, sizeof(detail));
+  assert(strcmp(detail, "hardware watchdog armed") == 0);
+  assert(crashTestModeFromName("interrupt_watchdog") == CrashTestMode::INTERRUPT_WATCHDOG);
+  assert(crashTestModeFromName("panic") == CrashTestMode::NONE);
+  assert(auditWorthy(debugCodeDefaultLevel(DebugCode::CRASH_TEST), DebugCode::CRASH_TEST));
 }
 
 int main() {

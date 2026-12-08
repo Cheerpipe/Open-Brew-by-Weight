@@ -1043,6 +1043,9 @@ void loop() {
       serviceSafetyHeartbeat(false);
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
       recordResetUptime(millis(), true);
+      // An Admin crash test replaces a planned restart, never a fault one.
+      const CrashTestMode crashTest = crashTestTake();
+      if (!faultRestart) crashTestRun(crashTest);
       ESP.restart();
 #else
       (void)consumeSafeRestartRequest();

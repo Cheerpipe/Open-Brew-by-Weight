@@ -25,6 +25,7 @@ constexpr DebugCode AUDIT_WARNING_ALLOWLIST[] = {
     DebugCode::HEALTH_LOOP_GAP_EPISODE,
     DebugCode::SYSTEM_LOG_OVERRUN,
     DebugCode::RELAY_GPIO_DESYNC,
+    DebugCode::CRASH_TEST,
     DebugCode::SAFETY_LOCKOUT_ACTIVE,
     DebugCode::CIRCUIT_ARM_FAILED,
     DebugCode::INITIALIZATION_FAILED,

@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 namespace openbrewbyweight {
 
@@ -109,6 +110,19 @@ inline void formatCrashHeadline(int32_t bootId, int32_t pc, char *output, size_t
   if (pc != 0 && used > 0 && static_cast<size_t>(used) < capacity)
     snprintf(output + used, capacity - used, ", PC 0x%08lx",
              static_cast<unsigned long>(static_cast<uint32_t>(pc)));
+}
+
+// The watchdog an Admin crash test trips; the value is CRASH_TEST argument1
+// in the audit log: append only.
+enum class CrashTestMode : uint8_t { NONE, INTERRUPT_WATCHDOG, HARDWARE_WATCHDOG };
+inline const char *crashTestModeName(int32_t mode) {
+  return mode == 1 ? "interrupt watchdog" : mode == 2 ? "hardware watchdog" : "unknown";
+}
+inline CrashTestMode crashTestModeFromName(const char *name) {
+  if (name == nullptr) return CrashTestMode::NONE;
+  if (strcmp(name, "interrupt_watchdog") == 0) return CrashTestMode::INTERRUPT_WATCHDOG;
+  return strcmp(name, "hardware_watchdog") == 0 ? CrashTestMode::HARDWARE_WATCHDOG
+                                                : CrashTestMode::NONE;
 }
 
 }  // namespace openbrewbyweight

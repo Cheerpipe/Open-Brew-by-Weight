@@ -478,6 +478,10 @@ params substituted in order (see the example above).
 | ``CRASH_CLEAR_REQUIRES_READY`` | Stop the cycle and wait for Ready before emptying crashes. |
 | ``CRASH_DELETE_NOT_CONFIRMED`` | Confirm crash deletion explicitly. |
 | ``CRASH_ERASE_FAILED`` | Crash records could not be erased. |
+| ``CRASH_TEST_ARCHIVE_UNAVAILABLE`` | Download and empty the saved crash records before running a crash test. |
+| ``CRASH_TEST_NOT_CONFIRMED`` | Choose a crash test and confirm it explicitly. |
+| ``CRASH_TEST_PENDING`` | A crash test is already waiting to run. |
+| ``CRASH_TEST_REQUIRES_IDLE`` | Finish the shot or cleaning and wait for Ready before running a crash test. |
 | ``FIELD_ENABLED_MUST_BE_BOOLEAN`` | enabled must be a boolean. |
 | ``HISTORY_DELETE_REQUIRES_IDLE`` | Stop the cycle, switch the physical activator OFF, and wait for Ready before deleting history records. |
 | ``HISTORY_RECORD_ID_REQUIRED`` | A non-zero history record id is required. |

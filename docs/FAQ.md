@@ -448,6 +448,22 @@ firmware ELF fingerprint, enough to decode the crash with the ELF of that
 exact build. When a watchdog reset the chip by itself before the panic
 handler could finish, the row says so: no dump could have been written.
 
+To check that crashes are recorded, unlock Admin and choose **test** next to
+the Coredump count. Pick one of two tests and confirm:
+
+- **Interrupt watchdog**: one processor core freezes. After the restart, the
+  log shows `reset reason Interrupt WDT`, a `crash capture` row that says the
+  core dump was saved, and the Coredump count goes up by one.
+- **Hardware watchdog**: both cores freeze, so the chip resets before anything
+  can be saved. The log shows `chip: TIMG1 watchdog` and a `crash capture` row
+  saying the watchdog reset the chip before the panic handler finished.
+
+The controller waits until no shot or cleaning is running, never brews during
+the test, and is back on Wi-Fi in about a minute. A `crash test` row in the log
+marks the crash as one you asked for. The test is offered only while the
+archive has room, so it never replaces a real crash record: download and empty
+the archive first if it already holds two.
+
 If Wi-Fi, the scale or the machine cloud connection drops out intermittently,
 memory may be fragmented rather than short. **Diagnostic → HEAP → Heap map →
 download** saves a `heap-map.csv` file listing every block of the controller's

@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <atomic>
 #include <type_traits>
 
 #include "OpenBrewByWeightLoopGapAudit.h"
@@ -156,5 +157,18 @@ bool crashArchiveTakePanicRecord(CrashAddressRecord &out, bool consume);
 CrashArchiveStatus crashArchiveStatus(bool verifyDumps = false);
 bool crashArchiveRead(uint8_t slot, size_t offset, void *output, size_t length);
 bool crashArchiveClear();
+
+// An Admin crash test: armed by the Web handler, which then queues a planned
+// restart; the restart point takes it and crashes instead of restarting.
+inline std::atomic<uint8_t> g_crashTestMode{0};
+inline bool crashTestArm(CrashTestMode mode) {
+  uint8_t none = 0;
+  return mode != CrashTestMode::NONE &&
+         g_crashTestMode.compare_exchange_strong(none, static_cast<uint8_t>(mode));
+}
+inline CrashTestMode crashTestArmed() { return static_cast<CrashTestMode>(g_crashTestMode.load()); }
+inline CrashTestMode crashTestTake() { return static_cast<CrashTestMode>(g_crashTestMode.exchange(0)); }
+// Returns only for NONE.
+void crashTestRun(CrashTestMode mode);
 
 }  // namespace openbrewbyweight

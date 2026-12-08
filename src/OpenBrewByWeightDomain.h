@@ -2238,11 +2238,12 @@ enum class DebugCode : uint8_t {
   // A latched loop-gap episode: hourly while it lasts, then once when it
   // clears. argument1: episode max gap (ms); argument2: duration (s).
   HEALTH_LOOP_GAP_EPISODE,
-  CRASH_CAPTURE  // OpenBrewByWeightLoopGapAudit.h layout 4; arg1: crashed bootId, arg2: PC
+  CRASH_CAPTURE,  // OpenBrewByWeightLoopGapAudit.h layout 4; arg1: crashed bootId, arg2: PC
+  CRASH_TEST     // Admin armed a deliberate crash; arg1: CrashTestMode
 };
 // Codes in use; a code appended above must move this (asserted after
 // debugCodeName).
-constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::CRASH_CAPTURE) + 1U;
+constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::CRASH_TEST) + 1U;
 
 enum class ScheduledRestartCause : uint8_t {
   NONE = 0,
@@ -2555,6 +2556,7 @@ inline LogLevel debugCodeDefaultLevel(DebugCode code) {
     case DebugCode::MACHINE_MUX_WAIT:
     case DebugCode::SCHEDULED_RESTART_FIRED:
     case DebugCode::SCHEDULED_RESTART_SKIPPED:
+    case DebugCode::CRASH_TEST:
     case DebugCode::BLE_LINK_PARAMS_OVERRIDDEN:
     case DebugCode::SCALE_LATE_TARE_RECOGNIZED:
     case DebugCode::SCALE_LATE_TARE_UNDONE:
@@ -2671,14 +2673,11 @@ constexpr const char *debugCodeName(DebugCode code) {
     case DebugCode::SCALE_CONNECTED: return "scale connected";
     case DebugCode::SCALE_DISCONNECTED: return "scale disconnected";
     case DebugCode::SCALE_TIMER_START_OK: return "scale timer started";
-    case DebugCode::SCALE_TIMER_START_FAILED:
-      return "scale timer start failed";
+    case DebugCode::SCALE_TIMER_START_FAILED: return "scale timer start failed";
     case DebugCode::SCALE_TIMER_STOP_OK: return "scale timer stopped";
-    case DebugCode::SCALE_TIMER_STOP_FAILED:
-      return "scale timer stop failed";
+    case DebugCode::SCALE_TIMER_STOP_FAILED: return "scale timer stop failed";
     case DebugCode::SCALE_BEEP_OK: return "scale first-drop beep sent";
-    case DebugCode::SCALE_BEEP_FAILED:
-      return "scale first-drop beep failed";
+    case DebugCode::SCALE_BEEP_FAILED: return "scale first-drop beep failed";
     case DebugCode::SCALE_BEEP_UNSUPPORTED:
       return "scale has no state-safe beep command";
     case DebugCode::SCALE_PADDLE_REMINDER_BEEP_OK:
@@ -2730,12 +2729,9 @@ constexpr const char *debugCodeName(DebugCode code) {
     case DebugCode::NETWORK_RESET: return "network settings reset";
     case DebugCode::DEVICE_PASSWORD_RESET: return "Device password restored";
     case DebugCode::FACTORY_RESET: return "factory settings restored";
-    case DebugCode::MAINTENANCE_RESERVED:
-      return "maintenance lease reserved";
-    case DebugCode::MAINTENANCE_COMPLETED:
-      return "maintenance lease completed";
-    case DebugCode::MAINTENANCE_CANCELED:
-      return "maintenance lease canceled";
+    case DebugCode::MAINTENANCE_RESERVED: return "maintenance lease reserved";
+    case DebugCode::MAINTENANCE_COMPLETED: return "maintenance lease completed";
+    case DebugCode::MAINTENANCE_CANCELED: return "maintenance lease canceled";
     case DebugCode::COMMAND_RETRY: return "durable command retry";
     case DebugCode::COMMAND_FAILED: return "durable command failed";
     case DebugCode::SCALE_EVENT_DROPPED: return "scale event dropped";
@@ -2826,6 +2822,7 @@ constexpr const char *debugCodeName(DebugCode code) {
     case DebugCode::OTA_ROLLBACK_FAILED: return "OTA rollback failed";
     case DebugCode::RELAY_GPIO_DESYNC: return "relay GPIO desync";
     case DebugCode::CRASH_CAPTURE: return "crash capture";
+    case DebugCode::CRASH_TEST: return "crash test";
   }
   return "unknown";
 }
@@ -3018,6 +3015,9 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
       return true;
     case DebugCode::CRASH_CAPTURE:
       formatCrashHeadline(event.argument1, event.argument2, message, capacity);
+      return true;
+    case DebugCode::CRASH_TEST:
+      snprintf(message, capacity, "%s armed", crashTestModeName(event.argument1));
       return true;
     case DebugCode::BOOT_RECOVERY_STACK:
       snprintf(message, capacity, "%s left %ld B of loopTask stack unused",

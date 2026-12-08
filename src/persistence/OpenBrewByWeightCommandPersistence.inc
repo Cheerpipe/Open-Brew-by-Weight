@@ -465,6 +465,11 @@ bool plannedRestartMustWait() {
     return false;
   }
   if (pendingFinalize.pending) return true;
+  if (crashTestArmed() != CrashTestMode::NONE) {
+    // Its CRASH_TEST record must be durable first; the lease pauses the flush.
+    TaskLockGuard lock(debugLogMutex);
+    if (auditLog.hasPending()) return true;
+  }
   TaskLockGuard lock(shotStoreMutex);
   return shotLog.dirty() || shotCurvesSavePending() || historyLog.dirty() ||
          lastShotNvsDirty;

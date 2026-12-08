@@ -5,10 +5,12 @@
 #include "OpenBrewByWeightFlashIoScratch.h"
 #include <esp_app_desc.h>
 #include <esp_core_dump.h>
+#include <esp_ipc.h>
 #include <esp_partition.h>
 #include <esp_rom_crc.h>
 #include <psa/crypto.h>
 #include <string.h>
+#include <xtensa/xtruntime.h>
 #else
 #include <string.h>
 #endif
@@ -392,6 +394,27 @@ bool crashArchiveClear() {
   unlockFlashIo();
   return ok && scanned;
 }
+
+#ifndef OPEN_BREW_BY_WEIGHT_CRASH_HOST_TEST
+namespace {
+// Level 3 (portDISABLE_INTERRUPTS) leaves the level-4 interrupt watchdog live,
+// so it panics and the core dump runs. Level 5 masks it too: with both cores
+// parked there, its second stage resets the chip before any panic handler.
+[[noreturn]] void crashTestSpin(void *aboveWatchdog) {
+  if (aboveWatchdog != nullptr) (void)XTOS_SET_INTLEVEL(5);
+  else portDISABLE_INTERRUPTS();
+  for (;;) __asm__ __volatile__("nop");
+}
+}  // namespace
+
+void crashTestRun(CrashTestMode mode) {
+  if (mode == CrashTestMode::NONE) return;
+  static uint8_t token;
+  void *const above = mode == CrashTestMode::HARDWARE_WATCHDOG ? &token : nullptr;
+  if (above != nullptr) (void)esp_ipc_call(xPortGetCoreID() ^ 1U, crashTestSpin, above);
+  crashTestSpin(above);
+}
+#endif
 
 }  // namespace openbrewbyweight
 #endif

@@ -2364,6 +2364,9 @@ export function init() {
     $("logJumpDialog").returnValue === "go" && jumpLog(checkLogDialog($("logJumpDialog")));
   $("logExportDialog").onclose = () =>
     $("logExportDialog").returnValue === "dl" && exportLogHistory(logExportRange());
+  $("crashTestDialog").onclose = () =>
+    $("crashTestDialog").returnValue === "crash" &&
+    runCrashTest($("crashTestDialog").querySelector(":checked").value);
   $("auditVerboseButton").onclick = () => toggleAuditHunt();
   $("auditClearButton").onclick = () => emptyAudit();
   $("auditExportButton").onclick = () => exportAudit();
@@ -2546,33 +2549,34 @@ function updateCrashRow(s) {
   const value = $("crashArchiveValue");
   const count = s.crashCount || 0,
     supported = s.crashState !== 1,
-    usable =
-      !!R.webUiOwner &&
-      (R.adminUnlockedFor(s) || !!s.development) &&
-      supported &&
-      count > 0 &&
-      !crashBusy;
-  if (unchanged(value, [count, supported, usable, s.crashState > 1])) return;
+    admin = !!R.webUiOwner && (R.adminUnlockedFor(s) || !!s.development) && supported && !crashBusy,
+    usable = admin && count > 0,
+    // A crash test needs a healthy archive with room: it never evicts a real crash.
+    testable = admin && s.crashState === 0 && count < 2;
+  if (unchanged(value, [count, supported, usable, testable, s.crashState > 1])) return;
   value.replaceChildren();
   const n = document.createElement("span");
   n.textContent = supported ? count : __WEBUI_TEXT__("diagnostic.unavailable");
   if (supported && count > 0) n.className = "stateFault";
   value.append(n);
-  if (usable)
-    for (const [label, action] of [
-      [__WEBUI_TEXT__("diagnostic.download"), downloadCrashes],
-      [__WEBUI_TEXT__("diagnostic.empty"), emptyCrashes],
-    ]) {
-      value.append(" - ");
-      const l = document.createElement("a");
-      l.href = "#";
-      l.textContent = label;
-      l.onclick = () => {
-        if (!crashBusy) action();
-        return false;
-      };
-      value.append(l);
-    }
+  const actions = usable
+    ? [
+        [__WEBUI_TEXT__("diagnostic.download"), downloadCrashes],
+        [__WEBUI_TEXT__("diagnostic.empty"), emptyCrashes],
+      ]
+    : [];
+  if (testable) actions.push([__WEBUI_TEXT__("diagnostic.crash_test"), openCrashTest]);
+  for (const [label, action] of actions) {
+    value.append(" - ");
+    const l = document.createElement("a");
+    l.href = "#";
+    l.textContent = label;
+    l.onclick = () => {
+      if (!crashBusy) action();
+      return false;
+    };
+    value.append(l);
+  }
   if (s.crashState > 1)
     value.append(
       document.createTextNode(" (" + __WEBUI_TEXT__("diagnostic.crash_capture_error") + ")"),
@@ -2604,6 +2608,27 @@ async function downloadCrashes() {
     R.message(__WEBUI_TEXT__("diagnostic.ok"), "ok");
   } catch (e) {
     R.message(R.formatCommandError(__WEBUI_TEXT__("diagnostic.crash_download_failed"), e), "error");
+  } finally {
+    crashBusy = false;
+    await R.refreshStatus();
+  }
+}
+function openCrashTest() {
+  const d = $("crashTestDialog");
+  d.querySelector('[value="interrupt_watchdog"]').checked = true;
+  d.returnValue = "";
+  R.openModal(d);
+}
+async function runCrashTest(mode) {
+  crashBusy = true;
+  try {
+    await R.api("/api/v1/diagnostic/crashes/test", {
+      method: "POST",
+      body: JSON.stringify({ confirm: "CRASH_TEST", mode }),
+    });
+    R.message(__WEBUI_TEXT__("diagnostic.crash_test_armed"), "ok");
+  } catch (e) {
+    R.message(R.formatCommandError(__WEBUI_TEXT__("diagnostic.crash_test_failed"), e), "error");
   } finally {
     crashBusy = false;
     await R.refreshStatus();

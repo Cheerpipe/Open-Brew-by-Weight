@@ -766,15 +766,15 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
   const value = {children: [], replaceChildren() { this.children = []; },
     append(...nodes) { this.children.push(...nodes); }};
   const misc = {append() {}};
-  let downloads = 0, empties = 0;
+  let downloads = 0, empties = 0, tests = 0;
   const build = (busy) => new Function('$', '__WEBUI_TEXT__', 'R', 'crashBusy',
-      'downloadCrashes', 'emptyCrashes', 'document',
+      'downloadCrashes', 'emptyCrashes', 'openCrashTest', 'document',
       blockAt(viewJs.diagnostic, 'function unchanged(') + blockAt(viewJs.diagnostic, 'function fillRows(') + source.slice(first, last) + ';return updateCrashRow;')(
     id => id === 'crashArchiveValue' ? value
         : id === 'crashArchiveRow' ? {} : {closest: () => misc},
     key => key,
     {webUiOwner: true, adminUnlockedFor: (s) => !!s.adminUnlocked}, busy,
-    () => { downloads++; }, () => { empties++; },
+    () => { downloads++; }, () => { empties++; }, () => { tests++; },
     {createElement: tag => ({tag, className: '', _text: '',
         get textContent() { return this._text; },
         set textContent(v) { this._text = String(v); }}),
@@ -803,8 +803,17 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
     throw new Error('Development builds must keep the coredump actions available');
   }
   children = render({...admin, crashCount: 0});
-  if (children[0].textContent !== '0' || children[0].className || links(children).length) {
-    throw new Error('An empty archive must show a plain zero without actions');
+  if (children[0].textContent !== '0' || children[0].className ||
+      links(children).join('|') !== 'test') {
+    throw new Error('An empty archive must show a plain zero and only the crash test');
+  }
+  children = render({...admin, crashCount: 1});
+  if (links(children).join('|') !== 'download|empty|test') {
+    throw new Error('An archive with room must offer the crash test after its actions');
+  }
+  children = render({...admin, crashCount: 0, crashState: 2});
+  if (links(children).length) {
+    throw new Error('A crash test must not be offered while the capture needs attention');
   }
   children = render({...admin, crashState: 1});
   if (children[0].textContent !== 'unavailable' || children[0].className || links(children).length) {
@@ -820,8 +829,12 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
     throw new Error('A capture error must be reported next to the still-usable actions');
   }
   const [download] = render(admin).filter(n => n.tag === 'a');
-  if (download.onclick() !== false || downloads !== 1 || empties !== 0) {
+  if (download.onclick() !== false || downloads !== 1 || empties !== 0 || tests !== 0) {
     throw new Error('The Download link must trigger only its own action');
+  }
+  const test = render({...admin, crashCount: 0}).find(n => n.tag === 'a');
+  if (test.onclick() !== false || tests !== 1 || downloads !== 1) {
+    throw new Error('The Test link must open only the crash test dialog');
   }
 }
 if (!codeIncludes(ui, 'id="shotTable"') ||

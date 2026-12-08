@@ -7723,6 +7723,29 @@ void r23d_restart_waits_for_unpersisted_shot_records() {
   CHECK(maintenanceLease.active && !lastShotNvsDirty);
 }
 
+// An armed crash test restarts only once its CRASH_TEST record is durable.
+void r23e_crash_test_restart_waits_for_its_audit_record() {
+  resetHarness(false, false);
+  reachReadyFromBoot();
+  CHECK(crashTestArm(CrashTestMode::HARDWARE_WATCHDOG));
+  CHECK(!crashTestArm(CrashTestMode::INTERRUPT_WATCHDOG));
+  addDebugEvent(DebugCategory::SYSTEM, DebugCode::CRASH_TEST, 2);
+  WebCommand command;
+  command.type = WebCommandType::RESTART;
+  command.requestId = 80;
+  processWebCommand(command);
+  CHECK(plannedRestartHeld && !maintenanceLease.active);
+  {
+    TaskLockGuard lock(debugLogMutex);
+    CHECK(auditLog.hasPending());
+    auditLog.clear();
+  }
+  runLoopAfter(1);
+  CHECK(maintenanceLease.active);
+  CHECK(crashTestTake() == CrashTestMode::HARDWARE_WATCHDOG);
+  CHECK(crashTestArmed() == CrashTestMode::NONE);
+}
+
 // A paused shot-store image must be acknowledged before maintenance (factory
 // reset) runs, or the resumed write would land over the reset slot.
 void r23b_maintenance_waits_for_shot_store_persist() {
@@ -27626,6 +27649,7 @@ const TestCase testCases[] = {
     {"R23", r23_maintenance_is_canceled_fail_open_by_physical_paddle},
     {"R23b", r23b_maintenance_waits_for_shot_store_persist},
     {"R23d", r23d_restart_waits_for_unpersisted_shot_records},
+    {"R23e", r23e_crash_test_restart_waits_for_its_audit_record},
     {"R23c", r23c_la_marzocco_settings_save_without_a_lease},
     {"R24", r24_web_control_is_available_without_session_owner},
     {"R25", r25_critical_scale_mailbox_never_blocks_and_keeps_latest},
