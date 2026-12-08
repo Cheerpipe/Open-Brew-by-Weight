@@ -3,8 +3,9 @@
 Open Brew by Weight has a native Home Assistant integration. It shows each shot
 on your dashboard a moment after it ends, lets you switch presets and flip the
 header's **How shots stop** toggles from Home Assistant, and gives you a safe
-restart button. It runs entirely on your local network and never starts or
-stops the espresso machine.
+restart button. On a La Marzocco machine it can also turn the machine on and
+off, once you allow it. It runs entirely on your local network and never
+starts or stops a shot.
 
 The integration lives in its own repository:
 **[Cheerpipe/ha-open-brew-by-weight](https://github.com/Cheerpipe/ha-open-brew-by-weight)**.
@@ -76,6 +77,31 @@ Entity IDs are built from that name.
 - **Update the integration first.** When a firmware release adds a new kind of
   value, such as a new stop reason, update the integration before the
   firmware. An older integration can't label values it hasn't seen.
+
+## Turn the machine on and off
+
+On a La Marzocco machine, Home Assistant adds a **Machine power** switch. It
+shows whether the machine is on or in standby, and you can use it in
+automations, for example to start heating before you wake up.
+
+- **Allow it first.** Turning the machine on or off from Home Assistant works
+  only while **Allow turning the Micra on and off** is on in
+  [Admin → Machine control](../settings/machine-control.md), the same switch
+  that offers the power button on Home. Until then the switch still shows the
+  machine's state, and Home Assistant tells you where to allow it when you
+  try to use it.
+- **Never during a shot.** The machine isn't switched on or off during a
+  shot, a rinse, a backflush or any other active cycle; try again when it
+  ends.
+- **The switch follows the machine.** It changes once La Marzocco confirms
+  the new state, also when the machine is switched from the La Marzocco app
+  or with the scale. It shows as unavailable while the controller can't tell,
+  for example when **Show power state** is off in Settings.
+- **Heating with nobody around is your call.** Switching the machine on from
+  an automation means it heats up with nobody next to it.
+
+Every request from Home Assistant appears in the Web UI log, including the
+ones the controller refused and why.
 
 ## Check delivery from the controller
 

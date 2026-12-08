@@ -173,6 +173,14 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     const uint32_t shotEpoch = self.callbacks_.shotLogEpoch ? self.callbacks_.shotLogEpoch() : 0;
     char firmware[32] = {};
     sanitizeJsonEmbed(FW_VERSION, firmware, sizeof(firmware));
+    // La Marzocco builds offer the machine power switch and its state.
+    const char *machineCapability = "";
+    char machinePower[40] = "";
+#if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION == OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
+    machineCapability = ",\"machine_power_v1\"";
+    snprintf(machinePower, sizeof(machinePower), "\"machinePower\":\"%s\",",
+             machinePowerName(laMarzoccoMachinePower(machineIntegrationStatus().assumedPower)));
+#endif
     const int written = snprintf(
         self.workBuf_->statusJson, NetworkWorkBuf::kStatusJson,
         "{\"apiVersion\":2,\"minimumClientApiVersion\":2,"
@@ -184,8 +192,8 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
         "\"ip\":\"%s\",\"mdnsHost\":\"%s\","
         "\"capabilities\":[\"webhook_v1\",\"preset_select_v1\","
         "\"quick_settings_v1\",\"restart_v1\",\"stored_shots_v1\","
-        "\"preset_rules_v1\",\"last_shot_curve_v1\",\"stats_charts_v1\"],"
-        "\"shotState\":\"%s\",\"bootId\":%lu,\"activePresetId\":%u,"
+        "\"preset_rules_v1\",\"last_shot_curve_v1\",\"stats_charts_v1\"%s],"
+        "%s\"shotState\":\"%s\",\"bootId\":%lu,\"activePresetId\":%u,"
         "\"presetRevision\":%lu,\"quickSettings\":%s,"
         "\"lastShot\":%s,"
         "\"lastActivation\":%s,\"stats\":%s,\"shotEpoch\":%lu,\"companion\":%s,"
@@ -194,6 +202,7 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
         OPEN_BREW_BY_WEIGHT_HARDWARE_PROFILE_ID, FW_BOARD_ARCH_STRING,
         OPEN_BREW_BY_WEIGHT_MACHINE_BRAND " " OPEN_BREW_BY_WEIGHT_MACHINE_MODEL,
         OPEN_BREW_BY_WEIGHT_MACHINE_PROFILE_ID, currentIp, mdnsHost,
+        machineCapability, machinePower,
         control.activeCycle ? "brewing" : "idle",
         static_cast<unsigned long>(control.bootId),
         static_cast<unsigned>(recipe.presets.activeId),
@@ -527,6 +536,23 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     }
     return self.sendAccepted(request, command.requestId,
                              "\"apiVersion\":1");
+  }
+
+  // Turns the machine on or into standby through the Web UI's own power path.
+  if (apiUriMatches(uri, "/api/v1/integration/machine/power") &&
+      request->method == HTTP_POST) {
+    const esp_err_t bodyStatus = self.lockJsonBody(
+        request, nullptr, "BOUNDED_JSON_REQUIRED");
+    if (bodyStatus != ESP_OK) return bodyStatus;
+    cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
+    bool on = false;
+    const bool parsed = parseIntegrationMachinePowerRequest(root, on);
+    if (root != nullptr) cJSON_Delete(root);
+    self.unlockJsonBody();
+    if (!parsed)
+      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
+                       nullptr, "LA_MARZOCCO_POWER_FIELDS_REQUIRED");
+    return self.machinePowerRequest(request, on, "Home Assistant");
   }
 
   if (apiUriMatches(uri, "/api/v1/integration/restart") &&

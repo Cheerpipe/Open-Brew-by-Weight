@@ -124,6 +124,21 @@ void restart_requires_exact_empty_object() {
   CHECK(!parseIntegrationRestartRequest(nullptr));
 }
 
+void machine_power_requires_exactly_one_boolean() {
+  const char *cases[] = {R"({"on":true})", R"({"on":false})", "{}", "null", "[]",
+                         R"({"on":1})", R"({"on":"true"})", R"({"On":true})",
+                         R"({"on":true,"extra":true})"};
+  for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); ++index) {
+    cJSON *root = cJSON_Parse(cases[index]);
+    bool on = index != 0;
+    CHECK(parseIntegrationMachinePowerRequest(root, on) == (index < 2));
+    if (index < 2) CHECK(on == (index == 0));
+    cJSON_Delete(root);
+  }
+  bool on = false;
+  CHECK(!parseIntegrationMachinePowerRequest(nullptr, on));
+}
+
 void queue_rejection_rolls_back_only_its_staging_slot() {
   uint32_t staged = 17;
   rollbackIntegrationStagedRequest(staged, 16);
@@ -213,6 +228,7 @@ int main() {
   valid_quick_settings_map_exactly();
   malformed_quick_settings_fail_closed();
   restart_requires_exact_empty_object();
+  machine_power_requires_exactly_one_boolean();
   queue_rejection_rolls_back_only_its_staging_slot();
   stats_json_preserves_independent_metrics();
   std::cout << "integration request parser: " << failures << " failures\n";

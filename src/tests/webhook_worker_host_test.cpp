@@ -448,6 +448,16 @@ static void testIntegrationPayloads() {
   event.activationType = static_cast<uint8_t>(HistoryType::CLEANING);
   assert(WebhookDispatcherTest::payload(d, event, payload, sizeof(payload)));
   assert(strstr(payload, "\"type\":\"cleaning\"") != nullptr);
+
+  event = WebhookEvent{};
+  event.type = WebhookEventType::MACHINE_POWER;
+  event.machinePower = MachinePower::OFF;
+  assert(WebhookDispatcherTest::payload(d, event, payload, sizeof(payload)));
+  assert(strstr(payload, "\"event\":\"machine_power\"") != nullptr);
+  assert(strstr(payload, "\"power\":\"off\"}") != nullptr);
+  event.machinePower = MachinePower::UNKNOWN;
+  assert(WebhookDispatcherTest::payload(d, event, payload, sizeof(payload)));
+  assert(strstr(payload, "\"power\":\"unknown\"}") != nullptr);
 }
 static void testFailedDeliveryRetriesWithBackoff() {
   for (unsigned scenario = 0; scenario != 3; ++scenario) {

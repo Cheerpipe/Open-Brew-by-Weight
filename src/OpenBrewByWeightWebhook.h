@@ -10,6 +10,7 @@
 #include "OpenBrewByWeightDomain.h"
 #include "OpenBrewByWeightHistoryTypes.h"
 #include "OpenBrewByWeightIntegrationState.h"
+#include "OpenBrewByWeightPowerPolicy.h"
 #include "OpenBrewByWeightPsram.h"
 #include "OpenBrewByWeightTaskMutex.h"
 #include "OpenBrewByWeightUtf8.h"
@@ -188,7 +189,9 @@ enum class WebhookEventType : uint8_t {
   IP_CHANGED,
   // Integration-state event mirroring the newest activation-history record;
   // sent only while the native integration owns the callback.
-  ACTIVATION_HISTORY
+  ACTIVATION_HISTORY,
+  // The machine's assumed power changed (La Marzocco builds only).
+  MACHINE_POWER
 };
 
 enum class WebhookRequestPhase : uint8_t {
@@ -266,6 +269,7 @@ struct WebhookEvent {
   char shotType[16] = {};
   char stopDetail[32] = {};
   char ipAddress[16] = {};
+  MachinePower machinePower = MachinePower::UNKNOWN;
 };
 
 struct WebhookStatus {
@@ -373,7 +377,7 @@ class WebhookDispatcher {
   SemaphoreHandle_t lifecycleMutex_ = nullptr;
   SemaphoreHandle_t workerStopped_ = nullptr;
   bool stopAfterDrain_ = false;
-  int8_t queuedStates_[4] = {};
+  int8_t queuedStates_[5] = {};
   QueueHandle_t queue_ = nullptr;
   StaticQueue_t queueControl_ = {};
   uint8_t *queueStorage_ = nullptr;

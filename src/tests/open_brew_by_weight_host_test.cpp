@@ -306,6 +306,9 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   hostControllerStartedWebhookEvent = WebhookEvent{};
   hostIpChangedWebhookCount = 0;
   hostIpChangedWebhookAddress[0] = '\0';
+  hostMachinePowerWebhookCount = 0;
+  hostMachinePowerWebhookPower = MachinePower::UNKNOWN;
+  webhookMachinePower = MachinePower::UNKNOWN;
   g_wallClock.reset();
   runtimePersistPending = false;
   runtimePersistFailed = false;
@@ -24639,6 +24642,32 @@ void pow07_machine_power_state_drives_idle() {
   CHECK(powerAppliedProfile.load() == PowerProfile::COOLDOWN);
 }
 
+// Home Assistant's power switch hears each change of the assumed power once,
+// and nothing while the machine is busy: the change waits for the cycle's end.
+void pow08_machine_power_change_reports_webhook_once() {
+  resetHarness(false, false);
+  reachReadyFromBoot();
+  CHECK(servicePowerManagement());
+  CHECK(hostMachinePowerWebhookCount == 0);
+  hostMachinePowerState = MachinePower::ON;
+  CHECK(servicePowerManagement());
+  CHECK(servicePowerManagement());
+  CHECK(hostMachinePowerWebhookCount == 1);
+  CHECK(hostMachinePowerWebhookPower == MachinePower::ON);
+  session.active = true;
+  hostMachinePowerState = MachinePower::OFF;
+  CHECK(servicePowerManagement());
+  CHECK(hostMachinePowerWebhookCount == 1);
+  session.active = false;
+  CHECK(servicePowerManagement());
+  CHECK(hostMachinePowerWebhookCount == 2);
+  CHECK(hostMachinePowerWebhookPower == MachinePower::OFF);
+  hostMachinePowerState = MachinePower::UNKNOWN;
+  CHECK(servicePowerManagement());
+  CHECK(hostMachinePowerWebhookCount == 3);
+  CHECK(hostMachinePowerWebhookPower == MachinePower::UNKNOWN);
+}
+
 void pow02_idle_scan_preserves_saved_preference() {
   resetHarness(false, false);
   applyLiveBleScanIntensity(BleScanIntensity::AGGRESSIVE);
@@ -27482,6 +27511,7 @@ const TestCase testCases[] = {
     {"POW04", pow04_ble_policy_failure_recovery},
     {"POW05", pow05_power_config_command_and_persistence},
     {"POW07", pow07_machine_power_state_drives_idle},
+    {"POW08", pow08_machine_power_change_reports_webhook_once},
     {"T01", t01_boot_with_paddle_off},
     {"T02", t02_boot_with_activator_on},
     {"T02B", t02b_off_wake_bypasses_brew_guards_and_records_power_on},

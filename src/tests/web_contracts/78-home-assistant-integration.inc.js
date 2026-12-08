@@ -7,6 +7,7 @@
     '/api/v1/integration/presets', '/api/v1/integration/presets/active',
     '/api/v1/integration/quick-settings', '/api/v1/integration/restart',
     '/api/v1/integration/shots/last', '/api/v1/integration/stats',
+    '/api/v1/integration/machine/power',
   ]) {
     if (!integrationApi.includes(route))
       throw new Error(`Missing Home Assistant integration route: ${route}`);
@@ -33,12 +34,19 @@
       !firmware.includes('pendingPresetPersistence')) {
     throw new Error('Webhook v1 must preserve preset provenance and emit persisted preset snapshots');
   }
+  // Power goes only through the Web UI's gated path (Admin → Machine control,
+  // idle controller), offered on La Marzocco builds alone.
+  if (!integrationApi.includes('return self.machinePowerRequest(request, on, "Home Assistant");') ||
+      !integrationApi.includes('machineCapability = ",\\"machine_power_v1\\"";')) {
+    throw new Error('Home Assistant machine power must reuse the gated Web UI power path');
+  }
   if (integrationApi.includes('/start') || integrationApi.includes('/stop') ||
       integrationApi.includes('relayClose') || integrationApi.includes('REMOTE_START')) {
     throw new Error('The Home Assistant API must not expose machine actuation');
   }
   if (!integrationApi.includes('parseIntegrationQuickSettingRequest(root, parsedRequest)') ||
       !integrationApi.includes('parseIntegrationRestartRequest(root)') ||
+      !integrationApi.includes('parseIntegrationMachinePowerRequest(root, on)') ||
       !integrationApi.includes('rollbackIntegrationStagedRequest(self.stagedPresetRequestId_') ||
       !integrationApi.includes('STATUS_BAD_REQUEST, "INVALID_REQUEST"')) {
     throw new Error('Integration mutations must use the host-tested bounded parsers and HTTP 400 contract');

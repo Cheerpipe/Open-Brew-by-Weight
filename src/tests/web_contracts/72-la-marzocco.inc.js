@@ -1068,13 +1068,15 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   apply(heating(1300, 1300));
   assert(!button.classList.contains('ringOn'), 'no ring when the estimate is not after the start');
 }
-// Two independent gates (AC3): the HTTP action checks the switch, with no
-// Admin unlock, then the account, an idle controller and Wi-Fi; its only queue
-// entry marks every request MANUAL whatever the caller set, and the service
-// lets a manual request through only on the switch.
+// Two independent gates (AC3): the shared power path (Web UI and Home
+// Assistant) checks the switch, with no Admin unlock, then the account, an
+// idle controller and Wi-Fi; its only queue entry marks every request MANUAL
+// whatever the caller set, and the service lets a manual request through only
+// on the switch.
 {
-  const power = laMarzoccoWeb.slice(laMarzoccoWeb.indexOf('if (strcmp(action, "power") == 0) {'),
-      laMarzoccoWeb.indexOf('const bool relist ='));
+  const power = laMarzoccoWeb.slice(
+      laMarzoccoWeb.indexOf('esp_err_t OpenBrewByWeightNetwork::machinePowerRequest('),
+      laMarzoccoWeb.indexOf('esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler('));
   const order = ['if (!powerControl)',
     '"MACHINE_POWER_DISABLED"', '"LA_MARZOCCO_NOT_READY"', 'controlAllowsConfiguration(gate)',
     '"MACHINE_POWER_REQUIRES_READY"', 'if (!staReady())', '"LA_MARZOCCO_STA_REQUIRED"',
@@ -1082,7 +1084,8 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   const at = order.map((needle) => power.indexOf(needle));
   if (at.some((i) => i < 0) || at.some((i, n) => n && i < at[n - 1]) ||
       power.includes('requireAdminUnlock') || !power.includes('STATUS_FORBIDDEN') || !power.includes('static RefusalLog refusals;') ||
-      !laMarzoccoWeb.includes('powerControl = self.settings_.runtime.machinePowerControlEnabled;') ||
+      !power.includes('powerControl = settings_.runtime.machinePowerControlEnabled;') ||
+      !laMarzoccoWeb.includes('return self.machinePowerRequest(request, powerOn, "Web UI");') ||
       !laMarzoccoWeb.includes('(strcmp(action, "power") == 0 || !jsonFieldPresent(root, "on"))') ||
       !laMarzoccoWeb.includes('cJSON_GetArraySize(root) != 2 || !jsonBoolean(root, "on", powerOn)') ||
       !laMarzoccoService.includes('if (request.origin == LaMarzoccoRequestOrigin::MANUAL) return manual;') ||

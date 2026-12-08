@@ -61,7 +61,9 @@ control, anyone who can open the Web UI can turn the machine on and off.
 - With the switch off, the controller refuses every request to turn the
   machine on or off, whichever app, script or device sends it, including Home
   Assistant and the Companion. It never forwards such a request to La
-  Marzocco.
+  Marzocco. With it on, the
+  [Home Assistant](../features/home-assistant.md#turn-the-machine-on-and-off)
+  **Machine power** switch works too.
 - The machine is never switched on or off during a shot or any other active
   cycle.
 - The Web UI log records every request the controller accepts, and the ones

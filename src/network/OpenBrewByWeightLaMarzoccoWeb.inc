@@ -43,6 +43,75 @@ bool laMarzoccoGraceCodeFromSeconds(int16_t seconds, uint8_t &code) {
   return false;
 }
 
+// The cloud is reachable only from station mode with the setup AP closed.
+bool OpenBrewByWeightNetwork::staReady() {
+  const NetworkStatusSnapshot network = snapshot();
+  return network.staState == StaState::CONNECTED && network.wifiConfigured &&
+         network.iface.staIp[0] != '\0' && !network.apActive;
+}
+
+// Turns the selected machine on or into standby for the Web UI and Home
+// Assistant alike. Gated here and, independently, in the La Marzocco service:
+// with Machine control off no client turns the machine on or off. The switch
+// is the owner's consent, so no Admin unlock is required.
+esp_err_t OpenBrewByWeightNetwork::machinePowerRequest(httpd_req_t *request, bool powerOn,
+                                                       const char *source) {
+#if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION != OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
+  (void)powerOn;
+  (void)source;
+  return sendError(request, "404 Not Found", "UNSUPPORTED_MACHINE",
+                   nullptr, "UNSUPPORTED_MACHINE");
+#else
+  bool powerControl = false, accountConfigured = false;
+  dataMux_.lock();
+  powerControl = settings_.runtime.machinePowerControlEnabled;  // Admin → Machine control
+  accountConfigured = settings_.laMarzocco.accountConfigured;
+  dataMux_.unlock();
+  const ControlGateSnapshot gate = controlGate();
+  const char *const turn = powerOn ? "on" : "off";
+  const auto refused = [turn, source](const char *reason) {
+    static RefusalLog refusals;
+    if (const uint32_t count = refusals.due())
+      lifecycleLogf("Machine power: refused %lu manual request(s), the last from %s to turn %s (%s)",
+                    static_cast<unsigned long>(count), source, turn, reason);
+  };
+  if (!powerControl) {
+    refused("Machine control is off");
+    return sendError(request, STATUS_FORBIDDEN, "MACHINE_POWER_DISABLED",
+                     nullptr, "MACHINE_POWER_DISABLED");
+  }
+  if (!accountConfigured) {
+    refused("no La Marzocco account");
+    return sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_NOT_READY",
+                     nullptr, "LA_MARZOCCO_NOT_READY");
+  }
+  // Never around a shot or another cycle, whatever the unsafe override says.
+  if (!controlAllowsConfiguration(gate)) {
+    refused("a cycle is active");
+    return sendError(request, STATUS_CONFLICT, "MACHINE_POWER_REQUIRES_READY",
+                     nullptr, "MACHINE_POWER_REQUIRES_READY");
+  }
+  // Never queued while the cloud is out of reach: it would run whenever
+  // Wi-Fi came back, long after the person pressed the button.
+  if (!staReady()) {
+    refused("no Wi-Fi connection");
+    return sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_STA_REQUIRED",
+                     nullptr, "LA_MARZOCCO_STA_REQUIRED");
+  }
+  LaMarzoccoRequest integrationRequest = {};
+  integrationRequest.requestId = allocateRequestId();
+  integrationRequest.type = powerOn ? LaMarzoccoRequestType::SET_POWER_ON
+                                    : LaMarzoccoRequestType::SET_STANDBY;
+  if (!queueMachineIntegrationRequest(integrationRequest)) {
+    refused("busy");
+    return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY",
+                     nullptr, "LA_MARZOCCO_BUSY");
+  }
+  lifecycleLogf("Machine power: manual request from %s to turn %s accepted", source, turn);
+  return sendAccepted(request, integrationRequest.requestId);
+#endif
+}
+
 esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION != OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
   return sendError(request, "404 Not Found", "UNSUPPORTED_MACHINE",
@@ -112,11 +181,9 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
     }
   } sensitiveWiper(username, password, candidate);
   uint32_t currentRevision = 0;
-  bool powerControl = false;  // Admin → Machine control
   self.dataMux_.lock();
   candidate = self.settings_.laMarzocco;
   currentRevision = self.settings_.storageRevision;
-  powerControl = self.settings_.runtime.machinePowerControlEnabled;
   self.dataMux_.unlock();
 
   uint8_t connectionType = candidate.connectionType;
@@ -263,58 +330,8 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
                      parseError.reason, parseError.params);
   }
 
-  // The cloud is reachable only from station mode with the setup AP closed.
-  const auto staReady = [&self] {
-    const NetworkStatusSnapshot network = self.snapshot();
-    return network.staState == StaState::CONNECTED && network.wifiConfigured &&
-           network.iface.staIp[0] != '\0' && !network.apActive;
-  };
-  if (strcmp(action, "power") == 0) {
-    // Manual power is gated here and, independently, in the La Marzocco
-    // service: with Machine control off no client turns the machine on or off.
-    // The switch is the owner's consent, so no Admin unlock is required.
-    const char *const turn = powerOn ? "on" : "off";
-    const auto refused = [turn](const char *reason) {
-      static RefusalLog refusals;
-      if (const uint32_t count = refusals.due())
-        lifecycleLogf("Machine power: refused %lu manual request(s), the last to turn %s (%s)",
-                      static_cast<unsigned long>(count), turn, reason);
-    };
-    if (!powerControl) {
-      refused("Machine control is off");
-      return sendError(request, STATUS_FORBIDDEN, "MACHINE_POWER_DISABLED",
-                       nullptr, "MACHINE_POWER_DISABLED");
-    }
-    if (!candidate.accountConfigured) {
-      refused("no La Marzocco account");
-      return sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_NOT_READY",
-                       nullptr, "LA_MARZOCCO_NOT_READY");
-    }
-    // Never around a shot or another cycle, whatever the unsafe override says.
-    if (!controlAllowsConfiguration(gate)) {
-      refused("a cycle is active");
-      return sendError(request, STATUS_CONFLICT, "MACHINE_POWER_REQUIRES_READY",
-                       nullptr, "MACHINE_POWER_REQUIRES_READY");
-    }
-    // Never queued while the cloud is out of reach: it would run whenever
-    // Wi-Fi came back, long after the person pressed the button.
-    if (!staReady()) {
-      refused("no Wi-Fi connection");
-      return sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_STA_REQUIRED",
-                       nullptr, "LA_MARZOCCO_STA_REQUIRED");
-    }
-    LaMarzoccoRequest integrationRequest = {};
-    integrationRequest.requestId = self.allocateRequestId();
-    integrationRequest.type = powerOn ? LaMarzoccoRequestType::SET_POWER_ON
-                                      : LaMarzoccoRequestType::SET_STANDBY;
-    if (!queueMachineIntegrationRequest(integrationRequest)) {
-      refused("busy");
-      return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY",
-                       nullptr, "LA_MARZOCCO_BUSY");
-    }
-    lifecycleLogf("Machine power: manual request to turn %s accepted", turn);
-    return self.sendAccepted(request, integrationRequest.requestId);
-  }
+  if (strcmp(action, "power") == 0)
+    return self.machinePowerRequest(request, powerOn, "Web UI");
 
   const bool relist = strcmp(action, "relist") == 0;
   const bool acceptPolicy = strcmp(action, "acceptPolicy") == 0;
@@ -324,7 +341,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
                      nullptr, "LA_MARZOCCO_NOT_READY");
   }
   if (relist || strcmp(action, "connect") == 0) {
-    if (!staReady()) {
+    if (!self.staReady()) {
       return sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_STA_REQUIRED",
                        nullptr, "LA_MARZOCCO_STA_REQUIRED");
     }

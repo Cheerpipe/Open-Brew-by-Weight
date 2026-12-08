@@ -28,6 +28,11 @@ inline int powerMinMhz(PowerProfile profile, bool boost) {
 // The machine integration's assumed power state; UNKNOWN without one.
 enum class MachinePower : uint8_t { UNKNOWN, ON, OFF };
 
+// The Integration API and webhook name for it.
+inline const char *machinePowerName(MachinePower power) {
+  return power == MachinePower::ON ? "on" : power == MachinePower::OFF ? "off" : "unknown";
+}
+
 struct PowerInputs {
   bool idleSaving = false;
   bool performanceBoost = false;
