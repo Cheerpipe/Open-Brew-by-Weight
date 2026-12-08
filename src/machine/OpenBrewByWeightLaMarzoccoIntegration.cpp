@@ -122,14 +122,7 @@ void serviceMachineIntegrationScaleLink(uint32_t now, bool scaleLinkUp,
 
 // Control task only, like the other cached status poll readers.
 MachinePower machineIntegrationPowerState() {
-  switch (service.statusPoll().assumedPower) {
-    case LaMarzoccoAssumedPower::ON:
-    case LaMarzoccoAssumedPower::ON_STALE: return MachinePower::ON;
-    case LaMarzoccoAssumedPower::OFF:
-    case LaMarzoccoAssumedPower::OFF_STALE: return MachinePower::OFF;
-    case LaMarzoccoAssumedPower::UNKNOWN: break;
-  }
-  return MachinePower::UNKNOWN;
+  return laMarzoccoMachinePower(service.statusPoll().assumedPower);
 }
 
 bool machineIntegrationConfirmedOn() {

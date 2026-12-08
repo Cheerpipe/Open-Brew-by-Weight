@@ -720,6 +720,8 @@ uint32_t hostIpChangedWebhookCount = 0;
 char hostIpChangedWebhookAddress[16] = {};
 uint32_t hostActivationHistoryWebhookCount = 0;
 WebhookEvent hostActivationHistoryEvent;
+uint32_t hostMachinePowerWebhookCount = 0;
+MachinePower hostMachinePowerWebhookPower = MachinePower::UNKNOWN;
 #endif
 bool runtimePersistPending = false;
 bool runtimePersistFailed = false;
@@ -1071,6 +1073,22 @@ void reportStationIpChange(const char *ip) {
 #else
   WebhookEvent changed = baseWebhookEvent(WebhookEventType::IP_CHANGED, 0, millis());
   copyCString(changed.ipAddress, sizeof(changed.ipAddress), ip);
+  (void)networkManager.enqueueWebhook(changed);
+#endif
+}
+
+// Home Assistant's power switch follows the assumed power: one event per
+// change, held while the machine is busy so a shot or cycle sends nothing.
+MachinePower webhookMachinePower = MachinePower::UNKNOWN;
+void reportMachinePowerChange(MachinePower power, bool machineBusy) {
+  if (machineBusy || power == webhookMachinePower) return;
+  webhookMachinePower = power;
+#ifdef OPEN_BREW_BY_WEIGHT_HOST_TEST
+  ++hostMachinePowerWebhookCount;
+  hostMachinePowerWebhookPower = power;
+#else
+  WebhookEvent changed = baseWebhookEvent(WebhookEventType::MACHINE_POWER, 0, millis());
+  changed.machinePower = power;
   (void)networkManager.enqueueWebhook(changed);
 #endif
 }

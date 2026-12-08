@@ -10,6 +10,7 @@ bool servicePowerManagement(bool physicalEdge = false,
       relayCircuitClosed();
   inputs.scaleBusy = link.connecting || scaleLinkAvailable(link) ||
                      powerScaleBusy.load(std::memory_order_acquire);
+  reportMachinePowerChange(inputs.machinePower, inputs.machineBusy);
   inputs.physicalEdge = physicalEdge;
   inputs.webActive = powerWebActive(now);
   inputs.maintenance = maintenanceLease.active ||

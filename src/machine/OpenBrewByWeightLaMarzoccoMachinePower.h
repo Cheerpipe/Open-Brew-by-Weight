@@ -2,8 +2,22 @@
 
 #include "OpenBrewByWeightLaMarzoccoSettings.h"
 #include "OpenBrewByWeightLaMarzoccoTypes.h"
+#include "OpenBrewByWeightPowerPolicy.h"
 
 namespace openbrewbyweight {
+
+// The power state every consumer acts on: assumptions count like
+// confirmations, and UNKNOWN stays unknown.
+inline MachinePower laMarzoccoMachinePower(LaMarzoccoAssumedPower power) {
+  switch (power) {
+    case LaMarzoccoAssumedPower::ON:
+    case LaMarzoccoAssumedPower::ON_STALE: return MachinePower::ON;
+    case LaMarzoccoAssumedPower::OFF:
+    case LaMarzoccoAssumedPower::OFF_STALE: return MachinePower::OFF;
+    case LaMarzoccoAssumedPower::UNKNOWN: break;
+  }
+  return MachinePower::UNKNOWN;
+}
 
 // Scale-discovery duty requested from the machine power state. NONE leaves
 // the saved BLE scan mode in charge.

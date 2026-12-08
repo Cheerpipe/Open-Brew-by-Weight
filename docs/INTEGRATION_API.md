@@ -7,8 +7,11 @@ default and must be used only on a trusted local network; while the optional
 [Web UI login](settings/web-access.md) is on, it requires a token (see
 [Access](#access)). It observes
 brewing and manages the single webhook destination, active preset, Home Quick
-Settings, and a safe queued controller restart. It cannot start, stop, rinse,
-or directly actuate the machine.
+Settings, and a safe queued controller restart. On La Marzocco builds it can
+also turn the machine on or into standby, through the same gated path as the
+Web UI's power button (see
+[`POST /api/v1/integration/machine/power`](#post-apiv1integrationmachinepower)).
+It cannot start, stop, or rinse, and it never drives the relay.
 
 ## Common rules
 
@@ -649,6 +652,13 @@ same Stats header over the whole history, up to 1,000 shots, at
 `epoch`, the `shotEpoch` above. Home Assistant prefers it and falls back to the
 controller's own route.
 
+La Marzocco builds add the `machine_power_v1` capability and `machinePower`:
+`on`, `off` (standby) or `unknown`, the same assumed power state the
+controller acts on. It counts an accepted command and a retained reading
+until the machine confirms otherwise, and reads `unknown` without an account,
+with **Show power state** off, or before the first reading. Other builds
+leave out both.
+
 `shotState` is `idle` or `brewing`. `wifiMac` and `bluetoothMac` repeat the
 station interface addresses as upper-case `AA:BB:CC:DD:EE:FF` strings; the
 Bluetooth address uses the controller's Bluetooth MAC base. Receivers may
@@ -901,7 +911,21 @@ Authoritative-refresh rules are otherwise identical to active-preset selection.
 Requires the exact empty object `{}`. A `202` response means the existing safe
 restart path accepted the request. During an extraction it waits for the cycle
 to end; it never closes the relay or resumes a cycle after boot. This trusted-
-LAN route exposes no machine actuation counterpart.
+LAN route exposes no actuation counterpart.
+
+### `POST /api/v1/integration/machine/power`
+
+Available with the `machine_power_v1` capability. Requires exactly
+`{"on":true}` (turn on) or `{"on":false}` (standby); anything else is
+`400 LA_MARZOCCO_POWER_FIELDS_REQUIRED`. It runs the Web UI's power action
+with the same checks in the same order, documented under the
+[La Marzocco Web API](#la-marzocco-web-api): `403 MACHINE_POWER_DISABLED`
+while **Admin → Machine control** is off (the default), then
+`409 LA_MARZOCCO_NOT_READY`, `409 MACHINE_POWER_REQUIRES_READY` during any
+active cycle, `409 LA_MARZOCCO_STA_REQUIRED`, and `503 LA_MARZOCCO_BUSY`.
+`202` means queued, not done: the result arrives as a `machine_power`
+webhook. The Web UI log names Home Assistant on every accepted request and on
+refusals. Builds without La Marzocco answer `404 UNSUPPORTED_MACHINE`.
 
 ### `POST /api/v1/diagnostic/audit/empty`
 

@@ -79,6 +79,15 @@ inline bool parseIntegrationRestartRequest(const cJSON *root) {
   return cJSON_IsObject(root) && cJSON_GetArraySize(root) == 0;
 }
 
+// The machine power switch: exactly {"on": true|false}.
+inline bool parseIntegrationMachinePowerRequest(const cJSON *root, bool &on) {
+  const cJSON *value = cJSON_IsObject(root) && cJSON_GetArraySize(root) == 1
+      ? cJSON_GetObjectItemCaseSensitive(root, "on") : nullptr;
+  if (!cJSON_IsBool(value)) return false;
+  on = cJSON_IsTrue(value);
+  return true;
+}
+
 inline void rollbackIntegrationStagedRequest(uint32_t &stagedRequestId,
                                              uint32_t rejectedRequestId) {
   if (stagedRequestId == rejectedRequestId) stagedRequestId = 0;

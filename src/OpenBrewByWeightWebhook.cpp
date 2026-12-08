@@ -51,6 +51,7 @@ int stateSlot(WebhookEventType type) {
     case WebhookEventType::PRESETS_CHANGED: return 1;
     case WebhookEventType::QUICK_SETTINGS_CHANGED: return 2;
     case WebhookEventType::IP_CHANGED: return 3;
+    case WebhookEventType::MACHINE_POWER: return 4;
     default: return -1;
   }
 }
@@ -69,6 +70,7 @@ const char *eventName(WebhookEventType type) {
     case WebhookEventType::IP_CHANGED: return "ip_changed";
     case WebhookEventType::ACTIVATION_HISTORY:
       return "integration_history_end";
+    case WebhookEventType::MACHINE_POWER: return "machine_power";
   }
   return "unknown";
 }
@@ -465,7 +467,8 @@ bool WebhookDispatcher::enqueue(const WebhookEvent &event) {
       event.type == WebhookEventType::QUICK_SETTINGS_CHANGED ||
       event.type == WebhookEventType::CONTROLLER_STARTED ||
       event.type == WebhookEventType::IP_CHANGED ||
-      event.type == WebhookEventType::ACTIVATION_HISTORY)
+      event.type == WebhookEventType::ACTIVATION_HISTORY ||
+      event.type == WebhookEventType::MACHINE_POWER)
     selected = live.presetChanges;
   // An event the receiver did not subscribe to is consumed, not dropped.
   if (event.type != WebhookEventType::TEST && (!live.enabled || !selected))
@@ -700,6 +703,10 @@ bool WebhookDispatcher::buildPayload(const WebhookEvent &event, char *output,
       if (!appendFormat(output, capacity, used, ",\"ip\":\"%s\"", address)) return false;
       break;
     }
+    case WebhookEventType::MACHINE_POWER:
+      if (!appendFormat(output, capacity, used, ",\"power\":\"%s\"",
+                        machinePowerName(event.machinePower))) return false;
+      break;
   }
   return appendFormat(output, capacity, used, "}");
 }

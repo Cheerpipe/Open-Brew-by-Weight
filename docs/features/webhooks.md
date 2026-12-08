@@ -78,6 +78,7 @@ event, controller, boot, cycle, event uptime, wall-clock time, and send time.
 | `quick_settings_changed` | How shots stop changed: a temporary change from the header panel or Home Assistant, a saved setting, or a preset change | revision, active preset ID, mode, and all six boolean values |
 | `controller_started` | Network-ready controller boot asks a client to reconcile | boot ID and current configuration revision |
 | `integration_history_end` | New History entry, including Backflush, Full clean (`cleaning`) and an attempt the scale guard stopped before brewing | ID, type, duration, and time |
+| `machine_power` | La Marzocco builds: the machine turned on, went to standby, or its state became unknown; held until a running shot or cycle ends | `power` (`on`, `off` or `unknown`) |
 | `test` | Receiver connectivity check | optional correlation ID used by API clients |
 
 `first_drop` is announced at most once per shot. A later confirmed late-cup
@@ -89,7 +90,8 @@ time, or omits first-drop time and average flow when no replacement was detected
 Preset names on shot events are captured when the cycle starts. Renaming a
 preset later does not rewrite the name attached to that shot. The
 `presetChanges` is the shared subscription for `presets_changed`,
-`quick_settings_changed`, `controller_started`, and `integration_history_end`.
+`quick_settings_changed`, `controller_started`, `integration_history_end`, and
+`machine_power`.
 It is disabled for existing
 configurations until selected by a compatible client. Settings events are sent
 only after persistence succeeds; the startup hint is best effort and is not a

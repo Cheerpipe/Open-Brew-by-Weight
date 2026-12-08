@@ -6,6 +6,13 @@ Web UI footer.
 
 ## Unreleased
 
+- **Turn the machine on and off from Home Assistant:** on a La Marzocco
+  machine, the Home Assistant integration gets a **Machine power** switch
+  that shows whether the machine is on or in standby and can switch it. It
+  works only while **Admin → Machine control** allows it, never during a shot
+  or another cycle, and every request appears in the Web UI log. Update the
+  Home Assistant integration to get the switch.
+
 - **Weights saved exactly as the scale shows them:** a yield your scale showed
   as 36.1 g was sometimes saved as 36.09 g, so Cut accuracy could show a
   0.1 g miss as 0.09 g. New shots keep the scale's value, also with Bookoo
