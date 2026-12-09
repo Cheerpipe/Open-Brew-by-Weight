@@ -518,7 +518,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-#shotTable.foldable .shotNum {
+#shotTable.foldable :is(.shotNum, .shotDur, .shotActual) {
   cursor: pointer;
 }
 
