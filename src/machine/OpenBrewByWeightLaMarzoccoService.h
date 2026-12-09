@@ -157,7 +157,7 @@ class OpenBrewByWeightLaMarzoccoService {
     if (auto notify = companionNotify_.load()) notify();
   }
   static void logCompanionRoute(LaMarzoccoCompanionRoute from, LaMarzoccoCompanionRoute to,
-                                const char *reason);
+                                const char *reason, uint32_t silentMs = 0);
   void waitRetry(uint32_t delayMs);
   void execute(PendingRequest &pending);
   bool executeConnect(PendingRequest &pending);
@@ -274,6 +274,7 @@ class OpenBrewByWeightLaMarzoccoService {
                         loggedSteam_ = LaMarzoccoBoilerState::UNKNOWN;
   uint32_t loggedCoffeeReadyAt_ = 0, loggedSteamReadyAt_ = 0;
   char loggedCleaning_[sizeof(LaMarzoccoWebSocketStatus::cleaningLabel)] = {};
+  char loggedBoilers_[96] = {};  // Cloud task only: the last boiler line.
   bool postedPending() const {
     return postedTemperaturePresent_ || postedPowerPresent_ ||
            postedFinishAttempt_ != 0;

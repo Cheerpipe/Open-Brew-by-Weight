@@ -1128,8 +1128,12 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
                                          session.config.postTareBaselineGraceMs));
       return acceptWeightIntoTrajectory({weight, receivedAtMs, packetSequence});
     }
-    rejectScaleSample(DebugCode::SCALE_SAMPLE_REJECTED_SLEW, weight,
-                      POST_TARE_BASELINE_MAX_ABS_G);
+    // Usually the reading already in flight when the tare was sent; a tare
+    // that never takes effect ends in SCALE_POST_TARE_BASELINE_TIMEOUT.
+    markShotCurveBreak();
+    serialTraceCategoryf(LogLevel::DEBUG, DebugCategory::SCALE,
+                         "Scale reading %.1fg ignored: the tare has not taken effect yet",
+                         static_cast<double>(weight));
     profileScaleWeightDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_SLEW,
                                weight, receivedAtMs, packetSequence,
                                connectionGeneration, captureSequence,

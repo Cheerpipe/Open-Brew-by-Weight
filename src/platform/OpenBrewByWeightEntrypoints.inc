@@ -932,9 +932,11 @@ void emitCrashCaptureRecords(bool crashSaved) {
                        archive.state != CrashArchiveState::UNSUPPORTED;
   CrashAddressRecord panic;
   const bool hasPanic = !crashSaved && crashArchiveTakePanicRecord(panic, !pending);
+  const uint32_t bootId = currentBootId();
   const CrashReport report =
       composeCrashReport(safetyResetStatus.reasonCode, safetyResetStatus.romReasonCode,
-                         crashSaved, archive, hasPanic ? &panic : nullptr);
+                         crashSaved, archive, hasPanic ? &panic : nullptr,
+                         bootId > 1 ? bootId - 1 : 0);
   for (uint8_t i = 0; i < report.records; ++i) {
     uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
     encodeCrashAudit(report.audit[i], extension);

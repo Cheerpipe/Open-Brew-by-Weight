@@ -913,9 +913,12 @@ bool publishScaleEvent(const ScaleEvent &event, bool critical) {
           static_cast<uint32_t>(nowMs - lastScalePacketGapLogMs) >=
               SCALE_PACKET_GAP_LOG_MIN_MS) {
         lastScalePacketGapLogMs = nowMs;
-        addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_PACKET_GAP,
-                      static_cast<int32_t>(stamped.packetSequence),
-                      static_cast<int32_t>(streamGapMs));
+        // Only a pour depends on the stream's timing; the shot trace keeps
+        // every gap of the window either way.
+        logEmit(outboundShotActive.load(std::memory_order_acquire) ? LogLevel::WARNING
+                                                                   : LogLevel::DEBUG,
+                DebugCategory::SCALE, DebugCode::SCALE_PACKET_GAP,
+                static_cast<int32_t>(stamped.packetSequence), static_cast<int32_t>(streamGapMs));
       }
     }
     if (scaleWorkerBridge.notifyWeightSample != nullptr) {
@@ -2090,13 +2093,21 @@ void logScaleConnectionFailed(bool directed) {
                        scale.lastDisconnectReasonName());
 }
 
-void logScaleScanStarted(bool directed) {
+void logScaleScanStarted(bool directed, bool restart = false) {
   scaleDiscoveryDirected = directed;
   // Report the duty this scan actually applies, so a machine-power override
-  // stays visible even when the saved intensity differs.
-  addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_SCAN_STARTED,
-                directed ? SCALE_SCAN_TARGET_PREFERRED : SCALE_SCAN_TARGET_ANY,
-                static_cast<int32_t>(discoveryScanIntensity()));
+  // stays visible even when the saved intensity differs. The periodic
+  // restart of a quiet scan is routine (debug) unless its scan changed.
+  static int32_t loggedTarget = -1, loggedIntensity = -1;
+  const int32_t target = directed ? SCALE_SCAN_TARGET_PREFERRED : SCALE_SCAN_TARGET_ANY;
+  const int32_t intensity = static_cast<int32_t>(discoveryScanIntensity());
+  if (restart && target == loggedTarget && intensity == loggedIntensity) {
+    logEmit(LogLevel::DEBUG, DebugCategory::SCALE, DebugCode::SCALE_SCAN_STARTED, target, intensity);
+    return;
+  }
+  loggedTarget = target;
+  loggedIntensity = intensity;
+  addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_SCAN_STARTED, target, intensity);
 }
 
 void logScaleConnectFailed(int32_t step) {
@@ -2556,25 +2567,12 @@ void serviceScaleWorkerDiscovery(ScaleDiscoveryState &discovery) {
       const bool logAttempt =
           !connectAttemptSeriesActive ||
           elapsedMs(lastConnectLogMs) >= SCALE_CONNECT_LOG_MS;
-      if (logAttempt && !sawCompatibleAd) {
+      // The debug event is the log line: a second trace would only repeat it.
+      if (logAttempt && (!sawCompatibleAd || directed)) {
         lastConnectLogMs = lastScanCycleMs;
         connectAttemptSeriesActive = true;
         addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_SCAN_WAITING,
-                      SCALE_SCAN_WAIT_NO_ADVERT);
-        if (directed) {
-          serialTraceCategory(LogLevel::DEBUG, DebugCategory::SCALE,
-                              "Preferred scale attempt: no advertisement");
-        } else {
-          serialTraceCategory(LogLevel::DEBUG, DebugCategory::SCALE,
-                              "Scale name scan: no advertisement");
-        }
-      } else if (logAttempt && directed && sawCompatibleAd) {
-        lastConnectLogMs = lastScanCycleMs;
-        connectAttemptSeriesActive = true;
-        addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_SCAN_WAITING,
-                      SCALE_SCAN_WAIT_OTHER_SCALE);
-        serialTraceCategory(LogLevel::DEBUG, DebugCategory::SCALE,
-                            "Preferred scale attempt: other scale seen, waiting");
+                      sawCompatibleAd ? SCALE_SCAN_WAIT_OTHER_SCALE : SCALE_SCAN_WAIT_NO_ADVERT);
       }
       // PREFER: after grace, drop the preferred-only filter and accept any.
       if (cacheMode == ScaleMacCacheMode::PREFER && directed &&
@@ -2605,7 +2603,7 @@ void serviceScaleWorkerDiscovery(ScaleDiscoveryState &discovery) {
         if (startScaleDiscoveryScan(useDirected ? preferredMac : nullptr, true)) {
           scanSessionAtMs = lastScanCycleMs;
           scanLastAdvertAtMs = 0;
-          logScaleScanStarted(useDirected);
+          logScaleScanStarted(useDirected, true);
         }
       }
       return;

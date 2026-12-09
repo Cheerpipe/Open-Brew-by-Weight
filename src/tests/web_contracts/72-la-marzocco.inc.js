@@ -302,7 +302,9 @@ const laMarzoccoDiagnosticHtml = rawPartialHtml.diagnostic;
   assert(cloudUi.includes('renderLaMarzoccoCloudDiagnostic(s.laMarzocco, s.companion?.route === "companion")'));
   const complete = laMarzoccoService.slice(laMarzoccoService.indexOf('void OpenBrewByWeightLaMarzoccoService::releaseIoBuffer('),
       laMarzoccoService.indexOf('void OpenBrewByWeightLaMarzoccoService::releaseWorkBuffer('));
-  assert(complete.includes('serialTraceCategoryf(success ? LogLevel::INFO'));
+  assert(complete.includes('serialTraceCategoryf(quiet ? LogLevel::INFO') &&
+      complete.includes('strcmp(call.result, "canceled") == 0;'),
+      'A successful or canceled cloud call is informational');
   assert(complete.includes('transient ? LogLevel::WARNING : LogLevel::ERROR'));
   assert(complete.includes('laMarzoccoHttpRetryable(call.httpStatus)'));
   assert(complete.includes('publishedCloudCall_ = call;'));

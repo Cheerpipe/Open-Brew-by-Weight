@@ -808,7 +808,8 @@ void LaMarzoccoCancellationTest::unrecognizedCleaningLogged() {
          "La Marzocco cleaning status \"Rinsing\" not recognized: paddle starts refused for up to 3 min");
   ws.cleaningAvailable = false;
   loop();
-  assert(cleaningTraces == 2 && cleaningTrace.find("\"(removed)\"") != std::string::npos);
+  assert(cleaningTraces == 2 && cleaningTrace ==
+         "La Marzocco cleaning status no longer reported: paddle starts refused for up to 3 min");
   ws.cleaning = LaMarzoccoCleaningState::OFF;
   loop();
   ws.cleaning = LaMarzoccoCleaningState::UNKNOWN;

@@ -396,6 +396,10 @@ void testBootAndCrashRecordDetail() {
          strcmp(decoded.task, "loopTask") == 0 && decoded.first == 0);
   formatAuditRecordDetail(record, detail, sizeof(detail));
   assert(strstr(detail, "; core dump saved, task loopTask") != nullptr);
+  record.argument1 = 0;
+  record.argument2 = 0;
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  assert(strncmp(detail, "crash of the previous boot; core dump saved", 43) == 0);
   assert(auditWorthy(debugCodeDefaultLevel(DebugCode::CRASH_CAPTURE),
                      DebugCode::CRASH_CAPTURE));
 

@@ -64,7 +64,8 @@ struct CrashArchiveStatus {
 
 // The CRASH_CAPTURE records a boot writes about the previous crash: a summary
 // of the capture outcome, then the RTC backtrace when no dump keeps it.
-// records == 0: nothing to report. panic is the record taken from RTC memory.
+// records == 0: nothing to report. panic is the record taken from RTC memory;
+// without one the crash belongs to previousBootId (0 when unknown).
 struct CrashReport {
   uint8_t records = 0;
   int32_t bootId = 0;
@@ -79,7 +80,8 @@ inline uint32_t crashElfPrefix(const uint8_t *sha) {
 
 inline CrashReport composeCrashReport(uint32_t resetReason, uint8_t romReason, bool saved,
                                       const CrashArchiveStatus &archive,
-                                      const CrashAddressRecord *panic) {
+                                      const CrashAddressRecord *panic,
+                                      uint32_t previousBootId) {
   CrashReport report;
   CrashAudit &summary = report.audit[0];
   // Panic and the interrupt, task and other watchdogs.
@@ -115,8 +117,8 @@ inline CrashReport composeCrashReport(uint32_t resetReason, uint8_t romReason, b
   if (crashReset && resetReason != 4 && romReason != 0 && !romResetIsSoftware(romReason))
     summary.outcome |= CRASH_FLAG_HARDWARE;
   report.records = 1;
+  report.bootId = static_cast<int32_t>(panic != nullptr ? panic->bootId : previousBootId);
   if (panic == nullptr) return report;
-  report.bootId = static_cast<int32_t>(panic->bootId);
   report.pc = static_cast<int32_t>(panic->pc);
   summary.elfPrefix = crashElfPrefix(panic->elfSha256);
   constexpr uint32_t kKept = (CRASH_AUDIT_RECORDS - 1U) * CRASH_AUDIT_FRAMES;

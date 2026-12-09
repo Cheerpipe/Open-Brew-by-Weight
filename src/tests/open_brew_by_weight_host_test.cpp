@@ -8652,12 +8652,20 @@ void r33b_stream_gap_counts_connected_inter_packet_silence() {
   CHECK(scalePacketGaps == 0);
   CHECK(getScaleLinkSnapshot().maxPacketGapMs == 0);
 
+  // Only a pour warns about a gap (the warning is what the log keeps here).
   hostMillis += SCALE_STREAM_GAP_MS + 1;
+  sample.receivedAtMs = hostMillis;
+  sample.weightG = 1.15f;
+  CHECK(publishScaleEvent(sample, false));
+  CHECK(scalePacketGaps == 1);
+  CHECK(!debugEventExists(DebugCode::SCALE_PACKET_GAP));
+  outboundShotActive.store(true);
+  hostMillis += SCALE_PACKET_GAP_LOG_MIN_MS;
   sample.receivedAtMs = hostMillis;
   sample.weightG = 1.2f;
   CHECK(publishScaleEvent(sample, false));
-  CHECK(scalePacketGaps == 1);
-  CHECK(getScaleLinkSnapshot().maxPacketGapMs == SCALE_STREAM_GAP_MS + 1);
+  CHECK(scalePacketGaps == 2);
+  CHECK(getScaleLinkSnapshot().maxPacketGapMs == SCALE_PACKET_GAP_LOG_MIN_MS);
   CHECK(debugEventExists(DebugCode::SCALE_PACKET_GAP));
 
   debugLog.clear();
@@ -8665,13 +8673,14 @@ void r33b_stream_gap_counts_connected_inter_packet_silence() {
   sample.receivedAtMs = hostMillis;
   sample.weightG = 1.3f;
   CHECK(publishScaleEvent(sample, false));
-  CHECK(scalePacketGaps == 2);
+  CHECK(scalePacketGaps == 3);
   CHECK(!debugEventExists(DebugCode::SCALE_PACKET_GAP));
   hostMillis += SCALE_PACKET_GAP_LOG_MIN_MS;
   sample.receivedAtMs = hostMillis;
   sample.weightG = 1.4f;
   CHECK(publishScaleEvent(sample, false));
   CHECK(debugEventExists(DebugCode::SCALE_PACKET_GAP));
+  outboundShotActive.store(false);
 
   setScaleConnected(false);
   const uint32_t maxBeforeReconnect = getScaleLinkSnapshot().maxPacketGapMs;

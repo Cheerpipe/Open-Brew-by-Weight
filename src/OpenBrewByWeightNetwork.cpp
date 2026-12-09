@@ -818,17 +818,22 @@ uint32_t httpdCpuUs() {
 esp_err_t timedHandler(httpd_req_t *request) {
   const uint32_t startedAtMs = millis();
   const uint32_t startedCpuUs = httpdCpuUs();
+  // httpd hands a WebSocket frame to its handler unparsed: no method, URI or
+  // headers. Its handshake already passed both gates.
+  const bool frame = request->uri[0] == '\0';
   const esp_err_t result =
-      OpenBrewByWeightNetwork::rejectForeignHost(request) ||
-              !OpenBrewByWeightNetwork::relayAdmit(request)
+      !frame && (OpenBrewByWeightNetwork::rejectForeignHost(request) ||
+                 !OpenBrewByWeightNetwork::relayAdmit(request))
           ? ESP_OK
           : reinterpret_cast<esp_err_t (*)(httpd_req_t *)>(request->user_ctx)(request);
   const uint32_t elapsedMs = millis() - startedAtMs;
   if (elapsedMs >= SLOW_HTTP_HANDLER_MS) {
     serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
-                         "http: %s %.*s held the web server %lu ms (%lu ms CPU)",
-                         http_method_str(static_cast<http_method>(request->method)),
-                         static_cast<int>(strcspn(request->uri, "?")), request->uri,
+                         "http: %s%s%.*s held the web server %lu ms (%lu ms CPU)",
+                         frame ? "WebSocket frame"
+                               : http_method_str(static_cast<http_method>(request->method)),
+                         frame ? "" : " ", static_cast<int>(strcspn(request->uri, "?")),
+                         request->uri,
                          static_cast<unsigned long>(elapsedMs),
                          static_cast<unsigned long>((httpdCpuUs() - startedCpuUs) / 1000U));
   }

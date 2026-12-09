@@ -167,6 +167,7 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::relayAdmit(httpd_req_t *
   CompanionRelayHeader header;
   const char *status = STATUS_BAD_REQUEST, *code = "RELAY_INVALID",
              *reason = "a malformed relay header";
+  bool early = false;
   if (!companionRelayPeerAllowed(companionPeer(fd, address), socketServedBySoftAp(fd))) {
     status = STATUS_FORBIDDEN;
     code = "COMPANION_PEER";
@@ -220,7 +221,10 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::relayAdmit(httpd_req_t *
     CompanionRelay &relay = g_companion.relay;
     status = STATUS_UNAUTHORIZED;
     code = "RELAY_STALE";
-    reason = "a stale or unsigned relay";
+    // Until the companion's relay handshake (after every restart) its relayed
+    // requests carry the previous keys: expected, so not a warning.
+    early = !ready;
+    reason = early ? "a relay before the companion's handshake" : "a stale or unsigned relay";
     if (signatureOk && relay.ready && relay.generation == generation) {
       if (!sealsOk) {
         status = STATUS_BAD_REQUEST;
@@ -270,7 +274,7 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::relayAdmit(httpd_req_t *
   }
   static RefusalLog log;
   if (const uint32_t count = log.due())
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(early ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
                          "Companion relay refused %lu request(s): %s",
                          static_cast<unsigned long>(count), reason);
   sendError(request, status, code, nullptr, "RELAY_INVALID");

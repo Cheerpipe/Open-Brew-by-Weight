@@ -14,16 +14,19 @@ constexpr uint32_t kCompanionLogPeriodMs = 10000;
 
 void OpenBrewByWeightLaMarzoccoService::logCompanionRoute(LaMarzoccoCompanionRoute from,
                                                      LaMarzoccoCompanionRoute to,
-                                                     const char *reason) {
+                                                     const char *reason, uint32_t silentMs) {
   static constexpr const char *names[] = {"direct", "pending", "companion"};
   // Only a lost companion warns; maintenance, settings or Wi-Fi fallbacks are routine.
   const bool lost = to == LaMarzoccoCompanionRoute::DIRECT &&
       (!strcmp(reason, "link_lost") || !strcmp(reason, "ping_missing") ||
        !strcmp(reason, "upstream_down") || !strcmp(reason, "full_missing"));
+  // silentMs: how long the companion had not pinged (ping_missing only).
+  char silent[24] = "";
+  if (silentMs != 0) snprintf(silent, sizeof(silent), " silent=%lums", static_cast<unsigned long>(silentMs));
   serialTraceCategoryf(lost ? LogLevel::WARNING : LogLevel::INFO,
-                       DebugCategory::NETWORK, "La Marzocco route %s -> %s reason=%s",
+                       DebugCategory::NETWORK, "La Marzocco route %s -> %s reason=%s%s",
                        names[static_cast<uint8_t>(from)], names[static_cast<uint8_t>(to)],
-                       reason);
+                       reason, silent);
 }
 
 bool OpenBrewByWeightLaMarzoccoService::serviceCompanion() {
@@ -37,6 +40,7 @@ bool OpenBrewByWeightLaMarzoccoService::serviceCompanion() {
       !outboundShotActive.load() && !temperatureActive_.load() && !powerActive_.load();
   LaMarzoccoCompanionRoute from, to;
   const char *reason;
+  uint32_t silentMs = 0;
   bool changed = false, release = false;
   {
     TaskLockGuard lock(mux_);
@@ -61,7 +65,10 @@ bool OpenBrewByWeightLaMarzoccoService::serviceCompanion() {
           : !feed.up && now - feed.downSinceMs >= kCompanionAliveMs ? "upstream_down"
           : !basis && now - feed.requestedAtMs >= kCompanionPendingMs ? "full_missing"
           : nullptr;
-      if (lost) leaveCompanionLocked(lost, true);
+      if (lost) {
+        if (!strcmp(lost, "ping_missing")) silentMs = now - feed.pingAtMs;
+        leaveCompanionLocked(lost, true);
+      }
       else if (outboundMaintenance.load()) leaveCompanionLocked("maintenance", false);
       // Wi-Fi loss or AP mode ended the epoch the basis was stamped with.
       else if (basis && feed.stamp.epoch != observationFence_.epoch)
@@ -93,7 +100,7 @@ bool OpenBrewByWeightLaMarzoccoService::serviceCompanion() {
     release = to == LaMarzoccoCompanionRoute::COMPANION && feed.release;
     feed.release = false;
   }
-  if (from != to) logCompanionRoute(from, to, reason);
+  if (from != to) logCompanionRoute(from, to, reason, silentMs);
   if (changed) notifyCompanion();
   if (to == LaMarzoccoCompanionRoute::DIRECT) return false;
   // While the request is pending the owner leaves the direct socket as it is
@@ -141,7 +148,7 @@ bool OpenBrewByWeightLaMarzoccoService::companionCommand(LaMarzoccoCompanionComm
   if (id == 0) return false;
   notifyCompanion();
   const uint32_t deadline = millis() + kCompanionCommandMs;
-  bool done = false, accepted = false, routed = true;
+  bool done = false, accepted = false, routed = true, canceled = false;
   uint16_t http = 0;
   for (;;) {
     uint32_t remaining;
@@ -153,8 +160,8 @@ bool OpenBrewByWeightLaMarzoccoService::companionCommand(LaMarzoccoCompanionComm
       accepted = done && feed.resultAccepted;
       http = done ? feed.resultHttp : 0;
       routed = feed.status.route == LaMarzoccoCompanionRoute::COMPANION;
-      if (done || !routed || abortRequested_.load(std::memory_order_acquire) ||
-          tickReached(now, deadline)) {
+      canceled = abortRequested_.load(std::memory_order_acquire);
+      if (done || !routed || canceled || tickReached(now, deadline)) {
         feed.outbox.commandId = 0;  // A later link session never replays it.
         break;
       }
@@ -171,10 +178,12 @@ bool OpenBrewByWeightLaMarzoccoService::companionCommand(LaMarzoccoCompanionComm
     static constexpr const char *names[] = {"none",    "temp",  "standby",   "on",
                                             "refresh", "steam", "steamlevel"};
     lastLogAtMs = millis();
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    // A shot, a scale connection or a newer request canceled it: no fault.
+    const bool fault = done || !routed || !canceled;
+    serialTraceCategoryf(fault ? LogLevel::WARNING : LogLevel::INFO, DebugCategory::NETWORK,
                          "La Marzocco companion command %s %s http=%u",
                          names[static_cast<uint8_t>(op)],
-                         done ? "failed" : !routed ? "lost" : "unanswered",
+                         done ? "failed" : !routed ? "lost" : canceled ? "canceled" : "unanswered",
                          static_cast<unsigned>(http));
   }
   return accepted;
@@ -313,12 +322,26 @@ void OpenBrewByWeightLaMarzoccoService::companionLink(bool ready, bool lmSwitch)
 }
 
 void OpenBrewByWeightLaMarzoccoService::companionPing(bool upstreamAlive) {
-  TaskLockGuard lock(mux_);
-  auto &feed = companion_;
-  const uint32_t now = millis();
-  feed.pingAtMs = now;
-  if (!upstreamAlive && feed.up) feed.downSinceMs = now;
-  feed.up = upstreamAlive;
+  uint32_t lateMs = 0;
+  {
+    TaskLockGuard lock(mux_);
+    auto &feed = companion_;
+    const uint32_t now = millis();
+    // A ping due every 15 s on the companion route, or just after a fallback,
+    // that took over 20 s: how late it was tells a slow link from a dead one.
+    const uint32_t gap = now - feed.pingAtMs;
+    if (gap > 20000 && !feed.syncHold &&
+        (feed.status.route != LaMarzoccoCompanionRoute::DIRECT ||
+         now - feed.status.routeSinceMs < kCompanionAliveMs))
+      lateMs = gap;
+    feed.pingAtMs = now;
+    if (!upstreamAlive && feed.up) feed.downSinceMs = now;
+    feed.up = upstreamAlive;
+  }
+  if (lateMs != 0)
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                         "La Marzocco companion ping late: %lu ms since the previous one",
+                         static_cast<unsigned long>(lateMs));
 }
 
 // The ping clock restarts at both ends of a sync hold, so the first ping

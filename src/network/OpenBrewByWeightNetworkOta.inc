@@ -826,6 +826,7 @@ namespace {
 struct OtaTransfer {
   OpenBrewByWeightNetwork *network = nullptr;
   httpd_req_t *request = nullptr;
+  uint32_t loggedQuarter = UINT32_MAX;  // Progress is logged per quarter.
 };
 
 bool readOtaHeader(httpd_req_t *request, const char *name, char *output,
@@ -1117,9 +1118,14 @@ void OpenBrewByWeightNetwork::otaTransferProgress(void *context, uint32_t receiv
   if (transfer == nullptr || transfer->network == nullptr) {
     return;
   }
-  transfer->network->actionLogf("ota: received %lu/%lu KiB",
-                                static_cast<unsigned long>(received / 1024U),
-                                static_cast<unsigned long>(expected / 1024U));
+  const uint32_t quarter =
+      expected != 0 ? static_cast<uint32_t>(uint64_t{received} * 4U / expected) : 0;
+  if (quarter != transfer->loggedQuarter) {
+    transfer->loggedQuarter = quarter;
+    transfer->network->actionLogf("ota: received %lu/%lu KiB",
+                                  static_cast<unsigned long>(received / 1024U),
+                                  static_cast<unsigned long>(expected / 1024U));
+  }
   transfer->network->touchAdminUnlock();
 }
 esp_err_t OpenBrewByWeightNetwork::otaStatusHandler(httpd_req_t *request) {

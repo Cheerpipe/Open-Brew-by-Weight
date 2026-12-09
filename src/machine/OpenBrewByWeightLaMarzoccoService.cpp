@@ -1369,15 +1369,23 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
         snprintf(coffeeEta, sizeof(coffeeEta), "%lds", long(coffeeReadyAt - utcNow));
       if (utcNow >= 1700000000 && steamReadyAt)
         snprintf(steamEta, sizeof(steamEta), "%lds", long(steamReadyAt - utcNow));
-      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
-                           "La Marzocco boilers brew=%s ready_in=%s steam=%s ready_in=%s",
-                           laMarzoccoBoilerStateName(coffee), coffeeEta,
-                           laMarzoccoBoilerStateName(steam), steamEta);
+      // A new estimate can read the same as the last line: not repeated.
+      char line[sizeof(loggedBoilers_)];
+      snprintf(line, sizeof(line), "La Marzocco boilers brew=%s ready_in=%s steam=%s ready_in=%s",
+               laMarzoccoBoilerStateName(coffee), coffeeEta,
+               laMarzoccoBoilerStateName(steam), steamEta);
+      if (strcmp(line, loggedBoilers_) != 0) {
+        memcpy(loggedBoilers_, line, sizeof(line));
+        serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "%s", line);
+      }
     }
-    if (cleaningChanged && cleaning[0])
+    if (cleaningChanged && cleaning[0]) {
+      const bool removed = strcmp(cleaning, "(removed)") == 0;
       serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
-                           "La Marzocco cleaning status \"%s\" not recognized: paddle starts "
-                           "refused for up to 3 min", cleaning);
+                           "La Marzocco cleaning status %s%s%s: paddle starts refused for up to 3 min",
+                           removed ? "" : "\"", removed ? "no longer reported" : cleaning,
+                           removed ? "" : "\" not recognized");
+    }
     if (haveRequest) {
       if (haveTemperature) {
         executeTemperatureApplication(pending.request,
@@ -3060,20 +3068,26 @@ void OpenBrewByWeightLaMarzoccoService::releaseIoBuffer(bool responseValid) {
       TaskLockGuard lock(mux_);
       publishedCloudCall_ = call;
     }
-    const bool success = strcmp(call.result, "success") == 0;
-    const bool transient = strcmp(call.result, "canceled") == 0 ||
-        strcmp(call.result, "transport_error") == 0 ||
+    // A canceled call (a shot, a scale connection, a newer request) is no fault.
+    const bool quiet = strcmp(call.result, "success") == 0 ||
+        strcmp(call.result, "canceled") == 0;
+    const bool transient = strcmp(call.result, "transport_error") == 0 ||
         (strcmp(call.result, "http_error") == 0 &&
          laMarzoccoHttpRetryable(call.httpStatus));
-    serialTraceCategoryf(success ? LogLevel::INFO
-                                : transient ? LogLevel::WARNING : LogLevel::ERROR,
+    // The ESP-IDF error behind a transport failure, by name.
+    char raw[48];
+    const int used = snprintf(raw, sizeof(raw), "%ld", static_cast<long>(call.transportStatus));
+    if (call.transportStatus != 0 && used > 0 && static_cast<size_t>(used) < sizeof(raw))
+      snprintf(raw + used, sizeof(raw) - used, "(%s)",
+               esp_err_to_name(static_cast<esp_err_t>(call.transportStatus)));
+    serialTraceCategoryf(quiet ? LogLevel::INFO
+                               : transient ? LogLevel::WARNING : LogLevel::ERROR,
                          DebugCategory::NETWORK,
-                         "La Marzocco id=%lu %s %s %s http=%u raw=%ld ms=%lu "
+                         "La Marzocco id=%lu %s %s %s http=%u raw=%s ms=%lu "
                          "reused=%u idle=%lu errno=%ld tls=%ld/0x%lx",
                          static_cast<unsigned long>(call.startedAtMs),
                          call.method, call.api, call.result,
-                         static_cast<unsigned>(call.httpStatus),
-                         static_cast<long>(call.transportStatus),
+                         static_cast<unsigned>(call.httpStatus), raw,
                          static_cast<unsigned long>(call.durationMs),
                          static_cast<unsigned>(call.clientReused),
                          static_cast<unsigned long>(call.idleMs),

@@ -2220,6 +2220,11 @@ struct LaMarzoccoWebSocketTest {
     now += 1;
     assert(!service.backflush().valid && !service.serviceCompanion());
     assert(std::strcmp(service.companionRouteStatus().reason, "ping_missing") == 0);
+    assert(disconnectLog == "La Marzocco route companion -> direct reason=ping_missing silent=30000ms");
+    // The ping that arrives after the fallback says how late it was.
+    now += 1000;
+    service.companionPing(true);
+    assert(disconnectLog == "La Marzocco companion ping late: 31000 ms since the previous one");
     finish(service);
   }
   static void companionLossesAndFlapping() {

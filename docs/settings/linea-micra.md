@@ -306,7 +306,11 @@ loses its own connection.
 The Web UI log records each change of route and why the controller is using
 its own connection, for example **La Marzocco route companion -> direct
 reason=link_lost**. Only an unexpected loss of the companion is a warning;
-planned switches, such as before a firmware update, are informational.
+planned switches, such as before a firmware update, are informational. When
+the companion went quiet, the line also says for how long (**reason=ping_missing
+silent=30012ms**), and if its next check-in arrives soon after, a **companion
+ping late** line shows how late it was: a slow network then looks different
+from a companion that stopped.
 
 ## Boiler readiness
 
@@ -393,8 +397,9 @@ request it again.
 
 The same three-minute limit applies if La Marzocco reports a cleaning status
 the controller does not recognize, for example after an update to the
-machine or the app. The log names that status, so it can be supported in a
-later firmware version.
+machine or the app, or stops reporting the cleaning status at all. The log
+names an unrecognized status, so it can be supported in a later firmware
+version, and says when the status is no longer reported.
 
 Disabling observation, switching to API monitoring, or changing the connected
 account or machine ends supervised backflush. Return the paddle OFF before
