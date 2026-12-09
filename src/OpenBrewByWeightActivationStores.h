@@ -78,6 +78,7 @@ class ActivationStores {
   // separately by the platform boot.
   bool begin() {
     shotLog.load();
+    shotLog.restoreTruncatedWeights();
     historyLog.load();
     return advanceBootId(bootId_);
   }

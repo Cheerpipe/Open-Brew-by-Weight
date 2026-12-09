@@ -7,9 +7,11 @@
 #include "OpenBrewByWeightDomain.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <strings.h>
 
 namespace openbrewbyweight {
 
@@ -977,6 +979,43 @@ inline int16_t shotLogWeightToCentigrams(float weightG) {
     return SHOT_LOG_WEIGHT_MISSING;
   }
   return static_cast<int16_t>(centigrams);
+}
+
+// The recorded yield over the snapshotted dose, rounded to hundredths (35.99 g
+// over 18.0 g is 2.00, not 1.99); 0 when not computable. The positive-weight
+// guard also rejects the missing sentinel and keeps the uint16 cast whole.
+inline uint16_t shotLogRatioX100(const ShotLogRecord &record) {
+  if (record.doseDg < MIN_DOSE_DG || record.actualWeightCg <= 0) return 0;
+  return static_cast<uint16_t>(
+      (static_cast<int32_t>(record.actualWeightCg) * 10 + record.doseDg / 2) / record.doseDg);
+}
+
+// Temporary boot migration. Images before the rounding fixes truncated
+// weights, and Bookoo frames arrived truncated too, so a Bookoo shot (the
+// scale weighs in tenths) could store 36.1 g as 36.09 or 36.08 g, its cut
+// error a hundredth or two off, and any shot its ratio a hundredth low.
+// Restores the tenth, recomputes the error against the reference the stored
+// one was taken from (the cut line, or the target before records held one)
+// and the ratio. A record already right is left as it is.
+inline bool shotLogRestoreTruncatedWeights(ShotLogRecord &record) {
+  const int32_t actual = record.actualWeightCg, error = record.errorCg;
+  const uint16_t ratio = record.ratioX100;
+  if (strncasecmp(record.scaleName, "bookoo", 6) == 0 && actual >= 205 &&
+      actual <= INT16_MAX - 5) {
+    record.actualWeightCg = static_cast<int16_t>((actual + 5) / 10 * 10);
+    const int32_t goal = record.goalWeightDg * 10;
+    const int32_t cut = shotLogWeightIsMissing(record.cutLineCg) ? goal : record.cutLineCg;
+    const int32_t missCut = std::abs(error - (actual - cut)),
+                  missGoal = std::abs(error - (actual - goal));
+    const int32_t reference = missCut <= missGoal ? cut : goal;
+    const int32_t restored = record.actualWeightCg - reference;
+    if (!shotLogWeightIsMissing(record.errorCg) && (missCut <= 3 || missGoal <= 3) &&
+        restored > INT16_MIN && restored <= INT16_MAX)
+      record.errorCg = static_cast<int16_t>(restored);
+  }
+  if (ratio != 0) record.ratioX100 = shotLogRatioX100(record);
+  return record.actualWeightCg != actual || record.errorCg != error ||
+         record.ratioX100 != ratio;
 }
 
 }  // namespace openbrewbyweight
