@@ -182,14 +182,14 @@ class ShotLog
     return found != nullptr;
   }
 
-  // Temporary boot migration (shotLogRestoreTruncatedWeights). A change is
-  // saved by the deferred flush, which moves the epoch, so the companion
-  // refetches the corrected records; nothing to fix, no write.
-  void restoreTruncatedWeights() {
+  // Temporary boot migration (shotLogRestoreTruncatedWeights). Returns
+  // whether a record changed: the store is then dirty for the deferred flush,
+  // which moves the epoch, so the companion refetches the corrected records.
+  bool restoreTruncatedWeights() {
     bool changed = false;
     for (size_t i = 0; i < store_.header.count; ++i)
       changed |= shotLogRestoreTruncatedWeights(store_.records[i]);
-    if (changed) persistMutation(false);
+    return changed && persistMutation(false);
   }
 
   bool updateRating(ShotLogRating change, bool persistNow = true) {
