@@ -979,13 +979,4 @@ inline int16_t shotLogWeightToCentigrams(float weightG) {
   return static_cast<int16_t>(centigrams);
 }
 
-// The recorded yield over the snapshotted dose, rounded to hundredths (35.99 g
-// over 18.0 g is 2.00, not 1.99); 0 when not computable. The positive-weight
-// guard also rejects the missing sentinel and keeps the uint16 cast whole.
-inline uint16_t shotLogRatioX100(const ShotLogRecord &record) {
-  if (record.doseDg < MIN_DOSE_DG || record.actualWeightCg <= 0) return 0;
-  return static_cast<uint16_t>(
-      (static_cast<int32_t>(record.actualWeightCg) * 10 + record.doseDg / 2) / record.doseDg);
-}
-
 }  // namespace openbrewbyweight
