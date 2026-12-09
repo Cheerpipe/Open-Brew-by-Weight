@@ -537,13 +537,6 @@ void startAfterBootRecovery() {
     lastShotNvsDirty = false;
   }
 #endif
-  {
-    // Temporary boot migration: the persistence service flushes only after
-    // the dirty generation moves.
-    TaskLockGuard storeLock(shotStoreMutex);
-    if (shotLog.restoreTruncatedWeights())
-      shotStoreDirtyGeneration.fetch_add(1, std::memory_order_release);
-  }
 
   bool crashSaved = false;
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST

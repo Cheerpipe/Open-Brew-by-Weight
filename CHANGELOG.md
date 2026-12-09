@@ -16,10 +16,9 @@ Web UI footer.
 - **Weights saved exactly as the scale shows them:** a yield your scale showed
   as 36.1 g was sometimes saved as 36.09 g, so Cut accuracy could show a
   0.1 g miss as 0.09 g. New shots keep the scale's value, also with Bookoo
-  scales, which themselves send some tenths 0.01 g low. Bookoo shots saved
-  before this update are corrected on the first start, with the Cut accuracy
-  and ratio that follow; shots from other scales keep their original
-  weights, so some of them may still read 0.01 g low. Weights and ratios that fall exactly halfway now always round
+  scales, which themselves send some tenths 0.01 g low. Shots saved before
+  this update keep their original weights, so some of them may still read
+  0.01 g low. Weights and ratios that fall exactly halfway now always round
   up, as the controller does: 36.05 g reads 36.1 g and 36.9 g from 18 g reads
   1:2.1, where some of them used to round down.
 - **Back online after a Wi-Fi drop, even with a misbehaving scale:** a scale

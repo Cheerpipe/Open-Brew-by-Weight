@@ -3938,44 +3938,6 @@ void p92c_a_full_500_record_log_loads_at_1000() {
   CHECK(rows[0].id == 501 && rows[1].id == 500 && loaded.count() == 501);
 }
 
-// The temporary boot migration: truncated Bookoo yields return to their tenth
-// with the cut error and ratio that follow; other scales keep their weights.
-void p92d_truncated_bookoo_weights_restore_once() {
-  resetHostPersistence();
-  static ShotLog log;
-  CHECK(log.load());
-  ShotLogRecord bookoo = {};
-  bookoo.durationDs = 250;
-  bookoo.goalWeightDg = 360;
-  bookoo.doseDg = 180;
-  copyCString(bookoo.scaleName, sizeof(bookoo.scaleName), "BOOKOO Themis Ultra");
-  ShotLogRecord cut = bookoo, target = bookoo, other = bookoo;
-  cut.actualWeightCg = 3609;  // 36.1 g, cut line 35.87 g: error 0.23 g read 0.21.
-  cut.cutLineCg = 3587;
-  cut.errorCg = 21;
-  cut.ratioX100 = 200;
-  target.actualWeightCg = 3628;  // An old Bookoo frame: 36.3 g against the target.
-  target.cutLineCg = 3500;
-  target.errorCg = 28;
-  copyCString(other.scaleName, sizeof(other.scaleName), "Felicita Arc");
-  other.actualWeightCg = 3599;  // A hundredths scale: only the ratio moves.
-  other.cutLineCg = SHOT_LOG_WEIGHT_MISSING;
-  other.errorCg = -1;
-  other.ratioX100 = 199;
-  for (const ShotLogRecord &record : {cut, target, other}) CHECK(log.append(record, false));
-  CHECK(log.save());
-  const uint32_t generation = log.generation();
-  log.restoreTruncatedWeights();
-  CHECK(log.dirty() && log.flush() && log.generation() == generation + 1U);
-  ShotLogRecord rows[3] = {};
-  CHECK(log.copyNewestFirst(rows, 3) == 3);
-  CHECK(rows[2].actualWeightCg == 3610 && rows[2].errorCg == 23 && rows[2].ratioX100 == 201);
-  CHECK(rows[1].actualWeightCg == 3630 && rows[1].errorCg == 30 && rows[1].ratioX100 == 0);
-  CHECK(rows[0].actualWeightCg == 3599 && rows[0].errorCg == -1 && rows[0].ratioX100 == 200);
-  log.restoreTruncatedWeights();  // Already right: nothing to write.
-  CHECK(!log.dirty());
-}
-
 const TestCase tests[] = {
     {"P66C", p66c_activation_capture_skips_clean_payloads},
     {"P61C", p61c_timestamped_capacity_and_dense_sections},
@@ -3992,7 +3954,6 @@ const TestCase tests[] = {
     {"P92", p92_schema2_golden_shot_log_loads},
     {"P92b", p92b_shorter_shot_log_records_widen_on_load},
     {"P92c", p92c_a_full_500_record_log_loads_at_1000},
-    {"P92d", p92d_truncated_bookoo_weights_restore_once},
     {"P82", p82_ble_scan_strict_versions_and_roundtrip},
     {"P82B", p82b_ble_scan_legacy_minute_bytes_stay_readable},
     {"P80", p80_boot_id_advances_in_its_own_nvs_key},

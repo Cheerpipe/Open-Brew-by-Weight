@@ -17254,24 +17254,6 @@ void b04_usb_console_starts_when_jumper_held() {
         usbSerialEnableSource);
 }
 
-// The temporary boot migration moves the dirty generation, without which the
-// persistence service, clean since boot, never flushes the restored store.
-void b05_boot_restores_truncated_bookoo_yields_for_the_flush() {
-  resetHarness(false, true);
-  ShotLogRecord record = {};
-  record.durationDs = 250;
-  record.goalWeightDg = 360;
-  record.actualWeightCg = 3609;
-  copyCString(record.scaleName, sizeof(record.scaleName), "BOOKOO Themis Mini");
-  CHECK(shotLog.append(record, false) && shotLog.save());
-  shotStorePersistCleanGeneration = 0;  // A real boot: nothing pending.
-  deleteHostResources();
-  setup();
-  ShotLogRecord restored = {};
-  CHECK(shotLog.copyNewestFirst(&restored, 1) == 1 && restored.actualWeightCg == 3610);
-  CHECK(shotLog.dirty() && shotStoreDirtyGeneration.load() != shotStorePersistCleanGeneration);
-}
-
 void m08_recipe_copies_match_published_state() {
   resetHarness(false, true);
   RuntimeConfig copied = {};
@@ -28347,7 +28329,6 @@ const TestCase testCases[] = {
     {"B03", b03_usb_console_stays_off_without_jumper},
 #endif
     {"B04", b04_usb_console_starts_when_jumper_held},
-    {"B05", b05_boot_restores_truncated_bookoo_yields_for_the_flush},
     {"M08", m08_recipe_copies_match_published_state},
     {"M09", m09_snapshot_mutexes_preserve_concurrent_invariants},
     {"F03", f03_safety_event_flags_preserve_consumed_requests},
