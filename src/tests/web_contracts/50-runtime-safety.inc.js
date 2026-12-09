@@ -504,7 +504,7 @@ if (!network.includes('WiFi.mode(WIFI_STA)') ||
           'ntpCallbackAccepting_.store(false, std::memory_order_release)') ||
       !network.includes('ulTaskNotifyTake') ||
       !network.includes('xTaskNotifyGive') ||
-      !serviceNtp.includes('if (g_wallClock.applyPendingSync(now))') ||
+      !serviceNtp.includes('if (g_wallClock.applyPendingSync(now, &stepSec))') ||
       !serviceNtp.includes('stopNtp();') ||
       !serviceNtp.includes('timeStatus.lastSyncAgeMs >= NTP_RESYNC_INTERVAL_MS') ||
       !serviceNtp.includes('armNtp(now, staConnected, gateGeneration)') ||

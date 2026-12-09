@@ -2998,17 +2998,13 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
     case DebugCode::SCHEDULED_RESTART_DEFERRED:
     case DebugCode::SCHEDULED_RESTART_FIRED:
     case DebugCode::SCHEDULED_RESTART_SKIPPED:
-      snprintf(message, capacity, "%s at %02ld:%02ld%s%s",
-               debugCodeName(event.code),
-               static_cast<long>(event.argument2 / 60),
-               static_cast<long>(event.argument2 % 60),
+      snprintf(message, capacity, "%s at %02ld:%02ld%s%s", debugCodeName(event.code),
+               static_cast<long>(event.argument2 / 60), static_cast<long>(event.argument2 % 60),
                event.argument1 != 0 ? ": " : "",
-               event.argument1 != 0
-                   ? scheduledRestartCauseName(event.argument1) : "");
+               event.argument1 != 0 ? scheduledRestartCauseName(event.argument1) : "");
       return true;
     case DebugCode::BOOT_BANNER:
-      snprintf(message, capacity, "firmware boot (bootId=%ld)",
-               static_cast<long>(event.argument1));
+      snprintf(message, capacity, "firmware boot (bootId=%ld)", static_cast<long>(event.argument1));
       return true;
     case DebugCode::BOOT_RESET_REASON:
       formatResetReasonLine(event.argument1, event.argument2, message, capacity);
@@ -3019,8 +3015,7 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
     case DebugCode::CRASH_TEST:
       snprintf(message, capacity, "%s armed", crashTestModeName(event.argument1));
       return true;
-    case DebugCode::TIME_SYNC_OK:
-      // A one-second step is rounding; more is drift worth seeing in the log.
+    case DebugCode::TIME_SYNC_OK:  // A one-second step is only rounding.
       if (event.argument1 >= -1 && event.argument1 <= 1) return false;
       snprintf(message, capacity, "clock synchronized, moved %+ld s",
                static_cast<long>(event.argument1));
