@@ -16046,9 +16046,21 @@ void n01_wall_clock_tracks_utc_from_anchor() {
   g_wallClock.reset();
   g_wallClock.setSyncing("pool.ntp.org", 1000);
   g_wallClock.queueSyncFromCallback(1'700'000'000U);
-  CHECK(g_wallClock.applyPendingSync(1000));
+  int32_t stepSec = 7;
+  CHECK(g_wallClock.applyPendingSync(1000, &stepSec) && stepSec == 0);
   CHECK(g_wallClock.nowUtcSec(1000) == 1'700'000'000U);
   CHECK(g_wallClock.nowUtcSec(6000) == 1'700'000'005U);
+  // A clock resumed after a reset drifted with the RTC; the sync says by how much.
+  g_wallClock.queueSyncFromCallback(1'699'999'969U);
+  CHECK(g_wallClock.applyPendingSync(6000, &stepSec) && stepSec == -36);
+  DebugEvent event{};
+  event.code = DebugCode::TIME_SYNC_OK;
+  event.argument1 = stepSec;
+  char message[64] = {};
+  CHECK(formatLifecycleDebugMessage(event, message, sizeof(message)) &&
+        strcmp(message, "clock synchronized, moved -36 s") == 0);
+  event.argument1 = 1;
+  CHECK(!formatLifecycleDebugMessage(event, message, sizeof(message)));
 }
 
 void n01c_wall_clock_cancel_syncing_restores_anchor() {

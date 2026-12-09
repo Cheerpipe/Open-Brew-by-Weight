@@ -3019,6 +3019,12 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
     case DebugCode::CRASH_TEST:
       snprintf(message, capacity, "%s armed", crashTestModeName(event.argument1));
       return true;
+    case DebugCode::TIME_SYNC_OK:
+      // A one-second step is rounding; more is drift worth seeing in the log.
+      if (event.argument1 >= -1 && event.argument1 <= 1) return false;
+      snprintf(message, capacity, "clock synchronized, moved %+ld s",
+               static_cast<long>(event.argument1));
+      return true;
     case DebugCode::BOOT_RECOVERY_STACK:
       snprintf(message, capacity, "%s left %ld B of loopTask stack unused",
                event.argument2 == 2 ? "factory reset" : "network access reset",

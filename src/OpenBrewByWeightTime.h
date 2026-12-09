@@ -130,7 +130,9 @@ class WallClock {
 #endif
   }
 
-  bool applyPendingSync(uint32_t monotonicMs) {
+  // stepSec: how far the sync moved a clock that was already set (a resumed
+  // one drifts with the RTC across a reset), 0 for a first sync.
+  bool applyPendingSync(uint32_t monotonicMs, int32_t *stepSec = nullptr) {
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && \
     !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
     portENTER_CRITICAL(&mux_);
@@ -142,6 +144,11 @@ class WallClock {
 #endif
       return false;
     }
+    if (stepSec != nullptr)
+      *stepSec = anchorUtcSec_ >= 1000000000U
+          ? static_cast<int32_t>(pendingUtcSec_ - anchorUtcSec_ -
+                                 monotonicElapsedMs(monotonicMs, anchorMonotonicMs_) / 1000U)
+          : 0;
     anchorUtcSec_ = lastSyncUtcSec_ = pendingUtcSec_;
     anchorMonotonicMs_ = monotonicMs;
     lastSyncMonotonicMs_ = monotonicMs;

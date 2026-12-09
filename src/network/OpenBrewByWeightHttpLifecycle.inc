@@ -1096,14 +1096,15 @@ void OpenBrewByWeightNetwork::serviceNtp(uint32_t now, bool staConnected) {
     return;
   }
 
-  if (g_wallClock.applyPendingSync(now)) {
+  int32_t stepSec = 0;
+  if (g_wallClock.applyPendingSync(now, &stepSec)) {
     // SNTP is one-shot at the application level. Leaving it enabled would let
     // lwIP resync periodically without consulting the shot/BLE gate.
     stopNtp();
     ntpManualAttempt_ = false;
     ntpFailoverIndex_ = 0;
     recordBootHeap(BootHeapStage::NTP_DONE, BootHeapResult::OK, millis());
-    log(DebugCategory::NETWORK, DebugCode::TIME_SYNC_OK);
+    log(DebugCategory::NETWORK, DebugCode::TIME_SYNC_OK, stepSec);
     return;
   }
 

@@ -31,7 +31,6 @@ void OpenBrewByWeightLaMarzoccoService::logCompanionRoute(LaMarzoccoCompanionRou
 
 bool OpenBrewByWeightLaMarzoccoService::serviceCompanion() {
   if (!companionLink_.load(std::memory_order_acquire)) return false;
-  const uint32_t now = millis();
   const bool hold = companionHold();
   // A quiet point: no shot, scale connection, maintenance or command, and a
   // usable network; cleaning and queued work are checked under the lock.
@@ -44,6 +43,9 @@ bool OpenBrewByWeightLaMarzoccoService::serviceCompanion() {
   bool changed = false, release = false;
   {
     TaskLockGuard lock(mux_);
+    // Sampled under the lock: a ping stamped between an earlier sample and
+    // the lock would make `now - pingAtMs` wrap and read as a lost companion.
+    const uint32_t now = millis();
     auto &feed = companion_;
     from = feed.status.route;
     // The companion forwards nothing while the route is direct, so `hold`

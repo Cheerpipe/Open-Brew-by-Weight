@@ -2209,6 +2209,17 @@ struct LaMarzoccoWebSocketTest {
     link(service);
     route(service);
     assert(frame(service, LaMarzoccoCompanionStateKind::PUSH, kAwaiting));
+    // A ping stamped while the worker waits for the lock is not a lost one.
+    static OpenBrewByWeightLaMarzoccoService *subject;
+    subject = &service;
+    TaskMutex::hostObserver = [](const TaskMutex *mutex, bool acquired) {
+      if (!acquired || mutex != &subject->mux_) return;
+      subject->companion_.pingAtMs = static_cast<uint32_t>(++now);
+      TaskMutex::hostObserver = nullptr;
+    };
+    assert(service.serviceCompanion());
+    TaskMutex::hostObserver = nullptr;
+    assert(service.companionRouteStatus().route == LaMarzoccoCompanionRoute::COMPANION);
     service.companionPing(true);
     service.companionSyncHold(true);
     now += 240000;  // a long shot without a single ping
