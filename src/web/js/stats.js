@@ -3644,9 +3644,17 @@ export function init() {
   if (saved.band === "ewma") R.uiState.statsBand = "ewma";
   detailBase = ["compact", "basic"].includes(saved.detail) ? saved.detail : "full";
   showShotDetail(detailBase);
+  // The tag, or anywhere on the card down to its duration and yield figures,
+  // unfolds it; the card's own controls keep their clicks.
   $("shotRows").onclick = (e) => {
-    const row = e.target.closest(".shotNum") && e.target.closest("tr");
-    if (detailBase !== "full" && row)
+    const row = e.target.closest("tr"),
+      dur = row?.querySelector(".shotDur .shotVal");
+    if (
+      detailBase !== "full" &&
+      dur &&
+      !e.target.closest("button, a, input, .starRate") &&
+      e.clientY <= dur.getBoundingClientRect().bottom
+    )
       setShotDetail(row.dataset.detail === "full" ? detailBase : "full", row);
   };
   R.setStatsRenderers({
