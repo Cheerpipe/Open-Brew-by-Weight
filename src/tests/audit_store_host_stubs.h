@@ -26,7 +26,7 @@ struct esp_partition_t {
 inline esp_partition_t fakeAuditLog{0x7B9000, 0x10000, "auditlog",
                                     std::vector<uint8_t>(0x10000, 0xFF)};
 inline bool fakeAuditLogPresent = true;
-inline size_t fakeAuditOps = 0;
+inline size_t fakeAuditOps = 0, fakeAuditErases = 0;
 inline size_t fakeAuditFailReadAt = 0, fakeAuditFailWriteAt = 0,
               fakeAuditFailEraseAt = 0;
 
@@ -72,6 +72,7 @@ inline esp_err_t esp_partition_write(const esp_partition_t *part, size_t offset,
 inline esp_err_t esp_partition_erase_range(const esp_partition_t *part,
                                            size_t offset, size_t length) {
   ++fakeAuditOps;
+  ++fakeAuditErases;
   if (fakeAuditFailEraseAt && fakeAuditOps == fakeAuditFailEraseAt) {
     return ESP_FAIL;
   }

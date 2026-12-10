@@ -203,10 +203,21 @@ bool auditStoreEraseAll() {
   if (part == nullptr) return true;
   if (!tryLockFlashIo()) return false;
   bool ok = true;
-  for (size_t offset = 0; ok && offset < AUDIT_STORE_PARTITION_BYTES;
-       offset += AUDIT_STORE_SECTOR_BYTES) {
-    ok = esp_partition_erase_range(part, offset, AUDIT_STORE_SECTOR_BYTES) ==
-         ESP_OK;
+  uint8_t slot[AUDIT_STORE_RECORD_BYTES];
+  for (uint32_t index = 0; ok && index < AUDIT_STORE_RECORD_CAPACITY;
+       index += kRecordsPerSector) {
+    // An erase costs ~40 ms even on a blank sector, and the clear runs on the
+    // web server task: skip sectors that already read blank, so a partly
+    // filled log only pays for the sectors it used.
+    bool blank = true;
+    for (uint32_t at = index; ok && blank && at < index + kRecordsPerSector; ++at) {
+      ok = readSlot(part, at, slot);
+      blank = ok && auditStoreSlotEmpty(slot);
+    }
+    if (ok && !blank) {
+      ok = esp_partition_erase_range(part, slotOffset(index),
+                                     AUDIT_STORE_SECTOR_BYTES) == ESP_OK;
+    }
     feedFlashIoWatchdog();
   }
   if (ok) {

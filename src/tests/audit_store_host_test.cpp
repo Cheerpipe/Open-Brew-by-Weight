@@ -195,10 +195,17 @@ static void testAbsentPartitionAndClear() {
   for (uint32_t seq = 1; seq <= 5; ++seq) {
     check(auditStoreAppend(makeRecord(seq, 1)), "append failed");
   }
+  // A stray byte deep in a sector whose first slot is blank still counts.
+  fakeAuditLog.bytes[5 * AUDIT_STORE_SECTOR_BYTES + 4095] = 0x00;
+  fakeAuditErases = 0;
   check(auditStoreEraseAll(),
         "clear must succeed on a live store");
   check(auditStoreStatus().retained == 0 && auditStoreStatus().seqHigh == 0,
         "clear must reset the window");
+  check(fakeAuditErases == 2 &&
+            std::count(fakeAuditLog.bytes.begin(), fakeAuditLog.bytes.end(),
+                       0xFF) == static_cast<std::ptrdiff_t>(fakeAuditLog.bytes.size()),
+        "clear must erase every used sector and skip the blank ones");
 }
 
 static void testIoFailureLeavesWindowConsistent() {
