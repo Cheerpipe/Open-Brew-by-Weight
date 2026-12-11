@@ -1038,10 +1038,11 @@ bool OpenBrewByWeightNetwork::armNtp(uint32_t now, bool staConnected,
 void OpenBrewByWeightNetwork::handleNtpFailure(uint32_t now) {
   stopNtp();
   ntpManualAttempt_ = false;
-  if (ntpFailoverIndex_ < 3) {
+  const bool serversTried = ntpFailoverIndex_ >= 3;
+  if (!serversTried) {
     ++ntpFailoverIndex_;
   }
-  g_wallClock.markFailed(now);
+  g_wallClock.markFailed(now, serversTried);
   recordBootHeap(BootHeapStage::NTP_DONE, BootHeapResult::FAILED, millis());
   log(DebugCategory::NETWORK, DebugCode::TIME_SYNC_FAIL, ntpFailoverIndex_, 0);
 }

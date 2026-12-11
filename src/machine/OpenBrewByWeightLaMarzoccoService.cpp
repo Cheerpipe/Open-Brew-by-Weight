@@ -3076,24 +3076,22 @@ void OpenBrewByWeightLaMarzoccoService::releaseIoBuffer(bool responseValid) {
          laMarzoccoHttpRetryable(call.httpStatus));
     // The ESP-IDF error behind a transport failure, by name.
     char raw[48];
-    const int used = snprintf(raw, sizeof(raw), "%ld", static_cast<long>(call.transportStatus));
-    if (call.transportStatus != 0 && used > 0 && static_cast<size_t>(used) < sizeof(raw))
-      snprintf(raw + used, sizeof(raw) - used, "(%s)",
-               esp_err_to_name(static_cast<esp_err_t>(call.transportStatus)));
+    snprintf(raw, sizeof(raw), "%s", call.transportStatus == 0 ? "0"
+                 : esp_err_to_name(static_cast<esp_err_t>(call.transportStatus)));
     serialTraceCategoryf(quiet ? LogLevel::INFO
                                : transient ? LogLevel::WARNING : LogLevel::ERROR,
                          DebugCategory::NETWORK,
                          "La Marzocco id=%lu %s %s %s http=%u raw=%s ms=%lu "
-                         "reused=%u idle=%lu errno=%ld tls=%ld/0x%lx",
+                         "errno=%ld tls=%ld/0x%lx reused=%u idle=%lu",
                          static_cast<unsigned long>(call.startedAtMs),
                          call.method, call.api, call.result,
                          static_cast<unsigned>(call.httpStatus), raw,
                          static_cast<unsigned long>(call.durationMs),
-                         static_cast<unsigned>(call.clientReused),
-                         static_cast<unsigned long>(call.idleMs),
                          static_cast<long>(call.socketErrno),
                          static_cast<long>(call.tlsError),
-                         static_cast<unsigned long>(call.tlsFlags));
+                         static_cast<unsigned long>(call.tlsFlags),
+                         static_cast<unsigned>(call.clientReused),
+                         static_cast<unsigned long>(call.idleMs));
   }
   if (io_ == nullptr) return;
   secureWipe(io_->response, sizeof(io_->response));

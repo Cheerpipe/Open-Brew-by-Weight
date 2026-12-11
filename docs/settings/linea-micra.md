@@ -252,8 +252,8 @@ stale estimate for the same 15 minutes, with the error in the status pill and
 the Web UI log. A failed WebSocket initialization does not
 start recurring API polls or discard valid power updates already received.
 WebSocket losses retain the last effective value as stale and reconnect right
-away, then retry after 1, 3, 6 and 9 seconds, with a 60-second cooldown after
-exhaustion. In both modes,
+away, then retry after 1, 3, 6, 9 and 60 seconds, 2 minutes, and then every 5
+minutes until the cloud answers. In both modes,
 rejected credentials (for example after changing the La Marzocco password)
 stop automatic sign-in attempts so the account is not locked by repeated
 failures. Reconnect the account with the new password, or use

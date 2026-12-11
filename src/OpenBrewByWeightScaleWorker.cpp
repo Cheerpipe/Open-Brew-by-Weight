@@ -102,8 +102,8 @@ void reportNimbleRuntimeHealth(bool force) {
   previousClientState = client.state;
   serialTraceCategoryf(
       LogLevel::DEBUG, DebugCategory::BLE,
-      "NimBLE runtime state=%u raw=%ld linkRaw=%ld reset=%ld sync=%lu resets=%lu "
-      "hostStackMin=%lu internal=%lu/%lu/%lu psram=%lu/%lu/%lu",
+      "NimBLE runtime state=%u raw=%ld link=%ld reset=%ld sync=%lu resets=%lu "
+      "stack=%lu int=%lu/%lu/%lu psram=%lu/%lu/%lu",
       static_cast<unsigned>(health.state), static_cast<long>(health.lastError),
       static_cast<long>(scale.lastBackendStatus()),
       static_cast<long>(health.lastResetReason),
@@ -118,9 +118,9 @@ void reportNimbleRuntimeHealth(bool force) {
       static_cast<unsigned long>(health.psramLargestBlockBytes));
   serialTraceCategoryf(
       LogLevel::DEBUG, DebugCategory::BLE,
-      "NimBLE client state=%u age=%lu gen/op=%lu/%lu adv=%lu compatible=%lu "
-      "discarded=%lu malformed=%lu cache=%u hits=%lu scans=%lu/%lu/%lu "
-      "connect=%lu/%lu gattFail=%lu/%lu writeFail=%lu",
+      // adv=seen/compatible/discarded/malformed: fits the 128-byte log entry.
+      "NimBLE client state=%u age=%lu gen/op=%lu/%lu adv=%lu/%lu/%lu/%lu "
+      "cache=%u/%lu scans=%lu/%lu/%lu conn=%lu/%lu gatt=%lu/%lu wr=%lu",
       static_cast<unsigned>(client.state),
       static_cast<unsigned long>(client.stateAgeMs),
       static_cast<unsigned long>(client.generation),

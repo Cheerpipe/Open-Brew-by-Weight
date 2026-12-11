@@ -73,7 +73,8 @@ asynchronous progress call, so teardown cannot race an in-flight TLS read.
 The API-mode observer is due nominally every 30 seconds, and its four-attempt cycle
 waits 3, 6, then 9
 seconds. After exhaustion API observation resumes its 30-second cadence;
-WebSocket reconnection and command retries use a 60-second cooldown.
+command retries use a 60-second cooldown, and WebSocket reconnection slows to
+60 seconds, 2 minutes and then every 5 minutes without limit.
 WebSocket failure backoff starts after cleanup or the failed setup operation
 returns, so transport delays do not consume the following retry interval.
 WebSocket selection suppresses regular polling. Each admitted subscription

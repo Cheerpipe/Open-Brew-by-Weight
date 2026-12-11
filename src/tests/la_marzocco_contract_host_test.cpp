@@ -200,12 +200,11 @@ int main() {
   assert(la_marzocco_timing::kRetryDelaysMs[0] == 3000);
   assert(la_marzocco_timing::kRetryDelaysMs[1] == 6000);
   assert(la_marzocco_timing::kRetryDelaysMs[2] == 9000);
-  assert(la_marzocco_timing::kWsReconnectDelaysMs[0] == 0);
-  assert(la_marzocco_timing::kWsReconnectDelaysMs[1] == 1000);
-  assert(la_marzocco_timing::kWsReconnectDelaysMs[2] == 3000);
-  assert(la_marzocco_timing::kWsReconnectDelaysMs[3] == 6000);
-  assert(la_marzocco_timing::kWsReconnectDelaysMs[4] == 9000);
-  assert(la_marzocco_timing::kWsMaxAttempts == 6);
+  // A quick burst, then ever slower retries whose last delay never ends.
+  uint8_t wsAttempts = 0;
+  for (const uint32_t delayMs : {0U, 1000U, 3000U, 6000U, 9000U, 60000U, 120000U,
+                                 300000U, 300000U, 300000U})
+    assert(la_marzocco_timing::wsReconnectDelayMs(wsAttempts) == delayMs);
   assert(la_marzocco_timing::kStatePollMs == 30000);
   assert(la_marzocco_timing::kStateFreshnessMs == la_marzocco_timing::kStatePollMs);
   assert(la_marzocco_timing::kOptimisticOverlayMs ==

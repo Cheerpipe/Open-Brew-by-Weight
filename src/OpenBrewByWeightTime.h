@@ -58,13 +58,15 @@ inline void resolveNtpServerHost(
   copyCString(output, NTP_SERVER_HOST_CAPACITY, selected);
 }
 
-inline uint32_t ntpRetryDelayMs(uint8_t /*consecutiveFailures*/) {
-  return NTP_UNSYNCED_RETRY_MS;
+// Once every server has failed, a clock that is already set can wait.
+constexpr uint32_t NTP_SYNCED_RETRY_MS = 300UL * 1000UL;
+inline uint32_t ntpRetryDelayMs(bool clockSet, bool serversTried) {
+  return clockSet && serversTried ? NTP_SYNCED_RETRY_MS : NTP_UNSYNCED_RETRY_MS;
 }
 
 // millis() wraps at ~49.7 d. Unsigned subtraction is the wrap-safe elapsed.
 // Remaining-until-deadline uses int32 so intervals stay < ~24.8 d (NTP retry
-// is 15 s; stale/resync are 24 h / 1 h).
+// is 15 s or 5 min; stale/resync are 24 h / 1 h).
 inline uint32_t monotonicElapsedMs(uint32_t nowMs, uint32_t thenMs) {
   return nowMs - thenMs;
 }
@@ -212,7 +214,7 @@ class WallClock {
 #endif
   }
 
-  void markFailed(uint32_t monotonicMs) {
+  void markFailed(uint32_t monotonicMs, bool serversTried = false) {
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && \
     !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
     portENTER_CRITICAL(&mux_);
@@ -221,7 +223,7 @@ class WallClock {
     if (consecutiveFailures_ < NTP_MAX_CONSECUTIVE_FAILURES) {
       ++consecutiveFailures_;
     }
-    const uint32_t delayMs = ntpRetryDelayMs(consecutiveFailures_);
+    const uint32_t delayMs = ntpRetryDelayMs(anchorUtcSec_ >= 1000000000U, serversTried);
     nextRetryAtMs_ = monotonicMs + delayMs;
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && \
     !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)

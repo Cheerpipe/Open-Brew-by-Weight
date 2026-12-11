@@ -33,7 +33,7 @@ constexpr uint8_t AUDIT_LAYOUT_CRASH = 4;
 // packed firmware version, which the version text already carries.
 constexpr uint8_t AUDIT_LAYOUT_BOOT_UPTIME = 5;
 // Room for the longest readable rendering of any layout.
-constexpr size_t AUDIT_DETAIL_BYTES = 384;
+constexpr size_t AUDIT_DETAIL_BYTES = 448;
 
 // Tasks named in loop-gap records. Ids are persisted: never renumber or
 // reuse one. The tick hook keys tasks by a hash of their FreeRTOS name, so it

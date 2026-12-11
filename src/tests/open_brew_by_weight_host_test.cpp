@@ -16203,8 +16203,10 @@ void n02_ntp_hostname_validation() {
 
 void n03_unsynced_retry_is_fifteen_seconds() {
   CHECK(NTP_UNSYNCED_RETRY_MS == 15'000U);
-  CHECK(ntpRetryDelayMs(0) == NTP_UNSYNCED_RETRY_MS);
-  CHECK(ntpRetryDelayMs(5) == NTP_UNSYNCED_RETRY_MS);
+  CHECK(ntpRetryDelayMs(false, false) == NTP_UNSYNCED_RETRY_MS);
+  CHECK(ntpRetryDelayMs(false, true) == NTP_UNSYNCED_RETRY_MS);
+  CHECK(ntpRetryDelayMs(true, false) == NTP_UNSYNCED_RETRY_MS);
+  CHECK(ntpRetryDelayMs(true, true) == 300'000U);
 }
 
 void rf01_coex_is_always_bt() {

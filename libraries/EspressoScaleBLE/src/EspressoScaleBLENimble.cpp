@@ -25,6 +25,7 @@
 #include "os/os_mbuf.h"
 #endif
 
+#include <algorithm>
 #include <new>
 #include <stdarg.h>
 #include <stdio.h>
@@ -707,7 +708,9 @@ class NimbleScaleClient {
                 timing_.firstWeightMs - timing_.firstCompatibleAdvertisementMs;
           }
           if (timing_.has(ScaleBleTimingReady)) {
-            lastReadyToFirstWeightMs_ = timing_.firstWeightMs - timing_.readyMs;
+            // The first packet can be stamped just before the link turns ready.
+            lastReadyToFirstWeightMs_ = std::max<int32_t>(
+                0, static_cast<int32_t>(timing_.firstWeightMs - timing_.readyMs));
           }
         }
         portEXIT_CRITICAL(&mux_);

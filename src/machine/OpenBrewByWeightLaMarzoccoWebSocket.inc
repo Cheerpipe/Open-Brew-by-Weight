@@ -440,6 +440,9 @@ void OpenBrewByWeightLaMarzoccoService::serviceWebSocket() {
         : LaMarzoccoSocketState::WAITING_FOR_NETWORK;
     websocketStatus_.reason = !selected ? "disabled" : maintenance ? "maintenance"
         : laMarzoccoErrorName(gate);
+    // A network that comes back is retried at once, from the first delay.
+    websocketStatus_.retryAtMs = 0;
+    if (websocket_) websocket_->attempts = 0;
     wipeLaMarzoccoSettings(settings);
     return;
   }
@@ -511,13 +514,9 @@ void OpenBrewByWeightLaMarzoccoService::serviceWebSocket() {
         : timeout ? "frame_timeout" : "transport";
     if (!obsolete) {
       if (auth) ++websocketAuthRecoveries_;
-      ++websocket_->attempts;
-      websocketStatus_.retryAtMs = now + (websocket_->attempts < la_marzocco_timing::kWsMaxAttempts
-          ? la_marzocco_timing::kWsReconnectDelaysMs[websocket_->attempts - 1]
-          : la_marzocco_timing::kExhaustedCooldownMs);
+      websocketStatus_.retryAtMs = now + la_marzocco_timing::wsReconnectDelayMs(websocket_->attempts);
       websocketStatus_.state = websocketAuthRecoveries_ > 1
           ? LaMarzoccoSocketState::AUTH_ERROR : LaMarzoccoSocketState::BACKOFF;
-      if (websocket_->attempts >= la_marzocco_timing::kWsMaxAttempts) websocket_->attempts = 0;
     } else {
       websocketStatus_.retryAtMs = 0;
       websocketStatus_.state = LaMarzoccoSocketState::BACKOFF;
@@ -574,10 +573,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceWebSocket() {
     websocketStatus_.state = websocketAuthRecoveries_ > 1
         ? LaMarzoccoSocketState::AUTH_ERROR : LaMarzoccoSocketState::BACKOFF;
     websocketStatus_.reason = "session_unavailable";
-    const uint8_t attempt = ++websocket_->attempts;
-    websocketStatus_.retryAtMs = millis() + (attempt < la_marzocco_timing::kWsMaxAttempts
-        ? la_marzocco_timing::kWsReconnectDelaysMs[attempt - 1] : la_marzocco_timing::kExhaustedCooldownMs);
-    if (attempt >= la_marzocco_timing::kWsMaxAttempts) websocket_->attempts = 0;
+    websocketStatus_.retryAtMs = millis() + la_marzocco_timing::wsReconnectDelayMs(websocket_->attempts);
     wipeLaMarzoccoSettings(settings);
     return;
   }
@@ -641,10 +637,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceWebSocket() {
         (unexpected && buffer.stamp.epoch == observationFence_.epoch);
     websocketStatus_.state = LaMarzoccoSocketState::BACKOFF;
     websocketStatus_.reason = "start_failed";
-    const uint8_t attempt = ++buffer.attempts;
-    websocketStatus_.retryAtMs = millis() + (attempt < la_marzocco_timing::kWsMaxAttempts
-        ? la_marzocco_timing::kWsReconnectDelaysMs[attempt - 1] : la_marzocco_timing::kExhaustedCooldownMs);
-    if (attempt >= la_marzocco_timing::kWsMaxAttempts) buffer.attempts = 0;
+    websocketStatus_.retryAtMs = millis() + la_marzocco_timing::wsReconnectDelayMs(buffer.attempts);
   }
   wipeLaMarzoccoSettings(settings);
 }
