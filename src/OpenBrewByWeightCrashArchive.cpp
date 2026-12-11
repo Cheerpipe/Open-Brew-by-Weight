@@ -400,6 +400,7 @@ namespace {
 // Level 3 (portDISABLE_INTERRUPTS) leaves the level-4 interrupt watchdog live,
 // so it panics and the core dump runs. Level 5 masks it too: with both cores
 // parked there, its second stage resets the chip before any panic handler.
+// cppcheck-suppress constParameterCallback ; esp_ipc_func_t fixes this non-const signature
 [[noreturn]] void crashTestSpin(void *aboveWatchdog) {
   if (aboveWatchdog != nullptr) (void)XTOS_SET_INTLEVEL(5);
   else portDISABLE_INTERRUPTS();

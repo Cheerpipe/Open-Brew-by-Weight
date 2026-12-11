@@ -174,12 +174,13 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     char firmware[32] = {};
     sanitizeJsonEmbed(FW_VERSION, firmware, sizeof(firmware));
     // La Marzocco builds offer the machine power switch and its state.
-    const char *machineCapability = "";
-    char machinePower[40] = "";
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION == OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
-    machineCapability = ",\"machine_power_v1\"";
+    constexpr const char *machineCapability = ",\"machine_power_v1\"";
+    char machinePower[40];
     snprintf(machinePower, sizeof(machinePower), "\"machinePower\":\"%s\",",
              machinePowerName(laMarzoccoMachinePower(machineIntegrationStatus().assumedPower)));
+#else
+    constexpr const char *machineCapability = "", *machinePower = "";
 #endif
     const int written = snprintf(
         self.workBuf_->statusJson, NetworkWorkBuf::kStatusJson,
