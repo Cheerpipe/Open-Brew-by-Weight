@@ -4,9 +4,10 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
-## 2.2.0 — 2026-12-11
+## 2.4.0 — 2026-12-11
 
 Update over Wi-Fi from 2.1.0 as usual.
+Versions 2.2 and 2.3 are skipped because older tags already use those numbers.
 
 - **Guided cleaning:** **Admin → Maintenance** walks you through a backflush
   on the Linea Micra, Linea Mini and Linea Mini R, with each step in plain
