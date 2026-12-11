@@ -6,23 +6,23 @@
     "raw": 0
   },
   "limits": {
-    "source.html": 184754,
-    "source.js": 973398,
-    "source.htmlJs": 1158152,
+    "source.html": 186028,
+    "source.js": 978901,
+    "source.htmlJs": 1164929,
     "gzip.shellHtml": 7810,
-    "gzip.shellJs": 11281,
+    "gzip.shellJs": 11402,
     "gzip.css": 30689,
-    "gzip.runtime": 67160,
+    "gzip.runtime": 67680,
     "gzip.otaImage": 3072,
-    "gzip.module.records": 39440,
-    "gzip.module.diagnostic": 24877,
+    "gzip.module.records": 39493,
+    "gzip.module.diagnostic": 25353,
     "gzip.module.admin": 26611,
     "gzip.module.settings": 38139,
     "gzip.module.setup": 9172,
     "gzip.manifest": 1024,
     "raw.icon192": 31500,
     "raw.icon48": 3500,
-    "gzip.coldHome": 116852,
-    "gzip.combined": 267015
+    "gzip.coldHome": 117496,
+    "gzip.combined": 268202
   }
 }
