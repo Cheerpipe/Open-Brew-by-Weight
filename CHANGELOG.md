@@ -4,8 +4,30 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
-## Unreleased
+## 2.2.0 — 2026-12-11
 
+Update over Wi-Fi from 2.1.0 as usual.
+
+- **Guided cleaning:** **Admin → Maintenance** walks you through a backflush
+  on the Linea Micra, Linea Mini and Linea Mini R, with each step in plain
+  words and live countdowns. A Full clean is recorded apart from a Backflush,
+  with a weekly reminder. See [Guided cleaning](docs/features/guided-cleaning.md).
+- **Dose and yield linked by ratio:** in Recipe, dose and target yield can be
+  linked at a ratio.
+- **Shot history and Recipe timing:** shot cards have detail levels, and Stats
+  gets a new Recipe timing chart.
+- **End a rinse with the paddle or switch:** a running rinse can now be ended
+  by hand.
+- **Saved while the paddle stays on:** the shot and what was learned from it
+  are saved without waiting for the paddle to go off.
+- **Calmer during internet outages:** La Marzocco and clock retries slow to
+  one every 5 minutes in a long outage, instead of repeating without a pause.
+  They never stop. Without a companion, La Marzocco can take up to 5 minutes
+  to reconnect once the internet is back.
+- **Fewer false companion drops:** the controller no longer mistakes a live
+  companion for a silent one.
+- **Better diagnostics:** crashes keep their backtrace, hardware watchdog
+  resets are told apart, and fewer log and audit lines are cut short.
 - **Turn the machine on and off from Home Assistant:** on a La Marzocco
   machine, the Home Assistant integration gets a **Machine power** switch
   that shows whether the machine is on or in standby and can switch it. It
