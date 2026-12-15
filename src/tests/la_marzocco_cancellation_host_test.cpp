@@ -1021,10 +1021,21 @@ void LaMarzoccoCancellationTest::automaticPowerValidity() {
   loop();
   assert(service.desiredPower_.present);
   service.desiredPower_ = {};
-  // A rule never replaces a pending command.
+  // A rule never replaces a pending command, and its refusal is logged; a
+  // person's command replaces a rule's.
   assert(service.queue(request(LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_POWER_ON)));
   assert(!service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_STANDBY)));
   assert(service.desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL);
+  loop();
+  assert(powerTrace == "La Marzocco auto_idle power request dropped type=standby reason=refused");
+  service.desiredPower_ = {};
+  assert(service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_STANDBY)));
+  assert(service.queue(request(LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_POWER_ON)));
+  assert(!service.queue(request(LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_STANDBY)));
+  assert(service.desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL &&
+         service.desiredPower_.request.type == LaMarzoccoRequestType::SET_POWER_ON);
+  loop();
+  assert(powerTrace == "La Marzocco auto_idle power request dropped type=standby reason=replaced");
   service.desiredPower_ = {};
   // A rule never powers the machine on, and needs its own switch.
   assert(!service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_POWER_ON)));
@@ -1036,7 +1047,17 @@ void LaMarzoccoCancellationTest::automaticPowerValidity() {
          powerTrace == "La Marzocco auto_idle power request dropped type=standby reason=disabled");
   assert(!service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_STANDBY)));
   assert(service.queue(request(LaMarzoccoRequestOrigin::AUTO_SHOT, LaMarzoccoRequestType::SET_STANDBY)));
-  service.desiredPower_ = {};
+  // Show power state off ends the rules like their own switches.
+  settings.options &= static_cast<uint8_t>(~LA_MARZOCCO_OBSERVE_STATE);
+  service.publishConfig(settings, 3);
+  loop();
+  assert(!service.desiredPower_.present &&
+         powerTrace == "La Marzocco auto_shot power request dropped type=standby reason=disabled");
+  assert(!service.queue(request(LaMarzoccoRequestOrigin::AUTO_SHOT, LaMarzoccoRequestType::SET_STANDBY)));
+  loop();
+  assert(powerTrace == "La Marzocco auto_shot power request dropped type=standby reason=refused");
+  settings.options |= LA_MARZOCCO_OBSERVE_STATE;
+  service.publishConfig(settings, 4);
   // Confirmed power changes: the first state is no change; a change names
   // what asked for it, or comes from outside.
   service.published_.quality = LaMarzoccoObservationQuality::CURRENT;

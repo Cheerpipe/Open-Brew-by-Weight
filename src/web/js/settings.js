@@ -449,10 +449,7 @@ const LA_MARZOCCO_SWITCHES = [
   "StandbyAfterShot",
   "StandbyWhenIdle",
 ];
-const LA_MARZOCCO_STANDBY_DELAYS = {
-  StandbyAfterShotMinutes: 15,
-  StandbyIdleMinutes: 60,
-};
+const LA_MARZOCCO_STANDBY_DELAYS = ["StandbyAfterShotMinutes", "StandbyIdleMinutes"];
 function laMarzoccoOptionField(id) {
   return id[0].toLowerCase() + id.slice(1) + (id === "RecognizeWake" ? "Gesture" : "");
 }
@@ -520,8 +517,8 @@ function applyLaMarzoccoStatus(s) {
     for (const id of LA_MARZOCCO_SWITCHES)
       $("laMarzocco" + id).checked = !!m[laMarzoccoOptionField(id)];
     $("laMarzoccoShutdownGrace").value = String(m.shutdownGraceSeconds || 0);
-    for (const [id, fallback] of Object.entries(LA_MARZOCCO_STANDBY_DELAYS))
-      $("laMarzocco" + id).value = String(m[laMarzoccoOptionField(id)] || fallback);
+    for (const id of LA_MARZOCCO_STANDBY_DELAYS)
+      $("laMarzocco" + id).value = String(m[laMarzoccoOptionField(id)]);
   }
   R.uiState.laMarzoccoChange = changing;
   // A lone listed machine is saved with the options above, once per page;
@@ -683,18 +680,14 @@ function endLaMarzoccoChange() {
   $("laMarzoccoProgress").textContent = "";
 }
 function laMarzoccoPayload() {
-  return {
-    ...Object.fromEntries(
-      LA_MARZOCCO_SWITCHES.map((id) => [laMarzoccoOptionField(id), $("laMarzocco" + id).checked]),
-    ),
-    shutdownGraceSeconds: Number($("laMarzoccoShutdownGrace").value) || 0,
-    ...Object.fromEntries(
-      Object.entries(LA_MARZOCCO_STANDBY_DELAYS).map(([id, fallback]) => [
-        laMarzoccoOptionField(id),
-        Number($("laMarzocco" + id).value) || fallback,
-      ]),
-    ),
-  };
+  return Object.fromEntries([
+    ...LA_MARZOCCO_SWITCHES.map((id) => [laMarzoccoOptionField(id), $("laMarzocco" + id).checked]),
+    ...LA_MARZOCCO_STANDBY_DELAYS.map((id) => [
+      laMarzoccoOptionField(id),
+      Number($("laMarzocco" + id).value),
+    ]),
+    ["shutdownGraceSeconds", Number($("laMarzoccoShutdownGrace").value) || 0],
+  ]);
 }
 // Select sends every option with the chosen machine; save is a patch that
 // keeps the saved transport.

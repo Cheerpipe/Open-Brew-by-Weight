@@ -940,13 +940,14 @@ rules of **Settings → Machine power** with a patch of at least one of
 `afterShot` and `whenIdle` (booleans), `afterShotMinutes` (5, 10, 15, 20 or
 30) and `idleMinutes` (30, 45, 60, 90, 120, 180 or 240); every field it omits
 keeps its saved value. Anything else, a repeated field or another delay is
-`400 LA_MARZOCCO_SAVE_FIELDS_REQUIRED`, and without a connected account it is
+`400 LA_MARZOCCO_SAVE_FIELDS_REQUIRED`; during a shot or another cycle it is
+`409 LA_MARZOCCO_REQUIRES_READY`, and without a connected account
 `409 LA_MARZOCCO_NOT_READY`. It saves through the Web UI's own La Marzocco
 path, so the same `503 LA_MARZOCCO_CHANGE_PENDING` and
 `503 LA_MARZOCCO_SAVE_BUSY` apply, and `202` reports the request id that
 `lastCommand` follows. A rule only ever sends standby and needs
 **Show power state**; see the [Linea Micra guide](settings/linea-micra.md#standby-on-its-own).
-Builds without La Marzocco answer `404 NOT_FOUND`.
+Builds without La Marzocco answer `404 UNSUPPORTED_MACHINE`.
 
 ### `POST /api/v1/diagnostic/audit/empty`
 

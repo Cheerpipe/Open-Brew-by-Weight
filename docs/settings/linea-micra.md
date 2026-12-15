@@ -682,7 +682,8 @@ as a backstop. Both are off by default, and both need a connected account and
 - **Standby when idle** — the Micra goes to standby once nobody has used it
   for a set time: **30 min**, **45 min**, **1 h** (the default), **1 h 30
   min**, **2 h**, **3 h** or **4 h**. Any paddle use counts, rinses included,
-  and so does turning the machine on. This is the safety net for a machine
+  and so does turning the machine on. Steaming milk doesn't, because
+  the controller only sees the paddle. This is the safety net for a machine
   left on by mistake, for example in the morning before anyone pulls a shot.
 
 The delay choice appears while its rule is on and is kept while it is off.
@@ -698,7 +699,10 @@ you choose here; otherwise the machine switches itself off first.
 The controller never sends standby during a shot, a rinse, a backflush or a
 guided cleaning (including the waits between its steps), or while the cloud
 reports a cleaning in progress. If a count runs out during one of them, the
-standby waits until it ends, and any new activity starts the count again.
+standby waits until it ends. Every paddle use starts the idle count again,
+and a shot, backflush or cleaning also starts the after-shot count again. A
+rinse doesn't, so an after-shot standby that ran out during a rinse goes ahead
+when the rinse ends.
 
 The counts live in the controller's memory only. After a restart, the idle
 count starts as soon as the controller sees the machine on; the after-shot
@@ -707,7 +711,8 @@ machine is on when a count runs out, it sends nothing. If it can't reach the
 cloud at that moment, it keeps trying for up to 15 minutes and then gives up
 with a warning in the log, because by then the machine may have been switched
 off and on again elsewhere. The next time the cloud reports the machine on, a
-new idle count starts.
+new idle count starts. Turning the machine on or off from Home or Home
+Assistant always takes over from a standby that is still being retried.
 
 ### Power entries in the log
 

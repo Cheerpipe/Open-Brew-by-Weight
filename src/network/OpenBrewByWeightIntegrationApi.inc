@@ -567,10 +567,16 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     return self.machinePowerRequest(request, on, "Home Assistant");
   }
 
-#if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION == OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
-  // The standby rules, as a patch of the saved La Marzocco settings.
+  // The standby rules, as a patch of the saved La Marzocco settings, refused
+  // during a cycle like the Web UI's own La Marzocco settings.
   if (apiUriMatches(uri, "/api/v1/integration/machine/standby") &&
       request->method == HTTP_PUT) {
+#if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION != OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
+    return sendError(request, "404 Not Found", "UNSUPPORTED_MACHINE", nullptr, "UNSUPPORTED_MACHINE");
+#else
+    if (!controlAllowsConfiguration(self.controlGate()))
+      return sendError(request, STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
+                       nullptr, "LA_MARZOCCO_REQUIRES_READY");
     const esp_err_t bodyStatus = self.lockJsonBody(
         request, nullptr, "BOUNDED_JSON_REQUIRED");
     if (bodyStatus != ESP_OK) return bodyStatus;
@@ -593,8 +599,8 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
       result = self.saveLaMarzocco(request, candidate);
     wipeLaMarzoccoSettings(candidate);
     return result;
-  }
 #endif
+  }
 
   if (apiUriMatches(uri, "/api/v1/integration/restart") &&
       request->method == HTTP_POST) {

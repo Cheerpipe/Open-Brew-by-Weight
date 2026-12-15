@@ -173,12 +173,10 @@ void serviceMachineIntegrationMachinePower(uint32_t now, bool scaleLinkUp,
     // Only an assumed ON is acted on: an unknown state sends nothing, and
     // the next fresh ON starts a new session.
     const bool on = laMarzoccoMachinePower(status.assumedPower) == MachinePower::ON;
-    const bool afterShot = rule == LaMarzoccoRequestOrigin::AUTO_SHOT;
     serialTraceCategoryf(on ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
-                         "La Marzocco %s: %u min after the last %s, %s",
-                         laMarzoccoRequestOriginName(rule),
-                         static_cast<unsigned>(afterShot ? afterShotMinutes : idleMinutes),
-                         afterShot ? "shot" : "activity",
+                         "La Marzocco %s after %u min: %s", laMarzoccoRequestOriginName(rule),
+                         static_cast<unsigned>(rule == LaMarzoccoRequestOrigin::AUTO_SHOT
+                                                   ? afterShotMinutes : idleMinutes),
                          on ? "requesting StandBy" : "machine power unknown, nothing sent");
     if (on) {
       LaMarzoccoRequest request;

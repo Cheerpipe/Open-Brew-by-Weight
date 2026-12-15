@@ -624,7 +624,8 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
       phase: 'disabled', error: 'none', staConnected: true, apActive: false, observeState: true,
       applyTemperature: true, recognizeWakeGesture: true, shutdownWithScale: true, shutdownGraceSeconds: 15,
       scaleOffWithMachine: true, boostScaleDetectionWhenOn: true, reduceScaleScanningWhenOff: true,
-      powerOnWithScale: false};
+      powerOnWithScale: false, standbyAfterShot: false, standbyAfterShotMinutes: 15, standbyWhenIdle: false,
+      standbyIdleMinutes: 60};
     apply(base);
     assert.strictEqual(panes(), 'SignIn', 'Only the sign-in form shows before an account is connected');
     assert.strictEqual(get('laMarzoccoProgress').textContent, '');

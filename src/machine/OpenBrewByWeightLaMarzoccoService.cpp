@@ -332,14 +332,15 @@ void logPresetSettingsSkipped(const LaMarzoccoRequest &request, uint16_t target)
 }
 
 // What authorizes a power command: a scale automation's own option bit for
-// its direction, a standby rule's own switch (standby only), or, for a
-// manual one, Admin → Machine control alone.
+// its direction, a standby rule's own switch with Show power state (standby
+// only), or, for a manual one, Admin → Machine control alone.
 bool powerAllowed(const LaMarzoccoRequest &request, const LaMarzoccoPersistedSettings &settings,
                   bool manual) {
   if (request.origin == LaMarzoccoRequestOrigin::MANUAL) return manual;
   const bool powerOn = request.type == LaMarzoccoRequestType::SET_POWER_ON;
-  if (request.origin == LaMarzoccoRequestOrigin::AUTO_SHOT) return !powerOn && settings.standbyAfterShot;
-  if (request.origin == LaMarzoccoRequestOrigin::AUTO_IDLE) return !powerOn && settings.standbyWhenIdle;
+  const bool rule = !powerOn && (settings.options & LA_MARZOCCO_OBSERVE_STATE) != 0;
+  if (request.origin == LaMarzoccoRequestOrigin::AUTO_SHOT) return rule && settings.standbyAfterShot;
+  if (request.origin == LaMarzoccoRequestOrigin::AUTO_IDLE) return rule && settings.standbyWhenIdle;
   return (settings.options & (powerOn ? LA_MARZOCCO_POWER_ON_WITH_SCALE
                                       : LA_MARZOCCO_SHUTDOWN_WITH_SCALE)) != 0;
 }
@@ -828,14 +829,21 @@ bool OpenBrewByWeightLaMarzoccoService::queueLocked(const LaMarzoccoRequest &req
   if (request.type == LaMarzoccoRequestType::SET_STANDBY ||
       request.type == LaMarzoccoRequestType::SET_POWER_ON) {
     const uint32_t shotGeneration = shotGeneration_.load(std::memory_order_acquire);
-    // A manual or standby-rule command never replaces one still in progress;
-    // a scale one keeps the latest-wins rule.
+    // A scale command keeps the latest-wins rule and a manual one replaces
+    // only a standby rule's; a rule's never replaces one still in progress.
+    const bool replaces = request.origin == LaMarzoccoRequestOrigin::SCALE ||
+        (request.origin == LaMarzoccoRequestOrigin::MANUAL && automaticStandby(desiredPower_.request));
     if (task_ == nullptr || !config_.accountConfigured ||
         shotActive_.load(std::memory_order_acquire) || outboundShotActive.load(std::memory_order_acquire) ||
-        !powerAllowed(request, config_, manualPower_) ||
-        (request.origin != LaMarzoccoRequestOrigin::SCALE && desiredPower_.present)) {
+        !powerAllowed(request, config_, manualPower_) || (desiredPower_.present && !replaces)) {
+      // The Web API reports a refused manual command; the worker logs the rest.
+      if (request.origin != LaMarzoccoRequestOrigin::MANUAL) {
+        powerLog_.dropped = request;
+        powerLog_.droppedReason = "refused";
+      }
       return false;
     }
+    dropPowerLocked("replaced");
     desiredPower_.request = request;
     desiredPower_.request.requestId = nextAutomaticRequestId_++;
     desiredPower_.machineConfigGeneration = configGeneration_;
