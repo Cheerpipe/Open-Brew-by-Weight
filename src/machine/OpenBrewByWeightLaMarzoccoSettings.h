@@ -115,11 +115,9 @@ inline bool validLaMarzoccoShutdownGrace(uint8_t options) {
 }
 
 template <size_t N>
-constexpr bool laMarzoccoStandbyMinutesAllowed(const uint8_t (&allowed)[N],
-                                               unsigned minutes) {
-  for (const uint8_t value : allowed)
-    if (value == minutes) return true;
-  return false;
+bool laMarzoccoStandbyMinutesAllowed(const uint8_t (&allowed)[N], unsigned minutes) {
+  return std::any_of(std::begin(allowed), std::end(allowed),
+                     [minutes](uint8_t value) { return value == minutes; });
 }
 
 inline bool validLaMarzoccoStandby(const LaMarzoccoPersistedSettings &settings) {

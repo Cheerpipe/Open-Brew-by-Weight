@@ -2068,11 +2068,11 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
               if (companion) recordCompanionIntentLocked(companion_.lastCommand);
             }
           }
-        }
-        if (commandAccepted)
+          lock.unlock();  // logging takes its own locks; never nest them in mux_
           serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
                                "La Marzocco %s %s command accepted", laMarzoccoRequestOriginName(request.origin),
                                standby ? "standby" : "power-on");
+        }
       }
       success = commandAccepted &&
                 powerRequestCurrent(request, machineConfigGeneration) &&
