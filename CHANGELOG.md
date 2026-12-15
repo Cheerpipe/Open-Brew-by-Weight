@@ -4,7 +4,7 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
-## Unreleased
+## 2.5.0 — 2026-12-15
 
 - **Standby on its own:** on a La Marzocco machine, **Settings → Machine
   power** can now put the machine in standby a set time after your last shot,
