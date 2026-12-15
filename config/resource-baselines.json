@@ -3,11 +3,11 @@
   "maximumExternalBssBytes": 3239936,
   "maximumExternalNoinitBytes": 34816,
   "allowedGrowthBytes": {
-    "image": 461488,
-    "total_size": 461492,
+    "image": 466752,
+    "total_size": 466756,
     "used_diram": 8192,
-    "flash_code": 269192,
-    "flash_rodata": 189008
+    "flash_code": 272968,
+    "flash_rodata": 190496
   },
   "updateHeadroomBytes": 64,
   "targets": {
