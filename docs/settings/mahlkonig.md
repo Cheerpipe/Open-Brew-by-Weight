@@ -59,7 +59,8 @@ so.
 2. Open **Machine To Machine → GbS Coffee Machines** and choose **Grouphead 1**.
 3. Under **Configuration**, tap **Start Pairing**.
 4. In **Settings → Mahlkönig → Grinder**, choose your model, enter the
-   address the grinder shows on its Wi-Fi screen, and tap **Pair**.
+   address the grinder shows on its Wi-Fi screen, and tap **Pair**. Leave out
+   any leading zeros: type `192.168.1.10`, not `192.168.1.010`.
 5. The grinder lists **Open Brew by Weight** with a code. If it matches the
    code Settings shows, accept it on the grinder. The grinder may restart
    after you accept; that can take about two minutes, so keep the page open.

@@ -261,6 +261,8 @@ void OpenBrewByWeightNetwork::mahlkonigClientStep(uint32_t now, bool hold, bool 
   if (work.request != GbsRequest::NONE) {
     if (hold) {
       gbsJournal(dataMux_, work, now, static_cast<uint8_t>(work.request), GBS_OUTCOME_CANCELED, 0, 0, 0);
+      // A brewDone cut off may still have reached the grinder.
+      work.push.result.unanswered |= work.request == GbsRequest::BREW_DONE && work.push.result.due;
       gbsReleaseClient(work);
       work.request = GbsRequest::NONE;
       completeOutboundAcquisitionPause(OutboundClient::MAHLKONIG_HTTP, now);
@@ -339,10 +341,11 @@ void OpenBrewByWeightNetwork::mahlkonigFinishRequest(uint32_t now, esp_err_t per
     work.identityDirty = true;
     lifecycleLog("Mahlkönig: the grinder's certificate is now trusted");
   }
-  const bool delivered = request == GbsRequest::BREW_DONE && transportOk && reply.status == GbsResponse::OK &&
-                         work.push.result.due && work.push.result.report.success;
+  const bool delivered = !mismatch && gbsPushDelivers(work.push, request, transportOk, reply);
   if (gbsPushReply(work.push, work.identity, request, transportOk, mismatch, reply, now)) work.identityDirty = true;
   if (delivered) work.lastDelivered = work.lastId != 0;
+  if (delivered && request == GbsRequest::BREW_ACCEPT)
+    lifecycleLog("Mahlkönig: the shot reached the grinder on a try whose reply was lost");
   // A job seen after its shot: the shot that just ended may be its.
   uint8_t randomBytes[16];
   esp_fill_random(randomBytes, sizeof(randomBytes));

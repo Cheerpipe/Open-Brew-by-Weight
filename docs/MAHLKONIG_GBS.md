@@ -50,10 +50,15 @@ copies fill every control queue item).
 
 Settings actions: `POST /api/v1/mahlkonig` (Web UI claim required) with
 `{"action":"pair","host":"192.168.1.87"}`, `{"action":"pairing_id","pairingId":N}`,
-or `{"action":"cancel"|"release"|"trust"|"forget"}`; `409 MAHLKONIG_OFF`
-while the integration is off, `409 MAHLKONIG_NOT_READY` for pairing without
-a push model. The Settings stream carries `config.mahlkonigModel`,
-`config.mahlkonigPushCadenceS`, `companion.gbs` and `gbs.*` (`route`, `pull`,
+or `{"action":"cancel"|"release"|"trust"|"forget"}`. `host` is an IPv4
+literal (four parts up to 255; a part with a leading zero, which lwIP reads as
+octal, only under 8) or a name of letters, digits and hyphens in non-empty
+labels that neither start nor end with a hyphen, the last not all digits;
+anything else is `422 MAHLKONIG_HOST_INVALID`, and a stored pairing that
+holds one does not load. `409 MAHLKONIG_OFF` while the integration is off,
+`409 MAHLKONIG_NOT_READY` for pairing without a push model. The Settings
+stream carries `config.mahlkonigModel`, `config.mahlkonigPushCadenceS`,
+`companion.gbs` and `gbs.*` (`route`, `pull`,
 `waitS`, `seenAgeS`, `okAgeS`, `paired`, `pairing`, `code`, `link`,
 `companion`, `host`, `last`); Home carries `config.integration*` and
 `gbs.adjusts`.
@@ -128,6 +133,13 @@ by the vectors: `pairingApplication`, `pairingStatus`, `brewJobs`,
   `ClientErrorOngoingJobNotExisting` on `brewDone` takes the job again 5 s
   later and resends; a retake the grinder refuses ends the result. Result
   retries: 120 s for a result, 20 s for a cancellation, every 5 s.
+- **Lost reply**: a `brewDone` that got no reply (timeout, dropped
+  connection, torn down by a sync hold) may have reached the grinder. When a
+  later retake of that job is refused, the grinder no longer has it because
+  that try reached it: the result counts as delivered (`gbs.last.delivered`,
+  `gbs.adjusts`, the companion's `ok`) and the Web UI log says so. A retake
+  the grinder accepts means the job was handed out again, so the result is
+  sent once more.
 - **After a shot** (S3): the shot's record lands once its hold ended; a job in
   hand gets `brewDone` first (with `brewAccept` before it when needed), then
   one `brewJobs` poll goes at once, not at the next cadence tick, and the
@@ -206,6 +218,7 @@ With the Web UI log this is enough for a first field report.
 | `execute` retries | a few | repeats while armed are ignored |
 | Untaken job lifetime | about 60 s | post-shot poll; a lost job is simply not synced |
 | Taken job re-handed | about every 50 s | taken again on sight |
+| Refused retake after a lost `brewDone` reply | the lost try reached the grinder | counted as delivered; a grinder that dropped the taken job without a result looks the same |
 | TLS version, suites, SNI | ESP-IDF defaults work | the name check is replaced by the pin; SNI carries the address |
 | `MA_TYPE`, `MA_SUBTYPE`, `script` types | numbers | the grinder reads only `MA_TYPE`, `MA_SN` and the versions |
 

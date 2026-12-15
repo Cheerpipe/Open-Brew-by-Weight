@@ -3525,6 +3525,9 @@ void p91l_mahlkonig_identity_store() {
   CHECK(saveGbsIdentity(identity));
   GbsIdentity loaded;
   CHECK(loadGbsIdentity(loaded) == SettingsBlobLoad::LOADED && memcmp(&loaded, &identity, sizeof(loaded)) == 0);
+  // Zero-padded parts under 8 reach the intended grinder: a pairing stored so survives an update.
+  snprintf(identity.host, sizeof(identity.host), "192.168.001.007");
+  CHECK(saveGbsIdentity(identity) && loadGbsIdentity(loaded) == SettingsBlobLoad::LOADED && loaded.paired);
   GbsIdentityStored bad;
   bad.identity = identity;
   snprintf(bad.identity.host, sizeof(bad.identity.host), "a/b");

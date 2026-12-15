@@ -2608,9 +2608,17 @@ function initMahlkonig() {
   };
   $("gbsPushSetup").onsubmit = async (event) => {
     event.preventDefault();
-    const host = $("gbsHost").value.trim();
-    if (!/^[A-Za-z0-9][A-Za-z0-9.-]{0,46}$/.test(host))
-      return R.showFieldError("gbsHost", __WEBUI_TEXT__("settings.gbs_address_wrong"));
+    const host = $("gbsHost").value.trim(),
+      labels = host.split(".");
+    // The firmware's gbsHostValid: a name whose last label is not all digits,
+    // or four parts up to 255, under 8 after a leading zero (read as octal).
+    const valid =
+      host.length < 48 &&
+      labels.every((label) => /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/.test(label)) &&
+      (!/^\d+$/.test(labels.at(-1)) ||
+        (labels.length === 4 &&
+          labels.every((part) => /^\d{1,3}$/.test(part) && +part <= (part[0] === "0" ? 7 : 255))));
+    if (!valid) return R.showFieldError("gbsHost", __WEBUI_TEXT__("settings.gbs_address_wrong"));
     R.clearFieldErrors();
     await gbsAction({ action: "pair", host }, event.submitter);
   };

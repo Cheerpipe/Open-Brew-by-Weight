@@ -37,18 +37,30 @@ inline const char *gbsModelName(uint8_t model) {
 // E65 and E80 share the push protocol; the E64 WS polls the machine itself.
 inline bool gbsModelPush(uint8_t model) { return model >= GBS_MODEL_E65W && model < GBS_MODEL_COUNT; }
 
-// A grinder address as typed: letters, digits, dots, hyphens (a name or an
-// IPv4 literal). Anything else could not be a host and could break a URL.
+// A grinder address as typed: an IPv4 literal (four parts up to 255; a
+// leading zero makes IP parsers read a part as octal, so such a part must be
+// under 8, where both readings agree) or a name of labels of letters, digits
+// and hyphens (none empty, none starting or ending with a hyphen, the last not
+// all digits, which would read as an IPv4 literal). Anything else could not
+// reach a grinder and could break a URL.
 inline bool gbsHostValid(const char *host) {
   const size_t length = host == nullptr ? 0 : strnlen(host, GBS_HOST_CAPACITY);
-  if (length == 0 || length >= GBS_HOST_CAPACITY || host[0] == '.' || host[0] == '-') return false;
-  for (size_t i = 0; i < length; ++i) {
+  if (length == 0 || length >= GBS_HOST_CAPACITY) return false;
+  size_t labels = 0, start = 0;
+  bool ipv4 = true, lastDigits = false;
+  for (size_t i = 0; i <= length; ++i) {
     const char c = host[i];
-    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' ||
-          c == '-'))
+    if (c == '.' || c == '\0') {
+      const size_t n = i - start;
+      if (n == 0 || host[start] == '-' || host[i - 1] == '-') return false;
+      lastDigits = strspn(host + start, "0123456789") >= n;
+      ipv4 = ipv4 && lastDigits && n <= 3 && strtoul(host + start, nullptr, 10) <= (host[start] == '0' ? 7U : 255U);
+      ++labels, start = i + 1;
+    } else if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-')) {
       return false;
+    }
   }
-  return true;
+  return ipv4 ? labels == 4 : !lastDigits;
 }
 
 // --- Timing (docs/MAHLKONIG_GBS.md, tolerances) ------------------------------
@@ -564,6 +576,7 @@ inline GbsResponse gbsParseResponse(GbsRequest request, int httpStatus, const ch
 
 struct GbsResult {
   bool due = false, retake = false;
+  bool unanswered = false;  // a brewDone got no reply: it may have reached the grinder
   char uuid[GBS_UUID_TEXT] = {}, eventUuid[37] = {};
   uint32_t doseType = 0, sinceMs = 0, retryAtMs = 0;
   GbsShotReport report;
@@ -732,6 +745,7 @@ inline bool gbsPushReply(GbsPush &push, GbsIdentity &identity, GbsRequest reques
     push.dueAtMs = now + gbsBackoffMs(push.failures, push.pollMs);
     if (push.result.due) {
       const uint32_t limit = push.result.report.success ? GBS_RESULT_RETRY_MS : GBS_CANCEL_RETRY_MS;
+      push.result.unanswered |= request == GbsRequest::BREW_DONE && !transportOk;
       push.result.retryAtMs = now + GBS_RETRY_MS;
       if (ticksSince(now, push.result.sinceMs) >= static_cast<int32_t>(limit)) push.result.due = false;
     }
@@ -812,8 +826,9 @@ inline bool gbsPushReply(GbsPush &push, GbsIdentity &identity, GbsRequest reques
     }
     case GbsRequest::BREW_ACCEPT:
       if (push.result.due && push.result.retake) {
-        push.result.retake = false;
-        // The grinder no longer has the job: its result cannot be delivered.
+        // Handed out again, the job never got a result; refused, the grinder
+        // no longer has it (see gbsPushDelivers).
+        push.result.retake = push.result.unanswered = false;
         if (reply.status != GbsResponse::OK) push.result.due = false, push.pollAfterResult = true;
       } else {
         push.jobTaken = reply.status == GbsResponse::OK;
@@ -835,6 +850,19 @@ inline bool gbsPushReply(GbsPush &push, GbsIdentity &identity, GbsRequest reques
     default: break;
   }
   return identityChanged;
+}
+
+// Whether `request`'s reply delivers a Success result: brewDone answered Ok,
+// or, after a brewDone whose reply was lost, a refused retake. The grinder then
+// no longer has the job because that try reached it (a grinder that dropped a
+// taken job without a result looks the same; the loss is the rarer case).
+// Call it before gbsPushReply, which settles the result.
+inline bool gbsPushDelivers(const GbsPush &push, GbsRequest request, bool transportOk, const GbsResponse &reply) {
+  const GbsResult &result = push.result;
+  if (!transportOk || !result.due || !result.report.success) return false;
+  if (request == GbsRequest::BREW_DONE) return reply.status == GbsResponse::OK;
+  return request == GbsRequest::BREW_ACCEPT && result.retake && result.unanswered &&
+         (reply.status == GbsResponse::REFUSED || reply.status == GbsResponse::JOB_NOT_EXISTING);
 }
 
 // The pin verdict for one TLS handshake: capture while unpinned, else the

@@ -584,8 +584,37 @@ void testNoRetryLoop() {
   GbsShotReport good{true, 28400, 36210};
   CHECK(gbsPushShot(late, good, 5000, 33400, kRandom, 40000) && late.result.retake);
   CHECK(gbsPushNext(late, id, false, true, 40000) == GbsRequest::BREW_ACCEPT);
+  CHECK(!gbsPushDelivers(late, GbsRequest::BREW_ACCEPT, true, reply(GbsRequest::BREW_ACCEPT, 200, gone)));
   deliver(late, id, GbsRequest::BREW_ACCEPT, 200, gone, 40500);
   CHECK(!late.result.due && gbsPushNext(late, id, false, true, 40500) == GbsRequest::BREW_JOBS);
+  // A brewDone whose reply was lost, then OngoingJobNotExisting: the retake
+  // tells. Handed out again, the job never got the result; refused, the lost
+  // try was the one the grinder took.
+  const char *noJob = "{\"status\":\"ClientErrorBrewJobNotExisting\"}";
+  for (const bool handedOut : {true, false}) {
+    GbsPush lost;
+    deliver(lost, id, GbsRequest::BREW_JOBS, 200, kJob, 0);
+    deliver(lost, id, GbsRequest::BREW_ACCEPT, 200, kOk, 100);
+    CHECK(gbsPushShot(lost, good, 5000, 33400, kRandom, 40000));
+    CHECK(!gbsPushDelivers(lost, GbsRequest::BREW_DONE, false, GbsResponse{}));
+    deliver(lost, id, GbsRequest::BREW_DONE, 500, "", 40000);  // an error is an answer
+    CHECK(lost.result.due && !lost.result.unanswered);
+    (void)gbsPushReply(lost, id, GbsRequest::BREW_DONE, false, false, GbsResponse{}, 40000);
+    CHECK(lost.result.due && lost.result.unanswered);
+    deliver(lost, id, GbsRequest::BREW_DONE, 200, gone, 45000);
+    CHECK(lost.result.retake && gbsPushNext(lost, id, false, true, 50000) == GbsRequest::BREW_ACCEPT);
+    const GbsResponse taken = reply(GbsRequest::BREW_ACCEPT, 200, handedOut ? kOk : noJob);
+    CHECK(gbsPushDelivers(lost, GbsRequest::BREW_ACCEPT, true, taken) == !handedOut);
+    CHECK(!gbsPushDelivers(lost, GbsRequest::BREW_ACCEPT, false, GbsResponse{}));
+    (void)gbsPushReply(lost, id, GbsRequest::BREW_ACCEPT, true, false, taken, 50000);
+    CHECK(lost.result.due == handedOut && !lost.result.unanswered);
+  }
+  GbsShotReport cancelled{false, 0, 0};
+  GbsPush quiet;
+  deliver(quiet, id, GbsRequest::BREW_JOBS, 200, kJob, 0);
+  CHECK(gbsPushShot(quiet, cancelled, 5000, 33400, kRandom, 40000));
+  (void)gbsPushReply(quiet, id, GbsRequest::BREW_DONE, false, false, GbsResponse{}, 40000);
+  CHECK(!gbsPushDelivers(quiet, GbsRequest::BREW_ACCEPT, true, reply(GbsRequest::BREW_ACCEPT, 200, noJob)));
   // OngoingJobNotExisting after every take: paced, and over after 120 s.
   GbsPush stuck;
   deliver(stuck, id, GbsRequest::BREW_JOBS, 200, kJob, 0);
@@ -751,6 +780,11 @@ void testFuzz() {
   }
   CHECK(!gbsHostValid("") && !gbsHostValid("a b") && !gbsHostValid("x/y") && !gbsHostValid("-x"));
   CHECK(gbsHostValid("192.168.1.87") && gbsHostValid("grinder.local"));
+  CHECK(gbsHostValid("0.0.0.0") && gbsHostValid("255.255.255.255") && gbsHostValid("e65w-1.lan"));
+  CHECK(gbsHostValid("192.168.001.007"));  // octal and decimal agree under 8
+  for (const char *bad : {"1.2.3.256", "1.2.3", "1.2.3.4.5", "192.168.1.087", "192.168.010.8", "1.2.3.1000",
+                          "a..b", "grinder.local.", ".x", "x-.lan", "a.-b", "grinder.1", "a.b.c.1"})
+    CHECK(!gbsHostValid(bad));
   CHECK(!gbsHostValid(std::string(GBS_HOST_CAPACITY, 'a').c_str()));
   CHECK(!gbsUuidValid("a\"b") && !gbsUuidValid(std::string(GBS_UUID_TEXT, 'a').c_str()));
 }

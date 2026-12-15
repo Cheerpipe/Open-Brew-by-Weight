@@ -16,6 +16,15 @@ Web UI footer.
 - **Scale power commands give up in time:** if the cloud can't be reached,
   turning the machine on with the scale is tried for up to 2 minutes and
   standby with the scale for up to 15 minutes, instead of without a limit.
+- **Mahlkönig E65 and E80:** when a shot reaches the grinder but the
+  grinder's answer gets lost on the way back, Settings now shows the shot as
+  received by the grinder, and Home pauses its grind advice while the grinder
+  adjusts. The Web UI log notes when this happens.
+- **Mahlkönig grinder address:** pairing refuses addresses that cannot reach
+  a grinder, such as `192.168.1.256`, and addresses with a leading zero that
+  network devices read as another address, such as `192.168.1.010` (read as
+  `192.168.1.8`). Type the address without leading zeros, like
+  `192.168.1.10`.
 
 ## 2.4.0 — 2026-12-11
 

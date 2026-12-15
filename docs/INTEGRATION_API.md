@@ -264,7 +264,7 @@ params substituted in order (see the example above).
 | ``MACHINE_POWER_REQUIRES_READY`` | The machine can be turned on or off only when no shot or cycle is running. |
 | ``MAHLKONIG_ACTION_INVALID`` | action must be pair, cancel, pairing_id (with pairingId), release, trust, or forget. |
 | ``MAHLKONIG_BODY_TOO_LARGE`` | A grinder request body is at most 1024 bytes. |
-| ``MAHLKONIG_HOST_INVALID`` | pair needs host, the grinder's address: letters, digits, dots and hyphens; other actions take none. |
+| ``MAHLKONIG_HOST_INVALID`` | pair needs host, the grinder's address: an IPv4 address without leading zeros, or a host name; other actions take none. |
 | ``MAHLKONIG_NOT_READY`` | Choose an E65 or E80 grinder and enter its address first. |
 | ``MAHLKONIG_OFF`` | The Mahlkönig integration is off in Admin → Integrations. |
 | ``MAHLKONIG_PAIRING_ID_INVALID`` | pairingId must be the number the grinder shows, from 1 to 4294967295. |
