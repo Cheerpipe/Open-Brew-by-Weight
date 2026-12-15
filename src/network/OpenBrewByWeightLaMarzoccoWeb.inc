@@ -135,12 +135,19 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
   if (bodyStatus != ESP_OK) return bodyStatus;
 
   cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
+  // The machine options run from applyTemperature to the standby rules.
   static const char *const fields[] = {
       "action", "username", "password", "serial", "applyTemperature",
       "observeState", "recognizeWakeGesture", "shutdownWithScale",
       "shutdownGraceSeconds", "powerOnWithScale", "scaleOffWithMachine",
       "boostScaleDetectionWhenOn", "reduceScaleScanningWhenOff",
-      "connectionType", "on"};
+      "standbyAfterShot", "standbyAfterShotMinutes", "standbyWhenIdle",
+      "standbyIdleMinutes", "connectionType", "on"};
+  const auto optionPresent = [&root] {
+    for (size_t index = 4; index + 2 < std::size(fields); ++index)
+      if (jsonFieldPresent(root, fields[index])) return true;
+    return false;
+  };
   char action[16] = {};
   char username[LA_MARZOCCO_USERNAME_CAPACITY] = {};
   char password[LA_MARZOCCO_PASSWORD_CAPACITY] = {};
@@ -187,6 +194,34 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
   self.dataMux_.unlock();
 
   uint8_t connectionType = candidate.connectionType;
+  const auto option = [&root](const char *key, bool &value) {
+    return !jsonFieldPresent(root, key) || jsonBoolean(root, key, value);
+  };
+  // The standby rules are a patch on select and save alike: each absent
+  // member keeps its saved value.
+  bool standbyAfterShot = candidate.standbyAfterShot;
+  bool standbyWhenIdle = candidate.standbyWhenIdle;
+  int16_t standbyAfterShotMinutes = candidate.standbyAfterShotMinutes;
+  int16_t standbyIdleMinutes = candidate.standbyIdleMinutes;
+  const auto standbyValid = [&] {
+    const auto minutes = [&root](const char *key, int16_t &value) {
+      return !jsonFieldPresent(root, key) || jsonInt16(root, key, value);
+    };
+    return option("standbyAfterShot", standbyAfterShot) &&
+           option("standbyWhenIdle", standbyWhenIdle) &&
+           minutes("standbyAfterShotMinutes", standbyAfterShotMinutes) &&
+           minutes("standbyIdleMinutes", standbyIdleMinutes) &&
+           laMarzoccoStandbyMinutesAllowed(LA_MARZOCCO_STANDBY_AFTER_SHOT_MINUTES,
+                                           standbyAfterShotMinutes) &&
+           laMarzoccoStandbyMinutesAllowed(LA_MARZOCCO_STANDBY_IDLE_MINUTES,
+                                           standbyIdleMinutes);
+  };
+  const auto applyStandby = [&] {
+    candidate.standbyAfterShot = standbyAfterShot;
+    candidate.standbyAfterShotMinutes = static_cast<uint8_t>(standbyAfterShotMinutes);
+    candidate.standbyWhenIdle = standbyWhenIdle;
+    candidate.standbyIdleMinutes = static_cast<uint8_t>(standbyIdleMinutes);
+  };
   if (parseError.reason == nullptr && jsonFieldPresent(root, "connectionType")) {
     char value[16] = {};
     if ((strcmp(action, "select") != 0 && strcmp(action, "save") != 0) ||
@@ -203,16 +238,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
   if (parseError.reason == nullptr && strcmp(action, "connect") == 0) {
     if (!jsonString(root, "username", username, sizeof(username), false) ||
         !jsonString(root, "password", password, sizeof(password), false) ||
-        jsonFieldPresent(root, "serial") ||
-        jsonFieldPresent(root, "applyTemperature") ||
-        jsonFieldPresent(root, "observeState") ||
-        jsonFieldPresent(root, "recognizeWakeGesture") ||
-        jsonFieldPresent(root, "shutdownWithScale") ||
-        jsonFieldPresent(root, "shutdownGraceSeconds") ||
-        jsonFieldPresent(root, "powerOnWithScale") ||
-        jsonFieldPresent(root, "scaleOffWithMachine") ||
-        jsonFieldPresent(root, "boostScaleDetectionWhenOn") ||
-        jsonFieldPresent(root, "reduceScaleScanningWhenOff")) {
+        jsonFieldPresent(root, "serial") || optionPresent()) {
       parseError = validationFailure("LA_MARZOCCO_CONNECT_FIELDS_ONLY");
     }
   } else if (parseError.reason == nullptr && strcmp(action, "select") == 0) {
@@ -231,6 +257,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
         !jsonInt16(root, "shutdownGraceSeconds", shutdownGraceSeconds) ||
         !laMarzoccoGraceCodeFromSeconds(shutdownGraceSeconds,
                                         shutdownGraceCode) ||
+        !standbyValid() ||
         jsonFieldPresent(root, "username") ||
         jsonFieldPresent(root, "password")) {
       parseError = validationFailure("LA_MARZOCCO_SELECT_FIELDS_REQUIRED");
@@ -245,6 +272,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
                              powerOnWithScale, shutdownGraceCode,
                              scaleOffWithMachine, boostScaleDetectionWhenOn,
                              reduceScaleScanningWhenOff);
+        applyStandby();
       }
     }
   } else if (parseError.reason == nullptr && strcmp(action, "save") == 0) {
@@ -259,9 +287,6 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
     boostScaleDetectionWhenOn = so & LA_MARZOCCO_SCALE_SCAN_BOOST_WHEN_ON;
     reduceScaleScanningWhenOff = so & LA_MARZOCCO_SCALE_SCAN_RELAX_WHEN_OFF;
     shutdownGraceSeconds = static_cast<int16_t>(laMarzoccoShutdownGraceSeconds(o));
-    const auto option = [&](const char *key, bool &value) {
-      return !jsonFieldPresent(root, key) || jsonBoolean(root, key, value);
-    };
     // Every member but `action` is an option, the transport or a rejected credential.
     if (!candidate.accountConfigured || cJSON_GetArraySize(root) < 2 ||
         !option("applyTemperature", applyTemperature) ||
@@ -276,6 +301,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
          !jsonInt16(root, "shutdownGraceSeconds", shutdownGraceSeconds)) ||
         !laMarzoccoGraceCodeFromSeconds(shutdownGraceSeconds,
                                         shutdownGraceCode) ||
+        !standbyValid() ||
         jsonFieldPresent(root, "username") ||
         jsonFieldPresent(root, "password") ||
         jsonFieldPresent(root, "serial")) {
@@ -287,6 +313,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
                            powerOnWithScale, shutdownGraceCode,
                            scaleOffWithMachine, boostScaleDetectionWhenOn,
                            reduceScaleScanningWhenOff);
+      applyStandby();
     }
   } else if (parseError.reason == nullptr &&
              (strcmp(action, "disconnect") == 0 ||
@@ -295,16 +322,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
               strcmp(action, "relist") == 0)) {
     if (jsonFieldPresent(root, "username") ||
         jsonFieldPresent(root, "password") ||
-        jsonFieldPresent(root, "serial") ||
-        jsonFieldPresent(root, "applyTemperature") ||
-        jsonFieldPresent(root, "observeState") ||
-        jsonFieldPresent(root, "recognizeWakeGesture") ||
-        jsonFieldPresent(root, "shutdownWithScale") ||
-        jsonFieldPresent(root, "shutdownGraceSeconds") ||
-        jsonFieldPresent(root, "powerOnWithScale") ||
-        jsonFieldPresent(root, "scaleOffWithMachine") ||
-        jsonFieldPresent(root, "boostScaleDetectionWhenOn") ||
-        jsonFieldPresent(root, "reduceScaleScanningWhenOff")) {
+        jsonFieldPresent(root, "serial") || optionPresent()) {
       parseError = validationFailure("LA_MARZOCCO_READONLY_ACTIONS");
     }
   } else if (parseError.reason == nullptr && strcmp(action, "power") == 0) {
@@ -371,31 +389,38 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
     disconnectLaMarzocco(candidate);
     clearMachineIntegrationDiscovery();
   }
+  return self.saveLaMarzocco(request, candidate);
+#endif
+}
+
+// Stages a validated copy of the La Marzocco settings for the control task;
+// the Web UI and the integration API share it.
+esp_err_t OpenBrewByWeightNetwork::saveLaMarzocco(httpd_req_t *request,
+                                                  const LaMarzoccoPersistedSettings &candidate) {
   if (!validLaMarzoccoSettings(candidate)) {
     return sendError(request, STATUS_UNPROCESSABLE, "INVALID_LA_MARZOCCO_CONFIG",
                      nullptr, "INVALID_LA_MARZOCCO_CONFIG");
   }
   WebCommand command;
   command.type = WebCommandType::SAVE_LA_MARZOCCO;
-  command.requestId = self.allocateRequestId();
-  command.unsafeWebUiOverride = self.webUiOverrideAllowed(request);
+  command.requestId = allocateRequestId();
+  command.unsafeWebUiOverride = webUiOverrideAllowed(request);
   command.stagedConfigRequestId = command.requestId;
-  self.dataMux_.lock();
-  const bool available = self.stagedLaMarzoccoRequestId_ == 0;
+  dataMux_.lock();
+  const bool available = stagedLaMarzoccoRequestId_ == 0;
   if (available) {
-    self.stagedLaMarzocco_ = candidate;
-    self.stagedLaMarzoccoRequestId_ = command.requestId;
+    stagedLaMarzocco_ = candidate;
+    stagedLaMarzoccoRequestId_ = command.requestId;
   }
-  self.dataMux_.unlock();
+  dataMux_.unlock();
   if (!available) {
     return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY",
                      nullptr, "LA_MARZOCCO_CHANGE_PENDING");
   }
-  if (!self.callbacks_.enqueueWebCommand(command)) {
-    self.clearStagedLaMarzocco(command.requestId);
+  if (!callbacks_.enqueueWebCommand(command)) {
+    clearStagedLaMarzocco(command.requestId);
     return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
                      nullptr, "LA_MARZOCCO_SAVE_BUSY");
   }
-  return self.sendAccepted(request, command.requestId);
-#endif
+  return sendAccepted(request, command.requestId);
 }

@@ -113,6 +113,18 @@ inline bool repairPersistedSettings(PersistedSettings &s) {
   }
   if (!validateShotPresetBank(s.presets, r.retareWindowMs, r.autoRetare)) reset(s.presets);
   if (!validBullseyeMelodyConfig(s.bullseyeMelody)) reset(s.bullseyeMelody);
+  // A standby delay this image does not offer falls back to its default
+  // rather than costing the account.
+  LaMarzoccoPersistedSettings &m = s.laMarzocco;
+  if (!laMarzoccoStandbyMinutesAllowed(LA_MARZOCCO_STANDBY_AFTER_SHOT_MINUTES,
+                                       m.standbyAfterShotMinutes)) {
+    m.standbyAfterShotMinutes = LA_MARZOCCO_STANDBY_AFTER_SHOT_DEFAULT_MINUTES;
+    repaired = true;
+  }
+  if (!laMarzoccoStandbyMinutesAllowed(LA_MARZOCCO_STANDBY_IDLE_MINUTES, m.standbyIdleMinutes)) {
+    m.standbyIdleMinutes = LA_MARZOCCO_STANDBY_IDLE_DEFAULT_MINUTES;
+    repaired = true;
+  }
   if (!validLaMarzoccoSettings(s.laMarzocco)) reset(s.laMarzocco);
   if (!validWebhookConfig(s.webhook)) reset(s.webhook);
   if (!validPreferredScaleMac(s.preferredScaleMac) ||

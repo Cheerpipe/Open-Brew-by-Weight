@@ -7,7 +7,7 @@
     '/api/v1/integration/presets', '/api/v1/integration/presets/active',
     '/api/v1/integration/quick-settings', '/api/v1/integration/restart',
     '/api/v1/integration/shots/last', '/api/v1/integration/stats',
-    '/api/v1/integration/machine/power',
+    '/api/v1/integration/machine/power', '/api/v1/integration/machine/standby',
   ]) {
     if (!integrationApi.includes(route))
       throw new Error(`Missing Home Assistant integration route: ${route}`);
@@ -37,8 +37,14 @@
   // Power goes only through the Web UI's gated path (Admin → Machine control,
   // idle controller), offered on La Marzocco builds alone.
   if (!integrationApi.includes('return self.machinePowerRequest(request, on, "Home Assistant");') ||
-      !integrationApi.includes('machineCapability = ",\\"machine_power_v1\\"";')) {
+      !integrationApi.includes('machineCapability = ",\\"machine_power_v1\\",\\"machine_standby_v1\\"";')) {
     throw new Error('Home Assistant machine power must reuse the gated Web UI power path');
+  }
+  // The standby rules are saved through the Web UI's own La Marzocco path.
+  if (!integrationApi.includes('parseIntegrationMachineStandbyRequest(root, candidate)') ||
+      !integrationApi.includes('result = self.saveLaMarzocco(request, candidate);') ||
+      !integrationApi.includes('wipeLaMarzoccoSettings(candidate);')) {
+    throw new Error('Home Assistant standby rules must reuse the La Marzocco save path and wipe its copy');
   }
   if (integrationApi.includes('/start') || integrationApi.includes('/stop') ||
       integrationApi.includes('relayClose') || integrationApi.includes('REMOTE_START')) {

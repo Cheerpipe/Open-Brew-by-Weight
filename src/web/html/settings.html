@@ -799,6 +799,44 @@
             ></label
           >
         </div>
+        <div id="laMarzoccoStandbyRules">
+          <p class="scopeNote">{{webui:settings.machine_standby_note}}</p>
+          <label
+            ><input id="laMarzoccoStandbyAfterShot" type="checkbox" />
+            {{webui:settings.standby_after_shot}}<small class="fieldHint"
+              >{{webui:settings.standby_after_shot_hint}}</small
+            ></label
+          ><label id="laMarzoccoStandbyAfterShotMinutesWrap"
+            >{{webui:settings.standby_rule_delay}}<span class="selBox"
+              ><select id="laMarzoccoStandbyAfterShotMinutes">
+                <option value="5">5 min</option>
+                <option value="10">10 min</option>
+                <option value="15" selected>15 min</option>
+                <option value="20">20 min</option>
+                <option value="30">30 min</option>
+              </select></span
+            ><small class="fieldHint"
+              >{{webui:settings.standby_after_shot_delay_hint}}</small
+            ></label
+          ><label
+            ><input id="laMarzoccoStandbyWhenIdle" type="checkbox" />
+            {{webui:settings.standby_when_idle}}<small class="fieldHint"
+              >{{webui:settings.standby_when_idle_hint}}</small
+            ></label
+          ><label id="laMarzoccoStandbyIdleMinutesWrap"
+            >{{webui:settings.standby_rule_delay}}<span class="selBox"
+              ><select id="laMarzoccoStandbyIdleMinutes">
+                <option value="30">30 min</option>
+                <option value="45">45 min</option>
+                <option value="60" selected>1 h</option>
+                <option value="90">1 h 30 min</option>
+                <option value="120">2 h</option>
+                <option value="180">3 h</option>
+                <option value="240">4 h</option>
+              </select></span
+            ><small class="fieldHint">{{webui:settings.standby_idle_delay_hint}}</small></label
+          >
+        </div>
       </details>
       <details data-g="auto" class="cfgGroup">
         <summary>{{webui:settings.scale_automations}}</summary>

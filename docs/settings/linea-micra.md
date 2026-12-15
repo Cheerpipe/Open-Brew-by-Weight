@@ -569,10 +569,11 @@ travels through the La Marzocco cloud, a saved, connected account is
 required: without one the option stays disabled and has no effect even if it
 was on before the account was removed.
 
-The command uses the same retries as the shutdown option: if the controller
-temporarily cannot reach the La Marzocco cloud when the scale powers on, the
-command stays pending and is retried, so the machine wakes once the
-connection returns. The moment the cloud accepts it, the controller treats
+If the controller temporarily cannot reach the La Marzocco cloud when the
+scale powers on, the command stays pending and is retried for up to 2
+minutes. Whoever switches the scale on expects the machine to start now, so
+after 2 minutes the wake is dropped and the log says so; switch the scale off
+and on again, or use Home, once the connection is back. The moment the cloud accepts it, the controller treats
 the machine as already on, exactly like the paddle wake gesture, and the
 next fresh matching power update confirms that view; a delayed dashboard read
 can reconcile a contrary update.
@@ -616,9 +617,12 @@ the scale back on.
 
 Turning this option off or disconnecting the account stops any pending
 shutdown. If the controller temporarily cannot reach the La Marzocco cloud
-when the delay ends, the command stays pending and is retried, so the machine
-goes to standby once the connection returns (a shutdown queued while the clock
-is still synchronizing is also sent as soon as readiness clears). The saved
+when the delay ends, the command stays pending and is retried for up to 15
+minutes, so a router restart or a short cloud outage still ends in standby (a
+shutdown queued while the clock is still synchronizing is also sent as soon as
+readiness clears). After 15 minutes the shutdown is dropped and the log says
+so: by then the machine may have been switched off and on again in a way the
+controller cannot see. The saved
 delay is kept with the option so it is restored the next time it is enabled.
 
 The moment the cloud accepts the shutdown command, the controller treats the
@@ -663,6 +667,59 @@ Like every cloud option, it requires a saved, connected account: without one
 the switch stays disabled. The account requirement covers the machine
 observation; the scale command itself is local Bluetooth and works with the
 connected scale regardless of brand.
+
+## Standby on its own
+
+Two optional rules at the end of **Machine power** put the Micra in standby
+when you have finished, so you can leave the machine's own standby timer long
+as a backstop. Both are off by default, and both need a connected account and
+**Show power state**.
+
+- **Standby after a shot** — the Micra goes to standby a set time after your
+  last shot, backflush or guided cleaning: **5**, **10**, **15** (the
+  default), **20** or **30 min**. Each new shot, backflush or cleaning starts
+  the count again. Rinses and other short paddle uses don't.
+- **Standby when idle** — the Micra goes to standby once nobody has used it
+  for a set time: **30 min**, **45 min**, **1 h** (the default), **1 h 30
+  min**, **2 h**, **3 h** or **4 h**. Any paddle use counts, rinses included,
+  and so does turning the machine on. This is the safety net for a machine
+  left on by mistake, for example in the morning before anyone pulls a shot.
+
+The delay choice appears while its rule is on and is kept while it is off.
+The two rules are independent: whichever runs out first sends the machine to
+standby, and that ends both counts until the machine is on again. When the
+machine goes to standby for any other reason — its own timer, the La Marzocco
+app, Home or the scale — both counts stop too, and turning it back on starts
+the idle count afresh.
+
+Set the Micra's own standby time in the La Marzocco app to at least the times
+you choose here; otherwise the machine switches itself off first.
+
+The controller never sends standby during a shot, a rinse, a backflush or a
+guided cleaning (including the waits between its steps), or while the cloud
+reports a cleaning in progress. If a count runs out during one of them, the
+standby waits until it ends, and any new activity starts the count again.
+
+The counts live in the controller's memory only. After a restart, the idle
+count starts as soon as the controller sees the machine on; the after-shot
+count starts with your next shot. If the controller cannot tell whether the
+machine is on when a count runs out, it sends nothing. If it can't reach the
+cloud at that moment, it keeps trying for up to 15 minutes and then gives up
+with a warning in the log, because by then the machine may have been switched
+off and on again elsewhere. The next time the cloud reports the machine on, a
+new idle count starts.
+
+### Power entries in the log
+
+Every power command appears in the Web UI log with where it came from —
+**scale** (the scale options above), **manual** (Home or Home Assistant),
+**auto_shot** (Standby after a shot) or **auto_idle** (Standby when idle) —
+when it is sent, accepted, retried later, or dropped, with the reason (for
+example `expired`, `shot`, `cleaning` or `activity`). Each confirmed change of
+the machine's power, such as `ON -> OFF`, appears once and names what caused
+it: one of those commands, the paddle **wake_gesture**, or **external** when
+it came from outside the controller (the machine's own timer, the La Marzocco
+app or the power switch).
 
 ## Machine settings in presets
 

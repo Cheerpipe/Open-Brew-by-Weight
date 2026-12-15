@@ -896,6 +896,7 @@ class OpenBrewByWeightNetwork {
   static esp_err_t laMarzoccoHandler(httpd_req_t *request);
   bool staReady();
   esp_err_t machinePowerRequest(httpd_req_t *request, bool powerOn, const char *source);
+  esp_err_t saveLaMarzocco(httpd_req_t *request, const LaMarzoccoPersistedSettings &candidate);
   static esp_err_t integrationHandler(httpd_req_t *request);
   static esp_err_t beanconquerorHandler(httpd_req_t *request);
   static esp_err_t bullseyeTestHandler(httpd_req_t *request);

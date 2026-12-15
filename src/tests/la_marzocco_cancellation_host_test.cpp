@@ -21,7 +21,7 @@ uint32_t millis() { return testNowMs; }
 void xTaskNotifyGive(TaskHandle_t) {}
 // The queue() mux-wait detector's emit path; uncontended waits never reach it.
 // It also records the unrecognized cleaning notice.
-static std::string cleaningTrace;
+static std::string cleaningTrace, powerTrace;
 static unsigned cleaningTraces = 0;
 void serialTraceCategoryf(openbrewbyweight::LogLevel, openbrewbyweight::DebugCategory,
                           const char *format, ...) {
@@ -30,6 +30,7 @@ void serialTraceCategoryf(openbrewbyweight::LogLevel, openbrewbyweight::DebugCat
   va_start(args, format);
   vsnprintf(line, sizeof(line), format, args);
   va_end(args);
+  if (std::strstr(line, "La Marzocco") && std::strstr(line, "power")) powerTrace = line;
   if (!std::strstr(line, "cleaning status")) return;
   cleaningTrace = line;
   ++cleaningTraces;
@@ -140,6 +141,7 @@ struct LaMarzoccoCancellationTest {
   static void postWakeSettledFromPush();
   static void companionRouteNeverReads();
   static void manualPowerGate();
+  static void automaticPowerValidity();
   static void run();
 };
 }
@@ -959,7 +961,105 @@ void LaMarzoccoCancellationTest::manualPowerGate() {
   assert(!service.queue(manual));
 }
 
+// Automatic power commands outlive no more than their validity: standby 15
+// min and a scale power-on 2 min after they are due, never a manual one. A
+// standby rule's command is withdrawn by activity, needs its own switch and
+// never turns the machine on. Every drop and confirmed change is logged.
+void LaMarzoccoCancellationTest::automaticPowerValidity() {
+  OpenBrewByWeightLaMarzoccoService service;
+  service.task_ = &service;
+  LaMarzoccoPersistedSettings settings;
+  settings.accountConfigured = true;
+  std::strcpy(settings.selectedSerial, "TEST");
+  settings.options = LA_MARZOCCO_OBSERVE_STATE | LA_MARZOCCO_POWER_ON_WITH_SCALE |
+                     LA_MARZOCCO_SHUTDOWN_WITH_SCALE;
+  settings.standbyAfterShot = settings.standbyWhenIdle = true;
+  service.publishConfig(settings, 1);
+  service.publishManualPower(true);
+  const auto loop = [&] { try { service.taskLoop(); } catch (const WorkerStopped &) {} };
+  const auto request = [](LaMarzoccoRequestOrigin origin, LaMarzoccoRequestType type) {
+    LaMarzoccoRequest result;
+    result.origin = origin;
+    result.type = type;
+    return result;
+  };
+  const uint32_t minute = 60000;
+  struct Case { LaMarzoccoRequestOrigin origin; LaMarzoccoRequestType type; uint32_t validMs; };
+  for (const Case &item : {Case{LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_STANDBY, 15 * minute},
+                           Case{LaMarzoccoRequestOrigin::AUTO_SHOT, LaMarzoccoRequestType::SET_STANDBY, 15 * minute},
+                           Case{LaMarzoccoRequestOrigin::SCALE, LaMarzoccoRequestType::SET_STANDBY, 15 * minute},
+                           Case{LaMarzoccoRequestOrigin::SCALE, LaMarzoccoRequestType::SET_POWER_ON, 2 * minute}}) {
+    assert(service.queue(request(item.origin, item.type)));
+    testNowMs += item.validMs - 1;
+    loop();
+    assert(service.desiredPower_.present);
+    testNowMs += 1;
+    powerTrace.clear();
+    loop();
+    assert(!service.desiredPower_.present);
+    assert(powerTrace == std::string("La Marzocco ") + laMarzoccoRequestOriginName(item.origin) +
+           " power request dropped type=" +
+           (item.type == LaMarzoccoRequestType::SET_STANDBY ? "standby" : "power_on") + " reason=expired");
+  }
+  // A manual command keeps its own lifetime.
+  assert(service.queue(request(LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_STANDBY)));
+  testNowMs += 60 * minute;
+  loop();
+  assert(service.desiredPower_.present);
+  service.desiredPower_ = {};
+  // Activity withdraws a rule's standby, never a scale one.
+  assert(service.queue(request(LaMarzoccoRequestOrigin::AUTO_SHOT, LaMarzoccoRequestType::SET_STANDBY)));
+  const LaMarzoccoRequest pending = service.desiredPower_.request;
+  assert(service.powerRequestCurrent(pending, 1));
+  service.withdrawAutomaticStandby();
+  assert(!service.powerRequestCurrent(pending, 1));
+  loop();
+  assert(!service.desiredPower_.present &&
+         powerTrace == "La Marzocco auto_shot power request dropped type=standby reason=activity");
+  assert(service.queue(request(LaMarzoccoRequestOrigin::SCALE, LaMarzoccoRequestType::SET_STANDBY)));
+  service.withdrawAutomaticStandby();
+  loop();
+  assert(service.desiredPower_.present);
+  service.desiredPower_ = {};
+  // A rule never replaces a pending command.
+  assert(service.queue(request(LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_POWER_ON)));
+  assert(!service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_STANDBY)));
+  assert(service.desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL);
+  service.desiredPower_ = {};
+  // A rule never powers the machine on, and needs its own switch.
+  assert(!service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_POWER_ON)));
+  assert(service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_STANDBY)));
+  settings.standbyWhenIdle = false;
+  service.publishConfig(settings, 2);
+  loop();
+  assert(!service.desiredPower_.present &&
+         powerTrace == "La Marzocco auto_idle power request dropped type=standby reason=disabled");
+  assert(!service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_STANDBY)));
+  assert(service.queue(request(LaMarzoccoRequestOrigin::AUTO_SHOT, LaMarzoccoRequestType::SET_STANDBY)));
+  service.desiredPower_ = {};
+  // Confirmed power changes: the first state is no change; a change names
+  // what asked for it, or comes from outside.
+  service.published_.quality = LaMarzoccoObservationQuality::CURRENT;
+  service.published_.powerState = LaMarzoccoPowerState::ON;
+  powerTrace.clear();
+  loop();
+  assert(powerTrace.empty());
+  service.powerLog_.wantedBy = "auto_idle";
+  service.powerLog_.wanted = LaMarzoccoPowerState::OFF;
+  service.powerLog_.wantedAtMs = millis();
+  service.published_.powerState = LaMarzoccoPowerState::OFF;
+  loop();
+  assert(powerTrace == "La Marzocco power ON -> OFF cause=auto_idle");
+  service.published_.powerState = LaMarzoccoPowerState::ON;
+  loop();
+  assert(powerTrace == "La Marzocco power OFF -> ON cause=external");
+  powerTrace.clear();
+  loop();
+  assert(powerTrace.empty());
+}
+
 int main() {
+  LaMarzoccoCancellationTest::automaticPowerValidity();
   LaMarzoccoCancellationTest::manualPowerGate();
   LaMarzoccoCancellationTest::companionRouteNeverReads();
   LaMarzoccoCancellationTest::postWakeSettledFromPush();

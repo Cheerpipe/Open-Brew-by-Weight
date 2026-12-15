@@ -68,11 +68,16 @@ bool OpenBrewByWeightNetwork::sendSettingsStream(UiStreamSession &session,
   gate = gateOver(gate, &machinePowerKnown, sizeof(machinePowerKnown));
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION == OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
   char serial[LA_MARZOCCO_SERIAL_CAPACITY] = {};
-  uint8_t options, scaleOptions;
+  uint8_t options, scaleOptions, standby[4];
   {
     TaskLockGuard lock(dataMux_);
-    options = settings_.laMarzocco.options;
-    scaleOptions = settings_.laMarzocco.scaleOptions;
+    const LaMarzoccoPersistedSettings &m = settings_.laMarzocco;
+    options = m.options;
+    scaleOptions = m.scaleOptions;
+    standby[0] = m.standbyAfterShot;
+    standby[1] = m.standbyAfterShotMinutes;
+    standby[2] = m.standbyWhenIdle;
+    standby[3] = m.standbyIdleMinutes;
     sanitizeJsonEmbed(settings_.laMarzocco.selectedSerial, serial, sizeof(serial));
   }
   const LaMarzoccoStatus micra = machineIntegrationStatus();
@@ -83,6 +88,7 @@ bool OpenBrewByWeightNetwork::sendSettingsStream(UiStreamSession &session,
                                 micra.apActive, micra.shotPaused,
                                 ws.machineConnectedKnown && !ws.machineConnected};
   gate = gateOver(gate, laMarzoccoState, sizeof(laMarzoccoState));
+  gate = gateOver(gate, standby, sizeof(standby));
   gate = gateOver(gate, &discovery, sizeof(discovery));
   gate = gateOver(gate, serial, sizeof(serial));
 #endif
@@ -217,6 +223,10 @@ bool OpenBrewByWeightNetwork::sendSettingsStream(UiStreamSession &session,
                bool(scaleOptions & LA_MARZOCCO_SCALE_SCAN_BOOST_WHEN_ON));
   fields.field("laMarzocco.reduceScaleScanningWhenOff",
                bool(scaleOptions & LA_MARZOCCO_SCALE_SCAN_RELAX_WHEN_OFF));
+  fields.field("laMarzocco.standbyAfterShot", bool(standby[0]));
+  fields.field("laMarzocco.standbyAfterShotMinutes", static_cast<unsigned long>(standby[1]));
+  fields.field("laMarzocco.standbyWhenIdle", bool(standby[2]));
+  fields.field("laMarzocco.standbyIdleMinutes", static_cast<unsigned long>(standby[3]));
   fields.field("laMarzocco.phase", "\"%s\"", laMarzoccoPhaseName(micra.phase));
   fields.field("laMarzocco.error", "\"%s\"", laMarzoccoErrorName(micra.error));
   fields.field("laMarzocco.machineOffline", bool(laMarzoccoState[7]));

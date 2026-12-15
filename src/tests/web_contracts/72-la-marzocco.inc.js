@@ -477,7 +477,9 @@ for (const id of ['laMarzoccoSignIn', 'laMarzoccoBusy', 'laMarzoccoSteps', 'laMa
   'laMarzoccoApplyTemperature', 'laMarzoccoObserveState',
   'laMarzoccoBoostScaleDetectionWhenOn', 'laMarzoccoReduceScaleScanningWhenOff',
   'laMarzoccoRecognizeWake', 'laMarzoccoShutdownWithScale',
-  'laMarzoccoShutdownGraceWrap', 'laMarzoccoShutdownGrace',
+  'laMarzoccoShutdownGraceWrap', 'laMarzoccoShutdownGrace', 'laMarzoccoStandbyRules',
+  'laMarzoccoStandbyAfterShot', 'laMarzoccoStandbyAfterShotMinutes', 'laMarzoccoStandbyWhenIdle',
+  'laMarzoccoStandbyIdleMinutes',
   'laMarzoccoDisconnectButton', 'laMarzoccoChangeButton', 'laMarzoccoBrewTargetC']) {
   if (!laMarzoccoSettingsHtml.includes(`id="${id}"`)) {
     throw new Error(`Linea Micra settings control is missing: ${id}`);
@@ -654,7 +656,9 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
       action: 'select', serial: 'ABC', applyTemperature: true, observeState: true,
       boostScaleDetectionWhenOn: true, reduceScaleScanningWhenOff: true,
       recognizeWakeGesture: true, powerOnWithScale: false, shutdownWithScale: true,
-      scaleOffWithMachine: true, connectionType: 'websocket', shutdownGraceSeconds: 15}});
+      scaleOffWithMachine: true, standbyAfterShot: false, standbyWhenIdle: false,
+      connectionType: 'websocket', shutdownGraceSeconds: 15, standbyAfterShotMinutes: 15,
+      standbyIdleMinutes: 60}});
     apply(lone);
     assert.strictEqual(panes(), 'Busy', 'The lone machine is linked without a choice screen');
     assert.strictEqual(steps(), 'ok,ok,on');
@@ -731,6 +735,21 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
     get('laMarzoccoShutdownWithScale').checked = false;
     vm.runInContext('updateLaMarzoccoDependentControls()', context);
     assert(get('laMarzoccoShutdownGraceWrap').classes.has('hidden') && get('laMarzoccoShutdownGrace').disabled);
+    // Each standby rule shows its delay only while on, keeps the delay while
+    // off, and follows Show power state like the other power options.
+    apply({...connected, standbyAfterShot: true, standbyAfterShotMinutes: 30, standbyIdleMinutes: 240});
+    assert(get('laMarzoccoStandbyAfterShot').checked && !get('laMarzoccoStandbyWhenIdle').checked);
+    assert(!get('laMarzoccoStandbyAfterShotMinutesWrap').classes.has('hidden') &&
+        !get('laMarzoccoStandbyAfterShotMinutes').disabled &&
+        get('laMarzoccoStandbyIdleMinutesWrap').classes.has('hidden') && get('laMarzoccoStandbyIdleMinutes').disabled);
+    const rules = vm.runInContext('laMarzoccoPayload()', context);
+    assert(rules.standbyAfterShot === true && rules.standbyAfterShotMinutes === 30 &&
+        rules.standbyWhenIdle === false && rules.standbyIdleMinutes === 240);
+    get('laMarzoccoObserveState').checked = false;
+    vm.runInContext('updateLaMarzoccoDependentControls()', context);
+    assert(get('laMarzoccoStandbyRules').classes.has('fieldOff') && get('laMarzoccoStandbyAfterShot').disabled &&
+        get('laMarzoccoStandbyAfterShotMinutes').disabled, 'Standby rules need Show power state');
+    get('laMarzoccoObserveState').checked = true;
 
     // Change machine is always offered; the account is listed only on demand.
     const handler = id => vm.runInContext('(' + rawViewJs.settings.match(
@@ -861,7 +880,7 @@ if (!laMarzoccoScaleShutdown.includes('LA_MARZOCCO_SCALE_EXPLICIT_DISCONNECT = 9
     !laMarzoccoService.includes('bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(') ||
     !laMarzoccoService.includes('void OpenBrewByWeightLaMarzoccoService::deferPower(') ||
     !laMarzoccoService.includes('deferPower(request, LaMarzoccoError::CANCELED, 0, false)') ||
-    !laMarzoccoService.includes('bool powerAllowed(const LaMarzoccoRequest &request, uint8_t options, bool manual)') ||
+    !laMarzoccoService.includes('bool powerAllowed(const LaMarzoccoRequest &request, const LaMarzoccoPersistedSettings &settings,') ||
     !laMarzoccoService.includes('? LA_MARZOCCO_POWER_ON_WITH_SCALE') ||
     !machineIntegration.includes('void serviceMachineIntegrationScaleLink(') ||
     !machineIntegration.includes('LaMarzoccoScaleShutdownTracker') ||
@@ -901,6 +920,27 @@ if (!laMarzoccoMachinePower.includes('LA_MARZOCCO_SCALE_OFF_WITH_MACHINE') ||
     !laMarzoccoStatusSource.includes('fields.field("laMarzocco.boostScaleDetectionWhenOn"') ||
     !laMarzoccoStatusSource.includes('fields.field("laMarzocco.reduceScaleScanningWhenOff"')) {
   throw new Error('Scale-off-with-machine must fire once per confirmed ON→OFF edge, warn instead of writing to unsupported scales, and never re-trigger the shutdown cycle');
+}
+
+{
+  // Standby rules: the control loop holds them while the relay is closed or a
+  // guided cleaning runs, every history entry feeds them, and they send only
+  // standby, authorized by their own switch.
+  const integration = fs.readFileSync(
+      path.join(sketchDir, 'machine', 'OpenBrewByWeightLaMarzoccoIntegration.cpp'), 'utf8');
+  const control = fs.readFileSync(
+      path.join(sketchDir, 'control', 'OpenBrewByWeightControlStateMachine.inc'), 'utf8');
+  if (!entrypoints.includes('loopMachineBusy,\n      cleaning.active());') ||
+      !entrypoints.includes('relayCircuitClosed() || backflushObservation.busy()') ||
+      !control.includes('noteMachineIntegrationActivity(millis(), type);') ||
+      !integration.includes('const bool blocked = machineBusy || cleaningActive;') ||
+      !integration.includes('if (blocked && !autoStandbyBlocked) service.withdrawAutomaticStandby();') ||
+      !integration.includes('request.type = LaMarzoccoRequestType::SET_STANDBY;\n      request.origin = rule;') ||
+      !laMarzoccoService.includes('else if (automaticStandby(desiredPower_.request) &&') ||
+      !laMarzoccoWeb.includes('"standbyAfterShotMinutes"') ||
+      !laMarzoccoStatusSource.includes('fields.field("laMarzocco.standbyIdleMinutes"')) {
+    throw new Error('Standby rules must wait for a busy machine or guided cleaning, follow every history entry, and send only an authorized standby');
+  }
 }
 
 {

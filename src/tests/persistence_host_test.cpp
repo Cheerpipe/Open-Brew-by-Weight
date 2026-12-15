@@ -2588,6 +2588,27 @@ void p85_schema1_is_strict_and_la_marzocco_defaults_round_trip() {
   CHECK(strcmp(settings.laMarzocco.selectedSerial, "MR123456") == 0);
   CHECK(settings.presets.presets[0].laMarzoccoBrewTargetDeciC == 935);
   CHECK(strcmp(settings.deviceName, "Cafe Bar 2") == 0);
+  // The standby rules round-trip; a delay this image does not offer falls
+  // back to its default and keeps the account.
+  CHECK(!settings.laMarzocco.standbyAfterShot && !settings.laMarzocco.standbyWhenIdle &&
+        settings.laMarzocco.standbyAfterShotMinutes == 15 &&
+        settings.laMarzocco.standbyIdleMinutes == 60);
+  settings.laMarzocco.standbyAfterShot = true;
+  settings.laMarzocco.standbyAfterShotMinutes = 5;
+  settings.laMarzocco.standbyWhenIdle = true;
+  settings.laMarzocco.standbyIdleMinutes = 180;
+  CHECK(savePersistedSettings(settings));
+  CHECK(loadPersistedSettings(settings));
+  CHECK(settings.laMarzocco.standbyAfterShot && settings.laMarzocco.standbyAfterShotMinutes == 5 &&
+        settings.laMarzocco.standbyWhenIdle && settings.laMarzocco.standbyIdleMinutes == 180);
+  {
+    PersistedSettings odd = settings;
+    odd.laMarzocco.standbyIdleMinutes = 7;
+    CHECK(repairPersistedSettings(odd) && odd.laMarzocco.accountConfigured &&
+          odd.laMarzocco.standbyWhenIdle && odd.laMarzocco.standbyIdleMinutes == 60 &&
+          odd.laMarzocco.standbyAfterShotMinutes == 5 &&
+          strcmp(odd.laMarzocco.selectedSerial, "MR123456") == 0);
+  }
 
   setLaMarzoccoOptions(settings.laMarzocco, false, false, false,
                               true, false, 3, false, false, false);

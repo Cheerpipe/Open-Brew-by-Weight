@@ -45,6 +45,11 @@ constexpr uint8_t LA_MARZOCCO_KNOWN_SCALE_OPTIONS =
     LA_MARZOCCO_SCALE_SCAN_BOOST_WHEN_ON |
     LA_MARZOCCO_SCALE_SCAN_RELAX_WHEN_OFF;
 constexpr uint16_t LA_MARZOCCO_SHUTDOWN_GRACE_SECONDS[] = {0, 5, 15, 30, 60};
+// Automatic standby: two opt-in rules, each with its delay in minutes.
+constexpr uint8_t LA_MARZOCCO_STANDBY_AFTER_SHOT_MINUTES[] = {5, 10, 15, 20, 30};
+constexpr uint8_t LA_MARZOCCO_STANDBY_IDLE_MINUTES[] = {30, 45, 60, 90, 120, 180, 240};
+constexpr uint8_t LA_MARZOCCO_STANDBY_AFTER_SHOT_DEFAULT_MINUTES = 15;
+constexpr uint8_t LA_MARZOCCO_STANDBY_IDLE_DEFAULT_MINUTES = 60;
 // A brew target's absolute bounds: whatever range a machine reports, a
 // stored preset, an observed target and a sent command stay inside them.
 constexpr uint16_t LA_MARZOCCO_BREW_TARGET_MIN_DECI_C = 600;
@@ -67,6 +72,10 @@ struct LaMarzoccoPersistedSettings {
   uint8_t scaleOptions = LA_MARZOCCO_KNOWN_SCALE_OPTIONS;
   bool accountConfigured = false;
   uint8_t connectionType = static_cast<uint8_t>(LaMarzoccoConnectionType::WEBSOCKET);
+  bool standbyAfterShot = false;
+  uint8_t standbyAfterShotMinutes = LA_MARZOCCO_STANDBY_AFTER_SHOT_DEFAULT_MINUTES;
+  bool standbyWhenIdle = false;
+  uint8_t standbyIdleMinutes = LA_MARZOCCO_STANDBY_IDLE_DEFAULT_MINUTES;
 };
 
 inline bool laMarzoccoBoundedText(const char *value, size_t capacity,
@@ -105,6 +114,21 @@ inline bool validLaMarzoccoShutdownGrace(uint8_t options) {
          LA_MARZOCCO_SHUTDOWN_GRACE_CODE_MAX;
 }
 
+template <size_t N>
+constexpr bool laMarzoccoStandbyMinutesAllowed(const uint8_t (&allowed)[N],
+                                               unsigned minutes) {
+  for (const uint8_t value : allowed)
+    if (value == minutes) return true;
+  return false;
+}
+
+inline bool validLaMarzoccoStandby(const LaMarzoccoPersistedSettings &settings) {
+  return laMarzoccoStandbyMinutesAllowed(LA_MARZOCCO_STANDBY_AFTER_SHOT_MINUTES,
+                                         settings.standbyAfterShotMinutes) &&
+         laMarzoccoStandbyMinutesAllowed(LA_MARZOCCO_STANDBY_IDLE_MINUTES,
+                                         settings.standbyIdleMinutes);
+}
+
 inline bool validLaMarzoccoSerial(const char *serial) {
   if (!laMarzoccoBoundedText(serial, LA_MARZOCCO_SERIAL_CAPACITY, false)) {
     return false;
@@ -125,7 +149,8 @@ inline bool validLaMarzoccoSettings(
   if ((settings.options & ~LA_MARZOCCO_KNOWN_OPTIONS) != 0 ||
       (settings.scaleOptions & ~LA_MARZOCCO_KNOWN_SCALE_OPTIONS) != 0 ||
       settings.connectionType > static_cast<uint8_t>(LaMarzoccoConnectionType::API) ||
-      !validLaMarzoccoShutdownGrace(settings.options)) {
+      !validLaMarzoccoShutdownGrace(settings.options) ||
+      !validLaMarzoccoStandby(settings)) {
     return false;
   }
   if (!settings.accountConfigured) {
@@ -169,14 +194,13 @@ inline void wipeLaMarzoccoSettings(LaMarzoccoPersistedSettings &settings) {
   for (size_t index = 0; index < sizeof(settings); ++index) bytes[index] = 0;
 }
 
+// Every member before the options belongs to the account; the options,
+// the transport and the standby rules outlive it.
 inline void disconnectLaMarzocco(LaMarzoccoPersistedSettings &settings) {
-  const uint8_t options = settings.options;
-  const uint8_t scaleOptions = settings.scaleOptions;
-  const uint8_t connectionType = settings.connectionType;
-  wipeLaMarzoccoSettings(settings);
-  settings.options = options;
-  settings.scaleOptions = scaleOptions;
-  settings.connectionType = connectionType;
+  volatile uint8_t *bytes = reinterpret_cast<volatile uint8_t *>(&settings);
+  for (size_t index = 0; index < offsetof(LaMarzoccoPersistedSettings, options); ++index)
+    bytes[index] = 0;
+  settings.accountConfigured = false;
 }
 
 inline void setLaMarzoccoOptions(LaMarzoccoPersistedSettings &settings,
@@ -210,7 +234,8 @@ static_assert(offsetof(LaMarzoccoPersistedSettings, options) == 308);
 static_assert(offsetof(LaMarzoccoPersistedSettings, scaleOptions) == 309);
 static_assert(offsetof(LaMarzoccoPersistedSettings, accountConfigured) == 310);
 static_assert(offsetof(LaMarzoccoPersistedSettings, connectionType) == 311);
-static_assert(sizeof(LaMarzoccoPersistedSettings) == 312,
+static_assert(offsetof(LaMarzoccoPersistedSettings, standbyAfterShot) == 312);
+static_assert(sizeof(LaMarzoccoPersistedSettings) == 316,
               "La Marzocco cloud settings ABI changed");
 
 }  // namespace openbrewbyweight

@@ -1101,8 +1101,9 @@ void loop() {
       loopScaleLink.lastDisconnectReason, loopScaleLink.lastDisconnectCommanded,
       loopMachineBusy);
   serviceMachineIntegrationMachinePower(
-      loopScaleConnected, loopScaleLink.features.has(ScaleFeaturePowerOff),
-      loopMachineBusy);
+      loopStartedAtMs, loopScaleConnected,
+      loopScaleLink.features.has(ScaleFeaturePowerOff), loopMachineBusy,
+      cleaning.active());
   publishScaleKeepAwake(runtimeConfig.bookooKeepAwakeWhileMachineOn &&
                         !loopMachineBusy && !session.active &&
                         machineRunState() == MachineRunState::IDLE &&

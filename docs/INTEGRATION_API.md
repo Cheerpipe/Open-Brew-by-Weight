@@ -660,8 +660,10 @@ La Marzocco builds add the `machine_power_v1` capability and `machinePower`:
 `on`, `off` (standby) or `unknown`, the same assumed power state the
 controller acts on. It counts an accepted command and a retained reading
 until the machine confirms otherwise, and reads `unknown` without an account,
-with **Show power state** off, or before the first reading. Other builds
-leave out both.
+with **Show power state** off, or before the first reading. They also add
+the `machine_standby_v1` capability and `machineStandby`, the saved standby
+rules: `{"afterShot":false,"afterShotMinutes":15,"whenIdle":false,"idleMinutes":60}`.
+Other builds leave out all of them.
 
 `shotState` is `idle` or `brewing`. `wifiMac` and `bluetoothMac` repeat the
 station interface addresses as upper-case `AA:BB:CC:DD:EE:FF` strings; the
@@ -930,6 +932,21 @@ active cycle, `409 LA_MARZOCCO_STA_REQUIRED`, and `503 LA_MARZOCCO_BUSY`.
 `202` means queued, not done: the result arrives as a `machine_power`
 webhook. The Web UI log names Home Assistant on every accepted request and on
 refusals. Builds without La Marzocco answer `404 UNSUPPORTED_MACHINE`.
+
+### `PUT /api/v1/integration/machine/standby`
+
+Available with the `machine_standby_v1` capability. Changes the standby
+rules of **Settings → Machine power** with a patch of at least one of
+`afterShot` and `whenIdle` (booleans), `afterShotMinutes` (5, 10, 15, 20 or
+30) and `idleMinutes` (30, 45, 60, 90, 120, 180 or 240); every field it omits
+keeps its saved value. Anything else, a repeated field or another delay is
+`400 LA_MARZOCCO_SAVE_FIELDS_REQUIRED`, and without a connected account it is
+`409 LA_MARZOCCO_NOT_READY`. It saves through the Web UI's own La Marzocco
+path, so the same `503 LA_MARZOCCO_CHANGE_PENDING` and
+`503 LA_MARZOCCO_SAVE_BUSY` apply, and `202` reports the request id that
+`lastCommand` follows. A rule only ever sends standby and needs
+**Show power state**; see the [Linea Micra guide](settings/linea-micra.md#standby-on-its-own).
+Builds without La Marzocco answer `404 NOT_FOUND`.
 
 ### `POST /api/v1/diagnostic/audit/empty`
 
@@ -1806,7 +1823,13 @@ the independent `applyTemperature`, `observeState`, and
 account credentials, installation key, and chosen machine through the normal
 single-writer command path. `select` and `save` also carry the `powerOnWithScale`
 and `shutdownWithScale` machine-link booleans with `shutdownGraceSeconds`,
-and the `scaleOffWithMachine` scale-link boolean. `select` and `save` optionally accept `connectionType` as exactly `websocket`
+the `scaleOffWithMachine` scale-link boolean, and the standby rules:
+`standbyAfterShot` with `standbyAfterShotMinutes` (5, 10, 15, 20 or 30;
+default 15) and `standbyWhenIdle` with `standbyIdleMinutes` (30, 45, 60, 90,
+120, 180 or 240; default 60). Both rules default to off, each field is
+optional, and an omitted one keeps its saved value; any other minute value is
+rejected. The rules send only standby, are authorized by their own switch
+alone, and their commands log as `auto_shot` and `auto_idle`. `select` and `save` optionally accept `connectionType` as exactly `websocket`
 or `api`; missing retains the saved preference. Null, wrong types, unknown
 values and use with any other action are rejected. WebSocket is the default.
 `save` is a patch for an already selected machine: it needs at least one option or `connectionType`, and every option it omits keeps its saved value. `refresh`, `relist`, `acceptPolicy`, and `disconnect` accept no additional fields;
@@ -1854,6 +1877,7 @@ machine reported none), with the range the machine accepts for it
 (`targetMinDeciC` and `targetMaxDeciC`, both 0 until a cloud session has read
 the machine). The Settings frame adds the saved account `email`, the
 selected name and serial, the option flags with `shutdownGraceSeconds`, the
+four standby-rule fields above, the
 request `phase` and `error`, `machineOffline` (true when the cloud reports that
 the machine itself is disconnected), the STA/AP/shot gates (`staConnected`,
 `apActive`, `shotPaused`), and the bounded machine list returned while

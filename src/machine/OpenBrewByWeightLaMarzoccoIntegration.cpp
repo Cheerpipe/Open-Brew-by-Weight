@@ -1,6 +1,7 @@
 #include "OpenBrewByWeightLaMarzoccoIntegration.h"
 
 #include "OpenBrewByWeightMachineIntegration.h"
+#include "OpenBrewByWeightLaMarzoccoAutoStandby.h"
 #include "OpenBrewByWeightLaMarzoccoCompanion.h"
 #include "OpenBrewByWeightLaMarzoccoMachinePower.h"
 #include "OpenBrewByWeightLaMarzoccoScalePowerOn.h"
@@ -23,7 +24,12 @@ OpenBrewByWeightLaMarzoccoService service;
 LaMarzoccoScaleShutdownTracker scaleShutdown;
 LaMarzoccoScalePowerOnTracker scalePowerOn;
 LaMarzoccoMachinePowerTracker machinePower;
+LaMarzoccoAutoStandbyTracker autoStandby;  // Control task only.
+bool autoStandbyBlocked = false;           // Control task only.
 std::atomic<uint8_t> laMarzoccoOptions{LA_MARZOCCO_DEFAULT_OPTIONS};
+// Each standby rule's delay, 0 while the rule is off or cannot act.
+std::atomic<uint8_t> laMarzoccoAfterShotMinutes{0};
+std::atomic<uint8_t> laMarzoccoIdleMinutes{0};
 std::atomic<uint8_t> laMarzoccoScaleOptions{0};
 std::atomic<bool> laMarzoccoAccountConfigured{false};
 
@@ -57,6 +63,13 @@ void publishMachineIntegrationConfig(const PersistedSettings &settings,
                           std::memory_order_relaxed);
   laMarzoccoAccountConfigured.store(settings.laMarzocco.accountConfigured,
                                std::memory_order_relaxed);
+  // The standby rules need the account and Show power state.
+  const LaMarzoccoPersistedSettings &m = settings.laMarzocco;
+  const bool rules = m.accountConfigured && (m.options & LA_MARZOCCO_OBSERVE_STATE) != 0;
+  laMarzoccoAfterShotMinutes.store(rules && m.standbyAfterShot ? m.standbyAfterShotMinutes : 0,
+                                   std::memory_order_relaxed);
+  laMarzoccoIdleMinutes.store(rules && m.standbyWhenIdle ? m.standbyIdleMinutes : 0,
+                              std::memory_order_relaxed);
   service.publishConfig(settings.laMarzocco, configGeneration);
 }
 
@@ -136,12 +149,44 @@ bool machineIntegrationReportsPower() {
           LA_MARZOCCO_OBSERVE_STATE) != 0;
 }
 
-void serviceMachineIntegrationMachinePower(bool scaleLinkUp,
+void noteMachineIntegrationActivity(uint32_t now, HistoryType type) {
+  autoStandby.activity(now, type);
+  service.withdrawAutomaticStandby();
+}
+
+void serviceMachineIntegrationMachinePower(uint32_t now, bool scaleLinkUp,
                                            bool scaleSupportsPowerOff,
-                                           bool machineBusy) {
+                                           bool machineBusy, bool cleaningActive) {
   const uint8_t scaleOptions =
       laMarzoccoScaleOptions.load(std::memory_order_relaxed);
   const LaMarzoccoStatus status = service.statusPoll();
+  // A busy machine withdraws a pending standby once; a rule whose time runs
+  // out meanwhile waits for it.
+  const bool blocked = machineBusy || cleaningActive;
+  if (blocked && !autoStandbyBlocked) service.withdrawAutomaticStandby();
+  autoStandbyBlocked = blocked;
+  const uint8_t afterShotMinutes = laMarzoccoAfterShotMinutes.load(std::memory_order_relaxed);
+  const uint8_t idleMinutes = laMarzoccoIdleMinutes.load(std::memory_order_relaxed);
+  LaMarzoccoRequestOrigin rule = LaMarzoccoRequestOrigin::AUTO_IDLE;
+  if (autoStandby.service(now, {status.assumedPower, status.sampleAtMs, blocked},
+                          afterShotMinutes, idleMinutes, rule)) {
+    // Only an assumed ON is acted on: an unknown state sends nothing, and
+    // the next fresh ON starts a new session.
+    const bool on = laMarzoccoMachinePower(status.assumedPower) == MachinePower::ON;
+    const bool afterShot = rule == LaMarzoccoRequestOrigin::AUTO_SHOT;
+    serialTraceCategoryf(on ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
+                         "La Marzocco %s: %u min after the last %s, %s",
+                         laMarzoccoRequestOriginName(rule),
+                         static_cast<unsigned>(afterShot ? afterShotMinutes : idleMinutes),
+                         afterShot ? "shot" : "activity",
+                         on ? "requesting StandBy" : "machine power unknown, nothing sent");
+    if (on) {
+      LaMarzoccoRequest request;
+      request.type = LaMarzoccoRequestType::SET_STANDBY;
+      request.origin = rule;
+      service.post(request);
+    }
+  }
   // Refresh the discovery override every loop before any scale power-off
   // early return: eligibility changes (option, identity, observation, or
   // state) clear it here without a separate timer or event.

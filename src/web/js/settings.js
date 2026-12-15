@@ -446,7 +446,13 @@ const LA_MARZOCCO_SWITCHES = [
   "PowerOnWithScale",
   "ShutdownWithScale",
   "ScaleOffWithMachine",
+  "StandbyAfterShot",
+  "StandbyWhenIdle",
 ];
+const LA_MARZOCCO_STANDBY_DELAYS = {
+  StandbyAfterShotMinutes: 15,
+  StandbyIdleMinutes: 60,
+};
 function laMarzoccoOptionField(id) {
   return id[0].toLowerCase() + id.slice(1) + (id === "RecognizeWake" ? "Gesture" : "");
 }
@@ -514,6 +520,8 @@ function applyLaMarzoccoStatus(s) {
     for (const id of LA_MARZOCCO_SWITCHES)
       $("laMarzocco" + id).checked = !!m[laMarzoccoOptionField(id)];
     $("laMarzoccoShutdownGrace").value = String(m.shutdownGraceSeconds || 0);
+    for (const [id, fallback] of Object.entries(LA_MARZOCCO_STANDBY_DELAYS))
+      $("laMarzocco" + id).value = String(m[laMarzoccoOptionField(id)] || fallback);
   }
   R.uiState.laMarzoccoChange = changing;
   // A lone listed machine is saved with the options above, once per page;
@@ -626,6 +634,17 @@ function updateLaMarzoccoDependentControls() {
   }
   $("laMarzoccoShutdownGrace").disabled = !canEdit || !on;
   $("laMarzoccoShutdownGraceWrap").classList.toggle("hidden", !on);
+  // Each standby rule shows its delay while on; the delay is kept while off.
+  $("laMarzoccoStandbyRules").classList.toggle("fieldOff", !observe);
+  for (const [rule, delay] of [
+    ["StandbyAfterShot", "StandbyAfterShotMinutes"],
+    ["StandbyWhenIdle", "StandbyIdleMinutes"],
+  ]) {
+    const ruleOn = $("laMarzocco" + rule).checked;
+    $("laMarzocco" + rule).disabled = !canEdit || !observe;
+    $("laMarzocco" + delay).disabled = !canEdit || !observe || !ruleOn;
+    $("laMarzocco" + delay + "Wrap").classList.toggle("hidden", !ruleOn);
+  }
 }
 async function connectLaMarzocco() {
   const username = $("laMarzoccoUsername").value.trim(),
@@ -669,6 +688,12 @@ function laMarzoccoPayload() {
       LA_MARZOCCO_SWITCHES.map((id) => [laMarzoccoOptionField(id), $("laMarzocco" + id).checked]),
     ),
     shutdownGraceSeconds: Number($("laMarzoccoShutdownGrace").value) || 0,
+    ...Object.fromEntries(
+      Object.entries(LA_MARZOCCO_STANDBY_DELAYS).map(([id, fallback]) => [
+        laMarzoccoOptionField(id),
+        Number($("laMarzocco" + id).value) || fallback,
+      ]),
+    ),
   };
 }
 // Select sends every option with the chosen machine; save is a patch that
@@ -2668,7 +2693,11 @@ const GROUP_SUMMARIES = {
   account: () => __WEBUI_TEXT__("settings.sum_signed_in"),
   power: () => {
     if (!on("laMarzoccoObserveState")) return OFF;
-    const deps = [...$("laMarzoccoPowerDeps").querySelectorAll("input")],
+    const deps = [
+        ...$("laMarzoccoPowerDeps").querySelectorAll("input"),
+        $("laMarzoccoStandbyAfterShot"),
+        $("laMarzoccoStandbyWhenIdle"),
+      ],
       n = deps.filter((i) => i.checked).length;
     return n === deps.length
       ? __WEBUI_TEXT__("settings.sum_all_on")
@@ -2899,7 +2928,12 @@ export function init() {
     if ($("laMarzoccoDisconnectButton"))
       $("laMarzoccoDisconnectButton").onclick = () =>
         confirm(__WEBUI_TEXT__("settings.disconnect_account_confirm")) && disconnectLaMarzocco();
-    for (const id of ["laMarzoccoObserveState", "laMarzoccoShutdownWithScale"])
+    for (const id of [
+      "laMarzoccoObserveState",
+      "laMarzoccoShutdownWithScale",
+      "laMarzoccoStandbyAfterShot",
+      "laMarzoccoStandbyWhenIdle",
+    ])
       if ($(id)) $(id).onchange = updateLaMarzoccoDependentControls;
   }
   // Every #workflowPanel field autosaves its section and refreshes the

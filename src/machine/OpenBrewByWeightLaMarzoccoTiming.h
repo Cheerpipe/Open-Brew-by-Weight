@@ -55,6 +55,11 @@ inline constexpr uint32_t kExhaustedCooldownMs = kOptimisticOverlayMs;
 // for, so the held state is acted on for 15 minutes and then becomes
 // unknown. The paddle restarts the held clock.
 inline constexpr uint32_t kStaleRetentionMs = 15U * 60U * 1000U;
+// How long an automatic power command stays worth sending once it is due: a
+// standby (scale off or a standby rule) as long as a held state is acted on
+// (kStaleRetentionMs); a power-on with the scale only now, not after its
+// owner has walked away.
+inline constexpr uint32_t kScalePowerOnValidityMs = 2U * 60U * 1000U;
 // A machine command that exhausts this many cycles while the machine is online
 // is dropped instead of re-reading the dashboard every cooldown forever.
 inline constexpr uint8_t kMaxCommandCycles = 3;

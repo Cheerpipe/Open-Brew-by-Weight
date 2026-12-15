@@ -14,6 +14,7 @@ void inhibitMachineIntegrationCloud();
 #endif
 
 struct PersistedSettings;
+enum class HistoryType : uint8_t;
 
 enum class MachinePhysicalStartDisposition : uint8_t {
   NORMAL,
@@ -40,7 +41,9 @@ inline bool hostMachineManualPower = false;
 inline void publishMachineIntegrationManualPower(bool enabled) { hostMachineManualPower = enabled; }
 inline void serviceMachineIntegrationScaleLink(uint32_t, bool, uint32_t,
                                                uint8_t, bool, bool) {}
-inline void serviceMachineIntegrationMachinePower(bool, bool, bool) {}
+inline uint32_t hostMachineActivityCount = 0;
+inline void noteMachineIntegrationActivity(uint32_t, HistoryType) { ++hostMachineActivityCount; }
+inline void serviceMachineIntegrationMachinePower(uint32_t, bool, bool, bool, bool) {}
 inline MachinePower hostMachinePowerState = MachinePower::UNKNOWN;
 inline MachinePower machineIntegrationPowerState() { return hostMachinePowerState; }
 inline bool hostMachineConfirmedOn = false;
@@ -107,13 +110,17 @@ void serviceMachineIntegrationScaleLink(uint32_t now, bool scaleLinkUp,
                                         uint32_t scaleDisconnectSequence,
                                         uint8_t scaleDisconnectReason,
                                         bool disconnectCommanded, bool machineBusy);
+// Every activation-history entry as it is recorded (control task), for the
+// machine's standby rules.
+void noteMachineIntegrationActivity(uint32_t now, HistoryType type);
 // Forwards one machine power observation per control loop plus the scale
 // link's ability to accept a power-off command; the integration decides
 // whether the connected scale is switched off and publishes its discovery
-// duty override, if any.
-void serviceMachineIntegrationMachinePower(bool scaleLinkUp,
+// duty override, if any, and runs its standby rules, which wait while the
+// machine is busy or a guided cleaning runs (cleaningActive).
+void serviceMachineIntegrationMachinePower(uint32_t now, bool scaleLinkUp,
                                            bool scaleSupportsPowerOff,
-                                           bool machineBusy);
+                                           bool machineBusy, bool cleaningActive);
 // The machine's assumed power state (confirmed state under any live
 // optimistic overlay) for the control task's power policy; UNKNOWN when the
 // integration cannot tell. Reads the cached status poll, never blocks.

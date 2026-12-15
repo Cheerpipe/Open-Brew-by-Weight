@@ -1,6 +1,7 @@
 #pragma once
 
 #include "OpenBrewByWeightIntegrationState.h"
+#include "machine/OpenBrewByWeightLaMarzoccoSettings.h"
 
 #include <cJSON.h>
 #include <cmath>
@@ -85,6 +86,36 @@ inline bool parseIntegrationMachinePowerRequest(const cJSON *root, bool &on) {
       ? cJSON_GetObjectItemCaseSensitive(root, "on") : nullptr;
   if (!cJSON_IsBool(value)) return false;
   on = cJSON_IsTrue(value);
+  return true;
+}
+
+// The standby rules: a patch of at least one of afterShot, afterShotMinutes,
+// whenIdle and idleMinutes, each once, with only the offered delays.
+inline bool parseIntegrationMachineStandbyRequest(const cJSON *root,
+                                                  LaMarzoccoPersistedSettings &rules) {
+  if (!cJSON_IsObject(root) || cJSON_GetArraySize(root) == 0) return false;
+  uint8_t seen = 0;
+  for (const cJSON *item = root->child; item != nullptr; item = item->next) {
+    const char *keys[] = {"afterShot", "afterShotMinutes", "whenIdle", "idleMinutes"};
+    uint8_t field = 0;
+    while (field < 4 && strcmp(item->string, keys[field]) != 0) ++field;
+    if (field == 4 || (seen & (1U << field)) != 0) return false;
+    seen |= static_cast<uint8_t>(1U << field);
+    if (field % 2 == 0) {
+      if (!cJSON_IsBool(item)) return false;
+      (field == 0 ? rules.standbyAfterShot : rules.standbyWhenIdle) = cJSON_IsTrue(item);
+      continue;
+    }
+    const double minutes = cJSON_IsNumber(item) ? item->valuedouble : -1;
+    const bool offered = minutes >= 0 && minutes <= 255 && minutes == std::floor(minutes) &&
+        (field == 1 ? laMarzoccoStandbyMinutesAllowed(LA_MARZOCCO_STANDBY_AFTER_SHOT_MINUTES,
+                                                      static_cast<unsigned>(minutes))
+                    : laMarzoccoStandbyMinutesAllowed(LA_MARZOCCO_STANDBY_IDLE_MINUTES,
+                                                      static_cast<unsigned>(minutes)));
+    if (!offered) return false;
+    (field == 1 ? rules.standbyAfterShotMinutes : rules.standbyIdleMinutes) =
+        static_cast<uint8_t>(minutes);
+  }
   return true;
 }
 

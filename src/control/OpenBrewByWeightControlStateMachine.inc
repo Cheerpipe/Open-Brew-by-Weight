@@ -295,6 +295,7 @@ void appendHistoryRecord(HistoryType type, uint32_t durationMs,
     record.flags = HISTORY_FLAG_WALL_TIME;
   }
   record.flags |= extraFlags | (noWeight ? HISTORY_FLAG_NO_WEIGHT : 0);
+  noteMachineIntegrationActivity(millis(), type);
   // O(1) PSRAM append under the existing store mutex; the deferred flush in
   // ActivationStores::service() performs the flash write outside the loop.
   uint32_t activationId = 0;

@@ -251,13 +251,19 @@ inline bool laMarzoccoTemperatureCycleRetryable(LaMarzoccoError error) {
          error == LaMarzoccoError::UNCONFIRMED;
 }
 
-// Who asked for a power command: a scale automation, authorized by its own
-// Settings option, or a person through the Web API, authorized only by
-// Admin → Machine control.
-enum class LaMarzoccoRequestOrigin : uint8_t { SCALE, MANUAL };
+// Who asked for a power command: a scale automation or a standby rule, each
+// authorized by its own Settings option, or a person through the Web API,
+// authorized only by Admin → Machine control.
+enum class LaMarzoccoRequestOrigin : uint8_t { SCALE, MANUAL, AUTO_SHOT, AUTO_IDLE };
 
 inline const char *laMarzoccoRequestOriginName(LaMarzoccoRequestOrigin origin) {
-  return origin == LaMarzoccoRequestOrigin::MANUAL ? "manual" : "scale";
+  switch (origin) {
+    case LaMarzoccoRequestOrigin::MANUAL: return "manual";
+    case LaMarzoccoRequestOrigin::AUTO_SHOT: return "auto_shot";
+    case LaMarzoccoRequestOrigin::AUTO_IDLE: return "auto_idle";
+    case LaMarzoccoRequestOrigin::SCALE: break;
+  }
+  return "scale";
 }
 
 struct LaMarzoccoRequest {

@@ -35,6 +35,12 @@ class OpenBrewByWeightLaMarzoccoService {
       abortRequested_.store(true, std::memory_order_release);
     if (task_ != nullptr) xTaskNotifyGive(task_);
   }
+  // Control task: paddle activity or a busy machine withdraws a standby a
+  // rule asked for and the cloud has not taken yet.
+  void withdrawAutomaticStandby() {
+    activityGeneration_.fetch_add(1, std::memory_order_acq_rel);
+    if (task_ != nullptr) xTaskNotifyGive(task_);
+  }
   void publishConfig(const LaMarzoccoPersistedSettings &settings,
                      uint32_t configGeneration);
   void publishNetworkState(bool staConnected, bool apActive, bool shotActive,
@@ -116,10 +122,22 @@ class OpenBrewByWeightLaMarzoccoService {
     LaMarzoccoRequest request = {};
     uint32_t machineConfigGeneration = 0;
     uint32_t shotGeneration = 0;
+    uint32_t activityGeneration = 0;
+    uint32_t queuedAtMs = 0;
     uint32_t retryAtMs = 0;
     uint8_t cycles = 0;  // Exhausted cycles while the machine was online.
     bool present = false;
     bool commandAccepted = false;
+  };
+  // What the worker logs after its lock: a power command dropped before it
+  // finished, and each confirmed power change with what asked for it.
+  struct PowerLog {
+    LaMarzoccoRequest dropped = {};
+    const char *droppedReason = nullptr;
+    const char *wantedBy = nullptr;
+    uint32_t wantedAtMs = 0;
+    LaMarzoccoPowerState wanted = LaMarzoccoPowerState::UNKNOWN;
+    LaMarzoccoPowerState confirmed = LaMarzoccoPowerState::UNKNOWN;
   };
 
   static void taskEntry(void *context);
@@ -238,6 +256,7 @@ class OpenBrewByWeightLaMarzoccoService {
   void deferPower(const LaMarzoccoRequest &request,
                   LaMarzoccoError error, uint32_t delayMs,
                   bool retryable = true, bool exhausted = false);
+  void dropPowerLocked(const char *reason);
 
   mutable TaskMutex mux_;
   LaMarzoccoPersistedSettings config_ = {};
@@ -246,6 +265,7 @@ class OpenBrewByWeightLaMarzoccoService {
   PendingRequest pending_ = {};
   DesiredTemperature desiredTemperature_ = {};
   DesiredPower desiredPower_ = {};
+  PowerLog powerLog_ = {};
   LaMarzoccoStatus published_ = {};
   LaMarzoccoCloudCall pendingCloudCall_ = {};  // Cloud worker only.
   LaMarzoccoCloudCall publishedCloudCall_ = {};  // Protected by mux_.
@@ -322,6 +342,7 @@ class OpenBrewByWeightLaMarzoccoService {
   std::atomic<bool> abortRequested_{false};
   std::atomic<uint32_t> disconnectGeneration_{0};
   std::atomic<uint32_t> shotGeneration_{0};
+  std::atomic<uint32_t> activityGeneration_{0};
   std::atomic<bool> clearSessionRequested_{false};
   bool wasNetworkReady_ = false;
   // Companion route. Protected by mux_; the cloud task alone moves DIRECT to

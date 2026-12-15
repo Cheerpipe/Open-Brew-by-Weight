@@ -9,7 +9,7 @@ text = source.read_text()
 
 def definition(name, text=text, source=source):
     # Top-level definitions end at column zero; keep their bodies verbatim.
-    match = re.search(r"^(?:const char \*|(?:bool|void|uint8_t|struct|LaMarzoccoError|LaMarzoccoStatus|MachineBackflushSnapshot|MachinePhysicalStartDisposition) )" + re.escape(name)
+    match = re.search(r"^(?:const char \*|(?:bool|void|uint8_t|uint32_t|struct|LaMarzoccoError|LaMarzoccoStatus|MachineBackflushSnapshot|MachinePhysicalStartDisposition) )" + re.escape(name)
                       + r"(?:\(| \{)", text, re.M)
     if match is None:
         raise ValueError(f"Missing production definition: {name}")
@@ -20,12 +20,13 @@ def definition(name, text=text, source=source):
     return f'#line {line} "{source.as_posix()}"\n' + text[match.start():end]
 
 
-names = ["secureWipe", "secureCopy", "powerAllowed", "sameSessionIdentity",
+names = ["secureWipe", "secureCopy", "powerAllowed", "automaticStandby", "powerValidityMs",
+         "sameSessionIdentity",
          "sameCommandRequest", "laMarzoccoCloudCallResult"]
 names += ["OpenBrewByWeightLaMarzoccoService::" + name for name in
           ["WorkBuffer", "publishConfig", "publishManualPower", "publishNetworkState", "queue",
            "queueLocked", "muxWaitAnomalyDue", "reportMuxWaitAnomaly",
-           "networkEligible",
+           "networkEligible", "dropPowerLocked",
            "taskLoop", "clearSession", "discardAccessToken", "deferObservation",
            "executeObservation",
            "observationCurrent", "identityCurrent", "powerRequestCurrent", "publish",
@@ -36,14 +37,15 @@ output.mkdir(parents=True, exist_ok=True)
     "namespace openbrewbyweight {\nconstexpr size_t kTokenCapacity = 2048;\n"
     + definition("OpenBrewByWeightLaMarzoccoService::WorkBuffer") + "\n}\n")
 (output / "la_marzocco_websocket_status.inc").write_text(
-    definition("powerAllowed") + "\n" + definition("secureCopy") + "\n" +
+    definition("powerAllowed") + "\n" + definition("automaticStandby") + "\n" +
+    definition("secureCopy") + "\n" +
     "\n".join(definition("OpenBrewByWeightLaMarzoccoService::" + name) for name in
               ("currentStatus", "statusLocked", "liveSubscriptionLocked", "statusPoll", "statusPollStale",
                "mergeReadLocked",
                "queue", "queueLocked", "muxWaitAnomalyDue",
                "qualifyBackflushLocked", "backflushReadyLocked", "backflush",
                "reportMuxWaitAnomaly", "finishBackflush", "physicalStart",
-               "physicalStartLocked", "post", "applyPostedLocked", "publish",
+               "physicalStartLocked", "dropPowerLocked", "post", "applyPostedLocked", "publish",
                "fail")) + "\n")
 (output / "la_marzocco_websocket_commands.inc").write_text(
     "\n".join([definition("sameCommandRequest"), definition("commandFailure"),

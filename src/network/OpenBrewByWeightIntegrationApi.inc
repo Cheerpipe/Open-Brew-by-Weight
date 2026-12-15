@@ -173,12 +173,23 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     const uint32_t shotEpoch = self.callbacks_.shotLogEpoch ? self.callbacks_.shotLogEpoch() : 0;
     char firmware[32] = {};
     sanitizeJsonEmbed(FW_VERSION, firmware, sizeof(firmware));
-    // La Marzocco builds offer the machine power switch and its state.
+    // La Marzocco builds offer the machine power switch, its state and the
+    // standby rules.
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION == OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
-    constexpr const char *machineCapability = ",\"machine_power_v1\"";
-    char machinePower[40];
-    snprintf(machinePower, sizeof(machinePower), "\"machinePower\":\"%s\",",
-             machinePowerName(laMarzoccoMachinePower(machineIntegrationStatus().assumedPower)));
+    constexpr const char *machineCapability = ",\"machine_power_v1\",\"machine_standby_v1\"";
+    self.dataMux_.lock();
+    const LaMarzoccoPersistedSettings &rules = self.settings_.laMarzocco;
+    const bool afterShot = rules.standbyAfterShot, whenIdle = rules.standbyWhenIdle;
+    const unsigned afterShotMinutes = rules.standbyAfterShotMinutes,
+                   idleMinutes = rules.standbyIdleMinutes;
+    self.dataMux_.unlock();
+    char machinePower[160];
+    snprintf(machinePower, sizeof(machinePower),
+             "\"machinePower\":\"%s\",\"machineStandby\":{\"afterShot\":%s,"
+             "\"afterShotMinutes\":%u,\"whenIdle\":%s,\"idleMinutes\":%u},",
+             machinePowerName(laMarzoccoMachinePower(machineIntegrationStatus().assumedPower)),
+             afterShot ? "true" : "false", afterShotMinutes, whenIdle ? "true" : "false",
+             idleMinutes);
 #else
     constexpr const char *machineCapability = "", *machinePower = "";
 #endif
@@ -555,6 +566,35 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
                        nullptr, "LA_MARZOCCO_POWER_FIELDS_REQUIRED");
     return self.machinePowerRequest(request, on, "Home Assistant");
   }
+
+#if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION == OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
+  // The standby rules, as a patch of the saved La Marzocco settings.
+  if (apiUriMatches(uri, "/api/v1/integration/machine/standby") &&
+      request->method == HTTP_PUT) {
+    const esp_err_t bodyStatus = self.lockJsonBody(
+        request, nullptr, "BOUNDED_JSON_REQUIRED");
+    if (bodyStatus != ESP_OK) return bodyStatus;
+    LaMarzoccoPersistedSettings candidate;
+    self.dataMux_.lock();
+    candidate = self.settings_.laMarzocco;
+    self.dataMux_.unlock();
+    cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
+    const bool parsed = parseIntegrationMachineStandbyRequest(root, candidate);
+    if (root != nullptr) cJSON_Delete(root);
+    self.unlockJsonBody();
+    esp_err_t result;
+    if (!parsed)
+      result = sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
+                         nullptr, "LA_MARZOCCO_SAVE_FIELDS_REQUIRED");
+    else if (!candidate.accountConfigured)
+      result = sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_NOT_READY",
+                         nullptr, "LA_MARZOCCO_NOT_READY");
+    else
+      result = self.saveLaMarzocco(request, candidate);
+    wipeLaMarzoccoSettings(candidate);
+    return result;
+  }
+#endif
 
   if (apiUriMatches(uri, "/api/v1/integration/restart") &&
       request->method == HTTP_POST) {

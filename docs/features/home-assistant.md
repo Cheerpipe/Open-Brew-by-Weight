@@ -103,6 +103,16 @@ automations, for example to start heating before you wake up.
 Every request from Home Assistant appears in the Web UI log, including the
 ones the controller refused and why.
 
+## Standby rules
+
+On a La Marzocco machine, Home Assistant also shows **Standby after a shot**
+and **Standby when idle**, each with its delay. They are the same settings as
+in **Settings → Machine power** in the Web UI, so a change in either place is
+saved on the controller and keeps working without Home Assistant. They can't
+be changed during a shot. See
+[Standby on its own](../settings/linea-micra.md#standby-on-its-own) for how
+the rules behave.
+
 ## Check delivery from the controller
 
 When Home Assistant isn't receiving updates, the controller can tell you why.

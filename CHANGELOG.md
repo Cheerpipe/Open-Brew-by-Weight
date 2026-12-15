@@ -4,6 +4,19 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## Unreleased
+
+- **Standby on its own:** on a La Marzocco machine, **Settings → Machine
+  power** can now put the machine in standby a set time after your last shot,
+  and after a longer time without use as a safety net. Both are off until you
+  turn them on, and nothing is ever switched off during a shot, a rinse or a
+  cleaning. See [Standby on its own](docs/settings/linea-micra.md#standby-on-its-own).
+- **Clearer power log:** every machine power command and every change between
+  on and standby now appear in the Web UI log, saying what caused them.
+- **Scale power commands give up in time:** if the cloud can't be reached,
+  turning the machine on with the scale is tried for up to 2 minutes and
+  standby with the scale for up to 15 minutes, instead of without a limit.
+
 ## 2.4.0 — 2026-12-11
 
 Update over Wi-Fi from 2.1.0 as usual.

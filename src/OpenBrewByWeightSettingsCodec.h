@@ -183,7 +183,8 @@ inline constexpr SettingsField SETTINGS_WEBHOOK_FIELDS[] = {
 inline constexpr SettingsField SETTINGS_LA_MARZOCCO_FIELDS[] = {
     SF(1, username), SF(2, password), SF(3, installationPrivateKey),
     SF(4, selectedSerial), SF(5, selectedName), SF(6, options), SF(7, scaleOptions),
-    SF(8, accountConfigured), SF(9, connectionType)};
+    SF(8, accountConfigured), SF(9, connectionType), SF(10, standbyAfterShot),
+    SF(11, standbyAfterShotMinutes), SF(12, standbyWhenIdle), SF(13, standbyIdleMinutes)};
 #undef SF
 
 // Top-level group tags. Presets and scale-history entries repeat.
@@ -254,7 +255,7 @@ static_assert(settingsFieldBytes(SETTINGS_DEVICE_FIELDS) +
                       sizeof(PersistedSettings::storageRevision) + sizeof(RuntimeConfig) +
                       sizeof(BullseyeMelodyConfig) + sizeof(ShotPresetBank) +
                       sizeof(PersistedSettings::scaleHistory) + sizeof(WebhookConfig) +
-                      sizeof(LaMarzoccoPersistedSettings) + 7 ==
+                      sizeof(LaMarzoccoPersistedSettings) + 11 ==
                   sizeof(PersistedSettings),
               "every PersistedSettings member needs a settings field row or group");
 

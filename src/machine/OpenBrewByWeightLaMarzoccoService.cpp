@@ -332,12 +332,30 @@ void logPresetSettingsSkipped(const LaMarzoccoRequest &request, uint16_t target)
 }
 
 // What authorizes a power command: a scale automation's own option bit for
-// its direction, or, for a manual one, Admin → Machine control alone.
-bool powerAllowed(const LaMarzoccoRequest &request, uint8_t options, bool manual) {
+// its direction, a standby rule's own switch (standby only), or, for a
+// manual one, Admin → Machine control alone.
+bool powerAllowed(const LaMarzoccoRequest &request, const LaMarzoccoPersistedSettings &settings,
+                  bool manual) {
   if (request.origin == LaMarzoccoRequestOrigin::MANUAL) return manual;
-  return (options & (request.type == LaMarzoccoRequestType::SET_POWER_ON
-                         ? LA_MARZOCCO_POWER_ON_WITH_SCALE
-                         : LA_MARZOCCO_SHUTDOWN_WITH_SCALE)) != 0;
+  const bool powerOn = request.type == LaMarzoccoRequestType::SET_POWER_ON;
+  if (request.origin == LaMarzoccoRequestOrigin::AUTO_SHOT) return !powerOn && settings.standbyAfterShot;
+  if (request.origin == LaMarzoccoRequestOrigin::AUTO_IDLE) return !powerOn && settings.standbyWhenIdle;
+  return (settings.options & (powerOn ? LA_MARZOCCO_POWER_ON_WITH_SCALE
+                                      : LA_MARZOCCO_SHUTDOWN_WITH_SCALE)) != 0;
+}
+
+bool automaticStandby(const LaMarzoccoRequest &request) {
+  return request.origin == LaMarzoccoRequestOrigin::AUTO_SHOT ||
+         request.origin == LaMarzoccoRequestOrigin::AUTO_IDLE;
+}
+
+// How long a power command stays worth sending once queued (0: until done).
+// A manual one keeps its own lifetime; see kScalePowerOnValidityMs.
+uint32_t powerValidityMs(const LaMarzoccoRequest &request) {
+  if (request.origin == LaMarzoccoRequestOrigin::MANUAL) return 0;
+  return request.type == LaMarzoccoRequestType::SET_POWER_ON
+             ? la_marzocco_timing::kScalePowerOnValidityMs
+             : la_marzocco_timing::kStaleRetentionMs;
 }
 
 bool sameSessionIdentity(const LaMarzoccoPersistedSettings &left,
@@ -487,7 +505,8 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
       wipeLaMarzoccoSettings(pending_.credentials);
       pending_.present = false;
       desiredTemperature_ = {};
-      desiredPower_ = {};
+      powerLog_ = {};
+      dropPowerLocked("account");
       cancelTemperature = true;
       cancelPowerOff = true;
       ++companion_.outbox.credentialsGeneration;
@@ -497,7 +516,7 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
         desiredTemperature_.machineConfigGeneration = configGeneration;
       }
       if (desiredPower_.present &&
-          powerAllowed(desiredPower_.request, effective.options, manualPower_)) {
+          powerAllowed(desiredPower_.request, effective, manualPower_)) {
         desiredPower_.machineConfigGeneration = configGeneration;
       }
     }
@@ -531,7 +550,7 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
       wipeLaMarzoccoSettings(pending_.credentials);
       pending_.present = false;
       desiredTemperature_ = {};
-      desiredPower_ = {};
+      dropPowerLocked("account");
       published_.phase = LaMarzoccoPhase::Disabled;
       published_.quality = LaMarzoccoObservationQuality::UNCONFIGURED;
       published_.temperatureState = LaMarzoccoTemperatureState::Disabled;
@@ -573,8 +592,8 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
       published_.temperatureState = LaMarzoccoTemperatureState::IDLE;
     }
     if (desiredPower_.present &&
-        !powerAllowed(desiredPower_.request, effective.options, manualPower_)) {
-      desiredPower_ = {};
+        !powerAllowed(desiredPower_.request, effective, manualPower_)) {
+      dropPowerLocked("disabled");
       cancelPowerOff = true;
     }
   }
@@ -640,7 +659,7 @@ void OpenBrewByWeightLaMarzoccoService::publishNetworkState(bool staConnected,
   const bool paused = shotActive && scaleConnected;
   if (shotActive && !wasActive) {
     TaskLockGuard lock(mux_);
-    desiredPower_ = {};
+    dropPowerLocked("shot");
     if (powerActive_.load() || temperatureActive_.load())
       abortRequested_.store(true, std::memory_order_release);
   }
@@ -809,19 +828,20 @@ bool OpenBrewByWeightLaMarzoccoService::queueLocked(const LaMarzoccoRequest &req
   if (request.type == LaMarzoccoRequestType::SET_STANDBY ||
       request.type == LaMarzoccoRequestType::SET_POWER_ON) {
     const uint32_t shotGeneration = shotGeneration_.load(std::memory_order_acquire);
-    // A manual command never replaces one still in progress; a scale one
-    // keeps the latest-wins rule.
+    // A manual or standby-rule command never replaces one still in progress;
+    // a scale one keeps the latest-wins rule.
     if (task_ == nullptr || !config_.accountConfigured ||
         shotActive_.load(std::memory_order_acquire) || outboundShotActive.load(std::memory_order_acquire) ||
-        !powerAllowed(request, config_.options, manualPower_) ||
-        (request.origin == LaMarzoccoRequestOrigin::MANUAL && desiredPower_.present)) {
+        !powerAllowed(request, config_, manualPower_) ||
+        (request.origin != LaMarzoccoRequestOrigin::SCALE && desiredPower_.present)) {
       return false;
     }
     desiredPower_.request = request;
     desiredPower_.request.requestId = nextAutomaticRequestId_++;
     desiredPower_.machineConfigGeneration = configGeneration_;
     desiredPower_.shotGeneration = shotGeneration;
-    desiredPower_.retryAtMs = millis();
+    desiredPower_.activityGeneration = activityGeneration_.load(std::memory_order_acquire);
+    desiredPower_.queuedAtMs = desiredPower_.retryAtMs = millis();
     desiredPower_.cycles = 0;
     desiredPower_.present = true;
     desiredPower_.commandAccepted = false;
@@ -1163,7 +1183,7 @@ MachinePhysicalStartDisposition OpenBrewByWeightLaMarzoccoService::physicalStart
   if (backflush_.status().busy()) {
     // Commands and power optimism cannot race cleaning admission. Session
     // renewal is refused near the boundary, never deferred past token expiry.
-    desiredPower_ = {};
+    dropPowerLocked("cleaning");
     if (powerActive_.load() || temperatureActive_.load())
       abortRequested_.store(true, std::memory_order_release);
     if (admitted.attempt && ready) {
@@ -1183,6 +1203,9 @@ MachinePhysicalStartDisposition OpenBrewByWeightLaMarzoccoService::physicalStart
       published_, observing, (config_.options & LA_MARZOCCO_RECOGNIZE_WAKE) != 0, now);
   powerState_.notePhysicalEvidence(published_, observing, now);
   if (!wake) return MachinePhysicalStartDisposition::NORMAL;
+  powerLog_.wantedBy = "wake_gesture";
+  powerLog_.wanted = LaMarzoccoPowerState::ON;
+  powerLog_.wantedAtMs = now;
   observationSchedule_.armPostEvent(now);
   return MachinePhysicalStartDisposition::WAKE_PASSTHROUGH;
 }
@@ -1257,6 +1280,9 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
     uint32_t coffeeReadyAt, steamReadyAt;
     bool boilersChanged, cleaningChanged;
     char cleaning[sizeof(loggedCleaning_)] = {};
+    LaMarzoccoRequest dropped;
+    const char *droppedReason = nullptr, *powerCause = nullptr;
+    LaMarzoccoPowerState powerFrom = LaMarzoccoPowerState::UNKNOWN;
     {
       TaskLockGuard lock(mux_);
       // Boiler readiness is gathered here and logged after the lock, once per
@@ -1282,13 +1308,38 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       if (config_.connectionType == static_cast<uint8_t>(LaMarzoccoConnectionType::WEBSOCKET) ||
           companion)
         observationSchedule_.suspendPeriodic();
-      if (desiredPower_.present && desiredPower_.shotGeneration != shotGeneration_.load(std::memory_order_acquire))
-        desiredPower_ = {};
       const bool pendingObservation =
           pending_.present &&
           pending_.request.type == LaMarzoccoRequestType::OBSERVE_STATE;
       const bool cleaningBusy = backflush_.status().busy();
-      if (cleaningBusy) desiredPower_ = {};
+      if (desiredPower_.present) {
+        const uint32_t validMs = powerValidityMs(desiredPower_.request);
+        if (desiredPower_.shotGeneration != shotGeneration_.load(std::memory_order_acquire))
+          dropPowerLocked("shot");
+        else if (cleaningBusy)
+          dropPowerLocked("cleaning");
+        else if (automaticStandby(desiredPower_.request) &&
+                 desiredPower_.activityGeneration != activityGeneration_.load(std::memory_order_acquire))
+          dropPowerLocked("activity");
+        else if (validMs != 0 && now - desiredPower_.queuedAtMs >= validMs)
+          dropPowerLocked("expired");
+      }
+      // A confirmed power change names the command or gesture that asked for
+      // it within the retention window; anything else came from outside.
+      if (published_.quality == LaMarzoccoObservationQuality::CURRENT &&
+          published_.powerState != LaMarzoccoPowerState::UNKNOWN &&
+          published_.powerState != powerLog_.confirmed) {
+        const bool asked = powerLog_.wantedBy != nullptr &&
+            powerLog_.wanted == published_.powerState &&
+            now - powerLog_.wantedAtMs < la_marzocco_timing::kStaleRetentionMs;
+        powerCause = asked ? powerLog_.wantedBy : "external";
+        powerFrom = powerLog_.confirmed;
+        powerLog_.confirmed = published_.powerState;
+        powerLog_.wantedBy = nullptr;
+      }
+      dropped = powerLog_.dropped;
+      droppedReason = powerLog_.droppedReason;
+      powerLog_.droppedReason = nullptr;
       const bool observationReady =
           networkReady && !localActivity && !scaleConnecting_.load(std::memory_order_acquire) &&
           observationSchedule_.observationAllowed(now);
@@ -1361,6 +1412,20 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
     if (settledFromPush)
       serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
                            "La Marzocco post-wake state settled from WebSocket, read skipped");
+    if (droppedReason != nullptr)
+      serialTraceCategoryf(strcmp(droppedReason, "expired") == 0 ? LogLevel::WARNING : LogLevel::INFO,
+                           DebugCategory::NETWORK, "La Marzocco %s power request dropped type=%s reason=%s",
+                           laMarzoccoRequestOriginName(dropped.origin),
+                           dropped.type == LaMarzoccoRequestType::SET_POWER_ON ? "power_on" : "standby",
+                           droppedReason);
+    // The first state seen after a start or a machine change is no change.
+    if (powerCause != nullptr && powerFrom != LaMarzoccoPowerState::UNKNOWN)
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco power %s -> %s cause=%s",
+                           laMarzoccoPowerStateName(powerFrom),
+                           laMarzoccoPowerStateName(powerFrom == LaMarzoccoPowerState::ON
+                                                        ? LaMarzoccoPowerState::OFF
+                                                        : LaMarzoccoPowerState::ON),
+                           powerCause);
     if (boilersChanged) {
       // Seconds until each cloud estimate; "none" without one or a clock.
       const time_t utcNow = time(nullptr);
@@ -1542,10 +1607,12 @@ bool OpenBrewByWeightLaMarzoccoService::powerRequestCurrent(
   TaskLockGuard lock(mux_);
   return !backflush_.status().busy() && desiredPower_.present &&
          desiredPower_.shotGeneration == shotGeneration_.load(std::memory_order_acquire) &&
+         (!automaticStandby(request) ||
+          desiredPower_.activityGeneration == activityGeneration_.load(std::memory_order_acquire)) &&
          desiredPower_.machineConfigGeneration == machineConfigGeneration &&
          sameCommandRequest(desiredPower_.request, request) &&
          configGeneration_ == machineConfigGeneration &&
-         config_.accountConfigured && powerAllowed(request, config_.options, manualPower_);
+         config_.accountConfigured && powerAllowed(request, config_, manualPower_);
 }
 
 bool OpenBrewByWeightLaMarzoccoService::identityCurrent(
@@ -1599,6 +1666,14 @@ void OpenBrewByWeightLaMarzoccoService::deferTemperature(
                          static_cast<unsigned>(httpStatus),
                          static_cast<long>(transportStatus));
   }
+}
+
+// Drops the pending power command; the worker logs it after its lock.
+void OpenBrewByWeightLaMarzoccoService::dropPowerLocked(const char *reason) {
+  if (!desiredPower_.present) return;
+  powerLog_.dropped = desiredPower_.request;
+  powerLog_.droppedReason = reason;
+  desiredPower_ = {};
 }
 
 void OpenBrewByWeightLaMarzoccoService::deferPower(
@@ -1949,6 +2024,9 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
         powerRequestCurrent(request, machineConfigGeneration)) {
       if (!commandAccepted) {
         commandAttempted = true;
+        serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco %s %s command sent",
+                             laMarzoccoRequestOriginName(request.origin),
+                             standby ? "standby" : "power-on");
         commandAccepted = companion
             ? companionCommand(standby ? LaMarzoccoCompanionCommandOp::STANDBY
                                        : LaMarzoccoCompanionCommandOp::POWER_ON, 0)
@@ -1961,6 +2039,9 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
               desiredPower_.shotGeneration == shotGeneration_.load(std::memory_order_acquire) &&
               sameCommandRequest(desiredPower_.request, request)) {
             desiredPower_.commandAccepted = true;
+            powerLog_.wantedBy = laMarzoccoRequestOriginName(request.origin);
+            powerLog_.wanted = wantedState;
+            powerLog_.wantedAtMs = millis();
             // The cloud accepted the mode change: assert the optimistic
             // overlay and delay reads until the cloud can have converged.
             const bool observing = config_.accountConfigured &&
@@ -1980,6 +2061,10 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
             }
           }
         }
+        if (commandAccepted)
+          serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                               "La Marzocco %s %s command accepted", laMarzoccoRequestOriginName(request.origin),
+                               standby ? "standby" : "power-on");
       }
       success = commandAccepted &&
                 powerRequestCurrent(request, machineConfigGeneration) &&

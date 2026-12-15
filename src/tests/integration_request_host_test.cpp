@@ -139,6 +139,33 @@ void machine_power_requires_exactly_one_boolean() {
   CHECK(!parseIntegrationMachinePowerRequest(nullptr, on));
 }
 
+void machine_standby_takes_a_patch_of_offered_rules() {
+  const char *accepted[] = {R"({"afterShot":true})", R"({"idleMinutes":240})",
+                            R"({"afterShot":false,"afterShotMinutes":5,"whenIdle":true,"idleMinutes":30})"};
+  const char *rejected[] = {"{}", "null", "[]", R"({"afterShot":1})", R"({"afterShotMinutes":25})",
+                            R"({"afterShotMinutes":15.5})", R"({"idleMinutes":-60})",
+                            R"({"idleMinutes":"60"})", R"({"afterShotMinutes":60})",
+                            R"({"whenIdle":true,"whenIdle":false})", R"({"afterShot":true,"on":true})"};
+  for (const char *text : accepted) {
+    cJSON *root = cJSON_Parse(text);
+    LaMarzoccoPersistedSettings rules;
+    CHECK(parseIntegrationMachineStandbyRequest(root, rules));
+    cJSON_Delete(root);
+  }
+  for (const char *text : rejected) {
+    cJSON *root = cJSON_Parse(text);
+    LaMarzoccoPersistedSettings rules;
+    CHECK(!parseIntegrationMachineStandbyRequest(root, rules));
+    cJSON_Delete(root);
+  }
+  cJSON *root = cJSON_Parse(R"({"whenIdle":true,"idleMinutes":90})");
+  LaMarzoccoPersistedSettings rules;
+  CHECK(parseIntegrationMachineStandbyRequest(root, rules) && rules.standbyWhenIdle &&
+        rules.standbyIdleMinutes == 90 && !rules.standbyAfterShot &&
+        rules.standbyAfterShotMinutes == 15);
+  cJSON_Delete(root);
+}
+
 void queue_rejection_rolls_back_only_its_staging_slot() {
   uint32_t staged = 17;
   rollbackIntegrationStagedRequest(staged, 16);
@@ -229,6 +256,7 @@ int main() {
   malformed_quick_settings_fail_closed();
   restart_requires_exact_empty_object();
   machine_power_requires_exactly_one_boolean();
+  machine_standby_takes_a_patch_of_offered_rules();
   queue_rejection_rolls_back_only_its_staging_slot();
   stats_json_preserves_independent_metrics();
   std::cout << "integration request parser: " << failures << " failures\n";

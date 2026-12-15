@@ -17,9 +17,13 @@ void serviceMachineIntegrationScaleLink([[maybe_unused]] uint32_t now,
                                         [[maybe_unused]] uint8_t scaleDisconnectReason,
                                         [[maybe_unused]] bool disconnectCommanded,
                                         [[maybe_unused]] bool machineBusy) {}
-void serviceMachineIntegrationMachinePower([[maybe_unused]] bool scaleLinkUp,
+void noteMachineIntegrationActivity([[maybe_unused]] uint32_t now,
+                                    [[maybe_unused]] HistoryType type) {}
+void serviceMachineIntegrationMachinePower([[maybe_unused]] uint32_t now,
+                                           [[maybe_unused]] bool scaleLinkUp,
                                            [[maybe_unused]] bool scaleSupportsPowerOff,
-                                           [[maybe_unused]] bool machineBusy) {}
+                                           [[maybe_unused]] bool machineBusy,
+                                           [[maybe_unused]] bool cleaningActive) {}
 MachinePower machineIntegrationPowerState() { return MachinePower::UNKNOWN; }
 bool machineIntegrationConfirmedOn() { return false; }
 bool machineIntegrationReportsPower() { return false; }
