@@ -11,6 +11,9 @@ Web UI footer.
   confirm the next basket, stop, or rinse. Before, **Stop cleaning** seemed to
   do nothing after reopening the page. See
   [Guided cleaning](docs/features/guided-cleaning.md#start-the-cleaning).
+- **Cleaning errors in plain sight:** when a cleaning button can't do its job,
+  the panel itself says why instead of showing the message behind it, and a tap
+  during a countdown is no longer lost.
 
 ## 2.5.0 — 2026-12-15
 

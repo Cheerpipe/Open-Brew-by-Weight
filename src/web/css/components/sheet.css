@@ -655,6 +655,11 @@ bottom sheet on phones, its handle pinned while its content scrolls. */
   cursor: pointer;
 }
 
+.cleanActs button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .cleanActs .pri {
   border-color: var(--pri);
   background: var(--pri);

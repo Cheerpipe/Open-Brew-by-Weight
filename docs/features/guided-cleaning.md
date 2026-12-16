@@ -95,7 +95,8 @@ not reach the machine, so an early press does nothing.
 - Choose **Stop cleaning** in the panel and confirm. On a paddle machine the
   water stops at once. On a machine with a brew button, a running cycle is
   stopped first: with a brew sensor the controller presses the button for you,
-  otherwise the panel asks you to press it.
+  otherwise the panel asks you to press it. If stopping
+  fails, the panel says why and you can try again.
 - Without a screen nearby, use the machine itself: flip the paddle OFF and ON
   three times within 3 seconds, or press the brew button three times within
   2 seconds. A falling sound confirms that the cleaning ended.

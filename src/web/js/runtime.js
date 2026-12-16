@@ -8447,7 +8447,10 @@ let cleanBox = null,
   cleanSeen = "",
   cleanWasActive = false,
   // Client pages: intro (from Admin), ask (stop?), ended (done or stopped).
-  cleanPage = "";
+  cleanPage = "",
+  // The action waiting for its answer, and why the last one failed.
+  cleanBusy = "",
+  cleanError = "";
 // Countdowns run on the client's clock between frames: leftS is a ceiling of
 // whole seconds, so each frame narrows the end to (now + leftS - 1, now + leftS].
 let cleanClock = { key: "", end: 0 },
@@ -8538,7 +8541,8 @@ function cleanRender(c, paddleOn) {
     '<div class="cleanActs">' +
     btns
       .map(
-        ([cls, act, t]) => `<button type="button" class="${cls}" data-act="${act}">${t}</button>`,
+        ([cls, act, t]) =>
+          `<button type="button" class="${cls}" data-act="${act}"${cleanBusy ? " disabled" : ""}>${t}</button>`,
       )
       .join("") +
     "</div>";
@@ -8614,7 +8618,13 @@ function cleanRender(c, paddleOn) {
             : __WEBUI_TEXT__("runtime.clean_stop_rinse")
         }</p></div>` +
         acts([
-          ["yes", "stop", __WEBUI_TEXT__("runtime.clean_stop")],
+          [
+            "yes",
+            "stop",
+            cleanBusy === "stop"
+              ? __WEBUI_TEXT__("runtime.clean_stopping")
+              : __WEBUI_TEXT__("runtime.clean_stop"),
+          ],
           ...(can ? [["", "rinse", __WEBUI_TEXT__("runtime.clean_skip_rinse")]] : []),
           ["", "keep", __WEBUI_TEXT__("runtime.clean_keep")],
         ]),
@@ -8826,9 +8836,17 @@ function cleanSheet() {
     backdrop,
     peek,
     head: box.querySelector(".sheetHead"),
-    body: box.lastChild,
+    // Countdowns redraw the page every second; the error and the buttons stay
+    // in place, so a tap in progress still lands.
+    page: document.createElement("div"),
+    error: document.createElement("p"),
+    acts: document.createElement("div"),
+    actsHtml: "",
     open: false,
   };
+  cleanBox.error.className = "cleanNote warn";
+  cleanBox.error.setAttribute("role", "alert");
+  box.lastChild.append(cleanBox.page, cleanBox.error, cleanBox.acts);
   const shut = () => cleanOpen(false);
   sheetGrip(box, [box.firstChild], shut);
   backdrop.onclick = shut;
@@ -8843,13 +8861,16 @@ function cleanSheet() {
 function cleanOpen(on) {
   const b = cleanSheet();
   b.open = on;
-  if (!on) cleanPage = "";
+  if (!on) cleanPage = cleanError = "";
   showSheet(b.box, b.backdrop, on);
   if (on) b.box.focus();
   cleanPaint();
 }
-function cleanAction(act) {
+// The sheet covers the page's own message, so it shows its errors itself.
+async function cleanAction(act) {
   if (act === "close") return cleanOpen(false);
+  if (cleanBusy) return;
+  cleanError = "";
   if (act === "ask" || act === "keep") {
     cleanPage = act === "ask" ? "ask" : "";
     return cleanPaint();
@@ -8860,8 +8881,21 @@ function cleanAction(act) {
     confirm: __WEBUI_TEXT__("runtime.clean_fail_confirm"),
     stop: __WEBUI_TEXT__("runtime.clean_fail_stop"),
   }[act];
-  if (act === "stop" || act === "rinse") cleanPage = "";
-  command("/api/v1/control/cleaning", { action: act }, false, "", fail);
+  cleanBusy = act;
+  cleanPaint();
+  let error = "";
+  try {
+    await command("/api/v1/control/cleaning", { action: act }, true, "");
+    if (cleanPage === "ask") cleanPage = "";
+  } catch (e) {
+    // A run that ended meanwhile left nothing to stop.
+    if (act !== "stop" || homeStatusCache()?.cleaning?.status?.view !== "idle")
+      error = formatCommandError(fail, e);
+  }
+  cleanBusy = "";
+  if (cleanBox?.open) cleanError = error;
+  else if (error) message(error, "error");
+  cleanPaint();
 }
 // Admin → Maintenance: the intro page, or the rinse when cleaner was left.
 function openCleaning(rinse) {
@@ -8897,23 +8931,22 @@ function cleanPaint() {
   if (!active && !cleanPage) return cleanOpen(false);
   const [head, body] = cleanRender(c, !!homeStatusCache().physicalActivatorOn);
   b.head.innerHTML = head;
-  // Countdowns redraw every second; unchanged buttons stay in place so a tap
-  // in progress still lands. They always close the page.
+  // The buttons always close the page.
   const cut = body.lastIndexOf('<div class="cleanActs">'),
-    acts = cut < 0 ? "" : body.slice(cut),
-    kept = acts && acts === b.acts && b.body.lastElementChild;
-  b.body.innerHTML = kept ? body.slice(0, cut) : body;
-  if (kept) b.body.append(kept);
-  b.acts = acts;
+    acts = cut < 0 ? "" : body.slice(cut);
+  b.page.innerHTML = cut < 0 ? body : body.slice(0, cut);
+  if (acts !== b.actsHtml) b.acts.innerHTML = b.actsHtml = acts;
+  b.error.hidden = !cleanError;
+  if (b.error.textContent !== cleanError) b.error.textContent = cleanError;
   // CSP drops style attributes in markup; the CSSOM sets the bar.
-  const bar = b.body.querySelector(".cleanBar");
+  const bar = b.page.querySelector(".cleanBar");
   if (bar) bar.firstChild.style.width = bar.dataset.w + "%";
   cancelAnimationFrame(cleanRaf);
   cleanTick();
 }
 // A timed bar moves every frame; the sheet redraws when the seconds change.
 function cleanTick() {
-  const bar = cleanBox?.open && cleanBox.body.querySelector(".cleanBar[data-total]");
+  const bar = cleanBox?.open && cleanBox.page.querySelector(".cleanBar[data-total]");
   if (!bar) return;
   const left = Math.max(0, cleanClock.end - Date.now());
   if (Math.ceil(left / 1e3) !== +bar.dataset.s) return cleanPaint();
@@ -8935,6 +8968,8 @@ function applyCleaning(s) {
     cleanClock.end = cleanClock.key === key ? Math.min(Math.max(cleanClock.end, hi - 1e3), hi) : hi;
     cleanClock.key = key;
   } else cleanClock.key = "";
+  // An error belongs to its step; the stop question keeps it across cycles.
+  if (key !== cleanSeen && (!active || cleanPage !== "ask")) cleanError = "";
   if (active) {
     if (cleanPage === "intro" || cleanPage === "ended") cleanPage = "";
     if (
