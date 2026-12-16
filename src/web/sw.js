@@ -57,13 +57,14 @@ self.addEventListener("fetch", (event) => {
 // can revoke the permission of one that shows nothing.
 const PUSH_STATE = "push-state"; // Not "obbw-": it outlives a release's cache.
 function pushNotification(message) {
-  // Home's card says what to do about La Marzocco's terms, so a tap opens Home.
-  if (message?.topic === "la_marzocco_policy" && message.d?.v === 1) {
-    const title = __WEBUI_TEXT__("push.terms_title");
+  // Home's card says what to do about the machine, so a tap opens Home.
+  const terms = message?.topic === "la_marzocco_policy";
+  if ((terms || message?.topic === "la_marzocco_standby") && message.d?.v === 1) {
+    const title = terms ? __WEBUI_TEXT__("push.terms_title") : __WEBUI_TEXT__("push.standby_title");
     return {
       title: message.d.test ? __WEBUI_TEXT__("push.title_test").replace("{0}", title) : title,
       options: {
-        body: __WEBUI_TEXT__("push.terms_body"),
+        body: terms ? __WEBUI_TEXT__("push.terms_body") : __WEBUI_TEXT__("push.standby_body"),
         data: { url: "/" },
         ...(typeof message.key === "string" && { tag: message.key }),
       },

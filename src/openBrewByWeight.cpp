@@ -1583,7 +1583,7 @@ StopperState nextStateForUserHold(const MachineIntention &intent) {
 
 void appendHistoryRecord(HistoryType type, uint32_t durationMs,
                          bool noWeight, const CycleWallTime *end = nullptr,
-                         uint8_t extraFlags = 0);
+                         uint8_t extraFlags = 0, bool emptyShot = false);
 
 #include "platform/OpenBrewByWeightPowerRuntime.inc"
 #include "control/OpenBrewByWeightCleaningControl.inc"

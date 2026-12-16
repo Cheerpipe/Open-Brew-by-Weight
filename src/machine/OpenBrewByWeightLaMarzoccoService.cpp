@@ -528,6 +528,7 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
     if (identityChanged || transportChanged || !effective.accountConfigured ||
         (effective.options & LA_MARZOCCO_OBSERVE_STATE) == 0) {
       backflush_.reset();
+      cleaningAwaitingAtMs_ = 0;
       snapshotPending_ = false;
       observationFence_.invalidate();
       observationFence_.offline = false;
@@ -1042,6 +1043,17 @@ bool OpenBrewByWeightLaMarzoccoService::backflushReadyLocked() const {
       !temperatureActive_.load() && !powerActive_.load();
 }
 
+bool OpenBrewByWeightLaMarzoccoService::backflushAbandonedLocked() const {
+  return cleaningAwaitingAtMs_ != 0 && backflush_.status().permit.attempt == 0 &&
+      millis() - cleaningAwaitingAtMs_ >= la_marzocco_timing::kCleaningAbandonedMs;
+}
+
+// Whether a machine cleaning holds back this power command.
+bool OpenBrewByWeightLaMarzoccoService::cleaningBlocksLocked(const LaMarzoccoRequest &request) const {
+  return backflush_.status().busy() &&
+      !(automaticStandby(request) && backflushAbandonedLocked());
+}
+
 MachineBackflushSnapshot OpenBrewByWeightLaMarzoccoService::backflush(bool consume) {
   // An idle handoff cannot become ready without a mutation when it is invalid
   // or the machine is off (readiness requires power ON), so the control
@@ -1074,6 +1086,7 @@ MachineBackflushSnapshot OpenBrewByWeightLaMarzoccoService::backflush(bool consu
   qualifyBackflushLocked();
   auto result = consume ? backflush_.take() : backflush_.status();
   result.ready = backflushReadyLocked();
+  result.abandoned = backflushAbandonedLocked();
   if (consume && !result.busy() && result.count == 0 &&
       (!result.valid || published_.powerState == LaMarzoccoPowerState::OFF)) {
     idleBackflush_ = result;
@@ -1187,6 +1200,7 @@ MachinePhysicalStartDisposition OpenBrewByWeightLaMarzoccoService::physicalStart
   qualifyBackflushLocked();
   const bool ready = backflushReadyLocked();
   const auto admitted = backflush_.start();
+  if (cleaningAwaitingAtMs_) cleaningAwaitingAtMs_ = now ? now : 1;
   if (permit) *permit = admitted;
   if (backflush_.status().busy()) {
     // Commands and power optimism cannot race cleaning admission. Session
@@ -1320,11 +1334,12 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
           pending_.present &&
           pending_.request.type == LaMarzoccoRequestType::OBSERVE_STATE;
       const bool cleaningBusy = backflush_.status().busy();
+      const bool powerHeld = cleaningBlocksLocked(desiredPower_.request);
       if (desiredPower_.present) {
         const uint32_t validMs = powerValidityMs(desiredPower_.request);
         if (desiredPower_.shotGeneration != shotGeneration_.load(std::memory_order_acquire))
           dropPowerLocked("shot");
-        else if (cleaningBusy)
+        else if (powerHeld)
           dropPowerLocked("cleaning");
         else if (automaticStandby(desiredPower_.request) &&
                  desiredPower_.activityGeneration != activityGeneration_.load(std::memory_order_acquire))
@@ -1613,7 +1628,7 @@ bool OpenBrewByWeightLaMarzoccoService::powerRequestCurrent(
     const LaMarzoccoRequest &request,
     uint32_t machineConfigGeneration) const {
   TaskLockGuard lock(mux_);
-  return !backflush_.status().busy() && desiredPower_.present &&
+  return !cleaningBlocksLocked(request) && desiredPower_.present &&
          desiredPower_.shotGeneration == shotGeneration_.load(std::memory_order_acquire) &&
          (!automaticStandby(request) ||
           desiredPower_.activityGeneration == activityGeneration_.load(std::memory_order_acquire)) &&

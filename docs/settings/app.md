@@ -44,6 +44,11 @@ Clearing its data returns them to their defaults, and a
   for your account until new terms are accepted. Tap it to open Home and see
   what to do. It needs the companion too and is off until you turn it on. See
   [Notifications](../features/notifications.md#la-marzocco-terms).
+- **Notify me when the Micra may have been left on** (*installed app only*,
+  Linea Micra) tells this device when **Standby after a shot** or **Standby
+  when idle** can't confirm that the machine went off. It needs the companion
+  too and is off until you turn it on. See
+  [Notifications](../features/notifications.md#machine-left-on).
 - **Vibrate when a shot ends** gives a short buzz when the extraction
   finishes. Android phones only.
 - **Show battery percentage** adds your scale's charge as a number next to

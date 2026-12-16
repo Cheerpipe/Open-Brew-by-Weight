@@ -27,6 +27,9 @@ struct MachineBackflushSnapshot {
   uint8_t count = 0;
   MachineBackflushPhase phase = MachineBackflushPhase::UNSUPPORTED;
   bool valid = false, unresolved = false, consumed = false, ready = false;
+  // Waiting for the paddle for so long that nobody is cleaning: the standby
+  // rules stop waiting for it. Everything else still sees a busy machine.
+  bool abandoned = false;
 
   bool busy() const {
     return unresolved || phase == MachineBackflushPhase::AWAITING ||

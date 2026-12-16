@@ -224,6 +224,8 @@ class OpenBrewByWeightLaMarzoccoService {
   bool queueLocked(const LaMarzoccoRequest &request);
   void qualifyBackflushLocked();
   bool backflushReadyLocked() const;
+  bool backflushAbandonedLocked() const;
+  bool cleaningBlocksLocked(const LaMarzoccoRequest &request) const;
   MachinePhysicalStartDisposition physicalStartLocked(
       MachineBackflushPermit *permit);
   // Anomaly gating runs while the caller holds mux_ (which serializes the
@@ -280,6 +282,10 @@ class OpenBrewByWeightLaMarzoccoService {
   MachineBackflushObservations backflush_;
   MachineBackflushSnapshot idleBackflush_;  // Control task only; see backflush().
   uint32_t backflushUnsupervisedAtMs_ = 0;  // Under mux_; see qualifyBackflushLocked().
+  // Under mux_: when the cloud first reported a cleaning waiting for the
+  // paddle, or the last paddle use since; 0 once it runs or ends. Outlives a
+  // lost connection.
+  uint32_t cleaningAwaitingAtMs_ = 0;
   // Control task only, like idleBackflush_: backflush()'s slow path stores
   // its last locked snapshot here and the same task reads it on tryLock
   // misses, with count zeroed so no stale edges are re-served.

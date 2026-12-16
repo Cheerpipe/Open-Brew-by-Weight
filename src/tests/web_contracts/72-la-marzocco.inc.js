@@ -925,17 +925,17 @@ if (!laMarzoccoMachinePower.includes('LA_MARZOCCO_SCALE_OFF_WITH_MACHINE') ||
 
 {
   // Standby rules: the control loop holds them while the relay is closed or a
-  // guided cleaning runs, every history entry feeds them, and they send only
-  // standby, authorized by their own switch.
+  // cleaning runs, every history entry feeds them, a power-on command ends
+  // their retries, and they send only standby, authorized by their own switch.
   const integration = fs.readFileSync(
       path.join(sketchDir, 'machine', 'OpenBrewByWeightLaMarzoccoIntegration.cpp'), 'utf8');
   const control = fs.readFileSync(
       path.join(sketchDir, 'control', 'OpenBrewByWeightControlStateMachine.inc'), 'utf8');
-  if (!entrypoints.includes('loopMachineBusy,\n      cleaning.active());') ||
+  if (!entrypoints.includes('loopMachineBusy,\n      relayCircuitClosed() || cleaning.active() ||\n          (backflushObservation.busy() && !backflushObservation.abandoned));') ||
       !entrypoints.includes('relayCircuitClosed() || backflushObservation.busy()') ||
-      !control.includes('noteMachineIntegrationActivity(millis(), type);') ||
-      !integration.includes('const bool blocked = machineBusy || cleaningActive;') ||
-      !integration.includes('if (blocked && !autoStandbyBlocked) service.withdrawAutomaticStandby();') ||
+      !control.includes('noteMachineIntegrationActivity(millis(), emptyShot ? HistoryType::RINSE : type);') ||
+      !integration.includes('if (standbyBlocked && !autoStandbyBlocked) service.withdrawAutomaticStandby();') ||
+      (integration.match(/powerOnAccepted\.store\(true/g) || []).length !== 2 ||
       !integration.includes('request.type = LaMarzoccoRequestType::SET_STANDBY;\n      request.origin = rule;') ||
       !laMarzoccoService.includes('else if (automaticStandby(desiredPower_.request) &&') ||
       !laMarzoccoWeb.includes('"standbyAfterShotMinutes"') ||
@@ -1136,7 +1136,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
       !machineIntegration.includes('service.publishManualPower(enabled)') ||
       !machineIntegration.includes('LaMarzoccoRequestType::SET_STANDBY;\n    service.post(request);') ||
       !machineIntegration.includes('bool queueMachineIntegrationRequest(LaMarzoccoRequest request) {\n' +
-          '  request.origin = LaMarzoccoRequestOrigin::MANUAL;\n  return service.queue(request);') ||
+          '  request.origin = LaMarzoccoRequestOrigin::MANUAL;\n  const bool queued = service.queue(request);') ||
       (machineIntegration.match(/LaMarzoccoRequestOrigin::MANUAL/g) || []).length !== 1) {
     throw new Error('Manual machine power must pass Machine control (with no Admin unlock), then the account, idle and busy gates in order, and the service must gate manual requests on Machine control alone while scale requests keep their options');
   }

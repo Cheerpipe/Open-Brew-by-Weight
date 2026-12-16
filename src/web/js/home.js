@@ -115,6 +115,8 @@ function renderHints(s) {
     policy.hidden = problem !== "policy";
     $("laMarzoccoPolicyHintAccept").disabled = !R.controlsMutable;
     account.hidden = problem !== "auth" && problem !== "access";
+    // A refused account explains a standby that did not work.
+    $("laMarzoccoStandbyHint").hidden = !!problem || !s.laMarzocco?.standbyUndelivered;
     const auth = problem === "auth";
     $("laMarzoccoAccountHintTitle").textContent = auth
       ? __WEBUI_TEXT__("home.la_marzocco_auth_title")

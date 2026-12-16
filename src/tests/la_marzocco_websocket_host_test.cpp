@@ -1109,6 +1109,67 @@ struct LaMarzoccoWebSocketTest {
     service.stopWebSocket(true);
     delete service.work_;
   }
+  // A cleaning that still waits for the paddle after 30 min no longer holds
+  // back a standby rule; scale and manual commands, a running cleaning and
+  // paddle admission keep their checks.
+  static void abandonedCleaningFreesStandbyRules() {
+    const char *awaiting = R"({"connected":true,"widgets":[{"code":"CMMachineStatus","output":{"mode":"BrewingMode"}},{"code":"CMBackFlush","output":{"status":"Requested"}}]})";
+    const char *active = R"({"widgets":[{"code":"CMBackFlush","output":{"status":"Cleaning"}}]})";
+    constexpr uint32_t limit = la_marzocco_timing::kCleaningAbandonedMs;
+    now = 1000;
+    OpenBrewByWeightLaMarzoccoService service;
+    service.config_.accountConfigured = true;
+    std::strcpy(service.config_.selectedSerial, "synthetic");
+    service.staConnected_.store(true);
+    service.tokenAvailable_.store(true);
+    service.tokenIssuedAtMs_.store(millis());
+    service.serviceWebSocket();
+    subscribe(service);
+    LaMarzoccoRequest rule, scale;
+    rule.type = scale.type = LaMarzoccoRequestType::SET_STANDBY;
+    rule.origin = LaMarzoccoRequestOrigin::AUTO_IDLE;
+    const auto poll = [&](uint32_t deltaMs) {
+      now += deltaMs;
+      service.websocketStatus_.pongAtMs = millis();
+      const auto seen = service.backflush(true);
+      assert(service.cleaningBlocksLocked(scale) == seen.busy());
+      assert(service.cleaningBlocksLocked(rule) == (seen.busy() && !seen.abandoned));
+      return seen;
+    };
+    deliver(service, observation(service, awaiting));
+    assert(poll(0).busy() && !poll(limit - 1).abandoned);
+    assert(poll(1).busy() && poll(0).abandoned);
+    // A push still reporting the request leaves a rule's command alone.
+    service.desiredPower_.present = true;
+    service.desiredPower_.request = rule;
+    service.powerActive_.store(true);
+    service.abortRequested_.store(false);
+    deliver(service, observation(service, awaiting));
+    assert(service.desiredPower_.present && !service.abortRequested_.load());
+    service.desiredPower_.request = scale;
+    deliver(service, observation(service, awaiting));
+    assert(!service.desiredPower_.present && service.abortRequested_.load());
+    service.powerActive_.store(false);
+    service.abortRequested_.store(false);
+    // Losing the link and hearing the same request again is the same wait.
+    service.staConnected_.store(false);
+    (void)poll(1);
+    service.staConnected_.store(true);
+    deliver(service, observation(service, awaiting));
+    assert(poll(0).busy() && poll(0).abandoned);
+    // Using the paddle starts the wait again, and still admits the cleaning.
+    MachineBackflushPermit permit;
+    service.tokenIssuedAtMs_.store(millis());
+    assert(service.physicalStart(&permit) == MachinePhysicalStartDisposition::BACKFLUSH_CANDIDATE);
+    assert(!poll(0).abandoned && !poll(limit).abandoned);  // A live attempt.
+    service.finishBackflush(permit.attempt);
+    assert(poll(0).abandoned);
+    // A running cleaning always holds the rules back.
+    deliver(service, observation(service, active));
+    assert(poll(limit).busy() && !poll(0).abandoned);
+    service.stopWebSocket(true);
+    delete service.work_;
+  }
   // An unrecognized cleaning label or a removed cleaning widget is no
   // supervision either, even while connected: the same bound applies, a
   // recognized status resets it and a live attempt is never released.
@@ -2537,6 +2598,7 @@ int main() {
   openbrewbyweight::LaMarzoccoWebSocketTest::presetSteamSettingsSendOnlyDifferences();
   openbrewbyweight::LaMarzoccoWebSocketTest::backflushContract();
   openbrewbyweight::LaMarzoccoWebSocketTest::backflushReleasedAfterLostLink();
+  openbrewbyweight::LaMarzoccoWebSocketTest::abandonedCleaningFreesStandbyRules();
   openbrewbyweight::LaMarzoccoWebSocketTest::backflushReleasedOnUnrecognizedStatus();
   openbrewbyweight::LaMarzoccoWebSocketTest::backflushIdlePoll();
   openbrewbyweight::LaMarzoccoWebSocketTest::pongPublicationRace();

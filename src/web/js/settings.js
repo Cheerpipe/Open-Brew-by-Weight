@@ -2783,6 +2783,7 @@ function initAppPush() {
   const rows = [
     ["appPush", "shot_result"],
     ["appPushTerms", "la_marzocco_policy"],
+    ["appPushStandby", "la_marzocco_standby"],
   ].filter(([id]) => $(id));
   let changing = false;
   const paint = async () => {

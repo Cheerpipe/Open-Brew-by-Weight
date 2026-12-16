@@ -11,7 +11,8 @@ Yield: 36.0 g
 Tap the notification to open **Shots** on that shot's card.
 
 If you have a Linea Micra, it can also
-[tell you when La Marzocco needs you to accept new terms](#la-marzocco-terms).
+[tell you when La Marzocco needs you to accept new terms](#la-marzocco-terms) or when
+[the machine may have been left on](#machine-left-on).
 
 ## What you need
 
@@ -55,6 +56,22 @@ You hear about it once each time terms are pending, and again if the controller 
 before they are accepted. If your phone is off, the notification can still reach it
 within a day; after that, the card on Home is still waiting for you.
 
+## Machine left on
+
+[Standby after a shot and Standby when idle](../settings/linea-micra.md#standby-on-its-own)
+turn the machine off when you forget, but they need the internet to do it. Turn on
+**Notify me when the Micra may have been left on** in **Settings → This device** to
+hear about it when the controller can't confirm that the machine went to standby, even
+with the app closed.
+
+Tap the notification to open Home, where a card tells you what to do. You hear about it
+once each time, and the controller keeps trying on its own. If your phone is off, the
+notification can still reach it within 4 hours.
+
+This needs the companion connected to the internet. When your home's connection is down,
+the notification can't leave either, so keep the machine's own standby timer as the
+backstop.
+
 ## What to expect
 
 - **After the shot, not during it.** While a shot runs, the controller keeps its
@@ -84,7 +101,7 @@ a message was sent, when, and from which internet address.
 **Diagnostic → Push** shows where a notification stopped. It appears when you open
 the Web UI through the companion.
 
-To test, choose **On recipe**, **Fast**, **Slow**, or **La Marzocco terms**. A sample goes to this device
+To test, choose **On recipe**, **Fast**, **Slow**, **La Marzocco terms**, or **Machine still on**. A sample goes to this device
 only. Select **Wait 30 seconds** first if you want to close the app and lock the
 screen before it arrives.
 

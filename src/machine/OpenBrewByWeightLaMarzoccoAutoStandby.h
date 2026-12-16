@@ -1,6 +1,7 @@
 #pragma once
 
 #include "OpenBrewByWeightHistoryTypes.h"
+#include "OpenBrewByWeightLaMarzoccoTiming.h"
 #include "OpenBrewByWeightLaMarzoccoTypes.h"
 #include "OpenBrewByWeightTimingTypes.h"
 
@@ -12,59 +13,102 @@ namespace openbrewbyweight {
 // shot, backflush or Full clean, and a long one from the last paddle activity
 // or the machine turning on. The control loop forwards every activation
 // history entry and, once per loop, the assumed power and whether the machine
-// is busy; the Micra cloud service owns the standby command. Timers live in
-// RAM only: after a restart the machine first seen on starts the idle timer.
+// is busy; the Micra cloud service owns the standby command. Only a confirmed
+// OFF ends a count: a rule that ran out stays due until then, so a standby
+// that was lost, refused or ignored is asked for again every kRetryMs. Timers
+// live in RAM only: after a restart the machine first seen on starts the idle
+// timer.
 class LaMarzoccoAutoStandbyTracker {
  public:
+  static constexpr uint32_t kRetryMinutes = 30;
+  static constexpr uint32_t kRetryMs = kRetryMinutes * 60000U;
+  // A command expires before the next one is due, so two never overlap.
+  static_assert(kRetryMs > la_marzocco_timing::kStaleRetentionMs);
+
   struct Snapshot {
     LaMarzoccoAssumedPower power = LaMarzoccoAssumedPower::UNKNOWN;
-    uint32_t sampleAtMs = 0;  // The latest power observation.
-    bool busy = false;        // Relay closed, guided or machine cleaning.
+    bool busy = false;       // Relay closed, guided or machine cleaning.
+    bool poweredOn = false;  // A power-on command was accepted since the last call.
+  };
+
+  enum class Action : uint8_t {
+    NONE,
+    SEND,  // Ask for standby.
+    WAIT,  // A rule ran out with the power unknown; told once.
   };
 
   // Every entry restarts the idle timer, rinses and blocked attempts
   // included; only a shot, a backflush or a Full clean restarts the other.
+  // Anything else leaves an after-shot standby due, kRetryMs from now if it
+  // was already being retried, except the wake gesture: it asks for the
+  // machine, like a power-on command.
   void activity(uint32_t now, HistoryType type) {
     idle_ = {true, now};
     if (type == HistoryType::SHOT || type == HistoryType::BACKFLUSH ||
-        type == HistoryType::CLEANING)
+        type == HistoryType::CLEANING) {
+      settle();
       afterShot_ = {true, now};
+    } else {
+      if (hold_.armed && type == HistoryType::POWER_ON) afterShot_.armed = false;
+      if (!afterShot_.armed) settle();
+      if (hold_.armed) hold_.startedAtMs = now;
+    }
   }
 
-  // Returns true once when a rule's timer ran out and names it in `rule`;
-  // 0 minutes means the rule is off. A due rule waits while the machine is
-  // busy. Firing ends the power session whatever becomes of the command:
-  // only a power observation made afterwards opens the next one.
-  bool service(uint32_t now, const Snapshot &observed, uint8_t afterShotMinutes,
-               uint8_t idleMinutes, LaMarzoccoRequestOrigin &rule) {
+  // Names the rule that ran out in `rule`; 0 minutes means the rule is off.
+  // A due rule waits while the machine is busy, its power is unknown or an
+  // earlier standby may still work.
+  Action service(uint32_t now, const Snapshot &observed, uint8_t afterShotMinutes,
+                 uint8_t idleMinutes, LaMarzoccoRequestOrigin &rule) {
     const bool on = observed.power == LaMarzoccoAssumedPower::ON ||
                     observed.power == LaMarzoccoAssumedPower::ON_STALE;
-    const bool off = observed.power == LaMarzoccoAssumedPower::OFF ||
-                     observed.power == LaMarzoccoAssumedPower::OFF_STALE;
+    // OFF_STALE is no proof: it also follows a command the machine may ignore.
+    const bool off = observed.power == LaMarzoccoAssumedPower::OFF;
+    const bool unknown = observed.power == LaMarzoccoAssumedPower::UNKNOWN;
+    if (observed.poweredOn) {
+      // Somebody wants it on: an after-shot standby still due is withdrawn.
+      if (hold_.armed || due(afterShot_, afterShotMinutes, now)) afterShot_.armed = false;
+      idle_ = {true, now};
+      settle();
+    }
     if (off || afterShotMinutes == 0) afterShot_.armed = false;
     if (off || idleMinutes == 0) idle_.armed = false;
-    if (!on) {
-      session_ = false;
-    } else if (!session_ && (!fired_ || tickAfter(observed.sampleAtMs, firedAtMs_))) {
-      session_ = true;  // The machine turned on, or is first seen on.
-      fired_ = idle_.armed = false;
+    // An enabled idle rule always times a machine that is on, from when it
+    // turned on, was first seen on, or the rule was enabled.
+    if (on && idleMinutes != 0 && !idle_.armed) idle_ = {true, now};
+    if (!afterShot_.armed && !idle_.armed) settle();
+    if (due(hold_, kRetryMinutes, now)) hold_.armed = false;
+    // While its power was unknown the machine may have been turned on
+    // elsewhere: whoever did gets time to use it. A wait in progress is not
+    // extended, so an unstable link cannot postpone a rule forever.
+    if (on && unknown_ && !hold_.armed) hold_ = {true, now};
+    unknown_ = unknown;
+    if (on) waiting_ = false;
+
+    const bool afterShotDue = due(afterShot_, afterShotMinutes, now);
+    if (!afterShotDue && !due(idle_, idleMinutes, now)) return Action::NONE;
+    rule = afterShotDue ? LaMarzoccoRequestOrigin::AUTO_SHOT : LaMarzoccoRequestOrigin::AUTO_IDLE;
+    if (unknown) {
+      if (!hold_.armed && (due(afterShot_, afterShotMinutes + kRetryMinutes, now) ||
+                           due(idle_, idleMinutes + kRetryMinutes, now)))
+        undelivered_ = true;
+      if (waiting_ || observed.busy) return Action::NONE;
+      waiting_ = true;
+      return Action::WAIT;
     }
-    // An enabled idle rule always times a session, from its start or from
-    // the moment the rule was turned on.
-    if (idleMinutes != 0 && session_ && !idle_.armed) idle_ = {true, now};
-    if (observed.busy) return false;
-    if (due(afterShot_, afterShotMinutes, now)) {
-      rule = LaMarzoccoRequestOrigin::AUTO_SHOT;
-    } else if (due(idle_, idleMinutes, now)) {
-      rule = LaMarzoccoRequestOrigin::AUTO_IDLE;
-    } else {
-      return false;
-    }
-    afterShot_.armed = idle_.armed = session_ = false;
-    fired_ = true;
-    firedAtMs_ = now;
-    return true;
+    if (on && sent_ == 2 && hold_.armed &&
+        tickReached(now, hold_.startedAtMs + la_marzocco_timing::kStaleRetentionMs))
+      undelivered_ = true;
+    if (!on || observed.busy || hold_.armed) return Action::NONE;
+    hold_ = {true, now};
+    if (sent_ < 2) ++sent_;
+    return Action::SEND;
   }
+
+  bool retrying() const { return sent_ == 2; }
+  // Two standbys did not work, or a rule ran out kRetryMs ago and the power
+  // is still unknown. Holds until the machine is off or used again.
+  bool undelivered() const { return undelivered_; }
 
 #if defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
   bool afterShotArmed() const { return afterShot_.armed; }
@@ -77,15 +121,22 @@ class LaMarzoccoAutoStandbyTracker {
     uint32_t startedAtMs = 0;
   };
 
-  static bool due(const Timer &timer, uint8_t minutes, uint32_t now) {
+  static bool due(const Timer &timer, uint32_t minutes, uint32_t now) {
     return timer.armed && tickReached(now, timer.startedAtMs + minutes * 60000U);
+  }
+
+  void settle() {
+    hold_.armed = undelivered_ = waiting_ = false;
+    sent_ = 0;
   }
 
   Timer afterShot_;
   Timer idle_;
-  uint32_t firedAtMs_ = 0;
-  bool session_ = false;
-  bool fired_ = false;
+  Timer hold_;        // No standby until kRetryMs after it started.
+  uint8_t sent_ = 0;  // Standbys asked for since the last count, at most 2.
+  bool undelivered_ = false;
+  bool unknown_ = false;
+  bool waiting_ = false;
 };
 
 }  // namespace openbrewbyweight

@@ -708,101 +708,172 @@ int main() {
   // Standby rules: after a shot 15 min, idle 60 min.
   constexpr uint32_t kMinute = 60000;
   using Origin = LaMarzoccoRequestOrigin;
-  LaMarzoccoAutoStandbyTracker standbyRules;
-  LaMarzoccoAutoStandbyTracker::Snapshot seen;
+  using Rules = LaMarzoccoAutoStandbyTracker;
+  using Power = LaMarzoccoAssumedPower;
+  Rules standbyRules;
+  Rules::Snapshot seen;
   Origin rule = Origin::SCALE;
+  Rules::Action action = Rules::Action::NONE;
   const auto due = [&](uint32_t now, uint8_t afterShot = 15, uint8_t idle = 60) {
     rule = Origin::SCALE;
-    return standbyRules.service(now, seen, afterShot, idle, rule);
+    action = standbyRules.service(now, seen, afterShot, idle, rule);
+    seen.poweredOn = false;
+    return action == Rules::Action::SEND;
+  };
+  // A machine that went off and was turned on again at `now`.
+  const auto turnOn = [&](uint32_t now) {
+    seen = {Power::OFF};
+    assert(!due(now) && !standbyRules.afterShotArmed() && !standbyRules.idleArmed());
+    seen.power = Power::ON;
+    assert(!due(now) && !standbyRules.afterShotArmed() && standbyRules.idleArmed());
   };
   // Power unknown after a restart: nothing runs until the machine is seen on,
   // which starts the idle timer (the safety net).
   assert(!due(1000) && !standbyRules.idleArmed() && !standbyRules.afterShotArmed());
-  seen.power = LaMarzoccoAssumedPower::ON;
-  seen.sampleAtMs = 2000;
+  seen.power = Power::ON;
   assert(!due(2000) && standbyRules.idleArmed() && !standbyRules.afterShotArmed());
   assert(!due(2000 + 60 * kMinute - 1));
-  assert(due(2000 + 60 * kMinute) && rule == Origin::AUTO_IDLE);
-  // Firing ends the session: no second command for the same observation...
-  assert(!standbyRules.idleArmed() && !due(2000 + 300 * kMinute) && !standbyRules.idleArmed());
-  // ...and a later fresh ON opens the next session; the after-shot timer is
-  // not restored by it.
-  uint32_t now = 2000 + 301 * kMinute;
-  seen.sampleAtMs = now;
-  assert(!due(now) && standbyRules.idleArmed() && !standbyRules.afterShotArmed());
+  assert(due(2000 + 60 * kMinute) && rule == Origin::AUTO_IDLE && !standbyRules.retrying());
+  // Still on: the standby is asked for again every 30 min, without a limit,
+  // and reported once the second one had its 15 min to work.
+  uint32_t now = 2000 + 60 * kMinute;
+  assert(!due(now + 1) && !due(now + 30 * kMinute - 1) && !standbyRules.undelivered());
+  now += 30 * kMinute;
+  assert(due(now) && rule == Origin::AUTO_IDLE && standbyRules.retrying());
+  assert(!due(now + 15 * kMinute - 1) && !standbyRules.undelivered());
+  assert(!due(now + 15 * kMinute) && standbyRules.undelivered());
+  for (int retry = 0; retry < 20; ++retry) {
+    now += 30 * kMinute;
+    assert(!due(now - 1) && due(now) && standbyRules.undelivered());
+  }
+  // Only a confirmed OFF ends it: the overlay after an accepted command is
+  // not one, so an ignored command is asked for again on time.
+  seen.power = Power::OFF_STALE;
+  assert(!due(now + kMinute) && standbyRules.idleArmed() && standbyRules.undelivered());
+  seen.power = Power::ON;
+  assert(!due(now + 2 * kMinute) && due(now + 30 * kMinute));
+  now += 100 * kMinute;
+  turnOn(now);
+  assert(!standbyRules.undelivered() && !standbyRules.retrying());
+  assert(!due(now + 60 * kMinute - 1) && due(now + 60 * kMinute));
+
   // Rinse, Other, Power ON and Blocked restart the idle timer only; a rinse
   // never postpones the after-shot timer.
+  now += 100 * kMinute;
+  turnOn(now);
   standbyRules.activity(now, HistoryType::SHOT);
   const uint32_t shotAt = now;
-  for (const HistoryType type : {HistoryType::RINSE, HistoryType::OTHER, HistoryType::POWER_ON,
-                                 HistoryType::NO_SCALE_GUARD_ABORTED}) {
+  const HistoryType minor[] = {HistoryType::RINSE, HistoryType::OTHER, HistoryType::POWER_ON,
+                               HistoryType::NO_SCALE_GUARD_ABORTED};
+  for (const HistoryType type : minor) {
     now += kMinute;
     standbyRules.activity(now, type);
   }
   assert(!due(shotAt + 15 * kMinute - 1));
   assert(due(shotAt + 15 * kMinute) && rule == Origin::AUTO_SHOT);
-  // The first rule to expire ends the session for both.
-  assert(!standbyRules.idleArmed() && !due(now + 60 * kMinute));
-  // A shot, a backflush and a Full clean each re-arm the after-shot timer.
+  // A rinse withdraws that standby, which moves to 30 min after the rinse.
+  now = shotAt + 20 * kMinute;
+  standbyRules.activity(now, HistoryType::RINSE);
+  assert(!due(now + 30 * kMinute - 1));
+  assert(due(now + 30 * kMinute) && rule == Origin::AUTO_SHOT);
+  // The wake gesture ends the retries, like a power-on command.
+  standbyRules.activity(now + 31 * kMinute, HistoryType::POWER_ON);
+  assert(!standbyRules.afterShotArmed() && standbyRules.idleArmed() && !standbyRules.retrying());
+  // A shot, a backflush and a Full clean each end the retries and start over.
+  now += 30 * kMinute;
   for (const HistoryType type : {HistoryType::SHOT, HistoryType::BACKFLUSH, HistoryType::CLEANING}) {
-    now += 100 * kMinute;
     standbyRules.activity(now, type);
     now += 10 * kMinute;
     standbyRules.activity(now, type);
-    assert(!due(now + 15 * kMinute - 1));
+    assert(!due(now + 15 * kMinute - 1) && !standbyRules.retrying());
     assert(due(now + 15 * kMinute) && rule == Origin::AUTO_SHOT);
+    now += 16 * kMinute;
   }
-  for (const HistoryType type : {HistoryType::RINSE, HistoryType::OTHER, HistoryType::POWER_ON,
-                                 HistoryType::NO_SCALE_GUARD_ABORTED}) {
+  turnOn(now);
+  for (const HistoryType type : minor) {
     standbyRules.activity(now, type);
     assert(!standbyRules.afterShotArmed() && standbyRules.idleArmed());
   }
-  // Every activity restarts the idle timer.
-  now += 100 * kMinute;
-  standbyRules.activity(now, HistoryType::RINSE);
+  // Every activity restarts the idle timer, also after its standby failed.
   assert(!due(now + 59 * kMinute));
-  standbyRules.activity(now + 59 * kMinute, HistoryType::OTHER);
-  assert(!due(now + 60 * kMinute) && !due(now + 118 * kMinute));
-  assert(due(now + 119 * kMinute) && rule == Origin::AUTO_IDLE);
-  // A busy machine (relay, guided or machine cleaning) holds a due rule
-  // without consuming it.
-  now += 200 * kMinute;
+  now += 59 * kMinute;
+  standbyRules.activity(now, HistoryType::OTHER);
+  assert(!due(now + 60 * kMinute - 1) && due(now + 60 * kMinute) && rule == Origin::AUTO_IDLE);
+  now += 70 * kMinute;
+  standbyRules.activity(now, HistoryType::RINSE);
+  assert(!due(now + 60 * kMinute - 1) && due(now + 60 * kMinute) && !standbyRules.retrying());
+
+  // A busy machine (relay, guided or machine cleaning) holds a due rule and a
+  // retry without consuming them.
+  now += 100 * kMinute;
+  turnOn(now);
   standbyRules.activity(now, HistoryType::SHOT);
   seen.busy = true;
   assert(!due(now + 20 * kMinute) && standbyRules.afterShotArmed());
   seen.busy = false;
   assert(due(now + 20 * kMinute + 1) && rule == Origin::AUTO_SHOT);
-  // The machine off, for any reason, clears both timers.
-  for (const LaMarzoccoAssumedPower off : {LaMarzoccoAssumedPower::OFF, LaMarzoccoAssumedPower::OFF_STALE}) {
-    now += 100 * kMinute;
-    standbyRules.activity(now, HistoryType::SHOT);
-    seen.power = off;
-    assert(!due(now + 1) && !standbyRules.afterShotArmed() && !standbyRules.idleArmed());
-    assert(!due(now + 300 * kMinute));
-    // Turned on again: a new session times the idle rule from then.
-    seen.power = LaMarzoccoAssumedPower::ON;
-    seen.sampleAtMs = now + 300 * kMinute;
-    assert(!due(now + 300 * kMinute) && standbyRules.idleArmed() && !standbyRules.afterShotArmed());
-    now += 300 * kMinute;
-  }
-  // A rule switched off clears its timer; the idle rule switched on while the
-  // machine is on times from that moment.
+  seen.busy = true;
+  assert(!due(now + 55 * kMinute));
+  seen.busy = false;
+  assert(due(now + 55 * kMinute + 1) && standbyRules.retrying());
+
+  // Turning the machine on ends the retries and restarts the idle timer, but
+  // leaves an after-shot count that has not run out alone.
+  seen.poweredOn = true;
+  now += 60 * kMinute;
+  assert(!due(now) && !standbyRules.afterShotArmed() && standbyRules.idleArmed());
+  assert(!due(now + 60 * kMinute - 1) && due(now + 60 * kMinute) && rule == Origin::AUTO_IDLE);
+  now += 70 * kMinute;
   standbyRules.activity(now, HistoryType::SHOT);
-  assert(!due(now + 20 * kMinute, 0, 0) && !standbyRules.afterShotArmed() && !standbyRules.idleArmed());
+  seen.poweredOn = true;
+  assert(!due(now + 5 * kMinute) && standbyRules.afterShotArmed());
+  assert(due(now + 15 * kMinute) && rule == Origin::AUTO_SHOT);
+
+  // A rule switched off clears its timer and its retries; the idle rule
+  // switched on while the machine is on times from that moment.
+  now += 20 * kMinute;
+  assert(!due(now, 0, 0) && !standbyRules.afterShotArmed() && !standbyRules.idleArmed());
   assert(!due(now + 30 * kMinute, 0, 60) && standbyRules.idleArmed());
   assert(!due(now + 90 * kMinute - 1, 0, 60));
   assert(due(now + 90 * kMinute, 0, 60) && rule == Origin::AUTO_IDLE);
-  // Power unknown (cloud lost past retention): activity still runs the timers
-  // and the rule fires; the caller sends nothing. A held ON (ON_STALE) counts
-  // as on for the session.
+
+  // Losing sight of the machine, however often, never restarts the idle
+  // timer: 60 min after the last use it still runs out.
   now += 100 * kMinute;
-  seen.power = LaMarzoccoAssumedPower::UNKNOWN;
+  turnOn(now);
+  seen.power = Power::UNKNOWN;
+  assert(!due(now + 5 * kMinute));
+  seen.power = Power::ON;
+  assert(!due(now + 10 * kMinute));
+  seen.power = Power::UNKNOWN;
+  assert(!due(now + 20 * kMinute));
+  seen.power = Power::ON;
+  assert(!due(now + 25 * kMinute) && !due(now + 60 * kMinute - 1));
+  assert(due(now + 60 * kMinute) && rule == Origin::AUTO_IDLE);
+  // A rule that runs out with the power unknown says so once, sends nothing,
+  // is reported after 30 min and, once the machine is seen on, leaves 30 min
+  // to whoever turned it on meanwhile.
+  now += 100 * kMinute;
+  turnOn(now);
   standbyRules.activity(now, HistoryType::SHOT);
-  assert(due(now + 15 * kMinute) && rule == Origin::AUTO_SHOT);
-  seen.power = LaMarzoccoAssumedPower::ON_STALE;
-  assert(!due(now + 16 * kMinute) && !standbyRules.idleArmed());
-  seen.sampleAtMs = now + 17 * kMinute;
-  seen.power = LaMarzoccoAssumedPower::ON;
-  assert(!due(now + 17 * kMinute) && standbyRules.idleArmed() && !standbyRules.afterShotArmed());
+  seen.power = Power::UNKNOWN;
+  assert(!due(now + 15 * kMinute) && action == Rules::Action::WAIT && rule == Origin::AUTO_SHOT);
+  assert(!due(now + 45 * kMinute - 1) && action == Rules::Action::NONE && !standbyRules.undelivered());
+  assert(!due(now + 45 * kMinute) && action == Rules::Action::NONE && standbyRules.undelivered());
+  seen.power = Power::ON_STALE;
+  now += 200 * kMinute;
+  assert(!due(now) && standbyRules.undelivered() && !due(now + 30 * kMinute - 1));
+  // A second loss does not extend that wait.
+  seen.power = Power::UNKNOWN;
+  assert(!due(now + 30 * kMinute - 2));
+  seen.power = Power::ON;
+  assert(!due(now + 30 * kMinute - 1));
+  assert(due(now + 30 * kMinute) && rule == Origin::AUTO_SHOT);
+  // The timers survive the millis() wraparound.
+  now = UINT32_MAX - 5 * kMinute;
+  turnOn(now);
+  standbyRules.activity(now, HistoryType::SHOT);
+  assert(!due(now + 15 * kMinute - 1) && due(now + 15 * kMinute));
+  assert(!due(now + 45 * kMinute - 1) && due(now + 45 * kMinute));
   return 0;
 }

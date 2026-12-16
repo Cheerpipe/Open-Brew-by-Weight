@@ -280,11 +280,16 @@ void OpenBrewByWeightLaMarzoccoService::applyPushLocked(const LaMarzoccoObservat
         status.machineConnected) {
       backflush_.observe(phase, ingressAttempt);
       if (phase != MachineBackflushPhase::UNKNOWN) backflushUnsupervisedAtMs_ = 0;
+      if (phase == MachineBackflushPhase::INACTIVE || phase == MachineBackflushPhase::ACTIVE)
+        cleaningAwaitingAtMs_ = 0;
+      else if (phase == MachineBackflushPhase::AWAITING && !cleaningAwaitingAtMs_)
+        cleaningAwaitingAtMs_ = receivedAt ? receivedAt : 1;
     } else if (phase != MachineBackflushPhase::INACTIVE)
       backflush_.observe(MachineBackflushPhase::UNKNOWN, ingressAttempt);
     if (backflush_.status().busy()) {
-      desiredPower_ = {};
-      if (temperatureActive_.load() || powerActive_.load())
+      const bool powerHeld = cleaningBlocksLocked(desiredPower_.request);
+      if (powerHeld) desiredPower_ = {};
+      if (temperatureActive_.load() || (powerHeld && powerActive_.load()))
         abortRequested_.store(true, std::memory_order_release);
     }
   }

@@ -26,7 +26,7 @@ names = ["secureWipe", "secureCopy", "powerAllowed", "automaticStandby", "powerV
 names += ["OpenBrewByWeightLaMarzoccoService::" + name for name in
           ["WorkBuffer", "publishConfig", "publishManualPower", "publishNetworkState", "queue",
            "queueLocked", "muxWaitAnomalyDue", "reportMuxWaitAnomaly",
-           "networkEligible", "dropPowerLocked",
+           "networkEligible", "dropPowerLocked", "backflushAbandonedLocked", "cleaningBlocksLocked",
            "taskLoop", "clearSession", "discardAccessToken", "deferObservation",
            "executeObservation",
            "observationCurrent", "identityCurrent", "powerRequestCurrent", "publish",
@@ -43,7 +43,8 @@ output.mkdir(parents=True, exist_ok=True)
               ("currentStatus", "statusLocked", "liveSubscriptionLocked", "statusPoll", "statusPollStale",
                "mergeReadLocked",
                "queue", "queueLocked", "muxWaitAnomalyDue",
-               "qualifyBackflushLocked", "backflushReadyLocked", "backflush",
+               "qualifyBackflushLocked", "backflushReadyLocked",
+               "backflushAbandonedLocked", "cleaningBlocksLocked", "backflush",
                "reportMuxWaitAnomaly", "finishBackflush", "physicalStart",
                "physicalStartLocked", "dropPowerLocked", "post", "applyPostedLocked", "publish",
                "fail")) + "\n")

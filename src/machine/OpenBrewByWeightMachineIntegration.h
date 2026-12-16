@@ -42,7 +42,11 @@ inline void publishMachineIntegrationManualPower(bool enabled) { hostMachineManu
 inline void serviceMachineIntegrationScaleLink(uint32_t, bool, uint32_t,
                                                uint8_t, bool, bool) {}
 inline uint32_t hostMachineActivityCount = 0;
-inline void noteMachineIntegrationActivity(uint32_t, HistoryType) { ++hostMachineActivityCount; }
+inline HistoryType hostMachineActivity{};
+inline void noteMachineIntegrationActivity(uint32_t, HistoryType type) {
+  ++hostMachineActivityCount;
+  hostMachineActivity = type;
+}
 inline void serviceMachineIntegrationMachinePower(uint32_t, bool, bool, bool, bool) {}
 inline MachinePower hostMachinePowerState = MachinePower::UNKNOWN;
 inline MachinePower machineIntegrationPowerState() { return hostMachinePowerState; }
@@ -116,11 +120,12 @@ void noteMachineIntegrationActivity(uint32_t now, HistoryType type);
 // Forwards one machine power observation per control loop plus the scale
 // link's ability to accept a power-off command; the integration decides
 // whether the connected scale is switched off and publishes its discovery
-// duty override, if any, and runs its standby rules, which wait while the
-// machine is busy or a guided cleaning runs (cleaningActive).
+// duty override, if any, and runs its standby rules, which wait while
+// standbyBlocked: machineBusy or a guided cleaning, but not a machine cleaning
+// left waiting for the paddle (MachineBackflushSnapshot::abandoned).
 void serviceMachineIntegrationMachinePower(uint32_t now, bool scaleLinkUp,
                                            bool scaleSupportsPowerOff,
-                                           bool machineBusy, bool cleaningActive);
+                                           bool machineBusy, bool standbyBlocked);
 // The machine's assumed power state (confirmed state under any live
 // optimistic overlay) for the control task's power policy; UNKNOWN when the
 // integration cannot tell. Reads the cached status poll, never blocks.
@@ -131,6 +136,9 @@ bool machineIntegrationConfirmedOn();
 // Whether the integration is set up to observe the machine's power at all
 // (and so can ever confirm ON). Any task.
 bool machineIntegrationReportsPower();
+// A standby rule could not put the machine in standby: numbers the episode,
+// 0 while there is none. Any task.
+uint32_t machineIntegrationStandbyUndelivered();
 void requestMachineIntegrationPresetSettings(PresetMachineSettings preset,
                                              uint32_t configGeneration);
 // The integration's current coffee target in deci-Celsius for the shot

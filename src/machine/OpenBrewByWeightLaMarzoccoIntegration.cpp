@@ -26,6 +26,9 @@ LaMarzoccoScalePowerOnTracker scalePowerOn;
 LaMarzoccoMachinePowerTracker machinePower;
 LaMarzoccoAutoStandbyTracker autoStandby;  // Control task only.
 bool autoStandbyBlocked = false;           // Control task only.
+std::atomic<bool> powerOnAccepted{false};  // By Home, Home Assistant or the scale.
+std::atomic<uint32_t> standbyUndelivered{0};
+uint32_t standbyEpisodes = 0;  // Control task only.
 std::atomic<uint8_t> laMarzoccoOptions{LA_MARZOCCO_DEFAULT_OPTIONS};
 // Each standby rule's delay, 0 while the rule is off or cannot act.
 std::atomic<uint8_t> laMarzoccoAfterShotMinutes{0};
@@ -130,6 +133,7 @@ void serviceMachineIntegrationScaleLink(uint32_t now, bool scaleLinkUp,
     LaMarzoccoRequest request;
     request.type = LaMarzoccoRequestType::SET_POWER_ON;
     service.post(request);
+    powerOnAccepted.store(true, std::memory_order_relaxed);
   }
 }
 
@@ -156,34 +160,43 @@ void noteMachineIntegrationActivity(uint32_t now, HistoryType type) {
 
 void serviceMachineIntegrationMachinePower(uint32_t now, bool scaleLinkUp,
                                            bool scaleSupportsPowerOff,
-                                           bool machineBusy, bool cleaningActive) {
+                                           bool machineBusy, bool standbyBlocked) {
   const uint8_t scaleOptions =
       laMarzoccoScaleOptions.load(std::memory_order_relaxed);
   const LaMarzoccoStatus status = service.statusPoll();
   // A busy machine withdraws a pending standby once; a rule whose time runs
   // out meanwhile waits for it.
-  const bool blocked = machineBusy || cleaningActive;
-  if (blocked && !autoStandbyBlocked) service.withdrawAutomaticStandby();
-  autoStandbyBlocked = blocked;
+  if (standbyBlocked && !autoStandbyBlocked) service.withdrawAutomaticStandby();
+  autoStandbyBlocked = standbyBlocked;
   const uint8_t afterShotMinutes = laMarzoccoAfterShotMinutes.load(std::memory_order_relaxed);
   const uint8_t idleMinutes = laMarzoccoIdleMinutes.load(std::memory_order_relaxed);
   LaMarzoccoRequestOrigin rule = LaMarzoccoRequestOrigin::AUTO_IDLE;
-  if (autoStandby.service(now, {status.assumedPower, status.sampleAtMs, blocked},
-                          afterShotMinutes, idleMinutes, rule)) {
-    // Only an assumed ON is acted on: an unknown state sends nothing, and
-    // the next fresh ON starts a new session.
-    const bool on = laMarzoccoMachinePower(status.assumedPower) == MachinePower::ON;
-    serialTraceCategoryf(on ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
+  const auto action = autoStandby.service(
+      now, {status.assumedPower, standbyBlocked,
+            powerOnAccepted.exchange(false, std::memory_order_relaxed)},
+      afterShotMinutes, idleMinutes, rule);
+  if (action != LaMarzoccoAutoStandbyTracker::Action::NONE) {
+    const bool sending = action == LaMarzoccoAutoStandbyTracker::Action::SEND;
+    serialTraceCategoryf(sending ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
                          "La Marzocco %s after %u min: %s", laMarzoccoRequestOriginName(rule),
                          static_cast<unsigned>(rule == LaMarzoccoRequestOrigin::AUTO_SHOT
                                                    ? afterShotMinutes : idleMinutes),
-                         on ? "requesting StandBy" : "machine power unknown, nothing sent");
-    if (on) {
+                         !sending ? "machine power unknown, standby waits until it is seen on"
+                         : autoStandby.retrying() ? "still on, requesting StandBy again"
+                                                  : "requesting StandBy");
+    if (sending) {
       LaMarzoccoRequest request;
       request.type = LaMarzoccoRequestType::SET_STANDBY;
       request.origin = rule;
       service.post(request);
     }
+  }
+  if (!autoStandby.undelivered()) {
+    standbyUndelivered.store(0, std::memory_order_relaxed);
+  } else if (standbyUndelivered.load(std::memory_order_relaxed) == 0) {
+    standbyUndelivered.store(++standbyEpisodes, std::memory_order_relaxed);
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+                         "La Marzocco standby could not be confirmed: the machine may still be on");
   }
   // Refresh the discovery override every loop before any scale power-off
   // early return: eligibility changes (option, identity, observation, or
@@ -240,7 +253,10 @@ bool queueMachineIntegrationRelist(uint32_t requestId) {
 // whatever its caller set, so no scale option can ever authorize it.
 bool queueMachineIntegrationRequest(LaMarzoccoRequest request) {
   request.origin = LaMarzoccoRequestOrigin::MANUAL;
-  return service.queue(request);
+  const bool queued = service.queue(request);
+  if (queued && request.type == LaMarzoccoRequestType::SET_POWER_ON)
+    powerOnAccepted.store(true, std::memory_order_relaxed);
+  return queued;
 }
 
 bool selectMachineIntegrationDevice(
@@ -249,6 +265,10 @@ bool selectMachineIntegrationDevice(
 }
 
 void clearMachineIntegrationDiscovery() { service.clearDiscovery(); }
+
+uint32_t machineIntegrationStandbyUndelivered() {
+  return standbyUndelivered.load(std::memory_order_relaxed);
+}
 
 LaMarzoccoStatus machineIntegrationStatus() { return service.currentStatus(); }
 

@@ -678,17 +678,22 @@ as a backstop. Both are off by default, and both need a connected account and
 - **Standby after a shot** — the Micra goes to standby a set time after your
   last shot, backflush or guided cleaning: **5**, **10**, **15** (the
   default), **20** or **30 min**. Each new shot, backflush or cleaning starts
-  the count again. Rinses and other short paddle uses don't.
+  the count again. Rinses and other short paddle uses don't, and with a
+  connected scale neither does a long warm-up flush that leaves less than 2 g
+  on it. Without a scale the controller can't tell a long flush from a shot,
+  so use a [quick rinse](quick-rinse.md) to warm up.
 - **Standby when idle** — the Micra goes to standby once nobody has used it
   for a set time: **30 min**, **45 min**, **1 h** (the default), **1 h 30
   min**, **2 h**, **3 h** or **4 h**. Any paddle use counts, rinses included,
-  and so does turning the machine on. Steaming milk doesn't, because
+  and so does turning the machine on, whether you do it or the machine's own
+  wake-up schedule does. Steaming milk doesn't, because
   the controller only sees the paddle. This is the safety net for a machine
   left on by mistake, for example in the morning before anyone pulls a shot.
 
 The delay choice appears while its rule is on and is kept while it is off.
 The two rules are independent: whichever runs out first sends the machine to
-standby, and that ends both counts until the machine is on again. When the
+standby, and both counts end once the machine is off. Choosing a delay that
+has already passed sends it to standby as soon as you save. When the
 machine goes to standby for any other reason — its own timer, the La Marzocco
 app, Home or the scale — both counts stop too, and turning it back on starts
 the idle count afresh.
@@ -698,7 +703,9 @@ you choose here; otherwise the machine switches itself off first.
 
 The controller never sends standby during a shot, a rinse, a backflush or a
 guided cleaning (including the waits between its steps), or while the cloud
-reports a cleaning in progress. If a count runs out during one of them, the
+reports a cleaning in progress. The one exception is a cleaning started on the
+machine that still waits for the paddle after 30 minutes: it counts as
+forgotten and no longer keeps the machine on. If a count runs out during one of them, the
 standby waits until it ends. Every paddle use starts the idle count again,
 and a shot, backflush or cleaning also starts the after-shot count again. A
 rinse doesn't, so an after-shot standby that ran out during a rinse goes ahead
@@ -706,13 +713,26 @@ when the rinse ends.
 
 The counts live in the controller's memory only. After a restart, the idle
 count starts as soon as the controller sees the machine on; the after-shot
-count starts with your next shot. If the controller cannot tell whether the
-machine is on when a count runs out, it sends nothing. If it can't reach the
-cloud at that moment, it keeps trying for up to 15 minutes and then gives up
-with a warning in the log, because by then the machine may have been switched
-off and on again elsewhere. The next time the cloud reports the machine on, a
-new idle count starts. Turning the machine on or off from Home or Home
-Assistant always takes over from a standby that is still being retried.
+count starts with your next shot.
+
+### If the machine stays on
+
+A standby can get lost, for example because the internet is down. While the
+controller sees the machine on and nobody uses it, it asks again every 30
+minutes until the machine is off. A new shot, backflush or cleaning ends that
+and starts the counts again, and so does turning the machine on from Home,
+Home Assistant, the scale or the paddle. A rinse only moves an after-shot standby to 30
+minutes after it.
+
+Losing the connection doesn't restart the idle count. If a count runs out while
+the controller can't tell whether the machine is on, it sends nothing and waits
+until it can. From then on it gives you at least 30 minutes, in case you turned
+the machine on from the La Marzocco app in the meantime.
+
+When two standbys in a row didn't work, or the controller still can't see the
+machine 30 minutes after a count ran out, a card on Home says that the machine
+may still be on. It goes away once the machine is off or back in use. You can also
+[get a notification](../features/notifications.md#machine-left-on).
 
 ### Power entries in the log
 

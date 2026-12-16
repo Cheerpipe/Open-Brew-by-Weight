@@ -1154,6 +1154,8 @@ static void testPolicyEvent() {
   CHECK(companionPolicyEventRearmed(false, 100, 0xFFFFFF00U));
   CHECK(strstr(COMPANION_POLICY_EVENT, "\"topic\":\"la_marzocco_policy\"") != nullptr);
   CHECK(strstr(COMPANION_POLICY_EVENT, "\"ttl\":86400") != nullptr);
+  CHECK(strstr(COMPANION_STANDBY_EVENT, "\"topic\":\"la_marzocco_standby\"") != nullptr);
+  CHECK(strstr(COMPANION_STANDBY_EVENT, "\"ttl\":14400") != nullptr);
 }
 
 static void testNoticeDue() {

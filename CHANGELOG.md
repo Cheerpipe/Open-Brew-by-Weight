@@ -6,6 +6,17 @@ Web UI footer.
 
 ## Unreleased
 
+- **Standby that doesn't give up:** when an automatic standby gets lost, the
+  controller asks again every 30 minutes while the machine stays on. Losing the
+  internet no longer restarts the idle count, and a cleaning left waiting for
+  the paddle holds standby back for 30 minutes at most. See
+  [If the machine stays on](docs/settings/linea-micra.md#if-the-machine-stays-on).
+- **Know when the machine was left on:** if the controller can't confirm that
+  the machine went to standby, Home shows a card, and you can choose to get a
+  [notification](docs/features/notifications.md#machine-left-on) in **Settings →
+  This device**.
+- **Warm-up flushes aren't shots:** with a connected scale, a long flush that
+  leaves less than 2 g no longer starts **Standby after a shot**.
 - **Finish a cleaning without Admin:** only starting a guided cleaning needs
   Admin unlocked. If you reload or reopen the Web UI halfway, you can still
   confirm the next basket, stop, or rinse. Before, **Stop cleaning** seemed to

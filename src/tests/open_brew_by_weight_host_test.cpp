@@ -15789,6 +15789,36 @@ void s03f_abandoned_start_records_nothing() {
   CHECK(historyLog.dirty() == false);
 }
 
+// The machine's standby rules take a flush the scale proves empty for a rinse;
+// History keeps its name. Without that proof it may have been a shot.
+void s03h_empty_flush_is_a_rinse_for_the_standby_rules() {
+  struct Case { float endG; uint32_t ageMs; HistoryType activity; };
+  for (const Case &item : {Case{0.3f, 0, HistoryType::RINSE}, Case{1.9f, 0, HistoryType::RINSE},
+                           Case{2.5f, 0, HistoryType::SHOT}, Case{6.0f, 0, HistoryType::SHOT},
+                           Case{-5.0f, 0, HistoryType::SHOT},  // Something was lifted.
+                           Case{0.3f, MAX_AUTOMATION_WEIGHT_AGE_MS + 1U, HistoryType::SHOT}}) {
+    resetHarness(false, true);
+    reachReadyFromBoot();
+    historyLog.clear();
+    (void)startCycle();
+    advanceToBrew();
+    establishPostTareBaseline();
+    CHECK(session.scaleBaselineReady);
+    publishWeight(item.endG);
+    hostMillis += item.ageMs;
+    appendActivationHistory(EndReason::ACTIVATOR, false, runtimeConfig.bbwProtectionMs + 1U);
+    CHECK(hostMachineActivity == item.activity);
+    HistoryPage page;
+    historyLog.copyPage(page, 0, 1, ShotLogSortDir::Desc);
+    CHECK(page.records[0].type == static_cast<uint8_t>(HistoryType::SHOT));
+  }
+  resetHarness(false, false);
+  reachReadyFromBoot();
+  (void)startCycle();
+  appendActivationHistory(EndReason::ACTIVATOR, false, runtimeConfig.bbwProtectionMs + 1U);
+  CHECK(hostMachineActivity == HistoryType::SHOT);
+}
+
 void s03g_stats_threshold_follows_protection_parameter() {
   // Default protection (12 s): the former fixed 10 s window no longer
   // qualifies, and exactly the protection time does not either.
@@ -28320,6 +28350,7 @@ const TestCase testCases[] = {
     {"S03D", s03d_rinse_is_rinse_in_history_only},
     {"S03E", s03e_manual_over_protection_is_shot_in_history_only},
     {"S03F", s03f_abandoned_start_records_nothing},
+    {"S03H", s03h_empty_flush_is_a_rinse_for_the_standby_rules},
     {"S03G", s03g_stats_threshold_follows_protection_parameter},
     {"S14", s14_last_shot_persists_manual_cycle},
     {"S14c", s14c_last_shot_keeps_no_scale_duration},

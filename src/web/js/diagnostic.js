@@ -591,8 +591,11 @@ function initPushGroup() {
       try {
         await R.companionLog("/__companion/push/test", {
           endpoint: subscription.endpoint,
-          ...(result === "terms"
-            ? { topic: "la_marzocco_policy", d: { v: 1, test: true } }
+          ...(result === "terms" || result === "standby"
+            ? {
+                topic: result === "terms" ? "la_marzocco_policy" : "la_marzocco_standby",
+                d: { v: 1, test: true },
+              }
             : {
                 topic: "shot_result",
                 d: { v: 1, test: true, s: 28.4, r: result, g: 36.2, w: "m" },

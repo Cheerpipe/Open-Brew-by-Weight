@@ -41,7 +41,7 @@ struct CompanionSendJob {
   // and the log cursor before this job: a hold that begins before httpd
   // sends them drops them and rewinds, so they go again after it.
   uint8_t logBody, noticeBody, replyBody, eventBody;
-  bool eventPolicy;  // eventBody is the terms event, not a shot's
+  CompanionStateEvent stateEvent;  // what eventBody tells; NONE: a shot
   uint32_t logFrom, eventFrom;
   char bodies[COMPANION_FRAME_BYTES];
 };
@@ -1157,14 +1157,19 @@ void OpenBrewByWeightNetwork::companionPrepareSends() {
     TaskLockGuard lock(dataMux_);
     job.eventFrom = g_companion.shotEvents.afterMs;
   }
-  // One event per pass: the terms wait for the next one after a shot's.
-  const bool policyEvent = !shotEvent && !syncHold && companionPolicyEventDue() &&
-                           companionAddBody(count, "%s", COMPANION_POLICY_EVENT);
+  // One event per pass: a state event waits for the next one after a shot's.
+  CompanionStateEvent stateEvent =
+      shotEvent || syncHold ? CompanionStateEvent::NONE : companionStateEventDue();
+  if (stateEvent != CompanionStateEvent::NONE &&
+      !companionAddBody(count, "%s", stateEvent == CompanionStateEvent::POLICY
+                                         ? COMPANION_POLICY_EVENT : COMPANION_STANDBY_EVENT))
+    stateEvent = CompanionStateEvent::NONE;
   // cppcheck-suppress knownConditionTrueFalse ; builds without La Marzocco stub companionPolicyRequired() to false; Linea Micra builds send the terms event
-  if (policyEvent) {
+  if (stateEvent != CompanionStateEvent::NONE) {
     job.eventBody = static_cast<uint8_t>(count - 1);
-    job.eventPolicy = true;
-    lifecycleLogf("Notifications: La Marzocco terms sent to the companion");
+    job.stateEvent = stateEvent;
+    lifecycleLogf("Notifications: La Marzocco %s sent to the companion",
+                  stateEvent == CompanionStateEvent::POLICY ? "terms" : "standby problem");
   }
   // A body that could not be built stays due and is tried on the next pass.
   const bool complete = built == due;
@@ -1223,9 +1228,11 @@ void OpenBrewByWeightNetwork::companionPrepareSends() {
     events.lastAtMs = millis();
   }
   // cppcheck-suppress knownConditionTrueFalse ; builds without La Marzocco stub companionPolicyRequired() to false; Linea Micra builds send the terms event
-  if (policyEvent) {
+  if (stateEvent == CompanionStateEvent::POLICY) {
     g_companion.shotEvents.policySent = true;
     g_companion.shotEvents.policyAtMs = millis();
+  } else if (stateEvent == CompanionStateEvent::STANDBY) {
+    g_companion.shotEvents.standbyTold = machineIntegrationStandbyUndelivered();
   }
 }
 
@@ -1300,10 +1307,12 @@ void OpenBrewByWeightNetwork::companionSendWork(void *context) {
       if (noticeDropped && self.companionRecords_ != nullptr)
         self.companionRecords_->toldShots = self.companionRecords_->toldHistory = 0;
       if (eventDropped) {
-        // Dropped for a hold: the shot or the terms are looked at again after it.
+        // Dropped for a hold: the shot or the state is looked at again after it.
         CompanionShotEvents &events = g_companion.shotEvents;
-        if (job.eventPolicy) {
+        if (job.stateEvent == CompanionStateEvent::POLICY) {
           events.policySent = false;
+        } else if (job.stateEvent == CompanionStateEvent::STANDBY) {
+          events.standbyTold = 0;
         } else {
           events.afterMs = job.eventFrom;
           events.epoch = 0;

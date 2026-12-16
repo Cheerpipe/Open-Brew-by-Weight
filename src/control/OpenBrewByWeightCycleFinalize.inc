@@ -351,6 +351,15 @@ bool endedCycleWeightValid() {
          tickReached(currentWeightReceivedAtMs, session.startedAtMs);
 }
 
+// The scale proves no coffee was made: a fresh reading at the end, within the
+// smallest logged yield of the baseline either way (a lifted cup proves
+// nothing). Without that proof the cycle may have been a shot.
+bool endedCycleBrewedNothing() {
+  return session.scaleBaselineReady && endedCycleWeightValid() &&
+         elapsedMs(currentWeightReceivedAtMs) <= MAX_AUTOMATION_WEIGHT_AGE_MS &&
+         fabsf(currentWeight - session.scaleBaselineG) < MIN_SHOT_LOG_WEIGHT_G;
+}
+
 PersistedLastShot lastShotFromEndedCycle(EndReason reason, uint32_t durationMs,
                                    const CycleWallTime *end = nullptr) {
   const CycleWallTime wall = end != nullptr ? *end : captureCycleWallTime();

@@ -1103,7 +1103,8 @@ void loop() {
   serviceMachineIntegrationMachinePower(
       loopStartedAtMs, loopScaleConnected,
       loopScaleLink.features.has(ScaleFeaturePowerOff), loopMachineBusy,
-      cleaning.active());
+      relayCircuitClosed() || cleaning.active() ||
+          (backflushObservation.busy() && !backflushObservation.abandoned));
   publishScaleKeepAwake(runtimeConfig.bookooKeepAwakeWhileMachineOn &&
                         !loopMachineBusy && !session.active &&
                         machineRunState() == MachineRunState::IDLE &&

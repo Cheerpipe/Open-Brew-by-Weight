@@ -1150,12 +1150,22 @@ struct CompanionShotEvents {
   // The La Marzocco terms event: told once per pending acceptance.
   bool policySent = false;
   uint32_t policyAtMs = 0;
+  // The undelivered-standby event: the last episode told.
+  uint32_t standbyTold = 0;
 };
+
+// The events that report a state of the machine rather than a shot.
+enum class CompanionStateEvent : uint8_t { NONE, POLICY, STANDBY };
 
 // Its one key replaces an unread notification instead of stacking another, and
 // its day-long TTL reaches a phone that is off: the terms wait for the person.
 constexpr const char *COMPANION_POLICY_EVENT =
     "\"t\":\"ev\",\"topic\":\"la_marzocco_policy\",\"key\":\"micra-policy\",\"ttl\":86400,\"d\":{\"v\":1}}";
+
+// Useful only while the machine may still be on: a phone that was off for
+// hours is better not told.
+constexpr const char *COMPANION_STANDBY_EVENT =
+    "\"t\":\"ev\",\"topic\":\"la_marzocco_standby\",\"key\":\"micra-standby\",\"ttl\":14400,\"d\":{\"v\":1}}";
 
 // The account works again only with a machine sample newer than the event. An
 // error that merely stopped reading "policy" (a dropped connection, a retry's

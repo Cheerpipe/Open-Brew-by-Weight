@@ -1832,6 +1832,17 @@
           <p><strong>{{webui:settings.app_push_problem}}</strong> <span></span></p>
         </div>
       </div>
+      <div class="laMarzoccoOnly pwaOnly">
+        <label
+          ><input id="appPushStandby" type="checkbox" /> {{webui:settings.app_push_standby}}<small
+            class="fieldHint"
+            >{{webui:settings.app_push_standby_hint}}</small
+          ></label
+        >
+        <div id="appPushStandbyNote" class="homeCard resultFailed pushNote" role="status" hidden>
+          <p><strong>{{webui:settings.app_push_problem}}</strong> <span></span></p>
+        </div>
+      </div>
       <label
         ><input id="appVibrate" type="checkbox" /> {{webui:settings.app_vibrate}}<small
           class="fieldHint"

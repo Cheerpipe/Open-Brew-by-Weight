@@ -512,6 +512,12 @@ on unread, and holds no notification wording and no shot rule.
   errors in between are the same pending acceptance. The Web UI log records it. A restart
   forgets that it was told, so a controller that restarts with the terms pending sends it
   again. Devices choose it with their own `topics`, so the companion needs no change.
+- **`la_marzocco_standby`.** `d` is `{"v":1}`, `key` is always `micra-standby` and `ttl` is
+  14400. It fires when a standby rule could not put the machine in standby: two standbys
+  15 minutes or more apart did not work, or a rule ran out 30 minutes ago and the
+  machine's power is still unknown. It is a state like the terms event, told once per
+  episode; the episode ends when the machine is confirmed off or used again. While the
+  terms are pending only their own event goes. A restart forgets the episode.
 
 ### Sync holds
 

@@ -108,6 +108,16 @@
       (await notify({ topic: "la_marzocco_policy", d: { v: 1, test: true } })).title,
       "Test. La Marzocco updated its terms",
     );
+    // So does a standby that did not work.
+    const standby = await notify({ topic: "la_marzocco_standby", key: "micra-standby", d: { v: 1 } });
+    assert.match(standby.title, /may still be on$/);
+    assert.match(standby.body, /couldn't confirm that it went to standby/);
+    assert.equal(standby.tag, "micra-standby");
+    assert.equal(standby.data.url, "/");
+    assert.match(
+      (await notify({ topic: "la_marzocco_standby", d: { v: 1, test: true } })).title,
+      /^Test\. /,
+    );
     assert.equal(
       (await notify({ topic: "la_marzocco_policy", d: { v: 2 } })).title,
       "Open Brew by Weight",
@@ -128,13 +138,14 @@
     if (!fs.readFileSync(path.join(sketchDir, "web", "sw.js"), "utf8").includes(key))
       throw new Error(`The worker must take ${key} from the catalog`);
 
-  // Each setting shows only in an installed app, and the terms one on Linea Micra
+  // Each setting shows only in an installed app, and the machine ones on Linea Micra
   // builds. Its warning sits beside the label, not in it: a tap on the warning
   // must not flip the toggle. The samples use the Web UI's own button bar.
   const settingsSource = fs.readFileSync(path.join(sketchDir, "web", "js", "settings.js"), "utf8");
   for (const [id, gate] of [
     ["appPush", "pwaOnly"],
     ["appPushTerms", "laMarzoccoOnly pwaOnly"],
+    ["appPushStandby", "laMarzoccoOnly pwaOnly"],
   ])
     if (
       !new RegExp(
@@ -145,11 +156,12 @@
       throw new Error(`${id} must keep its gate and its warning below the label`);
   if (
     !settingsSource.includes('["appPushTerms", "la_marzocco_policy"]') ||
+    !settingsSource.includes('["appPushStandby", "la_marzocco_standby"]') ||
     !/<div class="btnBar glassBar"><button class="btnGlyph" type="button" data-result="on_recipe">/.test(
       rawPartialHtml.diagnostic,
     )
   )
-    throw new Error("The terms topic and the samples must keep their own controls");
+    throw new Error("The machine topics and the samples must keep their own controls");
 
   // A toggle holds the choice whatever push can do, and every way push can fail
   // has a reason to show.

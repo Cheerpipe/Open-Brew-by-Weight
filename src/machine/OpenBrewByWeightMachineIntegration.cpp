@@ -23,10 +23,11 @@ void serviceMachineIntegrationMachinePower([[maybe_unused]] uint32_t now,
                                            [[maybe_unused]] bool scaleLinkUp,
                                            [[maybe_unused]] bool scaleSupportsPowerOff,
                                            [[maybe_unused]] bool machineBusy,
-                                           [[maybe_unused]] bool cleaningActive) {}
+                                           [[maybe_unused]] bool standbyBlocked) {}
 MachinePower machineIntegrationPowerState() { return MachinePower::UNKNOWN; }
 bool machineIntegrationConfirmedOn() { return false; }
 bool machineIntegrationReportsPower() { return false; }
+uint32_t machineIntegrationStandbyUndelivered() { return 0; }
 void requestMachineIntegrationPresetSettings([[maybe_unused]] PresetMachineSettings preset,
                                              [[maybe_unused]] uint32_t configGeneration) {}
 uint16_t machineIntegrationShotTargetDeciC() { return 0; }

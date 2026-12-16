@@ -60,6 +60,9 @@ inline constexpr uint32_t kStaleRetentionMs = 15U * 60U * 1000U;
 // (kStaleRetentionMs); a power-on with the scale only now, not after its
 // owner has walked away.
 inline constexpr uint32_t kScalePowerOnValidityMs = 2U * 60U * 1000U;
+// A machine cleaning that still waits for the paddle after this long was
+// forgotten, and no longer holds back the standby rules.
+inline constexpr uint32_t kCleaningAbandonedMs = 30U * 60U * 1000U;
 // A machine command that exhausts this many cycles while the machine is online
 // is dropped instead of re-reading the dashboard every cooldown forever.
 inline constexpr uint8_t kMaxCommandCycles = 3;

@@ -110,7 +110,8 @@ void OpenBrewByWeightNetwork::companionRecordsService(uint32_t now, bool syncHol
                      !callbacks_.recordStoresSavePending()))
     companionNotified_.store(true, std::memory_order_release);
   // cppcheck-suppress knownConditionTrueFalse ; builds without La Marzocco stub companionPolicyRequired() to false; Linea Micra builds send the terms event
-  if (gate && companionPolicyEventDue()) companionNotified_.store(true, std::memory_order_release);
+  if (gate && companionStateEventDue() != CompanionStateEvent::NONE)
+    companionNotified_.store(true, std::memory_order_release);
   if (syncHold || now - companionRecordsAtMs_ < kStatsStreamPaceMs ||
       !companionRecordsDue_.load(std::memory_order_acquire) ||
       companionRecordsPending_.exchange(true, std::memory_order_acq_rel))
@@ -200,23 +201,28 @@ bool OpenBrewByWeightNetwork::companionShotEventBody(uint8_t &count, bool syncHo
   return false;
 }
 
-// Network task: La Marzocco refuses the account until its terms are accepted, a
-// device wants events, and this acceptance has not been told. A state, not an
-// instant, so a link or a device that arrives later still hears of it.
-bool OpenBrewByWeightNetwork::companionPolicyEventDue() const {
+// Network task: a device wants events and has not been told that La Marzocco
+// refuses the account until its terms are accepted, or that a standby rule could
+// not put the machine in standby; pending terms explain that one, so they go
+// alone. States, not instants, so a link or a device that arrives later still
+// hears of them.
+CompanionStateEvent OpenBrewByWeightNetwork::companionStateEventDue() const {
   {
     TaskLockGuard lock(dataMux_);
     const CompanionLinkSlot *link = companionActiveLink();
-    if (link == nullptr || link->closing || !link->eventsWanted) return false;
+    if (link == nullptr || link->closing || !link->eventsWanted) return CompanionStateEvent::NONE;
   }
   uint32_t sampleAtMs = 0;
   const bool required = companionPolicyRequired(sampleAtMs);
+  const uint32_t undelivered = machineIntegrationStandbyUndelivered();
   TaskLockGuard lock(dataMux_);
   CompanionShotEvents &events = g_companion.shotEvents;
   if (events.policySent && companionPolicyEventRearmed(required, sampleAtMs, events.policyAtMs))
     events.policySent = false;
   // cppcheck-suppress knownConditionTrueFalse ; builds without La Marzocco stub companionPolicyRequired() to false; Linea Micra builds send the terms event
-  return required && !events.policySent;
+  if (required) return events.policySent ? CompanionStateEvent::NONE : CompanionStateEvent::POLICY;
+  // Episodes only count up, and 0 means none.
+  return undelivered > events.standbyTold ? CompanionStateEvent::STANDBY : CompanionStateEvent::NONE;
 }
 
 // httpd: a record frame built in statusJson after COMPANION_RECORD_ORIGIN,

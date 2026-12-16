@@ -390,6 +390,7 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
       micra.error == LaMarzoccoError::INVALID_AUTH ? "auth" :
       micra.httpStatus == 403 && (micra.error == LaMarzoccoError::HTTP_ERROR ||
           micra.error == LaMarzoccoError::REJECTED) ? "access" : "");
+  delta.field("laMarzocco.standbyUndelivered", bool(machineIntegrationStandbyUndelivered() != 0));
   delta.field("laMarzocco.observeState", bool(options & LA_MARZOCCO_OBSERVE_STATE));
   delta.field("laMarzocco.connectionType", "\"%s\"", laMarzoccoConnectionTypeName(connection));
   // The shared header's cloud indicator names the account and machine, so
