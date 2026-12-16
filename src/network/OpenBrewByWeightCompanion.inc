@@ -769,7 +769,11 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkInbound(
              // An absent `http` leaves the status at 0.
              (!jsonFieldPresent(frame, "http") ||
               (jsonUint32(frame, "http", second) && second <= UINT16_MAX))) {
-    machineIntegrationCompanionCommandResult(first, flag, static_cast<uint16_t>(second));
+    // `err`: the machine refused a command already answered as accepted.
+    char refusal[48] = {};
+    machineIntegrationCompanionCommandResult(
+        first, flag, static_cast<uint16_t>(second),
+        !flag && jsonString(frame, "err", refusal, sizeof(refusal), false) ? refusal : nullptr);
   } else if (!strcmp(type, "st") && jsonString(frame, "k", text, sizeof(text), false) &&
              (!strcmp(text, "full") || !strcmp(text, "push") || !strcmp(text, "read")) &&
              jsonUint32(frame, "ep", first) &&

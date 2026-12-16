@@ -11,6 +11,12 @@ Web UI footer.
   internet no longer restarts the idle count, and a cleaning left waiting for
   the paddle holds standby back for 30 minutes at most. See
   [If the machine stays on](docs/settings/linea-micra.md#if-the-machine-stays-on).
+- **Commands the machine refuses:** when La Marzocco accepts a power or preset
+  change but the machine turns it down, the controller now notices within
+  moments instead of waiting for a confirmation that never comes. It writes the
+  reason in the log and sends the change once more. With a companion, update it
+  too. See
+  [Power entries in the log](docs/settings/linea-micra.md#power-entries-in-the-log).
 - **Know when the machine was left on:** if the controller can't confirm that
   the machine went to standby, Home shows a card, and you can choose to get a
   [notification](docs/features/notifications.md#machine-left-on) in **Settings →

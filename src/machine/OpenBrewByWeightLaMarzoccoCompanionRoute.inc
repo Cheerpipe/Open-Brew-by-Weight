@@ -176,6 +176,7 @@ bool OpenBrewByWeightLaMarzoccoService::companionCommand(LaMarzoccoCompanionComm
     work_->transportFailure = false;
     work_->httpStatus = accepted ? 200 : http;
   }
+  acceptedCommand_ = accepted ? id : 0;
   if (!accepted && millis() - lastLogAtMs >= kCompanionLogPeriodMs) {
     static constexpr const char *names[] = {"none",    "temp",  "standby",   "on",
                                             "refresh", "steam", "steamlevel"};
@@ -516,14 +517,19 @@ bool OpenBrewByWeightLaMarzoccoService::companionState(LaMarzoccoCompanionStateK
 }
 
 void OpenBrewByWeightLaMarzoccoService::companionCommandResult(uint32_t id, bool accepted,
-                                                          uint16_t httpStatus) {
+                                                          uint16_t httpStatus,
+                                                          const char *refusal) {
   {
     TaskLockGuard lock(mux_);
     auto &feed = companion_;
-    if (id == 0 || id != feed.outbox.commandId) return;
-    feed.resultId = id;
-    feed.resultAccepted = accepted;
-    feed.resultHttp = httpStatus;
+    if (refusal != nullptr) {
+      refusals_.note(id, refusal);
+    } else {
+      if (id == 0 || id != feed.outbox.commandId) return;
+      feed.resultId = id;
+      feed.resultAccepted = accepted;
+      feed.resultHttp = httpStatus;
+    }
   }
   if (task_ != nullptr) xTaskNotifyGive(task_);
 }

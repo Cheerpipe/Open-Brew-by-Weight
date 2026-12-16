@@ -2,6 +2,7 @@
 
 #include <cJSON.h>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 namespace openbrewbyweight {
@@ -248,7 +249,35 @@ bool decodeLaMarzoccoDashboard(const cJSON *root, LaMarzoccoObservation &update)
     }
   }
   update = next;
-  return widgets != nullptr || removed != nullptr || connected != nullptr;
+  // A push may carry only the progress of a command: well formed, no state.
+  return widgets != nullptr || removed != nullptr || connected != nullptr ||
+         (next.source == LaMarzoccoObservationSource::WEBSOCKET &&
+          cJSON_IsArray(find(root, "commands")));
+}
+
+uint32_t laMarzoccoCommandKey(const char *id) {
+  if (id == nullptr || id[0] == '\0') return 0;
+  uint32_t hash = 2166136261U;
+  for (; *id != '\0'; ++id) hash = (hash ^ static_cast<uint8_t>(*id)) * 16777619U;
+  return hash | 1U;
+}
+
+uint32_t decodeLaMarzoccoCommandKey(const cJSON *answer) {
+  return cJSON_IsArray(answer) ? laMarzoccoCommandKey(text(answer->child, "id")) : 0;
+}
+
+void decodeLaMarzoccoRefusals(const cJSON *root, LaMarzoccoRefusals &refusals) {
+  const cJSON *commands = find(root, "commands"), *command = nullptr;
+  if (!cJSON_IsArray(commands)) return;
+  cJSON_ArrayForEach(command, commands) {
+    const char *status = text(command, "status");
+    if (status == nullptr || (strcmp(status, "Failed") != 0 && strcmp(status, "Error") != 0 &&
+                              strcmp(status, "Timeout") != 0)) continue;
+    const char *code = text(command, "errorCode");
+    char reason[sizeof(refusals.entries[0].reason)];
+    snprintf(reason, sizeof(reason), "%s%s%.32s", status, code ? " " : "", code ? code : "");
+    refusals.note(laMarzoccoCommandKey(text(command, "id")), reason);
+  }
 }
 
 bool decodeLaMarzoccoThings(const cJSON *root, const char *profileModel,

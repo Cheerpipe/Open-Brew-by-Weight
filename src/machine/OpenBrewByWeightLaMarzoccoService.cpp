@@ -286,6 +286,15 @@ cJSON *parseResponse(const char *response) {
                                        kResponseMaxValues);
 }
 
+// The key of the command a POST's answer names: a later push lists that
+// command again if the machine refuses it.
+uint32_t answeredCommand(const char *response) {
+  cJSON *root = parseResponse(response);
+  const uint32_t key = decodeLaMarzoccoCommandKey(root);
+  cJSON_Delete(root);
+  return key;
+}
+
 // Until the account accepts La Marzocco's latest policy, the cloud answers
 // every machine request with HTTP 403 and this code.
 bool policyAcceptanceRequired(const char *response) {
@@ -934,16 +943,46 @@ bool OpenBrewByWeightLaMarzoccoService::pushConfirms(uint8_t pending,
       // The companion delivers verification reads as well as pushes.
       if ((!published_.connectionFreshness && !companionRoute_.load()) ||
           observationFence_.offline || !liveSubscriptionLocked()) return false;
+      // The state wins over a refusal: what the machine shows is what it holds.
       if (pending ? laMarzoccoPresetSettingsUnheld(published_, observationFence_.temperatureTrusted,
                                          observationFence_.steamTrusted, request,
                                          targetDeciC) == 0
                   : observationFence_.powerTrusted && published_.powerState == power)
         return true;
+      if (refusedLocked(pending ? pending : kPowerCommand)) return false;
     }
     if (abortRequested_.load(std::memory_order_acquire)) return false;
     (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(250));
   } while (!tickReached(millis(), deadline));
   return false;
+}
+
+uint8_t OpenBrewByWeightLaMarzoccoService::refusedLocked(uint8_t commands) const {
+  uint8_t refused = 0;
+  for (uint8_t slot = 0; slot < 4; ++slot)
+    if ((commands & (1U << slot)) != 0 && refusals_.find(commandKeys_[slot]) != nullptr)
+      refused |= static_cast<uint8_t>(1U << slot);
+  return refused;
+}
+
+uint8_t OpenBrewByWeightLaMarzoccoService::takeRefusals(uint8_t commands, uint8_t before) {
+  uint8_t refused = 0;
+  for (uint8_t slot = 0; slot < 4; ++slot) {
+    const uint8_t command = static_cast<uint8_t>(1U << slot);
+    LaMarzoccoRefusals::Entry refusal;
+    {
+      TaskLockGuard lock(mux_);
+      if (refusedLocked(commands & command) == 0) continue;
+      refusal = *refusals_.find(commandKeys_[slot]);
+    }
+    commandKeys_[slot] = 0;
+    refused |= command;
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+                         "La Marzocco machine refused the %s command (%s), %s",
+                         command == kPowerCommand ? "power" : presetSettingName(command),
+                         refusal.reason, (before & command) ? "giving up" : "sending it once more");
+  }
+  return refused;
 }
 
 LaMarzoccoStatus OpenBrewByWeightLaMarzoccoService::statusLocked() const {
@@ -1736,7 +1775,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
     const LaMarzoccoRequest &request,
     uint32_t machineConfigGeneration) {
   LaMarzoccoPersistedSettings settings;
-  uint8_t accepted = 0;
+  uint8_t accepted = 0, refusedBefore = 0;
   // What is sent and confirmed: the preset's target inside the range the
   // machine reported; 0 until that range is known.
   uint16_t target = 0;
@@ -1786,6 +1825,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
     }
     settings = config_;
     accepted = desiredTemperature_.accepted;
+    refusedBefore = desiredTemperature_.refused;
     published_.temperatureCommandAccepted = accepted != 0;
   }
   if (!ensureWorkBuffer()) {
@@ -1795,7 +1835,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
     return false;
   }
 
-  bool commandAttempted = false;
+  bool commandAttempted = false, rejected = false;
   int32_t commandTransportStatus = 0;
   uint16_t commandHttpStatus = 0;
   for (size_t attempt = 0; attempt < la_marzocco_timing::kMaxAttempts; ++attempt) {
@@ -1825,6 +1865,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
     // its state confirms it: no session, write or read from here.
     const bool companion = companionRoute_.load();
     bool success = false;
+    uint8_t refused = 0;
     if ((companion || ensureSession(settings, false)) &&
         temperatureRequestCurrent(request, machineConfigGeneration)) {
       // A state not yet trusted (or a brew range not yet reported) is read
@@ -1889,6 +1930,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
         commandTransportStatus = work_->transportStatus;
         commandHttpStatus = work_->httpStatus;
         if (!sent) break;
+        commandKeys_[setting >> 1] = acceptedCommand_;
         accepted |= setting;
         TaskLockGuard lock(mux_);
         if (desiredTemperature_.present &&
@@ -1902,8 +1944,25 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
       success = sent && target != 0 &&
                 temperatureRequestCurrent(request, machineConfigGeneration) &&
                 (pushConfirms(pending, request, target, LaMarzoccoPowerState::UNKNOWN) ||
-                 (!companion && readDashboard(settings, verification) &&
+                 ((refused = takeRefusals(accepted, refusedBefore)) == 0 &&
+                  !companion && readDashboard(settings, verification) &&
                   laMarzoccoPresetSettingsUnheld(verification, true, true, request, target) == 0));
+    }
+    if (refused != 0) {
+      // The cloud's acceptance no longer stands: the setting is sent once
+      // more, and a second refusal ends the request.
+      rejected = (refused & refusedBefore) != 0;
+      refusedBefore |= refused;
+      accepted &= static_cast<uint8_t>(~refused);
+      commandAttempted = true;
+      commandHttpStatus = 0;
+      TaskLockGuard lock(mux_);
+      if (desiredTemperature_.present &&
+          sameCommandRequest(desiredTemperature_.request, request)) {
+        desiredTemperature_.accepted = accepted;
+        desiredTemperature_.refused = refusedBefore;
+        published_.temperatureCommandAccepted = accepted != 0;
+      }
     }
     if (success) {
       wipeLaMarzoccoSettings(settings);
@@ -1932,6 +1991,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
                        la_marzocco_timing::kGateRetryMs);
       return false;
     }
+    if (rejected) break;
     discardAccessToken();
     if ((pending & ~accepted) != 0 && commandAttempted &&
         commandTransportStatus == ESP_OK && commandHttpStatus != 0 &&
@@ -1956,7 +2016,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
   const bool allAccepted = resolved && (pending & ~accepted) == 0;
   const uint16_t failureHttpStatus =
       commandAttempted ? commandHttpStatus : work_->httpStatus;
-  const LaMarzoccoError error = commandFailure(
+  const LaMarzoccoError error = rejected ? LaMarzoccoError::REJECTED : commandFailure(
       allAccepted, failureHttpStatus, work_->transportFailure, work_->policyRequired);
   deferTemperature(request, error, la_marzocco_timing::kExhaustedCooldownMs,
                    laMarzoccoTemperatureCycleRetryable(error), true);
@@ -1967,7 +2027,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
     const LaMarzoccoRequest &request,
     uint32_t machineConfigGeneration) {
   LaMarzoccoPersistedSettings settings;
-  bool commandAccepted = false;
+  bool commandAccepted = false, refusedBefore = false;
   const bool standby = request.type == LaMarzoccoRequestType::SET_STANDBY;
   const LaMarzoccoPowerState wantedState =
       standby ? LaMarzoccoPowerState::OFF : LaMarzoccoPowerState::ON;
@@ -1998,6 +2058,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
     }
     settings = config_;
     commandAccepted = desiredPower_.commandAccepted;
+    refusedBefore = desiredPower_.commandRefused;
   }
   if (!ensureWorkBuffer()) {
     wipeLaMarzoccoSettings(settings);
@@ -2006,7 +2067,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
     return false;
   }
 
-  bool commandAttempted = false;
+  bool commandAttempted = false, rejected = false;
   int32_t commandTransportStatus = 0;
   uint16_t commandHttpStatus = 0;
   for (size_t attempt = 0; attempt < la_marzocco_timing::kMaxAttempts; ++attempt) {
@@ -2043,6 +2104,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
     }
     const bool companion = companionRoute_.load();
     bool success = false;
+    uint8_t refused = 0;
     if ((companion || ensureSession(settings, false)) &&
         powerRequestCurrent(request, machineConfigGeneration)) {
       if (!commandAccepted) {
@@ -2057,6 +2119,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
         commandTransportStatus = work_->transportStatus;
         commandHttpStatus = work_->httpStatus;
         if (commandAccepted) {
+          commandKeys_[3] = acceptedCommand_;
           TaskLockGuard lock(mux_);
           if (desiredPower_.present &&
               desiredPower_.shotGeneration == shotGeneration_.load(std::memory_order_acquire) &&
@@ -2092,8 +2155,25 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
       success = commandAccepted &&
                 powerRequestCurrent(request, machineConfigGeneration) &&
                 (pushConfirms(0, request, 0, wantedState) ||
-                 (!companion && readDashboard(settings, verification) &&
+                 ((refused = takeRefusals(kPowerCommand, refusedBefore ? kPowerCommand : 0)) == 0 &&
+                  !companion && readDashboard(settings, verification) &&
                   verification.powerState == wantedState));
+    }
+    if (refused != 0) {
+      // The machine keeps its mode: the optimistic overlay ends, the command is
+      // sent once more, and a second refusal ends the request.
+      rejected = refusedBefore;
+      refusedBefore = true;
+      commandAccepted = false;
+      commandAttempted = true;
+      commandHttpStatus = 0;
+      TaskLockGuard lock(mux_);
+      powerState_.noteCommandRefused(standby ? OptimisticDirection::OFF : OptimisticDirection::ON);
+      if (powerLog_.wanted == wantedState) powerLog_.wantedBy = nullptr;
+      if (desiredPower_.present && sameCommandRequest(desiredPower_.request, request)) {
+        desiredPower_.commandAccepted = false;
+        desiredPower_.commandRefused = true;
+      }
     }
     if (success) {
       wipeLaMarzoccoSettings(settings);
@@ -2115,6 +2195,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
       wipeLaMarzoccoSettings(settings);
       return true;
     }
+    if (rejected) break;
     discardAccessToken();
     if (!commandAccepted && commandAttempted &&
         commandTransportStatus == ESP_OK && commandHttpStatus != 0 &&
@@ -2128,7 +2209,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
   wipeLaMarzoccoSettings(settings);
   const uint16_t failureHttpStatus =
       commandAttempted ? commandHttpStatus : work_->httpStatus;
-  const LaMarzoccoError error = commandFailure(
+  const LaMarzoccoError error = rejected ? LaMarzoccoError::REJECTED : commandFailure(
       commandAccepted, failureHttpStatus, work_->transportFailure, work_->policyRequired);
   deferPower(request, error, la_marzocco_timing::kExhaustedCooldownMs,
                 laMarzoccoTemperatureCycleRetryable(error), true);
@@ -2763,6 +2844,7 @@ bool OpenBrewByWeightLaMarzoccoService::writePresetSetting(
   const bool accepted =
       ok || (work_->transportStatus == ESP_OK && work_->httpStatus >= 200 &&
              work_->httpStatus < 300);
+  acceptedCommand_ = accepted ? answeredCommand(io_->response) : 0;
   releaseIoBuffer();
   return accepted;
 }
@@ -2784,6 +2866,7 @@ bool OpenBrewByWeightLaMarzoccoService::writeStandby(
                                "{\"mode\":\"StandBy\"}", true,
                                {"set_standby",
                                 "/things/{serial}/command/CoffeeMachineChangeMode"});
+  acceptedCommand_ = ok ? answeredCommand(io_->response) : 0;
   releaseIoBuffer();
   return ok;
 }
@@ -2805,6 +2888,7 @@ bool OpenBrewByWeightLaMarzoccoService::writePowerOn(
                                "{\"mode\":\"BrewingMode\"}", true,
                                {"set_power_on",
                                 "/things/{serial}/command/CoffeeMachineChangeMode"});
+  acceptedCommand_ = ok ? answeredCommand(io_->response) : 0;
   releaseIoBuffer();
   return ok;
 }

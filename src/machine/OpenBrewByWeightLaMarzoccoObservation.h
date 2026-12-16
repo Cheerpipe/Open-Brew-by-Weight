@@ -72,6 +72,35 @@ inline void copyLaMarzoccoText(char *destination, size_t capacity, const char *s
   destination[length] = '\0';
 }
 
+// Commands the machine refused after La Marzocco's cloud had accepted them,
+// newest over oldest. Kept by key because a push can report a refusal before
+// the request that sent the command is answered.
+struct LaMarzoccoRefusals {
+  struct Entry {
+    uint32_t command = 0;  // 0: empty
+    char reason[48] = {};
+  } entries[4];
+  uint8_t next = 0;
+
+  const Entry *find(uint32_t command) const {
+    for (const Entry &entry : entries)
+      if (command != 0 && entry.command == command) return &entry;
+    return nullptr;
+  }
+  void note(uint32_t command, const char *reason) {
+    if (command == 0 || find(command) != nullptr) return;
+    entries[next].command = command;
+    copyLaMarzoccoText(entries[next].reason, sizeof(entries[next].reason), reason);
+    next = static_cast<uint8_t>((next + 1U) % 4U);
+  }
+};
+// The key of a cloud command id, 0 for none.
+uint32_t laMarzoccoCommandKey(const char *id);
+// The key of the command a POST's answer names ([{"id":"…"}]), 0 when it names none.
+uint32_t decodeLaMarzoccoCommandKey(const cJSON *answer);
+// Notes the refused commands a push lists; a command still running, or done, is left alone.
+void decodeLaMarzoccoRefusals(const cJSON *root, LaMarzoccoRefusals &refusals);
+
 // The facade owns this revision fence and the authoritative status; no copy
 // of machine power lives in an adapter. Call only under the facade mutex.
 struct LaMarzoccoObservationFence {

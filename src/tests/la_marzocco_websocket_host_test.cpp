@@ -186,6 +186,11 @@ static LaMarzoccoPowerState cloudPower = LaMarzoccoPowerState::UNKNOWN;
 static LaMarzoccoSteamSwitch cloudSteam = LaMarzoccoSteamSwitch::UNKNOWN;
 static uint8_t cloudSteamLevel = 0;
 static unsigned steamWrites = 0;
+// What the machine does with the next commands: a refusal reaches the push
+// before the cloud answers the request (early) or after it.
+static unsigned machineRefusals = 0;
+static bool refuseEarly = false;
+static std::string refusedId;
 bool OpenBrewByWeightLaMarzoccoService::writePresetSetting(const LaMarzoccoPersistedSettings &,
                                                            uint8_t setting, uint16_t targetDeciC) {
   if (setting != LA_MARZOCCO_SET_BREW_TARGET) {
@@ -206,7 +211,15 @@ bool OpenBrewByWeightLaMarzoccoService::writePresetSetting(const LaMarzoccoPersi
 }
 bool OpenBrewByWeightLaMarzoccoService::writeStandby(const LaMarzoccoPersistedSettings &) {
   ++powerWrites;
-  cloudPower = LaMarzoccoPowerState::OFF;
+  refusedId = "standby-" + std::to_string(powerWrites);
+  acceptedCommand_ = laMarzoccoCommandKey(refusedId.c_str());
+  if (machineRefusals == 0) {
+    refusedId.clear();
+    cloudPower = LaMarzoccoPowerState::OFF;
+    return true;
+  }
+  --machineRefusals;
+  if (refuseEarly && notifyHook) notifyHook();
   return true;
 }
 bool OpenBrewByWeightLaMarzoccoService::writePowerOn(const LaMarzoccoPersistedSettings &) {
@@ -927,6 +940,70 @@ struct LaMarzoccoWebSocketTest {
            service.published_.temperatureError == LaMarzoccoError::REJECTED);
     service.stopWebSocket(true);
     delete service.work_;
+  }
+  static void refusedCommandsAreSentOnceMore() {
+    for (const bool early : {false, true}) {
+      now = 1000;
+      OpenBrewByWeightLaMarzoccoService service;
+      service.config_.accountConfigured = true;
+      service.config_.options = LA_MARZOCCO_APPLY_MACHINE_SETTINGS | LA_MARZOCCO_OBSERVE_STATE |
+          LA_MARZOCCO_SHUTDOWN_WITH_SCALE;
+      std::strcpy(service.config_.selectedSerial, "synthetic");
+      service.published_.connectionFreshness = true;
+      service.staConnected_.store(true);
+      service.serviceWebSocket();
+      subscribe(service);
+      const char *brewing = R"({"connected":true,"widgets":[{"code":"CMMachineStatus","output":{"mode":"BrewingMode"}},{"code":"CMCoffeeBoiler","output":{"status":"Ready","targetTemperature":93.0,"targetTemperatureMin":80,"targetTemperatureMax":100}}]})";
+      deliver(service, observation(service, brewing));
+      uint32_t requestId = 0;
+      const auto standby = [&] {
+        LaMarzoccoRequest request;
+        request.type = LaMarzoccoRequestType::SET_STANDBY;
+        request.requestId = ++requestId;
+        service.desiredPower_ = {};
+        service.desiredPower_.request = request;
+        service.desiredPower_.machineConfigGeneration = service.configGeneration_;
+        service.desiredPower_.shotGeneration = service.shotGeneration_.load();
+        service.desiredPower_.present = true;
+        return service.executePowerApplication(request, service.configGeneration_);
+      };
+      refuseEarly = early;
+      // The push lists other commands too: one still running and one of the
+      // app's that failed. Only the refusal of this one counts.
+      notifyHook = [&] {
+        if (!refusedId.empty()) {
+          if (!early) assert(service.currentStatus().optimisticOff);
+          deliver(service, observation(service, (R"({"commands":[{"id":"app","status":"Failed","errorCode":"X"},{"id":")" +
+              refusedId + R"(","status":"Failed","errorCode":"MachineBusy"},{"id":"other","status":"InProgress","errorCode":null}]})").c_str()));
+          refusedId.clear();
+        } else if (machineRefusals == 0 && cloudPower == LaMarzoccoPowerState::OFF) {
+          deliver(service, observation(service, R"({"widgets":[{"code":"CMMachineStatus","output":{"mode":"StandBy"}}]})"));
+        }
+      };
+      // Refused once: sent again at once, and the machine obeys.
+      cloudPower = LaMarzoccoPowerState::ON;
+      machineRefusals = 1;
+      auto writes = powerWrites, reads = dashboardReads;
+      const auto startedAt = now.load();
+      assert(standby() && !service.desiredPower_.present);
+      assert(powerWrites == writes + 2 && dashboardReads == reads);
+      assert(now - startedAt < la_marzocco_timing::kPushConfirmMs);
+      assert(service.published_.powerState == LaMarzoccoPowerState::OFF);
+      // Refused twice: the request ends and the machine still reads as on.
+      deliver(service, observation(service, brewing));
+      cloudPower = LaMarzoccoPowerState::ON;
+      machineRefusals = 2;
+      writes = powerWrites;
+      assert(!standby() && !service.desiredPower_.present);
+      assert(powerWrites == writes + 2 && dashboardReads == reads);
+      assert(disconnectLog.find("error=rejected") != std::string::npos);
+      assert(!service.currentStatus().optimisticOff && service.currentStatus().effectiveOn);
+      notifyHook = nullptr;
+      refuseEarly = false;
+      refusedId.clear();
+      service.stopWebSocket(true);
+      delete service.work_;
+    }
   }
   static void presetSteamSettingsSendOnlyDifferences() {
     now = 1000;
@@ -2414,6 +2491,32 @@ struct LaMarzoccoWebSocketTest {
     assert(temperature(940) && stage == 2);
     assert(service.published_.temperatureState == LaMarzoccoTemperatureState::CONFIRMED);
     assert(service.published_.appliedTargetDeciC == 940);
+    // Accepted, then refused by the machine: the target is sent once more, and
+    // a second refusal ends the request.
+    for (const unsigned refusals : {1U, 2U}) {
+      const uint16_t wanted = refusals == 1 ? 945 : 955;
+      uint32_t commanded = 0;
+      unsigned sends = 0;
+      notifyHook = [&] {
+        const auto box = service.companionOutbox();
+        if (box.commandId) {
+          commanded = box.commandId;
+          ++sends;
+          service.companionCommandResult(commanded, true, 0);
+        } else if (commanded && sends <= refusals) {
+          service.companionCommandResult(commanded, false, 0, "Failed MachineBusy");
+          commanded = 0;
+        } else if (commanded) {
+          assert(frame(service, LaMarzoccoCompanionStateKind::PUSH, R"({"widgets":[{"code":"CMCoffeeBoiler","output":{"status":"Ready","targetTemperature":94.5}}]})"));
+        }
+      };
+      assert(temperature(wanted) == (refusals == 1) && sends == 2);
+      assert(!service.desiredTemperature_.present);
+      assert(service.published_.temperatureState == (refusals == 1 ? LaMarzoccoTemperatureState::CONFIRMED
+                                                                   : LaMarzoccoTemperatureState::FAILED));
+      assert(service.published_.temperatureError == (refusals == 1 ? LaMarzoccoError::NONE
+                                                                   : LaMarzoccoError::REJECTED));
+    }
     // A rejected command reports the companion's status like an HTTPS answer.
     notifyHook = [&] {
       const auto box = service.companionOutbox();
@@ -2517,7 +2620,7 @@ struct LaMarzoccoWebSocketTest {
     service.desiredPower_.present = true;
     assert(service.executePowerApplication(standby, service.configGeneration_) && stage == 2);
     assert(service.published_.powerState == LaMarzoccoPowerState::OFF);
-    assert(!service.desiredPower_.present && service.companionRouteStatus().commands == 7);
+    assert(!service.desiredPower_.present && service.companionRouteStatus().commands == 11);
     // Zero HTTPS on the companion route: no session, write or dashboard read.
     assert(temperatureWrites == temperatureBefore && powerWrites == powerBefore);
     assert(dashboardReads == reads && sessionCalls == sessions);
@@ -2595,6 +2698,7 @@ int main() {
   openbrewbyweight::LaMarzoccoWebSocketTest::renewalKeepsSubscription();
   openbrewbyweight::LaMarzoccoWebSocketTest::initialSynchronization();
   openbrewbyweight::LaMarzoccoWebSocketTest::commandsSkipUnchangedMachineState();
+  openbrewbyweight::LaMarzoccoWebSocketTest::refusedCommandsAreSentOnceMore();
   openbrewbyweight::LaMarzoccoWebSocketTest::presetSteamSettingsSendOnlyDifferences();
   openbrewbyweight::LaMarzoccoWebSocketTest::backflushContract();
   openbrewbyweight::LaMarzoccoWebSocketTest::backflushReleasedAfterLostLink();

@@ -222,6 +222,10 @@ bool OpenBrewByWeightLaMarzoccoService::stompFrame(void *context, const LaMarzoc
   cJSON *root = parseJsonDocumentWithinLimits(frame.body, LaMarzoccoStompDecoder::kBodyLimit,
                                              1024);
   const bool decoded = root && decodeLaMarzoccoDashboard(root, update);
+  if (decoded) {
+    TaskLockGuard lock(self.mux_);
+    decodeLaMarzoccoRefusals(root, self.refusals_);
+  }
   if (root) cJSON_Delete(root);
   if (!decoded) {
     // Names the offending push shape on the serial log instead of failing

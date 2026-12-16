@@ -84,7 +84,9 @@ class OpenBrewByWeightLaMarzoccoService {
   LaMarzoccoCompanionIngress companionIngress() const;
   bool companionState(LaMarzoccoCompanionStateKind kind, uint32_t epoch, uint32_t afterCommand,
                       const cJSON *dashboard, LaMarzoccoCompanionIngress ingress);
-  void companionCommandResult(uint32_t id, bool accepted, uint16_t httpStatus);
+  // `refusal`: why the machine refused a command already answered as accepted.
+  void companionCommandResult(uint32_t id, bool accepted, uint16_t httpStatus,
+                              const char *refusal = nullptr);
   LaMarzoccoCompanionOutbox companionOutbox() const;
   LaMarzoccoCompanionRouteStatus companionRouteStatus() const;
   bool companionCopyCredentials(uint32_t generation, char *email, size_t emailCapacity,
@@ -117,6 +119,7 @@ class OpenBrewByWeightLaMarzoccoService {
     uint8_t cycles = 0;  // Exhausted cycles while the machine was online.
     bool present = false;
     uint8_t accepted = 0;  // Settings whose command the cloud accepted.
+    uint8_t refused = 0;   // Settings whose command the machine refused once.
   };
   struct DesiredPower {
     LaMarzoccoRequest request = {};
@@ -128,6 +131,7 @@ class OpenBrewByWeightLaMarzoccoService {
     uint8_t cycles = 0;  // Exhausted cycles while the machine was online.
     bool present = false;
     bool commandAccepted = false;
+    bool commandRefused = false;  // The machine refused it once; it is sent once more.
   };
   // What the worker logs after its lock: a power command dropped before it
   // finished, and each confirmed power change with what asked for it.
@@ -221,6 +225,11 @@ class OpenBrewByWeightLaMarzoccoService {
   // Settings (`pending` non-zero) or power, as a live subscription pushes them.
   bool pushConfirms(uint8_t pending, const LaMarzoccoRequest &request, uint16_t targetDeciC,
                     LaMarzoccoPowerState power);
+  // Which of these commands (preset setting bits, or kPowerCommand) the machine
+  // refused after the cloud accepted them.
+  uint8_t refusedLocked(uint8_t commands) const;
+  // Logs and forgets them; `before` holds the ones already refused once.
+  uint8_t takeRefusals(uint8_t commands, uint8_t before);
   bool queueLocked(const LaMarzoccoRequest &request);
   void qualifyBackflushLocked();
   bool backflushReadyLocked() const;
@@ -270,6 +279,10 @@ class OpenBrewByWeightLaMarzoccoService {
   PowerLog powerLog_ = {};
   LaMarzoccoStatus published_ = {};
   LaMarzoccoCloudCall pendingCloudCall_ = {};  // Cloud worker only.
+  static constexpr uint8_t kPowerCommand = 1U << 3;  // Beside the LA_MARZOCCO_SET_* bits.
+  // Cloud worker only: the key of the command last accepted, and of each kind.
+  uint32_t acceptedCommand_ = 0, commandKeys_[4] = {};
+  LaMarzoccoRefusals refusals_ = {};  // Protected by mux_.
   LaMarzoccoCloudCall publishedCloudCall_ = {};  // Protected by mux_.
   HeapLifecycleTracker tlsHeap_ = {};
   LaMarzoccoDiscoverySnapshot discovery_ = {};

@@ -78,7 +78,8 @@ bool machineIntegrationCompanionState(LaMarzoccoCompanionStateKind kind,
                                       uint32_t epoch, uint32_t afterCommand,
                                       const cJSON *dashboard, LaMarzoccoCompanionIngress ingress);
 void machineIntegrationCompanionCommandResult(uint32_t id, bool accepted,
-                                              uint16_t httpStatus);
+                                              uint16_t httpStatus,
+                                              const char *refusal = nullptr);
 // Service → link.
 LaMarzoccoCompanionOutbox machineIntegrationCompanionOutbox();
 LaMarzoccoCompanionRouteStatus machineIntegrationCompanionRouteStatus();

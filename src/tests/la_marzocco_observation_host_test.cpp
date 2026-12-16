@@ -16,6 +16,45 @@ static bool decode(const char *json, LaMarzoccoObservation &update) {
   return valid;
 }
 
+// Commands a push reports as refused, matched by the id the cloud answered.
+static void commandRefusals() {
+  const auto parsed = [](const char *json, auto use) {
+    cJSON *root = cJSON_Parse(json);
+    use(root);
+    cJSON_Delete(root);
+  };
+  uint32_t key = 0;
+  parsed(R"([{"id":"a-1","status":"Pending","errorCode":null}])",
+         [&](const cJSON *root) { key = decodeLaMarzoccoCommandKey(root); });
+  assert(key != 0 && key == laMarzoccoCommandKey("a-1") && key != laMarzoccoCommandKey("a-2"));
+  for (const char *answer : {"[]", "{}", R"([{"status":"Pending"}])", R"([{"id":""}])", R"([{"id":7}])", "["})
+    parsed(answer, [](const cJSON *root) { assert(decodeLaMarzoccoCommandKey(root) == 0); });
+  LaMarzoccoRefusals refusals;
+  assert(refusals.find(0) == nullptr);
+  const auto push = [&](const char *json) {
+    parsed(json, [&](const cJSON *root) { decodeLaMarzoccoRefusals(root, refusals); });
+  };
+  // Running, done, or unreadable: not refused.
+  push(R"({"commands":[{"id":"a-1","status":"Pending"},{"id":"a-1","status":"InProgress"},{"id":"a-1","status":"Success"},{"id":"a-1"},{"id":7,"status":"Failed"},7,null]})");
+  push(R"({"commands":{"id":"a-1","status":"Failed"}})");
+  push("{}");
+  assert(refusals.find(key) == nullptr && refusals.next == 0);
+  push(R"({"commands":[{"id":"a-1","status":"Failed","errorCode":"MachineBusy"},{"id":"a-2","status":"Timeout","errorCode":null}]})");
+  assert(std::strcmp(refusals.find(key)->reason, "Failed MachineBusy") == 0);
+  assert(std::strcmp(refusals.find(laMarzoccoCommandKey("a-2"))->reason, "Timeout") == 0);
+  // Listed again in a later push: noted once. Newer refusals replace the oldest.
+  push(R"({"commands":[{"id":"a-1","status":"Failed"}]})");
+  assert(refusals.next == 2);
+  push(R"({"commands":[{"id":"a-3","status":"Error"},{"id":"a-4","status":"Failed"},{"id":"a-5","status":"Failed"}]})");
+  assert(refusals.find(key) == nullptr && refusals.find(laMarzoccoCommandKey("a-5")) != nullptr);
+  // A push with nothing but command progress is well formed; a read is not.
+  LaMarzoccoObservation update;
+  assert(!decode(R"({"commands":[]})", update));
+  update.source = LaMarzoccoObservationSource::WEBSOCKET;
+  assert(decode(R"({"commands":[]})", update) && !update.powerPresent && !update.connectedPresent);
+  assert(!decode("{}", update));
+}
+
 static void initialStateContinuity() {
   for (bool pushFirst : {false, true}) {
     LaMarzoccoStatus state;
@@ -118,6 +157,7 @@ static void connectionOnlyOrdering() {
 }
 
 int main() {
+  commandRefusals();
   initialStateContinuity();
   connectionOnlyOrdering();
   // Synthetic dashboard fixtures; no cloud or hardware is contacted.

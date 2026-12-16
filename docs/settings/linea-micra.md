@@ -754,6 +754,12 @@ it: one of those commands, the paddle **wake_gesture**, or **external** when
 it came from outside the controller (the machine's own timer, the La Marzocco
 app or the power switch).
 
+La Marzocco's cloud can accept a command that the machine then refuses. With
+live updates, the controller notices within moments, writes
+**La Marzocco machine refused the power command** with La Marzocco's reason in
+the log, and sends the command once more. If the machine refuses it again, the
+controller stops and Home keeps showing the machine as it really is.
+
 ## Machine settings in presets
 
 **Machine settings in presets** (in **Preset extensions**) adds a **Machine**
@@ -815,7 +821,10 @@ The application is complete only after the machine reports every setting
 that was sent. With live updates this normally arrives within seconds of the change;
 if it has not arrived after 10 seconds, a dashboard read checks instead. Once
 the cloud accepts a change, delayed confirmation retries only that check
-instead of resending the change. Status and diagnostics
+instead of resending the change. The exception is a change the machine itself
+refuses: the log names the setting and La Marzocco's reason, the controller
+sends that setting once more, and a second refusal ends the attempt until the
+next trigger. Status and diagnostics
 distinguish a pending, running, confirmed, canceled, rejected, unconfirmed, or
 communication-failed application from the Micra's last reported target, without
 mixing that result into power-observation quality. Status also reports whether

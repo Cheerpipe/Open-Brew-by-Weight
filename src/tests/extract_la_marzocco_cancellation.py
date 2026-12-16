@@ -53,6 +53,7 @@ output.mkdir(parents=True, exist_ok=True)
                definition("presetSettingName"), definition("logPresetSettingsSkipped")] +
               [definition("OpenBrewByWeightLaMarzoccoService::" + name) for name in
               ("temperatureRequestCurrent", "powerRequestCurrent", "pushConfirms",
+               "refusedLocked", "takeRefusals",
                "temperatureEligible", "deferTemperature", "deferPower",
                "discardAccessToken",
                "executeTemperatureApplication", "executePowerApplication")])

@@ -94,6 +94,14 @@ class LaMarzoccoPowerStateTracker {
     return arm(authoritative, observing, OptimisticDirection::OFF, now);
   }
 
+  // The machine refused an accepted command: the overlay that command armed
+  // ends and the last confirmed state is the effective one again.
+  void noteCommandRefused(OptimisticDirection direction) {
+    if (direction_ != direction) return;
+    direction_ = OptimisticDirection::NONE;
+    if (held_) heldOn_ = direction == OptimisticDirection::OFF;
+  }
+
   uint32_t generation() const { return generation_; }
 
   void hold(const LaMarzoccoStatus &authoritative, bool observing, uint32_t now) {

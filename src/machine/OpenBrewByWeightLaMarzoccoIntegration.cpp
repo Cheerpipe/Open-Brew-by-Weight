@@ -309,8 +309,8 @@ bool machineIntegrationCompanionState(LaMarzoccoCompanionStateKind kind, uint32_
 }
 
 void machineIntegrationCompanionCommandResult(uint32_t id, bool accepted,
-                                              uint16_t httpStatus) {
-  service.companionCommandResult(id, accepted, httpStatus);
+                                              uint16_t httpStatus, const char *refusal) {
+  service.companionCommandResult(id, accepted, httpStatus, refusal);
 }
 
 LaMarzoccoCompanionOutbox machineIntegrationCompanionOutbox() { return service.companionOutbox(); }

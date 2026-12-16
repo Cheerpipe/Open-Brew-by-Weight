@@ -283,6 +283,7 @@ secrets directory and never in logs.
 | `{"t":"creds","gen":3,"ok":true}` | Credentials stored and signed in; `"ok":false` when La Marzocco rejected them |
 | `{"t":"st","k":"read","ep":12,"ac":7,"d":{…}}` | Machine state (below); a `push` has no `ac` |
 | `{"t":"res","id":7,"r":"accepted"}` | Command result: `accepted` or `failed` with `"http":<status>` (0 for a transport failure) |
+| `{"t":"res","id":7,"r":"failed","err":"Failed MachineBusy"}` | The machine refused a command already answered `accepted`: a later La Marzocco push lists it as `Failed`, `Error` or `Timeout`. `err` is that status and La Marzocco's error code, if any, in at most 47 bytes. Always after `accepted`, once per command, and never during a sync hold. An older controller ignores it, since it no longer waits for that id |
 | `{"t":"rx","s":"shots","ep":12,"d":1}` | A store's record index (`s` `shots` or `history`); `ep` is the epoch the companion holds (0: none). Optional `d` (only `1`) accepts a delta against that epoch (below). The session's first `rx` subscribes it to `rs` |
 | `{"t":"rf","s":"shots","o":0,"n":50,"r":7}` | A fetch window: offset `o` 0–1000, `n` 1–50 shots or 1–120 activations, `r` echoed as the page's `request` |
 | `{"t":"rt","id":12,"b":43,"e":918204}` | One shot's trace by its Stats identity (`id` ≥ 1, `bootId`, `endedAtMs`) |
