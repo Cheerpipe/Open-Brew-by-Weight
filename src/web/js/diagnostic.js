@@ -1607,21 +1607,38 @@ async function emptyAudit() {
   await R.refreshStatus();
 }
 const LOG_LEVELS = ["serialLogLevel", "ringRetainLogLevel"];
-let diagConfig = null;
-// A level being saved keeps the user's pick until the diagnostic stream
-// reports it; a failed or unconfirmed save shows the device's value again.
-function saveLogLevel(id) {
-  const el = $(id),
-    want = (el.dataset.pending = el.value || "none"),
-    release = () => {
-      if (el.dataset.pending !== want) return;
-      delete el.dataset.pending;
-      el.value = diagConfig?.[id] || "none";
-    };
-  R.command("/api/v1/config", R.withBaseRev({ [id]: want })).then((ok) =>
-    ok ? setTimeout(release, 1e4) : release(),
-  );
+let diagConfig = null,
+  profileAutoOn = false;
+// Both save like the Settings sections (R.noteEdit), and keep the pick until
+// the diagnostic stream reports it; a failed or unreported save shows the
+// device's value again.
+const autosave = {
+  logLevels: {
+    payload: () => Object.fromEntries(LOG_LEVELS.map((id) => [id, $(id).value || "none"])),
+    device: () => Object.fromEntries(LOG_LEVELS.map((id) => [id, diagConfig?.[id] || "none"])),
+    show: (v) => LOG_LEVELS.forEach((id) => ($(id).value = v[id])),
+    send: (patch) => R.command("/api/v1/config", R.withBaseRev(patch)),
+  },
+  profileAuto: {
+    payload: () => ({ enabled: $("scaleProfileAuto").checked }),
+    device: () => ({ enabled: profileAutoOn }),
+    show: (v) => ($("scaleProfileAuto").checked = v.enabled),
+    send: (patch) => R.command("/api/v1/diagnostic/scale-profile", { action: "auto", ...patch }),
+  },
+};
+function followDevice(a) {
+  if (R.uiState[a.key + "Dirty"]) return;
+  a.show(a.device());
+  a.last = a.payload();
 }
+for (const [key, a] of Object.entries(autosave))
+  R.autosaveSection(key, a).save = async (patch) => {
+    const missing = () => Object.keys(patch).some((k) => a.device()[k] !== patch[k]);
+    if (await a.send(patch))
+      for (let i = 0; i < 100 && missing(); i++) await new Promise((r) => setTimeout(r, 100));
+    setTimeout(followDevice, 0, a);
+    return true;
+  };
 // The serial log rides the owned socket (runtime.js registerStream): subscribe
 // with the rendered tail's cursor; watermark-gated frames push new events
 // without REST polling.
@@ -2232,12 +2249,8 @@ function exportLogHistory([from, to]) {
 export function applyStatus(s) {
   applyDiagnosticStatus(s);
   diagConfig = s?.config;
-  for (const id of LOG_LEVELS) {
-    const el = $(id),
-      level = diagConfig?.[id] || "none";
-    if (el?.dataset.pending === level) delete el.dataset.pending;
-    if (el && !el.dataset.pending) el.value = level;
-  }
+  profileAutoOn = !!s?.scaleProfile?.autoStart;
+  Object.values(autosave).forEach(followDevice);
   if (!s) return;
   // The account email and machine name ride the Home stream beside the
   // header's cloud indicator; diagnosticStatus() merges every model, so each
@@ -2312,7 +2325,7 @@ export function init() {
     title.onpointerup = title.onpointerleave = title.onpointercancel = cancel;
     title.onclick = (e) => void (copied && e.preventDefault());
   }
-  for (const id of LOG_LEVELS) $(id).onchange = () => saveLogLevel(id);
+  for (const id of LOG_LEVELS) $(id).onchange = () => R.noteEdit(autosave.logLevels, 300);
   $("logFilter").onchange = $("logLevelFilter").onchange = () => {
     renderLogChips();
     logHistoryAvailable() ? restartLogHistory() : renderLog();
@@ -2418,14 +2431,7 @@ export function init() {
       R.command("/api/v1/diagnostic/scale-profile", { action: "delete" }),
     );
   $("scaleProfileDownloadButton").onclick = () => R.downloadScaleProfile();
-  // The reply only means queued: the switch keeps the pick until reported.
-  $("scaleProfileAuto").onchange = async ({ currentTarget: c }) => {
-    const want = (c.dataset.pending = String(c.checked)),
-      release = () => c.dataset.pending === want && delete c.dataset.pending;
-    (await R.command("/api/v1/diagnostic/scale-profile", { action: "auto", enabled: c.checked }))
-      ? setTimeout(release, 1e4)
-      : release();
-  };
+  $("scaleProfileAuto").onchange = () => R.noteEdit(autosave.profileAuto, 300);
   $("heapMapDownload").onclick = () => (downloadHeapMap(), false);
   $("shotStorage").addEventListener("toggle", loadShotStorage);
   for (const [id, path] of [
@@ -2489,8 +2495,6 @@ function applyScaleProfile(p) {
   });
   const auto = $("scaleProfileAuto");
   auto.disabled = !valid || !R.webUiOwner;
-  if (auto.dataset.pending === String(!!p?.autoStart)) delete auto.dataset.pending;
-  if (!auto.dataset.pending) auto.checked = !!p?.autoStart;
   if (!valid) {
     set("State", error || __WEBUI_TEXT__("diagnostic.profile_unavailable"));
     ["Elapsed", "Records", "Capacity", "Window"].forEach((key) => set(key, "—"));

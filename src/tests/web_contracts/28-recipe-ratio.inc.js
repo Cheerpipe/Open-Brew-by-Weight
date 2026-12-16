@@ -19,7 +19,7 @@
     recipeRatioOut: {}, recipeRatioMax: {classList: classes()}, recipeRatioZone: {}, ratioLinkHint: {},
   };
   const zones = [0, 1, 2].map(() => ({style: {}, classList: classes()}));
-  const uiState = {};
+  const uiState = {editedFields: new Set()};
   const {roundTo, fixed, linkedRatio} = rounding;
   // Hundredths ending in 5 are doubles just below the tie; they round up as
   // the firmware's lroundf does, sign-symmetric, with no "-0.0".

@@ -322,6 +322,8 @@ function machinePayload() {
     shotReactTimeoutS: $("shotReactTimeoutS") ? R.number("shotReactTimeoutS") || 0 : undefined,
     beanconquerorEndpoint: $("beanconquerorEndpoint").value,
     mahlkonigPushCadenceS: Number($("mahlkonigPushCadenceS").value) || 20,
+    mahlkonigModel: $("mahlkonigModel").value,
+    defaultPresetId: +$("defaultPresetSelect").value,
     canTareStartTimer: $("canTareStartTimer").checked,
     bookooVolume: Number($("bookooVolume").value),
     bookooKeepAwakeWhileMachineOn: $("bookooKeepAwakeWhileMachineOn").checked,
@@ -410,10 +412,10 @@ async function saveMachineConfig(patch) {
     }
 }
 // Settings → Presets: the optional preset applied on the first scale connect
-// after boot. Saved at once like the other single-field writes; the value
-// rides the Home frame's config keys (SettingsStream only adds what Home
-// does not carry). Rebuilt only when the rendered state changed, so a
-// status repaint never closes an open list.
+// after boot. It saves with the config section; the value rides the Home
+// frame's config keys (SettingsStream only adds what Home does not carry).
+// Rebuilt only when the rendered state changed, so a status repaint never
+// closes an open list, and a pick still being saved stays shown.
 let defaultPresetSig;
 function renderDefaultPresetSelect() {
   const sel = $("defaultPresetSelect");
@@ -424,18 +426,14 @@ function renderDefaultPresetSelect() {
     .join();
   if (sig === defaultPresetSig) return;
   defaultPresetSig = sig;
+  const shown =
+    R.uiState.configDirty && R.uiState.editedFields.has(sel.id) ? sel.value : String(current);
   sel.replaceChildren(
     new Option(__WEBUI_TEXT__("settings.default_preset_off"), "0"),
     ...R.presetState.items.map((p) => new Option(p.name, p.id)),
   );
-  sel.value = String(current);
+  sel.value = shown;
   sel.disabled = !R.controlsMutable;
-}
-async function saveDefaultPreset() {
-  const sel = $("defaultPresetSelect");
-  if (!R.controlsMutable) return renderDefaultPresetSelect();
-  const ok = await saveMachineConfig({ defaultPresetId: +sel.value });
-  if (!ok) renderDefaultPresetSelect();
 }
 const LA_MARZOCCO_SWITCHES = [
   "ApplyTemperature",
@@ -757,6 +755,7 @@ function applySettingsStatus(s) {
   const sc = s.scale || {};
   syncScaleForgetKey(!(R.controlsMutable && (sc.preferredMac || sc.macCachePauseRemainingMs > 0)));
   R.loadSettingsConfig(s);
+  renderDefaultPresetSelect();
   loadBullseyeConfig(s.config);
   applyLaMarzoccoStatus(s);
   renderMahlkonig(s);
@@ -1286,6 +1285,7 @@ function linkRecipe(id) {
       const text = R.fixed(v);
       if (!(v > 0) || el.value === text) return;
       el.value = text;
+      R.uiState.editedFields.add(el.id);
       el.parentElement.classList.remove("ratioFlash");
       void el.parentElement.offsetWidth;
       el.parentElement.classList.add("ratioFlash");
@@ -2421,7 +2421,7 @@ async function renderMahlkonig(s = R.settingsStatus() || {}) {
     via = g.route === "companion";
   gbsText("gbsLegendHint", gbsLegend(s, phase));
   for (const radio of document.querySelectorAll("[name=gbsModel]")) {
-    radio.checked = radio.value === model && !gbsChoosing;
+    radio.checked = radio.value === $("mahlkonigModel").value;
     radio.disabled = !R.controlsMutable;
   }
   gbsShow("gbsChoose", phase === "choose");
@@ -2593,19 +2593,16 @@ async function gbsAction(body, button) {
 }
 function initMahlkonig() {
   const fs = $("mahlkonigSettings");
-  fs.addEventListener("change", async ({ target }) => {
-    if (target.name !== "gbsModel" || !R.controlsMutable) return;
-    gbsChoosing = false;
-    await saveMachineConfig({ mahlkonigModel: target.value });
-    renderMahlkonig();
-  });
-  // A cadence writes the hidden field, which saves with the config section.
-  $("gbsCadenceChoices").onchange = ({ target }) => {
-    if (target.name !== "gbsCadence" || !R.controlsMutable) return;
-    $("mahlkonigPushCadenceS").value = target.value;
-    $("mahlkonigPushCadenceS").dispatchEvent(new Event("change"));
+  // A model or cadence writes its hidden field, which saves with the config section.
+  const choose = (id, value) => {
+    $(id).value = value;
+    $(id).dispatchEvent(new Event("change"));
     renderMahlkonig();
   };
+  fs.addEventListener("change", ({ target }) => {
+    const id = { gbsModel: "mahlkonigModel", gbsCadence: "mahlkonigPushCadenceS" }[target.name];
+    if (id && R.controlsMutable) choose(id, target.value);
+  });
   $("gbsPushSetup").onsubmit = async (event) => {
     event.preventDefault();
     const host = $("gbsHost").value.trim(),
@@ -2639,7 +2636,8 @@ function initMahlkonig() {
       // Forgetting the grinder ends its pairing; the model goes with it.
       if (s.gbs?.paired) await gbsAction({ action: "forget" }, button);
       if (GBS_MODELS[s.config?.mahlkonigModel]) gbsChoosing = true;
-      await saveMachineConfig({ mahlkonigModel: "none" });
+      choose("mahlkonigModel", "none");
+      await R.flushEdits(autosave.config, true);
       gbsChoosing = false;
     } else if (act === "repair" && s.gbs?.host) {
       await gbsAction({ action: "pair", host: s.gbs.host }, button);
@@ -2835,7 +2833,6 @@ export function init() {
   });
   R.setSettingsForm({ validateBrewClient, renderPresetReview, renderDefaultPresetSelect });
   renderDefaultPresetSelect();
-  $("defaultPresetSelect").onchange = saveDefaultPreset;
   R.registerViewStatus("settingsLive", (s) => {
     updateCupMinGuidance(s);
     refreshBookooVolumeWarning(s);
@@ -2975,6 +2972,7 @@ export function init() {
       const fn = (e) => {
         linkRecipe(el.id);
         const sec = R.settingsSectionOf(el.id);
+        R.uiState.editedFields.add(el.id);
         if (sec === "laMarzocco") $("laMarzoccoLinkedNote").hidden = true;
         R.noteEdit(autosave[sec], !typed ? 300 : e.type === "change" && e.isTrusted ? 0 : 1200);
         R.updateConfigGroups();

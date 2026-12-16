@@ -82,7 +82,7 @@
             'const {clearBrewFieldErrors, refreshBrewWarnings, refreshBookooVolumeWarning,' +
             ' renderPresetReview, linkRecipe} = R, autosave = {};' + bindings)(
             {querySelectorAll: () => [field]}, {
-          settingsSectionOf: () => 'brew', noteEdit() {}, linkRecipe() {},
+          settingsSectionOf: () => 'brew', noteEdit() {}, linkRecipe() {}, uiState: {editedFields: new Set()},
           clearBrewFieldErrors() {}, refreshBrewWarnings() {}, refreshBookooVolumeWarning() {},
           updateBbwControls() {}, updateConfigGroups: refresh, renderPresetReview() {}
         });
@@ -651,7 +651,6 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
   assert.equal(nodes.scaleProfileStopButton.disabled, false);
   // A recording downloads without stopping.
   assert.equal(nodes.scaleProfileDownloadButton.disabled, false);
-  assert.equal(nodes.scaleProfileAuto.checked, false);
   // A full ring keeps recording and says how many older records it dropped.
   render({...profile, recordCount: 16384, overwritten: 4200, windowMs: 1500000, elapsedMs: 3600000});
   assert.equal(nodes.hProfileCapacity.textContent, '100% · 4200 older records overwritten');
@@ -659,16 +658,6 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
   assert.equal(nodes.hProfileElapsed.textContent, '3600s');
   render({...profile, windowMs: 0});
   assert.equal(nodes.hProfileWindow.textContent, '—');
-  // The automatic switch keeps a pending pick until the controller reports it.
-  render({...profile, autoStart: true});
-  assert.equal(nodes.scaleProfileAuto.checked, true);
-  Object.assign(nodes.scaleProfileAuto, {checked: false, dataset: {pending: 'false'}});
-  render({...profile, autoStart: true});
-  assert.equal(nodes.scaleProfileAuto.checked, false);
-  render({...profile, autoStart: false});
-  assert.equal(nodes.scaleProfileAuto.dataset.pending, undefined);
-  render({...profile, autoStart: true});
-  assert.equal(nodes.scaleProfileAuto.checked, true);
   render({...profile, state: 'saved', recordCount: 8192});
   assert.match(nodes.hProfileCapacity.textContent, /^50%/);
   render({...profile, state: 'stopped', persistence: 'failed', lastError: 'save_failed', canDownload: true});

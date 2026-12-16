@@ -892,6 +892,14 @@
     </p>
     <details data-g="mahlkonigGrinder" class="cfgGroup">
       <summary>{{webui:settings.gbs_grinder}}</summary>
+      <select id="mahlkonigModel" class="hidden" aria-hidden="true" tabindex="-1">
+        <option value="none" selected></option>
+        <option value="e64ws"></option>
+        <option value="e65w"></option>
+        <option value="e65t"></option>
+        <option value="e80w"></option>
+        <option value="e80t"></option>
+      </select>
       <div id="gbsChoose" class="gbsLocal" hidden>
         <small class="fieldHint">{{webui:settings.gbs_choose}}</small>
         <div class="setupChoices" role="radiogroup" aria-label="{{webui:settings.gbs_grinder}}">

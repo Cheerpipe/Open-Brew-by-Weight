@@ -50,7 +50,7 @@
   const dom = {};
   const el = (id) => (dom[id] ||= {id, textContent: '', hidden: false, value: '', dataset: {},
     classList: {toggle() {}}, replaceChildren(...kids) { this.kids = kids; }});
-  const radios = {gbsModel: [], gbsCadence: ['15', '20', '25'].map((value) => ({value}))};
+  const radios = {gbsModel: ['e64ws', 'e65w'].map((value) => ({value})), gbsCadence: ['15', '20', '25'].map((value) => ({value}))};
   let here = null, status = {};
   const context = vm.createContext({
     $: el, location: {hostname: 'openbrew.local'}, Date, Math, String,
@@ -101,6 +101,7 @@
   const render = async (config, gbs) => {
     status = {network: {staIp: '192.168.1.42'}, config: {integrationMahlkonig: true, ...config}, gbs};
     el('mahlkonigPushCadenceS').value = String(config.mahlkonigPushCadenceS ?? 20);
+    el('mahlkonigModel').value = config.mahlkonigModel;
     await renderMahlkonig(status);
   };
   await render({integrationMahlkonig: false, integrationBeanconqueror: false}, {});
@@ -124,6 +125,14 @@
   await render({mahlkonigModel: 'e64ws'}, {seenAgeS: -1});
   assert.ok(!dom.gbsPullSetup.hidden && dom.gbsStatus.hidden && dom.gbsSync.hidden);
   assert.equal(dom.gbsAddr.textContent, '192.168.1.42');
+  // A pick waiting to be saved stays marked through the one-second repaint,
+  // and saves with the config section like the cadence.
+  await render({mahlkonigModel: 'none'}, {});
+  el('mahlkonigModel').value = 'e65w';
+  await renderMahlkonig(status);
+  assert.deepEqual(radios.gbsModel.map((r) => r.checked), [false, true], 'a pending model stays marked');
+  assert.ok(codeIncludes(source, 'mahlkonigModel: $("mahlkonigModel").value,') &&
+      codeIncludes(source, 'if (id && R.controlsMutable) choose(id, target.value);'));
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

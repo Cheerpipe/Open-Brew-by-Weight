@@ -194,47 +194,101 @@
 {
   const assert = require('assert').strict;
   const source = fs.readFileSync(path.join(sketchDir, 'web/js/diagnostic.js'), 'utf8');
-  const controls = {serialLogLevel: {dataset: {}}, ringRetainLogLevel: {dataset: {}}};
-  let settle, sent, timer;
-  const R = {withBaseRev: (v) => v,
-    command: (url, v) => { sent = v; return {then: (f) => { settle = f; }}; }};
-  // Only the log-level hydration at the top of applyStatus runs here.
-  const [apply, save] = new Function('applyDiagnosticStatus', '$', 'R', 'setTimeout',
+  const ids = ['serialLogLevel', 'ringRetainLogLevel', 'scaleProfileAuto'],
+    nodes = Object.fromEntries(ids.map((id) => [id, {}])),
+    level = nodes.serialLogLevel, auto = nodes.scaleProfileAuto,
+    posts = [], timers = new Map(), uiState = {};
+  let settle, seq = 0;
+  const tick = async (ms) => {
+    for (const [id, t] of [...timers]) if (t.ms === ms && timers.delete(id)) t.f(...t.args);
+    await new Promise(setImmediate);
+  };
+  const setTimer = (f, ms, ...args) => (timers.set(++seq, {f, ms, args}), seq),
+    clearTimer = (id) => timers.delete(id);
+  // The sections run on the shared autosave of runtime.js, not on a copy.
+  const shared = new Function('uiState', 'setTimeout', 'clearTimeout', 'Date',
+      runtimeJs.slice(runtimeJs.indexOf('const SAVE_GAP_MS'), runtimeJs.indexOf('const QUICK_GUARDS')) +
+      ';return {autosaveSection, noteEdit, flushEdits};')(uiState, setTimer, clearTimer, {now: () => ++seq * 1e4});
+  const R = {...shared, uiState, withBaseRev: (v) => v,
+    command: (url, v) => { posts.push(v); return new Promise((f) => { settle = f; }); }};
+  // Only the hydration at the top of applyStatus runs here.
+  const [apply, autosave] = new Function('applyDiagnosticStatus', '$', 'R', 'setTimeout',
       source.slice(source.indexOf('const LOG_LEVELS'),
       source.indexOf('export function init(')).replace(/export /g, '').replace('if (!s) return;', 'return;') +
-      ';return [applyStatus, saveLogLevel];')(
-      () => {}, id => controls[id], R, (f) => { timer = f; });
-  apply({config: {serialLogLevel: 'warning', ringRetainLogLevel: 'debug'}});
-  assert.equal(controls.serialLogLevel.value, 'warning');
-  assert.equal(controls.ringRetainLogLevel.value, 'debug');
-  // A paint must not overwrite the level being saved.
-  controls.serialLogLevel.value = 'debug';
-  save('serialLogLevel');
-  assert.deepEqual(sent, {serialLogLevel: 'debug'});
-  apply({config: {serialLogLevel: 'warning', ringRetainLogLevel: 'info'}});
-  assert.equal(controls.serialLogLevel.value, 'debug');
-  assert.equal(controls.ringRetainLogLevel.value, 'info');
-  // RV-08: once a failed save settles, the still-focused select shows the device's value.
-  settle(false);
-  assert.equal(controls.serialLogLevel.value, 'warning');
-  assert.equal(controls.serialLogLevel.dataset.pending, undefined);
-  apply({config: {serialLogLevel: 'error', ringRetainLogLevel: 'info'}});
-  assert.equal(controls.serialLogLevel.value, 'error');
-  // An applied save keeps the pick until the stream reports it.
-  controls.serialLogLevel.value = 'info';
-  save('serialLogLevel');
-  settle(true);
-  apply({config: {serialLogLevel: 'error', ringRetainLogLevel: 'info'}});
-  assert.equal(controls.serialLogLevel.value, 'info');
-  apply({config: {serialLogLevel: 'info', ringRetainLogLevel: 'info'}});
-  assert.equal(controls.serialLogLevel.dataset.pending, undefined);
-  // An unconfirmed save hands the select back to the device.
-  controls.serialLogLevel.value = 'debug';
-  save('serialLogLevel');
-  settle(true);
-  timer();
-  assert.equal(controls.serialLogLevel.value, 'info');
-  assert.equal(controls.serialLogLevel.dataset.pending, undefined);
+      ';return [applyStatus, autosave];')(() => {}, (id) => nodes[id], R, setTimer);
+  const report = (serialLogLevel, ringRetainLogLevel = 'info', autoStart = false) =>
+    apply({config: {serialLogLevel, ringRetainLogLevel}, scaleProfile: {autoStart}});
+  const pick = (value) => { level.value = value; R.noteEdit(autosave.logLevels, 300); };
+  const settled = async (ok) => { settle(ok); await tick(); await tick(0); };
+  (async () => {
+    report('warning', 'debug');
+    assert.equal(level.value, 'warning');
+    assert.equal(nodes.ringRetainLogLevel.value, 'debug');
+    // A pick waits for its pause, and a paint never overwrites it meanwhile.
+    pick('debug');
+    assert.equal(posts.length, 0, 'a level waits for its pause before saving');
+    report('warning');
+    assert.equal(level.value, 'debug');
+    await tick(300);
+    assert.deepEqual(posts, [{serialLogLevel: 'debug'}]);
+    // RV-08: once a failed save settles, the still-focused select shows the device's value.
+    await settled(false);
+    assert.equal(level.value, 'warning');
+    assert.equal(nodes.ringRetainLogLevel.value, 'info');
+    // An applied save keeps the pick until the stream reports it.
+    pick('info');
+    await tick(300);
+    await settled(true);
+    report('warning');
+    assert.equal(level.value, 'info');
+    report('info');
+    await tick(100);
+    await tick(0);
+    assert(!uiState.logLevelsDirty);
+    report('error');
+    assert.equal(level.value, 'error', 'a settled level follows the device');
+    // An unreported save hands the select back to the device.
+    pick('debug');
+    await tick(300);
+    await settled(true);
+    for (let i = 0; i < 100; i++) await tick(100);
+    await tick(0);
+    assert.equal(level.value, 'error');
+    // Picked back while the first pick is being saved: the newer pick stays
+    // shown and goes next, one save at a time.
+    posts.length = 0;
+    pick('info');
+    await tick(300);
+    pick('error');
+    await tick(300);
+    assert.equal(posts.length, 1, 'one save at a time');
+    await settled(true);
+    report('info');
+    assert.equal(level.value, 'error', 'the newer pick stays shown');
+    await tick(100);
+    assert.deepEqual(posts, [{serialLogLevel: 'info'}, {serialLogLevel: 'error'}]);
+    await settled(true);
+    report('error');
+    await tick(100);
+    assert(!uiState.logLevelsDirty);
+    // The automatic recording switch saves and settles the same way.
+    posts.length = 0;
+    auto.checked = true;
+    R.noteEdit(autosave.profileAuto, 300);
+    report('error');
+    assert.equal(auto.checked, true);
+    await tick(300);
+    assert.deepEqual(posts, [{action: 'auto', enabled: true}]);
+    await settled(true);
+    report('error', 'info', true);
+    await tick(100);
+    assert(!uiState.profileAutoDirty);
+    report('error');
+    assert.equal(auto.checked, false);
+    ran = true;
+  })().catch((error) => { console.error(error); process.exitCode = 1; });
+  let ran = false;
+  process.on('exit', () => { if (!ran && !process.exitCode) { console.error('Diagnostic autosave test did not finish'); process.exitCode = 1; } });
 }
 
 // Firmware projection: bounded field budget, view-scoped dispatch, and wiring.

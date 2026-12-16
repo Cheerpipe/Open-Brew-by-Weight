@@ -1,24 +1,18 @@
 // Settings → Presets: the scale-connect default select renders the saved
-// value ("Keep the last preset" when off) and saves at once through the
-// config flow; the preset cards mark the chosen recipe with the On connect
+// value ("Keep the last preset" when off) and saves with the config section; the preset cards mark the chosen recipe with the On connect
 // chip, which moves and clears with the setting.
 {
   const dpAssert = require('assert').strict;
   const dpSettings = (start, end) => viewJs.settings.slice(viewJs.settings.indexOf(start),
     viewJs.settings.indexOf(end));
   const dpSrc =
-    dpSettings('async function saveMachineConfig(', 'const LA_MARZOCCO_SWITCHES') +
+    dpSettings('let defaultPresetSig;', 'const LA_MARZOCCO_SWITCHES') +
     ';const R={homeStatusCache:dpHome,presetState:dpItems,' +
-    'get controlsMutable(){return dpMutable();},' +
-    'command:async(path,patch)=>{dpCommands.push(patch);' +
-    'if(!dpCommandResult())throw new Error("save rejected");return true;},' +
-    'withBaseRev:(patch)=>patch,formatCommandError:(fail)=>fail,' +
-    'message:(m)=>{dpMessage.note=m;}};' +
+    'uiState:dpUi,get controlsMutable(){return dpMutable();}};' +
     'const __WEBUI_TEXT__=(k)=>dpText[k]||k;const $=(id)=>dpEls[id]||null;' +
     'class Option{constructor(text,value){this.text=text;this.value=value;}}';
-  const dpRun = new Function('dpHome', 'dpItems', 'dpMutable', 'dpCommands',
-    'dpCommandResult', 'dpMessage', 'dpText', 'dpEls',
-    dpSrc + ';return {renderDefaultPresetSelect, saveDefaultPreset};');
+  const dpRun = new Function('dpHome', 'dpItems', 'dpMutable', 'dpUi', 'dpText', 'dpEls',
+    dpSrc + ';return {renderDefaultPresetSelect};');
 
   const dpText = {
     'settings.default_preset_off': 'Keep the last preset',
@@ -29,15 +23,14 @@
     {id: 1, name: 'Double', brewByWeight: true, fastExtractionGuardEnabled: true},
     {id: 5, name: 'Ristretto', brewByWeight: true, fastExtractionGuardEnabled: false},
   ]};
-  const dpSelect = {value: '', disabled: false, rebuilds: 0,
+  const dpSelect = {id: 'defaultPresetSelect', value: '', disabled: false, rebuilds: 0,
     replaceChildren(...kids) { this.options = kids; ++this.rebuilds; }};
   const dpEls = {defaultPresetSelect: dpSelect};
 
   // Render: off when the Home frame carries no value, otherwise the saved id.
-  const dpState = {home: {}, commands: [], result: true, mutable: true};
-  const dpMessage = {note: null};
-  const dpApi = dpRun(() => dpState.home, dpItems, () => dpState.mutable,
-    dpState.commands, () => dpState.result, dpMessage, dpText, dpEls);
+  const dpState = {home: {}, mutable: true};
+  const dpUi = {configDirty: false, editedFields: new Set()};
+  const dpApi = dpRun(() => dpState.home, dpItems, () => dpState.mutable, dpUi, dpText, dpEls);
   dpApi.renderDefaultPresetSelect();
   dpAssert.equal(dpSelect.value, '0');
   dpAssert.equal(dpSelect.options.length, 3);
@@ -48,23 +41,21 @@
   dpApi.renderDefaultPresetSelect();
   dpAssert.equal(dpSelect.value, '5');
 
-  // Save: the change posts the id at once; a mutable gate restores the
-  // rendered value, and so does a rejected save.
-  dpSelect.value = '1';
-  dpState.mutable = false;
-  await dpApi.saveDefaultPreset();
-  dpAssert.deepEqual(dpState.commands, []);
-  dpAssert.equal(dpSelect.value, '5');
-  dpState.mutable = true;
-  dpSelect.value = '1';
-  await dpApi.saveDefaultPreset();
-  dpAssert.deepEqual(dpState.commands, [{defaultPresetId: 1}]);
-  dpState.result = false;
-  dpSelect.value = '5';
+  // Save: the pick travels in the config section's patch, and a frame from an
+  // earlier pick must not undo one still waiting to be saved.
+  dpAssert.ok(codeIncludes(viewJs.settings, 'defaultPresetId: +$("defaultPresetSelect").value,'));
+  dpSelect.value = '0';
+  Object.assign(dpUi, {configDirty: true, editedFields: new Set(['defaultPresetSelect'])});
   dpState.home = {config: {defaultPresetId: 1}};
-  await dpApi.saveDefaultPreset();
-  dpAssert.ok(dpMessage.note, 'a rejected save tells the user');
-  dpAssert.equal(dpSelect.value, '1');
+  dpApi.renderDefaultPresetSelect();
+  dpAssert.equal(dpSelect.value, '0', 'a pending pick stays shown');
+  dpUi.configDirty = false;
+  dpState.home = {config: {defaultPresetId: 0}};
+  dpApi.renderDefaultPresetSelect();
+  dpAssert.equal(dpSelect.value, '0');
+  dpState.home = {config: {defaultPresetId: 1}};
+  dpApi.renderDefaultPresetSelect();
+  dpAssert.equal(dpSelect.value, '1', 'a settled select follows the device');
 
   // A status repaint rebuilds the select only when the rendered state changed,
   // so a config delta from another screen moves it and an unrelated frame

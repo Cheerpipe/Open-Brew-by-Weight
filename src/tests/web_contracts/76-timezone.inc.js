@@ -268,6 +268,24 @@
       vm.runInContext(code, c);
       assert.equal(await c.command('/api/v1/presets', {op: 'save'}, true, '', ''), true);
       assert.equal(polls, 1, 'Home frames confirm the save; REST only repaints the view once');
+    }],
+    ['La Marzocco options settle only once the device stored them', async () => {
+      // Accepted only means queued: settling there repaints the old value.
+      const code = rawRuntimeJs.match(/const sleep = .*\n/)[0] + blockAt(rawRuntimeJs, 'async function command(');
+      const save = async (action, final) => {
+        let ticks = 0;
+        const c = vm.createContext({configRevision: 10, lastCommandStatus: {requestId: 7, state: 'QUEUED'},
+          homeStale: false, withCommandGate: fn => fn(), api: async () => ({requestId: 7}), body: JSON.stringify,
+          clearFieldErrors() {}, noteReachOk() {}, message() {}, commandBusy: false, __WEBUI_TEXT__: key => key,
+          setTimeout: fn => { if (++ticks === 3) c.lastCommandStatus = {requestId: 7, state: final}; fn(); },
+          refreshStatus: async () => {}});
+        vm.runInContext(code, c);
+        return [await c.command('/api/v1/machine/la-marzocco', {action}, false, '', ''), ticks];
+      };
+      for (const action of ['save', 'select', 'disconnect'])
+        assert.deepEqual(await save(action, 'APPLIED'), [true, 3], action + ' needs no config revision');
+      assert.deepEqual(await save('save', 'CANCELED'), [false, 3], 'a canceled save is reported');
+      assert.deepEqual(await save('relist', 'APPLIED'), [true, 0], 'cloud requests still return at once');
     }]
   ];
   (async () => {

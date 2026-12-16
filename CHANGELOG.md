@@ -25,6 +25,10 @@ Web UI footer.
 - **Cleaning errors in plain sight:** when a cleaning button can't do its job,
   the panel itself says why instead of showing the message behind it, and a tap
   during a countdown is no longer lost.
+- **Settings stay where you put them:** La Marzocco options no longer jump back
+  and forth after you change them, and changing any setting twice in a row keeps
+  your last choice. The scale-connect preset, the grinder model and the log
+  levels now wait for a short pause and save once.
 
 ## 2.5.0 — 2026-12-15
 

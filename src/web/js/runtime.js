@@ -292,8 +292,12 @@ const uiState = {
   brewWarnSig: "",
   brewWarnSeq: 0,
   formBaseline: null,
+  // Settings fields edited since their section last settled.
+  editedFields: new Set(),
   laMarzoccoDirty: false,
   quickDirty: false,
+  logLevelsDirty: false,
+  profileAutoDirty: false,
   laMarzoccoSignInState: null,
   dateTimeBaseline: null,
   scanBusy: false,
@@ -7116,9 +7120,18 @@ window.addEventListener("pagehide", stopUiStream);
 function hasUnsavedEdits() {
   return !!(
     document.querySelector('[data-dirty="1"]') ||
-    ["config", "brew", "dateTime", "ble", "power", "frontend", "laMarzocco", "quick"].some(
-      (k) => uiState[k + "Dirty"],
-    )
+    [
+      "config",
+      "brew",
+      "dateTime",
+      "ble",
+      "power",
+      "frontend",
+      "laMarzocco",
+      "quick",
+      "logLevels",
+      "profileAuto",
+    ].some((k) => uiState[k + "Dirty"])
   );
 }
 window.addEventListener("beforeunload", (e) => {
@@ -8240,7 +8253,12 @@ function loadSettingsConfig({ config: c, quickRevert }) {
   // Never rewrite the field being typed in; catch up when it loses focus.
   if (configLoaded && els.includes(focused) && focused.type !== "checkbox")
     return focused.addEventListener("blur", scheduleSettingsPaint, { once: true });
-  for (const id in edited) if (same(edited[id], base[id])) delete edited[id];
+  // Edited back to the baseline while a save is out, a field is still an edit:
+  // the frame that confirms the earlier value must not undo it.
+  for (const id of uiState.editedFields)
+    if (!uiState[settingsSectionOf(id) + "Dirty"]) uiState.editedFields.delete(id);
+  for (const id in edited)
+    if (same(edited[id], base[id]) && !uiState.editedFields.has(id)) delete edited[id];
   c = {
     ...c,
     ...quickRevert?.saved,
@@ -8313,6 +8331,7 @@ function loadSettingsConfig({ config: c, quickRevert }) {
     $("beanconquerorEndpoint").value = c.beanconquerorEndpoint || "off";
   if ($("mahlkonigPushCadenceS"))
     $("mahlkonigPushCadenceS").value = String(c.mahlkonigPushCadenceS || 20);
+  if ($("mahlkonigModel")) $("mahlkonigModel").value = c.mahlkonigModel || "none";
   $("buzzerExtendedPulseRate").value = extRate(c.buzzerExtendedPulseRate);
   $("buzzerSlowExtendedPulseRate").value = extRate(c.buzzerSlowExtendedPulseRate);
   $("alertOutputChannel").value = ["scale_only", "buzzer_only", "scale_priority"].includes(
@@ -9156,9 +9175,12 @@ async function command(path, value = {}, soft, okMsg, failMsg, busyId) {
           path.endsWith("/network") && value.action === "save" && value._noReconnectWait,
         firmwareModeSave = path.endsWith("/firmware-mode"),
         cleanOp = path.endsWith("/control/cleaning"),
+        // Stored by the device after it answers, like a config save.
+        machineOp =
+          path.endsWith("/la-marzocco") && ["save", "select", "disconnect"].includes(value.action),
         presetOp = path.endsWith("/presets"),
         quickOp = path.endsWith("/quick-settings"),
-        waitForRevision = presetOp || quickOp || path.endsWith("/config") || cleanOp,
+        waitForRevision = presetOp || quickOp || path.endsWith("/config") || cleanOp || machineOp,
         previousRevision = configRevision;
       const payload = value;
       delete payload._noReconnectWait;
@@ -9194,7 +9216,7 @@ async function command(path, value = {}, soft, okMsg, failMsg, busyId) {
           // A duration or an unchanged Quick Setting keeps the revision.
           applied =
             (result.state === "PERSISTED" || (!presetOp && result.state === "APPLIED")) &&
-            (quickOp || cleanOp || configRevision !== previousRevision);
+            (quickOp || cleanOp || machineOp || configRevision !== previousRevision);
         }
         if (!applied) throw new Error(__WEBUI_TEXT__("runtime.device_did_not_apply_the_change"));
         // Repaint the REST-backed Admin form once; other views follow streams.

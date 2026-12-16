@@ -275,6 +275,36 @@
   };
   run().catch(error => {console.error(error); process.exitCode = 1;});
 }
+// Execute the Settings hydration against a save in flight: a field changed
+// back before the first save is confirmed keeps the user's last choice when
+// the confirming frame arrives, and a settled field follows the device again.
+{
+  const assert = require('assert').strict, vm = require('vm');
+  const els = {};
+  const $ = id => els[id] ??= {id, type: id === 'autoTare' ? 'checkbox' : 'text', checked: false, value: '',
+    closest: () => null};
+  const context = vm.createContext({$, configLoaded: false, configRevision: 0, formRev: 0, bbwFormPresetId: 0,
+    presetState: {activeId: 1, items: []}, extRate: v => v, updateConfigGroups() {},
+    updateScalePreferenceOptions() {}, scheduleSettingsPaint() {}, BREW_CONTROL_IDS: ['doseG'],
+    document: {activeElement: null, querySelectorAll: () => [$('autoTare')]}});
+  vm.runInContext(runtimeStateGlobals + ['settingsSectionOf', 'settingsSectionEls', 'snapshotControls',
+    'restoreSnapshot', 'loadSettingsConfig'].map(name => blockAt(runtimeJs, `function ${name}(`)).join('\n'), context);
+  const frame = autoTare => {
+    context.loadSettingsConfig({config: {goalWeightG: 36, revision: 1, autoTare}});
+    return $('autoTare').checked;
+  };
+  const edit = on => {
+    $('autoTare').checked = on; context.configDirty = true; context.editedFields.add('autoTare');
+  };
+  assert.equal(frame(false), false);
+  edit(true);
+  assert.equal(frame(false), true, 'A frame before the save keeps the edit');
+  edit(false);
+  assert.equal(frame(true), false, 'The frame confirming the first save must not undo the second edit');
+  assert.equal(frame(false), false);
+  context.configDirty = false;
+  assert.equal(frame(true), true, 'A settled field follows the device');
+}
 // Execute the header Quick Settings autosave: a switch shows its choice at
 // once, a pause sends only the switches that changed as one patch (one
 // changed switch alone), a switch toggled back sends nothing, saves stay

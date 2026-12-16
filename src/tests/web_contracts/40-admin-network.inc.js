@@ -26,8 +26,8 @@ if (firmware.indexOf('publishLogLevels(runtimeConfig)',
                      firmware.indexOf('persistenceReady = EEPROM.begin')) >
         firmware.indexOf('BOOT_RESET_REASON') ||
     !codeIncludes(ui, "const LOG_LEVELS=['serialLogLevel','ringRetainLogLevel']") ||
-    !codeIncludes(ui, "withBaseRev({[id]:want})") ||
-    !codeIncludes(ui, 'for(const id of LOG_LEVELS)$(id).onchange=()=>saveLogLevel(id)') ||
+    !codeIncludes(ui, "send:(patch)=>R.command('/api/v1/config',R.withBaseRev(patch))") ||
+    !codeIncludes(ui, 'for(const id of LOG_LEVELS)$(id).onchange=()=>R.noteEdit(autosave.logLevels,300)') ||
     !codeIncludes(ui, 'baseRevision') ||
     !network.includes('ringRetainLogLevel') ||
     !html.includes('id="homePresetAcc"') ||
