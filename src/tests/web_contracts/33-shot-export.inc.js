@@ -539,6 +539,31 @@
   assert.ok(codeIncludes(pageSheet, 'sheetGrip(box, [pageSheet.grab], () => closePageSheet(true))') &&
       codeIncludes(pageSheet, 'backdrop.onclick = () => closePageSheet(true)') &&
       codeIncludes(pageSheet, 'closePageSheet(); const s = pageSheet;'));
+  // Each opening gets its own body: the filter menu's change handler must not
+  // read the next menu's inputs as a filter, which the firmware rejects.
+  {
+    const bodyNode = () => ({replaceWith(node) { this.next = node; }});
+    const sheet = {grab: {querySelector: () => null}, head: {replaceChildren() {}}, body: bodyNode(),
+      box: {setAttribute() {}, focus() {}}};
+    const open = new Function('pageSheet', 'document', 'closePageSheet', 'showSheet',
+        `let pageSheetDone;${blockAt(rawRuntimeJs, 'function openPageSheet(')};return openPageSheet;`)(
+        sheet, {createElement: bodyNode}, () => {}, () => {});
+    const filter = open('Filter').body;
+    filter.onchange = () => {};
+    const choice = open('Shots').body;
+    assert.ok(choice !== filter && filter.next === choice && !choice.onchange &&
+        choice.className === 'sheetBody', 'a sheet body never outlives its owner');
+  }
+  // Scroll pages: a row only the archive holds may repeat a controller row's
+  // id, so both stay; a row already listed does not come twice.
+  {
+    const append = new Function(`${blockAt(rawViewJs.records, 'function appendRows(').replace(/^export /, '')};return appendRows;`)();
+    const only = (archiveGeneration, id) => ({id, archiveGeneration, _archive: {}});
+    const list = [{id: 2}, {id: 1}, only(1, 2)];
+    assert.equal(append(list, [{id: 1}, only(1, 2), only(1, 1), only(0, 2)]), 2);
+    assert.deepEqual(list.map((r) => [r.archiveGeneration, r.id]),
+        [[undefined, 2], [undefined, 1], [1, 2], [1, 1], [0, 2]]);
+  }
   assert.ok(codeIncludes(blockAt(viewJs.records, 'function actionMenu('),
       ': ui.sheet ? ui.ask(ask, ok, run) : (menu.close(), R.askConfirm(ask, ok, true).then((yes) => yes && run()))'));
   for (const [source, marker] of [[viewJs.stats, 'function deleteOneShot('],

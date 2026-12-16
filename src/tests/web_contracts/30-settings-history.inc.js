@@ -1484,6 +1484,19 @@ if (!statsSection ||
       assert.deepEqual(events, [], 'The export window must not touch view state');
       assert.equal((await exported).length, 1, 'The export resolves with its assembled rows');
       await Promise.resolve();
+      // The window sizes follow the stored good shots, which `good` counts only
+      // while no result, preset or scale filter narrows the list.
+      const goodUnder = (filter, good, seq) => {
+        vm.runInContext('shotFilter = ' + JSON.stringify(filter), context);
+        context.applyStatsStream(context.statsStreamFrame(frame({snapshot: false, epoch: 6, seq, good,
+          rows: [row(2), row(1)], more: false})));
+        return vm.runInContext('statsGood', context);
+      };
+      assert.deepEqual([goodUnder({}, 60, 5), goodUnder({result: ['slow']}, 3, 6),
+        goodUnder({bad: true, preset: [2]}, 0, 7), goodUnder({bad: true}, 61, 8), goodUnder({}, 62, 9)],
+      [60, 60, 60, 61, 62]);
+      vm.runInContext('statsLastSeq = 4', context);
+      events.length = 0;
       context.loadMoreShots();
       const pendingRequest = sent.at(-1).request;
       context.applyStatsStream(context.statsStreamFrame(frame({snapshot:false,epoch:9,

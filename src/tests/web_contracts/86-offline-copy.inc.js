@@ -168,8 +168,8 @@
   assert.equal(views[1].stats.shotCount, 0, 'the days without shots');
   assert(views.every((f, i) => !i || f.seq > views[i - 1].seq), 'each Stats page a newer seq');
   // The whole-history header's answer over the copy.
-  const answered = await pageHarness.copyStats('stats?result=fast&window=1000&active=0&epoch=5');
-  assert.deepEqual([answered.good, answered.epoch], [3, 5]);
+  const answered = await pageHarness.copyStats('stats?window=1000&active=0&epoch=5');
+  assert.deepEqual([answered.good, answered.epoch], [11, 5]);
   assert.deepEqual(answered.stats, pageHarness.statsHeaderOf(bodies('fetch_shots'), 1000, 0, null));
 
   // Sync: the first pass fetches every row in batches with its trace; an

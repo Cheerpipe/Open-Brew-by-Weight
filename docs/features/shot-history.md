@@ -21,9 +21,8 @@ some days, and the averages and the charts follow your choice.
 
 - **Latest shots**: **Last 10**, **25**, **50**, or **100** shots. Only the
   sizes that make a difference appear: every size smaller than the number of
-  good shots in the list, plus the first one that covers them all. Filtering
-  the list down to fewer shots moves the selection to the largest size still
-  shown.
+  good shots stored, plus the first one that covers them all. Filtering the
+  shot list never changes the sizes or your selection.
 - **Dates**: **Today**, **Last 3 days**, **Last 7 days**, **Last 30 days**, or
   **Pick dates**, where you choose the first and the last day with your
   phone's or computer's own date picker and confirm them with the check key

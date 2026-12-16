@@ -1779,9 +1779,11 @@ function openPageSheet(label, done) {
   const s = pageSheet;
   s.grab.querySelector(":scope > button")?.remove();
   s.head.replaceChildren();
-  s.body.replaceChildren();
-  s.body.removeAttribute("role");
-  s.body.scrollTop = 0;
+  // A new body each time: a handler the last owner set on its own must not
+  // read this one's inputs (a window size taken for a list filter).
+  const body = Object.assign(document.createElement("div"), { className: "sheetBody" });
+  s.body.replaceWith(body);
+  s.body = body;
   s.box.setAttribute("aria-label", label);
   pageSheetDone = done;
   showSheet(s.box, s.backdrop, true);

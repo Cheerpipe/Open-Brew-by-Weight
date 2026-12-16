@@ -335,6 +335,15 @@ export function downloadCsv(name, rows) {
     name,
   );
 }
+// Appends a scroll page's rows the list lacks and returns how many. A row only
+// the archive holds may repeat a controller row's id: its history tells them apart.
+export function appendRows(list, rows) {
+  const key = (r) => (r._archive ? r.archiveGeneration : "") + ":" + r.id,
+    held = new Set(list.map(key)),
+    fresh = rows.filter((r) => !held.has(key(r)));
+  list.push(...fresh);
+  return fresh.length;
+}
 // The companion archive (plan 2A). Through the companion with the shot
 // archive on, the companion's own pages are one history: the controller's
 // rows and the records only the companion keeps (older ones the controller
@@ -685,23 +694,11 @@ async function offlineAnswer(kind, p, request, snapshot) {
 // The whole-history header's answer (/__companion/archive/stats) over the copy.
 async function copyStats(path) {
   const q = new URLSearchParams(path.slice(6)),
-    list = (k) => (q.get(k) || "").split(",").filter(Boolean),
-    days = q.has("days") ? list("days").map(Number) : null,
-    rows = (await offlineRows("shots")).map((r) => r.body),
-    results = list("result").map((v) => VERDICTS.get(v)),
-    presets = list("preset").map(Number),
-    scales = list("scale").map(Number);
+    days = q.get("days")?.split(",").map(Number) || null,
+    rows = (await offlineRows("shots")).map((r) => r.body);
   return {
     stats: statsHeaderOf(rows, days ? 1000 : +q.get("window"), +q.get("active"), days),
-    good: rows
-      .map(headerRecord)
-      .filter(
-        (r) =>
-          eligible(r) &&
-          (!results.length || (r.result < 3 && results.includes(r.result))) &&
-          (!presets.length || presets.includes(r.preset)) &&
-          (!scales.length || scales.includes(scaleKey(r.scale))),
-      ).length,
+    good: rows.map(headerRecord).filter(eligible).length,
     epoch: +q.get("epoch"),
   };
 }

@@ -2,6 +2,7 @@
 import * as R from "./runtime.js?v=__FW_ASSET_TAG__";
 import {
   actionMenu,
+  appendRows,
   archiveChanged,
   archiveHeadings,
   archiveListNote,
@@ -1549,15 +1550,11 @@ function renderShotStats() {
   renderStatsDurChart();
 }
 async function refreshMergedHeader() {
-  const q = statsArchiveQuery(),
-    ready = archiveStatsReady(),
+  const ready = archiveStatsReady(),
     epoch = statsStreamEpoch,
     query =
       "stats?" +
       new URLSearchParams({
-        ...Object.fromEntries(
-          ["result", "preset", "scale"].filter((k) => q[k]).map((k) => [k, q[k]]),
-        ),
         ...statsScope(1000),
         active: statsChosenPreset(),
         epoch,
@@ -1581,13 +1578,13 @@ async function refreshMergedHeader() {
   // Only the header changed: the rows stay as they are.
   if (shotStatsViewActive()) R.paint(renderShotStats);
 }
-// S18: every window smaller than the good shots the list holds under its
-// filters, plus the smallest one that covers them; no choice up to ten. The
-// companion's header adds 500 and 1000 over the whole history; the pressed
-// window is always the one the shown header covers. A selection the filters
-// hide falls to the largest window still shown. While the controller's header
-// stands in for the companion's, the choice stays for its return: the largest
-// button shown covers the same shots.
+// S18: every window smaller than the stored good shots, whatever the list's
+// filter, since the header covers them all, plus the smallest one that covers
+// them; no choice up to ten. The companion's header adds 500 and 1000 over the
+// whole history; the pressed window is always the one the shown header covers.
+// A selection no longer offered falls to the largest window shown. While the
+// controller's header stands in for the companion's, the choice stays for its
+// return: the largest button shown covers the same shots.
 // The window sizes the toolbar's menu offers, the one it marks (none while a
 // date span stands instead), and whether the companion's whole history adds
 // 500 and 1000. The dates are always offered once there is a good shot.
@@ -1949,14 +1946,6 @@ function updateShotLogSentinel() {
     el.textContent = more ? "…" : "";
   }
 }
-// The view's filter, as the companion's whole-history header reads it.
-function statsArchiveQuery() {
-  const q = { sort: R.uiState.shotSort, dir: R.uiState.shotSortDir };
-  for (const [k, v] of Object.entries(R.uiState.shotFilter))
-    if (k === "bad") q.bad = 1;
-    else if (v.length) q[k] = v.join(",");
-  return q;
-}
 // In rating order a new rating moves the row: the archive rows reload in
 // place, so the merge stays a prefix of the companion's order.
 const rateArchivedShot = (r, n, star) =>
@@ -1977,7 +1966,9 @@ function deleteOneShot(r) {
         r,
         "/api/v1/stats/delete",
         () => {
-          R.uiState.shotHistory.shots = R.uiState.shotHistory.shots.filter((s) => s.id !== r.id);
+          R.uiState.shotHistory.shots = R.uiState.shotHistory.shots.filter(
+            (s) => s.id !== r.id || s._archive,
+          );
           R.resetHeroDeck();
           if (typeof R.uiState.shotHistory.total === "number" && R.uiState.shotHistory.total > 0)
             R.uiState.shotHistory.total--;
@@ -2017,7 +2008,7 @@ function focusShotStar(r, star) {
     ?.children[star - 1]?.focus();
 }
 function rateHistoryShot(id, n, star) {
-  const s = R.uiState.shotHistory.shots.find((x) => x && x.id === id),
+  const s = R.uiState.shotHistory.shots.find((x) => x.id === id && !x._archive),
     p = s && s.rating;
   if (s) s.rating = n;
   renderShots();
@@ -3135,15 +3126,7 @@ function applyShotPage(d, mode) {
   R.noteBootId(d.bootId);
   if (d.stats) R.uiState.shotStats = d.stats;
   if (mode === "append" && t) {
-    const s = {};
-    for (const x of R.uiState.shotHistory.shots) s[x.id] = 1;
-    let n = 0;
-    for (const x of a)
-      if (!s[x.id]) {
-        s[x.id] = 1;
-        R.uiState.shotHistory.shots.push(x);
-        n++;
-      }
+    const n = appendRows(R.uiState.shotHistory.shots, a);
     R.uiState.shotHistory.total = t;
     R.uiState.shotHistory.hasMore = !!n && !!d.hasMore;
     return;
@@ -3310,7 +3293,7 @@ function statsStreamFrame(message) {
   // Held rows come back as their id, as in History.
   const held = R.uiState.shotHistory?.shots;
   message.rows = message.rows.map((a) => {
-    const kept = Number.isInteger(a) && held && held.find((x) => x.id === a);
+    const kept = Number.isInteger(a) && held && held.find((x) => x.id === a && !x._archive);
     if (kept) return kept;
     const c = Array.isArray(a) && a.length === cols.length + 1 && a.at(-1);
     if (!c || typeof c !== "object" || Array.isArray(c)) throw Error();
@@ -3397,7 +3380,9 @@ function applyStatsStream(message) {
   );
   if (page.mode === "replace") {
     statsTag = page.tag;
-    if (Number.isInteger(page.good)) statsGood = page.good;
+    // Under a filter `good` counts its matches: the stored count stands.
+    if (Number.isInteger(page.good) && Object.keys(R.uiState.shotFilter).every((k) => k === "bad"))
+      statsGood = page.good;
     // After the page's header, whose presets decide the one to ask for.
     refreshMergedHeader();
   }

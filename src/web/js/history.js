@@ -2,6 +2,7 @@
 import * as R from "./runtime.js?v=__FW_ASSET_TAG__";
 import {
   actionMenu,
+  appendRows,
   archiveHeadings,
   archiveListNote,
   archiveMark,
@@ -195,7 +196,7 @@ function deleteOneHistory(r) {
         "/api/v1/history/delete",
         () => {
           R.uiState.historyData.records = R.uiState.historyData.records.filter(
-            (x) => x.id !== r.id,
+            (x) => x.id !== r.id || x._archive,
           );
           if (typeof R.uiState.historyData.total === "number" && R.uiState.historyData.total > 0)
             R.uiState.historyData.total--;
@@ -290,15 +291,7 @@ function applyHistoryPage(d, mode) {
     t = d.total;
   R.noteBootId(d.bootId);
   if (mode === "append" && t) {
-    const s = {};
-    for (const x of R.uiState.historyData.records) s[x.id] = 1;
-    let n = 0;
-    for (const x of a)
-      if (!s[x.id]) {
-        s[x.id] = 1;
-        R.uiState.historyData.records.push(x);
-        n++;
-      }
+    const n = appendRows(R.uiState.historyData.records, a);
     R.uiState.historyData.total = t;
     R.uiState.historyData.hasMore = !!n && !!d.hasMore;
     return;
@@ -425,7 +418,7 @@ function historyStreamFrame(message) {
   // named, sends records this page already holds as their id.
   const held = R.uiState.historyData?.records;
   message.records = message.records.map(
-    (r) => (Number.isInteger(r) && held && held.find((x) => x.id === r)) || r,
+    (r) => (Number.isInteger(r) && held && held.find((x) => x.id === r && !x._archive)) || r,
   );
   streamArchive("history", message, message.records);
   if (
