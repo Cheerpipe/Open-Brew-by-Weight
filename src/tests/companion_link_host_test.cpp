@@ -1156,6 +1156,16 @@ static void testPolicyEvent() {
   CHECK(strstr(COMPANION_POLICY_EVENT, "\"ttl\":86400") != nullptr);
   CHECK(strstr(COMPANION_STANDBY_EVENT, "\"topic\":\"la_marzocco_standby\"") != nullptr);
   CHECK(strstr(COMPANION_STANDBY_EVENT, "\"ttl\":14400") != nullptr);
+  // One event per episode, and none while the terms are pending, also while a
+  // read has cleared their error.
+  CHECK(companionStateEvent(false, false, 0, 0) == CompanionStateEvent::NONE);
+  CHECK(companionStateEvent(false, false, 1, 0) == CompanionStateEvent::STANDBY);
+  CHECK(companionStateEvent(false, false, 1, 1) == CompanionStateEvent::NONE);
+  CHECK(companionStateEvent(false, false, 0, 1) == CompanionStateEvent::NONE);
+  CHECK(companionStateEvent(false, false, 2, 1) == CompanionStateEvent::STANDBY);
+  CHECK(companionStateEvent(true, false, 1, 0) == CompanionStateEvent::POLICY);
+  CHECK(companionStateEvent(true, true, 1, 0) == CompanionStateEvent::NONE);
+  CHECK(companionStateEvent(false, true, 1, 0) == CompanionStateEvent::NONE);
 }
 
 static void testNoticeDue() {

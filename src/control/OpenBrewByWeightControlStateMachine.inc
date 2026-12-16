@@ -295,8 +295,7 @@ void appendHistoryRecord(HistoryType type, uint32_t durationMs,
     record.flags = HISTORY_FLAG_WALL_TIME;
   }
   record.flags |= extraFlags | (noWeight ? HISTORY_FLAG_NO_WEIGHT : 0);
-  // For the machine's standby rules a warm-up flush is a rinse, however long.
-  noteMachineIntegrationActivity(millis(), emptyShot ? HistoryType::RINSE : type);
+  noteMachineIntegrationActivity(millis(), type, emptyShot);
   // O(1) PSRAM append under the existing store mutex; the deferred flush in
   // ActivationStores::service() performs the flash write outside the loop.
   uint32_t activationId = 0;
@@ -323,11 +322,10 @@ void appendActivationHistory(EndReason reason, bool rinseEnd,
   if (brewEndIsAbandonedStart(reason)) {
     return;
   }
-  appendHistoryRecord(historyTypeFromCycle(
-                          rinseEnd, durationMs,
-                          session.config.bbwProtectionMs),
-                      durationMs, !endedCycleWeightValid(), &end, 0,
-                      endedCycleBrewedNothing());
+  const HistoryType type =
+      historyTypeFromCycle(rinseEnd, durationMs, session.config.bbwProtectionMs);
+  appendHistoryRecord(type, durationMs, !endedCycleWeightValid(), &end, 0,
+                      type == HistoryType::SHOT && endedCycleBrewedNothing());
 }
 
 bool finalizeCycle(EndReason reason, StopperState nextState,

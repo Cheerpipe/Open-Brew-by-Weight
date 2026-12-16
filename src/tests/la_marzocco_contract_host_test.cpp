@@ -757,13 +757,13 @@ int main() {
   assert(!standbyRules.undelivered() && !standbyRules.retrying());
   assert(!due(now + 60 * kMinute - 1) && due(now + 60 * kMinute));
 
-  // Rinse, Other, Power ON and Blocked restart the idle timer only; a rinse
+  // Rinse, Other and Blocked restart the idle timer only; a rinse
   // never postpones the after-shot timer.
   now += 100 * kMinute;
   turnOn(now);
   standbyRules.activity(now, HistoryType::SHOT);
   const uint32_t shotAt = now;
-  const HistoryType minor[] = {HistoryType::RINSE, HistoryType::OTHER, HistoryType::POWER_ON,
+  const HistoryType minor[] = {HistoryType::RINSE, HistoryType::OTHER,
                                HistoryType::NO_SCALE_GUARD_ABORTED};
   for (const HistoryType type : minor) {
     now += kMinute;
@@ -778,6 +778,7 @@ int main() {
   assert(due(now + 30 * kMinute) && rule == Origin::AUTO_SHOT);
   // The wake gesture ends the retries, like a power-on command.
   standbyRules.activity(now + 31 * kMinute, HistoryType::POWER_ON);
+  assert(!due(now + 31 * kMinute));
   assert(!standbyRules.afterShotArmed() && standbyRules.idleArmed() && !standbyRules.retrying());
   // A shot, a backflush and a Full clean each end the retries and start over.
   now += 30 * kMinute;
@@ -794,6 +795,27 @@ int main() {
     standbyRules.activity(now, type);
     assert(!standbyRules.afterShotArmed() && standbyRules.idleArmed());
   }
+  // A long flush that the scale proves empty never starts the after-shot
+  // count, but restarts a running one, also if it ran out meanwhile; after a
+  // failed standby it leaves 30 min, like a rinse.
+  now += kMinute;
+  standbyRules.activity(now, HistoryType::SHOT, true);
+  assert(!standbyRules.afterShotArmed() && standbyRules.idleArmed());
+  standbyRules.activity(now, HistoryType::SHOT);
+  seen.busy = true;
+  now += 15 * kMinute + 5000;
+  assert(!due(now));
+  standbyRules.activity(now, HistoryType::SHOT, true);
+  seen.busy = false;
+  assert(!due(now) && !due(now + 15 * kMinute - 1));
+  assert(due(now + 15 * kMinute) && rule == Origin::AUTO_SHOT);
+  now += 20 * kMinute;
+  standbyRules.activity(now, HistoryType::SHOT, true);
+  assert(!due(now + 30 * kMinute - 1) && !standbyRules.retrying());
+  assert(due(now + 30 * kMinute) && rule == Origin::AUTO_SHOT);
+  now += 40 * kMinute;
+  turnOn(now);
+  standbyRules.activity(now, HistoryType::OTHER);
   // Every activity restarts the idle timer, also after its standby failed.
   assert(!due(now + 59 * kMinute));
   now += 59 * kMinute;
@@ -817,8 +839,8 @@ int main() {
   seen.busy = false;
   assert(due(now + 55 * kMinute + 1) && standbyRules.retrying());
 
-  // Turning the machine on ends the retries and restarts the idle timer, but
-  // leaves an after-shot count that has not run out alone.
+  // Turning the machine on ends the retries and restarts the idle timer and
+  // an after-shot count that has not run out, with the wake gesture too.
   seen.poweredOn = true;
   now += 60 * kMinute;
   assert(!due(now) && !standbyRules.afterShotArmed() && standbyRules.idleArmed());
@@ -826,20 +848,31 @@ int main() {
   now += 70 * kMinute;
   standbyRules.activity(now, HistoryType::SHOT);
   seen.poweredOn = true;
-  assert(!due(now + 5 * kMinute) && standbyRules.afterShotArmed());
-  assert(due(now + 15 * kMinute) && rule == Origin::AUTO_SHOT);
+  assert(!due(now + 14 * kMinute) && standbyRules.afterShotArmed());
+  standbyRules.activity(now + 28 * kMinute, HistoryType::POWER_ON);
+  assert(!due(now + 28 * kMinute) && !due(now + 43 * kMinute - 1));
+  assert(due(now + 43 * kMinute) && rule == Origin::AUTO_SHOT);
 
   // A rule switched off clears its timer and its retries; the idle rule
   // switched on while the machine is on times from that moment.
-  now += 20 * kMinute;
+  now += 50 * kMinute;
   assert(!due(now, 0, 0) && !standbyRules.afterShotArmed() && !standbyRules.idleArmed());
   assert(!due(now + 30 * kMinute, 0, 60) && standbyRules.idleArmed());
   assert(!due(now + 90 * kMinute - 1, 0, 60));
   assert(due(now + 90 * kMinute, 0, 60) && rule == Origin::AUTO_IDLE);
+  // Switching off only the rule that failed ends its warning; the other one
+  // starts clean.
+  now += 100 * kMinute;
+  turnOn(now);
+  standbyRules.activity(now, HistoryType::SHOT);
+  assert(due(now + 15 * kMinute, 15, 240) && due(now + 45 * kMinute, 15, 240));
+  assert(!due(now + 60 * kMinute, 15, 240) && standbyRules.undelivered());
+  assert(!due(now + 61 * kMinute, 0, 240) && !standbyRules.undelivered());
+  assert(due(now + 240 * kMinute, 0, 240) && !standbyRules.retrying());
 
   // Losing sight of the machine, however often, never restarts the idle
   // timer: 60 min after the last use it still runs out.
-  now += 100 * kMinute;
+  now += 300 * kMinute;
   turnOn(now);
   seen.power = Power::UNKNOWN;
   assert(!due(now + 5 * kMinute));
@@ -863,12 +896,32 @@ int main() {
   seen.power = Power::ON_STALE;
   now += 200 * kMinute;
   assert(!due(now) && standbyRules.undelivered() && !due(now + 30 * kMinute - 1));
-  // A second loss does not extend that wait.
+  // Each loss starts that wait again, since the machine may have been turned
+  // on during any of them.
   seen.power = Power::UNKNOWN;
   assert(!due(now + 30 * kMinute - 2));
   seen.power = Power::ON;
-  assert(!due(now + 30 * kMinute - 1));
+  now += 30 * kMinute - 1;
+  assert(!due(now) && !due(now + 30 * kMinute - 1));
   assert(due(now + 30 * kMinute) && rule == Origin::AUTO_SHOT);
+  // So does a loss after a standby that was sent and never confirmed.
+  now += 100 * kMinute;
+  turnOn(now);
+  standbyRules.activity(now, HistoryType::SHOT);
+  seen.power = Power::ON_STALE;
+  assert(due(now + 15 * kMinute));
+  seen.power = Power::UNKNOWN;
+  assert(!due(now + 30 * kMinute));
+  seen.power = Power::ON;
+  assert(!due(now + 44 * kMinute) && !due(now + 74 * kMinute - 1) && due(now + 74 * kMinute));
+  // A count that ran out weeks ago, with the power unknown, still acts.
+  now += 100 * kMinute;
+  turnOn(now);
+  seen.power = Power::UNKNOWN;
+  for (int hour = 0; hour < 26 * 24; ++hour, now += 60 * kMinute) assert(!due(now));
+  seen.power = Power::ON;
+  assert(standbyRules.undelivered() && !due(now) && !due(now + 30 * kMinute - 1));
+  assert(due(now + 30 * kMinute) && rule == Origin::AUTO_IDLE);
   // The timers survive the millis() wraparound.
   now = UINT32_MAX - 5 * kMinute;
   turnOn(now);

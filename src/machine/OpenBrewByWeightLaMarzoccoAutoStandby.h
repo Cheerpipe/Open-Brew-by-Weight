@@ -38,21 +38,25 @@ class LaMarzoccoAutoStandbyTracker {
   };
 
   // Every entry restarts the idle timer, rinses and blocked attempts
-  // included; only a shot, a backflush or a Full clean restarts the other.
+  // included; only a shot, a backflush or a Full clean starts the other. A
+  // flush as long as a shot that the scale proves empty never starts it, but
+  // restarts it while it runs: somebody is about to brew.
   // Anything else leaves an after-shot standby due, kRetryMs from now if it
   // was already being retried, except the wake gesture: it asks for the
-  // machine, like a power-on command.
-  void activity(uint32_t now, HistoryType type) {
+  // machine, like a power-on command, and the next service() treats it so.
+  void activity(uint32_t now, HistoryType type, bool emptyShot = false) {
     idle_ = {true, now};
-    if (type == HistoryType::SHOT || type == HistoryType::BACKFLUSH ||
-        type == HistoryType::CLEANING) {
+    if (emptyShot) {
+      afterShot_.startedAtMs = now;
+    } else if (type == HistoryType::SHOT || type == HistoryType::BACKFLUSH ||
+               type == HistoryType::CLEANING) {
       settle();
       afterShot_ = {true, now};
-    } else {
-      if (hold_.armed && type == HistoryType::POWER_ON) afterShot_.armed = false;
-      if (!afterShot_.armed) settle();
-      if (hold_.armed) hold_.startedAtMs = now;
+      return;
     }
+    if (type == HistoryType::POWER_ON) wakeGesture_ = true;
+    if (!afterShot_.armed) settle();
+    if (hold_.armed) hold_.startedAtMs = now;
   }
 
   // Names the rule that ran out in `rule`; 0 minutes means the rule is off.
@@ -65,12 +69,18 @@ class LaMarzoccoAutoStandbyTracker {
     // OFF_STALE is no proof: it also follows a command the machine may ignore.
     const bool off = observed.power == LaMarzoccoAssumedPower::OFF;
     const bool unknown = observed.power == LaMarzoccoAssumedPower::UNKNOWN;
-    if (observed.poweredOn) {
-      // Somebody wants it on: an after-shot standby still due is withdrawn.
+    if (observed.poweredOn || wakeGesture_) {
+      // Somebody wants it on: an after-shot standby still due is withdrawn and
+      // a count still running starts again.
       if (hold_.armed || due(afterShot_, afterShotMinutes, now)) afterShot_.armed = false;
+      afterShot_.startedAtMs = now;
       idle_ = {true, now};
+      wakeGesture_ = false;
       settle();
     }
+    // A count nobody resets stays due past the half range of millis().
+    for (Timer *timer : {&afterShot_, &idle_})
+      if (due(*timer, kOldestMinutes, now)) timer->startedAtMs = now - kOldestMinutes * 60000U;
     if (off || afterShotMinutes == 0) afterShot_.armed = false;
     if (off || idleMinutes == 0) idle_.armed = false;
     // An enabled idle rule always times a machine that is on, from when it
@@ -79,14 +89,17 @@ class LaMarzoccoAutoStandbyTracker {
     if (!afterShot_.armed && !idle_.armed) settle();
     if (due(hold_, kRetryMinutes, now)) hold_.armed = false;
     // While its power was unknown the machine may have been turned on
-    // elsewhere: whoever did gets time to use it. A wait in progress is not
-    // extended, so an unstable link cannot postpone a rule forever.
-    if (on && unknown_ && !hold_.armed) hold_ = {true, now};
+    // elsewhere: whoever did gets the whole wait, also when one was running
+    // since an earlier standby.
+    if (on && unknown_) hold_ = {true, now};
     unknown_ = unknown;
     if (on) waiting_ = false;
 
     const bool afterShotDue = due(afterShot_, afterShotMinutes, now);
-    if (!afterShotDue && !due(idle_, idleMinutes, now)) return Action::NONE;
+    if (!afterShotDue && !due(idle_, idleMinutes, now)) {
+      forgetAttempts();  // The rule they were for was switched off or given longer.
+      return Action::NONE;
+    }
     rule = afterShotDue ? LaMarzoccoRequestOrigin::AUTO_SHOT : LaMarzoccoRequestOrigin::AUTO_IDLE;
     if (unknown) {
       if (!hold_.armed && (due(afterShot_, afterShotMinutes + kRetryMinutes, now) ||
@@ -116,6 +129,9 @@ class LaMarzoccoAutoStandbyTracker {
 #endif
 
  private:
+  // Longer than any delay plus kRetryMinutes.
+  static constexpr uint32_t kOldestMinutes = 24U * 60U;
+
   struct Timer {
     bool armed = false;
     uint32_t startedAtMs = 0;
@@ -125,9 +141,13 @@ class LaMarzoccoAutoStandbyTracker {
     return timer.armed && tickReached(now, timer.startedAtMs + minutes * 60000U);
   }
 
-  void settle() {
-    hold_.armed = undelivered_ = waiting_ = false;
+  void forgetAttempts() {
+    undelivered_ = waiting_ = false;
     sent_ = 0;
+  }
+  void settle() {
+    hold_.armed = false;
+    forgetAttempts();
   }
 
   Timer afterShot_;
@@ -137,6 +157,7 @@ class LaMarzoccoAutoStandbyTracker {
   bool undelivered_ = false;
   bool unknown_ = false;
   bool waiting_ = false;
+  bool wakeGesture_ = false;
 };
 
 }  // namespace openbrewbyweight

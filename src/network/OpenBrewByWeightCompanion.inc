@@ -1306,22 +1306,24 @@ void OpenBrewByWeightNetwork::companionSendWork(void *context) {
       }
       if (noticeDropped && self.companionRecords_ != nullptr)
         self.companionRecords_->toldShots = self.companionRecords_->toldHistory = 0;
-      if (eventDropped) {
-        // Dropped for a hold: the shot or the state is looked at again after it.
-        CompanionShotEvents &events = g_companion.shotEvents;
-        if (job.stateEvent == CompanionStateEvent::POLICY) {
-          events.policySent = false;
-        } else if (job.stateEvent == CompanionStateEvent::STANDBY) {
-          events.standbyTold = 0;
-        } else {
-          events.afterMs = job.eventFrom;
-          events.epoch = 0;
-          --events.sent;
-        }
-      }
     }
     if (done != 0) httpd_sess_update_lru_counter(self.server_, fd);
     if (!sent && !deferred) (void)httpd_sess_trigger_close(self.server_, fd);
+  }
+  // Dropped for a hold or lost with its link: the shot or the state is looked
+  // at again after it.
+  if (eventDropped || (!sent && !deferred && job.eventBody != 0xFF && job.eventBody >= done)) {
+    TaskLockGuard lock(self.dataMux_);
+    CompanionShotEvents &events = g_companion.shotEvents;
+    if (job.stateEvent == CompanionStateEvent::POLICY) {
+      events.policySent = false;
+    } else if (job.stateEvent == CompanionStateEvent::STANDBY) {
+      events.standbyTold = 0;
+    } else {
+      events.afterMs = job.eventFrom;
+      events.epoch = 0;
+      --events.sent;
+    }
   }
   if (deferred) {
     // The unsent bodies move to the front, in order; the job stays pending.

@@ -18,7 +18,8 @@ void serviceMachineIntegrationScaleLink([[maybe_unused]] uint32_t now,
                                         [[maybe_unused]] bool disconnectCommanded,
                                         [[maybe_unused]] bool machineBusy) {}
 void noteMachineIntegrationActivity([[maybe_unused]] uint32_t now,
-                                    [[maybe_unused]] HistoryType type) {}
+                                    [[maybe_unused]] HistoryType type,
+                                    [[maybe_unused]] bool emptyShot) {}
 void serviceMachineIntegrationMachinePower([[maybe_unused]] uint32_t now,
                                            [[maybe_unused]] bool scaleLinkUp,
                                            [[maybe_unused]] bool scaleSupportsPowerOff,

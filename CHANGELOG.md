@@ -16,7 +16,10 @@ Web UI footer.
   [notification](docs/features/notifications.md#machine-left-on) in **Settings →
   This device**.
 - **Warm-up flushes aren't shots:** with a connected scale, a long flush that
-  leaves less than 2 g no longer starts **Standby after a shot**.
+  leaves less than 2 g no longer starts **Standby after a shot**. If that count
+  is already running, the flush starts it again.
+- **Turning the machine on counts as use:** it also starts a running **Standby
+  after a shot** count again, so the machine doesn't go off moments later.
 - **Finish a cleaning without Admin:** only starting a guided cleaning needs
   Admin unlocked. If you reload or reopen the Web UI halfway, you can still
   confirm the next basket, stop, or rinse. Before, **Stop cleaning** seemed to

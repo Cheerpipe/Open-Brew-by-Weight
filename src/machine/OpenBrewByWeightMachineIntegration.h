@@ -43,7 +43,9 @@ inline void serviceMachineIntegrationScaleLink(uint32_t, bool, uint32_t,
                                                uint8_t, bool, bool) {}
 inline uint32_t hostMachineActivityCount = 0;
 inline HistoryType hostMachineActivity{};
-inline void noteMachineIntegrationActivity(uint32_t, HistoryType type) {
+inline bool hostMachineEmptyShot = false;
+inline void noteMachineIntegrationActivity(uint32_t, HistoryType type, bool emptyShot) {
+  hostMachineEmptyShot = emptyShot;
   ++hostMachineActivityCount;
   hostMachineActivity = type;
 }
@@ -115,8 +117,9 @@ void serviceMachineIntegrationScaleLink(uint32_t now, bool scaleLinkUp,
                                         uint8_t scaleDisconnectReason,
                                         bool disconnectCommanded, bool machineBusy);
 // Every activation-history entry as it is recorded (control task), for the
-// machine's standby rules.
-void noteMachineIntegrationActivity(uint32_t now, HistoryType type);
+// machine's standby rules. emptyShot: a shot by its length that the scale
+// proves empty.
+void noteMachineIntegrationActivity(uint32_t now, HistoryType type, bool emptyShot);
 // Forwards one machine power observation per control loop plus the scale
 // link's ability to accept a power-off command; the integration decides
 // whether the connected scale is switched off and publishes its discovery

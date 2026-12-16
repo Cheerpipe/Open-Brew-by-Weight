@@ -933,7 +933,7 @@ if (!laMarzoccoMachinePower.includes('LA_MARZOCCO_SCALE_OFF_WITH_MACHINE') ||
       path.join(sketchDir, 'control', 'OpenBrewByWeightControlStateMachine.inc'), 'utf8');
   if (!entrypoints.includes('loopMachineBusy,\n      relayCircuitClosed() || cleaning.active() ||\n          (backflushObservation.busy() && !backflushObservation.abandoned));') ||
       !entrypoints.includes('relayCircuitClosed() || backflushObservation.busy()') ||
-      !control.includes('noteMachineIntegrationActivity(millis(), emptyShot ? HistoryType::RINSE : type);') ||
+      !control.includes('noteMachineIntegrationActivity(millis(), type, emptyShot);') ||
       !integration.includes('if (standbyBlocked && !autoStandbyBlocked) service.withdrawAutomaticStandby();') ||
       (integration.match(/powerOnAccepted\.store\(true/g) || []).length !== 2 ||
       !integration.includes('request.type = LaMarzoccoRequestType::SET_STANDBY;\n      request.origin = rule;') ||

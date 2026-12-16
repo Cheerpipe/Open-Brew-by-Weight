@@ -678,10 +678,12 @@ as a backstop. Both are off by default, and both need a connected account and
 - **Standby after a shot** — the Micra goes to standby a set time after your
   last shot, backflush or guided cleaning: **5**, **10**, **15** (the
   default), **20** or **30 min**. Each new shot, backflush or cleaning starts
-  the count again. Rinses and other short paddle uses don't, and with a
-  connected scale neither does a long warm-up flush that leaves less than 2 g
-  on it. Without a scale the controller can't tell a long flush from a shot,
-  so use a [quick rinse](quick-rinse.md) to warm up.
+  the count again. Rinses and other short paddle uses don't. With a connected
+  scale, a long warm-up flush that leaves less than 2 g on it never starts the
+  count; if the count is already running, it starts again, so the machine
+  doesn't go off as you get ready for the next shot. Without a scale the
+  controller can't tell a long flush from a shot, so use a
+  [quick rinse](quick-rinse.md) to warm up.
 - **Standby when idle** — the Micra goes to standby once nobody has used it
   for a set time: **30 min**, **45 min**, **1 h** (the default), **1 h 30
   min**, **2 h**, **3 h** or **4 h**. Any paddle use counts, rinses included,
@@ -720,18 +722,24 @@ count starts with your next shot.
 A standby can get lost, for example because the internet is down. While the
 controller sees the machine on and nobody uses it, it asks again every 30
 minutes until the machine is off. A new shot, backflush or cleaning ends that
-and starts the counts again, and so does turning the machine on from Home,
-Home Assistant, the scale or the paddle. A rinse only moves an after-shot standby to 30
-minutes after it.
+and starts the counts again. A rinse or a warm-up flush only moves an
+after-shot standby to 30 minutes after it.
 
-Losing the connection doesn't restart the idle count. If a count runs out while
-the controller can't tell whether the machine is on, it sends nothing and waits
-until it can. From then on it gives you at least 30 minutes, in case you turned
-the machine on from the La Marzocco app in the meantime.
+Turning the machine on from Home, Home Assistant, the scale or the paddle also
+ends it and starts the idle count again. If the after-shot count is still
+running at that moment, it starts again too.
+
+Losing the connection doesn't restart the idle count. For the first 15 minutes
+the controller assumes that the machine is still as it last saw it, so the
+counts go on as usual. After that it can't tell whether the machine is on: it
+sends nothing and waits until it can. From then on it gives you at least 30
+minutes, in case you turned the machine on from the La Marzocco app in the
+meantime.
 
 When two standbys in a row didn't work, or the controller still can't see the
 machine 30 minutes after a count ran out, a card on Home says that the machine
-may still be on. It goes away once the machine is off or back in use. You can also
+may still be on. It goes away once the machine is off or back in use, or when
+you switch off the rule. You can also
 [get a notification](../features/notifications.md#machine-left-on).
 
 ### Power entries in the log

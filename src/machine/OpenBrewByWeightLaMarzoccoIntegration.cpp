@@ -153,8 +153,8 @@ bool machineIntegrationReportsPower() {
           LA_MARZOCCO_OBSERVE_STATE) != 0;
 }
 
-void noteMachineIntegrationActivity(uint32_t now, HistoryType type) {
-  autoStandby.activity(now, type);
+void noteMachineIntegrationActivity(uint32_t now, HistoryType type, bool emptyShot) {
+  autoStandby.activity(now, type, emptyShot);
   service.withdrawAutomaticStandby();
 }
 

@@ -204,8 +204,8 @@ bool OpenBrewByWeightNetwork::companionShotEventBody(uint8_t &count, bool syncHo
 // Network task: a device wants events and has not been told that La Marzocco
 // refuses the account until its terms are accepted, or that a standby rule could
 // not put the machine in standby; pending terms explain that one, so they go
-// alone. States, not instants, so a link or a device that arrives later still
-// hears of them.
+// alone until a new machine sample proves them accepted. States, not instants,
+// so a link or a device that arrives later still hears of them.
 CompanionStateEvent OpenBrewByWeightNetwork::companionStateEventDue() const {
   {
     TaskLockGuard lock(dataMux_);
@@ -219,10 +219,7 @@ CompanionStateEvent OpenBrewByWeightNetwork::companionStateEventDue() const {
   CompanionShotEvents &events = g_companion.shotEvents;
   if (events.policySent && companionPolicyEventRearmed(required, sampleAtMs, events.policyAtMs))
     events.policySent = false;
-  // cppcheck-suppress knownConditionTrueFalse ; builds without La Marzocco stub companionPolicyRequired() to false; Linea Micra builds send the terms event
-  if (required) return events.policySent ? CompanionStateEvent::NONE : CompanionStateEvent::POLICY;
-  // Episodes only count up, and 0 means none.
-  return undelivered > events.standbyTold ? CompanionStateEvent::STANDBY : CompanionStateEvent::NONE;
+  return companionStateEvent(required, events.policySent, undelivered, events.standbyTold);
 }
 
 // httpd: a record frame built in statusJson after COMPANION_RECORD_ORIGIN,

@@ -492,7 +492,8 @@ on unread, and holds no notification wording and no shot rule.
   events: shots that ended before it never notify. `ps` is a sync request: it waits
   for the end of a sync hold.
 - **`ev`.** `topic` and `key` are opaque strings (at most 32 and 64 bytes), `ttl` is
-  how long a push service may hold the message, in seconds, and `d` is an object of at
+  how long the message stays useful, in seconds: the companion retries within it while
+  it has no internet, and the push service holds the message for what is left. `d` is an object of at
   most 1 KiB. A malformed `ev` closes the link. `ev` is a sync body: it never crosses
   during a hold, and leaves in the pass that finds the store saved after one.
 - **`shot_result`.** `d` is
@@ -516,8 +517,9 @@ on unread, and holds no notification wording and no shot rule.
   14400. It fires when a standby rule could not put the machine in standby: two standbys
   15 minutes or more apart did not work, or a rule ran out 30 minutes ago and the
   machine's power is still unknown. It is a state like the terms event, told once per
-  episode; the episode ends when the machine is confirmed off or used again. While the
-  terms are pending only their own event goes. A restart forgets the episode.
+  episode; the episode ends when the machine is confirmed off or used again, or
+  when its rule is switched off. While the terms are pending, until a machine sample
+  newer than their event, only their own event goes. A restart forgets the episode.
 
 ### Sync holds
 

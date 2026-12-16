@@ -1174,6 +1174,15 @@ inline bool companionPolicyEventRearmed(bool required, uint32_t sampleAtMs, uint
   return !required && sampleAtMs != 0 && static_cast<int32_t>(sampleAtMs - sentAtMs) > 0;
 }
 
+// Terms told and not rearmed are still pending, whatever the error reads now.
+// Standby episodes only count up, and 0 means none.
+inline CompanionStateEvent companionStateEvent(bool policyRequired, bool policySent,
+                                               uint32_t undelivered, uint32_t standbyTold) {
+  if (policySent) return CompanionStateEvent::NONE;
+  if (policyRequired) return CompanionStateEvent::POLICY;
+  return undelivered > standbyTold ? CompanionStateEvent::STANDBY : CompanionStateEvent::NONE;
+}
+
 struct CompanionState {
   CompanionStored stored = {};
   CompanionShotEvents shotEvents = {};

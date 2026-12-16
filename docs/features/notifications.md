@@ -69,8 +69,9 @@ once each time, and the controller keeps trying on its own. If your phone is off
 notification can still reach it within 4 hours.
 
 This needs the companion connected to the internet. When your home's connection is down,
-the notification can't leave either, so keep the machine's own standby timer as the
-backstop.
+the notification waits and goes out within about 5 minutes of the connection coming
+back, if that happens within 4 hours. By then the machine may already be off: Home shows
+its current state. Keep the machine's own standby timer as the backstop.
 
 ## What to expect
 
