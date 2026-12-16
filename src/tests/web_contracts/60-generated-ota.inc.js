@@ -1410,6 +1410,16 @@ if (!codeIncludes(js, 'withPollGate(async()=>{if(scanBusy||!webUiPollingActive()
         throw new Error(label + ' must require admin unlock');
       }
     }
+    // Admin starts a cleaning; any claimed page can confirm, stop or rinse it.
+    {
+      const body = blockAt(network, 'esp_err_t OpenBrewByWeightNetwork::cleaningHandler(');
+      const gate = body.indexOf('if (index == 0 && !self.requireAdminUnlock(request)) {');
+      if (!body.includes('actions[] = {"start", "rinse", "confirm", "stop"}') ||
+          body.split('requireAdminUnlock').length !== 2 || gate < 0 ||
+          gate > body.indexOf('self.enqueueAcceptedCommand(')) {
+        throw new Error('Only starting a guided cleaning may require the Admin unlock');
+      }
+    }
     // D1, AC1: record deletion needs the caller's Admin unlock before any body
     // parse or store mutation; GET /api/v1/auth reports it without touching it.
     for (const handler of ['shotsClearHandler', 'shotsDeleteHandler', 'historyClearHandler',

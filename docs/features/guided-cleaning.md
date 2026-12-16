@@ -44,6 +44,10 @@ step. While the panel is open, your phone or tablet keeps its screen on so the
 countdown stays in view; this needs the Web UI opened over HTTPS, such as
 through [the companion](companion.md).
 
+Admin is needed only to start. If you reload or close the Web UI halfway, open
+it again and carry on: you can confirm the next basket, stop, or rinse without
+the Admin password.
+
 While a cleaning runs, the controller does not accept setting changes or
 firmware updates; save them after it ends.
 

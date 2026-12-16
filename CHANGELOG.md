@@ -4,6 +4,14 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## Unreleased
+
+- **Finish a cleaning without Admin:** only starting a guided cleaning needs
+  Admin unlocked. If you reload or reopen the Web UI halfway, you can still
+  confirm the next basket, stop, or rinse. Before, **Stop cleaning** seemed to
+  do nothing after reopening the page. See
+  [Guided cleaning](docs/features/guided-cleaning.md#start-the-cleaning).
+
 ## 2.5.0 — 2026-12-15
 
 - **Standby on its own:** on a La Marzocco machine, **Settings → Machine

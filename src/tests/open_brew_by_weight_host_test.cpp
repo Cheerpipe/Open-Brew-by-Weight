@@ -1288,6 +1288,9 @@ void cl02_web_stop_opens_and_rinse_clears_the_cleaner() {
   CHECK(clearHistoryLog());  // Clearing History forgets it at the next publish.
   publishControlStatus();
   CHECK(!cleaningRinseNeeded && !publishedControlStatus.cleaningRinseNeeded);
+  cleaningCommand(WebCommandType::CLEANING_RINSE);  // Nothing to rinse out.
+  CHECK(!cleaning.active() && stopperState == StopperState::REQUIRES_OFF);
+  cleaningRinseNeeded = true;
   cleaningCommand(WebCommandType::CLEANING_RINSE);  // Paddle still ON.
   CHECK(stopperState == StopperState::CLEANING);
   CHECK(cleaning.status(millis()).stage == 2 && !cleaning.status(millis()).confirmed);

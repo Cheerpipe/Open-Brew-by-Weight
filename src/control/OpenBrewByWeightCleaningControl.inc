@@ -53,9 +53,11 @@ void endCleaning(CleaningEnd end) {
 
 bool beginCleaning(bool rinseOnly) {
   // REQUIRES_OFF admits a start: the program waits for OFF itself, so a
-  // rinse offered right after a stop does not wait for the paddle first.
+  // rinse offered right after a stop does not wait for the paddle first. The
+  // rinse needs no Admin, so idle it runs only while cleaner may be left.
   const bool wasActive = cleaning.active();
-  if (!wasActive && ((stopperState != StopperState::READY &&
+  if (!wasActive && ((rinseOnly && !cleaningRinseNeeded) ||
+                     (stopperState != StopperState::READY &&
                       stopperState != StopperState::REQUIRES_OFF) || session.active ||
                      machineIsRunning() || machineWakePassthroughActive ||
                      backflushObservation.busy() || !firmwareInitializationComplete ||

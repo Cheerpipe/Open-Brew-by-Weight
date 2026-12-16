@@ -1408,9 +1408,12 @@ the run: whole minutes above 60 s, seconds below), `cleaning.rinseNeeded`,
 `cleaningReminderEnabled` in `/api/v1/config`, which needs Admin unlock).
 Countdowns change once per second only
 while a phase runs. The state is `CLEANING` while a run is active. The Web UI
-drives it with `POST /api/v1/control/cleaning` and `{"action":"start"|"rinse"|"confirm"|"stop"}`
-after Admin unlock; the result arrives as `lastCommand`, where an action the
-current state refuses ends `FAILED`. It is not a public integration route
+drives it with `POST /api/v1/control/cleaning` and `{"action":"start"|"rinse"|"confirm"|"stop"}`.
+Only `start` needs the Admin unlock (`401 ADMIN_LOCKED`); the others need just
+the claim, so a page reopened during a run can finish or stop it. The result
+arrives as `lastCommand`, where an action the current state refuses ends
+`FAILED`; with no run active, `rinse` is refused unless `cleaning.rinseNeeded`
+is true. It is not a public integration route
 and is unaffected by remote machine control: the barista's paddle or press
 still starts all water.
 

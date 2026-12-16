@@ -156,11 +156,10 @@ esp_err_t OpenBrewByWeightNetwork::stateOverrideHandler(httpd_req_t *request) {
 
 // Guided cleaning never starts water itself (the barista's paddle or press
 // does), so it is not gated by remote machine control. Control decides.
+// Only a new cleaning needs Admin: a page reopened meanwhile, its unlock gone
+// with the old one, can still stop the run, finish it or rinse the cleaner out.
 esp_err_t OpenBrewByWeightNetwork::cleaningHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
-  if (!self.requireAdminUnlock(request)) {
-    return ESP_OK;
-  }
   const esp_err_t bodyStatus =
       self.lockJsonBody(request, nullptr, "JSON_BODY_REQUIRED");
   if (bodyStatus != ESP_OK) {
@@ -182,6 +181,9 @@ esp_err_t OpenBrewByWeightNetwork::cleaningHandler(httpd_req_t *request) {
   if (!parsed || index == 4) {
     return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD",
                      nullptr, "ACTION_FIELD_INVALID");
+  }
+  if (index == 0 && !self.requireAdminUnlock(request)) {
+    return ESP_OK;
   }
   return self.enqueueAcceptedCommand(
       request, static_cast<WebCommandType>(static_cast<uint8_t>(WebCommandType::CLEANING_START) + index),

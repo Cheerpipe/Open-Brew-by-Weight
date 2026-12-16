@@ -1131,9 +1131,11 @@ within 30 seconds, none expected during the sync hold the closed relay starts.
 `CleaningProgram` (`OpenBrewByWeightCleaning.h`) is a pure sequencer over the
 build profile's `cleaning_program`; `OpenBrewByWeightCleaningControl.inc` is
 its only owner and translates its outputs through the machine façade. A Web
-command (`/api/v1/control/cleaning`, Admin unlock) starts it from `READY` or
-`REQUIRES_OFF` with no session, backflush observation or maintenance lease, and
-enters `CLEANING`. Every loop, `serviceMachineWakeGesture` consumes the
+command (`/api/v1/control/cleaning`) starts it from `READY` or `REQUIRES_OFF`
+with no session, backflush observation or maintenance lease, and enters
+`CLEANING`. A new cleaning needs the Admin unlock; confirming, stopping and
+rinsing do not, so control starts a rinse on its own only while
+`cleaningRinseNeeded` says cleaner may be left. Every loop, `serviceMachineWakeGesture` consumes the
 intention for the program; `stateMachineTask` then returns early.
 
 Views: `ARM` (basket gate; water needs a Web confirmation and, on a paddle,
