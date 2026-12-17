@@ -257,6 +257,10 @@ host_test(la_marzocco_observation_host_test
 target_include_directories(la_marzocco_observation_host_test PRIVATE "${CJSON_INCLUDE_DIR}")
 target_link_libraries(la_marzocco_observation_host_test PRIVATE "${CJSON_LIBRARY}")
 host_test(la_marzocco_local_state_host_test LABEL "host;network;control")
+host_test(la_marzocco_ble_protocol_host_test LABEL "host;ble")
+target_include_directories(la_marzocco_ble_protocol_host_test PRIVATE "${CJSON_INCLUDE_DIR}")
+target_link_libraries(la_marzocco_ble_protocol_host_test PRIVATE "${CJSON_LIBRARY}")
+set_tests_properties(la_marzocco_ble_protocol_host_test PROPERTIES LABELS "host;ble")
 host_test(la_marzocco_websocket_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_HOST_TEST
   SOURCES "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoccoObservation.cpp"
   LABEL "host;network;control;concurrency")
