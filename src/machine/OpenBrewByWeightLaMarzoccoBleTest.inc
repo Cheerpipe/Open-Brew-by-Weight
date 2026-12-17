@@ -84,7 +84,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleTest() {
   if (!running) {
     if (bleTestLink_ && (!ble_.linked() || millis() - bleTestHoldAtMs_ >= kBleTestHoldMs)) {
       bleTestLink_ = false;
-      ble_.close();
+      if (!routePolicy_.wantsLink()) ble_.close();
     }
     return;
   }

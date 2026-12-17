@@ -114,6 +114,15 @@ struct LaMarzoccoBleTestTest : LaMarzoccoServiceHarness {
     assert(!blesim::link.connected && t.service.ble_.state() == LaMarzoccoBleState::IDLE);
     assert(blesim::called("connect") == 1);
   }
+  static void theRouteKeepsATestsLink() {
+    LaMarzoccoBleTestTest t;
+    t.stepMs = 50;
+    assert(t.press(Test::CONNECT) == "ok");
+    cloud.reachable = false;
+    t.network(false);
+    t.run(12 * 60000);
+    assert(blesim::link.connected && blesim::called("connect") == 1);
+  }
   static void nothingMovesWithoutAButton() {  // C01
     LaMarzoccoBleTestTest t;
     t.stepMs = 250;
@@ -138,5 +147,6 @@ int main() {
   Test::whatIsRefused();
   Test::aShotStopsTheOrder();
   Test::aForgottenLinkCloses();
+  Test::theRouteKeepsATestsLink();
   Test::anotherMachineClosesIt();
 }
