@@ -36,6 +36,7 @@ inline unsigned logged(const std::string &text) {
 #undef gettimeofday
 #include "machine/OpenBrewByWeightLaMarzoccoObservation.cpp"
 #include "la_marzocco_ble_sim.h"
+#include "../../idf/components/OpenBrewByWeightBleRuntime/OpenBrewByWeightBleLease.cpp"
 #include "machine/OpenBrewByWeightLaMarzoccoBle.cpp"
 
 uint8_t firmwareModeRaw = static_cast<uint8_t>(openbrewbyweight::FirmwareMode::FULL);
@@ -61,12 +62,7 @@ void addDebugEventDetail(openbrewbyweight::DebugCategory, openbrewbyweight::Debu
 void shotTraceNoteLaMarzoccoRx(uint32_t) {}
 void shotTraceNoteLaMarzoccoSubscribed(bool) {}
 
-// The machine as it is, and what the cloud knows and says about it.
-struct HostMachine {
-  bool on = true;
-  unsigned targetDeciC = 930;
-  std::string token = std::string(64, 'a');
-};
+// What the cloud knows and says about the machine.
 struct HostCloud {
   bool reachable = true;       // Every connection fails when it is not.
   bool online = true;          // The cloud's own link with the machine.
@@ -78,7 +74,6 @@ struct HostCloud {
   // What it would say now; a test can freeze an old one.
   std::function<std::string()> dashboard;
 };
-inline HostMachine machine;
 inline HostCloud cloud;
 inline unsigned requested(const std::string &request) {
   unsigned count = 0;
@@ -303,6 +298,7 @@ uint32_t ulTaskNotifyTake(int, TickType_t ticks) {
   auto *harness = openbrewbyweight::LaMarzoccoServiceHarness::current;
   assert(harness != nullptr);
   serviceSocket();
+  blesim::pump();
   if (host::onWait) host::onWait();
   if (harness->idle()) throw host::Idle{};
   host::nowMs += std::min<uint64_t>(ticks, harness->stepMs);

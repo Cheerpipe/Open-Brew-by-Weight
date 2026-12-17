@@ -3,6 +3,7 @@
 // What the machine says and understands over Bluetooth, as measured on a
 // Linea Micra. Pure text and bytes: no link, no state, no permissions.
 
+#include "OpenBrewByWeightLaMarzoccoBleRecord.h"
 #include "OpenBrewByWeightLaMarzoccoTypes.h"
 
 #include <cJSON.h>
@@ -33,7 +34,6 @@ inline Characteristic characteristicFor(const uint8_t (&uuid)[kUuidBytes]) {
   return static_cast<Characteristic>(index);
 }
 
-inline constexpr size_t kTokenCapacity = 129;
 // The longest attribute value Bluetooth allows; a longer answer is refused.
 inline constexpr size_t kAnswerCapacity = 512;
 inline constexpr size_t kCommandCapacity = 112;
@@ -43,7 +43,7 @@ inline constexpr char kMachineMode[] = "machineMode";
 inline constexpr char kBoilers[] = "boilers";
 
 inline bool validToken(const char *token) {
-  return laMarzoccoBoundedText(token, kTokenCapacity, false);
+  return laMarzoccoBoundedText(token, LA_MARZOCCO_BLE_TOKEN_CAPACITY, false);
 }
 
 // The advertised name is MICRA_<serial>. Nothing else is ever contacted.

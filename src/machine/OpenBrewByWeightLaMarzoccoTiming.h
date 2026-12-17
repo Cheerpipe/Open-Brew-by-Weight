@@ -80,6 +80,16 @@ inline constexpr uint32_t kGateRetryMs = 1000;
 // then is its one extra request made, and the Bluetooth link let go.
 inline constexpr uint32_t kCloudSteadyMs = 60000;
 inline constexpr uint32_t kBleTokenRetryMs = 24U * 60U * 60U * 1000U;
+// The limits of each step of a Bluetooth link. The host gives up a connection
+// by itself after kBleConnectMs, but may try again up to three times; the
+// client cancels it at kBleConnectLimitMs, before its turn expires.
+inline constexpr uint32_t kBleConnectMs = 5000;
+inline constexpr uint32_t kBleConnectLimitMs = 6000;
+inline constexpr uint32_t kBlePrepareMs = 5000;
+inline constexpr uint32_t kBleAuthenticateMs = 3000;
+inline constexpr uint32_t kBleTokenRereadMs = 50;
+inline constexpr uint32_t kBleStepMs = 2000;
+inline constexpr uint32_t kBleCloseMs = 5000;
 inline constexpr uint32_t kHttpTimeoutMs = 10000;
 // The cloud silently drops keep-alive sockets idle for ~3-5 min (reuse
 // observed fine at 189 s, dead from 309 s); reconnect before that window.
