@@ -46,7 +46,8 @@ portMUX_TYPE gMux = portMUX_INITIALIZER_UNLOCKED;
 // attempt or request they belong to: one that has ended is ignored.
 struct Mailbox {
   char wantedSerial[LA_MARZOCCO_SERIAL_CAPACITY] = {};
-  LaMarzoccoBleAddress heard;
+  LaMarzoccoBleAddress found;
+  OpenBrewByWeightLaMarzoccoBle::Heard heard;
   uint32_t attempt = 0, request = 0;  // 0: none.
   int32_t linkCode = 0, requestStatus = 0;
   uint8_t *answer = nullptr;
@@ -54,6 +55,7 @@ struct Mailbox {
   uint16_t values[kCharacteristics] = {};
   uint16_t length = 0;
   bool connected = false, ended = false, answered = false;
+  bool byService = false, named = false;
 } gMail;
 uint32_t gLastNumber = 0;            // Client task only.
 std::atomic<BleLease> gTurn{0};      // Returned from callbacks too.
@@ -70,14 +72,21 @@ void wake() {
 }
 bool reached(uint32_t now, uint32_t since, uint32_t ms) { return now - since >= ms; }
 
-// Host task. Runs for every named advertisement while an address is wanted.
+// Host task. Runs for every advertisement while an address is wanted.
 void onAdvertisement(const OpenBrewByWeightBleAdvertisement &advertisement) {
+  const bool machine = advertisesService(advertisement.data, advertisement.length);
   portENTER_CRITICAL(&gMux);
-  if (!gMail.heard.known &&
-      advertisesMachine(advertisement.name, advertisement.nameLength, gMail.wantedSerial)) {
-    std::memcpy(gMail.heard.value, advertisement.address, sizeof(gMail.heard.value));
-    gMail.heard.type = advertisement.addressType;
-    gMail.heard.known = 1;
+  ++gMail.heard.all;
+  if (machine) {
+    ++gMail.heard.machines;
+    gMail.heard.rssi = advertisement.rssi;
+  }
+  const bool named = advertisesMachine(advertisement.name, advertisement.nameLength, gMail.wantedSerial);
+  if (!gMail.named && (named || (machine && gMail.byService && advertisement.nameLength == 0 && !gMail.found.known))) {
+    std::memcpy(gMail.found.value, advertisement.address, sizeof(gMail.found.value));
+    gMail.found.type = advertisement.addressType;
+    gMail.found.known = 1;
+    gMail.named = named;
   }
   portEXIT_CRITICAL(&gMux);
 }
@@ -216,12 +225,15 @@ const char *laMarzoccoBleErrorName(Error error) {
   return names[static_cast<uint8_t>(error)];
 }
 
-void OpenBrewByWeightLaMarzoccoBle::learnAddress(const char *serial) {
+void OpenBrewByWeightLaMarzoccoBle::learnAddress(const char *serial, bool byService) {
   portENTER_CRITICAL(&gMux);
   if (std::strncmp(gMail.wantedSerial, serial, sizeof(gMail.wantedSerial)) != 0) {
     std::strncpy(gMail.wantedSerial, serial, sizeof(gMail.wantedSerial) - 1);
+    gMail.found = {};
+    gMail.named = false;
     gMail.heard = {};
   }
+  gMail.byService = byService;
   portEXIT_CRITICAL(&gMux);
   openBrewByWeightBleRuntimeListen(onAdvertisement);
 }
@@ -230,16 +242,23 @@ void OpenBrewByWeightLaMarzoccoBle::stopLearning() {
   openBrewByWeightBleRuntimeListen(nullptr);
   portENTER_CRITICAL(&gMux);
   gMail.wantedSerial[0] = '\0';
-  gMail.heard = {};
   portEXIT_CRITICAL(&gMux);
 }
 
-bool OpenBrewByWeightLaMarzoccoBle::takeAddress(LaMarzoccoBleAddress &address) {
+bool OpenBrewByWeightLaMarzoccoBle::takeAddress(LaMarzoccoBleAddress &address, bool &named) {
   portENTER_CRITICAL(&gMux);
-  const bool heard = gMail.heard.known != 0;
-  if (heard) address = gMail.heard;
+  const bool found = gMail.found.known != 0;
+  if (found) address = gMail.found;
+  named = gMail.named;
   portEXIT_CRITICAL(&gMux);
-  if (heard) stopLearning();
+  if (found) stopLearning();
+  return found;
+}
+
+OpenBrewByWeightLaMarzoccoBle::Heard OpenBrewByWeightLaMarzoccoBle::heard() {
+  portENTER_CRITICAL(&gMux);
+  const Heard heard = gMail.heard;
+  portEXIT_CRITICAL(&gMux);
   return heard;
 }
 

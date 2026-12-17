@@ -15,6 +15,3 @@ CONFIG_MBEDTLS_ECP_FIXED_POINT_OPTIM=y
 # CONFIG_BT_CTRL_BLE_MAX_ACT stays at 3: two links and one scan or connection.
 CONFIG_BT_NIMBLE_MAX_CONNECTIONS=2
 CONFIG_BT_NIMBLE_GATT_MAX_PROCS=3
-# The machine gives its name only in its scan response. Among dozens of devices
-# the controller's backoff asks for so few that the name may never be heard.
-CONFIG_BT_CTRL_SCAN_BACKOFF_UPPERLIMITMAX=y

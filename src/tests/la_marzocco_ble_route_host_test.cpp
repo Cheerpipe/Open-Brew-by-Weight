@@ -261,6 +261,28 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     t.run(60000);
     assert(t.bluetooth());
   }
+  static void aNeighboursMachineIsLeftForOurs() {
+    LaMarzoccoBleRouteTest t;
+    {
+      TaskLockGuard lock(t.service.mux_);
+      t.service.bleRecord_.address = {};
+    }
+    const std::string ours = machine.token;
+    t.run(1000);
+    blesim::advertiseService(8);
+    t.run(1000);
+    machine.token = std::string(64, 'b');
+    t.cut();
+    t.run(60000);
+    assert(blesim::called("connect") == 1 && host::logged("refused the Bluetooth token") == 1);
+    blesim::advertiseService(8);
+    t.run(60000);
+    assert(blesim::called("connect") == 1);
+    machine.token = ours;
+    blesim::advertise("MICRA_MR001234", 9);
+    t.run(60000);  // No cloud was needed to get back.
+    assert(t.bluetooth() && t.service.bleRecord_.address.value[5] == 9 && blesim::subscriber == nullptr);
+  }
   static void nothingStartsDuringAShot() {  // F11
     LaMarzoccoBleRouteTest t;
     t.cut();
@@ -1049,6 +1071,7 @@ int main() {
   Test::anAnswerThatNamesTheMachineIsHidden();
   Test::theAddressIsLearnedAgain();
   Test::aRefusedTokenStopsIt();
+  Test::aNeighboursMachineIsLeftForOurs();
   Test::nothingStartsDuringAShot();
   Test::anAgreeingCloudTakesTheStateBack();
   Test::anOldOffIsNeverInstalled();

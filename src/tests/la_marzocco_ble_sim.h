@@ -131,8 +131,14 @@ inline void pump() {
 // Something the scale's search hears.
 inline void advertise(const std::string &name, uint8_t lastByte = 6, uint8_t type = 0) {
   OpenBrewByWeightBleAdvertisement advertisement = {{1, 2, 3, 4, 5, lastByte}, type,
-                                                    static_cast<uint8_t>(name.size()), name.data()};
+                                                    static_cast<uint8_t>(name.size()), name.data(), nullptr, 0, -70};
   if (subscriber != nullptr) subscriber(advertisement);
+}
+// A machine's main advertisement: its service and no name.
+inline void advertiseService(uint8_t lastByte) {
+  static constexpr uint8_t data[] = {17, 7, 0xab, 0xab, 0xa9, 0x22, 0x09, 0x8e, 0x4b, 0xb0,
+                                     0xa8, 0x09, 0x2b, 0xe1, 0x47, 0x78, 0x0a, 0xd3};
+  if (subscriber != nullptr) subscriber({{1, 2, 3, 4, 5, lastByte}, 0, 0, nullptr, data, sizeof(data), -70});
 }
 inline void connectEvent(int status) {
   ble_gap_event event = {};

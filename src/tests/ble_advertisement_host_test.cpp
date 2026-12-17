@@ -6,7 +6,8 @@
 
 static std::string heard;
 static void hear(const OpenBrewByWeightBleAdvertisement &advertisement) {
-  heard = std::string(advertisement.name, advertisement.nameLength) + "@" +
+  assert(advertisement.length == 0 || advertisement.data != nullptr);
+  heard = std::string(advertisement.nameLength == 0 ? "" : advertisement.name, advertisement.nameLength) + "@" +
           std::to_string(advertisement.address[5]) + "/" + std::to_string(advertisement.addressType);
 }
 static void advertise(const std::string &name, int type = BLE_GAP_EVENT_DISC) {
@@ -29,7 +30,8 @@ int main() {
   assert(heard == "MICRA_MR001234@9/1" && runtimeAdvertisementsParsed == 1);
   advertise("MICRA_MR001234", BLE_GAP_EVENT_NOTIFY_RX);
   assert(heard.empty() && runtimeAdvertisementsParsed == 1);
-  advertise("");
+  advertise("");  // Most carry no name: what they do carry may still tell who it is.
+  assert(heard == "@9/1");
   advertise("\xff" "damaged");
   assert(heard.empty());
   openBrewByWeightBleRuntimeListen(nullptr);

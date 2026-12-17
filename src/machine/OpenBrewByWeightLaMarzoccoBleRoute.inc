@@ -164,23 +164,30 @@ void OpenBrewByWeightLaMarzoccoService::storeBleToken(const cJSON *things, const
     serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth token received");
 }
 
-// Learns the machine's address from what the scale's search hears anyway.
+// Learns the machine's address from what the scale's search hears anyway. The
+// first machine heard serves at once; until it accepts the token, or the name
+// with the serial arrives, the search goes on in case it is another one.
 void OpenBrewByWeightLaMarzoccoService::learnBleAddress() {
   char serial[sizeof(bleRecord_.serial)];
-  bool wanted;
+  bool wanted, known;
+  if (ble_.linked()) bleAddressProven_ = true;
   {
     TaskLockGuard lock(mux_);
+    known = bleRecord_.address.known;
     wanted = bleRecord_.fallback && bleRecord_.serial[0] != '\0' &&
-        (!bleRecord_.address.known || bleFailures_ >= kBleRelearnFailures);
+        (!known || !bleAddressProven_ || bleFailures_ >= kBleRelearnFailures);
     memcpy(serial, bleRecord_.serial, sizeof(serial));
   }
+  logBleSearch(wanted && !known);
   if (!wanted) {
     ble_.stopLearning();
     return;
   }
-  ble_.learnAddress(serial);
+  ble_.learnAddress(serial, !known);
   LaMarzoccoBleAddress address;
-  if (!ble_.takeAddress(address)) return;
+  bool named;
+  if (!ble_.takeAddress(address, named)) return;
+  bleAddressProven_ = named;
   bleFailures_ = 0;  // It is there: if this was its address, the next three attempts use it too.
   {
     TaskLockGuard lock(mux_);
@@ -189,7 +196,33 @@ void OpenBrewByWeightLaMarzoccoService::learnBleAddress() {
     bleRecord_.address = address;
     bleRecordDirty_ = true;
   }
-  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth address learned");
+  if (known) bleTokenRefused_ = false;  // It was another machine that refused it.
+  const OpenBrewByWeightLaMarzoccoBle::Heard heard = ble_.heard();
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                       "La Marzocco Bluetooth address learned by its %s after %lu advertisements, %lu of a La Marzocco, rssi=%d",
+                       named ? "name" : "service", static_cast<unsigned long>(heard.all),
+                       static_cast<unsigned long>(heard.machines), static_cast<int>(heard.rssi));
+}
+
+// While the machine is still to be found, says what is heard: after a minute,
+// and then ever less often, up to once an hour.
+void OpenBrewByWeightLaMarzoccoService::logBleSearch(bool searching) {
+  const uint32_t now = millis();
+  if (!searching) {
+    bleSearchLogMs_ = 0;
+  } else if (bleSearchLogMs_ == 0) {
+    bleSearchLogMs_ = la_marzocco_timing::kBleRetryMaxMs;
+    bleSearchLoggedAtMs_ = now;
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                         "La Marzocco Bluetooth: looking for the machine while the scale is searched for");
+  } else if (now - bleSearchLoggedAtMs_ >= bleSearchLogMs_) {
+    bleSearchLogMs_ = std::min(2 * bleSearchLogMs_, la_marzocco_timing::kBleLogCountMs);
+    bleSearchLoggedAtMs_ = now;
+    const OpenBrewByWeightLaMarzoccoBle::Heard heard = ble_.heard();
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                         "La Marzocco Bluetooth: machine not found yet, %lu advertisements heard, %lu of a La Marzocco",
+                         static_cast<unsigned long>(heard.all), static_cast<unsigned long>(heard.machines));
+  }
 }
 
 // What nothing over Bluetooth may overlap, whoever asks: a shot or rinse with
@@ -460,6 +493,7 @@ void OpenBrewByWeightLaMarzoccoService::noteBleLinkLost(const LaMarzoccoRouteFac
   if (error == LaMarzoccoBleError::TOKEN_REFUSED) {
     bleTokenRefused_ = true;
     bleTokenRetryAtMs_ = 0;
+    bleAddressProven_ = false;
     serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
                          "La Marzocco machine refused the Bluetooth token: no Bluetooth until the cloud gives another");
     return;

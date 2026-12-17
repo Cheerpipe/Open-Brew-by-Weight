@@ -106,7 +106,7 @@ inline int64_t esp_timer_get_time() { return static_cast<int64_t>(xTaskGetTickCo
 constexpr int BLE_GAP_EVENT_DISC = 7, BLE_GAP_EVENT_NOTIFY_RX = 12;
 struct ble_gap_event {
   int type;
-  struct { struct { uint8_t type, val[6]; } addr; const uint8_t *data; uint8_t length_data; } disc;
+  struct { struct { uint8_t type, val[6]; } addr; const uint8_t *data; uint8_t length_data; int8_t rssi; } disc;
 };
 using ble_gap_event_fn = int(ble_gap_event *, void *);
 struct ble_gap_event_listener { ble_gap_event_fn *fn; void *arg; };

@@ -38,14 +38,18 @@ uint32_t openBrewByWeightBleRuntimeSyncGeneration();
 // sample (or the reset/sync capture).
 OpenBrewByWeightBleHealth openBrewByWeightBleRuntimeHealth(bool sampleMemory = true);
 
-// A named advertisement that the running discovery received, whoever started it.
+// An advertisement that the running discovery received, whoever started it.
 struct OpenBrewByWeightBleAdvertisement {
   uint8_t address[6];  // In radio order, with its type: what a connection needs.
   uint8_t addressType;
   uint8_t nameLength;
-  const char *name;  // Not terminated; valid only during the call.
+  // Valid only during the call. Most advertisements carry no name: null, 0.
+  const char *name;  // Not terminated.
+  const uint8_t *data;
+  uint8_t length;
+  int8_t rssi;
 };
-// Hands every named advertisement to `subscriber`, on the host task, until it
+// Hands every well-formed advertisement to `subscriber`, on the host task, until it
 // is replaced or cleared with nullptr. It starts no discovery of its own.
 using OpenBrewByWeightBleAdvertisementSubscriber =
     void (*)(const OpenBrewByWeightBleAdvertisement &);

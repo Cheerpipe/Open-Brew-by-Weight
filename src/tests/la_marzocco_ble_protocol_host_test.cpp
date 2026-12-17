@@ -72,6 +72,24 @@ static void onlyTheOwnMachineIsRecognized() {  // F30
          !advertisesMachine("MICRA_", 6, nullptr));
 }
 
+static void theServiceIsRecognized() {
+  // Flags, appearance, a 16-bit list and the service, as the Micra sends them.
+  const std::vector<uint8_t> micra = {2, 1, 6, 3, 0x19, 0x80, 0x01, 3, 3, 0x0a, 0x18, 17, 7,
+      0xab, 0xab, 0xa9, 0x22, 0x09, 0x8e, 0x4b, 0xb0, 0xa8, 0x09, 0x2b, 0xe1, 0x47, 0x78, 0x0a, 0xd3};
+  const auto recognized = [](std::vector<uint8_t> bytes) { return advertisesService(bytes.data(), bytes.size()); };
+  assert(recognized(micra) && !recognized({}) && !advertisesService(nullptr, 0));
+  for (size_t length = 1; length < micra.size(); ++length)
+    assert(!recognized({micra.begin(), micra.begin() + static_cast<std::ptrdiff_t>(length)}));
+  for (const size_t index : {size_t{12}, size_t{13}, micra.size() - 2, micra.size() - 1}) {
+    std::vector<uint8_t> other = micra;
+    other[index] ^= 0x40;
+    assert(!recognized(other));
+  }
+  std::vector<uint8_t> padded = micra;
+  padded.resize(31);
+  assert(recognized(padded));
+}
+
 static void identitiesAndTokens() {
   uint8_t uuid[kUuidBytes] = {0xab, 0xab, 0xa9, 0x22, 0x09, 0x8e, 0x4b, 0xb0,
                               0xa8, 0x09, 0x2b, 0xe1, 0x47, 0x78, 0x0b, 0x0a};
@@ -95,5 +113,6 @@ int main() {
   commandsAreExact();
   theBrewTargetIsReadOrUnknown();
   onlyTheOwnMachineIsRecognized();
+  theServiceIsRecognized();
   identitiesAndTokens();
 }

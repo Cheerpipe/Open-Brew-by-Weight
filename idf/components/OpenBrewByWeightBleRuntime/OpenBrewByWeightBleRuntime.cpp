@@ -51,13 +51,15 @@ int onAnyGapEvent(ble_gap_event *event, void *) {
   const auto subscriber = gAdvertisementSubscriber.load(std::memory_order_acquire);
   if (subscriber == nullptr) return 0;
   ble_hs_adv_fields fields = {};
-  if (ble_hs_adv_parse_fields(&fields, event->disc.data, event->disc.length_data) != 0 ||
-      fields.name == nullptr || fields.name_len == 0) return 0;
+  if (ble_hs_adv_parse_fields(&fields, event->disc.data, event->disc.length_data) != 0) return 0;
   OpenBrewByWeightBleAdvertisement advertisement = {};
   memcpy(advertisement.address, event->disc.addr.val, sizeof(advertisement.address));
   advertisement.addressType = event->disc.addr.type;
   advertisement.nameLength = fields.name_len;
   advertisement.name = reinterpret_cast<const char *>(fields.name);
+  advertisement.data = event->disc.data;
+  advertisement.length = event->disc.length_data;
+  advertisement.rssi = event->disc.rssi;
   subscriber(advertisement);
   return 0;
 }

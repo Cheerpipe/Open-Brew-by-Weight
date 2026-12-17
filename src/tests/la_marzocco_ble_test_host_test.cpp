@@ -139,7 +139,7 @@ struct LaMarzoccoBleTestTest : LaMarzoccoServiceHarness {
     assert(!blesim::link.connected && requested("GET things") == 1 && t.service.bleTestStatus().running);
     assert(!t.service.bleRecord_.address.known && blesim::called("connect") == 1);
     assert(t.service.startBleTest(Test::SETUP) == Refusal::BUSY);
-    blesim::advertise("MICRA_MR001234", 9);
+    blesim::advertiseService(9);
     t.run(1000);
     const LaMarzoccoBleTestStatus status = t.service.bleTestStatus();
     assert(!status.running && std::strcmp(status.result, "ok") == 0);

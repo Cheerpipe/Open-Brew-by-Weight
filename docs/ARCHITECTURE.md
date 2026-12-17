@@ -168,11 +168,17 @@ NimBLE host runs one scan or connection attempt at a time, so each client takes
 a turn and nobody cancels another's procedure. Scanning is yieldable and
 connecting is firm, for at most 7 s. The controller never searches for the
 machine: it learns the address from advertisements that the scale's own search
-already receives. The Micra gives its name only in its scan response, so La
-Marzocco builds turn off the radio's scan-request backoff
-(`CONFIG_BT_CTRL_SCAN_BACKOFF_UPPERLIMITMAX`): among dozens of devices it left
-the name unheard for many minutes. The last figure of `adv=` in the Web UI log's
-`NimBLE client` debug line counts the scan responses received.
+already receives. The Micra gives its name, with the serial, only in its scan
+response, and the controller gets very few of those: 7 among 920 advertisements
+in a measured search that took 221 s. Its main advertisement names its service
+and needs no request, so the first machine heard that way is used at once. The
+name, or the machine accepting the token, then proves the address; until then
+the client keeps listening, and a name heard at another address replaces it. A
+refused token also casts doubt on the address. A known address is only ever
+replaced by name. The Web UI log says how the address was learned and, while the
+machine is missing, how many advertisements were heard and how many came from a
+La Marzocco. The last figure of `adv=` in its `NimBLE client` debug line counts
+the scan responses.
 
 The cloud client deliberately does full TLS 1.2 handshakes. Session-ticket
 resumption was shipped and reverted twice: ESP-IDF 6.1 re-applies the saved

@@ -195,7 +195,7 @@ your machine from La Marzocco and recognizes the Micra nearby as it looks for
 your scale. That needs your account connected once and the controller within
 Bluetooth range of the machine. **Diagnostic → La Marzocco Bluetooth → Setup**
 says **Ready** when both are done. If it keeps waiting to find the machine, turn
-your scale off for a few minutes: the controller only looks while no scale is
+your scale off for a minute or two: the controller only looks while no scale is
 connected. It needs to find the machine just once.
 
 After an outage starts, expect about a minute before Bluetooth takes over. The

@@ -46,7 +46,7 @@ inline bool validToken(const char *token) {
   return laMarzoccoBoundedText(token, LA_MARZOCCO_BLE_TOKEN_CAPACITY, false);
 }
 
-// The advertised name is MICRA_<serial>. Nothing else is ever contacted.
+// The advertised name is MICRA_<serial>: the only proof of which machine it is.
 inline bool advertisesMachine(const char *name, size_t length, const char *serial) {
   static constexpr char kPrefix[] = "MICRA_";
   const size_t prefix = sizeof(kPrefix) - 1;
@@ -59,6 +59,23 @@ inline bool advertisesMachine(const char *name, size_t length, const char *seria
     if (upper(name[i]) != upper(i < prefix ? kPrefix[i] : serial[i - prefix])) return false;
   }
   return true;
+}
+
+// Whether an advertisement names the service of these machines,
+// d30a7847-e12b-09a8-b04b-8e0922a9abab. It travels in the main advertisement,
+// heard without asking; the name comes only in the answer to a scan request.
+inline bool advertisesService(const uint8_t *data, size_t length) {
+  static constexpr uint8_t kEnd[] = {0x0a, 0xd3};
+  constexpr size_t kCommon = kUuidBytes - sizeof(kEnd);
+  for (size_t at = 0; at + 1 < length && data[at] != 0; at += data[at] + 1U) {
+    const size_t end = at + 1 + data[at];
+    if (end > length) return false;
+    if (data[at + 1] != 0x06 && data[at + 1] != 0x07) continue;  // Lists of 128-bit services.
+    for (size_t uuid = at + 2; uuid + kUuidBytes <= end; uuid += kUuidBytes)
+      if (std::memcmp(data + uuid, kUuidBase, kCommon) == 0 &&
+          std::memcmp(data + uuid + kCommon, kEnd, sizeof(kEnd)) == 0) return true;
+  }
+  return false;
 }
 
 // Commands, written to WRITE. Each returns the bytes to send, the final NUL

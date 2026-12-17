@@ -215,6 +215,7 @@ class OpenBrewByWeightLaMarzoccoService {
   void requestBleToken();
   void storeBleToken(const cJSON *things, const char *serial);
   void learnBleAddress();
+  void logBleSearch(bool searching);
   // One power order over Bluetooth: read, stop when the machine already is
   // there, check again, write once, and read until it shows or time is up.
   struct BleOrder {
@@ -499,6 +500,8 @@ class OpenBrewByWeightLaMarzoccoService {
   uint8_t disagreementReads_ = 0;
   bool disagreeing_ = false;  // A cloud just back contradicts Bluetooth.
   bool bleTokenRefused_ = false;  // Until the cloud gives a token again.
+  bool bleAddressProven_ = true;  // By the machine's name or by its accepting the token.
+  uint32_t bleSearchLogMs_ = 0, bleSearchLoggedAtMs_ = 0;  // Until the next line; 0 when not searching.
   bool bleReleased_ = false;  // The owner left the slot free, for kBleReleaseMs.
   bool bleRecordLoaded_ = false, bleRecordDirty_ = false;
   // Lock-free mirrors: no link means the cloud task skips the route entirely,

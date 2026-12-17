@@ -18,11 +18,18 @@ class OpenBrewByWeightLaMarzoccoBle {
   void begin(void (*wake)()) { wake_ = wake; }
 
   // The client never searches: it waits for the machine with this serial
-  // among the advertisements that any search under way already receives.
-  void learnAddress(const char *serial);
+  // among the advertisements that any search under way already receives. Its
+  // name proves it; with `byService` the first nameless machine will do.
+  void learnAddress(const char *serial, bool byService);
   void stopLearning();
   // The address once it was heard; hands it over a single time.
-  bool takeAddress(LaMarzoccoBleAddress &address);
+  bool takeAddress(LaMarzoccoBleAddress &address, bool &named);
+  // What was heard since it began to learn.
+  struct Heard {
+    uint32_t all = 0, machines = 0;  // Advertisements, and those with the machines' service.
+    int8_t rssi = 0;                 // Of the last of these.
+  };
+  static Heard heard();
 
   // Connects and authenticates; READY is proven by a first reading. Refused
   // unless IDLE. `turnLimitMs` bounds the wait for the radio.

@@ -171,6 +171,27 @@ struct LaMarzoccoBleRecordTest : LaMarzoccoServiceHarness {
     blesim::advertise("MICRA_MR009999", 7);
     t.run(1000);
     assert(stored().address.value[5] == 7);
+    // The first machine heard serves until a name says which one is ours.
+    t.service.publishConfig(account("MR001111"), 3);
+    t.run(1000);
+    blesim::advertise("MICRA_MR001234", 9);
+    blesim::advertiseService(8);
+    blesim::advertiseService(5);
+    t.run(1000);
+    assert(stored().address.known && stored().address.value[5] == 8 && blesim::subscriber != nullptr);
+    assert(host::logged("address learned by its service after 3 advertisements, 2 of a La Marzocco, rssi=-70") == 1);
+    blesim::advertiseService(5);
+    t.run(1000);
+    assert(stored().address.value[5] == 8);
+    blesim::advertise("MICRA_MR001111", 5);
+    t.run(1000);
+    assert(stored().address.value[5] == 5 && blesim::subscriber == nullptr);
+    // The log tells what is heard meanwhile, without filling up.
+    t.service.publishConfig(account("MR002222"), 4);
+    host::logs.clear();
+    t.stepMs = 1000;
+    t.run(3600000);
+    assert(host::logged("looking for the machine") == 1 && host::logged("machine not found yet, 0 advertisements") == 5);
     // Off, nothing is heard.
     t.service.bleRecord_.forgetMachine();
     t.run(1000);
