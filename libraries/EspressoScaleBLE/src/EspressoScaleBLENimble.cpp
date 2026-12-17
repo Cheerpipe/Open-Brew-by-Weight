@@ -9,6 +9,7 @@
 #if defined(ESPRESSO_SCALE_BLE_HOST_TEST)
 #include "nimble_client_platform.h"
 #else
+#include "OpenBrewByWeightBleLease.h"
 #include "OpenBrewByWeightBleRuntime.h"
 #include "esp_attr.h"
 #include "esp_log.h"
@@ -26,6 +27,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <new>
 #include <stdarg.h>
 #include <stdio.h>
@@ -494,6 +496,7 @@ CallbackContext *armedCallbackContext(void *arg, bool gap, uint32_t &operationId
 class NimbleScaleClient {
   friend struct NimbleScaleClientTest;
   friend struct NimbleCallSequenceTest;
+  friend struct NimbleRadioTurnTest;
  public:
   explicit NimbleScaleClient(bool debug) : debug_(debug) {
     writeSignal_ = xSemaphoreCreateBinaryStatic(&writeSignalStorage_);
@@ -512,6 +515,7 @@ class NimbleScaleClient {
     } else {
       finishLink(true, ScaleDisconnectReason::USER_REQUEST, 0);
     }
+    releaseTurn();  // No callback of an attempt still ending reaches here now.
     vSemaphoreDelete(writeSignal_);
   }
 
@@ -1345,6 +1349,7 @@ class NimbleScaleClient {
         return 0;
       case BLE_GAP_EVENT_DISC_COMPLETE:
         if (callbackMatches(operationId, CallbackDomain::Scan)) {
+          releaseTurn();
           pushCriticalEvent(EventType::ScanComplete,
                             {operationId, kInvalidHandle,
                              event->disc_complete.reason});
@@ -1360,6 +1365,8 @@ class NimbleScaleClient {
             connectionHandle_ = event->connect.conn_handle;
             linkParamsPending_ = true;
           }
+          const bool attemptEnded = current ||
+              (operationId != 0 && operationId == linkCleanupOperation_);
           if (current) {
             connectComplete_ = true;
           } else if (operationId != 0 && operationId == linkCleanupOperation_ &&
@@ -1389,6 +1396,10 @@ class NimbleScaleClient {
             ++staleCallbacks_;
           }
           portEXIT_CRITICAL(&mux_);
+          // As a central, the host reports a connection once the scale has
+          // answered: the attempt is over either way, and a busy worker must
+          // not keep the radio from others.
+          if (attemptEnded) releaseTurn();
           if (current) {
             pushCriticalEvent(EventType::ConnectComplete,
                               {operationId, event->connect.conn_handle,
@@ -1413,11 +1424,15 @@ class NimbleScaleClient {
                                                linkCleanupGapAtMs_);
           }
           portEXIT_CRITICAL(&mux_);
-          if (cleanup) return 0;
+          if (cleanup) {
+            releaseTurn();
+            return 0;
+          }
           const ProcedureOutcome disconnect = {
               operationId, event->disconnect.conn.conn_handle,
               event->disconnect.reason};
           if (armGapSilenceIfCurrent(disconnect)) {
+            releaseTurn();
             pushCriticalEvent(EventType::Disconnected, disconnect);
           }
         }
@@ -1999,6 +2014,35 @@ class NimbleScaleClient {
     }
   }
 
+  void releaseTurn() { bleLeaseRelease(radioTurn_.exchange(0)); }
+
+  bool searching() const {
+    return state_ == State::Scanning || (state_ == State::Backoff && backoffScanActive_);
+  }
+
+  // Starts the discovery of the current search. Without the radio's turn the
+  // search waits for it as it is: service() asks again at every pass.
+  int startDiscovery() {
+    releaseTurn();
+    radioTurn_ = bleLeaseTryAcquire(true);
+    scanWaiting_ = radioTurn_ == 0;
+    if (scanWaiting_) return 0;
+    const uint32_t scanOperationId = beginOperation(CallbackDomain::Scan);
+    ble_gap_disc_params params = {};
+    params.passive = 0;
+    params.filter_duplicates = 0;
+    params.itvl = scanInterval_;
+    params.window = scanWindow_;
+    params.filter_policy = 0;
+    params.limited = 0;
+    const int rc = startProcedure(CallbackDomain::Scan, scanOperationId, [&](void *arg) {
+      return ble_gap_disc(openBrewByWeightBleRuntimeOwnAddressType(), BLE_HS_FOREVER,
+                          &params, gapCallback, arg);
+    });
+    if (rc != 0) releaseTurn();
+    return rc;
+  }
+
   bool beginConfiguredScan(bool restart, State initialState = State::Scanning,
                            uint32_t stateTimeoutMs = 0) {
     if (communicationSilenced() || linkCleanupPending()) {
@@ -2012,19 +2056,7 @@ class NimbleScaleClient {
     portENTER_CRITICAL(&mux_);
     timing_ = {};
     portEXIT_CRITICAL(&mux_);
-    const uint32_t scanOperationId = beginOperation(CallbackDomain::Scan);
-
-    ble_gap_disc_params params = {};
-    params.passive = 0;
-    params.filter_duplicates = 0;
-    params.itvl = scanInterval_;
-    params.window = scanWindow_;
-    params.filter_policy = 0;
-    params.limited = 0;
-    const int rc = startProcedure(CallbackDomain::Scan, scanOperationId, [&](void *arg) {
-      return ble_gap_disc(openBrewByWeightBleRuntimeOwnAddressType(), BLE_HS_FOREVER,
-                          &params, gapCallback, arg);
-    });
+    const int rc = startDiscovery();
     if (rc != 0) {
       if (rc == BLE_HS_EBUSY && communicationSilenced()) {
         finishLink(false, ScaleDisconnectReason::NONE, rc);
@@ -2163,6 +2195,13 @@ class NimbleScaleClient {
                  BLE_HS_ETIMEOUT);
       return;
     }
+    if (scanWaiting_ && searching()) {
+      const int rc = startDiscovery();
+      if (rc != 0) {
+        finishLink(false, ScaleDisconnectReason::SCAN_START_FAILED, rc);
+        return;
+      }
+    }
     if (state_ == State::Backoff && !backoff_.active(nowMs())) {
       backoff_.clearDeadline();
       if (backoffScanActive_) {
@@ -2225,6 +2264,8 @@ class NimbleScaleClient {
         enterState(State::CancelPending, kScanCancelTimeoutMs);
         connectStartedAt_ = nowMs();
         ++scanCancels_;
+        // Only a host reset can have taken the turn, and it ends this attempt.
+        (void)bleLeaseKeep(radioTurn_);
         const int cancelResult = cancelDiscovery();
         // ble_gap_disc_cancel() is synchronous: a zero return means scanning
         // has been fully aborted and a connect procedure can start
@@ -2393,6 +2434,7 @@ class NimbleScaleClient {
                              gapCallback, arg);
     });
     if (rc != 0) {
+      releaseTurn();
       portENTER_CRITICAL(&mux_);
       connectComplete_ = true;
       portEXIT_CRITICAL(&mux_);
@@ -2864,7 +2906,10 @@ class NimbleScaleClient {
     if (!silenceWasActive &&
         (previous == State::Scanning || previous == State::CancelPending ||
          previous == State::Settling || previous == State::Backoff)) {
-      teardownStatus = cancelDiscovery();
+      // A search that waits for its turn has no discovery to cancel.
+      if (!scanWaiting_) teardownStatus = cancelDiscovery();
+      scanWaiting_ = false;
+      releaseTurn();
     } else if (!silenceWasActive && previous == State::Connecting &&
                !connectComplete_) {
       teardownStatus = submitRadioProcedure(
@@ -3110,6 +3155,8 @@ class NimbleScaleClient {
   NimbleNegativeCache negativeCache_;
   NimbleBackoffPolicy backoff_;
   bool backoffScanActive_ = false;
+  bool scanWaiting_ = false;  // The search has no radio turn yet.
+  std::atomic<BleLease> radioTurn_{0};  // Returned from host callbacks too.
   uint32_t candidateSequence_ = 0;
   uint32_t advertisementsSeen_ = 0;
   uint32_t compatibleAdvertisements_ = 0;

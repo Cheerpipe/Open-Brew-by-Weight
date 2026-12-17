@@ -204,6 +204,15 @@ host_test(nimble_call_sequence_test
     "NIMBLE_CALL_SEQUENCE=\"${ble_dir}/tests/nimble_call_sequence.txt\"")
 target_include_directories(nimble_call_sequence_test PRIVATE "${ble_dir}/tests/stubs" "${ble_dir}/src")
 set_tests_properties(nimble_call_sequence_test PROPERTIES LABELS "host;ble")
+# The scale client sharing the radio with another client.
+host_test(nimble_radio_turn_test
+  SOURCE "${ble_dir}/tests/nimble_radio_turn_test.cpp"
+  SOURCES "${ble_dir}/src/ScaleProtocolCommon.cpp"
+    "${ble_dir}/src/nimble/NimbleAdvertisement.cpp"
+    "${ble_dir}/src/nimble/NimbleResilience.cpp" ${scale_protocol_sources}
+  DEFINITIONS ESPRESSO_SCALE_BLE_HOST_TEST)
+target_include_directories(nimble_radio_turn_test PRIVATE "${ble_dir}/tests/stubs" "${ble_dir}/src")
+set_tests_properties(nimble_radio_turn_test PROPERTIES LABELS "host;ble")
 
 # The buzzer host cases parse every protocol's real stock tones. Only the
 # protocol files see the library include path, so the stubs stay in charge.
