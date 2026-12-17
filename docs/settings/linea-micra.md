@@ -194,7 +194,9 @@ There is nothing to pair. While the cloud works, the controller gets the key to
 your machine from La Marzocco and recognizes the Micra nearby as it looks for
 your scale. That needs your account connected once and the controller within
 Bluetooth range of the machine. **Diagnostic → La Marzocco Bluetooth → Setup**
-says **Ready** when both are done.
+says **Ready** when both are done. If it keeps waiting to find the machine, turn
+your scale off for a few minutes: the controller only looks while no scale is
+connected. It needs to find the machine just once.
 
 After an outage starts, expect about a minute before Bluetooth takes over. The
 machine icon in the header then carries a Bluetooth mark, and Home says

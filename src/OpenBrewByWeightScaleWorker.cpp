@@ -118,8 +118,8 @@ void reportNimbleRuntimeHealth(bool force) {
       static_cast<unsigned long>(health.psramLargestBlockBytes));
   serialTraceCategoryf(
       LogLevel::DEBUG, DebugCategory::BLE,
-      // adv=seen/compatible/discarded/malformed: fits the 128-byte log entry.
-      "NimBLE client state=%u age=%lu gen/op=%lu/%lu adv=%lu/%lu/%lu/%lu "
+      // adv=seen/compatible/discarded/malformed/scan responses: fits the 128-byte log entry.
+      "NimBLE client state=%u age=%lu gen/op=%lu/%lu adv=%lu/%lu/%lu/%lu/%lu "
       "cache=%u/%lu scans=%lu/%lu/%lu conn=%lu/%lu gatt=%lu/%lu wr=%lu",
       static_cast<unsigned>(client.state),
       static_cast<unsigned long>(client.stateAgeMs),
@@ -129,6 +129,7 @@ void reportNimbleRuntimeHealth(bool force) {
       static_cast<unsigned long>(client.compatibleAdvertisements),
       static_cast<unsigned long>(client.discardedAdvertisements),
       static_cast<unsigned long>(client.malformedAdvertisements),
+      static_cast<unsigned long>(client.scanResponses),
       static_cast<unsigned>(client.negativeCacheEntries),
       static_cast<unsigned long>(client.negativeCacheHits),
       static_cast<unsigned long>(client.scanStarts),

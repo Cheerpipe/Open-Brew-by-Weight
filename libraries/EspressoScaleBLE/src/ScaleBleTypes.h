@@ -136,6 +136,7 @@ struct ScaleBleBackendHealth {
     uint32_t compatibleAdvertisements;
     uint32_t discardedAdvertisements;
     uint32_t malformedAdvertisements;
+    uint32_t scanResponses;
     uint32_t negativeCacheHits;
     uint32_t negativeCacheInsertions;
     uint32_t scanStarts;

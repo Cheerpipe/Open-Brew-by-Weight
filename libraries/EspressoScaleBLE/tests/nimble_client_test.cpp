@@ -670,7 +670,7 @@ static void run() {
     advertise(c, BLE_HCI_ADV_RPT_EVTYPE_ADV_IND, "");
     CHECK(!c.candidatePending_);
     advertise(c, BLE_HCI_ADV_RPT_EVTYPE_SCAN_RSP);
-    CHECK(c.candidatePending_);
+    CHECK(c.candidatePending_ && c.scanResponses_ == 1);
   }
   {
     NimbleScaleClient c(false); ready(c);

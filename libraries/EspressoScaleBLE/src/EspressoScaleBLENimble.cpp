@@ -936,6 +936,7 @@ class NimbleScaleClient {
     result.compatibleAdvertisements = compatibleAdvertisements_;
     result.discardedAdvertisements = discardedAdvertisements_;
     result.malformedAdvertisements = malformedAdvertisements_;
+    result.scanResponses = scanResponses_;
     result.negativeCacheHits = negativeCacheHits_;
     result.negativeCacheInsertions = negativeCacheInsertions_;
     result.scanStarts = scanStarts_;
@@ -1511,6 +1512,7 @@ class NimbleScaleClient {
     }
     portENTER_CRITICAL(&mux_);
     ++advertisementsSeen_;
+    if (discovery.event_type == BLE_HCI_ADV_RPT_EVTYPE_SCAN_RSP) ++scanResponses_;
     portEXIT_CRITICAL(&mux_);
     ble_hs_adv_fields fields = {};
     if (ble_hs_adv_parse_fields(&fields, discovery.data,
@@ -3178,6 +3180,7 @@ class NimbleScaleClient {
   uint32_t compatibleAdvertisements_ = 0;
   uint32_t discardedAdvertisements_ = 0;
   uint32_t malformedAdvertisements_ = 0;
+  uint32_t scanResponses_ = 0;
   uint32_t negativeCacheHits_ = 0;
   uint32_t negativeCacheInsertions_ = 0;
   uint32_t scanStarts_ = 0;
