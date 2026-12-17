@@ -154,7 +154,7 @@ class OpenBrewByWeightLaMarzoccoService {
     bool present = false;
     bool commandAccepted = false;
     bool commandRefused = false;  // The machine refused it once; it is sent once more.
-    // It canceled a command the cloud may have received anyway.
+    // It canceled a command that may have left anyway, by either route.
     bool canceledInFlight = false;
     bool cloudBlocked = false;  // Its last cloud attempt did not get through.
     bool sentOverBle = false;   // It left over Bluetooth and was not confirmed.
@@ -222,6 +222,7 @@ class OpenBrewByWeightLaMarzoccoService {
     LaMarzoccoPowerState wanted = LaMarzoccoPowerState::UNKNOWN;
     uint32_t orderedAtMs = 0;
     uint16_t target = 0;  // The coffee target wanted; 0 for a power order.
+    bool force = false;   // Also to a machine already so: a canceled order may still change it.
   };
   enum class BleStep : uint8_t { PENDING, DONE, ALREADY, UNCONFIRMED, CANCELED, FAILED };
   bool openBle(uint32_t turnLimitMs);

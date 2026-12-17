@@ -253,7 +253,7 @@ OpenBrewByWeightLaMarzoccoService::BleStep OpenBrewByWeightLaMarzoccoService::st
     if (millis() - order.orderedAtMs >= la_marzocco_timing::kBleConfirmMs) return BleStep::UNCONFIRMED;
   } else if (order.phase == Phase::READING) {
     if (!power) return BleStep::DONE;
-    if (held) return BleStep::ALREADY;
+    if (held && !order.force) return BleStep::ALREADY;
   }
   if (!allowed) return BleStep::CANCELED;
   bool asked;
@@ -514,6 +514,7 @@ bool OpenBrewByWeightLaMarzoccoService::orderPowerOverBle(const LaMarzoccoRouteF
     bleOrder_ = {};
     bleOrder_.wanted = bleRequest_.type == LaMarzoccoRequestType::SET_STANDBY ? LaMarzoccoPowerState::OFF
                                                                                        : LaMarzoccoPowerState::ON;
+    bleOrder_.force = desiredPower_.canceledInFlight;
     bleOrdering_ = true;
   }
   const bool standby = bleOrder_.wanted == LaMarzoccoPowerState::OFF;
@@ -526,8 +527,9 @@ bool OpenBrewByWeightLaMarzoccoService::orderPowerOverBle(const LaMarzoccoRouteF
       powerLog_.wantedBy = origin;
       powerLog_.wanted = bleOrder_.wanted;
       powerLog_.wantedAtMs = now;
-      if (desiredPower_.present && sameCommandRequest(desiredPower_.request, bleRequest_))
-        desiredPower_.sentOverBle = true;
+      if (desiredPower_.present)
+        (sameCommandRequest(desiredPower_.request, bleRequest_) ? desiredPower_.sentOverBle
+                                                                : desiredPower_.canceledInFlight) = true;
     }
     serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco %s %s command sent over Bluetooth", origin, type);
   }

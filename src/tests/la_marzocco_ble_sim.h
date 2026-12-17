@@ -72,6 +72,7 @@ struct Faults {
   unsigned unanswered = 0;    // Requests left without an answer from this one on; 0 for none.
   unsigned tokenChecks = 2;   // Reads before the machine has checked the token.
   bool ignoresOrders = false;
+  uint32_t obeyMs = 0;        // How long the machine takes to change after an order.
   std::string answer;         // Replaces the next setting read.
   std::string orderAnswer;    // Replaces what an order is answered.
 };
@@ -185,7 +186,11 @@ inline void obey(const std::string &order) {
   if (onOrder) onOrder();
   ++orders;
   if (!link.authenticated || faults.ignoresOrders) { ++refusedOrders; return; }
-  if (order.find("\"MachineChangeMode\"") != std::string::npos) machine.on = order.find("BrewingMode") != std::string::npos;
+  if (order.find("\"MachineChangeMode\"") != std::string::npos) {
+    const bool on = order.find("BrewingMode") != std::string::npos;
+    if (faults.obeyMs == 0) machine.on = on;
+    else later(faults.obeyMs, [on] { machine.on = on; });
+  }
   const size_t value = order.find("\"value\":");
   if (order.find("\"SettingBoilerTarget\"") != std::string::npos && value != std::string::npos)
     machine.targetDeciC = static_cast<unsigned>(std::stod(order.substr(value + 8)) * 10 + 0.5);

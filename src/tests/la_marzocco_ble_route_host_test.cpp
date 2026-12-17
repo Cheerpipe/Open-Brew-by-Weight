@@ -899,10 +899,23 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
         assert(stopped != 0);
       }
   }
+  // A machine already as asked still gets the order when one that was
+  // canceled on its way may change it.
+  static void anOrderOnItsWayIsAnswered() {  // F36
+    LaMarzoccoBleRouteTest t;
+    t.service.publishManualPower(true);
+    t.cut();
+    t.run(60000);
+    assert(t.ask(true));
+    t.service.desiredPower_.canceledInFlight = true;  // A cloud standby was under way.
+    t.run(3000);
+    assert(blesim::orders == 1 && machine.on && !t.waiting());
+  }
   static void theLatestRequestWins() {
     for (const bool overBle : {false, true})
-      for (uint32_t after = 0; after <= 1000; after += 50) {
+      for (uint32_t after = 0; after <= 2000; after += 50) {
         LaMarzoccoBleRouteTest t;
+        blesim::faults.obeyMs = after % 100 == 0 ? 0 : 1500;
         t.service.publishManualPower(true);
         if (overBle) {
           t.cut();
@@ -994,6 +1007,7 @@ int main() {
   Test::theTemperatureIsHandedOver();
   Test::aShortDropLeavesThePresetToTheCloud();
   Test::nothingLeavesAfterItIsWithdrawn();
+  Test::anOrderOnItsWayIsAnswered();
   Test::theLatestRequestWins();
   Test::anOldRequestExpires();
   Test::whatKeepsItOff();

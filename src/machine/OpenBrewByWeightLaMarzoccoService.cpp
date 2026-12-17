@@ -857,8 +857,8 @@ bool OpenBrewByWeightLaMarzoccoService::queueLocked(const LaMarzoccoRequest &req
         (manual && (automaticStandby(desiredPower_.request) ||
                     (desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL &&
                      !desiredPower_.commandAccepted)));
-    const bool canceledInFlight =
-        powerActive_.load(std::memory_order_acquire) || desiredPower_.canceledInFlight;
+    const bool canceledInFlight = powerActive_.load(std::memory_order_acquire) ||
+        desiredPower_.canceledInFlight || desiredPower_.sentOverBle;
     if (task_ == nullptr || !config_.accountConfigured ||
         shotActive_.load(std::memory_order_acquire) || outboundShotActive.load(std::memory_order_acquire) ||
         !powerAllowed(request, config_, manualPower_) || (desiredPower_.present && !replaces)) {
