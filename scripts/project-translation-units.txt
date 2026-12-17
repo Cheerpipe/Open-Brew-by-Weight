@@ -1,5 +1,6 @@
 # Versioned production translation-unit baseline for F-21.
 # Update this manifest and the component CMake files in the same change.
+idf/components/OpenBrewByWeightBleRuntime/OpenBrewByWeightBleLease.cpp
 idf/components/OpenBrewByWeightBleRuntime/OpenBrewByWeightBleRuntime.cpp
 idf/main/main.cpp
 libraries/EspressoScaleBLE/src/EspressoScaleBLENimble.cpp

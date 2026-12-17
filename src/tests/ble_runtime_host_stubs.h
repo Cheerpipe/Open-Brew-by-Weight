@@ -100,6 +100,8 @@ inline void nimble_port_freertos_deinit() {
   runtimeTask = nullptr;
   ++runtimeDeleted;
 }
+inline int64_t esp_timer_get_time() { return static_cast<int64_t>(xTaskGetTickCount()) * 1000; }
+#include "../../idf/components/OpenBrewByWeightBleRuntime/OpenBrewByWeightBleLease.cpp"
 inline int ble_hs_id_infer_auto(int, uint8_t *type) { *type = 0; return 0; }
 inline void ble_svc_gap_init() {}
 inline void ble_svc_gatt_init() {}

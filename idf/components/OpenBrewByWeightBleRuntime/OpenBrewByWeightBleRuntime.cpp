@@ -1,4 +1,5 @@
 #include "OpenBrewByWeightBleRuntime.h"
+#include "OpenBrewByWeightBleLease.h"
 
 #if defined(OPEN_BREW_BY_WEIGHT_BLE_RUNTIME_HOST_TEST)
 #include "ble_runtime_host_stubs.h"
@@ -65,6 +66,7 @@ void storeMemoryLocked(const MemorySnapshot &memory) {
 }
 
 void onReset(int reason) {
+  bleLeaseReset();
   const MemorySnapshot memory = captureMemory();
   portENTER_CRITICAL(&gMux);
   gHealth.state = OpenBrewByWeightBleRuntimeState::Unsynced;
