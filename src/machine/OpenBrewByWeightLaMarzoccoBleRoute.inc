@@ -67,7 +67,7 @@ bool OpenBrewByWeightLaMarzoccoService::cloudDeliversLocked() const {
   if (!config_.accountConfigured) return false;
   if ((config_.options & LA_MARZOCCO_OBSERVE_STATE) == 0) {
     LaMarzoccoError gate;
-    return cloudReachable(gate);
+    return cloudReachable(gate) && !(desiredPower_.present && desiredPower_.cloudBlocked);
   }
   if (companion_.status.route == LaMarzoccoCompanionRoute::COMPANION ||
       config_.connectionType == static_cast<uint8_t>(LaMarzoccoConnectionType::WEBSOCKET))
@@ -272,6 +272,8 @@ LaMarzoccoRouteFacts OpenBrewByWeightLaMarzoccoService::routeFacts(uint32_t now)
   facts.stateReturned = !local;
   facts.bleCurrent = bleRouteLink_ && ble_.linked() &&
       (!facts.observing || (local && (facts.cloudPaused || laMarzoccoLocalPowerFresh(published_, now))));
+  facts.commandWaiting = desiredPower_.present;
+  facts.commandBlocked = desiredPower_.present && desiredPower_.cloudBlocked;
   if (local) powerState_.hold(published_, facts.observing, now);
   return facts;
 }
@@ -324,12 +326,15 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
     serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco state route: %s -> %s",
                          laMarzoccoRouteName(before), laMarzoccoRouteName(route));
   serviceDisagreement(facts, now);
+  bleUsable_ = facts.usable;
+  bleCommandWaiting_ = facts.commandWaiting;
+  bleCommands_ = routePolicy_.wantsLink() && route != LaMarzoccoRoute::CLOUD &&
+      (facts.bleCurrent || !facts.wifi || facts.commandBlocked);
   if (!routePolicy_.wantsLink()) {
     // A link a test button opened outlives the route.
     if ((bleRouteLink_ || bleOpening_) && !bleTestLink_) ble_.close();
-    bleRouteLink_ = bleOpening_ = bleReading_ = false;
-    bleFailures_ = 0;
-    bleNextAtMs_ = now;
+    bleRouteLink_ = bleOpening_ = bleReading_ = bleOrdering_ = false;
+    if (now - bleLostAtMs_ >= la_marzocco_timing::kBleRetryMaxMs) bleFailures_ = 0;
     return;
   }
   if (bleTestStatus().running) return;  // Temporary.
@@ -338,24 +343,32 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
     bleRouteLink_ = true;
     bleOpening_ = false;
     bleFailures_ = 0;
-    readBleState(facts, now);
+    if (bleReading_ || !orderPowerOverBle(facts, now)) readBleState(facts, now);
   } else if (ble_.state() == LaMarzoccoBleState::IDLE) {
-    if (bleOpening_ || bleRouteLink_) noteBleLinkLost(now);
-    bleRouteLink_ = bleOpening_ = bleReading_ = false;
+    if (bleOpening_ || bleRouteLink_) noteBleLinkLost(facts, now);
+    bleRouteLink_ = bleOpening_ = bleReading_ = bleOrdering_ = false;
     // An open link survives the setup network; a new one waits for it to close.
     if (!facts.cloudPaused && !apActive_.load(std::memory_order_acquire) && !bleTokenRefused_ &&
-        tickReached(now, bleNextAtMs_))
+        (bleFailures_ == 0 || now - bleLostAtMs_ >= bleWaitMs(facts.commandWaiting)))
       bleOpening_ = openBle(la_marzocco_timing::kBleTurnWaitMs);
   }
 }
 
-// Leaves the radio to the scale's search before the next attempt, longer each
-// time the machine does not answer.
-void OpenBrewByWeightLaMarzoccoService::noteBleLinkLost(uint32_t now) {
+// What the radio is left to the scale's search between two attempts: longer
+// each time the machine does not answer, and shorter with a command waiting.
+uint32_t OpenBrewByWeightLaMarzoccoService::bleWaitMs(bool commandWaiting) const {
+  const uint32_t first = commandWaiting ? la_marzocco_timing::kBleCommandRetryMs : la_marzocco_timing::kBleRetryMs;
+  return std::min(first << (bleFailures_ - 1U), la_marzocco_timing::kBleRetryMaxMs);
+}
+
+void OpenBrewByWeightLaMarzoccoService::noteBleLinkLost(const LaMarzoccoRouteFacts &facts, uint32_t now) {
   const LaMarzoccoBleError error = ble_.lastError();
-  const uint32_t waitMs = std::min(la_marzocco_timing::kBleRetryMs << bleFailures_, la_marzocco_timing::kBleRetryMaxMs);
-  bleNextAtMs_ = now + waitMs;
-  if (error == LaMarzoccoBleError::RADIO_BUSY) return;
+  bleLostAtMs_ = now;
+  {
+    // With Wi-Fi the cloud gets another try before the next attempt.
+    TaskLockGuard lock(mux_);
+    desiredPower_.cloudBlocked = false;
+  }
   if (error == LaMarzoccoBleError::TOKEN_REFUSED) {
     bleTokenRefused_ = true;
     bleTokenRetryAtMs_ = 0;
@@ -364,12 +377,85 @@ void OpenBrewByWeightLaMarzoccoService::noteBleLinkLost(uint32_t now) {
     return;
   }
   // Once the waits are the longest, every attempt would log the same.
-  if (bleFailures_ >= kBleRelearnFailures) return;
+  if (bleFailures_ > kBleRelearnFailures) return;
   ++bleFailures_;
+  if (bleFailures_ > kBleRelearnFailures) return;
   serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
                        "La Marzocco Bluetooth %s (%s), next attempt in %lu s",
                        bleRouteLink_ ? "link lost" : "connection failed", laMarzoccoBleErrorName(error),
-                       static_cast<unsigned long>(waitMs / 1000));
+                       static_cast<unsigned long>(bleWaitMs(facts.commandWaiting) / 1000));
+}
+
+// A cloud attempt that did not get through leaves its command to Bluetooth,
+// unless the cloud is otherwise alive: then today's retries stand.
+bool OpenBrewByWeightLaMarzoccoService::handPowerToBle(const LaMarzoccoRequest &request) {
+  if (!bleUsable_ || work_ == nullptr || !work_->transportFailure) return false;
+  {
+    TaskLockGuard lock(mux_);
+    const bool observing = (config_.options & LA_MARZOCCO_OBSERVE_STATE) != 0;
+    if ((observing && cloudDeliversLocked()) || !desiredPower_.present ||
+        !sameCommandRequest(desiredPower_.request, request)) return false;
+    desiredPower_.cloudBlocked = true;
+    desiredPower_.retryAtMs = millis();
+  }
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                       "La Marzocco cloud not reached: the power command goes over Bluetooth");
+  return true;
+}
+
+// Carries the waiting power command over the open link: reads, writes once if
+// the machine is not there yet, and reads until it is. True while it needs the link.
+bool OpenBrewByWeightLaMarzoccoService::orderPowerOverBle(const LaMarzoccoRouteFacts &facts, uint32_t now) {
+  if (!bleOrdering_) {
+    TaskLockGuard lock(mux_);
+    if (!bleCommands_ || facts.cloudPaused || !desiredPower_.present || !tickReached(now, desiredPower_.retryAtMs))
+      return false;
+    blePowerRequest_ = desiredPower_.request;
+    blePowerGeneration_ = desiredPower_.machineConfigGeneration;
+    bleReadStamp_ = observationFence_.stamp(bleIdentity_, powerState_.generation());
+    blePowerOrder_ = {};
+    blePowerOrder_.wanted = blePowerRequest_.type == LaMarzoccoRequestType::SET_STANDBY ? LaMarzoccoPowerState::OFF
+                                                                                       : LaMarzoccoPowerState::ON;
+    bleOrdering_ = true;
+  }
+  const bool standby = blePowerOrder_.wanted == LaMarzoccoPowerState::OFF;
+  const char *origin = laMarzoccoRequestOriginName(blePowerRequest_.origin), *type = standby ? "standby" : "power-on";
+  const bool reading = blePowerOrder_.phase == BleOrder::Phase::READING;
+  const BleStep step = stepBle(blePowerOrder_, true, bleAllowed() && powerRequestCurrent(blePowerRequest_, blePowerGeneration_));
+  if (reading && blePowerOrder_.phase == BleOrder::Phase::ORDERING) {
+    {
+      TaskLockGuard lock(mux_);
+      powerLog_.wantedBy = origin;
+      powerLog_.wanted = blePowerOrder_.wanted;
+      powerLog_.wantedAtMs = now;
+    }
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco %s %s command sent over Bluetooth", origin, type);
+  }
+  if (step == BleStep::PENDING) return true;
+  bleOrdering_ = false;
+  bleNextAtMs_ = now;
+  switch (step) {
+    case BleStep::DONE:
+    case BleStep::ALREADY: {
+      publishBleReading();
+      bleNextAtMs_ = now + la_marzocco_timing::kBleReadMs;
+      {
+        TaskLockGuard lock(mux_);
+        if (desiredPower_.present && sameCommandRequest(desiredPower_.request, blePowerRequest_)) desiredPower_ = {};
+      }
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco %s %s %s over Bluetooth: machine is %s",
+                           origin, type, step == BleStep::ALREADY ? "not needed" : "confirmed", standby ? "off" : "on");
+      break;
+    }
+    case BleStep::UNCONFIRMED:
+      deferPower(blePowerRequest_, LaMarzoccoError::UNCONFIRMED, la_marzocco_timing::kExhaustedCooldownMs, true, true);
+      break;
+    default:
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco %s %s over Bluetooth %s%s", origin, type,
+                           step == BleStep::CANCELED ? "withdrawn" : "interrupted",
+                           blePowerOrder_.orderedAtMs != 0 ? " after it was sent" : "");
+  }
+  return true;
 }
 
 void OpenBrewByWeightLaMarzoccoService::readBleState(const LaMarzoccoRouteFacts &facts, uint32_t now) {

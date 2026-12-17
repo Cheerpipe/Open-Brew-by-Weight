@@ -101,6 +101,7 @@ inline constexpr uint32_t kBleConfirmMs = 3000;
 // the last, and the radio left to the scale's search between two attempts.
 inline constexpr uint32_t kBleReadMs = 10000;
 inline constexpr uint32_t kBleRetryMs = 10000;
+inline constexpr uint32_t kBleCommandRetryMs = 2000;  // With a command waiting.
 inline constexpr uint32_t kBleRetryMaxMs = 60000;
 inline constexpr uint32_t kBleTurnWaitMs = 10000;
 // A cloud just back that contradicts Bluetooth: when its state is read again,

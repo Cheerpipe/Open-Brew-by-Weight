@@ -57,7 +57,8 @@ output.mkdir(parents=True, exist_ok=True)
                "temperatureEligible", "deferTemperature", "deferPower",
                "discardAccessToken",
                "executeTemperatureApplication", "executePowerApplication")])
-    + "\n")
+    # Without Bluetooth a command is never handed over.
+    + "\nbool OpenBrewByWeightLaMarzoccoService::handPowerToBle(const LaMarzoccoRequest &) { return false; }\n")
 (output / "la_marzocco_cancellation_methods.inc").write_text(
     "namespace openbrewbyweight {\nconstexpr size_t kTokenCapacity = 2048;\n"
     + "\n".join(map(definition, names)) + "\n"

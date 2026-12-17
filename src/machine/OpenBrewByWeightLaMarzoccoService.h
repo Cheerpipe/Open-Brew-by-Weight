@@ -147,6 +147,7 @@ class OpenBrewByWeightLaMarzoccoService {
     bool commandRefused = false;  // The machine refused it once; it is sent once more.
     // It canceled a command the cloud may have received anyway.
     bool canceledInFlight = false;
+    bool cloudBlocked = false;  // Its last cloud attempt did not get through.
   };
   // What the worker logs after its lock: a power command dropped before it
   // finished, and each confirmed power change with what asked for it.
@@ -220,7 +221,12 @@ class OpenBrewByWeightLaMarzoccoService {
   void serviceBleRoute();
   void publishBleReading();
   LaMarzoccoRouteFacts routeFacts(uint32_t now);
-  void noteBleLinkLost(uint32_t now);
+  void noteBleLinkLost(const LaMarzoccoRouteFacts &facts, uint32_t now);
+  uint32_t bleWaitMs(bool commandWaiting) const;
+  bool orderPowerOverBle(const LaMarzoccoRouteFacts &facts, uint32_t now);
+  bool handPowerToBle(const LaMarzoccoRequest &request);
+  // Nothing of the cloud's may hold the worker while Bluetooth has a command.
+  bool bleBusyWithCommand() const { return bleCommands_ && bleCommandWaiting_ && ble_.state() != LaMarzoccoBleState::IDLE; }
   void serviceDisagreement(const LaMarzoccoRouteFacts &facts, uint32_t now);
   void readBleState(const LaMarzoccoRouteFacts &facts, uint32_t now);
   // The worker's pause between passes: short while a link needs its attention.
@@ -461,7 +467,13 @@ class OpenBrewByWeightLaMarzoccoService {
   LaMarzoccoObservationStamp bleReadStamp_;
   bool bleReading_ = false, bleOpening_ = false, bleRouteLink_ = false;
   uint8_t bleFailures_ = 0;  // Attempts in a row that did not reach the machine.
-  uint32_t bleNextAtMs_ = 0;
+  uint32_t bleNextAtMs_ = 0, bleLostAtMs_ = 0;
+  bool bleUsable_ = false, bleCommands_ = false, bleCommandWaiting_ = false;
+  // The order under way, with the request it serves.
+  bool bleOrdering_ = false;
+  BleOrder blePowerOrder_;
+  LaMarzoccoRequest blePowerRequest_;
+  uint32_t blePowerGeneration_ = 0;
   uint32_t disagreementAtMs_ = 0;
   uint8_t disagreementReads_ = 0;
   bool disagreeing_ = false;  // A cloud just back contradicts Bluetooth.

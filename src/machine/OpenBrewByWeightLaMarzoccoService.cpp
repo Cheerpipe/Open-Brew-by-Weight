@@ -1311,7 +1311,7 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       }
       releaseWorkBuffer();
     }
-    if (!serviceCompanion()) serviceWebSocket();
+    if (!bleBusyWithCommand() && !serviceCompanion()) serviceWebSocket();
     serviceBluetooth();
     if (outboundMaintenance.load()) releaseWorkBuffer();
     const bool scaleInhibited = outboundScaleInhibited();
@@ -1427,7 +1427,7 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       powerLog_.droppedReason = nullptr;
       const bool observationReady =
           networkReady && !localActivity && !scaleConnecting_.load(std::memory_order_acquire) &&
-          observationSchedule_.observationAllowed(now);
+          !bleBusyWithCommand() && observationSchedule_.observationAllowed(now);
       if (pending_.present && networkReady && !localActivity &&
           !scaleConnecting_.load(std::memory_order_acquire) &&
           (!pendingObservation || observationReady)) {
@@ -1450,7 +1450,7 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
         haveRequest = true;
         haveTemperature = true;
         temperatureActive_.store(true, std::memory_order_release);
-      } else if (networkReady && !shotActive_.load(std::memory_order_acquire) &&
+      } else if (networkReady && !bleCommands_ && !shotActive_.load(std::memory_order_acquire) &&
                  !outboundShotActive.load(std::memory_order_acquire) &&
                  !scaleConnecting_.load(std::memory_order_acquire) &&
                  desiredPower_.present &&
@@ -2211,6 +2211,10 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
     if (!powerRequestCurrent(request, machineConfigGeneration)) {
       wipeLaMarzoccoSettings(settings);
       return true;
+    }
+    if (!commandAccepted && handPowerToBle(request)) {
+      wipeLaMarzoccoSettings(settings);
+      return false;
     }
     if (rejected) break;
     discardAccessToken();

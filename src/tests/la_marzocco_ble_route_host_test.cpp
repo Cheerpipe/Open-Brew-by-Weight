@@ -410,6 +410,145 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     t.run(40000);  // Abandoned.
     assert(t.bluetooth());
   }
+  bool ask(bool on, LaMarzoccoRequestOrigin origin = LaMarzoccoRequestOrigin::MANUAL) {
+    LaMarzoccoRequest request;
+    request.type = on ? LaMarzoccoRequestType::SET_POWER_ON : LaMarzoccoRequestType::SET_STANDBY;
+    request.origin = origin;
+    return service.queue(request);
+  }
+  bool waiting() const { return service.desiredPower_.present; }
+  static unsigned cloudOrders() { return requested("POST CoffeeMachineChangeMode"); }
+  static void ordersGoOverBluetooth() {
+    for (const auto origin : {LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestOrigin::SCALE}) {
+      LaMarzoccoBleRouteTest t;
+      t.service.publishManualPower(true);
+      t.cut();
+      t.run(60000);
+      assert(t.ask(false, origin));
+      t.run(2000);
+      assert(!machine.on && !t.waiting() && blesim::orders == 1 && t.status().assumedPower == LaMarzoccoAssumedPower::OFF);
+      assert(t.ask(true, origin));
+      t.run(2000);
+      assert(machine.on && !t.waiting() && blesim::orders == 2 && t.status().assumedPower == LaMarzoccoAssumedPower::ON);
+      assert(t.ask(true, origin));  // Already there: read, not written.
+      t.run(2000);
+      assert(!t.waiting() && blesim::orders == 2 && host::logged("not needed over Bluetooth") == 1);
+      assert(cloudOrders() == 0 && host::logged("cause=external") == 0);
+    }
+  }
+  // Without Wi-Fi a command does not wait for the 20 s; with Wi-Fi and no
+  // internet the cloud is tried first, once.
+  static void anOrderOpensTheLinkAtOnce() {
+    for (const bool wifi : {false, true})
+      for (const bool observing : {true, false}) {
+        auto settings = account();
+        if (!observing) settings.options &= ~LA_MARZOCCO_OBSERVE_STATE;
+        LaMarzoccoBleRouteTest t(settings);
+        t.service.publishManualPower(true);
+        cloud.reachable = false;
+        if (hostSocket != nullptr) socketEvent(WEBSOCKET_EVENT_DISCONNECTED);
+        t.network(wifi);
+        t.run(500);
+        assert(blesim::calls.empty() && t.ask(false));
+        const uint64_t asked = host::nowMs;
+        while (machine.on && host::nowMs - asked < 30000) t.run(50);
+        assert(!machine.on && host::nowMs - asked < (wifi ? 12000U : 4000U));
+        t.run(4000);
+        assert(!t.waiting() && blesim::orders == 1);
+        if (!observing) {
+          t.run(1000);
+          assert(!blesim::link.connected && blesim::called("connect") == 1);
+          t.run(600000);
+          assert(blesim::called("connect") == 1);
+        }
+      }
+  }
+  static void aShotStopsAnOrder() {  // F11, F12
+    unsigned stopped = 0;
+    for (uint32_t after = 0; after <= 700; after += 50) {
+      LaMarzoccoBleRouteTest t;
+      t.service.publishManualPower(true);
+      t.cut();
+      t.run(60000);
+      assert(t.ask(false));
+      t.run(after);
+      const unsigned written = blesim::called("write order");
+      stopped += written == 0 && after != 0;
+      outboundShotActive.store(true);
+      t.service.publishNetworkState(false, false, true, false);
+      t.run(60000);
+      assert(blesim::called("write order") == written && !t.waiting());
+      if (written == 0) assert(machine.on);
+      outboundShotActive.store(false);
+      t.network(false);
+      t.run(60000);
+      assert(blesim::called("write order") == written && t.bluetooth());
+      assert(t.status().assumedPower == (machine.on ? LaMarzoccoAssumedPower::ON : LaMarzoccoAssumedPower::OFF));
+    }
+    assert(stopped >= 3);  // Some shots started while the state was being read.
+  }
+  static void theScaleComesFirst() {  // F15
+    LaMarzoccoBleRouteTest t;
+    machine.on = false;
+    t.cut();
+    t.run(60000);
+    t.service.publishNetworkState(false, false, false, true);  // The scale is connecting.
+    assert(t.ask(true, LaMarzoccoRequestOrigin::SCALE));
+    t.run(5000);
+    assert(!machine.on && blesim::orders == 0 && host::logged("withdrawn") == 0);
+    t.network(false);
+    t.run(3000);
+    assert(machine.on && blesim::orders == 1);
+    assert(t.ask(false, LaMarzoccoRequestOrigin::SCALE));
+    t.run(100);  // It starts connecting while the state is being read.
+    t.service.publishNetworkState(false, false, false, true);
+    t.run(5000);
+    assert(machine.on && blesim::called("write order") == 1 && t.waiting() && host::logged("withdrawn") == 1);
+    t.network(false);
+    t.run(3000);
+    assert(!machine.on && !t.waiting());
+  }
+  static void wifiGoingAwayChangesNothing() {  // F33
+    LaMarzoccoBleRouteTest t;
+    t.service.publishManualPower(true);
+    cloud.reachable = false;
+    socketEvent(WEBSOCKET_EVENT_DISCONNECTED);
+    t.run(90000);
+    assert(t.bluetooth() && t.ask(false));
+    t.run(150);
+    t.network(false);
+    t.run(3000);
+    assert(!machine.on && !t.waiting() && blesim::orders == 1);
+  }
+  static void anUnansweredOrderIsBounded() {  // F04, F20
+    LaMarzoccoBleRouteTest t;
+    t.service.publishManualPower(true);
+    blesim::faults.absent = true;
+    t.cut();
+    assert(t.ask(false));
+    t.run(20 * 60000);
+    assert(!t.waiting() && machine.on && host::logged("power request dropped") == 1);
+    LaMarzoccoBleRouteTest u;
+    u.service.publishManualPower(true);
+    u.cut();
+    u.run(60000);
+    blesim::faults.ignoresOrders = true;
+    assert(u.ask(false));
+    u.run(20 * 60000);
+    assert(!u.waiting() && machine.on && blesim::orders >= 1 && blesim::orders <= 4 && u.bluetooth());
+  }
+  static void aMachineThatReturnsGetsItsOrderSoon() {
+    LaMarzoccoBleRouteTest t;
+    t.service.publishManualPower(true);
+    blesim::faults.absent = true;
+    t.cut();
+    t.run(600000);  // The waits are the longest by now.
+    assert(t.ask(false));
+    t.run(1000);
+    blesim::faults.absent = false;
+    t.run(25000);
+    assert(!machine.on && !t.waiting());
+  }
   static void whatKeepsItOff() {
     for (int reason = 0; reason < 4; ++reason) {
       LaMarzoccoBleRouteTest t;
@@ -451,5 +590,12 @@ int main() {
   Test::aStartWithoutWifi();
   Test::turningItOffClosesTheLink();
   Test::anUpdateTakesTheRadio();
+  Test::ordersGoOverBluetooth();
+  Test::anOrderOpensTheLinkAtOnce();
+  Test::aShotStopsAnOrder();
+  Test::theScaleComesFirst();
+  Test::wifiGoingAwayChangesNothing();
+  Test::anUnansweredOrderIsBounded();
+  Test::aMachineThatReturnsGetsItsOrderSoon();
   Test::whatKeepsItOff();
 }
