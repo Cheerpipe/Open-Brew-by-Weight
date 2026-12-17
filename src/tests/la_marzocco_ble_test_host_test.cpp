@@ -145,7 +145,15 @@ struct LaMarzoccoBleTestTest : LaMarzoccoServiceHarness {
     const auto address = t.service.bleRecord_.address;
     assert(t.press(Test::CONNECT) == "ok" && requested("GET things") == 0);
     assert(t.service.startBleTest(Test::SETUP) == Refusal::NONE);
+    // Diagnostics shows each step while it lasts, the token's first.
+    static bool tokenShownMissing;
+    tokenShownMissing = false;
+    cloud.meanwhile = [] {
+      if (requested("GET things") == 1 && !current->service.bleStatus().tokenPresent) tokenShownMissing = true;
+    };
     t.run(90000);  // It asks for the token once and waits to hear the machine.
+    cloud.meanwhile = nullptr;
+    assert(tokenShownMissing && t.service.bleStatus().tokenPresent && !t.service.bleStatus().addressKnown);
     assert(!blesim::link.connected && requested("GET things") == 1 && t.service.bleTestStatus().running);
     assert(!t.service.bleRecord_.address.known && blesim::called("connect") == 1);
     assert(t.service.startBleTest(Test::SETUP) == Refusal::BUSY);
@@ -155,7 +163,7 @@ struct LaMarzoccoBleTestTest : LaMarzoccoServiceHarness {
     assert(!status.running && std::strcmp(status.result, "ok") == 0);
     assert(status.durationMs >= 90000 && status.durationMs < 92000);
     assert(t.service.bleRecord_.address.value[5] == 9 && t.service.bleRecord_.token == machine.token);
-    assert(t.service.bleUsable_);
+    assert(t.service.bleUsable_ && t.service.bleStatus().tokenPresent && t.service.bleStatus().addressKnown);
 
     // Without a new token the one it had still serves.
     t.service.bleRecord_.address = address;

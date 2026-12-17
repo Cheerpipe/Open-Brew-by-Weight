@@ -711,7 +711,6 @@ void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
   serviceBleTest();  // Temporary.
   serviceBleRoute();
   learnBleAddress();
-  if (bleTokenDue()) requestBleToken();
   {
     // The machine's own brew range is kept, so a preset can be applied without the cloud.
     TaskLockGuard lock(mux_);
@@ -727,12 +726,13 @@ void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
     bleStatus_.state = ble_.state();
     bleStatus_.error = ble_.lastError();
     bleStatus_.code = ble_.lastCode();
-    bleStatus_.tokenPresent = bleRecord_.token[0] != '\0';
+    bleStatus_.tokenPresent = bleRecord_.token[0] != '\0' && !bleTokenRefused_;  // One being asked for again is not.
     bleStatus_.addressKnown = bleRecord_.address.known;
     bleStatus_.links = bleLinks_;
     bleStatus_.failures = bleFailed_;
     bleStatus_.cloudUpAttempts = bleCloudUpAttempts_;
     bleStatus_.scaleWaits = ble_.searchWaits();
   }
+  if (bleTokenDue()) requestBleToken();  // After the status, which shows it is being asked for.
   saveBleRecord();
 }
