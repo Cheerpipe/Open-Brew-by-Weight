@@ -181,6 +181,22 @@ static void theTokenIsRefused() {  // F16
   LaMarzoccoBleAddress unknown;
   assert(!c.ble.open(unknown, other.c_str(), 1000));
 }
+static void theAttemptAfterARefusalStartsClean() {
+  // Whatever the refusal interrupted, nothing is read before it is found.
+  for (uint32_t stepMs = 50; stepMs < 200; stepMs += 10) {
+    Client c;
+    blesim::stepMs = stepMs;
+    assert(c.ble.open(Client::address, std::string(64, 'b').c_str(), 1000));
+    c.ended(Error::TOKEN_REFUSED);
+    blesim::calls.clear();
+    assert(c.open());
+    while (blesim::called("write token") == 0) {
+      c.run(10);
+      assert(blesim::called("read token") == 0);
+    }
+    (void)c.until(State::READY);
+  }
+}
 static void anotherDeviceAtThatAddress() {
   Client c;
   blesim::faults.withoutCharacteristics = true;
@@ -312,6 +328,7 @@ int main() {
   aConnectionThatArrivesLate();
   theHostRefuses();
   theTokenIsRefused();
+  theAttemptAfterARefusalStartsClean();
   anotherDeviceAtThatAddress();
   noAnswerAtAnyStep();
   onlyAKnownModeIsAReading();

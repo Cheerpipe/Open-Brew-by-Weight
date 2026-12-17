@@ -273,6 +273,7 @@ bool OpenBrewByWeightLaMarzoccoBle::open(const LaMarzoccoBleAddress &address, co
   power_ = LaMarzoccoPowerState::UNKNOWN;
   brewTarget_ = 0;
   request_ = Request::NONE;
+  reading_ = rereading_ = false;
   // The scale worker owns the radio's sleep and reads this on its next pass.
   powerBleClientBusy.store(true, std::memory_order_release);
   enter(State::WAITING_TURN, turnLimitMs);
