@@ -759,7 +759,7 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     const struct { uint16_t asked, set; unsigned orders; } cases[] = {{915, 915, 1}, {915, 915, 1}, {1040, 1000, 2}};
     for (const auto &c : cases) {
       assert(t.preset(c.asked));
-      t.run(3000);
+      t.run(5000);
       assert(machine.targetDeciC == c.set && blesim::orders == c.orders);
       assert(t.status().targetDeciC == c.set && t.status().targetValid &&
              t.status().temperatureState == LaMarzoccoTemperatureState::CONFIRMED && !t.service.desiredTemperature_.present);

@@ -508,7 +508,7 @@ void OpenBrewByWeightLaMarzoccoBle::service() {
   const bool connected = gMail.connected, ended = gMail.ended;
   const bool answeredNow = gMail.answered;
   const int32_t linkCode = gMail.linkCode, status = gMail.requestStatus;
-  const uint16_t handle = gMail.handle;
+  const uint16_t handle = gMail.handle, received = gMail.length;
   bool complete = true;
   for (const uint16_t value : gMail.values) complete = complete && value != 0;
   gMail.answered = false;
@@ -551,6 +551,8 @@ void OpenBrewByWeightLaMarzoccoBle::service() {
     case State::AUTHENTICATING:
     case State::BUSY: break;
   }
+  if (received != received_) stepAtMs_ = now;  // Each packet of a long answer counts.
+  received_ = received;
   if (answeredNow) {
     if (status != 0) {
       fail(status == BLE_HS_EMSGSIZE ? Error::BAD_ANSWER : status == BLE_HS_ENOMEM ? Error::NO_MEMORY

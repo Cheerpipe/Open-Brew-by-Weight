@@ -144,6 +144,14 @@ static void anAttemptThatNeverEnds() {  // F05, F06
   c.ended(Error::CONNECT_TIMEOUT);
   assert(blesim::called("find") == 1 && blesim::called("connect") == 1);
 }
+static void aSlowLongAnswerIsNotSilence() {
+  Client c;
+  c.connect();
+  blesim::stepMs = 500;  // Every packet well within the limit, the whole answer beyond it.
+  assert(c.ble.readBrewTarget());
+  c.run(5000);
+  assert(c.ble.state() == State::READY && c.ble.brewTargetDeciC() == machine.targetDeciC);
+}
 static void aConnectionThatArrivesLate() {  // F07
   for (const bool whileClosing : {true, false}) {
     Client c;
@@ -325,6 +333,7 @@ int main() {
   aBusyRadioEndsTheWait();
   anAbsentMachine();
   anAttemptThatNeverEnds();
+  aSlowLongAnswerIsNotSilence();
   aConnectionThatArrivesLate();
   theHostRefuses();
   theTokenIsRefused();

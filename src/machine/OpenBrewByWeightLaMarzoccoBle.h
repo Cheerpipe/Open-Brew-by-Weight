@@ -121,7 +121,7 @@ class OpenBrewByWeightLaMarzoccoBle {
   uint32_t requestedAtMs_ = 0, powerAtMs_ = 0, rereadAtMs_ = 0, lookedUpAtMs_ = 0;
   uint32_t syncGeneration_ = 0;
   int32_t code_ = 0;
-  uint16_t brewTarget_ = 0;
+  uint16_t brewTarget_ = 0, received_ = 0;
   int8_t rssi_ = 0;
   LaMarzoccoBleState state_ = LaMarzoccoBleState::IDLE;
   LaMarzoccoBleError error_ = LaMarzoccoBleError::NONE;

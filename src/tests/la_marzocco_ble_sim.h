@@ -285,6 +285,20 @@ inline int ble_gattc_write_long(uint16_t handle, uint16_t attribute, uint16_t, o
   });
   return 0;
 }
+// One packet per exchange, as at the smallest MTU.
+inline void readPart(uint16_t handle, uint16_t attribute, const std::string &value, size_t offset,
+                     ble_gatt_attr_fn *callback, void *argument) {
+  using namespace blesim;
+  const ble_gatt_error none = {}, done = {BLE_HS_EDONE, 0}, end = {BLE_HS_ATT_ERR(BLE_ATT_ERR_INVALID_OFFSET), 0};
+  if (offset < value.size()) {
+    os_mbuf part{value.substr(offset, 22)};
+    ble_gatt_attr attr = {attribute, static_cast<uint16_t>(offset), &part};
+    if (callback(handle, &none, &attr, argument) != 0) return;
+    if (value.size() - offset >= 22)
+      return later(stepMs, [=] { if (link.connected && link.handle == handle) readPart(handle, attribute, value, offset + 22, callback, argument); });
+  }
+  (void)callback(handle, value.size() % 22 == 0 ? &end : &done, nullptr, argument);
+}
 inline int ble_gattc_read_long(uint16_t handle, uint16_t attribute, uint16_t, ble_gatt_attr_fn *callback, void *argument) {
   using namespace blesim;
   const unsigned index = (attribute - kFirstHandle) / 2U;
@@ -303,13 +317,7 @@ inline int ble_gattc_read_long(uint16_t handle, uint16_t attribute, uint16_t, bl
       value = index == 1 && !faults.orderAnswer.empty() ? faults.orderAnswer : index == 1 ? std::string(R"({"id":"ble","message":"power on","status":"success"})")
           : link.authenticated ? setting(link.written[0]) : "null";
     }
-    const ble_gatt_error none = {}, done = {BLE_HS_EDONE, 0}, end = {BLE_HS_ATT_ERR(BLE_ATT_ERR_INVALID_OFFSET), 0};
-    for (size_t offset = 0; offset < value.size(); offset += 22) {
-      os_mbuf part{value.substr(offset, 22)};
-      ble_gatt_attr attr = {attribute, static_cast<uint16_t>(offset), &part};
-      if (callback(handle, &none, &attr, argument) != 0) return;
-    }
-    (void)callback(handle, value.size() % 22 == 0 ? &end : &done, nullptr, argument);
+    readPart(handle, attribute, value, 0, callback, argument);
   });
   return 0;
 }
