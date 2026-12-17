@@ -1000,6 +1000,7 @@ LaMarzoccoStatus OpenBrewByWeightLaMarzoccoService::statusLocked() const {
                          (config_.options & LA_MARZOCCO_OBSERVE_STATE) != 0;
   result = powerState_.effectiveStatus(result, observing, now);
   if (result.connectionFreshness && result.quality == LaMarzoccoObservationQuality::CURRENT &&
+      !laMarzoccoPowerIsLocal(result) &&
       (!observationFence_.synchronized || !liveSubscriptionLocked()))
     result.quality = LaMarzoccoObservationQuality::STALE;
   result.assumedPower = laMarzoccoAssumedPower(result);

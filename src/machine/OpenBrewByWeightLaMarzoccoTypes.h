@@ -19,13 +19,14 @@ enum class LaMarzoccoRequestType : uint8_t {
   ACCEPT_POLICY
 };
 enum class LaMarzoccoPowerState : uint8_t { UNKNOWN, ON, OFF };
-enum class LaMarzoccoObservationSource : uint8_t { NONE, HTTP, HTTP_INITIAL, WEBSOCKET };
+enum class LaMarzoccoObservationSource : uint8_t { NONE, HTTP, HTTP_INITIAL, WEBSOCKET, BLUETOOTH };
 
 inline const char *laMarzoccoPowerSourceName(LaMarzoccoObservationSource source) {
   switch (source) {
     case LaMarzoccoObservationSource::HTTP: return "api";
     case LaMarzoccoObservationSource::HTTP_INITIAL: return "api_initial";
     case LaMarzoccoObservationSource::WEBSOCKET: return "websocket";
+    case LaMarzoccoObservationSource::BLUETOOTH: return "bluetooth";
     case LaMarzoccoObservationSource::NONE: return "none";
   }
   return "none";

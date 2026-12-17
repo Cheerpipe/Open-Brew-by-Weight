@@ -46,6 +46,9 @@ inline constexpr uint32_t kStatePollMs = 30000;
 // until the next poll was due. The exhausted-cycle cooldown shares the
 // optimistic overlay grace policy: two full poll intervals.
 inline constexpr uint32_t kStateFreshnessMs = kStatePollMs;
+// A state read over Bluetooth is proven by its age alone: no subscription
+// would push a later change.
+inline constexpr uint32_t kBluetoothFreshnessMs = 30000;
 inline constexpr uint32_t kOptimisticOverlayMs = 2U * kStatePollMs;
 inline constexpr uint32_t kPostWakeObservationDelayMs = 15000;
 inline constexpr uint32_t kExhaustedCooldownMs = kOptimisticOverlayMs;

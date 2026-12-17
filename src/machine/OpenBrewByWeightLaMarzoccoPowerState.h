@@ -20,6 +20,16 @@ namespace openbrewbyweight {
 // an assumption and local evidence only moves it toward ON.
 enum class OptimisticDirection : uint8_t { NONE, ON, OFF };
 
+// The published state was read over Bluetooth, which the cloud's connection
+// neither proves nor loses.
+inline bool laMarzoccoPowerIsLocal(const LaMarzoccoStatus &status) {
+  return status.powerSource == LaMarzoccoObservationSource::BLUETOOTH;
+}
+inline bool laMarzoccoLocalPowerFresh(const LaMarzoccoStatus &status, uint32_t now) {
+  return laMarzoccoPowerIsLocal(status) &&
+      static_cast<uint32_t>(now - status.sampleAtMs) < la_marzocco_timing::kBluetoothFreshnessMs;
+}
+
 class LaMarzoccoPowerStateTracker {
  public:
   LaMarzoccoStatus effectiveStatus(const LaMarzoccoStatus &authoritative,
@@ -35,6 +45,9 @@ class LaMarzoccoPowerStateTracker {
       result.effectiveOn = direction_ == OptimisticDirection::ON;
       result.optimisticOn = direction_ == OptimisticDirection::ON;
       result.optimisticOff = direction_ == OptimisticDirection::OFF;
+    } else if (laMarzoccoPowerIsLocal(result)) {
+      if (!laMarzoccoLocalPowerFresh(result, now))
+        result.quality = LaMarzoccoObservationQuality::STALE;
     } else if (!result.connectionFreshness &&
                result.powerState != LaMarzoccoPowerState::UNKNOWN &&
                static_cast<uint32_t>(now - result.sampleAtMs) >=
@@ -104,13 +117,15 @@ class LaMarzoccoPowerStateTracker {
 
   uint32_t generation() const { return generation_; }
 
+  // Every lost connection passes here; none of the cloud's touches a state
+  // just read over Bluetooth. An older one is held from its last reading.
   void hold(const LaMarzoccoStatus &authoritative, bool observing, uint32_t now) {
-    if (!observing || held_) return;
+    if (!observing || held_ || laMarzoccoLocalPowerFresh(authoritative, now)) return;
     const auto effective = effectiveStatus(authoritative, observing, now);
     heldOn_ = effective.effectiveOn;
     heldKnown_ = effective.powerState != LaMarzoccoPowerState::UNKNOWN;
     held_ = true;
-    heldAtMs_ = now;
+    heldAtMs_ = laMarzoccoPowerIsLocal(authoritative) ? authoritative.sampleAtMs : now;
   }
 
   bool noteEvidence(uint32_t intent, LaMarzoccoPowerState state,
