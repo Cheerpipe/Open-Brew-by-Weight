@@ -176,6 +176,25 @@ void notUsableIsToday() {
   assert(b.step(250) == Route::CLOUD && !b.policy.wantsLink());
 }
 
+void whoCarriesACommand() {
+  Bench b;
+  const auto carries = [&b] { return b.policy.carriesCommands(b.facts); };
+  b.facts.commandWaiting = true;
+  assert(!carries());
+  b.lose();
+  assert(!carries());  // The cloud first, while it may come back.
+  b.facts.commandBlocked = true;
+  assert(b.step(250) == Route::NONE && carries());
+  b.facts.commandBlocked = false;
+  assert(b.step(250) == Route::NONE && !carries());  // Connecting, and the cloud may try again.
+  b.facts.bleCurrent = true;
+  assert(b.step(250) == Route::BLUETOOTH && carries());
+  b.facts.cloudDelivers = b.facts.stateReturned = true;
+  assert(b.step(250) == Route::CLOUD && b.policy.wantsLink() && !carries());
+  b.facts.ordering = true;  // An order under way ends where it began.
+  assert(b.step(250) == Route::CLOUD && carries());
+}
+
 void startWithoutWifi() {
   LaMarzoccoRoutePolicy policy;
   LaMarzoccoRouteFacts facts;
@@ -208,5 +227,6 @@ int main() {
   linkLostKeepsTrying();
   withoutStateReadingOnlyCommandsConnect();
   notUsableIsToday();
+  whoCarriesACommand();
   startWithoutWifi();
 }

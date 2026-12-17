@@ -58,8 +58,14 @@ class LaMarzoccoRoutePolicy {
 
   LaMarzoccoRoute route() const { return route_; }
   bool wantsLink() const { return held_; }
+  // Whether a waiting command goes over the link, after update() with the same facts.
+  bool carriesCommands(const LaMarzoccoRouteFacts &facts) const {
+    return held_ && (facts.ordering || (route_ != LaMarzoccoRoute::CLOUD &&
+                                        (facts.bleCurrent || cloudCannotCarry(facts))));
+  }
 
  private:
+  static bool cloudCannotCarry(const LaMarzoccoRouteFacts &facts) { return !facts.wifi || facts.commandBlocked; }
   static uint32_t saturated(uint32_t total, uint32_t elapsed) {
     return elapsed > UINT32_MAX - total ? UINT32_MAX : total + elapsed;
   }
@@ -76,7 +82,7 @@ class LaMarzoccoRoutePolicy {
     if (facts.cloudDelivers)
       return held_ && read_ && !(facts.stateReturned && steadyMs_ >= la_marzocco_timing::kCloudSteadyMs);
     return held_ || lostMs_ >= lossLimitMs() ||
-        (facts.commandWaiting && (!facts.wifi || facts.commandBlocked));
+        (facts.commandWaiting && cloudCannotCarry(facts));
   }
 
   uint32_t updatedAtMs_ = 0;

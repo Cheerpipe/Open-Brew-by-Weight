@@ -372,9 +372,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
                          laMarzoccoRouteName(before), laMarzoccoRouteName(route));
   serviceDisagreement(facts, now);
   bleUsable_ = facts.usable;
-  bleCommands_ = routePolicy_.wantsLink() &&
-      (facts.ordering || (route != LaMarzoccoRoute::CLOUD &&
-                          (facts.bleCurrent || !facts.wifi || facts.commandBlocked)));
+  bleCommands_ = routePolicy_.carriesCommands(facts);
   logBleStay(now);
   if (!routePolicy_.wantsLink()) {
     if (bleTestLink_) bleRouteLink_ = bleOpening_ = false;  // Temporary: that link outlives the route.
