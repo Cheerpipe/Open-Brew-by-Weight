@@ -158,8 +158,10 @@ by `service()` without ever waiting. `LaMarzoccoRoutePolicy` is a pure decision
 of which route carries the state and the commands; the service supplies the
 facts and acts on the answer. Both routes publish through one state and one
 observation fence, and a command keeps every permission, shot, cleaning and
-expiry check whichever route carries it. The architecture check keeps the
-service itself free of NimBLE and radio-turn names.
+expiry check whichever route carries it. The architecture check keeps NimBLE and
+radio-turn names out of the service; the cloud, the routes and the scale out of
+the client; and the route out of everything but the machine, the network and the
+factory reset.
 
 The scale keeps priority through radio turns (`OpenBrewByWeightBleLease`): the
 NimBLE host runs one scan or connection attempt at a time, so each client takes
