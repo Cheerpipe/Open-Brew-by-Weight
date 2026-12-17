@@ -109,7 +109,7 @@ struct LaMarzoccoObservationFence {
   uint32_t temperatureRevision = 0;
   uint32_t connectionRevision = 0;
   uint32_t onlineRevision = 0;
-  bool offline = false;
+  bool offline = false;  // The cloud's word; a Bluetooth reading ignores it.
   bool synchronized = false;
   // Evidence accepted on this subscription with no rejected push since: while
   // it holds, every later change arrives as a push, so a command asking for
@@ -130,10 +130,13 @@ struct LaMarzoccoObservationFence {
   bool merge(LaMarzoccoStatus &status, LaMarzoccoPowerStateTracker &power,
              const LaMarzoccoObservation &update, bool observing,
              bool reconcile = false) {
+    // A Bluetooth reading belongs to no cloud connection: only the machine, the
+    // pending intent and a newer power reading can refuse it.
+    const bool local = update.source == LaMarzoccoObservationSource::BLUETOOTH;
     if (update.stamp.identity != status.identityGeneration ||
-        update.stamp.epoch != epoch) return false;
+        (!local && update.stamp.epoch != epoch)) return false;
     const bool push = update.source == LaMarzoccoObservationSource::WEBSOCKET;
-    if (!push && (update.stamp.connectionRevision != connectionRevision ||
+    if (!push && !local && (update.stamp.connectionRevision != connectionRevision ||
         (update.connectedPresent && !update.connected &&
          (update.stamp.powerRevision != powerRevision ||
           update.stamp.onlineRevision != onlineRevision)))) return true;
@@ -144,9 +147,10 @@ struct LaMarzoccoObservationFence {
         invalidate();
       }
     }
-    if (offline) {
+    if (offline && !local) {
       power.hold(status, observing, update.receivedAtMs);
-      status.quality = LaMarzoccoObservationQuality::STALE;
+      if (!laMarzoccoLocalPowerFresh(status, update.receivedAtMs))
+        status.quality = LaMarzoccoObservationQuality::STALE;
       return true;
     }
     if (update.powerPresent && observing &&
@@ -159,7 +163,7 @@ struct LaMarzoccoObservationFence {
       status.effectiveOn = status.powerState != LaMarzoccoPowerState::OFF;
       status.sampleAtMs = update.receivedAtMs;
       status.powerSource = update.source;
-      synchronized = powerTrusted = status.powerState != LaMarzoccoPowerState::UNKNOWN;
+      synchronized = powerTrusted = !local && status.powerState != LaMarzoccoPowerState::UNKNOWN;
       status.quality = update.mode == LaMarzoccoObservedMode::UNSUPPORTED
                            ? LaMarzoccoObservationQuality::UNSUPPORTED
                            : update.mode == LaMarzoccoObservedMode::NONE
