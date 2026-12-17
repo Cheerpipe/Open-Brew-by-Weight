@@ -378,8 +378,8 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
                           (facts.bleCurrent || !facts.wifi || facts.commandBlocked)));
   logBleStay(now);
   if (!routePolicy_.wantsLink()) {
-    // A link a test button opened outlives the route.
-    if ((bleRouteLink_ || bleOpening_) && !bleTestLink_) ble_.close();
+    if (bleTestLink_) bleRouteLink_ = bleOpening_ = false;  // Temporary: that link outlives the route.
+    if (bleRouteLink_ || bleOpening_) ble_.close();
     bleRouteLink_ = bleOpening_ = bleReading_ = bleOrdering_ = false;
     if (now - bleLostAtMs_ >= la_marzocco_timing::kBleRetryMaxMs) bleFailures_ = 0;
     return;
