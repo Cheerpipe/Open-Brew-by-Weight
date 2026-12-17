@@ -63,6 +63,10 @@ the cloud connection drops today. The controller also keeps its own
 connection while the companion reports that La Marzocco is refusing its
 reads, and hands the cloud back to the companion once it recovers.
 
+If neither of them can reach La Marzocco's cloud, the controller talks to the
+machine [over Bluetooth](../settings/linea-micra.md#when-the-cloud-is-down). The
+companion plays no part in that.
+
 ## Several screens at once
 
 Open the companion's HTTPS address on each phone, tablet or computer. Every
@@ -432,7 +436,9 @@ On a Linea Micra, pairing a companion also changes the cloud icon in the header
 from one cloud to two. Both lit means the machine's data runs through the
 companion. A dimmed back cloud means the cloud link works, but the data still
 runs directly from the controller. Both dimmed means the cloud link is off.
-Without a companion you see a single cloud, on or off.
+Without a companion you see a single cloud, on or off. While the controller
+reaches the machine over Bluetooth instead, a machine with a Bluetooth mark
+takes the cloud's place.
 
 For the details, tap the cloud icon on any page: under **Connection type**, its
 popup says **Directly from the controller**, **Through the companion**, or

@@ -118,8 +118,8 @@ and OFF estimates after a paddle wake or a standby command:
 - **Unknown** (monitoring off, no account, Eco mode, or no reading yet) — the
   usual five-minute cooldown applies, as on every other machine.
 - **Connection lost** — when the machine drops off the La Marzocco cloud, or
-  the controller cannot reach the cloud (home internet or Wi-Fi down), the
-  last known state stands in for 15 minutes: a machine that was on keeps
+  the controller can reach it neither through the cloud nor
+  [over Bluetooth](linea-micra.md#when-the-cloud-is-down), the last known state stands in for 15 minutes: a machine that was on keeps
   80 MHz, one that was off keeps saving. Moving the paddle tells the
   controller the machine is on and starts another 15 minutes. After that the
   state counts as unknown and the five-minute cooldown applies again. The

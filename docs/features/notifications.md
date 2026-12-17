@@ -59,7 +59,8 @@ within a day; after that, the card on Home is still waiting for you.
 ## Machine left on
 
 [Standby after a shot and Standby when idle](../settings/linea-micra.md#standby-on-its-own)
-turn the machine off when you forget, but they need the internet to do it. Turn on
+turn the machine off when you forget, but the controller has to reach the
+machine, through the cloud or over Bluetooth, to do it. Turn on
 **Notify me when the Micra may have been left on** in **Settings → This device** to
 hear about it when the controller can't confirm that the machine went to standby, even
 with the app closed.
