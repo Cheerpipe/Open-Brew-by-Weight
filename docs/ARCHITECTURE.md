@@ -149,9 +149,24 @@ Marzocco cloud requests, keeps short-lived access and refresh tokens in RAM,
 lists account machines, and reads only the selected serial's dashboard. The
 network service publishes STA, AP, and shot state through the common lifecycle
 boundary. The worker never starts cloud work without STA, cancels it when AP
-starts or STA is lost, and pauses state observations during shots. It has no
-NimBLE dependency and cannot delay scale discovery, scale commands, or weight
-delivery.
+starts or STA is lost, and pauses state observations during shots.
+
+Bluetooth stands in for the cloud on the same worker, with no task of its own.
+`OpenBrewByWeightLaMarzoccoBle` is the client of one machine: the only Micra unit
+that uses NimBLE, unaware of the cloud, the routes and the scale, and advanced
+by `service()` without ever waiting. `LaMarzoccoRoutePolicy` is a pure decision
+of which route carries the state and the commands; the service supplies the
+facts and acts on the answer. Both routes publish through one state and one
+observation fence, and a command keeps every permission, shot, cleaning and
+expiry check whichever route carries it. The architecture check keeps the
+service itself free of NimBLE and radio-turn names.
+
+The scale keeps priority through radio turns (`OpenBrewByWeightBleLease`): the
+NimBLE host runs one scan or connection attempt at a time, so each client takes
+a turn and nobody cancels another's procedure. Scanning is yieldable and
+connecting is firm, for at most 7 s. The controller never searches for the
+machine: it learns the address from advertisements that the scale's own search
+already receives.
 
 The cloud client deliberately does full TLS 1.2 handshakes. Session-ticket
 resumption was shipped and reverted twice: ESP-IDF 6.1 re-applies the saved

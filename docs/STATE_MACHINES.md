@@ -1260,6 +1260,32 @@ offline there is no path into `OFF_STALE`.
 The scale-off-with-machine trigger reads the confirmed layer only (`CURRENT`
 ON → OFF transitions).
 
+### Machine state route
+
+`LaMarzoccoRoutePolicy` decides where the state comes from. The cloud counts as
+such whether it is reached directly or through the companion.
+
+| Route | Meaning | Leaves when |
+| --- | --- | --- |
+| `cloud` | The cloud delivers the state | It stops delivering → `waiting` |
+| `waiting` | The cloud was just lost. Shots, scale connections and maintenance do not count | 20 s without it (15 s after a start that has not seen Wi-Fi) → `bluetooth` through `none`; the cloud returns → `cloud` |
+| `bluetooth` | The link is ready and its reading is fresh | The cloud has the state again → `cloud`; the link is lost or its reading expires → `none` |
+| `none` | Neither works, or Bluetooth has not read the state yet. The 15-minute hold applies | Either route delivers |
+
+The published `route` also reads `released` while the owner keeps the machine's
+Bluetooth free for 5 minutes.
+
+A waiting command opens the link at once when there is no Wi-Fi or its cloud
+attempt did not get through. One the cloud accepted, or the machine refused,
+never changes route while the cloud is up. The link outlives the return of the
+cloud until the state is the cloud's again and the cloud has been steady for
+60 s. A cloud OFF that contradicts a fresh Bluetooth ON is never installed: a false OFF
+would turn a shot into a wake gesture.
+
+While on Bluetooth the mode is read every 10 s, on connecting and after each
+command, never during a shot. Boiler readiness keeps the cloud's last estimate,
+and the supervised backflush and steam settings stay cloud only.
+
 WebSocket transitions through waiting for network/time, authentication, socket
 connect, STOMP connect, waiting for data and streaming. Failure uses backoff;
 invalid authentication requires manual retry/account correction. Network pauses
