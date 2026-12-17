@@ -493,6 +493,7 @@ CallbackContext *armedCallbackContext(void *arg, bool gap, uint32_t &operationId
 
 class NimbleScaleClient {
   friend struct NimbleScaleClientTest;
+  friend struct NimbleCallSequenceTest;
  public:
   explicit NimbleScaleClient(bool debug) : debug_(debug) {
     writeSignal_ = xSemaphoreCreateBinaryStatic(&writeSignalStorage_);

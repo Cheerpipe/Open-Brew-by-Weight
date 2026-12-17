@@ -1,0 +1,127 @@
+[search without finding a scale]
+       0 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+       0 search = 1 state 1
+  120000 search = 1 state 1
+  120000 cancel scan = 2
+  120000 state 1 -> 11
+  120060 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+  120060 state 11 -> 1
+  180000 cancel scan = 0
+[connect, command, lose the link and search again]
+       0 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+       0 search = 1 state 1
+     500 cancel scan = 0
+     500 connect scan=100/100 interval=12-40 latency=0 timeout=200 duration=2000 = 0
+     500 state 1 -> 4
+    1500 discover services = 0
+    1500 state 4 -> 5
+    1600 discover characteristics = 0
+    1600 state 5 -> 6
+    1650 discover descriptors = 0
+    1650 state 6 -> 7
+    1700 write handle=11 data=0100 = 0
+    1700 state 7 -> 8
+    1750 state 8 -> 10
+    2950 rssi = 0
+    2950 rssi -50
+    2950 write handle=15 data=030a01000008 = 0
+    2950 tare 0
+    3050 state 10 -> 11
+    6050 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+    6050 state 11 -> 1
+   23050 search = 1 state 1
+   43050 cancel scan = 0
+[disconnect on request]
+       0 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+       0 search = 1 state 1
+     500 cancel scan = 0
+     500 connect scan=100/100 interval=12-40 latency=0 timeout=200 duration=2000 = 0
+     500 state 1 -> 4
+    1500 discover services = 0
+    1500 state 4 -> 5
+    1600 discover characteristics = 0
+    1600 state 5 -> 6
+    1650 discover descriptors = 0
+    1650 state 6 -> 7
+    1700 write handle=11 data=0100 = 0
+    1700 state 7 -> 8
+    1750 state 8 -> 10
+    1950 terminate = 0
+    7050 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+    7050 search = 1 state 1
+    8050 cancel scan = 0
+[connection attempts that fail]
+       0 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+       0 search = 1 state 1
+     500 cancel scan = 0
+     500 connect scan=100/100 interval=12-40 latency=0 timeout=200 duration=2000 = 0
+     500 state 1 -> 4
+    1500 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+    1500 state 4 -> 11
+    1570 state 11 -> 1
+   17100 cancel scan = 0
+   17100 connect scan=100/100 interval=12-40 latency=0 timeout=200 duration=2000 = 0
+   17100 state 1 -> 4
+   18100 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+   18100 state 4 -> 11
+   18190 state 11 -> 1
+   33700 cancel scan = 0
+   33700 connect scan=100/100 interval=12-40 latency=0 timeout=200 duration=2000 = 0
+   33700 state 1 -> 4
+   34700 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+   34700 state 4 -> 11
+   34820 state 11 -> 1
+   66300 cancel scan = 0
+[link lost while it is being established]
+       0 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+       0 search = 1 state 1
+     500 cancel scan = 0
+     500 connect scan=100/100 interval=12-40 latency=0 timeout=200 duration=2000 = 0
+     500 state 1 -> 4
+    2550 cancel connect = 0
+    2550 state 4 -> 11
+    6000 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+    6000 state 11 -> 1
+   23500 cancel scan = 0
+[attempt with no answer]
+       0 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+       0 search = 1 state 1
+     500 cancel scan = 0
+     500 connect scan=100/100 interval=12-40 latency=0 timeout=200 duration=2000 = 0
+     500 state 1 -> 4
+    2550 cancel connect = 0
+    2550 state 4 -> 11
+[host refuses to scan]
+       0 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 15
+       0 search = 1 state 11
+      60 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 15
+     170 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 15
+     290 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 15
+     570 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 15
+    1080 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 15
+    2090 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 15
+    4110 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 15
+    9110 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 15
+   14110 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+   14110 state 11 -> 1
+   70000 cancel scan = 0
+[host reset while searching and while connected]
+       0 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+       0 search = 1 state 1
+     500 cancel scan = 2
+     500 state 1 -> 0
+   20500 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+   20500 search = 1 state 1
+   21000 cancel scan = 0
+   21000 connect scan=100/100 interval=12-40 latency=0 timeout=200 duration=2000 = 0
+   21000 state 1 -> 4
+   22000 discover services = 0
+   22000 state 4 -> 5
+   22100 state 5 -> 0
+[known scale, then any scale]
+       0 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+       0 search = 1 state 1
+   30000 cancel scan = 0
+   30000 scan interval=100 window=50 passive=0 filter=0 policy=0 limited=0 duration=2147483647 = 0
+   30000 search = 1 state 1
+   35000 cancel scan = 0
