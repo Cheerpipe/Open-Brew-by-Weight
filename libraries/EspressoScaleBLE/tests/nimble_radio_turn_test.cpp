@@ -56,6 +56,80 @@ struct NimbleRadioTurnTest {
     t.run(10);
     CHECK(discovering() && t.c.isScanning() && t.c.scanStarts_ == 1);
   }
+  static void theSearchLendsTheRadio() {  // F01
+    NimbleRadioTurnTest t;
+    CHECK(t.search());
+    t.run(1000);
+    const auto enteredAt = t.c.stateEnteredAtMs_;
+    const auto startedAt = t.c.scanStartedAt_;
+    for (int turn = 0; turn < 3; ++turn) {
+      CHECK(bleLeaseTryAcquire(false) == 0);
+      t.run(10);
+      CHECK(!discovering() && t.c.isScanning());
+      const BleLease other = bleLeaseTryAcquire(false);
+      CHECK(other != 0);
+      t.run(5000);
+      CHECK(!discovering() && t.c.isScanning());
+      bleLeaseRelease(other);
+      t.run(10);
+      CHECK(discovering());
+    }
+    CHECK(t.c.state_ == Client::State::Scanning && t.c.stateEnteredAtMs_ == enteredAt &&
+          t.c.scanStartedAt_ == startedAt && t.c.scanStarts_ == 1 && t.c.scanRestarts_ == 0 &&
+          t.c.backoffCount_ == 0 && t.c.lastReason() == ScaleDisconnectReason::NONE);
+    Base::advertise(t.c, BLE_HCI_ADV_RPT_EVTYPE_ADV_IND);
+    (void)t.c.poll();
+    CHECK(t.c.state_ == Client::State::Connecting);
+  }
+  static void aScaleInSightKeepsTheRadio() {  // F02
+    NimbleRadioTurnTest t;
+    CHECK(t.search());
+    Base::advertise(t.c, BLE_HCI_ADV_RPT_EVTYPE_ADV_IND);
+    CHECK(bleLeaseTryAcquire(false) == 0);
+    (void)t.c.poll();
+    CHECK(t.c.state_ == Client::State::Connecting && bleLeaseTryAcquire(false) == 0);
+    testConnectOutcome(testTake(TestProcedureKind::Connect), BLE_HS_ETIMEOUT, 0xffff);
+    CHECK(bleLeaseTryAcquire(false) != 0);
+  }
+  static void aLateAdvertisementAfterThePauseIsIgnored() {  // F02
+    NimbleRadioTurnTest t;
+    CHECK(t.search());
+    const TestProcedure discovery = testFind(TestProcedureKind::Discovery);
+    const uint32_t seen = t.c.scanOperationId_;
+    CHECK(bleLeaseTryAcquire(false) == 0);
+    (void)t.c.poll();
+    CHECK(!discovering() && t.c.scanOperationId_ != seen);
+    ble_gap_event late = {};
+    late.type = BLE_GAP_EVENT_DISC;
+    testGap(discovery, late);
+    (void)t.c.poll();
+    CHECK(t.c.isScanning() && !t.c.acquisitionHeld_ && !testPending(TestProcedureKind::Connect));
+  }
+  static void aRequestNobodyServesExpires() {  // F03
+    NimbleRadioTurnTest t;
+    CHECK(t.search());
+    CHECK(bleLeaseTryAcquire(false) == 0);
+    testNowMs += kBleLeaseRequestMs;  // The scale's worker was busy meanwhile.
+    const unsigned procedures = testRadioProcedures;
+    t.run(100);
+    CHECK(discovering() && testRadioProcedures == procedures);
+  }
+  static void aPauseDuringTheBackoff() {
+    NimbleRadioTurnTest t;
+    t.startConnecting();
+    testConnectOutcome(testTake(TestProcedureKind::Connect), BLE_HS_ETIMEOUT, 0xffff);
+    (void)t.c.poll();
+    CHECK(t.c.state_ == Client::State::Backoff && discovering());
+    CHECK(bleLeaseTryAcquire(false) == 0);
+    (void)t.c.poll();
+    const BleLease other = bleLeaseTryAcquire(false);
+    CHECK(other != 0 && !discovering());
+    t.run(5000);
+    CHECK(t.c.state_ == Client::State::Scanning && !discovering());
+    bleLeaseRelease(other);
+    t.run(10);
+    CHECK(discovering());
+  }
   static void aWaitingSearchCanEnd() {
     NimbleRadioTurnTest t;
     const BleLease other = bleLeaseTryAcquire(false);
@@ -137,6 +211,11 @@ struct NimbleRadioTurnTest {
   }
   static void runAll() {
     aSearchWaitsForItsTurn();
+    theSearchLendsTheRadio();
+    aScaleInSightKeepsTheRadio();
+    aLateAdvertisementAfterThePauseIsIgnored();
+    aRequestNobodyServesExpires();
+    aPauseDuringTheBackoff();
     aWaitingSearchCanEnd();
     aLeakedTurnDoesNotStopTheSearch();
     aConnectionFreesTheRadioFromItsCallback();

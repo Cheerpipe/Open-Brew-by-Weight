@@ -2043,6 +2043,21 @@ class NimbleScaleClient {
     return rc;
   }
 
+  // Lends the radio to a client that has to connect. The search goes on as
+  // before, waiting for its next turn; a scale already in sight keeps it.
+  int pauseDiscovery() {
+    portENTER_CRITICAL(&mux_);
+    const bool acquiring = acquisitionHeld_ || candidatePending_ || candidateQueued_;
+    if (!acquiring) scanOperationId_ = 0;  // No advertisement counts from here.
+    portEXIT_CRITICAL(&mux_);
+    if (acquiring) return 0;
+    const int rc = cancelDiscovery();
+    if (rc != 0 && rc != BLE_HS_EALREADY) return rc;
+    scanWaiting_ = true;
+    releaseTurn();
+    return 0;
+  }
+
   bool beginConfiguredScan(bool restart, State initialState = State::Scanning,
                            uint32_t stateTimeoutMs = 0) {
     if (communicationSilenced() || linkCleanupPending()) {
@@ -2195,8 +2210,9 @@ class NimbleScaleClient {
                  BLE_HS_ETIMEOUT);
       return;
     }
-    if (scanWaiting_ && searching()) {
-      const int rc = startDiscovery();
+    if (searching()) {
+      const int rc = scanWaiting_ ? startDiscovery()
+          : bleLeaseYieldWanted(radioTurn_) ? pauseDiscovery() : 0;
       if (rc != 0) {
         finishLink(false, ScaleDisconnectReason::SCAN_START_FAILED, rc);
         return;
