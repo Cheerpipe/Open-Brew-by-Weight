@@ -104,6 +104,7 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   powerClockError.store(0);
   powerBleError.store(0);
   powerBleSleeping.store(false);
+  powerBleClientBusy.store(false);
   scalePowerInitialized = scalePowerWaking = false;
   scalePowerWakeStartedMs = 0;
   hostBtEnableError = hostBtDisableError = ESP_OK;
@@ -24830,6 +24831,21 @@ void pow03_ble_wake_without_link_is_bounded() {
   CHECK(criticalTaskWatchdogFaulted());
 }
 
+void pow09_another_ble_client_keeps_the_radio_awake() {
+  resetHarness(false, false);
+  powerAppliedProfile.store(PowerProfile::IDLE);
+  CHECK(syncScalePower() && powerBleSleeping.load());
+  hostBtSleeping = true;
+  powerBleClientBusy.store(true);
+  CHECK(!syncScalePower() && hostBtWakeRequests == 1 && !powerBleSleeping.load());
+  hostBtSleeping = false;
+  CHECK(syncScalePower() && !powerBleSleeping.load());
+  // It is no scale: nothing that follows the scale's use of the radio moves.
+  CHECK(!powerScaleBusy.load());
+  powerBleClientBusy.store(false);
+  CHECK(syncScalePower() && powerBleSleeping.load());
+}
+
 void pow04_ble_policy_failure_recovery() {
   resetHarness(false, false);
   CHECK(syncScalePower());
@@ -27588,6 +27604,7 @@ const TestCase testCases[] = {
     {"POW02", pow02_idle_scan_preserves_saved_preference},
     {"POW03", pow03_ble_wake_without_link_is_bounded},
     {"POW06", pow06_machine_use_never_changes_scan_duty},
+    {"POW09", pow09_another_ble_client_keeps_the_radio_awake},
     {"POW04", pow04_ble_policy_failure_recovery},
     {"POW05", pow05_power_config_command_and_persistence},
     {"POW07", pow07_machine_power_state_drives_idle},

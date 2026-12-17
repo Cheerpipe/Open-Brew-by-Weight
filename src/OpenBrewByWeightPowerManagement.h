@@ -9,6 +9,9 @@ namespace openbrewbyweight {
 // Control writes applied profile. HTTP writes web expiry; control expires it.
 inline std::atomic<uint32_t> powerWebUntilMs{0};
 inline std::atomic<bool> powerScaleBusy{false};
+// Another Bluetooth client connects or holds a link: its owner writes it and
+// the scale worker, the only owner of Bluetooth sleep, keeps the radio awake.
+inline std::atomic<bool> powerBleClientBusy{false};
 inline std::atomic<bool> powerNetworkBusy{true};
 inline std::atomic<PowerProfile> powerAppliedProfile{PowerProfile::OFF};
 inline std::atomic<PowerProfile> powerRequestedProfile{PowerProfile::OFF};
