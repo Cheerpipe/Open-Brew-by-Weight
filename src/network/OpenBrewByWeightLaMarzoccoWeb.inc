@@ -135,14 +135,14 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
   if (bodyStatus != ESP_OK) return bodyStatus;
 
   cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
-  // The machine options run from applyTemperature to the standby rules.
+  // The machine options run from applyTemperature to bluetoothFallback.
   static const char *const fields[] = {
       "action", "username", "password", "serial", "applyTemperature",
       "observeState", "recognizeWakeGesture", "shutdownWithScale",
       "shutdownGraceSeconds", "powerOnWithScale", "scaleOffWithMachine",
       "boostScaleDetectionWhenOn", "reduceScaleScanningWhenOff",
       "standbyAfterShot", "standbyAfterShotMinutes", "standbyWhenIdle",
-      "standbyIdleMinutes", "connectionType", "on"};
+      "standbyIdleMinutes", "bluetoothFallback", "connectionType", "on"};
   const auto optionPresent = [&root] {
     for (size_t index = 4; index + 2 < std::size(fields); ++index)
       if (jsonFieldPresent(root, fields[index])) return true;
@@ -194,6 +194,8 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
   self.dataMux_.unlock();
 
   uint8_t connectionType = candidate.connectionType;
+  // Kept apart from these settings, so older firmware ignores it.
+  bool bluetoothFallback = machineIntegrationBleStatus().fallback;
   const auto option = [&root](const char *key, bool &value) {
     return !jsonFieldPresent(root, key) || jsonBoolean(root, key, value);
   };
@@ -257,7 +259,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
         !jsonInt16(root, "shutdownGraceSeconds", shutdownGraceSeconds) ||
         !laMarzoccoGraceCodeFromSeconds(shutdownGraceSeconds,
                                         shutdownGraceCode) ||
-        !standbyValid() ||
+        !standbyValid() || !option("bluetoothFallback", bluetoothFallback) ||
         jsonFieldPresent(root, "username") ||
         jsonFieldPresent(root, "password")) {
       parseError = validationFailure("LA_MARZOCCO_SELECT_FIELDS_REQUIRED");
@@ -301,7 +303,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
          !jsonInt16(root, "shutdownGraceSeconds", shutdownGraceSeconds)) ||
         !laMarzoccoGraceCodeFromSeconds(shutdownGraceSeconds,
                                         shutdownGraceCode) ||
-        !standbyValid() ||
+        !standbyValid() || !option("bluetoothFallback", bluetoothFallback) ||
         jsonFieldPresent(root, "username") ||
         jsonFieldPresent(root, "password") ||
         jsonFieldPresent(root, "serial")) {
@@ -391,6 +393,8 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
     return self.sendAccepted(request, integrationRequest.requestId);
   }
 
+  if (!setMachineIntegrationBluetooth(bluetoothFallback))
+    return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY", nullptr, "LA_MARZOCCO_BUSY");
   if (strcmp(action, "disconnect") == 0) {
     disconnectLaMarzocco(candidate);
     clearMachineIntegrationDiscovery();

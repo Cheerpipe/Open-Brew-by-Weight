@@ -625,7 +625,7 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
       applyTemperature: true, recognizeWakeGesture: true, shutdownWithScale: true, shutdownGraceSeconds: 15,
       scaleOffWithMachine: true, boostScaleDetectionWhenOn: true, reduceScaleScanningWhenOff: true,
       powerOnWithScale: false, standbyAfterShot: false, standbyAfterShotMinutes: 15, standbyWhenIdle: false,
-      standbyIdleMinutes: 60};
+      standbyIdleMinutes: 60, bluetoothFallback: true};
     apply(base);
     assert.strictEqual(panes(), 'SignIn', 'Only the sign-in form shows before an account is connected');
     assert.strictEqual(get('laMarzoccoProgress').textContent, '');
@@ -659,7 +659,7 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
       recognizeWakeGesture: true, powerOnWithScale: false, shutdownWithScale: true,
       scaleOffWithMachine: true, standbyAfterShot: false, standbyWhenIdle: false,
       connectionType: 'websocket', shutdownGraceSeconds: 15, standbyAfterShotMinutes: 15,
-      standbyIdleMinutes: 60}});
+      standbyIdleMinutes: 60, bluetoothFallback: true}});
     apply(lone);
     assert.strictEqual(panes(), 'Busy', 'The lone machine is linked without a choice screen');
     assert.strictEqual(steps(), 'ok,ok,on');
@@ -957,6 +957,8 @@ if (!laMarzoccoMachinePower.includes('LA_MARZOCCO_SCALE_OFF_WITH_MACHINE') ||
       !integration.includes('request.type = LaMarzoccoRequestType::SET_STANDBY;\n      request.origin = rule;') ||
       !laMarzoccoService.includes('else if (automaticStandby(desiredPower_.request) &&') ||
       !laMarzoccoWeb.includes('"standbyAfterShotMinutes"') ||
+      !laMarzoccoStatusSource.includes('fields.field("laMarzocco.bluetoothFallback", bluetoothFallback)') ||
+      !/laMarzocco\w*State\[\] = \{[^}]*bluetoothFallback\}/.test(laMarzoccoStatusSource) ||
       !laMarzoccoStatusSource.includes('fields.field("laMarzocco.standbyIdleMinutes"')) {
     throw new Error('Standby rules must wait for a busy machine or guided cleaning, follow every history entry, and send only an authorized standby');
   }

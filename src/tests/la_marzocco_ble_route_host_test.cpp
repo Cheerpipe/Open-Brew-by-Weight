@@ -507,14 +507,14 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     t.cut();
     t.run(60000);
     assert(t.bluetooth());
-    {
-      TaskLockGuard lock(t.service.mux_);
-      t.service.bleRecord_.fallback = 0;
-    }
+    assert(t.service.setBleFallback(false));
     t.run(2000);
     assert(!blesim::link.connected);
     t.run(600000);
     assert(blesim::called("connect") == 1);
+    assert(t.service.setBleFallback(true));
+    t.run(60000);
+    assert(t.bluetooth());
   }
   static void anUpdateTakesTheRadio() {  // F28
     LaMarzoccoBleRouteTest t;

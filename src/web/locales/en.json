@@ -2355,6 +2355,8 @@
     "settings.beeps_when_the_scale_disconnects_when_alerts": "Warns when the scale disconnects, so you know weight stops may not work.",
     "settings.blocks_once_then_allows_brewing_for_up": "The first start is blocked with a warning. Start again to brew manually.",
     "settings.blue_led_while_scale_connected": "Blue light while connected",
+    "settings.bluetooth_fallback": "Use Bluetooth when the cloud is down",
+    "settings.bluetooth_fallback_hint": "If the La Marzocco cloud stops answering, the controller talks straight to your {machine-short}: you still see when it is on, turn it on and off, and get each preset's brew temperature. It goes back to the cloud by itself. Meanwhile the La Marzocco app can't connect to the machine over Bluetooth, unless you free it from the machine icon at the top.",
     "settings.bookoo": "Bookoo",
     "settings.bookoo_combined_command": "Bookoo combined command",
     "settings.bookoo_keep_awake": "Keep the scale awake while the machine is on",

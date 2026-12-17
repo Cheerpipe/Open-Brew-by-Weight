@@ -446,6 +446,7 @@ const LA_MARZOCCO_SWITCHES = [
   "ScaleOffWithMachine",
   "StandbyAfterShot",
   "StandbyWhenIdle",
+  "BluetoothFallback",
 ];
 const LA_MARZOCCO_STANDBY_DELAYS = ["StandbyAfterShotMinutes", "StandbyIdleMinutes"];
 function laMarzoccoOptionField(id) {

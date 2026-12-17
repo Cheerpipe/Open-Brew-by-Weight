@@ -28,12 +28,27 @@ void OpenBrewByWeightLaMarzoccoService::loadBleRecord() {
     TaskLockGuard lock(mux_);
     bleRecord_ = record;
     bleRecordLoaded_ = true;
+    bleStatus_.fallback = bleRecord_.fallback != 0;
     adoptBleMachineLocked(config_);
   }
   record.forgetMachine();
   if (loaded == SettingsBlobLoad::INVALID)
     serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
                          "La Marzocco Bluetooth record unreadable; it is requested again");
+}
+
+bool OpenBrewByWeightLaMarzoccoService::setBleFallback(bool allowed) {
+  {
+    TaskLockGuard lock(mux_);
+    if (bleStatus_.fallback == allowed) return true;
+    if (!bleRecordLoaded_) return false;
+    bleRecord_.fallback = bleStatus_.fallback = allowed;
+    bleRecordDirty_ = true;
+  }
+  if (task_ != nullptr) xTaskNotifyGive(task_);
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth when the cloud is down: %s",
+                       allowed ? "on" : "off");
+  return true;
 }
 
 // Writes a changed record, only while nothing needs the machine or the scale.

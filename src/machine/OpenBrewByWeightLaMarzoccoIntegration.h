@@ -18,6 +18,7 @@ void clearMachineIntegrationDiscovery();
 LaMarzoccoStatus machineIntegrationStatus();
 LaMarzoccoCloudCall machineIntegrationCloudCall();
 LaMarzoccoBleStatus machineIntegrationBleStatus();
+bool setMachineIntegrationBluetooth(bool allowed);
 void releaseMachineIntegrationBluetooth();
 LaMarzoccoBleTestRefusal startMachineIntegrationBleTest(LaMarzoccoBleTest test);  // Temporary.
 LaMarzoccoBleTestStatus machineIntegrationBleTestStatus();                        // Temporary.

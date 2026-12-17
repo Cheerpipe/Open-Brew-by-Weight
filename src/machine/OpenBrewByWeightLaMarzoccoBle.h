@@ -55,6 +55,7 @@ struct LaMarzoccoBleStatus {
   uint32_t links = 0, failures = 0;
   uint32_t cloudUpAttempts = 0;  // Attempts while the cloud delivered the state.
   uint32_t scaleWaits = 0;       // Times the scale found the radio taken.
+  bool fallback = true;       // The owner lets Bluetooth stand in for the cloud.
   bool tokenPresent = false;
   bool addressKnown = false;
 };

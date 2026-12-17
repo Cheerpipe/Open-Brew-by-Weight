@@ -93,6 +93,9 @@ class OpenBrewByWeightLaMarzoccoService {
   LaMarzoccoCompanionOutbox companionOutbox() const;
   LaMarzoccoCompanionRouteStatus companionRouteStatus() const;
   LaMarzoccoBleStatus bleStatus() const;
+  // Any task: lets Bluetooth stand in for the cloud, or not. False only while
+  // the stored record is still being read.
+  bool setBleFallback(bool allowed);
   // Any task: leaves the machine's only Bluetooth slot free for 5 minutes.
   void requestBleRelease() {
     bleReleaseRequested_.store(true, std::memory_order_release);

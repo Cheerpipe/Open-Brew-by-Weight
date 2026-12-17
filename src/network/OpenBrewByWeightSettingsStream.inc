@@ -83,10 +83,11 @@ bool OpenBrewByWeightNetwork::sendSettingsStream(UiStreamSession &session,
   const LaMarzoccoStatus micra = machineIntegrationStatus();
   const LaMarzoccoDiscoverySnapshot discovery = machineIntegrationDiscovery();
   const LaMarzoccoWebSocketStatus ws = machineIntegrationWebSocketStatus(false);
+  const bool bluetoothFallback = machineIntegrationBleStatus().fallback;
   const uint8_t laMarzoccoState[] = {options, scaleOptions, static_cast<uint8_t>(micra.phase),
                                 static_cast<uint8_t>(micra.error), micra.staConnected,
                                 micra.apActive, micra.shotPaused,
-                                ws.machineConnectedKnown && !ws.machineConnected};
+                                ws.machineConnectedKnown && !ws.machineConnected, bluetoothFallback};
   gate = gateOver(gate, laMarzoccoState, sizeof(laMarzoccoState));
   gate = gateOver(gate, standby, sizeof(standby));
   gate = gateOver(gate, &discovery, sizeof(discovery));
@@ -227,6 +228,7 @@ bool OpenBrewByWeightNetwork::sendSettingsStream(UiStreamSession &session,
   fields.field("laMarzocco.standbyAfterShotMinutes", static_cast<unsigned long>(standby[1]));
   fields.field("laMarzocco.standbyWhenIdle", bool(standby[2]));
   fields.field("laMarzocco.standbyIdleMinutes", static_cast<unsigned long>(standby[3]));
+  fields.field("laMarzocco.bluetoothFallback", bluetoothFallback);
   fields.field("laMarzocco.phase", "\"%s\"", laMarzoccoPhaseName(micra.phase));
   fields.field("laMarzocco.error", "\"%s\"", laMarzoccoErrorName(micra.error));
   fields.field("laMarzocco.machineOffline", bool(laMarzoccoState[7]));

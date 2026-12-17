@@ -68,6 +68,26 @@ struct LaMarzoccoBleRecordTest : LaMarzoccoServiceHarness {
     t.run(1000);
     assert(same(stored(), complete()));
   }
+  static void theOptionIsKept() {  // D16
+    resetHost();
+    assert(saveLaMarzoccoBle(complete()));
+    {
+      LaMarzoccoBleRecordTest t;
+      assert(!t.service.setBleFallback(false));  // Not read yet: nothing to change.
+      t.boot();
+      t.run(1000);
+      assert(t.service.bleStatus().fallback && t.service.setBleFallback(false) && !t.service.bleStatus().fallback);
+      t.run(1000);
+      assert(stored().fallback == 0 && stored().token[0] == 'a');
+      assert(t.service.setBleFallback(false) && host::logged("when the cloud is down: off") == 1);
+    }
+    LaMarzoccoBleRecordTest t;
+    t.boot();
+    t.run(1000);
+    assert(!t.service.bleStatus().fallback && t.service.setBleFallback(true));
+    t.run(1000);
+    assert(same(stored(), complete()));
+  }
   static void anotherMachineErasesIt() {  // F29
     resetHost();
     auto record = complete();
@@ -150,6 +170,7 @@ int main() {
   Test::storage();
   Test::aRestartKeepsTheMachine();
   Test::switchedOffItIsKept();
+  Test::theOptionIsKept();
   Test::anotherMachineErasesIt();
   Test::anAccountRemovedBeforeItWasErased();
   Test::itIsWrittenOnlyWhileIdle();

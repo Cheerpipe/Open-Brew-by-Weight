@@ -274,6 +274,7 @@ LaMarzoccoStatus machineIntegrationStatus() { return service.currentStatus(); }
 
 LaMarzoccoCloudCall machineIntegrationCloudCall() { return service.cloudCall(); }
 LaMarzoccoBleStatus machineIntegrationBleStatus() { return service.bleStatus(); }
+bool setMachineIntegrationBluetooth(bool allowed) { return service.setBleFallback(allowed); }
 void releaseMachineIntegrationBluetooth() { service.requestBleRelease(); }
 LaMarzoccoBleTestRefusal startMachineIntegrationBleTest(LaMarzoccoBleTest test) { return service.startBleTest(test); }
 LaMarzoccoBleTestStatus machineIntegrationBleTestStatus() { return service.bleTestStatus(); }
