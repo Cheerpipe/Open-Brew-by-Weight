@@ -612,6 +612,19 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     }
     assert(stopped >= 3);  // Some shots started while the state was being read.
   }
+  static void aRinseHoldsAnOrder() {
+    LaMarzoccoBleRouteTest t;
+    t.service.publishManualPower(true);
+    t.cut();
+    t.run(60000);
+    outboundRinseActive.store(true);
+    assert(t.ask(false));
+    t.run(10000);
+    assert(blesim::called("write order") == 0 && t.waiting());
+    outboundRinseActive.store(false);
+    t.run(10000);
+    assert(!machine.on && !t.waiting());
+  }
   static void theScaleComesFirst() {  // F15
     LaMarzoccoBleRouteTest t;
     machine.on = false;
@@ -1054,6 +1067,7 @@ int main() {
   Test::ordersGoOverBluetooth();
   Test::anOrderOpensTheLinkAtOnce();
   Test::aShotStopsAnOrder();
+  Test::aRinseHoldsAnOrder();
   Test::theScaleComesFirst();
   Test::wifiGoingAwayChangesNothing();
   Test::anUnansweredOrderIsBounded();

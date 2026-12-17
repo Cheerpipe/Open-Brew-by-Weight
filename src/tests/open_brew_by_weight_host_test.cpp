@@ -6625,6 +6625,9 @@ void d16_cloud_pause_requires_a_real_cycle() {
   CHECK(!outboundScaleConnected.load());
   CHECK(enterRinse());
   CHECK(!outboundShotActive.load() && !outboundScaleConnected.load());
+  CHECK(outboundRinseActive.load());
+  runLoopAfter(runtimeConfig.rinseDurationMs + 1);
+  CHECK(stopperState != StopperState::RINSE && !outboundRinseActive.load());
 
   resetHarness(false, false);
   reachReadyFromBoot();

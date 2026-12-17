@@ -198,7 +198,8 @@ bool firmwareUpdating() {
 bool OpenBrewByWeightLaMarzoccoService::bleAllowed() const {
   LaMarzoccoError gate;
   return mayActNow(gate) && !firmwareUpdating() && !shotActive_.load(std::memory_order_acquire) &&
-      !outboundShotActive.load(std::memory_order_acquire) && !scaleConnecting_.load(std::memory_order_acquire);
+      !outboundShotActive.load(std::memory_order_acquire) && !outboundRinseActive.load(std::memory_order_acquire) &&
+      !scaleConnecting_.load(std::memory_order_acquire);
 }
 
 bool OpenBrewByWeightLaMarzoccoService::openBle(uint32_t turnLimitMs) {

@@ -596,6 +596,7 @@ bool enterRinse() {
   // A rinse is never a shot; the next trace notes the discarded one.
   shotTrace().discard(static_cast<uint8_t>(EndReason::RINSE_COMPLETE), millis());
   transitionTo(StopperState::RINSE);
+  outboundRinseActive.store(true, std::memory_order_release);
   outboundShotActive.store(false, std::memory_order_release);
   maybeRequestNtpSyncOnActivity();
   return true;

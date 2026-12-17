@@ -7,6 +7,8 @@ namespace openbrewbyweight {
 inline std::atomic<bool> outboundAcquisitionHeld{false};
 // Control owns shot admission; rinse demotion clears it immediately.
 inline std::atomic<bool> outboundShotActive{false};
+// Control owns it too. A rinse frees the cloud, but not the machine's Bluetooth.
+inline std::atomic<bool> outboundRinseActive{false};
 // The scale worker owns live connection state, independently of shot history.
 inline std::atomic<bool> outboundScaleConnected{false};
 inline std::atomic<bool> outboundMaintenance{false};
