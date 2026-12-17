@@ -223,7 +223,9 @@ class OpenBrewByWeightLaMarzoccoService {
   bool applySignedHeaders(const LaMarzoccoPersistedSettings &settings,
                           char *headers = nullptr, size_t capacity = 0);
   void clearRequestState();
-  bool networkEligible(LaMarzoccoError &error, bool observation = false) const;
+  bool mayActNow(LaMarzoccoError &error, bool observation = false) const;
+  bool cloudReachable(LaMarzoccoError &error) const;
+  bool networkEligible(LaMarzoccoError &error, bool observation = false) const;  // Both.
   LaMarzoccoStatus statusLocked() const;
   bool liveSubscriptionLocked() const;
   // Settings (`pending` non-zero) or power, as a live subscription pushes them.

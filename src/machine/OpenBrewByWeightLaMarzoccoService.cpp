@@ -1546,35 +1546,27 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
   }
 }
 
-bool OpenBrewByWeightLaMarzoccoService::networkEligible(LaMarzoccoError &error, bool observation) const {
-  if (outboundMaintenance.load(std::memory_order_acquire)) {
-    error = LaMarzoccoError::CANCELED;
-    return false;
-  }
-  if (!observation && outboundScaleInhibited()) {
-    error = LaMarzoccoError::CANCELED;
-    return false;
-  }
-  if (!observation && shotTransportPaused()) {
-    error = LaMarzoccoError::CANCELED;
-    return false;
-  }
-  if (apActive_.load(std::memory_order_acquire)) {
-    error = LaMarzoccoError::AP_MODE;
-    return false;
-  }
-  if (!staConnected_.load(std::memory_order_acquire)) {
-    error = LaMarzoccoError::NO_STA;
-    return false;
-  }
+// What every route obeys: maintenance, the scale's radio needs and its shot.
+bool OpenBrewByWeightLaMarzoccoService::mayActNow(LaMarzoccoError &error, bool observation) const {
+  const bool allowed = !outboundMaintenance.load(std::memory_order_acquire) &&
+      (observation || (!outboundScaleInhibited() && !shotTransportPaused()));
+  error = allowed ? LaMarzoccoError::NONE : LaMarzoccoError::CANCELED;
+  return allowed;
+}
+
+// What only the cloud needs: Wi-Fi, no setup network and a synced clock.
+bool OpenBrewByWeightLaMarzoccoService::cloudReachable(LaMarzoccoError &error) const {
   timeval now{};
   gettimeofday(&now, nullptr);
-  if (now.tv_sec < 1700000000L) {
-    error = LaMarzoccoError::CLOCK_UNSYNCED;
-    return false;
-  }
-  error = LaMarzoccoError::NONE;
-  return true;
+  error = apActive_.load(std::memory_order_acquire) ? LaMarzoccoError::AP_MODE
+      : !staConnected_.load(std::memory_order_acquire) ? LaMarzoccoError::NO_STA
+      : now.tv_sec < 1700000000L ? LaMarzoccoError::CLOCK_UNSYNCED
+                                 : LaMarzoccoError::NONE;
+  return error == LaMarzoccoError::NONE;
+}
+
+bool OpenBrewByWeightLaMarzoccoService::networkEligible(LaMarzoccoError &error, bool observation) const {
+  return mayActNow(error, observation) && cloudReachable(error);
 }
 
 bool OpenBrewByWeightLaMarzoccoService::temperatureEligible(
