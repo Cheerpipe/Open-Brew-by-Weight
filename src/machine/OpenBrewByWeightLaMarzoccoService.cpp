@@ -434,6 +434,7 @@ struct OpenBrewByWeightLaMarzoccoService::RequestStateGuard {
 #include "OpenBrewByWeightLaMarzoccoWebSocket.inc"
 #include "OpenBrewByWeightLaMarzoccoCompanionRoute.inc"
 #include "OpenBrewByWeightLaMarzoccoBleRoute.inc"
+#include "OpenBrewByWeightLaMarzoccoBleTest.inc"  // Temporary.
 
 bool OpenBrewByWeightLaMarzoccoService::begin() {
   initJsonParser();
@@ -458,6 +459,7 @@ bool OpenBrewByWeightLaMarzoccoService::begin() {
                              tskIDLE_PRIORITY, &task_, 0) != pdPASS) {
     return false;
   }
+  gBleWorker.store(task_, std::memory_order_release);
   return true;
 }
 
@@ -1550,7 +1552,7 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       active_ = false;
       continue;
     }
-    (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(250));
+    (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(idleWaitMs()));
   }
 }
 

@@ -643,6 +643,11 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
                 laMarzoccoBleStateName(ble.state), laMarzoccoBleErrorName(ble.error),
                 static_cast<long>(ble.code), static_cast<unsigned long>(ble.readAtUtcSec),
                 ble.tokenPresent ? "true" : "false", ble.addressKnown ? "true" : "false");
+    const LaMarzoccoBleTestStatus test = machineIntegrationBleTestStatus();  // Temporary.
+    delta.field("laMarzocco.bleTest",
+                "{\"action\":\"%s\",\"running\":%s,\"result\":\"%s\",\"durationMs\":%lu,\"power\":\"%s\"}",
+                laMarzoccoBleTestName(test.test), test.running ? "true" : "false", test.result,
+                static_cast<unsigned long>(test.durationMs), test.power);
   }
 #endif
   {

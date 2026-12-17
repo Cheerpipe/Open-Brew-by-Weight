@@ -2,6 +2,14 @@
 // Bluetooth route: reaches the selected machine while its cloud is down. The
 // cloud task alone runs it; mux_ is never held during a radio or flash call.
 
+namespace {
+// The client's callbacks run on the host task and only wake the worker.
+std::atomic<TaskHandle_t> gBleWorker{nullptr};
+void wakeBleWorker() {
+  if (const TaskHandle_t worker = gBleWorker.load(std::memory_order_acquire)) xTaskNotifyGive(worker);
+}
+}  // namespace
+
 // Under mux_, with the settings as saved. Switched off, the firmware publishes
 // no account, which is not a removed one: the record stays for when it is on.
 void OpenBrewByWeightLaMarzoccoService::adoptBleMachineLocked(
@@ -13,6 +21,7 @@ void OpenBrewByWeightLaMarzoccoService::adoptBleMachineLocked(
 void OpenBrewByWeightLaMarzoccoService::loadBleRecord() {
   LaMarzoccoBleRecord record;
   const SettingsBlobLoad loaded = loadLaMarzoccoBle(record);
+  ble_.begin(wakeBleWorker);
   {
     TaskLockGuard lock(mux_);
     bleRecord_ = record;
@@ -155,6 +164,69 @@ void OpenBrewByWeightLaMarzoccoService::learnBleAddress() {
   serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth address learned");
 }
 
+// What nothing over Bluetooth may overlap, whoever asks: a shot or rinse with
+// or without a scale, a scale connecting, and maintenance.
+bool OpenBrewByWeightLaMarzoccoService::bleAllowed() const {
+  LaMarzoccoError gate;
+  return mayActNow(gate) && !shotActive_.load(std::memory_order_acquire) &&
+      !outboundShotActive.load(std::memory_order_acquire) && !scaleConnecting_.load(std::memory_order_acquire);
+}
+
+bool OpenBrewByWeightLaMarzoccoService::openBle(uint32_t turnLimitMs) {
+  LaMarzoccoBleRecord record;
+  {
+    TaskLockGuard lock(mux_);
+    record = bleRecord_;
+    bleIdentity_ = identityGeneration_;
+  }
+  const bool opened = bleAllowed() && ble_.open(record.address, record.token, turnLimitMs);
+  record.forgetMachine();
+  return opened;
+}
+
+// Leaves the machine's only slot to the official app for a while.
+void OpenBrewByWeightLaMarzoccoService::releaseBle() {
+  bleReleased_ = true;
+  bleReleasedAtMs_ = millis();
+  ble_.close();
+}
+
+void OpenBrewByWeightLaMarzoccoService::noteBleReading() {
+  const time_t now = time(nullptr);
+  TaskLockGuard lock(mux_);
+  bleStatus_.readAtUtcSec = now >= 1700000000 ? static_cast<uint32_t>(now) : 0;
+}
+
+// Advances one request on an open link; `power` false is a plain read.
+OpenBrewByWeightLaMarzoccoService::BleStep OpenBrewByWeightLaMarzoccoService::stepBle(
+    BleOrder &order, bool power, bool allowed) {
+  using Phase = BleOrder::Phase;
+  if (ble_.state() == LaMarzoccoBleState::BUSY) return BleStep::PENDING;
+  if (ble_.state() != LaMarzoccoBleState::READY) return BleStep::FAILED;
+  if (order.phase == Phase::READING || order.phase == Phase::CONFIRMING) noteBleReading();
+  if (order.phase == Phase::CONFIRMING) {
+    if (ble_.power() == order.wanted) return BleStep::DONE;
+    if (millis() - order.orderedAtMs >= la_marzocco_timing::kBleConfirmMs) return BleStep::UNCONFIRMED;
+  } else if (order.phase == Phase::READING) {
+    if (!power) return BleStep::DONE;
+    if (ble_.power() == order.wanted) return BleStep::ALREADY;
+  }
+  if (!allowed) return BleStep::CANCELED;
+  bool asked;
+  if (order.phase == Phase::READING) {
+    order.phase = Phase::ORDERING;
+    order.orderedAtMs = millis();
+    asked = ble_.orderPower(order.wanted == LaMarzoccoPowerState::ON);
+  } else {
+    if (order.phase == Phase::ORDERING)
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth order answered: %.80s",
+                           ble_.orderAnswer());
+    order.phase = order.phase == Phase::START ? Phase::READING : Phase::CONFIRMING;
+    asked = ble_.readPower();
+  }
+  return asked ? BleStep::PENDING : BleStep::FAILED;
+}
+
 LaMarzoccoBleStatus OpenBrewByWeightLaMarzoccoService::bleStatus() const {
   TaskLockGuard lock(mux_);
   return bleStatus_;
@@ -162,6 +234,14 @@ LaMarzoccoBleStatus OpenBrewByWeightLaMarzoccoService::bleStatus() const {
 
 void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
   ble_.service();
+  bool otherMachine;
+  {
+    TaskLockGuard lock(mux_);
+    otherMachine = bleIdentity_ != identityGeneration_;
+  }
+  if (otherMachine || outboundMaintenance.load()) ble_.close();
+  if (bleReleased_ && millis() - bleReleasedAtMs_ >= la_marzocco_timing::kBleReleaseMs) bleReleased_ = false;
+  serviceBleTest();  // Temporary.
   learnBleAddress();
   if (bleTokenDue()) requestBleToken();
   {

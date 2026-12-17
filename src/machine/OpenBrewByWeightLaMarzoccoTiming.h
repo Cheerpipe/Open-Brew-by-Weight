@@ -90,6 +90,10 @@ inline constexpr uint32_t kBleAuthenticateMs = 3000;
 inline constexpr uint32_t kBleTokenRereadMs = 50;
 inline constexpr uint32_t kBleStepMs = 2000;
 inline constexpr uint32_t kBleCloseMs = 5000;
+// How long an order may take to show in the machine's own state, and how long
+// the owner's release leaves the machine's only Bluetooth slot to others.
+inline constexpr uint32_t kBleConfirmMs = 3000;
+inline constexpr uint32_t kBleReleaseMs = 5U * 60U * 1000U;
 inline constexpr uint32_t kHttpTimeoutMs = 10000;
 // The cloud silently drops keep-alive sockets idle for ~3-5 min (reuse
 // observed fine at 189 s, dead from 309 s); reconnect before that window.

@@ -263,7 +263,7 @@ target_link_libraries(la_marzocco_observation_host_test PRIVATE "${CJSON_LIBRARY
 host_test(la_marzocco_local_state_host_test LABEL "host;network;control")
 # The whole machine service against a simulated machine, cloud and flash.
 foreach(test la_marzocco_ble_client_host_test la_marzocco_ble_record_host_test
-    la_marzocco_ble_token_host_test)
+    la_marzocco_ble_token_host_test la_marzocco_ble_test_host_test)
   host_test(${test} LABEL "host;network;control")
   target_include_directories(${test} PRIVATE "${CJSON_INCLUDE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/la_marzocco_service_stubs")

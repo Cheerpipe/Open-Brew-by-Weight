@@ -2,6 +2,7 @@
 
 #include "OpenBrewByWeightLaMarzoccoSettings.h"
 #include "OpenBrewByWeightLaMarzoccoBle.h"
+#include "OpenBrewByWeightLaMarzoccoBleTest.h"
 #include "OpenBrewByWeightLaMarzoccoTypes.h"
 #include "OpenBrewByWeightMachineIntegration.h"
 #include "OpenBrewByWeightLaMarzoccoCompanion.h"
@@ -91,6 +92,8 @@ class OpenBrewByWeightLaMarzoccoService {
   LaMarzoccoCompanionOutbox companionOutbox() const;
   LaMarzoccoCompanionRouteStatus companionRouteStatus() const;
   LaMarzoccoBleStatus bleStatus() const;
+  LaMarzoccoBleTestRefusal startBleTest(LaMarzoccoBleTest test);  // Temporary.
+  LaMarzoccoBleTestStatus bleTestStatus() const;                  // Temporary.
   bool companionCopyCredentials(uint32_t generation, char *email, size_t emailCapacity,
                                 char *password, size_t passwordCapacity, char *serial,
                                 size_t serialCapacity) const;
@@ -104,6 +107,7 @@ class OpenBrewByWeightLaMarzoccoService {
   friend struct LaMarzoccoServiceHarness;
   friend struct LaMarzoccoBleRecordTest;
   friend struct LaMarzoccoBleTokenTest;
+  friend struct LaMarzoccoBleTestTest;
   friend struct LaMarzoccoWebSocketTest;
 #endif
   struct IoBuffer;
@@ -198,6 +202,29 @@ class OpenBrewByWeightLaMarzoccoService {
   void requestBleToken();
   void storeBleToken(const cJSON *things, const char *serial);
   void learnBleAddress();
+  // One power order over Bluetooth: read, stop when the machine already is
+  // there, check again, write once, and read until it shows or time is up.
+  struct BleOrder {
+    enum class Phase : uint8_t { START, READING, ORDERING, CONFIRMING } phase = Phase::START;
+    LaMarzoccoPowerState wanted = LaMarzoccoPowerState::UNKNOWN;
+    uint32_t orderedAtMs = 0;
+  };
+  enum class BleStep : uint8_t { PENDING, DONE, ALREADY, UNCONFIRMED, CANCELED, FAILED };
+  bool openBle(uint32_t turnLimitMs);
+  void releaseBle();
+  bool bleAllowed() const;
+  BleStep stepBle(BleOrder &order, bool power, bool allowed);
+  void noteBleReading();
+  // The worker's pause between passes: short while a link needs its attention.
+  uint32_t idleWaitMs() const {
+    return ble_.state() == LaMarzoccoBleState::IDLE || ble_.state() == LaMarzoccoBleState::READY ? 250 : 10;
+  }
+  void serviceBleTest();                   // Temporary, with the members below.
+  void finishBleTest(const char *result);
+  LaMarzoccoBleTestStatus bleTestStatus_;  // Protected by mux_, with the request.
+  bool bleTestRequested_ = false, bleTestLink_ = false;
+  uint32_t bleTestStartedAtMs_ = 0, bleTestHoldAtMs_ = 0;
+  BleOrder bleTestOrder_;
   void adoptBleMachineLocked(const LaMarzoccoPersistedSettings &settings);
   void waitRetry(uint32_t delayMs);
   void execute(PendingRequest &pending);
@@ -417,7 +444,10 @@ class OpenBrewByWeightLaMarzoccoService {
   // the token may be requested again (0: not requested since the start).
   uint32_t cloudSteadySinceMs_ = 0, bleTokenRetryAtMs_ = 0;
   bool cloudSteady_ = false;
-  OpenBrewByWeightLaMarzoccoBle ble_;  // Cloud task only.
+  OpenBrewByWeightLaMarzoccoBle ble_;  // Cloud task only, like the next three.
+  uint32_t bleIdentity_ = 0;           // The machine its link was opened for.
+  uint32_t bleReleasedAtMs_ = 0;
+  bool bleReleased_ = false;  // The owner left the slot free, for kBleReleaseMs.
   bool bleRecordLoaded_ = false, bleRecordDirty_ = false;
   // Lock-free mirrors: no link means the cloud task skips the route entirely,
   // and command paths read the route without taking mux_.
