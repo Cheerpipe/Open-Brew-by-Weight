@@ -10,6 +10,10 @@ std::atomic<TaskHandle_t> gBleWorker{nullptr};
 void wakeBleWorker() {
   if (const TaskHandle_t worker = gBleWorker.load(std::memory_order_acquire)) xTaskNotifyGive(worker);
 }
+bool firmwareUpdating() {
+  const uint32_t at = outboundFirmwareUpdateAtMs.load(std::memory_order_acquire);
+  return at != 0 && millis() - at < la_marzocco_timing::kFirmwareUpdateQuietMs;
+}
 }  // namespace
 
 // Under mux_, with the settings as saved. Switched off, the firmware publishes
@@ -186,11 +190,6 @@ void OpenBrewByWeightLaMarzoccoService::learnBleAddress() {
     bleRecordDirty_ = true;
   }
   serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth address learned");
-}
-
-bool firmwareUpdating() {
-  const uint32_t at = outboundFirmwareUpdateAtMs.load(std::memory_order_acquire);
-  return at != 0 && millis() - at < la_marzocco_timing::kFirmwareUpdateQuietMs;
 }
 
 // What nothing over Bluetooth may overlap, whoever asks: a shot or rinse with
