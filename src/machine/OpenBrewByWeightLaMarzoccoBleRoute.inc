@@ -381,8 +381,10 @@ void OpenBrewByWeightLaMarzoccoService::noteBleLinkLost(const LaMarzoccoRouteFac
                          "La Marzocco machine refused the Bluetooth token: no Bluetooth until the cloud gives another");
     return;
   }
-  // Once the waits are the longest, every attempt would log the same.
-  if (bleFailures_ > kBleRelearnFailures) return;
+  // Once the waits are the longest, every attempt would log the same. A radio
+  // the scale did not leave says nothing about the machine or its address.
+  if (bleFailures_ > kBleRelearnFailures ||
+      (error == LaMarzoccoBleError::RADIO_BUSY && bleFailures_ != 0)) return;
   ++bleFailures_;
   if (bleFailures_ > kBleRelearnFailures) return;
   serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,

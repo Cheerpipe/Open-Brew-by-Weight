@@ -108,6 +108,22 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     }
     assert(host::logged("Bluetooth connection failed") == 3);
   }
+  static void aBusyRadioIsNotTheMachinesFault() {
+    LaMarzoccoBleRouteTest t;
+    BleLease scale = bleLeaseTryAcquire(false);
+    t.cut();
+    for (int turn = 0; turn < 120; ++turn) {  // One attempt of the scale after another.
+      t.run(5000);
+      bleLeaseRelease(scale);
+      scale = bleLeaseTryAcquire(false);
+    }
+    blesim::advertise("MICRA_MR001234", 9);
+    t.run(1000);
+    assert(blesim::calls.empty() && host::logged("Bluetooth address learned") == 0);
+    bleLeaseRelease(scale);
+    t.run(25000);
+    assert(t.bluetooth() && blesim::called("connect") == 1);
+  }
   static void theAddressIsLearnedAgain() {  // F31
     LaMarzoccoBleRouteTest t;
     blesim::faults.absent = true;
@@ -832,6 +848,7 @@ int main() {
   Test::aFailingCloudChangesNothing();
   Test::aLostLinkIsHeldFromItsLastReading();
   Test::waitsGrow();
+  Test::aBusyRadioIsNotTheMachinesFault();
   Test::theAddressIsLearnedAgain();
   Test::aRefusedTokenStopsIt();
   Test::nothingStartsDuringAShot();
