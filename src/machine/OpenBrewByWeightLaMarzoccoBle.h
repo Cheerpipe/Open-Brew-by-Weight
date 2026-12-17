@@ -34,7 +34,8 @@ enum class LaMarzoccoBleError : uint8_t {
   NO_ANSWER,
   BAD_ANSWER,
   NO_MEMORY,
-  HOST_RESET
+  HOST_RESET,
+  COUNT
 };
 const char *laMarzoccoBleStateName(LaMarzoccoBleState state);
 const char *laMarzoccoBleErrorName(LaMarzoccoBleError error);

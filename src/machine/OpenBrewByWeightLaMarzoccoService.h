@@ -229,6 +229,7 @@ class OpenBrewByWeightLaMarzoccoService {
   bool orderPowerOverBle(const LaMarzoccoRouteFacts &facts, uint32_t now);
   bool orderTargetOverBle(const LaMarzoccoRouteFacts &facts, uint32_t now);
   bool handOverToBle(const LaMarzoccoRequest &request);
+  void logBleStay(uint32_t now);
   // Nothing of the cloud's may hold the worker while Bluetooth has a command.
   bool bleBusyWithCommandLocked() const {
     return bleCommands_ && (desiredPower_.present || desiredTemperature_.present) &&
@@ -476,6 +477,14 @@ class OpenBrewByWeightLaMarzoccoService {
   uint8_t bleFailures_ = 0;  // Attempts in a row that did not reach the machine.
   uint32_t bleNextAtMs_ = 0, bleLostAtMs_ = 0;
   bool bleUsable_ = false, bleCommands_ = false;
+  // One stay on Bluetooth, for the log: a cause is told once an hour.
+  struct BleStay {
+    uint32_t startedAtMs = 0, countedAtMs = 0, reads = 0, commands = 0;
+    uint16_t failures[static_cast<size_t>(LaMarzoccoBleError::COUNT)] = {};
+    uint16_t told = 0;       // Causes already logged in this hour, one bit each.
+    uint16_t thisHour = 0;
+    bool active = false;
+  } bleStay_;
   // The order under way, with the request it serves.
   bool bleOrdering_ = false;
   BleOrder bleOrder_;

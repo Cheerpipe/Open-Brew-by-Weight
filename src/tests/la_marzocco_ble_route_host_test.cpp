@@ -5,6 +5,7 @@
 namespace openbrewbyweight {
 struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
   explicit LaMarzoccoBleRouteTest(LaMarzoccoPersistedSettings settings = account()) {
+    theLogNamesNoMachine();
     resetHost();
     cloud.meanwhile = blesim::pump;
     boot(settings);
@@ -106,7 +107,54 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
       const uint64_t gap = attempts[i] - attempts[i - 1];
       assert(gap >= 10000 && gap <= 70000 && (i < 4 || gap >= 60000));
     }
-    assert(host::logged("Bluetooth connection failed") == 3);
+    assert(host::logged("Bluetooth connection failed") == 1);
+  }
+  static void theLogTellsALongOutageBriefly() {
+    LaMarzoccoBleRouteTest t;
+    t.service.publishManualPower(true);
+    t.cut();
+    t.run(60000);
+    assert(t.ask(false));
+    t.run(3000);
+    blesim::faults.absent = true;
+    blesim::drop(8);
+    const size_t lines = host::logs.size();
+    t.run(6 * 3600000);
+    assert(host::logged("Bluetooth link lost (link_lost, code ") == 1);
+    assert(host::logged("failures in the last hour") == 6);
+    assert(host::logged("Bluetooth connection failed (connect_failed") == 6);  // At first and after each count.
+    assert(host::logs.size() - lines < 40);
+    blesim::faults.absent = false;
+    blesim::faults.withoutCharacteristics = true;  // Another cause is told at once.
+    t.run(130000);
+    assert(host::logged("Bluetooth connection failed (unsupported") == 1);
+    blesim::faults = {};
+    t.run(130000);
+    assert(t.bluetooth() && host::logged("no longer needed") == 0);
+    t.reconnect();
+    t.run(600000);  // Until the cloud has been steady for a while.
+    assert(host::logged("no longer needed after 2") == 1 && host::logged("commands=1 failures: ") == 1);
+    assert(host::logged(" link_lost=1 ") == 1);
+  }
+  // Nothing that identifies the machine, or opens it, reaches the log.
+  static void theLogNamesNoMachine() {
+    for (const std::string &line : host::logs)
+      for (const std::string &secret : {machine.token, std::string("MR001234"), std::string("06:05:04:03:02:01"),
+                                        std::string("01:02:03:04:05:06"), std::string("010203040506")})
+        assert(line.find(secret) == std::string::npos);
+  }
+  static void anAnswerThatNamesTheMachineIsHidden() {
+    for (const std::string &secret : {std::string("MR001234"), machine.token}) {
+      LaMarzoccoBleRouteTest t;
+      t.service.publishManualPower(true);
+      t.cut();
+      t.run(60000);
+      blesim::faults.orderAnswer = "{\"message\":\"" + secret + "\"}";
+      assert(t.ask(false));
+      t.run(3000);
+      assert(!machine.on && host::logged("order answered: (hidden") == 1);
+      theLogNamesNoMachine();
+    }
   }
   static void aBusyRadioIsNotTheMachinesFault() {
     LaMarzoccoBleRouteTest t;
@@ -849,6 +897,8 @@ int main() {
   Test::aLostLinkIsHeldFromItsLastReading();
   Test::waitsGrow();
   Test::aBusyRadioIsNotTheMachinesFault();
+  Test::theLogTellsALongOutageBriefly();
+  Test::anAnswerThatNamesTheMachineIsHidden();
   Test::theAddressIsLearnedAgain();
   Test::aRefusedTokenStopsIt();
   Test::nothingStartsDuringAShot();

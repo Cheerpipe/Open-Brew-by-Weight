@@ -233,9 +233,17 @@ OpenBrewByWeightLaMarzoccoService::BleStep OpenBrewByWeightLaMarzoccoService::st
     asked = order.target != 0 ? ble_.orderBrewTarget(order.target)
                               : ble_.orderPower(order.wanted == LaMarzoccoPowerState::ON);
   } else {
-    if (order.phase == Phase::ORDERING)
+    if (order.phase == Phase::ORDERING) {
+      ++bleStay_.commands;
+      bool named;  // What the machine writes is its own: never log its identity.
+      {
+        TaskLockGuard lock(mux_);
+        named = (bleRecord_.serial[0] != '\0' && strstr(ble_.orderAnswer(), bleRecord_.serial) != nullptr) ||
+            (bleRecord_.token[0] != '\0' && strstr(ble_.orderAnswer(), bleRecord_.token) != nullptr);
+      }
       serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth order answered: %.80s",
-                           ble_.orderAnswer());
+                           named ? "(hidden: it names the machine)" : ble_.orderAnswer());
+    }
     order.phase = order.phase == Phase::START ? Phase::READING : Phase::CONFIRMING;
     asked = order.target != 0 ? ble_.readBrewTarget() : ble_.readPower();
   }
@@ -335,6 +343,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
   bleCommands_ = routePolicy_.wantsLink() &&
       (facts.ordering || (route != LaMarzoccoRoute::CLOUD &&
                           (facts.bleCurrent || !facts.wifi || facts.commandBlocked)));
+  logBleStay(now);
   if (!routePolicy_.wantsLink()) {
     // A link a test button opened outlives the route.
     if ((bleRouteLink_ || bleOpening_) && !bleTestLink_) ble_.close();
@@ -359,6 +368,39 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
   }
 }
 
+// A long outage must not fill the log: failures are counted, told by the hour
+// and summed up when Bluetooth is no longer needed.
+void OpenBrewByWeightLaMarzoccoService::logBleStay(uint32_t now) {
+  const bool wanted = routePolicy_.wantsLink();
+  if (wanted && !bleStay_.active) {
+    bleStay_ = {};
+    bleStay_.active = true;
+    bleStay_.startedAtMs = bleStay_.countedAtMs = now;
+  }
+  if (!bleStay_.active || (wanted && now - bleStay_.countedAtMs < la_marzocco_timing::kBleLogCountMs)) return;
+  if (wanted) {
+    if (bleStay_.thisHour != 0)
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK, "La Marzocco Bluetooth: %u failures in the last hour",
+                           static_cast<unsigned>(bleStay_.thisHour));
+    bleStay_.countedAtMs = now;
+    bleStay_.told = bleStay_.thisHour = 0;
+    return;
+  }
+  bleStay_.active = false;
+  char failures[160] = "none";
+  size_t used = 0;
+  for (size_t error = 0; error < std::size(bleStay_.failures); ++error)
+    if (bleStay_.failures[error] != 0 && used < sizeof(failures))
+      used += snprintf(failures + used, sizeof(failures) - used, "%s%s=%u", used != 0 ? " " : "",
+                       laMarzoccoBleErrorName(static_cast<LaMarzoccoBleError>(error)),
+                       static_cast<unsigned>(bleStay_.failures[error]));
+  if (used == 0 && bleStay_.reads == 0 && bleStay_.commands == 0) return;
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                       "La Marzocco Bluetooth no longer needed after %lu s: reads=%lu commands=%lu failures: %s",
+                       static_cast<unsigned long>((now - bleStay_.startedAtMs) / 1000),
+                       static_cast<unsigned long>(bleStay_.reads), static_cast<unsigned long>(bleStay_.commands), failures);
+}
+
 // What the radio is left to the scale's search between two attempts: longer
 // each time the machine does not answer, and shorter with a command waiting.
 uint32_t OpenBrewByWeightLaMarzoccoService::bleWaitMs(bool commandWaiting) const {
@@ -368,6 +410,11 @@ uint32_t OpenBrewByWeightLaMarzoccoService::bleWaitMs(bool commandWaiting) const
 
 void OpenBrewByWeightLaMarzoccoService::noteBleLinkLost(const LaMarzoccoRouteFacts &facts, uint32_t now) {
   const LaMarzoccoBleError error = ble_.lastError();
+  const auto cause = static_cast<uint8_t>(error);
+  const bool told = (bleStay_.told & (1U << cause)) != 0;
+  if (bleStay_.failures[cause] != UINT16_MAX) ++bleStay_.failures[cause];
+  ++bleStay_.thisHour;
+  bleStay_.told |= static_cast<uint16_t>(1U << cause);
   bleLostAtMs_ = now;
   {
     // With Wi-Fi the cloud gets another try before the next attempt.
@@ -381,15 +428,14 @@ void OpenBrewByWeightLaMarzoccoService::noteBleLinkLost(const LaMarzoccoRouteFac
                          "La Marzocco machine refused the Bluetooth token: no Bluetooth until the cloud gives another");
     return;
   }
-  // Once the waits are the longest, every attempt would log the same. A radio
-  // the scale did not leave says nothing about the machine or its address.
-  if (bleFailures_ > kBleRelearnFailures ||
-      (error == LaMarzoccoBleError::RADIO_BUSY && bleFailures_ != 0)) return;
-  ++bleFailures_;
-  if (bleFailures_ > kBleRelearnFailures) return;
+  // A radio the scale did not leave says nothing about the machine or its address.
+  if (bleFailures_ <= kBleRelearnFailures && (error != LaMarzoccoBleError::RADIO_BUSY || bleFailures_ == 0))
+    ++bleFailures_;
+  if (told) return;
   serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
-                       "La Marzocco Bluetooth %s (%s), next attempt in %lu s",
+                       "La Marzocco Bluetooth %s (%s, code %ld), next attempt in %lu s",
                        bleRouteLink_ ? "link lost" : "connection failed", laMarzoccoBleErrorName(error),
+                       static_cast<long>(ble_.lastCode()),
                        static_cast<unsigned long>(bleWaitMs(facts.commandWaiting) / 1000));
 }
 
@@ -542,7 +588,9 @@ void OpenBrewByWeightLaMarzoccoService::readBleState(const LaMarzoccoRouteFacts 
   if (step == BleStep::PENDING) return;
   bleReading_ = false;
   bleNextAtMs_ = now + la_marzocco_timing::kBleReadMs;
-  if (step == BleStep::DONE) publishBleReading();
+  if (step != BleStep::DONE) return;
+  ++bleStay_.reads;
+  publishBleReading();
 }
 
 void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {

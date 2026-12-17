@@ -73,6 +73,7 @@ struct Faults {
   unsigned tokenChecks = 2;   // Reads before the machine has checked the token.
   bool ignoresOrders = false;
   std::string answer;         // Replaces the next setting read.
+  std::string orderAnswer;    // Replaces what an order is answered.
 };
 inline Faults faults;
 inline OpenBrewByWeightBleAdvertisementSubscriber subscriber = nullptr;
@@ -294,7 +295,7 @@ inline int ble_gattc_read_long(uint16_t handle, uint16_t attribute, uint16_t, bl
       value = std::string(1, link.authenticated ? '\1' : '\0');
     } else {
       // The answer says "power on" to any order.
-      value = index == 1 ? std::string(R"({"id":"ble","message":"power on","status":"success"})")
+      value = index == 1 && !faults.orderAnswer.empty() ? faults.orderAnswer : index == 1 ? std::string(R"({"id":"ble","message":"power on","status":"success"})")
           : link.authenticated ? setting(link.written[0]) : "null";
     }
     const ble_gatt_error none = {}, done = {BLE_HS_EDONE, 0}, end = {BLE_HS_ATT_ERR(BLE_ATT_ERR_INVALID_OFFSET), 0};
