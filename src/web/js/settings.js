@@ -508,6 +508,9 @@ function applyLaMarzoccoStatus(s) {
     signingIn = !connected && ["queued", "authenticating", "listing"].includes(m.phase),
     changing = connected && R.uiState.laMarzoccoChange,
     offline = !m.staConnected || m.apActive,
+    // A refused account reached the cloud: signing in again is the way out.
+    noCloud = offline || (R.laMarzoccoNoCloud(m) && !m.accountProblem),
+    local = m.route === "bluetooth",
     error = laMarzoccoErrorText(m.error),
     listing = changing && m.machineListing,
     shown = changing ? laMarzoccoErrorText(m.machineListError) : connected ? "" : error;
@@ -555,6 +558,7 @@ function applyLaMarzoccoStatus(s) {
   $("laMarzoccoChoose").hidden = !choosing;
   $("laMarzoccoConnected").hidden = !connected || changing;
   $("laMarzoccoWifiNote").classList.toggle("hidden", !offline);
+  $("laMarzoccoCloudNote").classList.toggle("hidden", !noCloud);
   $("laMarzoccoConnectButton").disabled = !canEdit || offline;
   $("laMarzoccoConnectButton").classList.toggle("busy", busy);
   $("laMarzoccoProgress").textContent = listing
@@ -568,21 +572,22 @@ function applyLaMarzoccoStatus(s) {
   // Most actionable first: account, link, then the machine itself.
   const pill = $("laMarzoccoStatus"),
     power = m.optimisticOn ? "ON" : m.optimisticOff ? "OFF" : m.powerState,
+    readiness = R.laMarzoccoReadiness(m),
     [label, tone, warm] = ["invalid_auth", "no_machines"].includes(m.error)
       ? [__WEBUI_TEXT__("runtime.la_marzocco_pill_account"), "error"]
       : m.error === "policy_required"
         ? [__WEBUI_TEXT__("runtime.la_marzocco_policy_required"), "error"]
-        : m.apActive
+        : m.apActive && !local
           ? [__WEBUI_TEXT__("runtime.ap_mode_paused"), "warn"]
-          : m.error === "clock_unsynchronized"
+          : m.error === "clock_unsynchronized" && !local
             ? [__WEBUI_TEXT__("runtime.la_marzocco_pill_clock"), "warn"]
-            : error || m.quality === "communication_error"
+            : (error || m.quality === "communication_error") && !local
               ? [__WEBUI_TEXT__("runtime.la_marzocco_pill_cloud"), "warn"]
               : !m.observeState
                 ? [__WEBUI_TEXT__("runtime.la_marzocco_pill_monitoring_off"), ""]
-                : m.machineOffline
+                : m.machineOffline && !local
                   ? [__WEBUI_TEXT__("runtime.la_marzocco_pill_offline"), "warn"]
-                  : m.readiness === "needs_water"
+                  : readiness === "needs_water"
                     ? [__WEBUI_TEXT__("runtime.la_marzocco_pill_no_water"), "error"]
                     : power === "OFF"
                       ? [__WEBUI_TEXT__("runtime.la_marzocco_power_standby"), ""]
@@ -600,14 +605,11 @@ function applyLaMarzoccoStatus(s) {
                               1,
                             ],
                             ready: [__WEBUI_TEXT__("runtime.la_marzocco_pill_ready"), "on", 1],
-                          }[m.readiness] || [
-                            __WEBUI_TEXT__("runtime.la_marzocco_power_on"),
-                            "on",
-                            1,
-                          ];
+                          }[readiness] || [__WEBUI_TEXT__("runtime.la_marzocco_power_on"), "on", 1];
   pill.textContent = [
     label,
     warm && target ? __WEBUI_TEXT__("runtime.target") + " " + (target / 10).toFixed(1) + " °C" : "",
+    local ? __WEBUI_TEXT__("runtime.over_bluetooth") : "",
     m.shotPaused ? __WEBUI_TEXT__("runtime.shot_paused") : "",
   ]
     .filter(Boolean)
@@ -615,7 +617,7 @@ function applyLaMarzoccoStatus(s) {
   pill.dataset.tone = tone;
   pill.title = error;
   $("laMarzoccoDisconnectButton").disabled = !canEdit;
-  $("laMarzoccoChangeButton").disabled = !canEdit || offline;
+  $("laMarzoccoChangeButton").disabled = !canEdit || noCloud;
   for (const id of LA_MARZOCCO_SWITCHES) $("laMarzocco" + id).disabled = !canEdit;
   updateLaMarzoccoDependentControls();
 }

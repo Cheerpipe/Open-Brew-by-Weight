@@ -35,7 +35,7 @@ const laMarzoccoDiagnosticHtml = rawPartialHtml.diagnostic;
   const heading = () => [idState.textContent, idDetail.textContent, machineId.dataset.state];
   let lastStatus = null;
   const rowSlots = {};
-  const context = {R: {applyHomeStatus() {}, formatLaMarzoccoCleaning:()=>'', deviceUtcSec: () => 60,
+  const context = {R: {applyHomeStatus() {}, formatLaMarzoccoCleaning:()=>'', ...laMarzoccoClaims(() => 60), deviceUtcSec: () => 60,
       homeStatusCache: () => lastStatus, shotRecorded: () => null, uiState: {companionHere: null},
       companionPairable: () => false, companionHere: () => Promise.resolve(null),
       $: id => ({homeLaMarzoccoCleaning: cleaning, homeLaMarzoccoPower: power, machineRowState: rowState, state: brew, machineRow,
@@ -601,7 +601,7 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
   get('laMarzoccoSteps').children = [node(), node(), node()];
   const steps = () => get('laMarzoccoSteps').children.map(li => li.className).join();
   const context = vm.createContext({__LA_MARZOCCO__: true, $: get, controlsMutable: true,
-    laMarzoccoDirty: false, laMarzoccoSignInState: null, laMarzoccoChange: false,
+    laMarzoccoDirty: false, laMarzoccoSignInState: null, laMarzoccoChange: false, ...laMarzoccoClaims(() => 1000),
     refreshStatus: () => {}, setTimeout: () => { polls++; return 1; },
     laMarzoccoAction: async action => { commands.push({action}); return actionOk; },
     document: {documentElement: {classList: {toggle(name, on) {
@@ -714,6 +714,24 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
     assert.deepStrictEqual(pill({apActive: true}), ['runtime.ap_mode_paused', 'warn']);
     assert.deepStrictEqual(pill({observeState: false}), ['runtime.la_marzocco_pill_monitoring_off', '']);
     assert.deepStrictEqual(pill({shotPaused: true}), ['runtime.la_marzocco_power_on · runtime.target 93.5 °C · runtime.shot_paused', 'on']);
+    // Over Bluetooth the pill shows the machine, not the cloud's trouble, and
+    // a warm-up counts until its last estimate passes.
+    const local = {route: 'bluetooth', error: 'communication_error', apActive: true, machineOffline: true},
+      heats = readyAtUtcSec => ({...local, readiness: 'warming_up', boiler: {coffee: {targetDeciC: 935, readyAtUtcSec}}});
+    assert.deepStrictEqual(pill({...local, powerState: 'OFF'}), ['runtime.la_marzocco_power_standby · runtime.over_bluetooth', '']);
+    assert.deepStrictEqual(pill(heats(1001)),
+        ['runtime.la_marzocco_pill_heating · runtime.target 93.5 °C · runtime.over_bluetooth', 'warn']);
+    assert.deepStrictEqual(pill(heats(1000)),
+        ['runtime.la_marzocco_power_on · runtime.target 93.5 °C · runtime.over_bluetooth', 'on']);
+    // Changing the machine needs the cloud; an account it refuses has reached it.
+    const change = lm => { apply({...connected, ...lm});
+      return [get('laMarzoccoChangeButton').disabled, get('laMarzoccoCloudNote').classes.has('hidden')]; };
+    assert.deepStrictEqual(change({route: 'cloud'}), [false, true]);
+    assert.deepStrictEqual(change({route: 'waiting', quality: 'stale'}), [false, true], 'A short loss greys nothing');
+    for (const lm of [{route: 'bluetooth'}, {route: 'released'}, {route: 'none', quality: 'communication_error'}])
+      assert.deepStrictEqual(change(lm), [true, false], JSON.stringify(lm));
+    assert.deepStrictEqual(change({route: 'none', quality: 'current'}), [false, true], 'A shot pauses the cloud: not a loss');
+    assert.deepStrictEqual(change({route: 'bluetooth', accountProblem: 'auth'}), [false, true]);
     apply(connected);
     // The flag autosave raises for these fields is the one status respects.
     const section = vm.runInNewContext('(' + blockAt(rawRuntimeJs, 'function settingsSectionOf(') +
@@ -999,7 +1017,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   const button = el(), warm = el(), slots = {};
   let now = 1000, last = null;
   const sent = [];
-  const context = {R: {applyHomeStatus() {}, formatLaMarzoccoCleaning: () => '', deviceUtcSec: () => now,
+  const context = {R: {applyHomeStatus() {}, formatLaMarzoccoCleaning: () => '', ...laMarzoccoClaims(() => now), deviceUtcSec: () => now,
       homeStatusCache: () => last, shotRecorded: () => null, uiState: {companionHere: null},
       companionPairable: () => false, companionHere: () => Promise.resolve(null),
       accountProblemLabel: (problem) => 'account:' + problem, adminUnlockedFor: () => false,
@@ -1051,6 +1069,30 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   apply(frame({...off, accountProblem: 'auth'}));
   assert.equal(button.disabled, true);
   assert.match(button.attrs['aria-label'], /— account:auth$/);
+  // Bluetooth turns the machine on and off whatever the cloud says of the account.
+  apply(frame({...off, accountProblem: 'auth', route: 'bluetooth'}));
+  assert.deepEqual([button.disabled, /account/.test(button.title)], [false, false]);
+  // Without a state to act on, the button and the heading say why.
+  for (const [route, why] of [['waiting', /Reconnecting/], ['released', /Bluetooth free/], ['none', /Can’t reach/]]) {
+    apply(frame({powerState: 'UNKNOWN', quality: 'stale', readiness: 'unknown', route}));
+    assert.equal(button.disabled, true);
+    assert.match(button.title, why);
+    assert.match(slots.machineIdDetail.textContent, why);
+    assert.deepEqual([slots.machineIdState.textContent, slots.machineId.dataset.state], ['Unknown', 'warn']);
+  }
+  // Over Bluetooth a warm-up is the cloud's last estimate: shown as such
+  // until its time passes, then the machine is simply on.
+  const estimated = {powerState: 'ON', readiness: 'warming_up', route: 'bluetooth', warmingSinceUtcSec: 900,
+    boiler: {coffee: {state: 'heating_up', readyAtUtcSec: 1120}, steam: {state: 'ready', readyAtUtcSec: 0}}};
+  apply(frame(estimated));
+  assert.equal(slots.machineIdDetail.textContent, 'ready in ~2 min');
+  assert.match(slots.homeLaMarzoccoBrewBoiler.textContent, /last estimate$/);
+  assert.equal(button.dataset.tone, 'warm');
+  now = 1120;
+  apply(frame(estimated));
+  assert.deepEqual([slots.machineIdState.textContent, slots.machineIdDetail.textContent, button.dataset.tone], ['On', '', 'stop']);
+  assert.equal(slots.homeLaMarzoccoBrewBoiler.textContent, '—');
+  now = 1000;
   // Machine control is the owner's consent: a locked Admin never dims it.
   apply(frame(off));
   assert.equal(button.disabled, false, 'usable while Admin is locked');

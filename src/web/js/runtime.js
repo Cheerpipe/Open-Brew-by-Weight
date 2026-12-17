@@ -496,6 +496,7 @@ function updateHeaderSignals(s = {}) {
       title = local
         ? __WEBUI_TEXT__("diagnostic.marzocco_bluetooth")
         : __WEBUI_TEXT__("diagnostic.marzocco_cloud");
+    document.documentElement.classList.toggle("laMarzoccoNoCloud", laMarzoccoNoCloud(lm));
     micra.hidden = false;
     micra.dataset.local = String(local);
     if (!stale && s.companion) micra.dataset.paired = String(s.companion.paired === true);
@@ -4170,7 +4171,10 @@ function updateScaleIncapableAlertControls(buzzerOn) {
   const scaleOnly = !!buzzerOn && el && el.value === "scale_only";
   document.querySelectorAll(".scaleIncapableOpt").forEach((e) => {
     // A sub-option (data-parent) also follows its parent alert switch.
-    const off = scaleOnly || (!!e.dataset.parent && !$(e.dataset.parent).checked);
+    const off =
+      scaleOnly ||
+      (!!e.dataset.parent && !$(e.dataset.parent).checked) ||
+      ("cloud" in e.dataset && document.documentElement.classList.contains("laMarzoccoNoCloud"));
     e.classList.toggle("fieldOff", off);
     e.querySelectorAll("input,select").forEach((i) => {
       i.disabled = !buzzerOn || off || !controlsMutable || !soundAlertsAreOn();
@@ -5661,11 +5665,33 @@ function formatLaMarzoccoCleaning(lm) {
       ? __WEBUI_TEXT__("runtime.disabled")
       : lm.connectionType === "api"
         ? __WEBUI_TEXT__("diagnostic.cleaning_api")
-        : !ws.cleaningAvailable
-          ? __WEBUI_TEXT__("diagnostic.cleaning_no_update")
-          : label ||
-            __WEBUI_TEXT__("runtime.unknown_4") +
-              (ws.cleaningLabel ? " · " + ws.cleaningLabel : "");
+        : laMarzoccoNoCloud(lm)
+          ? __WEBUI_TEXT__("diagnostic.cleaning_no_cloud")
+          : !ws.cleaningAvailable
+            ? __WEBUI_TEXT__("diagnostic.cleaning_no_update")
+            : label ||
+              __WEBUI_TEXT__("runtime.unknown_4") +
+                (ws.cleaningLabel ? " · " + ws.cleaningLabel : "");
+}
+// No La Marzocco cloud: the state comes over Bluetooth, or from nowhere.
+// "waiting" is a cloud just lost, usually back within seconds.
+function laMarzoccoNoCloud(lm) {
+  return (
+    !!lm?.accountConfigured &&
+    !!lm.observeState &&
+    (["bluetooth", "released"].includes(lm.route) ||
+      (lm.route === "none" && !["current", "optimistic"].includes(lm.quality)))
+  );
+}
+// Bluetooth says only on or off, so a warm-up is the cloud's last estimate:
+// it counts until its time passes.
+function laMarzoccoReadiness(lm) {
+  return lm?.route === "bluetooth" &&
+    ["warming_up", "waiting_for_steam"].includes(lm.readiness) &&
+    Math.max(lm.boiler?.coffee?.readyAtUtcSec || 0, lm.boiler?.steam?.readyAtUtcSec || 0) <=
+      deviceUtcSec()
+    ? "unknown"
+    : lm?.readiness;
 }
 let shotWs = null,
   shotRetry = 0,
@@ -9300,6 +9326,8 @@ export {
   cupNeedsRetare,
   formatLaMarzoccoCleaning,
   accountProblemLabel,
+  laMarzoccoNoCloud,
+  laMarzoccoReadiness,
   $,
   webUiOwner,
   webUiPollingActive,

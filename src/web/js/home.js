@@ -21,21 +21,28 @@ function laMarzoccoBoilerText(lm, boiler) {
       : __WEBUI_TEXT__("home.boiler_states").split("|")[
           ["heating_up", "no_water", "eco", "off", "standby"].indexOf(state)
         ];
-  if (!label) return "—";
+  if (!label || (state === "heating_up" && lm.route === "bluetooth" && minsLeft(data) <= 0))
+    return "—";
   // A steam boiler set by level shows its level, as presets set it.
   const level = /^level_([123])$/.exec(data.level || "")?.[1],
     text =
       level && state !== "off"
         ? label + " · " + __WEBUI_TEXT__("home.level").replace("%1", level)
         : label;
-  return state === "heating_up" || state === "eco" ? text + readyIn(minsLeft(data)) : text;
+  return state === "heating_up" || state === "eco" ? text + readyIn(minsLeft(data), lm) : text;
 }
 // Whole minutes until a boiler's readyAtUtcSec; zero or less once it passed.
 function minsLeft(boiler) {
   return Math.ceil(((boiler?.readyAtUtcSec || 0) - R.deviceUtcSec()) / 60);
 }
-function readyIn(mins) {
-  return mins > 0 ? " · " + __WEBUI_TEXT__("home.ready_in").replace("%1", mins) : "";
+function readyIn(mins, lm) {
+  return mins > 0
+    ? " · " + __WEBUI_TEXT__("home.ready_in").replace("%1", mins) + lastEstimate(lm)
+    : "";
+}
+// Over Bluetooth the minutes are what the cloud last said.
+function lastEstimate(lm) {
+  return lm.route === "bluetooth" ? " · " + __WEBUI_TEXT__("home.last_estimate") : "";
 }
 
 // Equipment rows repeat the panel's key reading next to the state.
@@ -113,7 +120,9 @@ function renderHints(s) {
     account = $("laMarzoccoAccountHint");
   if (policy) {
     policy.hidden = problem !== "policy";
-    $("laMarzoccoPolicyHintAccept").disabled = !R.controlsMutable;
+    const offline = s.connections?.wifiConnected === false;
+    $("laMarzoccoPolicyHintAccept").disabled = !R.controlsMutable || offline;
+    $("laMarzoccoPolicyHintOffline").hidden = !offline;
     account.hidden = problem !== "auth" && problem !== "access";
     // A refused account explains a standby that did not work.
     $("laMarzoccoStandbyHint").hidden = !!problem || !s.laMarzocco?.standbyUndelivered;
@@ -219,16 +228,18 @@ function renderMachineRow(s) {
   if (!row) return;
   const lm = s.laMarzocco || {},
     power = laMarzoccoPower(lm),
+    readiness = R.laMarzoccoReadiness(lm),
     laMarzoccoActive =
       s.machineIntegration === "la_marzocco_cloud" && lm.accountConfigured && lm.observeState,
     off = power.startsWith("OFF"),
-    needsWater = lm.readiness === "needs_water",
-    warming =
-      !off && laMarzoccoActive && ["warming_up", "waiting_for_steam"].includes(lm.readiness),
+    needsWater = readiness === "needs_water",
+    warming = !off && laMarzoccoActive && ["warming_up", "waiting_for_steam"].includes(readiness),
     // With boiler evidence the lamp claims Ready only when both boilers
     // are ready; without it (or without the integration) the controller
     // state decides, as before.
-    rdy = !off && (laMarzoccoActive ? lm.readiness === "ready" : s.state === "READY"),
+    rdy = !off && (laMarzoccoActive ? readiness === "ready" : s.state === "READY"),
+    // The controller being ready says nothing of a machine it cannot see.
+    unseen = laMarzoccoActive && power === "—" && s.state === "READY",
     labels = {
       warming_up: __WEBUI_TEXT__("home.warming_up"),
       waiting_for_steam: __WEBUI_TEXT__("home.waiting_for_steam"),
@@ -242,42 +253,59 @@ function renderMachineRow(s) {
     ? __WEBUI_TEXT__("home.turned_off")
     : rdy
       ? __WEBUI_TEXT__("runtime.ready_2")
-      : labels[lm.readiness] ||
-        (power.indexOf("ON") === 0 ? __WEBUI_TEXT__("home.on") : $("state").textContent);
+      : labels[readiness] ||
+        (power.indexOf("ON") === 0
+          ? __WEBUI_TEXT__("home.on")
+          : unseen
+            ? __WEBUI_TEXT__("runtime.unknown_4")
+            : $("state").textContent);
   const [value, hint] =
       mins > 0
-        ? [mins + __WEBUI_TEXT__("runtime.min_2"), __WEBUI_TEXT__("home.until_ready")]
+        ? [
+            mins + __WEBUI_TEXT__("runtime.min_2"),
+            __WEBUI_TEXT__("home.until_ready") + lastEstimate(lm),
+          ]
         : target > 0
           ? [target + "°C", __WEBUI_TEXT__("home.brew_temperature")]
           : laMarzoccoActive
             ? [
                 "—",
-                lm.accountProblem
-                  ? R.accountProblemLabel(lm.accountProblem)
-                  : off
+                linkProblem(lm, power) ||
+                  (off
                     ? __WEBUI_TEXT__("home.turn_on_to_brew")
                     : needsWater
                       ? __WEBUI_TEXT__("home.refill_tank")
                       : power.startsWith("ON ")
                         ? __WEBUI_TEXT__("home.starting_up")
-                        : "",
+                        : ""),
               ]
             : ["", ""],
     bad = !rdy && (!laMarzoccoActive || off || needsWater);
   setRowValue("machineRow", value, hint);
-  row.classList.toggle("lampWarn", warming);
+  row.classList.toggle("lampWarn", warming || unseen);
   row.classList.toggle("lampBad", bad);
   // Home's machine heading repeats the row's state and its key reading; a
   // shot in progress is not a fault, so its dot never turns red while brewing.
-  $("machineId").dataset.state = warming
-    ? "warn"
-    : bad && !BREWING_STATES.includes(s.state)
-      ? "bad"
-      : "ok";
+  $("machineId").dataset.state =
+    warming || unseen ? "warn" : bad && !BREWING_STATES.includes(s.state) ? "bad" : "ok";
   $("machineIdState").textContent = rs.textContent;
   $("machineIdDetail").textContent =
     mins > 0 ? __WEBUI_TEXT__("home.ready_in").replace("%1", mins) : value === "—" ? hint : value;
   if (__LA_MARZOCCO__) renderMachinePower(s, lm, power, laMarzoccoActive, warming);
+}
+// Why the machine can't be seen or turned on now; "" while either route works.
+function linkProblem(lm, power) {
+  return lm.route === "bluetooth"
+    ? ""
+    : lm.accountProblem
+      ? R.accountProblemLabel(lm.accountProblem)
+      : power !== "—"
+        ? ""
+        : lm.route === "waiting"
+          ? __WEBUI_TEXT__("shell.la_marzocco_reconnecting")
+          : lm.route === "released"
+            ? __WEBUI_TEXT__("shell.la_marzocco_released")
+            : __WEBUI_TEXT__("home.power_unreachable");
 }
 // Admin → Machine control's power button. A hold turns the machine on or
 // off; from the keyboard a first press arms it and a second within 3 s acts.
@@ -301,13 +329,8 @@ function renderMachinePower(s, lm, power, active, warming) {
     // The firmware's own gate (no shot, rinse, backflush or other cycle).
     reason = !s.configMutable
       ? __WEBUI_TEXT__("home.power_when_idle")
-      : lm.accountProblem
-        ? R.accountProblemLabel(lm.accountProblem)
-        : power === "—"
-          ? __WEBUI_TEXT__("home.power_unreachable")
-          : !R.controlsMutable
-            ? __WEBUI_TEXT__("home.power_unavailable")
-            : "",
+      : linkProblem(lm, power) ||
+        (!R.controlsMutable || power === "—" ? __WEBUI_TEXT__("home.power_unavailable") : ""),
     label = busy
       ? target
         ? __WEBUI_TEXT__("home.power_turning_on")
@@ -581,8 +604,8 @@ function renderReadyMsg(s, lm) {
         (s.machineIntegration === "la_marzocco_cloud" &&
         lm?.accountConfigured &&
         lm.observeState &&
-        lm.readiness === "warming_up"
-          ? __WEBUI_TEXT__("home.machine_warming") + readyIn(minsLeft(lm.boiler?.coffee))
+        R.laMarzoccoReadiness(lm) === "warming_up"
+          ? __WEBUI_TEXT__("home.machine_warming") + readyIn(minsLeft(lm.boiler?.coffee), lm)
           : batt === "low"
             ? R.sub(__WEBUI_TEXT__("home.battery_low"), [sc.batteryPct])
             : "");

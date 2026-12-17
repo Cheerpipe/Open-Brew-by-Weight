@@ -102,7 +102,7 @@ function renderSignals() {
   // Phones show the panels in the page sheet: its frame and gestures come too.
   const sheetStart = runtime.indexOf('const narrowSheet ='), sheetEnd = runtime.search(/^\/\/ A modal <dialog>/m);
   if (sheetStart < 0 || sheetEnd < sheetStart) throw new Error('runtime.js page sheet block not found');
-  const content = ['escHtml', 'pointerDrag', 'showSheet', 'sheetGrip']
+  const content = ['laMarzoccoNoCloud', 'escHtml', 'pointerDrag', 'showSheet', 'sheetGrip']
       .map(name => functionSource(runtime, name)).join('') + runtime.slice(sheetStart, sheetEnd) +
       runtime.match(/^const sub = .*$/m)[0] + '\n' + runtime.slice(start, end).replace(/^export /gm, '');
   return PREVIEW_HEADER_PRELUDE + renderSources([{file: 'src/web/js/runtime.js', type: 'js', content}],
@@ -140,12 +140,13 @@ function renderLaMarzoccoScript() {
   const switchesEnd = settings.indexOf('function loadBullseyeConfig(');
   if (switches < 0 || switchesEnd < switches) throw new Error('settings.js Micra block not found');
   const pick = (source, names) => names.map(name => functionSource(source, name)).join('');
-  const content = (pick(runtime, ['formatLaMarzoccoCleaning', 'formatWallTimeLocal', 'pad2']) +
+  const content = (pick(runtime, ['laMarzoccoNoCloud', 'laMarzoccoReadiness', 'formatLaMarzoccoCleaning', 'formatWallTimeLocal', 'pad2']) +
       settings.slice(switches, switchesEnd) +
       pick(diagnostic, ['renderLaMarzoccoCloudDiagnostic', 'renderLaMarzoccoWebSocket', 'ensureLaMarzoccoRows']))
       .replace(/\bR\.(?:uiState\.)?/g, '');
   const extra = mockup('micra.js');
-  return 'const __LA_MARZOCCO__ = true;\n' + renderSources([{file: 'src/web/js/settings.js', type: 'js', content}],
+  return 'const __LA_MARZOCCO__ = true, deviceUtcSec = () => Math.floor(Date.now() / 1000);\n' +
+      renderSources([{file: 'src/web/js/settings.js', type: 'js', content}],
       {language: 'en', allowUnused: true, profile: profile()}).sources[0].content + (extra ? '\n' + extra : '');
 }
 

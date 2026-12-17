@@ -19,11 +19,13 @@
     ['laMarzoccoSignal', laMarzoccoButton], ['laMarzoccoName', {}], ['laMarzoccoSelected', {}], ['laMarzoccoDetail', {dataset: {}}],
     ['laMarzoccoRoute', {textContent: '—'}], ['laMarzoccoDetailsTitle', {}], ['laMarzoccoLocal', {hidden: true}],
     ['laMarzoccoRelease', {}]]);
-  const start = runtimeJs.indexOf('function updateHeaderSignals(');
+  const start = runtimeJs.indexOf('function updateHeaderSignals('), rootClasses = {};
   assert(start >= 0, 'Shared header must render cached signal status');
   // Wide screen: the panels stay popovers (phones move them into the page sheet).
   const context = vm.createContext({$: id => elements[id], __LA_MARZOCCO__: true, narrowSheet: () => false, controlsMutable: true,
+    ...laMarzoccoClaims(() => 0),
     document: {querySelectorAll: () => buttons, querySelector: () => null,
+      documentElement: {classList: {toggle: (name, on) => { rootClasses[name] = on; }}},
       addEventListener: (name, fn) => {events[name] = fn;}},
     window: {addEventListener: (name, fn) => {events[name] = fn;}},
   });
@@ -170,9 +172,10 @@
     elements.laMarzoccoSignal.attributes['aria-label'], elements.laMarzoccoDetailsTitle.textContent,
     elements.laMarzoccoRoute.textContent, elements.laMarzoccoLocal.hidden];
   const direct = {paired: true, route: 'direct'};
-  laMarzoccoFrame({quality: 'current', route: 'bluetooth', accountProblem: 'auth'}, direct);
+  laMarzoccoFrame({accountConfigured: true, observeState: true, quality: 'current', route: 'bluetooth', accountProblem: 'auth'}, direct);
   assert.deepEqual(panel(), ['true', 'on', 'La Marzocco Bluetooth: Connected',
     'La Marzocco Bluetooth', 'Bluetooth, no cloud', false]);
+  assert.equal(rootClasses.laMarzoccoNoCloud, true, 'Cloud-only settings explain themselves on every page');
   for (const [route, label] of [['released', 'Bluetooth free for the La Marzocco app'], ['waiting', 'Reconnecting…'],
       ['none', 'Connection problems']]) {
     laMarzoccoFrame({quality: 'stale', route}, direct);
@@ -183,6 +186,7 @@
   assert.equal(elements.laMarzoccoLocal.hidden, true, 'An old reading claims no Bluetooth');
   laMarzoccoFrame({quality: 'current', route: 'cloud'}, direct);
   assert.deepEqual(panel().slice(0, 2), ['false', 'partial'], 'With the cloud back the icon is the usual one');
+  assert.equal(rootClasses.laMarzoccoNoCloud, false);
   laMarzoccoFrame({quality: 'current'}, {paired: false, route: 'direct'});
   assert.equal(elements.laMarzoccoSignal.dataset.level, 'on', 'Unpairing returns to the one cloud');
   // The scale battery rides the scale button under one level rule; the
