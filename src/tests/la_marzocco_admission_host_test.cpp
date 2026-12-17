@@ -92,11 +92,9 @@ struct LaMarzoccoAdmissionTest {
     service.publishNetworkState(bit(i, 0), bit(i, 1), bit(i, 2), bit(i, 3));
     const bool lost = service.observationFence_.epoch != epoch;
     assert(service.clearSessionRequested_.load() == lost && retained(service.powerState_) == lost);
-    // Every cause but the lost network also stops the work on other routes.
     const bool local = (bit(i, 2) && !bit(i, 6) && (bit(i, 9) || bit(i, 10))) ||
         (bit(i, 3) && !bit(i, 7)) || (bit(i, 2) && !bit(i, 6) && bit(i, 8));
-    assert(service.workCanceled_.load() == local &&
-           service.abortRequested_.load() == (local || lost));
+    assert(service.abortRequested_.load() == (local || lost));
     const bool retried = service.desiredTemperature_.retryAtMs == 5000;
     assert(!service.desiredPower_.present || (service.desiredPower_.retryAtMs == 5000) == retried);
     return static_cast<char>('0' + (service.abortRequested_.load() ? 1 : 0) + (lost ? 2 : 0) +
@@ -173,7 +171,6 @@ struct LaMarzoccoAdmissionTest {
       assert(!service.abortRequested_.load());
       return '.';
     }
-    assert(service.workCanceled_.load() == service.abortRequested_.load());
     return service.abortRequested_.load() ? 'x' : 'q';
   }
 

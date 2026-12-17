@@ -629,15 +629,14 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
       signInRetryAllowed_.store(true, std::memory_order_release);
     }
     clearSessionRequested_.store(true, std::memory_order_release);
-    if (identityChanged || cloudDisabled) cancelWork();
-    else abortRequested_.store(true, std::memory_order_release);
+    abortRequested_.store(true, std::memory_order_release);
   } else if ((cancelObservation &&
               observationActive_.load(std::memory_order_acquire)) ||
              (cancelTemperature &&
               temperatureActive_.load(std::memory_order_acquire)) ||
              (cancelPowerOff &&
               powerActive_.load(std::memory_order_acquire))) {
-    cancelWork();
+    abortRequested_.store(true, std::memory_order_release);
   }
   if (companionFrom != companionTo)
     logCompanionRoute(companionFrom, companionTo, identityChanged ? "account" : "settings");
@@ -656,7 +655,7 @@ void OpenBrewByWeightLaMarzoccoService::publishManualPower(bool enabled) {
   lock.unlock();  // logging takes its own locks; never nest them in mux_
   if (!cancel) return;
   if (powerActive_.load(std::memory_order_acquire))
-    cancelWork();
+    abortRequested_.store(true, std::memory_order_release);
   serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
                        "La Marzocco manual power request canceled: Machine control turned off");
 }
@@ -681,15 +680,15 @@ void OpenBrewByWeightLaMarzoccoService::publishNetworkState(bool staConnected,
     TaskLockGuard lock(mux_);
     dropPowerLocked("shot");
     if (powerActive_.load() || temperatureActive_.load())
-      cancelWork();
+      abortRequested_.store(true, std::memory_order_release);
   }
   if (scaleConnecting && !wasScale)
-    cancelWork();
+    abortRequested_.store(true, std::memory_order_release);
   const bool wasEligible = wasSta && !wasAp && !wasPaused && !wasScale;
   const bool eligible =
       staConnected && !apActive && !paused && !scaleConnecting;
   // A scaled-shot pause only cancels HTTP; the WS owner parks its subscription.
-  if (paused && !wasPaused) cancelWork();
+  if (paused && !wasPaused) abortRequested_.store(true, std::memory_order_release);
   if ((!staConnected && wasSta) || (apActive && !wasAp)) {
     {
       TaskLockGuard lock(mux_);
@@ -705,7 +704,7 @@ void OpenBrewByWeightLaMarzoccoService::publishNetworkState(bool staConnected,
       backflush_.invalidate();
       snapshotPending_ = false;
     }
-    abortRequested_.store(true, std::memory_order_release);  // The cloud's only.
+    abortRequested_.store(true, std::memory_order_release);
     if (!staConnected || apActive) {
       clearSessionRequested_.store(true, std::memory_order_release);
     }
@@ -841,7 +840,7 @@ bool OpenBrewByWeightLaMarzoccoService::queueLocked(const LaMarzoccoRequest &req
     published_.temperatureCommandAccepted = false;
     published_.temperatureRetryable = true;
     if (temperatureActive_.load(std::memory_order_acquire)) {
-      cancelWork();
+      abortRequested_.store(true, std::memory_order_release);
     }
     xTaskNotifyGive(task_);
     return true;
@@ -881,7 +880,7 @@ bool OpenBrewByWeightLaMarzoccoService::queueLocked(const LaMarzoccoRequest &req
     desiredPower_.commandAccepted = false;
     desiredPower_.canceledInFlight = canceledInFlight;
     if (powerActive_.load(std::memory_order_acquire)) {
-      cancelWork();
+      abortRequested_.store(true, std::memory_order_release);
     }
     xTaskNotifyGive(task_);
     return true;
@@ -1223,7 +1222,7 @@ MachinePhysicalStartDisposition OpenBrewByWeightLaMarzoccoService::physicalStart
   backflush_.fence();
   if (!lastPollSnapshot_.busy()) return MachinePhysicalStartDisposition::NORMAL;
   if (powerActive_.load() || temperatureActive_.load())
-    cancelWork();
+    abortRequested_.store(true, std::memory_order_release);
   return MachinePhysicalStartDisposition::BLOCKED_CLEANING;
 }
 
@@ -1264,7 +1263,7 @@ MachinePhysicalStartDisposition OpenBrewByWeightLaMarzoccoService::physicalStart
     // renewal is refused near the boundary, never deferred past token expiry.
     dropPowerLocked("cleaning");
     if (powerActive_.load() || temperatureActive_.load())
-      cancelWork();
+      abortRequested_.store(true, std::memory_order_release);
     if (admitted.attempt && ready) {
       // Admission-time poll misses must serve the post-admission resolution.
       lastPollSnapshot_ = backflush_.status();
@@ -1301,7 +1300,6 @@ void OpenBrewByWeightLaMarzoccoService::taskEntry(void *context) {
 void OpenBrewByWeightLaMarzoccoService::taskLoop() {
   for (;;) {
     // Only the idle owner consumes cancellation, before selecting new work.
-    workCanceled_.store(false, std::memory_order_release);
     abortRequested_.store(false, std::memory_order_release);
     if (clearSessionRequested_.exchange(false, std::memory_order_acq_rel)) {
       stopWebSocket(true);
