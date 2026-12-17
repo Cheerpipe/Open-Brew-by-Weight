@@ -1193,25 +1193,42 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
     .matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   const states = names('*laMarzoccoBleStateName'), errors = names('*laMarzoccoBleErrorName');
   const source = fs.readFileSync(path.join(sketchDir, 'web/js/diagnostic.js'), 'utf8');
-  const dom = Object.fromEntries(['State', 'Read', 'Error', 'Setup'].map((id) => ['dLaMarzoccoBle' + id, {}]));
-  const context = vm.createContext({$: (id) => dom[id], R: {formatWallTimeLocal: String},
+  const dom = Object.fromEntries(['State', 'Read', 'Error', 'Setup', 'Route', 'Command', 'Links', 'Quiet'].map((id) => ['dLaMarzoccoBle' + id, {}]));
+  const context = vm.createContext({$: (id) => dom[id],
+    R: {formatWallTimeLocal: String, sub: (text, values) => text.replace(/\{(\d)\}/g, (_, i) => values[i])},
     __WEBUI_TEXT__: (key) => localeReference.strings[key]});
   vm.runInContext(source.slice(source.indexOf('const bluetoothName ='),
       source.indexOf('// On the companion route the state comes')), context);
-  const show = (ble) => {
-    context.ble = {state: 'idle', error: 'none', code: 0, readAtUtcSec: 0, token: false, address: false, ...ble};
-    vm.runInContext('renderLaMarzoccoBluetooth(ble)', context);
+  const show = (ble, route = 'cloud') => {
+    context.ble = {state: 'idle', error: 'none', code: 0, readAtUtcSec: 0, token: false, address: false, rssi: 0,
+      command: 'none', commandResult: '', commandAtUtcSec: 0, links: 0, failures: 0, cloudUpAttempts: 0, scaleWaits: 0, ...ble};
+    context.route = route;
+    vm.runInContext('renderLaMarzoccoBluetooth(route, ble)', context);
     return Object.values(dom).map((node) => node.textContent);
   };
   const text = (key) => localeReference.strings['diagnostic.bluetooth_' + key].split('|');
   assert.deepEqual(states.map((state) => show({state})[0]), text('states'));
   assert.deepEqual(errors.map((error) => show({error})[2]), text('errors'));
   assert.deepEqual([{}, {token: true}, {token: true, address: true}].map((ble) => show(ble)[3]), text('setups'));
+  const routeHeader = fs.readFileSync(path.join(sketchDir, 'machine/OpenBrewByWeightLaMarzoccoRoute.h'), 'utf8');
+  const routes = [...routeHeader.match(/names\[\] = \{([^}]+)\}/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...routes, 'released'].map((route) => show({}, route)[4]), text('routes'));
+  const service = fs.readFileSync(path.join(sketchDir, 'machine/OpenBrewByWeightLaMarzoccoBleRoute.inc'), 'utf8');
+  const noted = service.slice(service.indexOf('::noteBleCommand('), service.indexOf('::noteBleCommand(') + 700);
+  const results = [...noted.matchAll(/[?:] "(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(results.map((commandResult) => show({command: 'on', commandResult})[5]),
+      text('command_results').map((result) => 'Turn on: ' + result));
+  assert.equal(show({})[5], 'None yet');
+  assert.equal(show({command: 'off', commandResult: 'done', commandAtUtcSec: 1700000000})[5], 'Standby: done · 1700000000 UTC');
+  assert.equal(show({state: 'ready', rssi: -61})[0], 'Connected · -61 dBm');
+  assert.equal(show({rssi: -61})[0], 'Not connected', 'An old signal says nothing of a closed link');
+  assert.deepEqual(show({links: 2, failures: 1, scaleWaits: 3}).slice(6),
+      ['2 made · 1 lost or failed', '0 attempts with the cloud working · 3 times the scale waited']);
   assert.equal(show({error: 'link_lost', code: 520})[2], 'The connection was lost · 520');
   assert(show({readAtUtcSec: 1700000000})[1].startsWith('1700000000'));
   for (const id of Object.keys(dom)) assert(laMarzoccoDiagnosticHtml.includes(`id="${id}"`), id);
   const field = laMarzoccoStatusSource.slice(laMarzoccoStatusSource.indexOf('"laMarzocco.bluetooth"'));
-  assert(/ble\.tokenPresent \? "true" : "false"/.test(field.slice(0, 700)) && !/bleRecord|\.token\b/.test(field.slice(0, 700)));
+  assert(/ble\.tokenPresent \? "true" : "false"/.test(field.slice(0, 1200)) && !/bleRecord|\.token\b/.test(field.slice(0, 1200)));
 }
 // Temporary: the Bluetooth test buttons, enabled only where the firmware
 // would take the request, with every result it names shown as text.

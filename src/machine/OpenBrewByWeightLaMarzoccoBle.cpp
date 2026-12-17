@@ -253,6 +253,8 @@ void OpenBrewByWeightLaMarzoccoBle::enter(State state, uint32_t limitMs) {
   limitMs_ = limitMs;
 }
 
+uint32_t OpenBrewByWeightLaMarzoccoBle::scaleWaits() { return bleLeaseYieldableRefusals(); }
+
 void OpenBrewByWeightLaMarzoccoBle::returnTurn() { bleLeaseRelease(gTurn.exchange(0)); }
 
 bool OpenBrewByWeightLaMarzoccoBle::open(const LaMarzoccoBleAddress &address, const char *token,
@@ -445,6 +447,7 @@ bool OpenBrewByWeightLaMarzoccoBle::orderBrewTarget(uint16_t deciC) {
 void OpenBrewByWeightLaMarzoccoBle::answered() {
   portENTER_CRITICAL(&gMux);
   const size_t length = gMail.length;
+  const uint16_t link = gMail.handle;
   portEXIT_CRITICAL(&gMux);
   work_->answer[length] = '\0';
   switch (request_) {
@@ -465,6 +468,7 @@ void OpenBrewByWeightLaMarzoccoBle::answered() {
       }
       power_ = power;
       powerAtMs_ = requestedAtMs_;
+      if (ble_gap_conn_rssi(link, &rssi_) != 0) rssi_ = 0;
       break;
     }
     case Request::BOILERS: {

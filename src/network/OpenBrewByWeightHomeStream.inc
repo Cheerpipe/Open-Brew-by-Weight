@@ -641,10 +641,16 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
     const LaMarzoccoBleStatus ble = machineIntegrationBleStatus();
     delta.field("laMarzocco.bluetooth",
                 "{\"state\":\"%s\",\"error\":\"%s\",\"code\":%ld,\"readAtUtcSec\":%lu,"
-                "\"token\":%s,\"address\":%s}",
+                "\"token\":%s,\"address\":%s,\"rssi\":%d,"
+                "\"command\":\"%s\",\"commandResult\":\"%s\",\"commandAtUtcSec\":%lu,"
+                "\"links\":%lu,\"failures\":%lu,\"cloudUpAttempts\":%lu,\"scaleWaits\":%lu}",
                 laMarzoccoBleStateName(ble.state), laMarzoccoBleErrorName(ble.error),
                 static_cast<long>(ble.code), static_cast<unsigned long>(ble.readAtUtcSec),
-                ble.tokenPresent ? "true" : "false", ble.addressKnown ? "true" : "false");
+                ble.tokenPresent ? "true" : "false", ble.addressKnown ? "true" : "false",
+                static_cast<int>(ble.rssi), ble.command, ble.commandResult,
+                static_cast<unsigned long>(ble.commandAtUtcSec), static_cast<unsigned long>(ble.links),
+                static_cast<unsigned long>(ble.failures), static_cast<unsigned long>(ble.cloudUpAttempts),
+                static_cast<unsigned long>(ble.scaleWaits));
     const LaMarzoccoBleTestStatus test = machineIntegrationBleTestStatus();  // Temporary.
     delta.field("laMarzocco.bleTest",
                 "{\"action\":\"%s\",\"running\":%s,\"result\":\"%s\",\"durationMs\":%lu,\"power\":\"%s\"}",

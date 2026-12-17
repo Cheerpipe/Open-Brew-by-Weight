@@ -226,6 +226,7 @@ class OpenBrewByWeightLaMarzoccoService {
   bool bleAllowed() const;
   BleStep stepBle(BleOrder &order, bool power, bool allowed);
   void noteBleReading();
+  void noteBleCommand(const char *command, BleStep step);
   void serviceBleRoute();
   void publishBleReading();
   LaMarzoccoRouteFacts routeFacts(uint32_t now);
@@ -490,6 +491,7 @@ class OpenBrewByWeightLaMarzoccoService {
     uint16_t thisHour = 0;
     bool active = false;
   } bleStay_;
+  uint32_t bleLinks_ = 0, bleFailed_ = 0, bleCloudUpAttempts_ = 0;  // Since the start.
   // The order under way, with the request it serves.
   bool bleOrdering_ = false;
   BleOrder bleOrder_;

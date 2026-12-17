@@ -67,26 +67,56 @@ const bluetoothName = (list, keys, value) => list.split("|")[keys.indexOf(value)
       ],
       error,
     );
-function renderLaMarzoccoBluetooth(ble) {
+function renderLaMarzoccoBluetooth(route, ble) {
   if (!ble) return;
-  $("dLaMarzoccoBleState").textContent = bluetoothName(
-    __WEBUI_TEXT__("diagnostic.bluetooth_states"),
-    [
-      "idle",
-      "waiting_radio",
-      "connecting",
-      "preparing",
-      "authenticating",
-      "ready",
-      "busy",
-      "closing",
-      "lost",
-    ],
-    ble.state,
+  const at = (utcSec) => R.formatWallTimeLocal(utcSec) + __WEBUI_TEXT__("diagnostic.utc_suffix");
+  $("dLaMarzoccoBleRoute").textContent = bluetoothName(
+    __WEBUI_TEXT__("diagnostic.bluetooth_routes"),
+    ["cloud", "waiting", "bluetooth", "none", "released"],
+    route,
   );
+  $("dLaMarzoccoBleState").textContent =
+    bluetoothName(
+      __WEBUI_TEXT__("diagnostic.bluetooth_states"),
+      [
+        "idle",
+        "waiting_radio",
+        "connecting",
+        "preparing",
+        "authenticating",
+        "ready",
+        "busy",
+        "closing",
+        "lost",
+      ],
+      ble.state,
+    ) + (ble.rssi && ["ready", "busy"].includes(ble.state) ? " · " + ble.rssi + " dBm" : "");
   $("dLaMarzoccoBleRead").textContent = ble.readAtUtcSec
-    ? R.formatWallTimeLocal(ble.readAtUtcSec) + __WEBUI_TEXT__("diagnostic.utc_suffix")
+    ? at(ble.readAtUtcSec)
     : __WEBUI_TEXT__("diagnostic.cloud_no_call");
+  $("dLaMarzoccoBleCommand").textContent =
+    ble.command === "none"
+      ? __WEBUI_TEXT__("diagnostic.cloud_no_call")
+      : bluetoothName(
+          __WEBUI_TEXT__("diagnostic.bluetooth_commands"),
+          ["on", "off", "temperature"],
+          ble.command,
+        ) +
+        ": " +
+        bluetoothName(
+          __WEBUI_TEXT__("diagnostic.bluetooth_command_results"),
+          ["done", "already", "not_confirmed", "withdrawn", "interrupted"],
+          ble.commandResult,
+        ) +
+        (ble.commandAtUtcSec ? " · " + at(ble.commandAtUtcSec) : "");
+  $("dLaMarzoccoBleLinks").textContent = R.sub(__WEBUI_TEXT__("diagnostic.bluetooth_links_count"), [
+    ble.links,
+    ble.failures,
+  ]);
+  $("dLaMarzoccoBleQuiet").textContent = R.sub(__WEBUI_TEXT__("diagnostic.bluetooth_quiet_count"), [
+    ble.cloudUpAttempts,
+    ble.scaleWaits,
+  ]);
   $("dLaMarzoccoBleError").textContent =
     bluetoothError(ble.error) + (ble.code ? " · " + ble.code : "");
   $("dLaMarzoccoBleSetup").textContent = __WEBUI_TEXT__("diagnostic.bluetooth_setups").split("|")[
@@ -782,6 +812,7 @@ function renderLaMarzoccoDiagnostic() {
       api: "API",
       websocket: "WebSocket",
       api_initial: __WEBUI_TEXT__("diagnostic.api_via_websocket"),
+      bluetooth: __WEBUI_TEXT__("runtime.over_bluetooth"),
     }[lm.powerSource],
     busy = ["queued", "authenticating", "listing", "running", "backoff"].includes(lm.phase),
     unavailable = !lm.accountConfigured
@@ -2351,7 +2382,7 @@ export function applyStatus(s) {
   // renderer reads one composed status.
   if (__LA_MARZOCCO__ && s.laMarzocco) {
     renderLaMarzoccoCloudDiagnostic(s.laMarzocco, s.companion?.route === "companion");
-    renderLaMarzoccoBluetooth(s.laMarzocco.bluetooth);
+    renderLaMarzoccoBluetooth(s.laMarzocco.route, s.laMarzocco.bluetooth);
     renderBleTest(s);
   }
   if (s.companion) renderCompanionDiagnostic(s.companion);

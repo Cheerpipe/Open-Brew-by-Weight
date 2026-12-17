@@ -47,6 +47,14 @@ struct LaMarzoccoBleStatus {
   LaMarzoccoBleError error = LaMarzoccoBleError::NONE;  // Of the last attempt or link.
   int32_t code = 0;
   uint32_t readAtUtcSec = 0;  // Last state read over Bluetooth; 0 for none.
+  int8_t rssi = 0;            // Signal at that reading; 0 for unknown.
+  const char *command = "none";  // Last order carried over Bluetooth, and how it ended.
+  const char *commandResult = "";
+  uint32_t commandAtUtcSec = 0;
+  // Since the start, test buttons left out.
+  uint32_t links = 0, failures = 0;
+  uint32_t cloudUpAttempts = 0;  // Attempts while the cloud delivered the state.
+  uint32_t scaleWaits = 0;       // Times the scale found the radio taken.
   bool tokenPresent = false;
   bool addressKnown = false;
 };
@@ -82,6 +90,9 @@ class OpenBrewByWeightLaMarzoccoBle {
   int32_t lastCode() const { return code_; }
   LaMarzoccoPowerState power() const { return power_; }
   uint32_t powerAtMs() const { return powerAtMs_; }  // When it was asked for.
+  // Times the scale found the radio taken since the start.
+  static uint32_t scaleWaits();
+  int8_t rssi() const { return rssi_; }              // Measured with it; 0 for unknown.
   uint16_t brewTargetDeciC() const { return brewTarget_; }
   // What the machine said to the last order, until the next request.
   const char *orderAnswer() const;
@@ -110,6 +121,7 @@ class OpenBrewByWeightLaMarzoccoBle {
   uint32_t syncGeneration_ = 0;
   int32_t code_ = 0;
   uint16_t brewTarget_ = 0;
+  int8_t rssi_ = 0;
   LaMarzoccoBleState state_ = LaMarzoccoBleState::IDLE;
   LaMarzoccoBleError error_ = LaMarzoccoBleError::NONE;
   LaMarzoccoPowerState power_ = LaMarzoccoPowerState::UNKNOWN;

@@ -136,6 +136,37 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     t.run(30000);
     assert(shown() == "cloud");
   }
+  static void diagnosticsCountWhatHappened() {  // C01, C03
+    LaMarzoccoBleRouteTest t;
+    const auto shown = [&t] { return t.service.bleStatus(); };
+    const uint32_t waits = bleLeaseYieldableRefusals();  // Other cases share this process.
+    t.service.publishManualPower(true);
+    t.run(600000);  // Nothing happens over Bluetooth while the cloud delivers.
+    assert(shown().links == 0 && shown().failures == 0 && shown().cloudUpAttempts == 0 && shown().scaleWaits == waits);
+    assert(std::string(shown().command) == "none" && shown().rssi == 0);
+    t.cut();
+    t.run(60000);
+    assert(t.bluetooth() && shown().links == 1 && shown().rssi == -61);
+    assert(t.ask(false));
+    t.run(3000);
+    assert(std::string(shown().command) == "off" && std::string(shown().commandResult) == "done");
+    blesim::faults.ignoresOrders = true;
+    assert(t.ask(true));
+    t.run(60000);
+    assert(std::string(shown().command) == "on" && std::string(shown().commandResult) == "not_confirmed");
+    blesim::faults = {};
+    blesim::drop(8);
+    t.run(60000);
+    assert(t.bluetooth() && shown().links == 2 && shown().failures == 1);
+    t.reconnect();
+    t.run(600000);
+    assert(!blesim::link.connected && shown().links == 2 && shown().cloudUpAttempts == 0);
+    const BleLease scale = bleLeaseTryAcquire(false);
+    assert(scale != 0 && bleLeaseTryAcquire(true) == 0);
+    t.run(1000);
+    assert(shown().scaleWaits == waits + 1);
+    bleLeaseRelease(scale);
+  }
   static void theLogTellsALongOutageBriefly() {
     LaMarzoccoBleRouteTest t;
     t.service.publishManualPower(true);
@@ -925,6 +956,7 @@ int main() {
   Test::waitsGrow();
   Test::aBusyRadioIsNotTheMachinesFault();
   Test::theOwnerCanFreeIt();
+  Test::diagnosticsCountWhatHappened();
   Test::theLogTellsALongOutageBriefly();
   Test::anAnswerThatNamesTheMachineIsHidden();
   Test::theAddressIsLearnedAgain();

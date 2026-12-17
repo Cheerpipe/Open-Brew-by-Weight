@@ -210,6 +210,18 @@ void OpenBrewByWeightLaMarzoccoService::noteBleReading() {
   const time_t now = time(nullptr);
   TaskLockGuard lock(mux_);
   bleStatus_.readAtUtcSec = now >= 1700000000 ? static_cast<uint32_t>(now) : 0;
+  bleStatus_.rssi = ble_.rssi();
+}
+
+void OpenBrewByWeightLaMarzoccoService::noteBleCommand(const char *command, BleStep step) {
+  const time_t now = time(nullptr);
+  TaskLockGuard lock(mux_);
+  bleStatus_.command = command;
+  bleStatus_.commandResult = step == BleStep::DONE ? "done"
+      : step == BleStep::ALREADY ? "already"
+      : step == BleStep::UNCONFIRMED ? "not_confirmed"
+      : step == BleStep::CANCELED ? "withdrawn" : "interrupted";
+  bleStatus_.commandAtUtcSec = now >= 1700000000 ? static_cast<uint32_t>(now) : 0;
 }
 
 // Advances one request on an open link; `power` false is a plain read.
@@ -355,7 +367,10 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
   }
   if (bleTestStatus().running) return;  // Temporary.
   if (ble_.linked()) {
-    if (!bleRouteLink_) bleNextAtMs_ = now;
+    if (!bleRouteLink_) {
+      bleNextAtMs_ = now;
+      ++bleLinks_;
+    }
     bleRouteLink_ = true;
     bleOpening_ = false;
     bleFailures_ = 0;
@@ -365,8 +380,10 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
     bleRouteLink_ = bleOpening_ = bleReading_ = bleOrdering_ = false;
     // An open link survives the setup network; a new one waits for it to close.
     if (!facts.cloudPaused && !apActive_.load(std::memory_order_acquire) && !bleTokenRefused_ &&
-        (bleFailures_ == 0 || now - bleLostAtMs_ >= bleWaitMs(facts.commandWaiting)))
+        (bleFailures_ == 0 || now - bleLostAtMs_ >= bleWaitMs(facts.commandWaiting))) {
       bleOpening_ = openBle(la_marzocco_timing::kBleTurnWaitMs);
+      if (bleOpening_ && facts.cloudDelivers) ++bleCloudUpAttempts_;
+    }
   }
 }
 
@@ -414,6 +431,7 @@ void OpenBrewByWeightLaMarzoccoService::noteBleLinkLost(const LaMarzoccoRouteFac
   const LaMarzoccoBleError error = ble_.lastError();
   const auto cause = static_cast<uint8_t>(error);
   const bool told = (bleStay_.told & (1U << cause)) != 0;
+  ++bleFailed_;
   if (bleStay_.failures[cause] != UINT16_MAX) ++bleStay_.failures[cause];
   ++bleStay_.thisHour;
   bleStay_.told |= static_cast<uint16_t>(1U << cause);
@@ -497,6 +515,7 @@ bool OpenBrewByWeightLaMarzoccoService::orderPowerOverBle(const LaMarzoccoRouteF
   }
   if (step == BleStep::PENDING) return true;
   bleOrdering_ = false;
+  noteBleCommand(standby ? "off" : "on", step);
   bleNextAtMs_ = now;
   switch (step) {
     case BleStep::DONE:
@@ -553,6 +572,7 @@ bool OpenBrewByWeightLaMarzoccoService::orderTargetOverBle(const LaMarzoccoRoute
                                                     temperatureRequestCurrent(bleRequest_, bleRequestGeneration_));
   if (step == BleStep::PENDING) return true;
   bleOrdering_ = false;
+  noteBleCommand("temperature", step);
   if (step == BleStep::UNCONFIRMED) {
     deferTemperature(bleRequest_, LaMarzoccoError::UNCONFIRMED, la_marzocco_timing::kExhaustedCooldownMs, true, true);
   } else if (step == BleStep::DONE || step == BleStep::ALREADY) {
@@ -628,6 +648,10 @@ void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
     bleStatus_.code = ble_.lastCode();
     bleStatus_.tokenPresent = bleRecord_.token[0] != '\0';
     bleStatus_.addressKnown = bleRecord_.address.known;
+    bleStatus_.links = bleLinks_;
+    bleStatus_.failures = bleFailed_;
+    bleStatus_.cloudUpAttempts = bleCloudUpAttempts_;
+    bleStatus_.scaleWaits = ble_.scaleWaits();
   }
   saveBleRecord();
 }

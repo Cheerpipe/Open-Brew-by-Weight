@@ -221,6 +221,11 @@ inline int ble_gap_conn_cancel() {
   if (!faults.silentAttempt) later(20, [] { if (link.attempting) connectEvent(BLE_HS_EAPP); });
   return 0;
 }
+inline int ble_gap_conn_rssi(uint16_t handle, int8_t *rssi) {
+  if (!blesim::link.connected || handle != blesim::link.handle) return BLE_HS_ENOTCONN;
+  *rssi = -61;
+  return 0;
+}
 inline int ble_gap_terminate(uint16_t handle, uint8_t) {
   using namespace blesim;
   calls.push_back("terminate");
