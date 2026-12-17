@@ -117,6 +117,7 @@ class OpenBrewByWeightLaMarzoccoService {
   friend struct LaMarzoccoBleRecordTest;
   friend struct LaMarzoccoBleTokenTest;
   friend struct LaMarzoccoBleTestTest;
+  friend struct LaMarzoccoBleRulesTest;
   friend struct LaMarzoccoBleRouteTest;
   friend struct LaMarzoccoWebSocketTest;
 #endif
@@ -228,7 +229,10 @@ class OpenBrewByWeightLaMarzoccoService {
   enum class BleStep : uint8_t { PENDING, DONE, ALREADY, UNCONFIRMED, CANCELED, FAILED };
   bool openBle(uint32_t turnLimitMs);
   void releaseBle();
+  bool bleCycleActive() const;
+  bool bleScaleCycleActive() const;
   bool bleAllowed() const;
+  bool bleMayOrder() const;
   BleStep stepBle(BleOrder &order, bool power, bool allowed);
   void noteBleReading();
   void noteBleCommand(const char *command, BleStep step);
@@ -237,8 +241,8 @@ class OpenBrewByWeightLaMarzoccoService {
   LaMarzoccoRouteFacts routeFacts(uint32_t now);
   void noteBleLinkLost(const LaMarzoccoRouteFacts &facts, uint32_t now);
   uint32_t bleWaitMs(bool commandWaiting) const;
-  bool orderPowerOverBle(const LaMarzoccoRouteFacts &facts, uint32_t now);
-  bool orderTargetOverBle(const LaMarzoccoRouteFacts &facts, uint32_t now);
+  bool orderPowerOverBle(uint32_t now);
+  bool orderTargetOverBle(uint32_t now);
   bool handOverToBle(const LaMarzoccoRequest &request);
   void logBleStay(uint32_t now);
   // Nothing of the cloud's may hold the worker while Bluetooth has a command due.
@@ -479,6 +483,8 @@ class OpenBrewByWeightLaMarzoccoService {
   BleOrder bleRead_;
   LaMarzoccoObservationStamp bleReadStamp_;
   bool bleReading_ = false, bleOpening_ = false, bleRouteLink_ = false;
+  std::atomic<bool> bleScaleCycle_{false};  // The shot or rinse under way has had a scale.
+  bool bleSuspended_ = false;  // Closed for a shot, until it is read again or cannot be reached.
   uint8_t bleFailures_ = 0;  // Attempts in a row that did not reach the machine.
   uint32_t bleNextAtMs_ = 0, bleLostAtMs_ = 0, blePausedAtMs_ = 0;
   bool bleUsable_ = false, bleCommands_ = false;

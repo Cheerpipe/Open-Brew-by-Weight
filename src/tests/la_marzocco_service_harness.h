@@ -253,7 +253,7 @@ struct LaMarzoccoServiceHarness {
     persistence_host::reset();
     blesim::reset();
     firmwareModeRaw = static_cast<uint8_t>(FirmwareMode::FULL);
-    for (auto *flag : {&outboundAcquisitionHeld, &outboundShotActive, &outboundRinseActive, &outboundScaleConnected,
+    for (auto *flag : {&outboundAcquisitionHeld, &outboundShotActive, &outboundRinseActive, &outboundDripActive, &outboundScaleConnected,
                        &outboundMaintenance, &outboundScaleSetup, &outboundBleQuiet}) flag->store(false);
     outboundFirmwareUpdateAtMs.store(0);
   }

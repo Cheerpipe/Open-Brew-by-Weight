@@ -10,7 +10,7 @@ constexpr uint32_t kBleTestTurnMs = 15000;              // For the scale to lend
 // Any task: takes the request or says why not. The cloud task runs it.
 LaMarzoccoBleTestRefusal OpenBrewByWeightLaMarzoccoService::startBleTest(LaMarzoccoBleTest test) {
   const bool power = test == LaMarzoccoBleTest::POWER_ON || test == LaMarzoccoBleTest::POWER_OFF;
-  const bool allowed = bleAllowed();
+  const bool allowed = bleMayOrder();
   TaskLockGuard lock(mux_);
   if (task_ == nullptr || test == LaMarzoccoBleTest::NONE || !config_.accountConfigured ||
       bleRecord_.serial[0] == '\0' ||
@@ -113,7 +113,8 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleTest() {
         noteBleReading();
         finishBleTest("ok");
       } else if (state == LaMarzoccoBleState::IDLE) {
-        finishBleTest(laMarzoccoBleErrorName(ble_.lastError()));
+        finishBleTest(ble_.lastError() == LaMarzoccoBleError::NONE ? "canceled"
+                                                                   : laMarzoccoBleErrorName(ble_.lastError()));
       }
       break;
     case LaMarzoccoBleTest::DISCONNECT:
@@ -136,7 +137,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleTest() {
     }
     default: {
       const bool power = test != LaMarzoccoBleTest::READ;
-      switch (stepBle(bleTestOrder_, power, bleAllowed() && (!power || permitted))) {
+      switch (stepBle(bleTestOrder_, power, power ? bleMayOrder() && permitted : bleAllowed())) {
         case BleStep::PENDING: return;
         case BleStep::DONE: finishBleTest("ok"); break;
         case BleStep::ALREADY: finishBleTest("already"); break;

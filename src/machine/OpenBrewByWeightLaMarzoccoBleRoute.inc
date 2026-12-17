@@ -171,6 +171,10 @@ void OpenBrewByWeightLaMarzoccoService::learnBleAddress() {
   char serial[sizeof(bleRecord_.serial)];
   bool wanted, known;
   if (ble_.linked()) bleAddressProven_ = true;
+  if (bleScaleCycleActive()) {
+    ble_.stopLearning();
+    return;
+  }
   {
     TaskLockGuard lock(mux_);
     known = bleRecord_.address.known;
@@ -225,14 +229,29 @@ void OpenBrewByWeightLaMarzoccoService::logBleSearch(bool searching) {
   }
 }
 
-// What nothing over Bluetooth may overlap, whoever asks: a shot or rinse with
-// or without a scale, a scale connecting, maintenance and a firmware update.
+// A shot or rinse, with or without a scale.
+bool OpenBrewByWeightLaMarzoccoService::bleCycleActive() const {
+  return shotActive_.load(std::memory_order_acquire) || outboundShotActive.load(std::memory_order_acquire) ||
+      outboundRinseActive.load(std::memory_order_acquire);
+}
+
+// One with a scale, until its final weight is taken and even if the scale is
+// lost: the radio is the scale's alone, to read it or to reconnect it.
+bool OpenBrewByWeightLaMarzoccoService::bleScaleCycleActive() const {
+  return (bleCycleActive() || outboundDripActive.load(std::memory_order_acquire)) &&
+      (bleScaleCycle_.load(std::memory_order_acquire) || outboundScaleConnected.load(std::memory_order_acquire));
+}
+
+// What nothing over Bluetooth may overlap, whoever asks: a shot or rinse with a
+// scale, a scale connecting, maintenance and a firmware update.
 bool OpenBrewByWeightLaMarzoccoService::bleAllowed() const {
   LaMarzoccoError gate;
-  return mayActNow(gate) && !firmwareUpdating() && !shotActive_.load(std::memory_order_acquire) &&
-      !outboundShotActive.load(std::memory_order_acquire) && !outboundRinseActive.load(std::memory_order_acquire) &&
+  return mayActNow(gate) && !firmwareUpdating() && !bleScaleCycleActive() &&
       !scaleConnecting_.load(std::memory_order_acquire);
 }
+
+// The machine is never told to change during a shot or rinse, with or without a scale.
+bool OpenBrewByWeightLaMarzoccoService::bleMayOrder() const { return bleAllowed() && !bleCycleActive(); }
 
 bool OpenBrewByWeightLaMarzoccoService::openBle(uint32_t turnLimitMs) {
   LaMarzoccoBleRecord record;
@@ -320,6 +339,7 @@ LaMarzoccoBleStatus OpenBrewByWeightLaMarzoccoService::bleStatus() const {
 
 // Publishes what the link just read as the machine's state.
 void OpenBrewByWeightLaMarzoccoService::publishBleReading() {
+  bleSuspended_ = false;
   LaMarzoccoObservation update;
   update.source = LaMarzoccoObservationSource::BLUETOOTH;
   update.mode = ble_.power() == LaMarzoccoPowerState::ON ? LaMarzoccoObservedMode::BREWING
@@ -346,8 +366,8 @@ LaMarzoccoRouteFacts OpenBrewByWeightLaMarzoccoService::routeFacts(uint32_t now)
   facts.observing = (config_.options & LA_MARZOCCO_OBSERVE_STATE) != 0;
   facts.cloudDelivers = cloudDeliversLocked();
   facts.stateReturned = !local;
-  facts.bleCurrent = bleRouteLink_ && ble_.linked() &&
-      (!facts.observing || (local && (now - blePausedAtMs_ < la_marzocco_timing::kBleConfirmMs || laMarzoccoLocalPowerFresh(published_, now))));
+  facts.bleCurrent = (bleSuspended_ || (bleRouteLink_ && ble_.linked())) &&
+      (!facts.observing || (local && (bleSuspended_ || now - blePausedAtMs_ < la_marzocco_timing::kBleConfirmMs || laMarzoccoLocalPowerFresh(published_, now))));
   facts.ordering = bleOrdering_;
   facts.commandWaiting = desiredPower_.present || desiredTemperature_.present;
   facts.commandBlocked = (desiredPower_.present && desiredPower_.cloudBlocked) ||
@@ -366,7 +386,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceDisagreement(const LaMarzoccoRout
       disagreeing_ = false;
       return;
     }
-    if (facts.cloudPaused) return;
+    if (facts.cloudPaused || bleCycleActive()) return;  // Never settled in the middle of a shot.
     if (!disagreeing_) {
       disagreeing_ = true;
       disagreementReads_ = 0;
@@ -410,7 +430,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
   if (!routePolicy_.wantsLink()) {
     if (bleTestLink_) bleRouteLink_ = bleOpening_ = false;  // Temporary: that link outlives the route.
     if (bleRouteLink_ || bleOpening_) ble_.close();
-    bleRouteLink_ = bleOpening_ = bleReading_ = bleOrdering_ = false;
+    bleRouteLink_ = bleOpening_ = bleReading_ = bleOrdering_ = bleSuspended_ = false;
     if (now - bleLostAtMs_ >= la_marzocco_timing::kBleRetryMaxMs) bleFailures_ = 0;
     return;
   }
@@ -423,12 +443,12 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
     bleRouteLink_ = true;
     bleOpening_ = false;
     bleFailures_ = 0;
-    if (bleReading_ || (!orderPowerOverBle(facts, now) && !orderTargetOverBle(facts, now))) readBleState(facts, now);
+    if (bleReading_ || (!orderPowerOverBle(now) && !orderTargetOverBle(now))) readBleState(facts, now);
   } else if (ble_.state() == LaMarzoccoBleState::IDLE) {
     if ((bleOpening_ || bleRouteLink_) && ble_.lastError() != LaMarzoccoBleError::NONE) noteBleLinkLost(facts, now);
     bleRouteLink_ = bleOpening_ = bleReading_ = bleOrdering_ = false;
-    // An open link survives the setup network; a new one waits for it to close.
-    if (!facts.cloudPaused && !apActive_.load(std::memory_order_acquire) && !bleTokenRefused_ &&
+    // An open link survives the setup network, shots included; a new one waits for it to close.
+    if (!facts.cloudPaused && (bleSuspended_ || !apActive_.load(std::memory_order_acquire)) && !bleTokenRefused_ &&
         (bleFailures_ == 0 || now - bleLostAtMs_ >= bleWaitMs(facts.commandWaiting))) {
       bleOpening_ = openBle(la_marzocco_timing::kBleTurnWaitMs);
       if (bleOpening_ && facts.cloudDelivers) ++bleCloudUpAttempts_;
@@ -485,6 +505,7 @@ void OpenBrewByWeightLaMarzoccoService::noteBleLinkLost(const LaMarzoccoRouteFac
   ++bleStay_.thisHour;
   bleStay_.told |= static_cast<uint16_t>(1U << cause);
   bleLostAtMs_ = now;
+  bleSuspended_ = false;
   {
     // With Wi-Fi the cloud gets another try before the next attempt.
     TaskLockGuard lock(mux_);
@@ -534,11 +555,11 @@ bool OpenBrewByWeightLaMarzoccoService::handOverToBle(const LaMarzoccoRequest &r
 
 // Carries the waiting power command over the open link: reads, writes once if
 // the machine is not there yet, and reads until it is. True while it needs the link.
-bool OpenBrewByWeightLaMarzoccoService::orderPowerOverBle(const LaMarzoccoRouteFacts &facts, uint32_t now) {
+bool OpenBrewByWeightLaMarzoccoService::orderPowerOverBle(uint32_t now) {
   if (bleOrdering_ && bleOrder_.target != 0) return false;
   if (!bleOrdering_) {
     TaskLockGuard lock(mux_);
-    if (!bleCommands_ || facts.cloudPaused || !desiredPower_.present || !tickReached(now, desiredPower_.retryAtMs))
+    if (!bleCommands_ || !bleMayOrder() || !desiredPower_.present || !tickReached(now, desiredPower_.retryAtMs))
       return false;
     bleRequest_ = desiredPower_.request;
     bleRequestGeneration_ = desiredPower_.machineConfigGeneration;
@@ -552,7 +573,7 @@ bool OpenBrewByWeightLaMarzoccoService::orderPowerOverBle(const LaMarzoccoRouteF
   const bool standby = bleOrder_.wanted == LaMarzoccoPowerState::OFF;
   const char *origin = laMarzoccoRequestOriginName(bleRequest_.origin), *type = standby ? "standby" : "power-on";
   const bool reading = bleOrder_.phase == BleOrder::Phase::READING;
-  const BleStep step = stepBle(bleOrder_, true, bleAllowed() && powerRequestCurrent(bleRequest_, bleRequestGeneration_));
+  const BleStep step = stepBle(bleOrder_, true, bleMayOrder() && powerRequestCurrent(bleRequest_, bleRequestGeneration_));
   if (reading && bleOrder_.phase == BleOrder::Phase::ORDERING) {
     {
       TaskLockGuard lock(mux_);
@@ -595,13 +616,13 @@ bool OpenBrewByWeightLaMarzoccoService::orderPowerOverBle(const LaMarzoccoRouteF
 
 // The same for a preset's coffee temperature, inside the range the machine
 // itself reported. Its steam settings belong to the cloud alone.
-bool OpenBrewByWeightLaMarzoccoService::orderTargetOverBle(const LaMarzoccoRouteFacts &facts, uint32_t now) {
+bool OpenBrewByWeightLaMarzoccoService::orderTargetOverBle(uint32_t now) {
   bool cleaning;
   {
     TaskLockGuard lock(mux_);
     cleaning = backflush_.status().busy();
     if (!bleOrdering_) {
-      if (!bleCommands_ || facts.cloudPaused || cleaning || !desiredTemperature_.present ||
+      if (!bleCommands_ || !bleMayOrder() || cleaning || !desiredTemperature_.present ||
           !tickReached(now, desiredTemperature_.retryAtMs)) return false;
       LaMarzoccoStatus range;
       range.targetMinDeciC = bleRecord_.targetMinDeciC;
@@ -620,7 +641,7 @@ bool OpenBrewByWeightLaMarzoccoService::orderTargetOverBle(const LaMarzoccoRoute
     deferTemperature(bleRequest_, LaMarzoccoError::REJECTED, la_marzocco_timing::kExhaustedCooldownMs, true, true);
     return false;
   }
-  const BleStep step = stepBle(bleOrder_, true, bleAllowed() && !cleaning &&
+  const BleStep step = stepBle(bleOrder_, true, bleMayOrder() && !cleaning &&
                                                     temperatureRequestCurrent(bleRequest_, bleRequestGeneration_));
   if (step == BleStep::PENDING) return true;
   bleOrdering_ = false;
@@ -668,7 +689,11 @@ void OpenBrewByWeightLaMarzoccoService::readBleState(const LaMarzoccoRouteFacts 
 }
 
 void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
-  ble_.service();
+  bleScaleCycle_.store(bleScaleCycleActive(), std::memory_order_release);
+  if (bleScaleCycle_.load(std::memory_order_acquire)) {  // The route's link opens again after it.
+    bleSuspended_ = bleSuspended_ || (bleRouteLink_ && ble_.linked());
+    ble_.close();
+  }
   bool otherMachine;
   {
     TaskLockGuard lock(mux_);
@@ -676,8 +701,12 @@ void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
   }
   if (otherMachine) bleTokenRefused_ = false;
   // Other maintenance only keeps new operations from starting.
-  if (otherMachine || firmwareUpdating()) ble_.close();
+  if (otherMachine || firmwareUpdating()) {
+    bleSuspended_ = false;
+    ble_.close();
+  }
   if (bleReleaseRequested_.exchange(false, std::memory_order_acq_rel)) releaseBle();
+  ble_.service();  // After whatever closes it, so nothing more is asked.
   if (bleReleased_ && millis() - bleReleasedAtMs_ >= la_marzocco_timing::kBleReleaseMs) bleReleased_ = false;
   serviceBleTest();  // Temporary.
   serviceBleRoute();

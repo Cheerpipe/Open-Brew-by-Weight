@@ -200,6 +200,33 @@ static void theTokenIsRefused() {  // F16
   LaMarzoccoBleAddress unknown;
   assert(!c.ble.open(unknown, other.c_str(), 1000));
 }
+static void aBusyTaskIsNotARefusal() {
+  // The client's task stops for longer than the whole check, at any moment of
+  // it, as when attempts of the cloud block it, one after another.
+  for (uint32_t after = 0; after < 3000; after += 10) {
+    Client c;
+    assert(c.open());
+    while (blesim::called("write token") == 0) c.run(10);
+    c.run(after);
+    for (unsigned attempt = 0; attempt < 2; ++attempt) {
+      for (uint32_t blocked = 0; blocked < 4000; blocked += 10) {
+        nowMs += 10;
+        blesim::pump();
+      }
+      c.ble.service();
+    }
+    while (c.ble.state() != State::READY && c.ble.state() != State::IDLE) c.run(10);
+    assert(c.ble.lastError() == Error::NONE || c.ble.lastError() == Error::NO_ANSWER);
+  }
+  // Stopped after being told "not yet" twice: it asks again before giving up.
+  Client c;
+  blesim::faults.tokenChecks = 3;
+  assert(c.open());
+  while (blesim::called("read token") < 2) c.run(10);
+  c.run(blesim::stepMs);
+  nowMs += 4000;
+  (void)c.until(State::READY);
+}
 static void theAttemptAfterARefusalStartsClean() {
   // Whatever the refusal interrupted, nothing is read before it is found.
   for (uint32_t stepMs = 50; stepMs < 200; stepMs += 10) {
@@ -349,6 +376,7 @@ int main() {
   aConnectionThatArrivesLate();
   theHostRefuses();
   theTokenIsRefused();
+  aBusyTaskIsNotARefusal();
   theAttemptAfterARefusalStartsClean();
   anotherDeviceAtThatAddress();
   noAnswerAtAnyStep();

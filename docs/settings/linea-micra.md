@@ -204,7 +204,7 @@ machine icon in the header then carries a Bluetooth mark, and Home says
 
 | Over Bluetooth | What you get |
 | --- | --- |
-| Machine on or in standby | Works, read every 10 seconds outside shots |
+| Machine on or in standby | Works, read every 10 seconds except during shots with a scale |
 | Turning the machine on and off | Works from Home, Home Assistant, the scale and the standby rules, with the same permissions and limits as always |
 | Paddle wake gesture | Works |
 | A preset's brew temperature | Works |
@@ -213,8 +213,11 @@ machine icon in the header then carries a Bluetooth mark, and Home says
 | Automatic backflush and its alert | Needs the cloud |
 | Signing in and choosing another machine | Needs the cloud |
 
-Your scale always comes first: nothing is sent to the machine during a shot or
-a rinse, and Bluetooth work for the machine gives way while a scale connects.
+Your scale always comes first. During a shot with a scale, until the final
+weight is taken, the controller disconnects from the machine and Home keeps
+showing its last state; it connects again right after. Without a scale it stays
+connected. The machine is never switched or adjusted during a shot or a rinse,
+and Bluetooth work for it gives way while a scale connects.
 
 When the cloud returns, the controller checks that it agrees with the machine
 for at least a minute before it closes the Bluetooth connection, so the state you see

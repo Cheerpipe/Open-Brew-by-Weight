@@ -180,6 +180,14 @@ machine is missing, how many advertisements were heard and how many came from a
 La Marzocco. The last figure of `adv=` in its `NimBLE client` debug line counts
 the scan responses.
 
+During a shot or rinse with a scale the radio is the scale's alone: the client
+stops listening, drops a connection that is still opening and closes an open
+one. This lasts until the final weight is taken after the cut, even if the scale
+is lost, so it can reconnect. The route stays on Bluetooth meanwhile and opens
+its link again afterwards, with the setup network open too. Without a scale the
+link stays and the state is still read. No order is sent to the machine during
+any shot or rinse.
+
 The cloud client deliberately does full TLS 1.2 handshakes. Session-ticket
 resumption was shipped and reverted twice: ESP-IDF 6.1 re-applies the saved
 session on every step of an asynchronous handshake, so each resumed reconnect

@@ -6666,6 +6666,15 @@ void d16_cloud_pause_requires_a_real_cycle() {
   CHECK(enterRinse());
   CHECK(session.active && getRelaySafetySnapshot().closed);
   CHECK(!outboundShotActive.load());
+  // The scale keeps the radio from the cut to the final weight.
+  resetHarness(false, true);
+  reachReadyFromBoot();
+  startCycle();
+  CHECK(!outboundDripActive.load());
+  finalizeCycle(EndReason::ACTIVATOR, StopperState::READY);
+  CHECK(!outboundShotActive.load() && pendingFinalize.pending && outboundDripActive.load());
+  cancelPendingFinalize(nullptr, 1);
+  CHECK(!outboundDripActive.load());
 }
 
 void d14_control_status_publishes_on_cycle_edge() {
@@ -14033,6 +14042,7 @@ void s01d_manual_timer_and_limit_share_settled_finalize() {
     CHECK(pendingFinalize.pending);
     CHECK(pendingFinalize.logEligible);
     pendingShotFinalizeTask();
+    CHECK(pendingFinalize.pending == outboundDripActive.load());
     ShotLogRecord saved[1] = {};
     CHECK(shotLog.copyNewestFirst(saved, 1) == 1);
     CHECK(shotLogType(saved[0]) == sample.type);
@@ -14155,8 +14165,9 @@ void s01n_bad_scale_cycles_are_stored_with_their_reason() {
   shot.automaticBrew = false;
   stopperState = StopperState::BREW;
   schedulePendingShotFinalize(EndReason::ACTIVATOR, 20000);
-  CHECK(pendingFinalize.pending);
+  CHECK(pendingFinalize.pending && outboundDripActive.load());
   cancelPendingFinalize(nullptr, 1);
+  CHECK(!outboundDripActive.load());
   CHECK(shotLog.count() == 1);
   CHECK(debugLogTextCount("Shot stored as bad: low_yield (20.0s, yield 1.0g "
                           "last_known, stop activator") == 1);

@@ -93,6 +93,7 @@ void schedulePendingShotFinalize(EndReason reason, uint32_t durationMs,
 
   pendingFinalize = PendingShotFinalize{};
   pendingFinalize.pending = true;
+  outboundDripActive.store(true, std::memory_order_release);
   pendingFinalize.offsetAnalysis = offsetAnalysis;
   pendingFinalize.calibrationLoss = session.calibrationLoss;
   if (session.calibrationLoss != DripLearnNote::NONE)
@@ -722,6 +723,7 @@ void cancelPendingFinalize(const char *reason, uint32_t profileReason) {
   static OPEN_BREW_BY_WEIGHT_PSRAM_BSS PendingShotFinalize snapshot;
   snapshot = pendingFinalize;
   pendingFinalize.pending = false;
+  outboundDripActive.store(false, std::memory_order_release);
   serialTrace(LogLevel::INFO, reason != nullptr
                                   ? reason
                                   : "Previous drip analysis cancelled");
@@ -807,6 +809,7 @@ void pendingShotFinalizeTask() {
   static OPEN_BREW_BY_WEIGHT_PSRAM_BSS PendingShotFinalize snapshot;
   snapshot = pendingFinalize;
   pendingFinalize.pending = false;
+  outboundDripActive.store(false, std::memory_order_release);
 
   const float finalWeightG =
       postStopFinalWeightG(snapshot, currentWeight - snapshot.softwareZeroG);

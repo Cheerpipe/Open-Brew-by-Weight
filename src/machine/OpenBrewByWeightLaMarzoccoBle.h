@@ -76,7 +76,7 @@ class OpenBrewByWeightLaMarzoccoBle {
   Workspace *work_ = nullptr;  // In PSRAM, only while not IDLE.
   LaMarzoccoBleAddress address_;
   uint32_t enteredAtMs_ = 0, limitMs_ = 0, stepAtMs_ = 0;
-  uint32_t rereadAtMs_ = 0, lookedUpAtMs_ = 0;
+  uint32_t readAtMs_ = 0, lookedUpAtMs_ = 0;
   uint32_t syncGeneration_ = 0;
   int32_t code_ = 0;
   uint16_t brewTarget_ = 0, received_ = 0;
@@ -85,7 +85,8 @@ class OpenBrewByWeightLaMarzoccoBle {
   LaMarzoccoBleError error_ = LaMarzoccoBleError::NONE;
   LaMarzoccoPowerState power_ = LaMarzoccoPowerState::UNKNOWN;
   Request request_ = Request::NONE;
-  bool reading_ = false, rereading_ = false, denied_ = false, terminated_ = false;
+  bool reading_ = false, rereading_ = false;
+  bool denied_ = false, deniedAgain_ = false;
 };
 
 }  // namespace openbrewbyweight

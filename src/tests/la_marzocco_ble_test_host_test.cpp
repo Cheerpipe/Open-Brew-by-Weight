@@ -94,11 +94,12 @@ struct LaMarzoccoBleTestTest : LaMarzoccoServiceHarness {
       assert(t.press(Test::CONNECT) == "ok");
       assert(t.service.startBleTest(Test::POWER_OFF) == Refusal::NONE);
       t.run(100);  // The state is being read.
+      outboundScaleConnected.store(true);
       if (permission) t.service.publishManualPower(false);
       else outboundShotActive.store(true);
       t.run(5000);
       assert(std::strcmp(t.service.bleTestStatus().result, "canceled") == 0);
-      assert(machine.on && blesim::orders == 0 && blesim::link.connected);
+      assert(machine.on && blesim::orders == 0 && blesim::link.connected == permission);
       outboundShotActive.store(false);
     }
   }
@@ -127,6 +128,15 @@ struct LaMarzoccoBleTestTest : LaMarzoccoServiceHarness {
     LaMarzoccoBleTestTest t;
     t.stepMs = 250;
     t.run(6 * 3600000);
+    for (const bool scale : {false, true}) {  // Nor during a shot, while the cloud is up.
+      outboundScaleConnected.store(scale);
+      outboundShotActive.store(true);
+      t.network(true);
+      t.run(120000);
+      outboundShotActive.store(false);
+      t.network(true);
+      t.run(120000);
+    }
     assert(blesim::calls.empty() && !powerBleClientBusy.load() && bleLeaseYieldableRefusals() == 0);
   }
   static void setupStartsOver() {

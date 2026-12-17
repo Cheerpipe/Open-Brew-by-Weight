@@ -54,7 +54,7 @@ struct Mailbox {
   uint16_t handle = kNoHandle;
   uint16_t values[kCharacteristics] = {};
   uint16_t length = 0;
-  bool connected = false, ended = false, answered = false;
+  bool connected = false, ended = false, answered = false, closing = false;
   bool byService = false, named = false;
 } gMail;
 uint32_t gLastNumber = 0;            // Client task only.
@@ -100,6 +100,7 @@ int onLink(ble_gap_event *event, void *arg) {
       const bool connected = event->connect.status == 0;
       portENTER_CRITICAL(&gMux);
       const bool current = number == gMail.attempt;
+      const bool unwanted = !current || gMail.closing;
       if (current) {
         gMail.connected = connected;
         gMail.ended = !connected;
@@ -108,8 +109,9 @@ int onLink(ble_gap_event *event, void *arg) {
       }
       portEXIT_CRITICAL(&gMux);
       if (current) bleLeaseRelease(gTurn.exchange(0));
-      // A connection nobody waits for any more: closed, never used.
-      else if (connected) (void)ble_gap_terminate(event->connect.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
+      // Nobody waits for it any more, or it connected while it was being
+      // canceled: closed here, however busy the client's task is.
+      if (connected && unwanted) (void)ble_gap_terminate(event->connect.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
       break;
     }
     case BLE_GAP_EVENT_DISCONNECT: {
@@ -311,7 +313,7 @@ void OpenBrewByWeightLaMarzoccoBle::enterIdle(Error error, int32_t code) {
   returnTurn();
   portENTER_CRITICAL(&gMux);
   gMail.attempt = gMail.request = 0;
-  gMail.connected = gMail.ended = gMail.answered = false;
+  gMail.connected = gMail.ended = gMail.answered = gMail.closing = false;
   gMail.handle = kNoHandle;
   gMail.answer = nullptr;
   portEXIT_CRITICAL(&gMux);
@@ -345,12 +347,12 @@ void OpenBrewByWeightLaMarzoccoBle::fail(Error error, int32_t code) {
 void OpenBrewByWeightLaMarzoccoBle::beginClosing() {
   portENTER_CRITICAL(&gMux);
   gMail.request = 0;  // A late answer no longer counts.
+  gMail.closing = true;
   const bool connected = gMail.connected;
   const uint16_t handle = gMail.handle;
   portEXIT_CRITICAL(&gMux);
   enter(State::CLOSING, timing::kBleCloseMs);
   // The answer is the final event either way; without one the link is LOST.
-  terminated_ = connected;
   if (connected) (void)ble_gap_terminate(handle, BLE_ERR_REM_USER_CONN_TERM);
   else if (bleLeaseKeep(gTurn.load())) (void)ble_gap_conn_cancel();  // Never another client's.
 }
@@ -360,7 +362,7 @@ void OpenBrewByWeightLaMarzoccoBle::connect() {
   portENTER_CRITICAL(&gMux);
   gMail.attempt = attempt;
   gMail.request = 0;
-  gMail.connected = gMail.ended = gMail.answered = false;
+  gMail.connected = gMail.ended = gMail.answered = gMail.closing = false;
   gMail.handle = kNoHandle;
   gMail.answer = work_->answer;
   std::memset(gMail.values, 0, sizeof(gMail.values));
@@ -424,6 +426,7 @@ void OpenBrewByWeightLaMarzoccoBle::read() {
   const uint32_t number = nextNumber();
   reading_ = true;
   rereading_ = false;
+  readAtMs_ = millis();
   portENTER_CRITICAL(&gMux);
   gMail.request = number;
   gMail.answered = false;
@@ -471,11 +474,12 @@ void OpenBrewByWeightLaMarzoccoBle::answered() {
   switch (request_) {
     case Request::TOKEN:
       if (length == 1 && work_->answer[0] == 1) {
+        enter(State::AUTHENTICATING, timing::kBleAuthenticateMs);  // The first reading has its own time.
         (void)request(Request::MODE, kMachineMode, sizeof(kMachineMode));
       } else {
         // The machine takes a moment to check it; the state's limit decides.
+        deniedAgain_ = denied_;
         rereading_ = denied_ = true;
-        rereadAtMs_ = millis();
       }
       return;
     case Request::MODE: {
@@ -525,7 +529,7 @@ void OpenBrewByWeightLaMarzoccoBle::service() {
   const bool connected = gMail.connected, ended = gMail.ended;
   const bool answeredNow = gMail.answered;
   const int32_t linkCode = gMail.linkCode, status = gMail.requestStatus;
-  const uint16_t handle = gMail.handle, received = gMail.length;
+  const uint16_t received = gMail.length;
   bool complete = true;
   for (const uint16_t value : gMail.values) complete = complete && value != 0;
   gMail.answered = false;
@@ -541,10 +545,6 @@ void OpenBrewByWeightLaMarzoccoBle::service() {
       else if (reached(now, enteredAtMs_, limitMs_)) fail(Error::CONNECT_TIMEOUT);
       return;
     case State::CLOSING:
-      if (connected && !terminated_) {  // It connected while it was being canceled.
-        terminated_ = true;
-        (void)ble_gap_terminate(handle, BLE_ERR_REM_USER_CONN_TERM);
-      }
       if (reached(now, enteredAtMs_, limitMs_)) {
         enter(State::LOST, 0);
         lookedUpAtMs_ = now - timing::kBleCloseMs;
@@ -580,7 +580,7 @@ void OpenBrewByWeightLaMarzoccoBle::service() {
         return;
       }
       enter(State::AUTHENTICATING, timing::kBleAuthenticateMs);
-      denied_ = false;
+      denied_ = deniedAgain_ = false;
       (void)request(Request::TOKEN, work_->token, std::strlen(work_->token));
     } else if (!reading_) {
       read();
@@ -590,11 +590,13 @@ void OpenBrewByWeightLaMarzoccoBle::service() {
     return;
   }
   if (limitMs_ != 0 && reached(now, enteredAtMs_, limitMs_)) {
-    // Refused means that it kept answering, to the end, and never accepted it.
-    const bool answering = rereading_ || !reached(now, stepAtMs_, timing::kBleAuthenticateMs / 4);
-    fail(denied_ && answering && request_ == Request::TOKEN ? Error::TOKEN_REFUSED : Error::NO_ANSWER);
+    // Refused means that it still says so when asked again once its time is
+    // over: a task kept busy meanwhile may hold an old answer, or its first.
+    if (rereading_ && deniedAgain_ && reached(readAtMs_, enteredAtMs_, limitMs_)) fail(Error::TOKEN_REFUSED);
+    else if (rereading_) read();
+    else if (!denied_ || reached(now, stepAtMs_, timing::kBleAuthenticateMs / 4)) fail(Error::NO_ANSWER);
   } else if (rereading_) {
-    if (reached(now, rereadAtMs_, timing::kBleTokenRereadMs)) read();
+    if (reached(now, readAtMs_, timing::kBleTokenRereadMs)) read();
   } else if (limitMs_ == 0 && reached(now, stepAtMs_, timing::kBleStepMs)) {
     // The host keeps an unanswered operation for 30 s: only closing ends it.
     fail(Error::NO_ANSWER);

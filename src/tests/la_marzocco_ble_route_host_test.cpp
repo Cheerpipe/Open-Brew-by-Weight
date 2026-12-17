@@ -286,26 +286,88 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
   static void nothingStartsDuringAShot() {  // F11
     LaMarzoccoBleRouteTest t;
     t.cut();
+    outboundScaleConnected.store(true);
     outboundShotActive.store(true);
     t.network(false);
-    t.run(120000);
+    t.run(60000);
+    outboundScaleConnected.store(false);  // Lost: the radio is for getting it back.
+    t.run(60000);
     assert(blesim::calls.empty());
     outboundShotActive.store(false);
     t.network(false);
     t.run(60000);
     assert(t.bluetooth());
-    outboundShotActive.store(true);
-    t.network(false);
-    t.run(1000);
-    const size_t calls = blesim::calls.size();
+    // The link closes with the shot and is back after it, with the setup
+    // network open too, and the machine stays on Bluetooth for everyone else.
     const unsigned routes = host::logged("state route:");
-    t.run(90000);
-    assert(blesim::calls.size() == calls && blesim::link.connected);
-    assert(t.status().assumedPower == LaMarzoccoAssumedPower::ON_STALE);
+    for (const bool setupNetwork : {false, true}) {
+      for (auto *cycle : {&outboundShotActive, &outboundRinseActive}) {
+        assert(blesim::link.connected);
+        outboundScaleConnected.store(true);
+        cycle->store(true);
+        t.network(false, setupNetwork);
+        t.run(1000);
+        assert(!blesim::link.connected);
+        const size_t calls = blesim::calls.size();
+        t.run(90000);
+        assert(blesim::calls.size() == calls);
+        assert(t.status().assumedPower == LaMarzoccoAssumedPower::ON_STALE);
+        cycle->store(false);
+        t.network(false, setupNetwork);
+        t.run(5000);
+        assert(t.bluetooth() && host::logged("state route:") == routes && host::logged("connection failed") == 0);
+      }
+    }
+    // Without a scale the machine is still read, and only read.
+    outboundScaleConnected.store(false);
+    outboundShotActive.store(true);
+    const unsigned read = blesim::called("write setting");
+    t.run(60000);
+    assert(t.bluetooth() && blesim::called("write setting") > read && blesim::orders == 0);
+    outboundScaleConnected.store(true);
+    // A machine that does not come back is not taken for one that is there.
+    t.run(1000);
+    assert(!blesim::link.connected);
+    blesim::faults.absent = true;
     outboundShotActive.store(false);
-    t.network(false);
-    t.run(2000);
-    assert(t.bluetooth() && host::logged("state route:") == routes);
+    t.run(15000);
+    assert(!t.bluetooth());
+  }
+  static void aShotStopsLookingForTheMachine() {
+    for (auto *cycle : {&outboundShotActive, &outboundRinseActive}) {
+      LaMarzoccoBleRouteTest t;
+      t.cut();
+      blesim::connectMs = 4000;
+      outboundScaleConnected.store(true);
+      while (blesim::called("connect") == 0) t.run(100);
+      cycle->store(true);  // With the connection half open.
+      t.run(200);
+      assert(!blesim::link.attempting && !blesim::link.connected);
+      const size_t calls = blesim::calls.size();
+      t.run(60000);
+      assert(blesim::calls.size() == calls);
+      cycle->store(false);
+      t.run(15000);
+      assert(t.bluetooth() && blesim::called("connect") == 2 && host::logged("connection failed") == 0);
+    }
+    LaMarzoccoBleRouteTest t;
+    {
+      TaskLockGuard lock(t.service.mux_);
+      t.service.bleRecord_.address = {};
+    }
+    t.run(1000);
+    assert(blesim::subscriber != nullptr);
+    outboundShotActive.store(true);
+    t.run(200);
+    assert(blesim::subscriber != nullptr);
+    outboundScaleConnected.store(true);
+    t.run(200);
+    assert(blesim::subscriber == nullptr && !t.service.bleRecord_.address.known);
+    outboundShotActive.store(false);
+    t.run(1000);
+    blesim::advertiseService(9);
+    t.run(1000);
+    assert(t.service.bleRecord_.address.known);
   }
   void reconnect() {
     cloud.reachable = true;
@@ -1073,6 +1135,7 @@ int main() {
   Test::aRefusedTokenStopsIt();
   Test::aNeighboursMachineIsLeftForOurs();
   Test::nothingStartsDuringAShot();
+  Test::aShotStopsLookingForTheMachine();
   Test::anAgreeingCloudTakesTheStateBack();
   Test::anOldOffIsNeverInstalled();
   Test::aDisagreementThatEndsIsForgotten();
