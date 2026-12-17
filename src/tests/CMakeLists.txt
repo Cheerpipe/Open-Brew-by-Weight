@@ -234,6 +234,14 @@ host_test(la_marzocco_websocket_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_HOST_T
 target_include_directories(la_marzocco_websocket_host_test PRIVATE "${CJSON_INCLUDE_DIR}"
   "${CMAKE_CURRENT_SOURCE_DIR}/la_marzocco_stubs" "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(la_marzocco_websocket_host_test PRIVATE "${CJSON_LIBRARY}")
+# Every published status field, against the recording of cloud dashboards.
+host_test(la_marzocco_status_replay_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_HOST_TEST
+  "LA_MARZOCCO_STATUS_REPLAY=\"${CMAKE_CURRENT_SOURCE_DIR}/fixtures/la_marzocco_status_replay_v1.txt\""
+  SOURCES "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoccoObservation.cpp"
+  LABEL "host;network;control")
+target_include_directories(la_marzocco_status_replay_host_test PRIVATE "${CJSON_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}/la_marzocco_stubs" "${CMAKE_CURRENT_BINARY_DIR}")
+target_link_libraries(la_marzocco_status_replay_host_test PRIVATE "${CJSON_LIBRARY}")
 target_include_directories(json_arena_host_test PRIVATE "${CJSON_INCLUDE_DIR}")
 target_link_libraries(json_arena_host_test PRIVATE "${CJSON_LIBRARY}")
 host_test(integration_request_host_test LABEL "host;network;safety")
