@@ -84,6 +84,12 @@ host_test(la_marzocco_cancellation_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_HOS
   LABEL "host;network;control;concurrency")
 target_include_directories(la_marzocco_cancellation_host_test PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/la_marzocco_stubs" "${CMAKE_CURRENT_BINARY_DIR}")
+# Admission and cancellation over every input combination, against a recording.
+host_test(la_marzocco_admission_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_HOST_TEST
+  "LA_MARZOCCO_ADMISSION=\"${CMAKE_CURRENT_SOURCE_DIR}/fixtures/la_marzocco_admission_v1.txt\""
+  LABEL "host;network;control")
+target_include_directories(la_marzocco_admission_host_test PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/la_marzocco_stubs" "${CMAKE_CURRENT_BINARY_DIR}")
 host_test(la_marzocco_stomp_host_test LABEL "host;network;concurrency")
 host_test(boot_heap_host_test LABEL "host;resources;network;concurrency")
 host_test(ui_stream_transport_host_test LABEL "host;network")

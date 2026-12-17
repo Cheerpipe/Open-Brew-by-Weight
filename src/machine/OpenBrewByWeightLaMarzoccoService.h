@@ -96,6 +96,7 @@ class OpenBrewByWeightLaMarzoccoService {
 
  private:
 #if defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+  friend struct LaMarzoccoAdmissionTest;
   friend struct LaMarzoccoCancellationTest;
   friend struct LaMarzoccoStatusReplayTest;
   friend struct LaMarzoccoWebSocketTest;
