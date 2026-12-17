@@ -95,9 +95,28 @@ def main() -> int:
     ):
         if required not in la_marzocco_service:
             failures.append(f"La Marzocco cloud boundary missing {required!r}")
-    for forbidden in ("NimBLE", "OpenBrewByWeightBle", "ble_gap", "ble_gatt"):
-        if forbidden in la_marzocco_service:
-            failures.append(f"La Marzocco cloud service depends on BLE via {forbidden!r}")
+    # Only the machine's Bluetooth client may touch the radio: the state, the
+    # routes and the commands never learn how a link works.
+    for path in sorted((ROOT / "src/machine").iterdir()):
+        if path.name.startswith("OpenBrewByWeightLaMarzoccoBle."):
+            continue
+        source = path.read_text(encoding="utf-8")
+        for forbidden in ("NimBLE", "OpenBrewByWeightBle", "ble_gap", "ble_gatt", "bleLease"):
+            if forbidden in source:
+                failures.append(f"machine service depends on BLE via {forbidden!r} in {path.name}")
+    # The radio is shared without either side knowing the other.
+    neighbours = (
+        ("idf/components/OpenBrewByWeightBleRuntime", r"LaMarzocco|La Marzocco|machineIntegration|"
+         r"EspressoScale|ScaleWorker|\b[Ss]cales?\b|\b[Ss]hots?\b|\bOTA\b", "a client of the radio"),
+        ("libraries/EspressoScaleBLE/src", r"LaMarzocco|La Marzocco|machineIntegration", "the machine"),
+    )
+    for directory, pattern, who in neighbours:
+        for path in sorted((ROOT / directory).rglob("*")):
+            if path.suffix not in {".h", ".cpp"}:
+                continue
+            found = re.search(pattern, path.read_text(encoding="utf-8"))
+            if found:
+                failures.append(f"{path.relative_to(ROOT)} knows {who} via {found.group()!r}")
     entrypoints = text("src/platform/OpenBrewByWeightEntrypoints.inc")
     if "scaleBridgeOk && machineIntegrationOk" in entrypoints:
         failures.append("optional machine integration gates scale-worker startup")
