@@ -280,6 +280,19 @@ void decodeLaMarzoccoRefusals(const cJSON *root, LaMarzoccoRefusals &refusals) {
   }
 }
 
+void decodeLaMarzoccoBleToken(const cJSON *things, const char *serial, char *token, size_t capacity) {
+  token[0] = '\0';
+  const cJSON *thing = nullptr;
+  if (!cJSON_IsArray(things)) return;
+  cJSON_ArrayForEach(thing, things) {
+    const char *own = text(thing, "serialNumber");
+    if (own == nullptr || strcmp(own, serial) != 0) continue;
+    const char *value = text(thing, "bleAuthToken");
+    if (laMarzoccoBoundedText(value, capacity, false)) memcpy(token, value, strlen(value) + 1);
+    return;
+  }
+}
+
 bool decodeLaMarzoccoThings(const cJSON *root, const char *profileModel,
                        LaMarzoccoDiscoverySnapshot &result,
                        LaMarzoccoThingSkipped skipped) {

@@ -76,6 +76,10 @@ inline constexpr uint32_t kPushConfirmMs = 10000;
 // long without a ping (none is expected during a sync hold) or with `up` false.
 inline constexpr uint32_t kCompanionAliveMs = 30000;
 inline constexpr uint32_t kGateRetryMs = 1000;
+// Bluetooth fallback. The cloud is steady after this long without a loss: only
+// then is its one extra request made, and the Bluetooth link let go.
+inline constexpr uint32_t kCloudSteadyMs = 60000;
+inline constexpr uint32_t kBleTokenRetryMs = 24U * 60U * 60U * 1000U;
 inline constexpr uint32_t kHttpTimeoutMs = 10000;
 // The cloud silently drops keep-alive sockets idle for ~3-5 min (reuse
 // observed fine at 189 s, dead from 309 s); reconnect before that window.

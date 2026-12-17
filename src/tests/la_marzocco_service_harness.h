@@ -71,12 +71,18 @@ struct HostCloud {
   bool delivers = true;        // Commands reach the machine.
   int commandStatus = 200;
   uint32_t requestMs = 100, failureMs = 3000;
+  bool listsToken = true;
   std::vector<std::string> requests;  // "GET things", "POST CoffeeMachineChangeMode"...
   // What it would say now; a test can freeze an old one.
   std::function<std::string()> dashboard;
 };
 inline HostMachine machine;
 inline HostCloud cloud;
+inline unsigned requested(const std::string &request) {
+  unsigned count = 0;
+  for (const std::string &line : cloud.requests) count += line == request;
+  return count;
+}
 
 inline std::string machineDashboard(bool on, unsigned targetDeciC, bool online = true) {
   char json[640];
@@ -125,6 +131,8 @@ esp_err_t esp_http_client_perform(esp_http_client_handle_t client) {
   std::string answer = "{}";
   client->status = 200;
   if (path == "signin" || path == "refreshtoken") answer = R"({"accessToken":"access","refreshToken":"refresh"})";
+  else if (path == "things" && !cloud.listsToken)
+    answer = R"([{"type":"CoffeeMachine","modelCode":"LINEAMICRA","serialNumber":"MR001234","bleAuthToken":null}])";
   else if (path == "things")
     answer = R"([{"type":"CoffeeMachine","modelCode":"LINEAMICRA","serialNumber":"MR001234","name":"Micra",)"
              R"("bleAuthToken":")" + machine.token + R"("}])";
@@ -233,6 +241,7 @@ struct LaMarzoccoServiceHarness {
   using Service = OpenBrewByWeightLaMarzoccoService;
   Service service;
   uint64_t stopAtMs = 0;
+  uint32_t stepMs = 10;  // Longer for runs of hours.
 
   static void resetHost() {
     host::nowMs += 1000000;
@@ -282,6 +291,7 @@ struct LaMarzoccoServiceHarness {
     }
   }
   static inline LaMarzoccoServiceHarness *current = nullptr;
+  LaMarzoccoStatus status() const { return service.currentStatus(); }
   bool idle() const { return !service.active_ && host::nowMs >= stopAtMs; }
 };
 }  // namespace openbrewbyweight
@@ -292,6 +302,6 @@ uint32_t ulTaskNotifyTake(int, TickType_t ticks) {
   serviceSocket();
   if (host::onWait) host::onWait();
   if (harness->idle()) throw host::Idle{};
-  host::nowMs += ticks < 10 ? ticks : 10;
+  host::nowMs += std::min<uint64_t>(ticks, harness->stepMs);
   return 0;
 }

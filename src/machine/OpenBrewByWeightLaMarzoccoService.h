@@ -102,6 +102,7 @@ class OpenBrewByWeightLaMarzoccoService {
   friend struct LaMarzoccoStatusReplayTest;
   friend struct LaMarzoccoServiceHarness;
   friend struct LaMarzoccoBleRecordTest;
+  friend struct LaMarzoccoBleTokenTest;
   friend struct LaMarzoccoWebSocketTest;
 #endif
   struct IoBuffer;
@@ -191,6 +192,10 @@ class OpenBrewByWeightLaMarzoccoService {
   void serviceBluetooth();
   void loadBleRecord();
   void saveBleRecord();
+  bool cloudDeliversLocked() const;
+  bool bleTokenDue();
+  void requestBleToken();
+  void storeBleToken(const cJSON *things, const char *serial);
   void adoptBleMachineLocked(const LaMarzoccoPersistedSettings &settings);
   void waitRetry(uint32_t delayMs);
   void execute(PendingRequest &pending);
@@ -405,6 +410,10 @@ class OpenBrewByWeightLaMarzoccoService {
   } companion_;
   LaMarzoccoBleRecord bleRecord_;  // Protected by mux_, like the three below.
   uint32_t bleRecordRetryAtMs_ = 0;
+  // Cloud task only: since when the cloud has been steady, and the next time
+  // the token may be requested again (0: not requested since the start).
+  uint32_t cloudSteadySinceMs_ = 0, bleTokenRetryAtMs_ = 0;
+  bool cloudSteady_ = false;
   bool bleRecordLoaded_ = false, bleRecordDirty_ = false;
   // Lock-free mirrors: no link means the cloud task skips the route entirely,
   // and command paths read the route without taking mux_.

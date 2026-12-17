@@ -60,6 +60,10 @@ bool decodeLaMarzoccoThings(const cJSON *root, const char *profileModel,
                        LaMarzoccoDiscoverySnapshot &result,
                        LaMarzoccoThingSkipped skipped);
 
+// The Bluetooth token the account's listing carries for one machine; empty
+// when it has none. It is a secret: never logged, published or exported.
+void decodeLaMarzoccoBleToken(const cJSON *things, const char *serial, char *token, size_t capacity);
+
 // Copies vendor text, truncating an over-long value at a UTF-8 character
 // boundary instead of rejecting it.
 inline void copyLaMarzoccoText(char *destination, size_t capacity, const char *source) {

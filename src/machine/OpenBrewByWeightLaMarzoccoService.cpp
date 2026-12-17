@@ -2750,6 +2750,7 @@ bool OpenBrewByWeightLaMarzoccoService::listMachines(
                                "firmware built for %s",
                                model, OPEN_BREW_BY_WEIGHT_MACHINE_CLOUD_MODEL);
       });
+  storeBleToken(root, settings.selectedSerial);
   if (root != nullptr) cJSON_Delete(root);
   work_->responseUsed = 0;
   releaseIoBuffer(listed);
