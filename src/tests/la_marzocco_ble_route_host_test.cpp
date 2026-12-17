@@ -710,6 +710,104 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
       assert(blesim::orders == 1 && !t.service.desiredTemperature_.present);
     }
   }
+  // Whatever withdraws a request, no order leaves after it, on any route.
+  enum class Withdrawn { SHOT, CLEANING, PADDLE, PERMISSION, ACCOUNT };
+  void withdraw(Withdrawn cause, LaMarzoccoPersistedSettings settings, bool wifi) {
+    switch (cause) {
+      case Withdrawn::SHOT:
+        outboundShotActive.store(true);
+        service.inhibitCloud();
+        service.publishNetworkState(wifi, false, true, false);
+        break;
+      case Withdrawn::CLEANING: {
+        TaskLockGuard lock(service.mux_);
+        service.backflush_.observe(MachineBackflushPhase::INACTIVE, 0);
+        service.backflush_.observe(MachineBackflushPhase::AWAITING, 0);
+        assert(service.backflush_.status().busy());
+        break;
+      }
+      case Withdrawn::PADDLE: service.withdrawAutomaticStandby(); break;
+      case Withdrawn::PERMISSION:
+        settings.options &= ~(LA_MARZOCCO_SHUTDOWN_WITH_SCALE | LA_MARZOCCO_APPLY_MACHINE_SETTINGS);
+        settings.standbyWhenIdle = false;
+        service.publishManualPower(false);
+        service.publishConfig(settings, 2);
+        break;
+      case Withdrawn::ACCOUNT: service.publishConfig({}, 2); break;
+    }
+  }
+  static unsigned sent() {
+    return cloudOrders() + requested("POST CoffeeMachineSettingCoffeeBoilerTargetTemperature") +
+           blesim::called("write order");
+  }
+  static void nothingLeavesAfterItIsWithdrawn() {
+    using Origin = LaMarzoccoRequestOrigin;
+    const struct { Withdrawn cause; std::vector<Origin> origins; bool temperature; } cases[] = {
+        {Withdrawn::SHOT, {Origin::MANUAL, Origin::SCALE, Origin::AUTO_IDLE}, false},
+        {Withdrawn::CLEANING, {Origin::MANUAL, Origin::SCALE, Origin::AUTO_IDLE}, false},
+        {Withdrawn::PADDLE, {Origin::AUTO_IDLE}, false},
+        {Withdrawn::PERMISSION, {Origin::MANUAL, Origin::SCALE, Origin::AUTO_IDLE}, true},
+        {Withdrawn::ACCOUNT, {Origin::MANUAL, Origin::SCALE, Origin::AUTO_IDLE}, true}};
+    auto settings = presets();
+    settings.standbyWhenIdle = true;
+    for (const bool overBle : {false, true})
+      for (const auto &c : cases) {
+        unsigned stopped = 0;
+        auto origins = c.origins;
+        if (c.temperature) origins.push_back(Origin::AUTO_SHOT);  // Stands for a preset.
+        for (const Origin origin : origins)
+          for (uint32_t after = 0; after <= 600; after += 50) {
+            LaMarzoccoBleRouteTest t(settings);
+            t.service.publishManualPower(true);
+            if (overBle) {
+              t.cut();
+              t.run(60000);
+            }
+            assert(origin == Origin::AUTO_SHOT ? t.preset(915) : t.ask(false, origin));
+            if (after != 0) t.run(after);  // Even 0 gives the worker one pass.
+            const unsigned before = sent();
+            stopped += before == 0;
+            t.withdraw(c.cause, settings, !overBle);
+            t.run(400000);
+            assert(sent() == before && !t.waiting() && !t.service.bleOrdering_);
+            assert(before != 0 || (machine.on && machine.targetDeciC == 930));
+          }
+        assert(stopped != 0);
+      }
+  }
+  static void theLatestRequestWins() {
+    for (const bool overBle : {false, true})
+      for (uint32_t after = 0; after <= 1000; after += 50) {
+        LaMarzoccoBleRouteTest t;
+        t.service.publishManualPower(true);
+        if (overBle) {
+          t.cut();
+          t.run(60000);
+        }
+        assert(t.ask(false));
+        t.run(after);
+        assert(t.ask(true));
+        t.run(30000);
+        assert(machine.on && !t.waiting() && t.status().assumedPower == LaMarzoccoAssumedPower::ON);
+      }
+  }
+  static void anOldRequestExpires() {
+    for (const bool overBle : {false, true})
+      for (const bool on : {true, false}) {
+        LaMarzoccoBleRouteTest t;
+        machine.on = !on;
+        t.service.publishManualPower(true);
+        if (overBle) t.cut();
+        t.run(60000);
+        t.service.publishNetworkState(!overBle, false, false, true);  // The scale never stops connecting.
+        assert(t.ask(on));
+        t.run(20 * 60000);
+        assert(!t.waiting());
+        t.network(!overBle);
+        t.run(120000);
+        assert(sent() == 0 && machine.on == !on);
+      }
+  }
   static void whatKeepsItOff() {
     for (int reason = 0; reason < 4; ++reason) {
       LaMarzoccoBleRouteTest t;
@@ -766,5 +864,8 @@ int main() {
   Test::theScaleComesBeforeTheTemperature();
   Test::theTemperatureIsHandedOver();
   Test::aShortDropLeavesThePresetToTheCloud();
+  Test::nothingLeavesAfterItIsWithdrawn();
+  Test::theLatestRequestWins();
+  Test::anOldRequestExpires();
   Test::whatKeepsItOff();
 }
