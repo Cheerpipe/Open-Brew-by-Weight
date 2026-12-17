@@ -3911,6 +3911,7 @@ function lockControls(root) {
     if (
       e.classList.contains("taskProfilerCtl") ||
       e.classList.contains("scaleProfileCtl") ||
+      e.classList.contains("bleTestCtl") ||
       e.closest("#auditPanel>.btnBar")
     ) {
       // Data-painted controls: the diagnostic stream recomputes their

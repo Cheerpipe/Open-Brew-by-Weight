@@ -48,10 +48,28 @@ function renderLaMarzoccoCloudDiagnostic(lm, viaCompanion) {
   renderLaMarzoccoWebSocket(lm, set, viaCompanion);
 }
 
+const bluetoothName = (list, keys, value) => list.split("|")[keys.indexOf(value)] || value,
+  bluetoothError = (error) =>
+    bluetoothName(
+      __WEBUI_TEXT__("diagnostic.bluetooth_errors"),
+      [
+        "none",
+        "radio_busy",
+        "connect_failed",
+        "connect_timeout",
+        "link_lost",
+        "unsupported",
+        "token_refused",
+        "no_answer",
+        "bad_answer",
+        "no_memory",
+        "host_reset",
+      ],
+      error,
+    );
 function renderLaMarzoccoBluetooth(ble) {
   if (!ble) return;
-  const names = (list, keys, value) => list.split("|")[keys.indexOf(value)] || value;
-  $("dLaMarzoccoBleState").textContent = names(
+  $("dLaMarzoccoBleState").textContent = bluetoothName(
     __WEBUI_TEXT__("diagnostic.bluetooth_states"),
     [
       "idle",
@@ -70,26 +88,58 @@ function renderLaMarzoccoBluetooth(ble) {
     ? R.formatWallTimeLocal(ble.readAtUtcSec) + __WEBUI_TEXT__("diagnostic.utc_suffix")
     : __WEBUI_TEXT__("diagnostic.cloud_no_call");
   $("dLaMarzoccoBleError").textContent =
-    names(
-      __WEBUI_TEXT__("diagnostic.bluetooth_errors"),
-      [
-        "none",
-        "radio_busy",
-        "connect_failed",
-        "connect_timeout",
-        "link_lost",
-        "unsupported",
-        "token_refused",
-        "no_answer",
-        "bad_answer",
-        "no_memory",
-        "host_reset",
-      ],
-      ble.error,
-    ) + (ble.code ? " · " + ble.code : "");
+    bluetoothError(ble.error) + (ble.code ? " · " + ble.code : "");
   $("dLaMarzoccoBleSetup").textContent = __WEBUI_TEXT__("diagnostic.bluetooth_setups").split("|")[
     !ble.token ? 0 : !ble.address ? 1 : 2
   ];
+}
+
+// Temporary: the Bluetooth test buttons. A test runs over Bluetooth alone.
+const bleTests = ["connect", "disconnect", "on", "off", "read"];
+function renderBleTest(s) {
+  const test = s.laMarzocco.bleTest,
+    ble = s.laMarzocco.bluetooth;
+  if (!test || !ble) return;
+  const pick = (key, index) => key.split("|")[index],
+    label = (action) =>
+      pick(__WEBUI_TEXT__("diagnostic.ble_test_actions"), bleTests.indexOf(action)),
+    results = ["ok", "already", "not_confirmed", "canceled", "not_possible", "not_connected"],
+    result = results.indexOf(test.result),
+    power = !!s.machineControl?.power,
+    linked = ble.state === "ready";
+  $("bleTestResult").textContent =
+    test.action === "none"
+      ? __WEBUI_TEXT__("diagnostic.ble_test_none")
+      : label(test.action) +
+        ": " +
+        (test.running
+          ? __WEBUI_TEXT__("diagnostic.ble_test_running")
+          : (result < 0
+              ? bluetoothError(test.result)
+              : pick(__WEBUI_TEXT__("diagnostic.ble_test_results"), result)) +
+            (["on", "off"].includes(test.power) &&
+            ["ok", "already"].includes(test.result) &&
+            test.action !== "disconnect"
+              ? " · " +
+                pick(__WEBUI_TEXT__("diagnostic.ble_test_power"), test.power === "on" ? 0 : 1)
+              : "") +
+            " · " +
+            (test.durationMs / 1000).toFixed(1) +
+            " s");
+  for (const b of $("bleTestButtons").children) {
+    const action = b.dataset.bleTest;
+    b.textContent = label(action);
+    b.disabled =
+      !R.webUiOwner ||
+      test.running ||
+      !ble.token ||
+      !ble.address ||
+      (action !== "connect" && !linked) ||
+      (["on", "off"].includes(action) && !power);
+  }
+  $("bleTestHint").textContent = power
+    ? __WEBUI_TEXT__("diagnostic.ble_test_hint")
+    : __WEBUI_TEXT__("diagnostic.ble_test_power_off");
 }
 
 // On the companion route the state comes from the companion's feed: the row
@@ -2302,6 +2352,7 @@ export function applyStatus(s) {
   if (__LA_MARZOCCO__ && s.laMarzocco) {
     renderLaMarzoccoCloudDiagnostic(s.laMarzocco, s.companion?.route === "companion");
     renderLaMarzoccoBluetooth(s.laMarzocco.bluetooth);
+    renderBleTest(s);
   }
   if (s.companion) renderCompanionDiagnostic(s.companion);
   const sc = s.scale || {};
@@ -2442,11 +2493,21 @@ export function init() {
       renderAuditPage();
     };
   $("exportDebugDataButton").onclick = () => exportDebugData();
-  if ($("laMarzoccoRefreshLink"))
+  if ($("laMarzoccoRefreshLink")) {
     $("laMarzoccoRefreshLink").onclick = (e) => {
       e.preventDefault();
       R.laMarzoccoAction("refresh");
     };
+    for (const b of $("bleTestButtons").children)
+      b.onclick = () =>
+        R.command(
+          "/api/v1/machine/la-marzocco/ble-test",
+          { action: b.dataset.bleTest },
+          false,
+          "",
+          __WEBUI_TEXT__("diagnostic.ble_test_failed"),
+        );
+  }
   const dScaleNameRename = $("dScaleNameRename");
   if (dScaleNameRename)
     dScaleNameRename.onclick = (e) => {

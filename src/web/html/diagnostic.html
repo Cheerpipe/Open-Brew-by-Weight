@@ -771,7 +771,45 @@
           <strong>{{webui:diagnostic.bluetooth_setup}}</strong>
           <div id="dLaMarzoccoBleSetup">—</div>
         </div>
+        <!-- Temporary: the bleTest buttons. -->
+        <div class="metric">
+          <strong>{{webui:diagnostic.ble_test}}</strong>
+          <div id="bleTestResult">—</div>
+        </div>
       </div>
+      <div id="bleTestButtons" class="btnBar glassBar">
+        <button
+          class="btnGlyph diagGate bleTestCtl"
+          type="button"
+          data-ble-test="connect"
+          disabled
+        ></button
+        ><button
+          class="btnGlyph diagGate bleTestCtl"
+          type="button"
+          data-ble-test="disconnect"
+          disabled
+        ></button
+        ><button
+          class="btnGlyph diagGate bleTestCtl"
+          type="button"
+          data-ble-test="on"
+          disabled
+        ></button
+        ><button
+          class="btnGlyph diagGate bleTestCtl"
+          type="button"
+          data-ble-test="off"
+          disabled
+        ></button
+        ><button
+          class="btnGlyph diagGate bleTestCtl"
+          type="button"
+          data-ble-test="read"
+          disabled
+        ></button>
+      </div>
+      <p id="bleTestHint" class="fieldHint"></p>
     </details>
     <details class="cfgGroup" data-g="compile-flags">
       <summary>{{webui:diagnostic.compile_flags}}</summary>
