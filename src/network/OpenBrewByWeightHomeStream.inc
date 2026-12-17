@@ -392,6 +392,8 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
           micra.error == LaMarzoccoError::REJECTED) ? "access" : "");
   delta.field("laMarzocco.standbyUndelivered", bool(machineIntegrationStandbyUndelivered() != 0));
   delta.field("laMarzocco.observeState", bool(options & LA_MARZOCCO_OBSERVE_STATE));
+  // Where the state comes from now: cloud, waiting, bluetooth, none or released.
+  delta.field("laMarzocco.route", "\"%s\"", machineIntegrationBleStatus().route);
   delta.field("laMarzocco.connectionType", "\"%s\"", laMarzoccoConnectionTypeName(connection));
   // The shared header's cloud indicator names the account and machine, so
   // Home owns these two; Settings and Diagnostic compose them from Home.

@@ -86,6 +86,14 @@
           d="M4.82 20.05a3.52 3.52 0 0 1-.44-7.04A5.28 5.28 0 0 1 14.5 12.13a3.96 3.96 0 0 1-.88 7.92Z"
         />
       </symbol>
+      <symbol id="dg-marzocco-local" class="laMarzoccoOnly" viewBox="0 0 24 24">
+        <mask id="machineMarkGap" maskUnits="userSpaceOnUse" x="-1" y="-1" width="26" height="26">
+          <rect x="-1" y="-1" width="26" height="26" fill="#fff" stroke="none" />
+          <rect x="13" y="9.5" width="13" height="16" rx="3" fill="#000" stroke="none" />
+        </mask>
+        <g mask="url(#machineMarkGap)">{{webui-meta:machine-icon}}</g>
+        <path stroke-linecap="round" d="m15.5 14.3 6.6 6.4-3.3 3V11.3l3.3 3-6.6 6.4" />
+      </symbol>
       <symbol id="g-bbw" viewBox="0 0 24 24">
         <path d="M12 4v16M6 20h12M5 7h14M5 7l-3 6.5a3 3 0 0 0 6 0zM19 7l-3 6.5a3 3 0 0 0 6 0z" />
       </symbol>
@@ -235,6 +243,7 @@
             <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
               <use class="cloudAlone" href="#dg-marzocco-cloud" />
               <use class="cloudPaired" href="#dg-marzocco-clouds" />
+              <use class="cloudLocal" href="#dg-marzocco-local" />
             </g>
           </svg>
         </button>
@@ -389,6 +398,12 @@
             ><b id="laMarzoccoDetail">{{webui:runtime.signal_unavailable}}</b>
           </p>
           <p><span>{{webui:shell.la_marzocco_route}}</span><b id="laMarzoccoRoute">—</b></p>
+          <div id="laMarzoccoLocal" class="signalAction" hidden>
+            <button type="button" class="btnGlyph" id="laMarzoccoRelease">
+              {{webui:shell.la_marzocco_release}}
+            </button>
+            <small>{{webui:shell.la_marzocco_release_hint}}</small>
+          </div>
         </section>
       </div>
       <nav class="pageNav">

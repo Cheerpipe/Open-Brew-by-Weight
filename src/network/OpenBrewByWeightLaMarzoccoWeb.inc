@@ -148,7 +148,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
       if (jsonFieldPresent(root, fields[index])) return true;
     return false;
   };
-  char action[16] = {};
+  char action[20] = {};
   char username[LA_MARZOCCO_USERNAME_CAPACITY] = {};
   char password[LA_MARZOCCO_PASSWORD_CAPACITY] = {};
   const bool known = root != nullptr &&
@@ -319,6 +319,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
              (strcmp(action, "disconnect") == 0 ||
               strcmp(action, "refresh") == 0 ||
               strcmp(action, "acceptPolicy") == 0 ||
+              strcmp(action, "releaseBluetooth") == 0 ||
               strcmp(action, "relist") == 0)) {
     if (jsonFieldPresent(root, "username") ||
         jsonFieldPresent(root, "password") ||
@@ -350,6 +351,11 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
 
   if (strcmp(action, "power") == 0)
     return self.machinePowerRequest(request, powerOn, "Web UI");
+
+  if (strcmp(action, "releaseBluetooth") == 0) {
+    releaseMachineIntegrationBluetooth();
+    return self.sendAccepted(request, self.allocateRequestId());
+  }
 
   const bool relist = strcmp(action, "relist") == 0;
   const bool acceptPolicy = strcmp(action, "acceptPolicy") == 0;

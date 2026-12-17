@@ -484,39 +484,50 @@ function updateHeaderSignals(s = {}) {
   // draws two clouds instead of one: both lit while the data runs through it,
   // the back one dimmed while it runs direct (pending still does). Envelopes
   // without a laMarzocco model (the Admin poll) leave the icon on its last
-  // Home frame, and other builds fold this branch away entirely.
+  // Home frame, and other builds fold this branch away entirely. While the
+  // state comes over Bluetooth the machine itself stands in for the clouds.
   const micra = $("laMarzoccoSignal");
   if (micra && __LA_MARZOCCO__ && s.machineIntegration === "la_marzocco_cloud" && s.laMarzocco) {
     const lm = s.laMarzocco,
       stale = !!s.snapshotStale,
       quality = lm.quality,
-      live = !stale && (quality === "current" || quality === "optimistic");
+      live = !stale && (quality === "current" || quality === "optimistic"),
+      local = live && lm.route === "bluetooth",
+      title = local
+        ? __WEBUI_TEXT__("diagnostic.marzocco_bluetooth")
+        : __WEBUI_TEXT__("diagnostic.marzocco_cloud");
     micra.hidden = false;
+    micra.dataset.local = String(local);
     if (!stale && s.companion) micra.dataset.paired = String(s.companion.paired === true);
     if (s.companion?.route) micra.dataset.route = s.companion.route;
     const paired = micra.dataset.paired === "true",
       via = micra.dataset.route,
-      routeName =
-        __WEBUI_TEXT__("admin.companion_routes").split("|")[
-          via === "companion" ? 0 : via === "pending" ? 1 : 2
-        ];
-    micra.dataset.level = !live ? "off" : paired && via !== "companion" ? "partial" : "on";
+      routeName = local
+        ? __WEBUI_TEXT__("shell.la_marzocco_route_bluetooth")
+        : __WEBUI_TEXT__("admin.companion_routes").split("|")[
+            via === "companion" ? 0 : via === "pending" ? 1 : 2
+          ];
+    micra.dataset.level = !live
+      ? "off"
+      : paired && via !== "companion" && !local
+        ? "partial"
+        : "on";
     const label = live
       ? __WEBUI_TEXT__("admin.companion_link_open")
       : stale
         ? unavailable
-        : lm.accountProblem
-          ? accountProblemLabel(lm.accountProblem)
-          : quality === "unconfigured"
-            ? __WEBUI_TEXT__("runtime.not_connected")
-            : quality === "disabled"
-              ? __WEBUI_TEXT__("runtime.disabled")
-              : __WEBUI_TEXT__("shell.la_marzocco_link_trouble");
-    micra.title =
-      __WEBUI_TEXT__("diagnostic.marzocco_cloud") +
-      ": " +
-      label +
-      (live && paired ? " · " + routeName : "");
+        : lm.route === "released"
+          ? __WEBUI_TEXT__("shell.la_marzocco_released")
+          : lm.accountProblem
+            ? accountProblemLabel(lm.accountProblem)
+            : quality === "unconfigured"
+              ? __WEBUI_TEXT__("runtime.not_connected")
+              : quality === "disabled"
+                ? __WEBUI_TEXT__("runtime.disabled")
+                : lm.route === "waiting"
+                  ? __WEBUI_TEXT__("shell.la_marzocco_reconnecting")
+                  : __WEBUI_TEXT__("shell.la_marzocco_link_trouble");
+    micra.title = title + ": " + label + (live && paired && !local ? " · " + routeName : "");
     micra.setAttribute("aria-label", micra.title);
     const account = $("laMarzoccoName"),
       machine = $("laMarzoccoSelected"),
@@ -531,7 +542,14 @@ function updateHeaderSignals(s = {}) {
     }
     // The route row uses Admin's wording; a frame without a companion model
     // keeps the last route (pending still carries the data direct).
-    if (route && s.companion?.route) route.textContent = routeName;
+    if (route) route.textContent = local || via ? routeName : "—";
+    const heading = $("laMarzoccoDetailsTitle"),
+      actions = $("laMarzoccoLocal");
+    if (heading) heading.textContent = title;
+    if (actions) {
+      actions.hidden = !local;
+      $("laMarzoccoRelease").disabled = !controlsMutable;
+    }
   }
   updateBrandFit();
 }
@@ -916,6 +934,8 @@ function initHeaderSignals() {
     }
   });
   window.addEventListener("popstate", close);
+  const release = $("laMarzoccoRelease");
+  if (release) release.onclick = () => laMarzoccoAction("releaseBluetooth");
 }
 // The short label for a La Marzocco account refusal (Home's accountProblem).
 function accountProblemLabel(problem) {

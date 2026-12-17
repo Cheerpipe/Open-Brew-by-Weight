@@ -109,6 +109,33 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     }
     assert(host::logged("Bluetooth connection failed") == 1);
   }
+  static void theOwnerCanFreeIt() {  // D17
+    LaMarzoccoBleRouteTest t;
+    const auto shown = [&t] { return std::string(t.service.bleStatus().route); };
+    t.service.publishManualPower(true);
+    assert(shown() == "cloud");
+    t.service.requestBleRelease();  // With the cloud up it only stays away.
+    t.run(1000);
+    assert(shown() == "cloud");
+    t.cut();
+    t.run(5000);
+    assert(shown() == "released");
+    t.run(300000);
+    assert(t.bluetooth() && shown() == "bluetooth");
+    t.service.requestBleRelease();
+    t.run(1000);
+    assert(!blesim::link.connected && shown() == "released");
+    const unsigned connects = blesim::called("connect");
+    assert(t.ask(false));
+    t.run(280000);
+    assert(blesim::called("connect") == connects && machine.on && shown() == "released");
+    t.run(60000);
+    assert(t.bluetooth() && blesim::called("connect") > connects && shown() == "bluetooth");
+    assert(host::logged("left free for 5 minutes") == 2 && host::logged("Bluetooth link lost") == 0);
+    t.reconnect();
+    t.run(30000);
+    assert(shown() == "cloud");
+  }
   static void theLogTellsALongOutageBriefly() {
     LaMarzoccoBleRouteTest t;
     t.service.publishManualPower(true);
@@ -897,6 +924,7 @@ int main() {
   Test::aLostLinkIsHeldFromItsLastReading();
   Test::waitsGrow();
   Test::aBusyRadioIsNotTheMachinesFault();
+  Test::theOwnerCanFreeIt();
   Test::theLogTellsALongOutageBriefly();
   Test::anAnswerThatNamesTheMachineIsHidden();
   Test::theAddressIsLearnedAgain();

@@ -93,6 +93,11 @@ class OpenBrewByWeightLaMarzoccoService {
   LaMarzoccoCompanionOutbox companionOutbox() const;
   LaMarzoccoCompanionRouteStatus companionRouteStatus() const;
   LaMarzoccoBleStatus bleStatus() const;
+  // Any task: leaves the machine's only Bluetooth slot free for 5 minutes.
+  void requestBleRelease() {
+    bleReleaseRequested_.store(true, std::memory_order_release);
+    if (task_ != nullptr) xTaskNotifyGive(task_);
+  }
   LaMarzoccoBleTestRefusal startBleTest(LaMarzoccoBleTest test);  // Temporary.
   LaMarzoccoBleTestStatus bleTestStatus() const;                  // Temporary.
   bool companionCopyCredentials(uint32_t generation, char *email, size_t emailCapacity,
@@ -499,6 +504,7 @@ class OpenBrewByWeightLaMarzoccoService {
   // Lock-free mirrors: no link means the cloud task skips the route entirely,
   // and command paths read the route without taking mux_.
   std::atomic<bool> companionLink_{false};
+  std::atomic<bool> bleReleaseRequested_{false};
   std::atomic<bool> companionRoute_{false};
   // The companion's reads meet the account's pending La Marzocco policy.
   std::atomic<bool> companionPolicy_{false};

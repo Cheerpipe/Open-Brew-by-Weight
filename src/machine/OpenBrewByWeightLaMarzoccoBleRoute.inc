@@ -202,6 +202,8 @@ void OpenBrewByWeightLaMarzoccoService::releaseBle() {
   bleReleased_ = true;
   bleReleasedAtMs_ = millis();
   ble_.close();
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth left free for %lu minutes",
+                       static_cast<unsigned long>(la_marzocco_timing::kBleReleaseMs / 60000));
 }
 
 void OpenBrewByWeightLaMarzoccoService::noteBleReading() {
@@ -603,6 +605,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
   if (otherMachine) bleTokenRefused_ = false;
   // Other maintenance only keeps new operations from starting.
   if (otherMachine || firmwareUpdating()) ble_.close();
+  if (bleReleaseRequested_.exchange(false, std::memory_order_acq_rel)) releaseBle();
   if (bleReleased_ && millis() - bleReleasedAtMs_ >= la_marzocco_timing::kBleReleaseMs) bleReleased_ = false;
   serviceBleTest();  // Temporary.
   serviceBleRoute();
@@ -618,6 +621,8 @@ void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
       bleRecord_.targetMaxDeciC = published_.targetMaxDeciC;
       bleRecordDirty_ = true;
     }
+    bleStatus_.route = bleReleased_ && routePolicy_.route() != LaMarzoccoRoute::CLOUD
+        ? "released" : laMarzoccoRouteName(routePolicy_.route());
     bleStatus_.state = ble_.state();
     bleStatus_.error = ble_.lastError();
     bleStatus_.code = ble_.lastCode();

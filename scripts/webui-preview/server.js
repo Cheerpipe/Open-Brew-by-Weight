@@ -79,6 +79,7 @@ async function api(path, options) {
   setTimeout(() => updateQuickSettings(structuredClone(previewStatus)));
 }
 const command = (path, value) => api(path, {body: body(value)});
+const laMarzoccoAction = async action => message(action);
 const refreshStatus = async () => updateQuickSettings(structuredClone(previewStatus));
 // Runs even if an optional webui-mockups/header.js fixture throws.
 document.addEventListener('DOMContentLoaded', () => {

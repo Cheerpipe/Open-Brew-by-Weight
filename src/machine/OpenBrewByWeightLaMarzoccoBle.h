@@ -42,6 +42,7 @@ const char *laMarzoccoBleErrorName(LaMarzoccoBleError error);
 
 // What Diagnostics shows. The token itself never leaves the service.
 struct LaMarzoccoBleStatus {
+  const char *route = "none";  // A laMarzoccoRouteName(), or "released" while the slot is left free.
   LaMarzoccoBleState state = LaMarzoccoBleState::IDLE;
   LaMarzoccoBleError error = LaMarzoccoBleError::NONE;  // Of the last attempt or link.
   int32_t code = 0;
