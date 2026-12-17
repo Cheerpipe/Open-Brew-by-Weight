@@ -144,6 +144,12 @@ struct LaMarzoccoObservationFence {
     cloudAtMs = 0;
   }
 
+  // The cloud took a command: what Bluetooth read before it no longer weighs.
+  void trustCloudPower(LaMarzoccoStatus &status) {
+    cloudDiffers = refusesOff = false;
+    if (laMarzoccoPowerIsLocal(status)) status.powerSource = LaMarzoccoObservationSource::NONE;
+  }
+
   // Whether the cloud's word is kept from the state. A cloud just back may
   // still carry what it knew before it was lost, so it only replaces a
   // Bluetooth state it agrees with, or one too old to mean anything.

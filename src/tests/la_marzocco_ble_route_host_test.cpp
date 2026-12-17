@@ -549,6 +549,73 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     t.run(25000);
     assert(!machine.on && !t.waiting());
   }
+  static void theCloudReturnsDuringAnOrder() {  // F22
+    for (const bool held : {true, false})
+      for (uint32_t after = 0; after <= 10000; after += 250) {
+        LaMarzoccoBleRouteTest t;
+        t.service.publishManualPower(true);
+        blesim::stepMs = 300;  // Slow enough for the cloud to overtake it.
+        t.cut();
+        t.run(held ? 60000 : 500);
+        assert(t.ask(false));
+        t.run(after);
+        t.reconnect();
+        t.run(30000);
+        assert(!machine.on && !t.waiting() && blesim::called("write order") + cloudOrders() == 1);
+      }
+  }
+  // Whoever took it first, the other route looks before it repeats it.
+  static void anOrderThatChangesRouteIsNotRepeated() {  // F36
+    for (const auto &settings : {account(), polling()}) {
+      LaMarzoccoBleRouteTest t(settings);
+      t.service.publishManualPower(true);
+      cloud.dashboard = [] { return machineDashboard(true, 930); };  // It never confirms.
+      assert(t.ask(false));
+      while (cloudOrders() == 0) t.run(50);
+      assert(!machine.on);
+      t.cut();
+      t.run(120000);
+      assert(!t.waiting() && t.bluetooth() && t.status().assumedPower == LaMarzoccoAssumedPower::OFF);
+      assert(cloudOrders() == 1 && blesim::orders == 0);
+    }
+    // The other way round the cloud is read first. What it says is enough when
+    // the state was its own; against a Bluetooth state it may be old, and then
+    // the order, harmless twice, goes out again.
+    for (const auto &[held, obeyed] : {std::pair(false, true), {false, false}, {true, true}, {true, false}}) {
+      LaMarzoccoBleRouteTest t;
+      t.service.publishManualPower(true);
+      t.cut();
+      t.run(held ? 60000 : 500);
+      blesim::faults.ignoresOrders = !obeyed;
+      assert(t.ask(false));
+      while (blesim::called(obeyed ? "read answer" : "write order") == 0) t.run(10);
+      assert(machine.on != obeyed);
+      blesim::faults.absent = true;
+      blesim::drop(8);
+      t.reconnect();
+      t.run(120000);
+      assert(!t.waiting() && !machine.on && cloudOrders() == (obeyed && !held ? 0U : 1U));
+      assert(t.status().assumedPower == LaMarzoccoAssumedPower::OFF && t.fromCloud());
+    }
+  }
+  static void aBlockedWorkerDelaysItWithinABound() {  // F25
+    for (const auto &settings : {account(), polling()})
+      for (uint32_t phase = 0; phase < 40000; phase += 500) {
+        LaMarzoccoBleRouteTest t(settings);
+        t.service.publishManualPower(true);
+        cloud.reachable = false;
+        cloud.failureMs = 10000;  // A dead DNS or connection, to the limit of a request.
+        if (hostSocket != nullptr) socketEvent(WEBSOCKET_EVENT_DISCONNECTED);
+        t.run(180000 + phase);
+        const size_t requests = cloud.requests.size();
+        const bool linked = blesim::link.connected;
+        assert(t.ask(false));
+        const uint64_t asked = host::nowMs;
+        while (machine.on) t.run(50);
+        // A request already under way ends first; none starts meanwhile.
+        assert(host::nowMs - asked < 14000 && (!linked || cloud.requests.size() == requests));
+      }
+  }
   static void whatKeepsItOff() {
     for (int reason = 0; reason < 4; ++reason) {
       LaMarzoccoBleRouteTest t;
@@ -597,5 +664,8 @@ int main() {
   Test::wifiGoingAwayChangesNothing();
   Test::anUnansweredOrderIsBounded();
   Test::aMachineThatReturnsGetsItsOrderSoon();
+  Test::theCloudReturnsDuringAnOrder();
+  Test::anOrderThatChangesRouteIsNotRepeated();
+  Test::aBlockedWorkerDelaysItWithinABound();
   Test::whatKeepsItOff();
 }

@@ -126,6 +126,24 @@ void cloudBackBeforeAnyReadingDropsTheAttempt() {
   assert(b.step(250) == Route::CLOUD && !b.policy.wantsLink());
 }
 
+void anOrderUnderWayKeepsItsLink() {  // F22
+  for (bool observing : {true, false}) {
+    Bench b;
+    b.facts.observing = observing;
+    b.lose();
+    b.facts.commandWaiting = true;
+    b.facts.wifi = false;
+    (void)b.step(250);
+    b.facts.ordering = true;
+    b.facts.wifi = b.facts.cloudDelivers = b.facts.stateReturned = true;
+    (void)b.run(3000);
+    assert(b.policy.wantsLink());
+    b.facts.ordering = b.facts.commandWaiting = false;
+    (void)b.step(250);
+    assert(!b.policy.wantsLink());
+  }
+}
+
 void linkLostKeepsTrying() {
   Bench b;
   b.enterBluetooth();
@@ -186,6 +204,7 @@ int main() {
   cloudTakesTheStateBack();
   unsteadyInternetKeepsOneLink();
   cloudBackBeforeAnyReadingDropsTheAttempt();
+  anOrderUnderWayKeepsItsLink();
   linkLostKeepsTrying();
   withoutStateReadingOnlyCommandsConnect();
   notUsableIsToday();

@@ -148,6 +148,7 @@ class OpenBrewByWeightLaMarzoccoService {
     // It canceled a command the cloud may have received anyway.
     bool canceledInFlight = false;
     bool cloudBlocked = false;  // Its last cloud attempt did not get through.
+    bool sentOverBle = false;   // It left over Bluetooth and was not confirmed.
   };
   // What the worker logs after its lock: a power command dropped before it
   // finished, and each confirmed power change with what asked for it.
@@ -226,7 +227,9 @@ class OpenBrewByWeightLaMarzoccoService {
   bool orderPowerOverBle(const LaMarzoccoRouteFacts &facts, uint32_t now);
   bool handPowerToBle(const LaMarzoccoRequest &request);
   // Nothing of the cloud's may hold the worker while Bluetooth has a command.
-  bool bleBusyWithCommand() const { return bleCommands_ && bleCommandWaiting_ && ble_.state() != LaMarzoccoBleState::IDLE; }
+  bool bleBusyWithCommandLocked() const {
+    return bleCommands_ && desiredPower_.present && ble_.state() != LaMarzoccoBleState::IDLE;
+  }
   void serviceDisagreement(const LaMarzoccoRouteFacts &facts, uint32_t now);
   void readBleState(const LaMarzoccoRouteFacts &facts, uint32_t now);
   // The worker's pause between passes: short while a link needs its attention.
@@ -468,7 +471,7 @@ class OpenBrewByWeightLaMarzoccoService {
   bool bleReading_ = false, bleOpening_ = false, bleRouteLink_ = false;
   uint8_t bleFailures_ = 0;  // Attempts in a row that did not reach the machine.
   uint32_t bleNextAtMs_ = 0, bleLostAtMs_ = 0;
-  bool bleUsable_ = false, bleCommands_ = false, bleCommandWaiting_ = false;
+  bool bleUsable_ = false, bleCommands_ = false;
   // The order under way, with the request it serves.
   bool bleOrdering_ = false;
   BleOrder blePowerOrder_;

@@ -29,6 +29,7 @@ struct LaMarzoccoRouteFacts {
   bool wifi = false;
   bool commandWaiting = false;
   bool commandBlocked = false;  // Its cloud attempt did not get through.
+  bool ordering = false;        // Bluetooth is carrying a command: it ends there.
   bool bleCurrent = false;      // The link is ready and its reading is fresh.
   bool stateReturned = false;   // The published state is the cloud's again.
 };
@@ -70,6 +71,7 @@ class LaMarzoccoRoutePolicy {
   // cloud until it has the state back and has been steady, so a connection that
   // comes and goes does not alternate routes.
   bool holds(const LaMarzoccoRouteFacts &facts) const {
+    if (held_ && facts.ordering) return true;
     if (!facts.observing && !facts.commandWaiting) return false;
     if (facts.cloudDelivers)
       return held_ && read_ && !(facts.stateReturned && steadyMs_ >= la_marzocco_timing::kCloudSteadyMs);

@@ -1311,7 +1311,12 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       }
       releaseWorkBuffer();
     }
-    if (!bleBusyWithCommand() && !serviceCompanion()) serviceWebSocket();
+    bool cloudWaits;
+    {
+      TaskLockGuard lock(mux_);
+      cloudWaits = bleBusyWithCommandLocked();
+    }
+    if (!cloudWaits && !serviceCompanion()) serviceWebSocket();
     serviceBluetooth();
     if (outboundMaintenance.load()) releaseWorkBuffer();
     const bool scaleInhibited = outboundScaleInhibited();
@@ -1427,7 +1432,7 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       powerLog_.droppedReason = nullptr;
       const bool observationReady =
           networkReady && !localActivity && !scaleConnecting_.load(std::memory_order_acquire) &&
-          !bleBusyWithCommand() && observationSchedule_.observationAllowed(now);
+          !bleBusyWithCommandLocked() && observationSchedule_.observationAllowed(now);
       if (pending_.present && networkReady && !localActivity &&
           !scaleConnecting_.load(std::memory_order_acquire) &&
           (!pendingObservation || observationReady)) {
@@ -2042,7 +2047,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
     const LaMarzoccoRequest &request,
     uint32_t machineConfigGeneration) {
   LaMarzoccoPersistedSettings settings;
-  bool commandAccepted = false, refusedBefore = false;
+  bool commandAccepted = false, refusedBefore = false, readFirst = false;
   const bool standby = request.type == LaMarzoccoRequestType::SET_STANDBY;
   const LaMarzoccoPowerState wantedState =
       standby ? LaMarzoccoPowerState::OFF : LaMarzoccoPowerState::ON;
@@ -2075,6 +2080,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
     settings = config_;
     commandAccepted = desiredPower_.commandAccepted;
     refusedBefore = desiredPower_.commandRefused;
+    readFirst = desiredPower_.sentOverBle;
   }
   if (!ensureWorkBuffer()) {
     wipeLaMarzoccoSettings(settings);
@@ -2123,7 +2129,11 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
     uint8_t refused = 0;
     if ((companion || ensureSession(settings, false)) &&
         powerRequestCurrent(request, machineConfigGeneration)) {
-      if (!commandAccepted) {
+      // An order that left over Bluetooth is repeated only if it is still needed.
+      success = readFirst && !companion && readDashboard(settings, verification) &&
+          verification.powerState == wantedState;
+      readFirst = false;
+      if (!success && !commandAccepted) {
         commandAttempted = true;
         serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco %s %s command sent",
                              laMarzoccoRequestOriginName(request.origin),
@@ -2141,7 +2151,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
               desiredPower_.shotGeneration == shotGeneration_.load(std::memory_order_acquire) &&
               sameCommandRequest(desiredPower_.request, request)) {
             desiredPower_.commandAccepted = true;
-            if (standby) observationFence_.refusesOff = false;
+            observationFence_.trustCloudPower(published_);
             powerLog_.wantedBy = laMarzoccoRequestOriginName(request.origin);
             powerLog_.wanted = wantedState;
             powerLog_.wantedAtMs = millis();
@@ -2169,12 +2179,12 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
                                standby ? "standby" : "power-on");
         }
       }
-      success = commandAccepted &&
+      success = success || (commandAccepted &&
                 powerRequestCurrent(request, machineConfigGeneration) &&
                 (pushConfirms(0, request, 0, wantedState) ||
                  ((refused = takeRefusals(kPowerCommand, refusedBefore ? kPowerCommand : 0)) == 0 &&
                   !companion && readDashboard(settings, verification) &&
-                  verification.powerState == wantedState));
+                  verification.powerState == wantedState)));
     }
     if (refused != 0) {
       // The machine keeps its mode: the optimistic overlay ends, the command is

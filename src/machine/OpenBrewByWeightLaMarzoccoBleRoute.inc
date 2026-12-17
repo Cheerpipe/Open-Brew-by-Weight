@@ -272,6 +272,7 @@ LaMarzoccoRouteFacts OpenBrewByWeightLaMarzoccoService::routeFacts(uint32_t now)
   facts.stateReturned = !local;
   facts.bleCurrent = bleRouteLink_ && ble_.linked() &&
       (!facts.observing || (local && (facts.cloudPaused || laMarzoccoLocalPowerFresh(published_, now))));
+  facts.ordering = bleOrdering_;
   facts.commandWaiting = desiredPower_.present;
   facts.commandBlocked = desiredPower_.present && desiredPower_.cloudBlocked;
   if (local) powerState_.hold(published_, facts.observing, now);
@@ -327,9 +328,9 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
                          laMarzoccoRouteName(before), laMarzoccoRouteName(route));
   serviceDisagreement(facts, now);
   bleUsable_ = facts.usable;
-  bleCommandWaiting_ = facts.commandWaiting;
-  bleCommands_ = routePolicy_.wantsLink() && route != LaMarzoccoRoute::CLOUD &&
-      (facts.bleCurrent || !facts.wifi || facts.commandBlocked);
+  bleCommands_ = routePolicy_.wantsLink() &&
+      (facts.ordering || (route != LaMarzoccoRoute::CLOUD &&
+                          (facts.bleCurrent || !facts.wifi || facts.commandBlocked)));
   if (!routePolicy_.wantsLink()) {
     // A link a test button opened outlives the route.
     if ((bleRouteLink_ || bleOpening_) && !bleTestLink_) ble_.close();
@@ -428,6 +429,8 @@ bool OpenBrewByWeightLaMarzoccoService::orderPowerOverBle(const LaMarzoccoRouteF
       powerLog_.wantedBy = origin;
       powerLog_.wanted = blePowerOrder_.wanted;
       powerLog_.wantedAtMs = now;
+      if (desiredPower_.present && sameCommandRequest(desiredPower_.request, blePowerRequest_))
+        desiredPower_.sentOverBle = true;
     }
     serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco %s %s command sent over Bluetooth", origin, type);
   }
