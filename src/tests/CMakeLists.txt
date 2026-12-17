@@ -79,7 +79,8 @@ set(la_marzocco_source "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoc
 set(la_marzocco_extract "${CMAKE_CURRENT_SOURCE_DIR}/extract_la_marzocco_cancellation.py")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
   "${la_marzocco_source}" "${la_marzocco_extract}"
-  "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoccoWebSocket.inc")
+  "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoccoWebSocket.inc"
+  "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoccoBleRoute.inc")
 execute_process(COMMAND "${Python3_EXECUTABLE}" "${la_marzocco_extract}"
   "${la_marzocco_source}" "${CMAKE_CURRENT_BINARY_DIR}"
   COMMAND_ERROR_IS_FATAL ANY)
@@ -257,6 +258,13 @@ host_test(la_marzocco_observation_host_test
 target_include_directories(la_marzocco_observation_host_test PRIVATE "${CJSON_INCLUDE_DIR}")
 target_link_libraries(la_marzocco_observation_host_test PRIVATE "${CJSON_LIBRARY}")
 host_test(la_marzocco_local_state_host_test LABEL "host;network;control")
+# The whole machine service against a simulated machine, cloud and flash.
+foreach(test la_marzocco_ble_record_host_test)
+  host_test(${test} LABEL "host;network;control")
+  target_include_directories(${test} PRIVATE "${CJSON_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/la_marzocco_service_stubs")
+  target_link_libraries(${test} PRIVATE "${CJSON_LIBRARY}")
+endforeach()
 host_test(la_marzocco_ble_protocol_host_test LABEL "host;ble")
 target_include_directories(la_marzocco_ble_protocol_host_test PRIVATE "${CJSON_INCLUDE_DIR}")
 target_link_libraries(la_marzocco_ble_protocol_host_test PRIVATE "${CJSON_LIBRARY}")

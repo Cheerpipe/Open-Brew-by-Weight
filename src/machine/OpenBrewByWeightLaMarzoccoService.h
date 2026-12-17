@@ -1,6 +1,7 @@
 #pragma once
 
 #include "OpenBrewByWeightLaMarzoccoSettings.h"
+#include "OpenBrewByWeightLaMarzoccoBleRecord.h"
 #include "OpenBrewByWeightLaMarzoccoTypes.h"
 #include "OpenBrewByWeightMachineIntegration.h"
 #include "OpenBrewByWeightLaMarzoccoCompanion.h"
@@ -99,6 +100,8 @@ class OpenBrewByWeightLaMarzoccoService {
   friend struct LaMarzoccoAdmissionTest;
   friend struct LaMarzoccoCancellationTest;
   friend struct LaMarzoccoStatusReplayTest;
+  friend struct LaMarzoccoServiceHarness;
+  friend struct LaMarzoccoBleRecordTest;
   friend struct LaMarzoccoWebSocketTest;
 #endif
   struct IoBuffer;
@@ -184,6 +187,11 @@ class OpenBrewByWeightLaMarzoccoService {
   }
   static void logCompanionRoute(LaMarzoccoCompanionRoute from, LaMarzoccoCompanionRoute to,
                                 const char *reason, uint32_t silentMs = 0);
+  // Bluetooth route (OpenBrewByWeightLaMarzoccoBleRoute.inc): cloud task only.
+  void serviceBluetooth();
+  void loadBleRecord();
+  void saveBleRecord();
+  void adoptBleMachineLocked(const LaMarzoccoPersistedSettings &settings);
   void waitRetry(uint32_t delayMs);
   void execute(PendingRequest &pending);
   bool executeConnect(PendingRequest &pending);
@@ -395,6 +403,9 @@ class OpenBrewByWeightLaMarzoccoService {
     bool syncHold = false;  // the companion is silent: no ping to miss
     bool release = false;  // the cloud worker frees the direct session once per switch
   } companion_;
+  LaMarzoccoBleRecord bleRecord_;  // Protected by mux_, like the three below.
+  uint32_t bleRecordRetryAtMs_ = 0;
+  bool bleRecordLoaded_ = false, bleRecordDirty_ = false;
   // Lock-free mirrors: no link means the cloud task skips the route entirely,
   // and command paths read the route without taking mux_.
   std::atomic<bool> companionLink_{false};

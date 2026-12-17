@@ -1,0 +1,122 @@
+// What the controller stores to reach the machine over Bluetooth, and when
+// that record is written, kept and erased.
+#include "la_marzocco_service_harness.h"
+
+namespace openbrewbyweight {
+struct LaMarzoccoBleRecordTest : LaMarzoccoServiceHarness {
+  static LaMarzoccoBleRecord stored() {
+    LaMarzoccoBleRecord record;
+    (void)loadLaMarzoccoBle(record);
+    return record;
+  }
+  static bool present() { return persistence_host::records.count(std::string(SETTINGS_NAMESPACE) + "/micraBle") != 0; }
+  static LaMarzoccoBleRecord complete(const char *serial = "MR001234") {
+    LaMarzoccoBleRecord record;
+    std::strcpy(record.serial, serial);
+    std::memset(record.token, 'a', 64);
+    record.address = {{1, 2, 3, 4, 5, 6}, 0, 1};
+    record.targetMinDeciC = 800;
+    record.targetMaxDeciC = 1000;
+    assert(validLaMarzoccoBleRecord(record));
+    return record;
+  }
+  static bool same(const LaMarzoccoBleRecord &a, const LaMarzoccoBleRecord &b) {
+    return std::memcmp(&a, &b, sizeof(a)) == 0;
+  }
+
+  static void storage() {
+    resetHost();
+    LaMarzoccoBleRecord record = complete(), loaded;
+    assert(loadLaMarzoccoBle(loaded) == SettingsBlobLoad::MISSING && loaded.isDefault() && loaded.fallback == 1);
+    assert(saveLaMarzoccoBle(record) && loadLaMarzoccoBle(loaded) == SettingsBlobLoad::LOADED && same(loaded, record));
+    assert(persistence_host::corrupt(SETTINGS_NAMESPACE, LA_MARZOCCO_BLE_KEY, 60));
+    assert(loadLaMarzoccoBle(loaded) == SettingsBlobLoad::INVALID && loaded.isDefault());
+    // Only what differs from a new installation is stored.
+    record.forgetMachine();
+    std::memset(record.serial, 0, sizeof(record.serial));
+    assert(saveLaMarzoccoBle(record) && !present());
+    record.fallback = 0;
+    assert(saveLaMarzoccoBle(record) && present() && stored().fallback == 0);
+    auto broken = complete();
+    broken.serial[0] = '\0';
+    assert(!validLaMarzoccoBleRecord(broken));
+    broken = complete();
+    broken.targetMaxDeciC = 700;
+    assert(!validLaMarzoccoBleRecord(broken));
+  }
+  static void aRestartKeepsTheMachine() {
+    resetHost();
+    assert(saveLaMarzoccoBle(complete()));
+    LaMarzoccoBleRecordTest t;
+    t.boot();
+    t.run(1000);
+    assert(same(stored(), complete()) && same(t.service.bleRecord_, complete()));
+  }
+  static void switchedOffItIsKept() {  // F40
+    resetHost();
+    assert(saveLaMarzoccoBle(complete()));
+    firmwareModeRaw = static_cast<uint8_t>(FirmwareMode::COMPATIBILITY);
+    {
+      LaMarzoccoBleRecordTest t;
+      t.boot();
+      t.run(1000);
+      assert(!t.service.config_.accountConfigured && same(stored(), complete()));
+    }
+    firmwareModeRaw = static_cast<uint8_t>(FirmwareMode::FULL);
+    LaMarzoccoBleRecordTest t;
+    t.boot();
+    t.run(1000);
+    assert(same(stored(), complete()));
+  }
+  static void anotherMachineErasesIt() {  // F29
+    resetHost();
+    auto record = complete();
+    record.fallback = 0;
+    assert(saveLaMarzoccoBle(record));
+    LaMarzoccoBleRecordTest t;
+    t.boot();
+    t.run(1000);
+    t.service.publishConfig(account("MR009999"), 2);
+    assert(t.service.bleRecord_.token[0] == '\0' && !t.service.bleRecord_.address.known);
+    t.run(1000);
+    assert(std::strcmp(stored().serial, "MR009999") == 0 && stored().token[0] == '\0' && stored().fallback == 0);
+    auto removed = account();
+    disconnectLaMarzocco(removed);
+    t.service.publishConfig(removed, 3);
+    t.run(1000);
+    assert(stored().serial[0] == '\0' && stored().token[0] == '\0' && stored().fallback == 0);
+  }
+  static void anAccountRemovedBeforeItWasErased() {
+    resetHost();
+    assert(saveLaMarzoccoBle(complete()));
+    LaMarzoccoBleRecordTest t;
+    t.boot(LaMarzoccoPersistedSettings{});
+    t.run(1000);
+    assert(!present());
+  }
+  static void itIsWrittenOnlyWhileIdle() {
+    resetHost();
+    LaMarzoccoBleRecordTest t;
+    t.boot();
+    outboundShotActive.store(true);
+    t.run(2000);
+    assert(!present());
+    outboundShotActive.store(false);
+    persistence_host::failNextWriteForKey = LA_MARZOCCO_BLE_KEY;
+    t.run(1000);
+    assert(!present() && host::logged("Bluetooth record not saved") == 1);
+    t.run(la_marzocco_timing::kExhaustedCooldownMs);
+    assert(present() && host::logged("Bluetooth record not saved") == 1);
+  }
+};
+}  // namespace openbrewbyweight
+
+int main() {
+  using Test = openbrewbyweight::LaMarzoccoBleRecordTest;
+  Test::storage();
+  Test::aRestartKeepsTheMachine();
+  Test::switchedOffItIsKept();
+  Test::anotherMachineErasesIt();
+  Test::anAccountRemovedBeforeItWasErased();
+  Test::itIsWrittenOnlyWhileIdle();
+}

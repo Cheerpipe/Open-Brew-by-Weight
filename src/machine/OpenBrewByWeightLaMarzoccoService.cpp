@@ -11,6 +11,7 @@
 #include "OpenBrewByWeightLaMarzoccoPublicIdentityCache.h"
 #include "OpenBrewByWeightPsram.h"
 #include "OpenBrewByWeightPersistedSettings.h"
+#include "OpenBrewByWeightLaMarzoccoBleStore.h"
 
 #include <Arduino.h>
 #include <cJSON.h>
@@ -432,6 +433,7 @@ struct OpenBrewByWeightLaMarzoccoService::RequestStateGuard {
 
 #include "OpenBrewByWeightLaMarzoccoWebSocket.inc"
 #include "OpenBrewByWeightLaMarzoccoCompanionRoute.inc"
+#include "OpenBrewByWeightLaMarzoccoBleRoute.inc"
 
 bool OpenBrewByWeightLaMarzoccoService::begin() {
   initJsonParser();
@@ -451,6 +453,7 @@ bool OpenBrewByWeightLaMarzoccoService::begin() {
     }
     unlockFlashIo();
   }
+  loadBleRecord();
   if (xTaskCreatePinnedToCore(taskEntry, "lm_cloud", kWorkerStackBytes, this,
                              tskIDLE_PRIORITY, &task_, 0) != pdPASS) {
     return false;
@@ -500,6 +503,7 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
     }
     config_ = effective;
     configGeneration_ = configGeneration;
+    adoptBleMachineLocked(settings);
     if (identityChanged) {
       ++identityGeneration_;
       ++observationFence_.epoch;
@@ -1304,6 +1308,7 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       releaseWorkBuffer();
     }
     if (!serviceCompanion()) serviceWebSocket();
+    serviceBluetooth();
     if (outboundMaintenance.load()) releaseWorkBuffer();
     const bool scaleInhibited = outboundScaleInhibited();
     bool websocketMode;

@@ -13,6 +13,7 @@
 #include "OpenBrewByWeightAuditStore.h"
 #include "OpenBrewByWeightWebAccessStore.h"
 #include "OpenBrewByWeightMahlkonigStore.h"
+#include "machine/OpenBrewByWeightLaMarzoccoBleStore.h"
 #include "network/OpenBrewByWeightCompanionStore.h"
 
 namespace openbrewbyweight {
@@ -129,7 +130,8 @@ inline bool resetAllDurableStores(PersistedSettings &settings,
       !eraseGbsIdentity() ||
       !eraseSettingsNvsKey(NvsSubsystem::SETTINGS, QUICK_START_KEY) ||
       !eraseSettingsNvsKey(NvsSubsystem::SETTINGS, BBW_LEARNING_KEY) ||
-      !eraseSettingsNvsKey(NvsSubsystem::SETTINGS, LA_MARZOCCO_REJECTED_KEY)) {
+      !eraseSettingsNvsKey(NvsSubsystem::SETTINGS, LA_MARZOCCO_REJECTED_KEY) ||
+      !eraseLaMarzoccoBle()) {
     return false;
   }
 #endif

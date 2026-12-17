@@ -64,6 +64,12 @@ output.mkdir(parents=True, exist_ok=True)
     + definition("OpenBrewByWeightLaMarzoccoService::websocketAdmitted",
                  source.with_name("OpenBrewByWeightLaMarzoccoWebSocket.inc").read_text(),
                  source.with_name("OpenBrewByWeightLaMarzoccoWebSocket.inc")) + "\n}\n")
+# The Bluetooth route keeps its record here; the radio and flash stay out.
+bluetooth = source.with_name("OpenBrewByWeightLaMarzoccoBleRoute.inc")
+with (output / "la_marzocco_cancellation_methods.inc").open("a") as methods:
+    methods.write("namespace openbrewbyweight {\n" + definition(
+        "OpenBrewByWeightLaMarzoccoService::adoptBleMachineLocked", bluetooth.read_text(), bluetooth)
+        + "\nvoid OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {}\n}\n")
 retry = definition("OpenBrewByWeightLaMarzoccoService::waitRetry")
 (output / "la_marzocco_cancellation_retry.inc").write_text(
     retry.split("\n", 1)[0] + "\n" + retry[retry.index("{") + 1:retry.rindex("}")])
