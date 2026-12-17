@@ -69,6 +69,7 @@ struct HostCloud {
   bool delivers = true;        // Commands reach the machine.
   int commandStatus = 200;
   uint32_t requestMs = 100, failureMs = 3000;
+  void (*meanwhile)() = nullptr;  // What other tasks do while a request blocks the worker.
   bool listsToken = true;
   std::vector<std::string> requests;  // "GET things", "POST CoffeeMachineChangeMode"...
   // What it would say now; a test can freeze an old one.
@@ -122,9 +123,11 @@ esp_err_t esp_http_client_perform(esp_http_client_handle_t client) {
   cloud.requests.push_back(methods[client->method] + path);
   if (!cloud.reachable) {
     host::nowMs += cloud.failureMs;
+    if (cloud.meanwhile != nullptr) cloud.meanwhile();
     return ESP_FAIL;
   }
   host::nowMs += cloud.requestMs;
+  if (cloud.meanwhile != nullptr) cloud.meanwhile();
   std::string answer = "{}";
   client->status = 200;
   if (path == "signin" || path == "refreshtoken") answer = R"({"accessToken":"access","refreshToken":"refresh"})";

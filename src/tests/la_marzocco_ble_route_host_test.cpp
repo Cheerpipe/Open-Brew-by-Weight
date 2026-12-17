@@ -6,6 +6,7 @@ namespace openbrewbyweight {
 struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
   explicit LaMarzoccoBleRouteTest(LaMarzoccoPersistedSettings settings = account()) {
     resetHost();
+    cloud.meanwhile = blesim::pump;
     boot(settings);
     {
       TaskLockGuard lock(service.mux_);
@@ -616,6 +617,99 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
         assert(host::nowMs - asked < 14000 && (!linked || cloud.requests.size() == requests));
       }
   }
+  bool preset(uint16_t deciC) {
+    LaMarzoccoRequest request;
+    request.type = LaMarzoccoRequestType::APPLY_MACHINE_SETTINGS;
+    request.presetId = 1;
+    request.targetDeciC = deciC;
+    request.configGeneration = 1;
+    return service.queue(request);
+  }
+  static LaMarzoccoPersistedSettings presets() {
+    LaMarzoccoPersistedSettings settings = account();
+    settings.options |= LA_MARZOCCO_APPLY_MACHINE_SETTINGS;
+    return settings;
+  }
+  static void theCoffeeTemperature() {
+    LaMarzoccoBleRouteTest t(presets());
+    t.cut();
+    t.run(60000);
+    const struct { uint16_t asked, set; unsigned orders; } cases[] = {{915, 915, 1}, {915, 915, 1}, {1040, 1000, 2}};
+    for (const auto &c : cases) {
+      assert(t.preset(c.asked));
+      t.run(3000);
+      assert(machine.targetDeciC == c.set && blesim::orders == c.orders);
+      assert(t.status().targetDeciC == c.set && t.status().targetValid &&
+             t.status().temperatureState == LaMarzoccoTemperatureState::CONFIRMED && !t.service.desiredTemperature_.present);
+    }
+    assert(machine.on && t.bluetooth() && t.status().assumedPower == LaMarzoccoAssumedPower::ON);
+    // Without the machine's own range nothing is sent.
+    {
+      TaskLockGuard lock(t.service.mux_);
+      t.service.bleRecord_.targetMinDeciC = t.service.bleRecord_.targetMaxDeciC = 0;
+      t.service.published_.targetMinDeciC = t.service.published_.targetMaxDeciC = 0;
+    }
+    assert(t.preset(900));
+    t.run(20 * 60000);
+    assert(machine.targetDeciC == 1000 && blesim::orders == 2 && !t.service.desiredTemperature_.present);
+  }
+  static void aShotStopsTheTemperature() {
+    for (uint32_t after = 0; after <= 700; after += 50) {
+      LaMarzoccoBleRouteTest t(presets());
+      t.cut();
+      t.run(60000);
+      assert(t.preset(915));
+      t.run(after);
+      const unsigned written = blesim::called("write order");
+      outboundShotActive.store(true);
+      t.service.publishNetworkState(false, false, true, false);
+      t.run(60000);
+      assert(blesim::called("write order") == written);
+      outboundShotActive.store(false);
+      t.network(false);
+      t.run(60000);  // A preset is still wanted after the shot.
+      assert(machine.targetDeciC == 915 && !t.service.desiredTemperature_.present);
+    }
+  }
+  static void theScaleComesBeforeTheTemperature() {
+    LaMarzoccoBleRouteTest t(presets());
+    t.cut();
+    t.run(60000);
+    t.service.publishNetworkState(false, false, false, true);
+    assert(t.preset(915));
+    t.run(5000);
+    assert(blesim::orders == 0 && t.status().temperatureState != LaMarzoccoTemperatureState::RUNNING);
+    t.network(false);
+    t.run(3000);
+    assert(machine.targetDeciC == 915);
+  }
+  static void aShortDropLeavesThePresetToTheCloud() {  // F37
+    LaMarzoccoBleRouteTest t(presets());
+    socketEvent(WEBSOCKET_EVENT_DISCONNECTED);
+    assert(t.preset(915));
+    t.run(60000);
+    assert(machine.targetDeciC == 915 && blesim::calls.empty() && !t.service.desiredTemperature_.present);
+  }
+  // Wi-Fi with no internet: the cloud is tried first, then handed over.
+  static void theTemperatureIsHandedOver() {
+    for (const bool observing : {true, false}) {
+      auto settings = presets();
+      if (!observing) settings.options &= ~LA_MARZOCCO_OBSERVE_STATE;
+      LaMarzoccoBleRouteTest t(settings);
+      assert(t.preset(930));  // The cloud's answer brings the machine's range.
+      t.run(5000);
+      assert(!t.service.desiredTemperature_.present && blesim::calls.empty());
+      cloud.reachable = false;
+      if (hostSocket != nullptr) socketEvent(WEBSOCKET_EVENT_DISCONNECTED);
+      t.run(500);
+      assert(t.preset(915));
+      const uint64_t asked = host::nowMs;
+      while (machine.targetDeciC != 915 && host::nowMs - asked < 60000) t.run(50);
+      assert(host::nowMs - asked < 12000);
+      t.run(4000);
+      assert(blesim::orders == 1 && !t.service.desiredTemperature_.present);
+    }
+  }
   static void whatKeepsItOff() {
     for (int reason = 0; reason < 4; ++reason) {
       LaMarzoccoBleRouteTest t;
@@ -667,5 +761,10 @@ int main() {
   Test::theCloudReturnsDuringAnOrder();
   Test::anOrderThatChangesRouteIsNotRepeated();
   Test::aBlockedWorkerDelaysItWithinABound();
+  Test::theCoffeeTemperature();
+  Test::aShotStopsTheTemperature();
+  Test::theScaleComesBeforeTheTemperature();
+  Test::theTemperatureIsHandedOver();
+  Test::aShortDropLeavesThePresetToTheCloud();
   Test::whatKeepsItOff();
 }

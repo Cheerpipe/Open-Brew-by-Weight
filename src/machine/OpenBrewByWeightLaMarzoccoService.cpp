@@ -832,6 +832,7 @@ bool OpenBrewByWeightLaMarzoccoService::queueLocked(const LaMarzoccoRequest &req
     desiredTemperature_.cycles = 0;
     desiredTemperature_.present = true;
     desiredTemperature_.accepted = 0;
+    desiredTemperature_.cloudBlocked = false;
     published_.requestedTargetDeciC = request.targetDeciC;
     published_.temperatureState = LaMarzoccoTemperatureState::PENDING;
     published_.temperatureError = LaMarzoccoError::NONE;
@@ -1443,7 +1444,7 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
                                  std::memory_order_release);
         active_ = true;
         haveRequest = true;
-      } else if (networkReady && !shotActive_.load(std::memory_order_acquire) &&
+      } else if (networkReady && !bleCommands_ && !shotActive_.load(std::memory_order_acquire) &&
                  !outboundShotActive.load(std::memory_order_acquire) &&
                  !scaleConnecting_.load(std::memory_order_acquire) &&
                  !cleaningBusy && desiredTemperature_.present &&
@@ -2011,6 +2012,10 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
                        la_marzocco_timing::kGateRetryMs);
       return false;
     }
+    if (accepted == 0 && handOverToBle(request)) {
+      wipeLaMarzoccoSettings(settings);
+      return false;
+    }
     if (rejected) break;
     discardAccessToken();
     if ((pending & ~accepted) != 0 && commandAttempted &&
@@ -2222,7 +2227,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
       wipeLaMarzoccoSettings(settings);
       return true;
     }
-    if (!commandAccepted && handPowerToBle(request)) {
+    if (!commandAccepted && handOverToBle(request)) {
       wipeLaMarzoccoSettings(settings);
       return false;
     }

@@ -133,6 +133,7 @@ class OpenBrewByWeightLaMarzoccoService {
     bool present = false;
     uint8_t accepted = 0;  // Settings whose command the cloud accepted.
     uint8_t refused = 0;   // Settings whose command the machine refused once.
+    bool cloudBlocked = false;  // Its last cloud attempt did not get through.
   };
   struct DesiredPower {
     LaMarzoccoRequest request = {};
@@ -212,6 +213,7 @@ class OpenBrewByWeightLaMarzoccoService {
     enum class Phase : uint8_t { START, READING, ORDERING, CONFIRMING } phase = Phase::START;
     LaMarzoccoPowerState wanted = LaMarzoccoPowerState::UNKNOWN;
     uint32_t orderedAtMs = 0;
+    uint16_t target = 0;  // The coffee target wanted; 0 for a power order.
   };
   enum class BleStep : uint8_t { PENDING, DONE, ALREADY, UNCONFIRMED, CANCELED, FAILED };
   bool openBle(uint32_t turnLimitMs);
@@ -225,10 +227,12 @@ class OpenBrewByWeightLaMarzoccoService {
   void noteBleLinkLost(const LaMarzoccoRouteFacts &facts, uint32_t now);
   uint32_t bleWaitMs(bool commandWaiting) const;
   bool orderPowerOverBle(const LaMarzoccoRouteFacts &facts, uint32_t now);
-  bool handPowerToBle(const LaMarzoccoRequest &request);
+  bool orderTargetOverBle(const LaMarzoccoRouteFacts &facts, uint32_t now);
+  bool handOverToBle(const LaMarzoccoRequest &request);
   // Nothing of the cloud's may hold the worker while Bluetooth has a command.
   bool bleBusyWithCommandLocked() const {
-    return bleCommands_ && desiredPower_.present && ble_.state() != LaMarzoccoBleState::IDLE;
+    return bleCommands_ && (desiredPower_.present || desiredTemperature_.present) &&
+        ble_.state() != LaMarzoccoBleState::IDLE;
   }
   void serviceDisagreement(const LaMarzoccoRouteFacts &facts, uint32_t now);
   void readBleState(const LaMarzoccoRouteFacts &facts, uint32_t now);
@@ -474,9 +478,9 @@ class OpenBrewByWeightLaMarzoccoService {
   bool bleUsable_ = false, bleCommands_ = false;
   // The order under way, with the request it serves.
   bool bleOrdering_ = false;
-  BleOrder blePowerOrder_;
-  LaMarzoccoRequest blePowerRequest_;
-  uint32_t blePowerGeneration_ = 0;
+  BleOrder bleOrder_;
+  LaMarzoccoRequest bleRequest_;
+  uint32_t bleRequestGeneration_ = 0;
   uint32_t disagreementAtMs_ = 0;
   uint8_t disagreementReads_ = 0;
   bool disagreeing_ = false;  // A cloud just back contradicts Bluetooth.
