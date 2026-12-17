@@ -911,6 +911,19 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     t.run(3000);
     assert(blesim::orders == 1 && machine.on && !t.waiting());
   }
+  static void aCommandThatWaitsHoldsNoCloud() {
+    LaMarzoccoBleRouteTest t;
+    t.service.publishManualPower(true);
+    t.cut();
+    t.run(60000);
+    blesim::faults.ignoresOrders = true;
+    assert(t.ask(false));
+    t.run(5000);
+    assert(blesim::orders == 1 && t.waiting());  // Not confirmed: tried again in a minute.
+    t.reconnect();
+    t.run(15000);
+    assert(t.waiting() && t.service.websocketStatus(false).subscribed);
+  }
   static void aStandbyWithdrawnWhileTheCloudIsRead() {
     auto settings = account();
     settings.standbyWhenIdle = true;
@@ -1030,6 +1043,7 @@ int main() {
   Test::nothingLeavesAfterItIsWithdrawn();
   Test::anOrderOnItsWayIsAnswered();
   Test::aStandbyWithdrawnWhileTheCloudIsRead();
+  Test::aCommandThatWaitsHoldsNoCloud();
   Test::theLatestRequestWins();
   Test::anOldRequestExpires();
   Test::whatKeepsItOff();

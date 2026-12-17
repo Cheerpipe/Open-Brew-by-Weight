@@ -240,10 +240,12 @@ class OpenBrewByWeightLaMarzoccoService {
   bool orderTargetOverBle(const LaMarzoccoRouteFacts &facts, uint32_t now);
   bool handOverToBle(const LaMarzoccoRequest &request);
   void logBleStay(uint32_t now);
-  // Nothing of the cloud's may hold the worker while Bluetooth has a command.
+  // Nothing of the cloud's may hold the worker while Bluetooth has a command due.
   bool bleBusyWithCommandLocked() const {
-    return bleCommands_ && (desiredPower_.present || desiredTemperature_.present) &&
-        ble_.state() != LaMarzoccoBleState::IDLE;
+    const uint32_t now = millis();
+    return bleCommands_ && ble_.state() != LaMarzoccoBleState::IDLE &&
+        ((desiredPower_.present && tickReached(now, desiredPower_.retryAtMs)) ||
+         (desiredTemperature_.present && tickReached(now, desiredTemperature_.retryAtMs)));
   }
   void serviceDisagreement(const LaMarzoccoRouteFacts &facts, uint32_t now);
   void readBleState(const LaMarzoccoRouteFacts &facts, uint32_t now);
