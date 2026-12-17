@@ -2402,7 +2402,9 @@ bool OpenBrewByWeightLaMarzoccoService::executeObservation(const PendingRequest 
     // Only accepting the policy unblocks the account: retrying cannot.
     if (classifyFailure() == LaMarzoccoError::POLICY_REQUIRED) break;
     discardAccessToken();
-    if (attempt + 1U >= la_marzocco_timing::kMaxAttempts) break;
+    // While Bluetooth keeps the state, its readings do not wait for repeats of
+    // a read the next poll makes anyway.
+    if (routePolicy_.wantsLink() || attempt + 1U >= la_marzocco_timing::kMaxAttempts) break;
     status.phase = LaMarzoccoPhase::BACKOFF;
     publish(status);
     waitRetry(la_marzocco_timing::kRetryDelaysMs[attempt]);

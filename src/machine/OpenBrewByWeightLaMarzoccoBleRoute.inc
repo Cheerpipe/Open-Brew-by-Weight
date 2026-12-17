@@ -3,6 +3,8 @@
 // cloud task alone runs it; mux_ is never held during a radio or flash call.
 
 namespace {
+// Attempts in a row without the machine before its address is learned again.
+constexpr uint8_t kBleRelearnFailures = 3;
 // The client's callbacks run on the host task and only wake the worker.
 std::atomic<TaskHandle_t> gBleWorker{nullptr};
 void wakeBleWorker() {
@@ -88,7 +90,7 @@ bool OpenBrewByWeightLaMarzoccoService::bleTokenDue() {
   if (delivers != cloudSteady_) cloudSteadySinceMs_ = now;
   cloudSteady_ = delivers;
   return delivers && quiet && now - cloudSteadySinceMs_ >= la_marzocco_timing::kCloudSteadyMs &&
-      bleRecord_.fallback && bleRecord_.serial[0] != '\0' && bleRecord_.token[0] == '\0' &&
+      bleRecord_.fallback && bleRecord_.serial[0] != '\0' && (bleRecord_.token[0] == '\0' || bleTokenRefused_) &&
       (bleTokenRetryAtMs_ == 0 || tickReached(now, bleTokenRetryAtMs_)) && !pending_.present &&
       !desiredPower_.present && !desiredTemperature_.present && !backflush_.status().busy();
 }
@@ -128,8 +130,9 @@ void OpenBrewByWeightLaMarzoccoService::storeBleToken(const cJSON *things, const
   bool stored = false;
   {
     TaskLockGuard lock(mux_);
-    if (token[0] != '\0' && strcmp(bleRecord_.serial, serial) == 0 &&
-        strcmp(bleRecord_.token, token) != 0) {
+    const bool ours = token[0] != '\0' && strcmp(bleRecord_.serial, serial) == 0;
+    if (ours) bleTokenRefused_ = false;
+    if (ours && strcmp(bleRecord_.token, token) != 0) {
       (void)secureCopy(bleRecord_.token, sizeof(bleRecord_.token), token);
       bleRecordDirty_ = stored = true;
     }
@@ -145,7 +148,8 @@ void OpenBrewByWeightLaMarzoccoService::learnBleAddress() {
   bool wanted;
   {
     TaskLockGuard lock(mux_);
-    wanted = bleRecord_.fallback && bleRecord_.serial[0] != '\0' && !bleRecord_.address.known;
+    wanted = bleRecord_.fallback && bleRecord_.serial[0] != '\0' &&
+        (!bleRecord_.address.known || bleFailures_ >= kBleRelearnFailures);
     memcpy(serial, bleRecord_.serial, sizeof(serial));
   }
   if (!wanted) {
@@ -155,9 +159,11 @@ void OpenBrewByWeightLaMarzoccoService::learnBleAddress() {
   ble_.learnAddress(serial);
   LaMarzoccoBleAddress address;
   if (!ble_.takeAddress(address)) return;
+  bleFailures_ = 0;  // It is there: if this was its address, the next three attempts use it too.
   {
     TaskLockGuard lock(mux_);
     if (strcmp(bleRecord_.serial, serial) != 0) return;
+    if (memcmp(&bleRecord_.address, &address, sizeof(address)) == 0) return;
     bleRecord_.address = address;
     bleRecordDirty_ = true;
   }
@@ -232,6 +238,110 @@ LaMarzoccoBleStatus OpenBrewByWeightLaMarzoccoService::bleStatus() const {
   return bleStatus_;
 }
 
+// Publishes what the link just read as the machine's state.
+void OpenBrewByWeightLaMarzoccoService::publishBleReading() {
+  LaMarzoccoObservation update;
+  update.source = LaMarzoccoObservationSource::BLUETOOTH;
+  update.mode = ble_.power() == LaMarzoccoPowerState::ON ? LaMarzoccoObservedMode::BREWING
+                                                         : LaMarzoccoObservedMode::STANDBY;
+  update.powerPresent = ble_.power() != LaMarzoccoPowerState::UNKNOWN;
+  update.stamp = bleReadStamp_;
+  update.receivedAtMs = millis();
+  TaskLockGuard lock(mux_);
+  (void)mergeReadLocked(update);
+}
+
+// What the policy needs to know. An old reading is held from when it was
+// taken, unless only a shot or a scale connection keeps it from being renewed.
+LaMarzoccoRouteFacts OpenBrewByWeightLaMarzoccoService::routeFacts(uint32_t now) {
+  LaMarzoccoRouteFacts facts;
+  facts.cloudPaused = !bleAllowed();
+  facts.wifi = staConnected_.load(std::memory_order_acquire);
+  TaskLockGuard lock(mux_);
+  const bool local = laMarzoccoPowerIsLocal(published_);
+  facts.usable = config_.accountConfigured && bleRecord_.fallback && bleRecord_.token[0] != '\0' &&
+      bleRecord_.address.known && !bleTokenRefused_ && !bleReleased_;
+  facts.observing = (config_.options & LA_MARZOCCO_OBSERVE_STATE) != 0;
+  facts.cloudDelivers = cloudDeliversLocked();
+  facts.stateReturned = !local;
+  facts.bleCurrent = bleRouteLink_ && ble_.linked() &&
+      (!facts.observing || (local && (facts.cloudPaused || laMarzoccoLocalPowerFresh(published_, now))));
+  if (local) powerState_.hold(published_, facts.observing, now);
+  return facts;
+}
+
+// Holds the link while the policy wants it, and keeps the state read over it.
+void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
+  const uint32_t now = millis();
+  const LaMarzoccoRouteFacts facts = routeFacts(now);
+  const LaMarzoccoRoute before = routePolicy_.route();
+  const LaMarzoccoRoute route = routePolicy_.update(facts, now);
+  if (route != before && (route == LaMarzoccoRoute::BLUETOOTH || before == LaMarzoccoRoute::BLUETOOTH))
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco state route: %s -> %s",
+                         laMarzoccoRouteName(before), laMarzoccoRouteName(route));
+  if (!routePolicy_.wantsLink()) {
+    // A link a test button opened outlives the route.
+    if ((bleRouteLink_ || bleOpening_) && !bleTestLink_) ble_.close();
+    bleRouteLink_ = bleOpening_ = bleReading_ = false;
+    bleFailures_ = 0;
+    bleNextAtMs_ = now;
+    return;
+  }
+  if (bleTestStatus().running) return;  // Temporary.
+  if (ble_.linked()) {
+    if (!bleRouteLink_) bleNextAtMs_ = now;
+    bleRouteLink_ = true;
+    bleOpening_ = false;
+    bleFailures_ = 0;
+    readBleState(facts, now);
+  } else if (ble_.state() == LaMarzoccoBleState::IDLE) {
+    if (bleOpening_ || bleRouteLink_) noteBleLinkLost(now);
+    bleRouteLink_ = bleOpening_ = bleReading_ = false;
+    // An open link survives the setup network; a new one waits for it to close.
+    if (!facts.cloudPaused && !apActive_.load(std::memory_order_acquire) && !bleTokenRefused_ &&
+        tickReached(now, bleNextAtMs_))
+      bleOpening_ = openBle(la_marzocco_timing::kBleTurnWaitMs);
+  }
+}
+
+// Leaves the radio to the scale's search before the next attempt, longer each
+// time the machine does not answer.
+void OpenBrewByWeightLaMarzoccoService::noteBleLinkLost(uint32_t now) {
+  const LaMarzoccoBleError error = ble_.lastError();
+  const uint32_t waitMs = std::min(la_marzocco_timing::kBleRetryMs << bleFailures_, la_marzocco_timing::kBleRetryMaxMs);
+  bleNextAtMs_ = now + waitMs;
+  if (error == LaMarzoccoBleError::RADIO_BUSY) return;
+  if (error == LaMarzoccoBleError::TOKEN_REFUSED) {
+    bleTokenRefused_ = true;
+    bleTokenRetryAtMs_ = 0;
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+                         "La Marzocco machine refused the Bluetooth token: no Bluetooth until the cloud gives another");
+    return;
+  }
+  // Once the waits are the longest, every attempt would log the same.
+  if (bleFailures_ >= kBleRelearnFailures) return;
+  ++bleFailures_;
+  serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+                       "La Marzocco Bluetooth %s (%s), next attempt in %lu s",
+                       bleRouteLink_ ? "link lost" : "connection failed", laMarzoccoBleErrorName(error),
+                       static_cast<unsigned long>(waitMs / 1000));
+}
+
+void OpenBrewByWeightLaMarzoccoService::readBleState(const LaMarzoccoRouteFacts &facts, uint32_t now) {
+  if (!bleReading_) {
+    if (!facts.observing || facts.cloudPaused || !tickReached(now, bleNextAtMs_)) return;
+    bleRead_ = {};
+    bleReading_ = true;
+    TaskLockGuard lock(mux_);
+    bleReadStamp_ = observationFence_.stamp(bleIdentity_, powerState_.generation());
+  }
+  const BleStep step = stepBle(bleRead_, false, !facts.cloudPaused);
+  if (step == BleStep::PENDING) return;
+  bleReading_ = false;
+  bleNextAtMs_ = now + la_marzocco_timing::kBleReadMs;
+  if (step == BleStep::DONE) publishBleReading();
+}
+
 void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
   ble_.service();
   bool otherMachine;
@@ -239,9 +349,11 @@ void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
     TaskLockGuard lock(mux_);
     otherMachine = bleIdentity_ != identityGeneration_;
   }
+  if (otherMachine) bleTokenRefused_ = false;
   if (otherMachine || outboundMaintenance.load()) ble_.close();
   if (bleReleased_ && millis() - bleReleasedAtMs_ >= la_marzocco_timing::kBleReleaseMs) bleReleased_ = false;
   serviceBleTest();  // Temporary.
+  serviceBleRoute();
   learnBleAddress();
   if (bleTokenDue()) requestBleToken();
   {

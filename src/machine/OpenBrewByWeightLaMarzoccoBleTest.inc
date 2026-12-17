@@ -69,7 +69,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleTest() {
     bleTestOrder_.wanted = test == LaMarzoccoBleTest::POWER_ON ? LaMarzoccoPowerState::ON : LaMarzoccoPowerState::OFF;
     if (test == LaMarzoccoBleTest::CONNECT) {
       bleReleased_ = false;
-      if (!ble_.linked() && !openBle(kBleTestTurnMs)) {
+      if (!ble_.linked() && ble_.state() == LaMarzoccoBleState::IDLE && !openBle(kBleTestTurnMs)) {
         finishBleTest("not_possible");
         return;
       }

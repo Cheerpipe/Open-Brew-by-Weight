@@ -2,6 +2,7 @@
 
 #include "OpenBrewByWeightLaMarzoccoSettings.h"
 #include "OpenBrewByWeightLaMarzoccoBle.h"
+#include "OpenBrewByWeightLaMarzoccoRoute.h"
 #include "OpenBrewByWeightLaMarzoccoBleTest.h"
 #include "OpenBrewByWeightLaMarzoccoTypes.h"
 #include "OpenBrewByWeightMachineIntegration.h"
@@ -108,6 +109,7 @@ class OpenBrewByWeightLaMarzoccoService {
   friend struct LaMarzoccoBleRecordTest;
   friend struct LaMarzoccoBleTokenTest;
   friend struct LaMarzoccoBleTestTest;
+  friend struct LaMarzoccoBleRouteTest;
   friend struct LaMarzoccoWebSocketTest;
 #endif
   struct IoBuffer;
@@ -215,6 +217,11 @@ class OpenBrewByWeightLaMarzoccoService {
   bool bleAllowed() const;
   BleStep stepBle(BleOrder &order, bool power, bool allowed);
   void noteBleReading();
+  void serviceBleRoute();
+  void publishBleReading();
+  LaMarzoccoRouteFacts routeFacts(uint32_t now);
+  void noteBleLinkLost(uint32_t now);
+  void readBleState(const LaMarzoccoRouteFacts &facts, uint32_t now);
   // The worker's pause between passes: short while a link needs its attention.
   uint32_t idleWaitMs() const {
     return ble_.state() == LaMarzoccoBleState::IDLE || ble_.state() == LaMarzoccoBleState::READY ? 250 : 10;
@@ -447,6 +454,14 @@ class OpenBrewByWeightLaMarzoccoService {
   OpenBrewByWeightLaMarzoccoBle ble_;  // Cloud task only, like the next three.
   uint32_t bleIdentity_ = 0;           // The machine its link was opened for.
   uint32_t bleReleasedAtMs_ = 0;
+  // The route and its link, owned by the cloud task.
+  LaMarzoccoRoutePolicy routePolicy_;
+  BleOrder bleRead_;
+  LaMarzoccoObservationStamp bleReadStamp_;
+  bool bleReading_ = false, bleOpening_ = false, bleRouteLink_ = false;
+  uint8_t bleFailures_ = 0;  // Attempts in a row that did not reach the machine.
+  uint32_t bleNextAtMs_ = 0;
+  bool bleTokenRefused_ = false;  // Until the cloud gives a token again.
   bool bleReleased_ = false;  // The owner left the slot free, for kBleReleaseMs.
   bool bleRecordLoaded_ = false, bleRecordDirty_ = false;
   // Lock-free mirrors: no link means the cloud task skips the route entirely,

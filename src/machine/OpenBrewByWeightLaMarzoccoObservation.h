@@ -167,6 +167,12 @@ struct LaMarzoccoObservationFence {
       status.effectiveOn = status.powerState != LaMarzoccoPowerState::OFF;
       status.sampleAtMs = update.receivedAtMs;
       status.powerSource = update.source;
+      // Bluetooth reads no boilers: what the cloud last said of them ends with
+      // the machine going to standby.
+      if (local && status.powerState == LaMarzoccoPowerState::OFF) {
+        status.coffeeBoiler = status.steamBoiler = LaMarzoccoBoilerState::UNKNOWN;
+        status.coffeeReadyAtUtcSec = status.steamReadyAtUtcSec = 0;
+      }
       synchronized = powerTrusted = !local && status.powerState != LaMarzoccoPowerState::UNKNOWN;
       status.quality = update.mode == LaMarzoccoObservedMode::UNSUPPORTED
                            ? LaMarzoccoObservationQuality::UNSUPPORTED
