@@ -99,6 +99,14 @@ void offlineIsTheCloudsWord() {
   assert(m.at(40000).quality == LaMarzoccoObservationQuality::STALE);
 }
 
+void aPushFromJustBeforeIsNotNewer() {  // F24
+  Machine m;
+  auto old = m.update(LaMarzoccoObservationSource::WEBSOCKET, LaMarzoccoObservedMode::STANDBY, 4995);
+  assert(m.merge(m.local(LaMarzoccoObservedMode::BREWING, 5000)));
+  (void)m.merge(old);
+  assert(m.at(5000).powerState == LaMarzoccoPowerState::ON && m.fence.cloudDiffers);
+}
+
 void aCloudReconnectionDropsNoLocalReading() {
   Machine m;
   auto reading = m.local(LaMarzoccoObservedMode::BREWING, 1000);
@@ -129,6 +137,7 @@ void aLocalReadingObeysItsOwnFences() {
 
 int main() {
   offlineIsTheCloudsWord();
+  aPushFromJustBeforeIsNotNewer();
   aCloudReconnectionDropsNoLocalReading();
   aLocalReadingObeysItsOwnFences();
   freshnessFollowsTheSource();

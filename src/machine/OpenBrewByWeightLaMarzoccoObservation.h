@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "OpenBrewByWeightLaMarzoccoPowerState.h"
+#include "OpenBrewByWeightTimingTypes.h"
 
 struct cJSON;
 
@@ -160,8 +161,8 @@ struct LaMarzoccoObservationFence {
       return state == LaMarzoccoPowerState::OFF;
     }
     if (!laMarzoccoPowerIsLocal(status) ||
-        (!cloudDiffers && static_cast<uint32_t>(update.receivedAtMs - status.sampleAtMs) >=
-                              la_marzocco_timing::kStaleRetentionMs)) return false;
+        (!cloudDiffers && tickReached(update.receivedAtMs,
+                                      status.sampleAtMs + la_marzocco_timing::kStaleRetentionMs))) return false;
     if (state == LaMarzoccoPowerState::UNKNOWN) return true;
     cloudDiffers = state != status.powerState;
     cloudMode = update.mode;
