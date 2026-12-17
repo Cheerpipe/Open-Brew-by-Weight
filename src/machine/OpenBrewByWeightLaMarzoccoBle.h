@@ -42,7 +42,6 @@ class OpenBrewByWeightLaMarzoccoBle {
   LaMarzoccoBleError lastError() const { return error_; }
   int32_t lastCode() const { return code_; }
   LaMarzoccoPowerState power() const { return power_; }
-  uint32_t powerAtMs() const { return powerAtMs_; }  // When it was asked for.
   // Times another client's search found the radio taken since the start.
   static uint32_t searchWaits();
   int8_t rssi() const { return rssi_; }              // Measured with it; 0 for unknown.
@@ -70,7 +69,7 @@ class OpenBrewByWeightLaMarzoccoBle {
   Workspace *work_ = nullptr;  // In PSRAM, only while not IDLE.
   LaMarzoccoBleAddress address_;
   uint32_t enteredAtMs_ = 0, limitMs_ = 0, stepAtMs_ = 0;
-  uint32_t requestedAtMs_ = 0, powerAtMs_ = 0, rereadAtMs_ = 0, lookedUpAtMs_ = 0;
+  uint32_t rereadAtMs_ = 0, lookedUpAtMs_ = 0;
   uint32_t syncGeneration_ = 0;
   int32_t code_ = 0;
   uint16_t brewTarget_ = 0, received_ = 0;

@@ -5,6 +5,7 @@
 
 #include "OpenBrewByWeightLaMarzoccoSettings.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
@@ -31,10 +32,8 @@ struct LaMarzoccoBleRecord {
 
   // The option is the owner's and outlives the machine.
   void forgetMachine() {
-    const uint8_t keep = fallback;
     volatile uint8_t *bytes = reinterpret_cast<volatile uint8_t *>(this);
-    for (size_t index = 0; index < sizeof(*this); ++index) bytes[index] = 0;
-    fallback = keep;
+    for (size_t index = 0; index < offsetof(LaMarzoccoBleRecord, fallback); ++index) bytes[index] = 0;
   }
   // Keeps only what belongs to the selected machine; false when nothing changed.
   bool adopt(const LaMarzoccoPersistedSettings &settings) {

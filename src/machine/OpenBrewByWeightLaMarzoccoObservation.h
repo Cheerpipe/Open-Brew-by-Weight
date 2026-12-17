@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <cstring>
+#include <iterator>
 
 #include "OpenBrewByWeightLaMarzoccoPowerState.h"
 #include "OpenBrewByWeightTimingTypes.h"
@@ -88,9 +90,9 @@ struct LaMarzoccoRefusals {
   uint8_t next = 0;
 
   const Entry *find(uint32_t command) const {
-    for (const Entry &entry : entries)
-      if (command != 0 && entry.command == command) return &entry;
-    return nullptr;
+    const Entry *found = std::find_if(std::begin(entries), std::end(entries),
+                                      [command](const Entry &entry) { return entry.command == command; });
+    return command != 0 && found != std::end(entries) ? found : nullptr;
   }
   void note(uint32_t command, const char *reason) {
     if (command == 0 || find(command) != nullptr) return;
@@ -172,15 +174,15 @@ struct LaMarzoccoObservationFence {
 
   // The cloud's last word becomes the state, as if it had just arrived.
   void acceptCloudPower(LaMarzoccoStatus &status, LaMarzoccoPowerStateTracker &power, uint32_t now) {
-    LaMarzoccoObservation word;
-    word.stamp = stamp(status.identityGeneration, power.generation());
-    word.source = cloudSource;
-    word.mode = cloudMode;
-    word.powerPresent = true;
-    word.receivedAtMs = now;
+    LaMarzoccoObservation last;
+    last.stamp = stamp(status.identityGeneration, power.generation());
+    last.source = cloudSource;
+    last.mode = cloudMode;
+    last.powerPresent = true;
+    last.receivedAtMs = now;
     cloudDiffers = false;
     status.powerSource = LaMarzoccoObservationSource::NONE;
-    (void)merge(status, power, word, true, true);
+    (void)merge(status, power, last, true, true);
   }
 
   // The disagreement lasted too long, or Bluetooth is gone. ON is safe to

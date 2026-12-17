@@ -521,10 +521,10 @@ void OpenBrewByWeightLaMarzoccoService::companionCommandResult(uint32_t id, bool
                                                           const char *refusal) {
   {
     TaskLockGuard lock(mux_);
-    auto &feed = companion_;
     if (refusal != nullptr) {
       refusals_.note(id, refusal);
     } else {
+      auto &feed = companion_;
       if (id == 0 || id != feed.outbox.commandId) return;
       feed.resultId = id;
       feed.resultAccepted = accepted;

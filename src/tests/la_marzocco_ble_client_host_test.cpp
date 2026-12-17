@@ -73,11 +73,10 @@ static void aWholeSession() {
   assert(wakes != 0 && powerBleClientBusy.load() && Client::radioFree());
   assert(c.ble.power() == LaMarzoccoPowerState::ON);  // Proven by a reading, not by the link.
   assert(!c.open());
-  const uint32_t before = c.ble.powerAtMs();
   machine.on = false;
   assert(c.ble.readPower() && c.ble.state() == State::BUSY && !c.ble.readPower());
   (void)c.until(State::READY);
-  assert(c.ble.power() == LaMarzoccoPowerState::OFF && c.ble.powerAtMs() != before);
+  assert(c.ble.power() == LaMarzoccoPowerState::OFF);
   assert(c.ble.orderPower(true));
   (void)c.until(State::READY);
   // F17: the answer proves nothing and the state stays as it was read.

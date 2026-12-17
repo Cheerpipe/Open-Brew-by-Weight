@@ -1230,7 +1230,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   assert(show({readAtUtcSec: 1700000000})[1].startsWith('1700000000'));
   for (const id of Object.keys(dom)) assert(laMarzoccoDiagnosticHtml.includes(`id="${id}"`), id);
   const field = laMarzoccoStatusSource.slice(laMarzoccoStatusSource.indexOf('"laMarzocco.bluetooth"'));
-  assert(/ble\.tokenPresent \? "true" : "false"/.test(field.slice(0, 1200)) && !/bleRecord|\.token\b/.test(field.slice(0, 1200)));
+  assert(/link\.tokenPresent \? "true" : "false"/.test(field.slice(0, 1200)) && !/bleRecord|\.token\b/.test(field.slice(0, 1200)));
 }
 // Temporary: the Bluetooth test buttons, enabled only where the firmware
 // would take the request, with every result it names shown as text.

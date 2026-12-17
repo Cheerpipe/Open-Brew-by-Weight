@@ -31,7 +31,7 @@ BleLease bleLeaseTryAcquire(bool yieldable) {
   const uint32_t now = leaseNowMs();
   if (gHolder != 0 && !gYieldable && now - gFirmAtMs >= kBleFirmLeaseMs) gHolder = 0;
   if (gHolder == 0 && !(yieldable && requestedLocked(now))) {
-    if (++gLastLease == 0) ++gLastLease;
+    gLastLease = gLastLease == UINT32_MAX ? 1 : gLastLease + 1;
     granted = gHolder = gLastLease;
     gYieldable = yieldable;
     gFirmAtMs = now;

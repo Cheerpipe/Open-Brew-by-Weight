@@ -387,7 +387,6 @@ bool OpenBrewByWeightLaMarzoccoBle::request(Request request, const char *text, s
   const uint32_t number = nextNumber();
   request_ = request;
   reading_ = rereading_ = false;
-  requestedAtMs_ = millis();
   portENTER_CRITICAL(&gMux);
   gMail.request = number;
   gMail.answered = false;
@@ -467,7 +466,6 @@ void OpenBrewByWeightLaMarzoccoBle::answered() {
         return;
       }
       power_ = power;
-      powerAtMs_ = requestedAtMs_;
       if (ble_gap_conn_rssi(link, &rssi_) != 0) rssi_ = 0;
       break;
     }
