@@ -911,6 +911,27 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     t.run(3000);
     assert(blesim::orders == 1 && machine.on && !t.waiting());
   }
+  static void aStandbyWithdrawnWhileTheCloudIsRead() {
+    auto settings = account();
+    settings.standbyWhenIdle = true;
+    LaMarzoccoBleRouteTest t(settings);
+    t.cut();
+    t.run(500);
+    blesim::faults.ignoresOrders = true;
+    assert(t.ask(false, LaMarzoccoRequestOrigin::AUTO_IDLE));
+    while (blesim::called("write order") == 0) t.run(10);
+    blesim::faults.absent = true;
+    blesim::drop(8);
+    t.reconnect();
+    // The paddle moves while the cloud tells what became of that order.
+    cloud.meanwhile = [] {
+      if (cloud.requests.back() == "GET dashboard" && current->service.powerActive_.load())
+        current->service.withdrawAutomaticStandby();
+    };
+    t.run(120000);
+    cloud.meanwhile = nullptr;
+    assert(machine.on && !t.waiting() && cloudOrders() == 0);
+  }
   static void theLatestRequestWins() {
     for (const bool overBle : {false, true})
       for (uint32_t after = 0; after <= 2000; after += 50) {
@@ -1008,6 +1029,7 @@ int main() {
   Test::aShortDropLeavesThePresetToTheCloud();
   Test::nothingLeavesAfterItIsWithdrawn();
   Test::anOrderOnItsWayIsAnswered();
+  Test::aStandbyWithdrawnWhileTheCloudIsRead();
   Test::theLatestRequestWins();
   Test::anOldRequestExpires();
   Test::whatKeepsItOff();

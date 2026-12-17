@@ -2138,7 +2138,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
       success = readFirst && !companion && readDashboard(settings, verification) &&
           verification.powerState == wantedState;
       readFirst = false;
-      if (!success && !commandAccepted) {
+      if (!success && !commandAccepted && powerRequestCurrent(request, machineConfigGeneration)) {
         commandAttempted = true;
         serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco %s %s command sent",
                              laMarzoccoRequestOriginName(request.origin),
