@@ -59,7 +59,8 @@ void OpenBrewByWeightLaMarzoccoService::saveBleRecord() {
   LaMarzoccoBleRecord record;
   {
     TaskLockGuard lock(mux_);
-    if (!bleRecordDirty_ || !tickReached(millis(), bleRecordRetryAtMs_)) return;
+    if (!bleRecordDirty_ || (bleRecordRetryAtMs_ != 0 && !tickReached(millis(), bleRecordRetryAtMs_))) return;
+    bleRecordRetryAtMs_ = 0;
     record = bleRecord_;
     bleRecordDirty_ = false;
   }
@@ -69,7 +70,7 @@ void OpenBrewByWeightLaMarzoccoService::saveBleRecord() {
   {
     TaskLockGuard lock(mux_);
     bleRecordDirty_ = true;
-    bleRecordRetryAtMs_ = millis() + la_marzocco_timing::kExhaustedCooldownMs;
+    bleRecordRetryAtMs_ = (millis() + la_marzocco_timing::kExhaustedCooldownMs) | 1U;
   }
   serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
                        "La Marzocco Bluetooth record not saved; trying again in a minute");

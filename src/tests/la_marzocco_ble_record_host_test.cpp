@@ -52,6 +52,20 @@ struct LaMarzoccoBleRecordTest : LaMarzoccoServiceHarness {
     t.run(1000);
     assert(same(stored(), complete()) && same(t.service.bleRecord_, complete()));
   }
+  static void itIsSavedAfterMonthsOfUptime() {
+    resetHost();
+    const uint64_t before = host::nowMs;
+    host::nowMs = 0x90000000U;  // Past half of the clock's range.
+    {
+      LaMarzoccoBleRecordTest t;
+      t.boot();
+      t.run(1000);
+      assert(t.service.setBleFallback(false));
+      t.run(1000);
+      assert(stored().fallback == 0);
+    }
+    host::nowMs = before;
+  }
   static void switchedOffItIsKept() {  // F40
     resetHost();
     assert(saveLaMarzoccoBle(complete()));
@@ -169,6 +183,7 @@ int main() {
   using Test = openbrewbyweight::LaMarzoccoBleRecordTest;
   Test::storage();
   Test::aRestartKeepsTheMachine();
+  Test::itIsSavedAfterMonthsOfUptime();
   Test::switchedOffItIsKept();
   Test::theOptionIsKept();
   Test::anotherMachineErasesIt();
