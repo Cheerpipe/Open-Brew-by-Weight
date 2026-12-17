@@ -924,6 +924,32 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     t.run(15000);
     assert(t.waiting() && t.service.websocketStatus(false).subscribed);
   }
+  // The companion's feed is the cloud's: it takes the state back, and an old
+  // OFF of its own is refused, like the controller's own connection.
+  static void theCompanionBringsTheCloudBack() {  // F24
+    for (const bool agrees : {true, false}) {
+      LaMarzoccoBleRouteTest t;
+      t.cut();
+      t.run(60000);
+      assert(t.bluetooth());
+      host::onWait = [&t] { t.service.companionPing(true); };
+      t.network(true);  // The controller's own way to the cloud stays closed.
+      t.service.companionLink(true, true);
+      t.service.companionCredentials(t.service.companionOutbox().credentialsGeneration, true);
+      t.service.companionUpstream(true, 7, 3000);
+      for (int i = 0; i < 30 && t.service.companionRouteStatus().route != LaMarzoccoCompanionRoute::PENDING; ++i) t.run(1000);
+      assert(t.service.companionRouteStatus().route == LaMarzoccoCompanionRoute::PENDING);
+      cJSON *full = cJSON_Parse(machineDashboard(agrees, 930).c_str());
+      assert(t.service.companionState(LaMarzoccoCompanionStateKind::FULL, 7, 0, full, t.service.companionIngress()));
+      cJSON_Delete(full);
+      t.run(10000);
+      assert(t.service.companionRouteStatus().route == LaMarzoccoCompanionRoute::COMPANION);
+      assert(t.status().assumedPower == LaMarzoccoAssumedPower::ON && t.fromCloud() == agrees);
+      t.run(70000);
+      assert(blesim::link.connected != agrees && t.status().effectiveOn);
+      host::onWait = {};
+    }
+  }
   static void aStandbyWithdrawnWhileTheCloudIsRead() {
     auto settings = account();
     settings.standbyWhenIdle = true;
@@ -1043,6 +1069,7 @@ int main() {
   Test::nothingLeavesAfterItIsWithdrawn();
   Test::anOrderOnItsWayIsAnswered();
   Test::aStandbyWithdrawnWhileTheCloudIsRead();
+  Test::theCompanionBringsTheCloudBack();
   Test::aCommandThatWaitsHoldsNoCloud();
   Test::theLatestRequestWins();
   Test::anOldRequestExpires();
