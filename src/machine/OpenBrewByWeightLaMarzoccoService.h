@@ -32,7 +32,7 @@ class OpenBrewByWeightLaMarzoccoService {
       if (pause) disconnectGeneration_.fetch_add(1, std::memory_order_acq_rel);
     }
     if (pause || powerActive_.load() || temperatureActive_.load())
-      abortRequested_.store(true, std::memory_order_release);
+      cancelWork();
     if (task_ != nullptr) xTaskNotifyGive(task_);
   }
   // Control task: paddle activity or a busy machine withdraws a standby a
@@ -274,6 +274,12 @@ class OpenBrewByWeightLaMarzoccoService {
                   LaMarzoccoError error, uint32_t delayMs,
                   bool retryable = true, bool exhausted = false);
   void dropPowerLocked(const char *reason);
+  // A local rule or a newer request stops the work in progress on every route.
+  // Losing the cloud stops only its call: abortRequested_ alone.
+  void cancelWork() {
+    workCanceled_.store(true, std::memory_order_release);
+    abortRequested_.store(true, std::memory_order_release);
+  }
 
   mutable TaskMutex mux_;
   LaMarzoccoPersistedSettings config_ = {};
@@ -364,7 +370,8 @@ class OpenBrewByWeightLaMarzoccoService {
   std::atomic<bool> observationActive_{false};
   std::atomic<bool> temperatureActive_{false};
   std::atomic<bool> powerActive_{false};
-  std::atomic<bool> abortRequested_{false};
+  std::atomic<bool> abortRequested_{false};  // Stops the cloud call in progress.
+  std::atomic<bool> workCanceled_{false};    // See cancelWork().
   std::atomic<uint32_t> disconnectGeneration_{0};
   std::atomic<uint32_t> shotGeneration_{0};
   std::atomic<uint32_t> activityGeneration_{0};

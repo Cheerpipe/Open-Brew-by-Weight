@@ -294,7 +294,7 @@ void OpenBrewByWeightLaMarzoccoService::applyPushLocked(const LaMarzoccoObservat
       const bool powerHeld = cleaningBlocksLocked(desiredPower_.request);
       if (powerHeld) desiredPower_ = {};
       if (temperatureActive_.load() || (powerHeld && powerActive_.load()))
-        abortRequested_.store(true, std::memory_order_release);
+        cancelWork();
     }
   }
   status.publishLatencyMs = millis() - receivedAt;
