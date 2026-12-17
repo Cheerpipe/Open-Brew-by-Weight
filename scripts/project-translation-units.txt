@@ -31,4 +31,5 @@ src/machine/OpenBrewByWeightMachineIntegration.cpp | integration=none
 src/machine/OpenBrewByWeightLaMarzoccoIntegration.cpp | integration=la_marzocco_cloud
 src/machine/OpenBrewByWeightLaMarzoccoService.cpp | integration=la_marzocco_cloud
 src/machine/OpenBrewByWeightLaMarzoccoObservation.cpp | integration=la_marzocco_cloud
+src/machine/OpenBrewByWeightLaMarzoccoBle.cpp | integration=la_marzocco_cloud
 src/openBrewByWeight.cpp

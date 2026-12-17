@@ -130,7 +130,33 @@ void OpenBrewByWeightLaMarzoccoService::storeBleToken(const cJSON *things, const
     serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth token received");
 }
 
+// Learns the machine's address from what the scale's search hears anyway.
+void OpenBrewByWeightLaMarzoccoService::learnBleAddress() {
+  char serial[sizeof(bleRecord_.serial)];
+  bool wanted;
+  {
+    TaskLockGuard lock(mux_);
+    wanted = bleRecord_.fallback && bleRecord_.serial[0] != '\0' && !bleRecord_.address.known;
+    memcpy(serial, bleRecord_.serial, sizeof(serial));
+  }
+  if (!wanted) {
+    ble_.stopLearning();
+    return;
+  }
+  ble_.learnAddress(serial);
+  LaMarzoccoBleAddress address;
+  if (!ble_.takeAddress(address)) return;
+  {
+    TaskLockGuard lock(mux_);
+    if (strcmp(bleRecord_.serial, serial) != 0) return;
+    bleRecord_.address = address;
+    bleRecordDirty_ = true;
+  }
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth address learned");
+}
+
 void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
+  learnBleAddress();
   if (bleTokenDue()) requestBleToken();
   {
     // The machine's own brew range, so a preset can be applied without the cloud.

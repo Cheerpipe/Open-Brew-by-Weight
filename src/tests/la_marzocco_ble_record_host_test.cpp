@@ -108,6 +108,40 @@ struct LaMarzoccoBleRecordTest : LaMarzoccoServiceHarness {
     t.run(la_marzocco_timing::kExhaustedCooldownMs);
     assert(present() && host::logged("Bluetooth record not saved") == 1);
   }
+  static void theAddressIsHeardNotSearched() {  // F30
+    resetHost();
+    {
+      LaMarzoccoBleRecordTest t;
+      t.boot();
+      t.run(1000);
+      blesim::advertise("MICRA_MR009999", 7);
+      blesim::advertise("BOOKOO_SC", 8);
+      t.run(1000);
+      assert(!t.service.bleRecord_.address.known && blesim::subscriber != nullptr);
+      blesim::advertise("MICRA_MR001234", 9, 1);
+      blesim::advertise("MICRA_MR009999", 7);
+      t.run(1000);
+      const auto address = stored().address;
+      assert(address.known && address.type == 1 && address.value[5] == 9);
+      assert(blesim::subscriber == nullptr);  // Nothing listens once it is known.
+    }
+    LaMarzoccoBleRecordTest t;
+    t.boot();
+    t.run(1000);
+    assert(blesim::subscriber == nullptr && t.service.bleRecord_.address.known);
+    // Another machine is learned from the start.
+    t.service.publishConfig(account("MR009999"), 2);
+    t.run(1000);
+    assert(blesim::subscriber != nullptr);
+    blesim::advertise("MICRA_MR001234", 9);
+    blesim::advertise("MICRA_MR009999", 7);
+    t.run(1000);
+    assert(stored().address.value[5] == 7);
+    // Off, nothing is heard.
+    t.service.bleRecord_.forgetMachine();
+    t.run(1000);
+    assert(blesim::subscriber == nullptr);
+  }
 };
 }  // namespace openbrewbyweight
 
@@ -119,4 +153,5 @@ int main() {
   Test::anotherMachineErasesIt();
   Test::anAccountRemovedBeforeItWasErased();
   Test::itIsWrittenOnlyWhileIdle();
+  Test::theAddressIsHeardNotSearched();
 }

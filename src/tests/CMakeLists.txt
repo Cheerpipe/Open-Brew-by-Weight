@@ -70,6 +70,9 @@ host_test(ble_runtime_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_BLE_RUNTIME_HOST
 target_include_directories(ble_runtime_host_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 set_tests_properties(ble_runtime_host_test PROPERTIES LABELS "host;ble;concurrency")
 
+host_test(ble_advertisement_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_BLE_RUNTIME_HOST_TEST)
+target_include_directories(ble_advertisement_host_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+set_tests_properties(ble_advertisement_host_test PROPERTIES LABELS "host;ble;concurrency")
 host_test(ble_lease_host_test)
 set_tests_properties(ble_lease_host_test PROPERTIES LABELS "host;ble;concurrency")
 

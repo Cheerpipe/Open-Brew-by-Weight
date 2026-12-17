@@ -1,7 +1,7 @@
 #pragma once
 
 #include "OpenBrewByWeightLaMarzoccoSettings.h"
-#include "OpenBrewByWeightLaMarzoccoBleRecord.h"
+#include "OpenBrewByWeightLaMarzoccoBle.h"
 #include "OpenBrewByWeightLaMarzoccoTypes.h"
 #include "OpenBrewByWeightMachineIntegration.h"
 #include "OpenBrewByWeightLaMarzoccoCompanion.h"
@@ -196,6 +196,7 @@ class OpenBrewByWeightLaMarzoccoService {
   bool bleTokenDue();
   void requestBleToken();
   void storeBleToken(const cJSON *things, const char *serial);
+  void learnBleAddress();
   void adoptBleMachineLocked(const LaMarzoccoPersistedSettings &settings);
   void waitRetry(uint32_t delayMs);
   void execute(PendingRequest &pending);
@@ -414,6 +415,7 @@ class OpenBrewByWeightLaMarzoccoService {
   // the token may be requested again (0: not requested since the start).
   uint32_t cloudSteadySinceMs_ = 0, bleTokenRetryAtMs_ = 0;
   bool cloudSteady_ = false;
+  OpenBrewByWeightLaMarzoccoBle ble_;  // Cloud task only.
   bool bleRecordLoaded_ = false, bleRecordDirty_ = false;
   // Lock-free mirrors: no link means the cloud task skips the route entirely,
   // and command paths read the route without taking mux_.

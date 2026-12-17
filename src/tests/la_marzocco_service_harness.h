@@ -35,6 +35,8 @@ inline unsigned logged(const std::string &text) {
 #include "machine/OpenBrewByWeightLaMarzoccoService.cpp"
 #undef gettimeofday
 #include "machine/OpenBrewByWeightLaMarzoccoObservation.cpp"
+#include "la_marzocco_ble_sim.h"
+#include "machine/OpenBrewByWeightLaMarzoccoBle.cpp"
 
 uint8_t firmwareModeRaw = static_cast<uint8_t>(openbrewbyweight::FirmwareMode::FULL);
 uint32_t millis() { return static_cast<uint32_t>(host::nowMs); }
@@ -251,6 +253,7 @@ struct LaMarzoccoServiceHarness {
     machine = {};
     cloud = {};
     persistence_host::reset();
+    blesim::reset();
     firmwareModeRaw = static_cast<uint8_t>(FirmwareMode::FULL);
     for (auto *flag : {&outboundAcquisitionHeld, &outboundShotActive, &outboundScaleConnected,
                        &outboundMaintenance, &outboundScaleSetup, &outboundBleQuiet}) flag->store(false);
