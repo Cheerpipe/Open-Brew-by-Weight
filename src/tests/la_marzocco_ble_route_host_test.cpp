@@ -530,6 +530,7 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
       assert(!blesim::link.connected && t.service.ble_.state() == LaMarzoccoBleState::IDLE);
     }
     assert(blesim::called("connect") == 1);
+    assert(t.service.bleStatus().failures == 0 && host::logged("link lost") == 0);  // It closed the link itself.
     t.run(40000);  // Abandoned.
     assert(t.bluetooth());
   }

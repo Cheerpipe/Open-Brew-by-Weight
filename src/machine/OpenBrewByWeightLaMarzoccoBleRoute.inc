@@ -391,7 +391,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
     bleFailures_ = 0;
     if (bleReading_ || (!orderPowerOverBle(facts, now) && !orderTargetOverBle(facts, now))) readBleState(facts, now);
   } else if (ble_.state() == LaMarzoccoBleState::IDLE) {
-    if (bleOpening_ || bleRouteLink_) noteBleLinkLost(facts, now);
+    if ((bleOpening_ || bleRouteLink_) && ble_.lastError() != LaMarzoccoBleError::NONE) noteBleLinkLost(facts, now);
     bleRouteLink_ = bleOpening_ = bleReading_ = bleOrdering_ = false;
     // An open link survives the setup network; a new one waits for it to close.
     if (!facts.cloudPaused && !apActive_.load(std::memory_order_acquire) && !bleTokenRefused_ &&
