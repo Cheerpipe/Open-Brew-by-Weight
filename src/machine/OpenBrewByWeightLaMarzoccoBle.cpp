@@ -333,7 +333,7 @@ void OpenBrewByWeightLaMarzoccoBle::beginClosing() {
   // The answer is the final event either way; without one the link is LOST.
   terminated_ = connected;
   if (connected) (void)ble_gap_terminate(handle, BLE_ERR_REM_USER_CONN_TERM);
-  else if (gTurn.load() != 0) (void)ble_gap_conn_cancel();
+  else if (bleLeaseKeep(gTurn.load())) (void)ble_gap_conn_cancel();  // Never the scale's.
 }
 
 void OpenBrewByWeightLaMarzoccoBle::connect() {

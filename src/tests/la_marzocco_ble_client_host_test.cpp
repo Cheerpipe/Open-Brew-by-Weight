@@ -144,6 +144,18 @@ static void anAttemptThatNeverEnds() {  // F05, F06
   c.ended(Error::CONNECT_TIMEOUT);
   assert(blesim::called("find") == 1 && blesim::called("connect") == 1);
 }
+static void aLateCloseLeavesTheScalesAttemptAlone() {
+  Client c;
+  blesim::faults.silentAttempt = true;
+  assert(c.open());
+  c.run(1000);
+  nowMs += kBleFirmLeaseMs;  // The worker was busy and the turn ended by itself.
+  const BleLease scale = bleLeaseTryAcquire(true);
+  assert(scale != 0);
+  c.ble.service();
+  assert(c.ble.state() == State::CLOSING && blesim::called("cancel") == 0);
+  bleLeaseRelease(scale);
+}
 static void aSlowLongAnswerIsNotSilence() {
   Client c;
   c.connect();
@@ -333,6 +345,7 @@ int main() {
   aBusyRadioEndsTheWait();
   anAbsentMachine();
   anAttemptThatNeverEnds();
+  aLateCloseLeavesTheScalesAttemptAlone();
   aSlowLongAnswerIsNotSilence();
   aConnectionThatArrivesLate();
   theHostRefuses();
