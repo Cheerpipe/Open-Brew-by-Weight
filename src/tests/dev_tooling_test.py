@@ -1201,6 +1201,8 @@ assert [name for name, _ in host_lane] == [
 for preset, lane in (("asan-ubsan", asan_lane), ("tsan", tsan_lane)):
     assert [name for name, _ in lane] == [
         f"{stage}-{preset}" for stage in ("configure", "build", "test")], lane
+# A label that selects no test must fail the profile, not pass it.
+assert "--no-tests=error" in dev_module["cmake_steps"]("normal", "ota")[-1][1]
 assert [name for name, _ in web_lane] == ["http-route-capacity", "web-budgets",
                                           "web-contracts"], web_lane
 assert [[name for name, _ in lane] for lane in pair_lanes] == [

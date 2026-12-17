@@ -40,7 +40,7 @@ if(OPENBREWBYWEIGHT_SANITIZER)
 endif()
 
 function(host_test name)
-  cmake_parse_arguments(ARG "" "LABEL;SOURCE" "SOURCES;DEFINITIONS;ARGS;CASES" ${ARGN})
+  cmake_parse_arguments(ARG "" "SOURCE" "LABEL;SOURCES;DEFINITIONS;ARGS;CASES" ${ARGN})
   if(NOT ARG_SOURCE)
     set(ARG_SOURCE ${name}.cpp)
   endif()
@@ -68,7 +68,6 @@ host_test(scheduled_restart_host_test LABEL "host;control;time")
 host_test(ble_runtime_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_BLE_RUNTIME_HOST_TEST
   LABEL "host;ble;concurrency")
 target_include_directories(ble_runtime_host_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-set_tests_properties(ble_runtime_host_test PROPERTIES LABELS "host;ble;concurrency")
 
 host_test(ble_advertisement_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_BLE_RUNTIME_HOST_TEST)
 target_include_directories(ble_advertisement_host_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -197,7 +196,6 @@ host_test(nimble_client_test
     "${ble_dir}/src/nimble/NimbleResilience.cpp" ${scale_protocol_sources}
   DEFINITIONS ESPRESSO_SCALE_BLE_HOST_TEST LABEL "host;ble;concurrency")
 target_include_directories(nimble_client_test PRIVATE "${ble_dir}/tests/stubs" "${ble_dir}/src")
-set_tests_properties(nimble_client_test PROPERTIES LABELS "host;ble;concurrency")
 # The scale client's radio calls, in order, against a recording.
 host_test(nimble_call_sequence_test
   SOURCE "${ble_dir}/tests/nimble_call_sequence_test.cpp"
@@ -274,7 +272,6 @@ host_test(la_marzocco_route_host_test LABEL "host;ble;network;control")
 host_test(la_marzocco_ble_protocol_host_test LABEL "host;ble")
 target_include_directories(la_marzocco_ble_protocol_host_test PRIVATE "${CJSON_INCLUDE_DIR}")
 target_link_libraries(la_marzocco_ble_protocol_host_test PRIVATE "${CJSON_LIBRARY}")
-set_tests_properties(la_marzocco_ble_protocol_host_test PROPERTIES LABELS "host;ble")
 host_test(la_marzocco_websocket_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_HOST_TEST
   SOURCES "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoccoObservation.cpp"
   LABEL "host;network;control;concurrency")

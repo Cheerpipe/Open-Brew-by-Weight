@@ -596,7 +596,7 @@ def validate_firmware_options(stages: tuple[str, ...], args: list[str]) -> None:
 
 
 def cmake_steps(preset: str, label: str | None = None) -> list[tuple[str, list[str]]]:
-    tests = ["ctest", "--preset", preset, "-j", str(os.cpu_count() or 1)]
+    tests = ["ctest", "--preset", preset, "--no-tests=error", "-j", str(os.cpu_count() or 1)]
     if label:
         tests += ["-L", label]
     return [
