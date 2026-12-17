@@ -132,7 +132,7 @@ class OpenBrewByWeightLaMarzoccoService {
     bool present = false;
     bool commandAccepted = false;
     bool commandRefused = false;  // The machine refused it once; it is sent once more.
-    // Manual only: it canceled a command the cloud may have received anyway.
+    // It canceled a command the cloud may have received anyway.
     bool canceledInFlight = false;
   };
   // What the worker logs after its lock: a power command dropped before it

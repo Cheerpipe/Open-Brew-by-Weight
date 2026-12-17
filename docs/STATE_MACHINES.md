@@ -1212,7 +1212,9 @@ commands; they require a new trigger after the shot. Temperature and power
 commands are skipped without network I/O when a WebSocket-mode CURRENT status
 already holds the requested value from evidence accepted on the live
 subscription (`temperatureTrusted`/`powerTrusted`, cleared by every fence
-invalidation, including rejected pushes). A cloud-offline machine defers a
+invalidation, including rejected pushes). A power command that canceled another
+one being sent is never skipped: the cloud may already have the canceled one, so
+the last state read does not settle the result. A cloud-offline machine defers a
 temperature target locally and drops power commands. Exhausted command cycles
 stop after `kMaxCommandCycles` (3) while the machine is online. When initialization coalesces
 with post-wake reconciliation, reconciliation uses the request-time field

@@ -2639,7 +2639,7 @@ struct LaMarzoccoWebSocketTest {
     finish(service);
     TaskMutex::hostObserver = nullptr;
   }
-  static void manualCommandReplacesOneBeingSent() {
+  static void commandReplacesOneBeingSent(LaMarzoccoRequestOrigin origin) {
     // Off arrives while On is on its way: On is canceled, but the cloud may
     // already have it, so Off is sent although the machine still reads as off.
     now = 1000;
@@ -2651,7 +2651,7 @@ struct LaMarzoccoWebSocketTest {
     service.task_ = &service;
     service.manualPower_ = true;
     LaMarzoccoRequest request;
-    request.origin = LaMarzoccoRequestOrigin::MANUAL;
+    request.origin = origin;
     const auto queue = [&](LaMarzoccoRequestType type) {
       request.type = type;
       return service.queue(request);
@@ -2784,6 +2784,8 @@ int main() {
   openbrewbyweight::LaMarzoccoWebSocketTest::companionSyncHoldSilence();
   openbrewbyweight::LaMarzoccoWebSocketTest::companionBasisLoss();
   openbrewbyweight::LaMarzoccoWebSocketTest::companionCommands();
-  openbrewbyweight::LaMarzoccoWebSocketTest::manualCommandReplacesOneBeingSent();
+  for (const auto origin : {openbrewbyweight::LaMarzoccoRequestOrigin::MANUAL,
+                            openbrewbyweight::LaMarzoccoRequestOrigin::SCALE})
+    openbrewbyweight::LaMarzoccoWebSocketTest::commandReplacesOneBeingSent(origin);
   openbrewbyweight::LaMarzoccoWebSocketTest::companionConcurrentFeed();
 }
