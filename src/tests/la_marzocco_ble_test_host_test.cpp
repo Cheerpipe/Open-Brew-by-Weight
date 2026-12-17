@@ -129,6 +129,49 @@ struct LaMarzoccoBleTestTest : LaMarzoccoServiceHarness {
     t.run(6 * 3600000);
     assert(blesim::calls.empty() && !powerBleClientBusy.load() && bleLeaseYieldableRefusals() == 0);
   }
+  static void setupStartsOver() {
+    LaMarzoccoBleTestTest t;
+    t.run(la_marzocco_timing::kCloudSteadyMs);
+    const auto address = t.service.bleRecord_.address;
+    assert(t.press(Test::CONNECT) == "ok" && requested("GET things") == 0);
+    assert(t.service.startBleTest(Test::SETUP) == Refusal::NONE);
+    t.run(90000);  // It asks for the token once and waits to hear the machine.
+    assert(!blesim::link.connected && requested("GET things") == 1 && t.service.bleTestStatus().running);
+    assert(!t.service.bleRecord_.address.known && blesim::called("connect") == 1);
+    assert(t.service.startBleTest(Test::SETUP) == Refusal::BUSY);
+    blesim::advertise("MICRA_MR001234", 9);
+    t.run(1000);
+    const LaMarzoccoBleTestStatus status = t.service.bleTestStatus();
+    assert(!status.running && std::strcmp(status.result, "ok") == 0);
+    assert(status.durationMs >= 90000 && status.durationMs < 92000);
+    assert(t.service.bleRecord_.address.value[5] == 9 && t.service.bleRecord_.token == machine.token);
+    assert(t.service.bleUsable_);
+
+    // Without a new token the one it had still serves.
+    t.service.bleRecord_.address = address;
+    cloud.listsToken = false;
+    assert(t.press(Test::SETUP) == "no_token" && t.service.bleRecord_.token == machine.token);
+    blesim::advertise("MICRA_MR001234", 9);
+    t.run(1000);
+    assert(t.service.bleRecord_.address.known && t.service.bleUsable_);
+
+    // Nothing is forgotten with the fallback off or the cloud down.
+    assert(t.service.setBleFallback(false) && t.press(Test::SETUP) == "not_possible");
+    assert(t.service.setBleFallback(true));
+    cloud.reachable = false;
+    t.network(false);
+    t.run(1000);
+    assert(t.press(Test::SETUP, 1000) == "no_token" && t.service.bleRecord_.address.known);
+  }
+  static void setupEndsWithItsMachine() {
+    LaMarzoccoBleTestTest t(false);  // It can also be asked before the first one ends.
+    assert(t.service.startBleTest(Test::SETUP) == Refusal::NONE);
+    t.run(2000);
+    assert(t.service.bleTestStatus().running);
+    t.service.publishConfig(account("MR009999"), 2);
+    t.run(2000);
+    assert(std::strcmp(t.service.bleTestStatus().result, "canceled") == 0 && !t.service.bleTokenRefused_);
+  }
   static void anotherMachineClosesIt() {  // F29
     LaMarzoccoBleTestTest t;
     assert(t.press(Test::CONNECT) == "ok");
@@ -148,5 +191,7 @@ int main() {
   Test::aShotStopsTheOrder();
   Test::aForgottenLinkCloses();
   Test::theRouteKeepsATestsLink();
+  Test::setupStartsOver();
+  Test::setupEndsWithItsMachine();
   Test::anotherMachineClosesIt();
 }

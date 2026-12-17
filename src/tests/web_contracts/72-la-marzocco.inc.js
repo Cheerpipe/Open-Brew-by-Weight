@@ -1239,7 +1239,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   const vm = require('vm');
   const read = (file) => fs.readFileSync(path.join(sketchDir, file), 'utf8');
   const source = read('web/js/diagnostic.js'), route = read('machine/OpenBrewByWeightLaMarzoccoBleTest.inc');
-  const actions = ['connect', 'disconnect', 'on', 'off', 'read'];
+  const actions = ['connect', 'disconnect', 'on', 'off', 'read', 'setup'];
   const buttons = actions.map((bleTest) => ({dataset: {bleTest}}));
   const dom = {bleTestResult: {}, bleTestHint: {}, bleTestButtons: {children: buttons}};
   const context = vm.createContext({$: (id) => dom[id], R: {webUiOwner: true},
@@ -1257,12 +1257,12 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   assert.deepEqual(show(), actions);
   assert.equal(dom.bleTestResult.textContent, text('_none'));
   assert.deepEqual(buttons.map((button) => button.textContent), text('_actions').split('|'));
-  assert.deepEqual(show({ble: {state: 'idle'}}), ['connect']);
-  assert.deepEqual(show({ble: {token: false}}), []);
-  assert.deepEqual(show({ble: {state: 'idle', address: false}}), []);
+  assert.deepEqual(show({ble: {state: 'idle'}}), ['connect', 'setup']);
+  assert.deepEqual(show({ble: {token: false}}), ['setup']);
+  assert.deepEqual(show({ble: {state: 'idle', address: false}}), ['setup']);
   assert.deepEqual(show({test: {action: 'on', running: true, result: 'running'}}), []);
   assert.equal(dom.bleTestResult.textContent, 'Turn machine on: ' + text('_running'));
-  assert.deepEqual(show({power: false}), ['connect', 'disconnect', 'read']);
+  assert.deepEqual(show({power: false}), ['connect', 'disconnect', 'read', 'setup']);
   assert.equal(dom.bleTestHint.textContent, text('_power_off'));
   context.R.webUiOwner = false;
   assert.deepEqual(show(), []);
@@ -1270,7 +1270,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   // Every result the firmware writes literally; the rest are link errors.
   const results = [...new Set([...route.matchAll(/finishBleTest\("([a-z_]+)"\)/g)].map((match) => match[1]))];
   assert.deepEqual(results.sort(),
-      ['already', 'canceled', 'not_confirmed', 'not_connected', 'not_possible', 'ok']);
+      ['already', 'canceled', 'no_token', 'not_confirmed', 'not_connected', 'not_possible', 'ok']);
   const shown = results.map((result) => {
     show({test: {action: 'read', result, durationMs: 340}});
     return dom.bleTestResult.textContent.split(': ')[1].split(' · ')[0];
@@ -1278,6 +1278,8 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   assert.deepEqual([...shown].sort(), text('_results').split('|').sort());
   show({test: {action: 'read', result: 'ok', durationMs: 340, power: 'off'}});
   assert.equal(dom.bleTestResult.textContent, 'Read state: Done · the machine is off · 0.3 s');
+  show({test: {action: 'setup', result: 'ok', durationMs: 48200, power: 'off'}});
+  assert.equal(dom.bleTestResult.textContent, 'Setup: Done · 48.2 s');
   show({test: {action: 'connect', result: 'token_refused', durationMs: 4200}});
   assert.equal(dom.bleTestResult.textContent, 'Connect: The machine refused the access token · 4.2 s');
   for (const action of actions) assert(laMarzoccoDiagnosticHtml.includes(`data-ble-test="${action}"`), action);

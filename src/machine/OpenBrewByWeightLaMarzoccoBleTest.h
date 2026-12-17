@@ -8,10 +8,10 @@
 
 namespace openbrewbyweight {
 
-enum class LaMarzoccoBleTest : uint8_t { NONE, CONNECT, DISCONNECT, POWER_ON, POWER_OFF, READ };
+enum class LaMarzoccoBleTest : uint8_t { NONE, CONNECT, DISCONNECT, POWER_ON, POWER_OFF, READ, SETUP };
 enum class LaMarzoccoBleTestRefusal : uint8_t { NONE, NOT_READY, POWER_DISABLED, CYCLE_ACTIVE, BUSY };
 
-inline constexpr const char *kLaMarzoccoBleTestNames[] = {"none", "connect", "disconnect", "on", "off", "read"};
+inline constexpr const char *kLaMarzoccoBleTestNames[] = {"none", "connect", "disconnect", "on", "off", "read", "setup"};
 inline const char *laMarzoccoBleTestName(LaMarzoccoBleTest test) {
   return kLaMarzoccoBleTestNames[static_cast<uint8_t>(test)];
 }

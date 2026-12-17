@@ -125,7 +125,7 @@ function renderLaMarzoccoBluetooth(route, ble) {
 }
 
 // Temporary: the Bluetooth test buttons. A test runs over Bluetooth alone.
-const bleTests = ["connect", "disconnect", "on", "off", "read"];
+const bleTests = ["connect", "disconnect", "on", "off", "read", "setup"];
 function renderBleTest(s) {
   const test = s.laMarzocco.bleTest,
     ble = s.laMarzocco.bluetooth;
@@ -133,7 +133,15 @@ function renderBleTest(s) {
   const pick = (key, index) => key.split("|")[index],
     label = (action) =>
       pick(__WEBUI_TEXT__("diagnostic.ble_test_actions"), bleTests.indexOf(action)),
-    results = ["ok", "already", "not_confirmed", "canceled", "not_possible", "not_connected"],
+    results = [
+      "ok",
+      "already",
+      "not_confirmed",
+      "canceled",
+      "not_possible",
+      "not_connected",
+      "no_token",
+    ],
     result = results.indexOf(test.result),
     power = !!s.machineControl?.power,
     linked = ble.state === "ready";
@@ -149,7 +157,7 @@ function renderBleTest(s) {
               : pick(__WEBUI_TEXT__("diagnostic.ble_test_results"), result)) +
             (["on", "off"].includes(test.power) &&
             ["ok", "already"].includes(test.result) &&
-            test.action !== "disconnect"
+            !["disconnect", "setup"].includes(test.action)
               ? " · " +
                 pick(__WEBUI_TEXT__("diagnostic.ble_test_power"), test.power === "on" ? 0 : 1)
               : "") +
@@ -162,9 +170,7 @@ function renderBleTest(s) {
     b.disabled =
       !R.webUiOwner ||
       test.running ||
-      !ble.token ||
-      !ble.address ||
-      (action !== "connect" && !linked) ||
+      (action !== "setup" && (!ble.token || !ble.address || (action !== "connect" && !linked))) ||
       (["on", "off"].includes(action) && !power);
   }
   $("bleTestHint").textContent = power

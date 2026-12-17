@@ -13,7 +13,8 @@ LaMarzoccoBleTestRefusal OpenBrewByWeightLaMarzoccoService::startBleTest(LaMarzo
   const bool allowed = bleAllowed();
   TaskLockGuard lock(mux_);
   if (task_ == nullptr || test == LaMarzoccoBleTest::NONE || !config_.accountConfigured ||
-      bleRecord_.token[0] == '\0' || !bleRecord_.address.known)
+      bleRecord_.serial[0] == '\0' ||
+      (test != LaMarzoccoBleTest::SETUP && (bleRecord_.token[0] == '\0' || !bleRecord_.address.known)))
     return LaMarzoccoBleTestRefusal::NOT_READY;
   LaMarzoccoRequest request;
   request.type = test == LaMarzoccoBleTest::POWER_ON ? LaMarzoccoRequestType::SET_POWER_ON
@@ -76,6 +77,23 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleTest() {
       bleTestLink_ = true;
     } else if (test == LaMarzoccoBleTest::DISCONNECT) {
       releaseBle();
+    } else if (test == LaMarzoccoBleTest::SETUP) {
+      // Starts over as after signing in, except that the token stays until the
+      // cloud sends it again: a failed request must not end the fallback.
+      TaskLockGuard lock(mux_);
+      const bool fallback = bleRecord_.fallback, cloud = cloudDeliversLocked();
+      if (fallback && cloud) {
+        bleRecord_.address = {};
+        bleIdentity_ = identityGeneration_;
+      }
+      lock.unlock();
+      if (!fallback) return finishBleTest("not_possible");
+      if (!cloud) return finishBleTest("no_token");
+      ble_.close();
+      bleTestLink_ = false;
+      bleTokenRefused_ = true;  // Asks for it again.
+      bleTokenRetryAtMs_ = 0;
+      bleFailures_ = 0;
     } else if (!ble_.linked()) {
       finishBleTest("not_connected");
       return;
@@ -104,6 +122,18 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleTest() {
         finishBleTest("ok");
       }
       break;
+    case LaMarzoccoBleTest::SETUP: {
+      TaskLockGuard lock(mux_);
+      const bool current = bleRecord_.fallback && bleIdentity_ == identityGeneration_;
+      const bool found = bleRecord_.address.known;
+      lock.unlock();
+      const bool denied = bleTokenRefused_ && bleTokenRetryAtMs_ != 0;
+      if (!current || denied) bleTokenRefused_ = false;
+      if (!current) finishBleTest("canceled");
+      else if (denied) finishBleTest("no_token");
+      else if (found && !bleTokenRefused_) finishBleTest("ok");
+      break;
+    }
     default: {
       const bool power = test != LaMarzoccoBleTest::READ;
       switch (stepBle(bleTestOrder_, power, bleAllowed() && (!power || permitted))) {
