@@ -8,9 +8,9 @@ namespace openbrewbyweight {
 // Callback-safe wakeup; admission itself is published by discovery.
 #if defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
 inline uint32_t hostMachineCloudInhibitCount = 0;
-inline void inhibitMachineIntegrationCloud() { ++hostMachineCloudInhibitCount; }
+inline void interruptMachineIntegration() { ++hostMachineCloudInhibitCount; }
 #else
-void inhibitMachineIntegrationCloud();
+void interruptMachineIntegration();
 #endif
 
 struct PersistedSettings;

@@ -85,7 +85,7 @@ void publishMachineIntegrationNetworkState(bool staConnected, bool apActive,
                               scaleConnecting);
 }
 
-void inhibitMachineIntegrationCloud() { service.inhibitCloud(); }
+void interruptMachineIntegration() { service.inhibitCloud(); }
 
 void requestMachineIntegrationPresetSettings(PresetMachineSettings preset,
                                              uint32_t configGeneration) {

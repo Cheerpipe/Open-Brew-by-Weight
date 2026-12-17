@@ -1,7 +1,7 @@
 #include "OpenBrewByWeightMachineIntegration.h"
 
 namespace openbrewbyweight {
-void inhibitMachineIntegrationCloud() {}
+void interruptMachineIntegration() {}
 
 bool initializeMachineIntegration() { return true; }
 void publishMachineIntegrationConfig([[maybe_unused]] const PersistedSettings &settings,

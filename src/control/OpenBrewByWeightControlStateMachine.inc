@@ -218,7 +218,7 @@ void beginCycle(ControlSource source = ControlSource::PHYSICAL) {
       automaticBbw ? machineCloseLimitMs(session.config.operationalWallMs)
                    : HARD_MAX_CIRCUIT_CLOSED_MS;
   outboundShotActive.store(true, std::memory_order_release);
-  inhibitMachineIntegrationCloud();
+  interruptMachineIntegration();
   if (!servicePowerManagement() ||
       !machineRequestStart(closeLimitMs, source == ControlSource::WEB)) {
     shotTrace().discard(static_cast<uint8_t>(EndReason::RELAY_SAFETY_FAILURE), millis());
@@ -609,7 +609,7 @@ void promoteRinseToManualShot() {
   session.retareEnded = true;
   session.bbwProtectionEnded = true;
   outboundShotActive.store(true, std::memory_order_release);
-  inhibitMachineIntegrationCloud();
+  interruptMachineIntegration();
   addDebugEvent(DebugCategory::STATE, DebugCode::MANUAL_CYCLE_STARTED);
   transitionTo(StopperState::MANUAL_NO_SCALE);
 }

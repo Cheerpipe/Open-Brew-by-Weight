@@ -142,7 +142,7 @@ void publishControlGate() {
   const bool actualShot = session.active &&
       (stopperState == StopperState::BREW || stopperState == StopperState::MANUAL_NO_SCALE);
   const bool wasShot = outboundShotActive.exchange(actualShot, std::memory_order_acq_rel);
-  if (actualShot && !wasShot) inhibitMachineIntegrationCloud();
+  if (actualShot && !wasShot) interruptMachineIntegration();
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
   networkManager.syncControlCriticalRf(next.activeCycle || next.relayClosed, true);
 #endif
