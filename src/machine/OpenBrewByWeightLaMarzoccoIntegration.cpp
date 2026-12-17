@@ -273,6 +273,7 @@ uint32_t machineIntegrationStandbyUndelivered() {
 LaMarzoccoStatus machineIntegrationStatus() { return service.currentStatus(); }
 
 LaMarzoccoCloudCall machineIntegrationCloudCall() { return service.cloudCall(); }
+LaMarzoccoBleStatus machineIntegrationBleStatus() { return service.bleStatus(); }
 LaMarzoccoWebSocketStatus machineIntegrationWebSocketStatus(bool includeTraffic) { return service.websocketStatus(includeTraffic); }
 
 HeapLifecycleAggregate machineIntegrationHeapTelemetry() {

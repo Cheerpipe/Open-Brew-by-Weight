@@ -636,6 +636,13 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
                   static_cast<unsigned long>(call.durationMs),
                   static_cast<unsigned>(call.httpStatus),
                   static_cast<long>(call.transportStatus));
+    const LaMarzoccoBleStatus ble = machineIntegrationBleStatus();
+    delta.field("laMarzocco.bluetooth",
+                "{\"state\":\"%s\",\"error\":\"%s\",\"code\":%ld,\"readAtUtcSec\":%lu,"
+                "\"token\":%s,\"address\":%s}",
+                laMarzoccoBleStateName(ble.state), laMarzoccoBleErrorName(ble.error),
+                static_cast<long>(ble.code), static_cast<unsigned long>(ble.readAtUtcSec),
+                ble.tokenPresent ? "true" : "false", ble.addressKnown ? "true" : "false");
   }
 #endif
   {

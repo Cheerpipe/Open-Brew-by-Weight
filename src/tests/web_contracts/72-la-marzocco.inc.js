@@ -1141,3 +1141,33 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
     throw new Error('Manual machine power must pass Machine control (with no Admin unlock), then the account, idle and busy gates in order, and the service must gate manual requests on Machine control alone while scale requests keep their options');
   }
 }
+// La Marzocco Bluetooth in Diagnostics: every state and error the firmware
+// names has its own text, and the token is reported as present, never shown.
+{
+  const assert = require('assert');
+  const vm = require('vm');
+  const client = fs.readFileSync(path.join(sketchDir, 'machine/OpenBrewByWeightLaMarzoccoBle.cpp'), 'utf8');
+  const names = (fn) => [...client.slice(client.indexOf(`${fn}(`)).match(/names\[\] = \{([^}]+)\}/)[1]
+    .matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const states = names('*laMarzoccoBleStateName'), errors = names('*laMarzoccoBleErrorName');
+  const source = fs.readFileSync(path.join(sketchDir, 'web/js/diagnostic.js'), 'utf8');
+  const dom = Object.fromEntries(['State', 'Read', 'Error', 'Setup'].map((id) => ['dLaMarzoccoBle' + id, {}]));
+  const context = vm.createContext({$: (id) => dom[id], R: {formatWallTimeLocal: String},
+    __WEBUI_TEXT__: (key) => localeReference.strings[key]});
+  vm.runInContext(source.slice(source.indexOf('function renderLaMarzoccoBluetooth('),
+      source.indexOf('// On the companion route the state comes')), context);
+  const show = (ble) => {
+    context.ble = {state: 'idle', error: 'none', code: 0, readAtUtcSec: 0, token: false, address: false, ...ble};
+    vm.runInContext('renderLaMarzoccoBluetooth(ble)', context);
+    return Object.values(dom).map((node) => node.textContent);
+  };
+  const text = (key) => localeReference.strings['diagnostic.bluetooth_' + key].split('|');
+  assert.deepEqual(states.map((state) => show({state})[0]), text('states'));
+  assert.deepEqual(errors.map((error) => show({error})[2]), text('errors'));
+  assert.deepEqual([{}, {token: true}, {token: true, address: true}].map((ble) => show(ble)[3]), text('setups'));
+  assert.equal(show({error: 'link_lost', code: 520})[2], 'The connection was lost · 520');
+  assert(show({readAtUtcSec: 1700000000})[1].startsWith('1700000000'));
+  for (const id of Object.keys(dom)) assert(laMarzoccoDiagnosticHtml.includes(`id="${id}"`), id);
+  const field = laMarzoccoStatusSource.slice(laMarzoccoStatusSource.indexOf('"laMarzocco.bluetooth"'));
+  assert(/ble\.tokenPresent \? "true" : "false"/.test(field.slice(0, 700)) && !/bleRecord|\.token\b/.test(field.slice(0, 700)));
+}

@@ -48,6 +48,50 @@ function renderLaMarzoccoCloudDiagnostic(lm, viaCompanion) {
   renderLaMarzoccoWebSocket(lm, set, viaCompanion);
 }
 
+function renderLaMarzoccoBluetooth(ble) {
+  if (!ble) return;
+  const names = (list, keys, value) => list.split("|")[keys.indexOf(value)] || value;
+  $("dLaMarzoccoBleState").textContent = names(
+    __WEBUI_TEXT__("diagnostic.bluetooth_states"),
+    [
+      "idle",
+      "waiting_radio",
+      "connecting",
+      "preparing",
+      "authenticating",
+      "ready",
+      "busy",
+      "closing",
+      "lost",
+    ],
+    ble.state,
+  );
+  $("dLaMarzoccoBleRead").textContent = ble.readAtUtcSec
+    ? R.formatWallTimeLocal(ble.readAtUtcSec) + __WEBUI_TEXT__("diagnostic.utc_suffix")
+    : __WEBUI_TEXT__("diagnostic.cloud_no_call");
+  $("dLaMarzoccoBleError").textContent =
+    names(
+      __WEBUI_TEXT__("diagnostic.bluetooth_errors"),
+      [
+        "none",
+        "radio_busy",
+        "connect_failed",
+        "connect_timeout",
+        "link_lost",
+        "unsupported",
+        "token_refused",
+        "no_answer",
+        "bad_answer",
+        "no_memory",
+        "host_reset",
+      ],
+      ble.error,
+    ) + (ble.code ? " · " + ble.code : "");
+  $("dLaMarzoccoBleSetup").textContent = __WEBUI_TEXT__("diagnostic.bluetooth_setups").split("|")[
+    !ble.token ? 0 : !ble.address ? 1 : 2
+  ];
+}
+
 // On the companion route the state comes from the companion's feed: the row
 // says so, and the controller's own socket figures (traffic, pong, heap) hide.
 function renderLaMarzoccoWebSocket(lm, set, via) {
@@ -2255,8 +2299,10 @@ export function applyStatus(s) {
   // The account email and machine name ride the Home stream beside the
   // header's cloud indicator; diagnosticStatus() merges every model, so each
   // renderer reads one composed status.
-  if (__LA_MARZOCCO__ && s.laMarzocco)
+  if (__LA_MARZOCCO__ && s.laMarzocco) {
     renderLaMarzoccoCloudDiagnostic(s.laMarzocco, s.companion?.route === "companion");
+    renderLaMarzoccoBluetooth(s.laMarzocco.bluetooth);
+  }
   if (s.companion) renderCompanionDiagnostic(s.companion);
   const sc = s.scale || {};
   applyScaleCommands(sc);

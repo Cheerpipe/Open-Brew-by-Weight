@@ -39,6 +39,16 @@ enum class LaMarzoccoBleError : uint8_t {
 const char *laMarzoccoBleStateName(LaMarzoccoBleState state);
 const char *laMarzoccoBleErrorName(LaMarzoccoBleError error);
 
+// What Diagnostics shows. The token itself never leaves the service.
+struct LaMarzoccoBleStatus {
+  LaMarzoccoBleState state = LaMarzoccoBleState::IDLE;
+  LaMarzoccoBleError error = LaMarzoccoBleError::NONE;  // Of the last attempt or link.
+  int32_t code = 0;
+  uint32_t readAtUtcSec = 0;  // Last state read over Bluetooth; 0 for none.
+  bool tokenPresent = false;
+  bool addressKnown = false;
+};
+
 class OpenBrewByWeightLaMarzoccoBle {
  public:
   // `wake` runs on the host task whenever there is something for service().

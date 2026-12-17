@@ -540,8 +540,8 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
       !diagHtml.includes('<strong>Clock</strong>') ||
       !diagHtml.includes('<strong>Temp current</strong>') ||
       !diagHtml.includes('<strong>Temp peak</strong>') ||
-      // 24 Diagnostics sections and folds, plus the log's Logging settings.
-      (diagHtml.match(/<details/g) || []).length !== 25 ||
+      // 25 Diagnostics sections and folds, plus the log's Logging settings.
+      (diagHtml.match(/<details/g) || []).length !== 26 ||
       // Shot storage is its own section after HEAP and NVS, read when opened.
       diagHtml.indexOf('<summary>HEAP</summary>') > diagHtml.indexOf('<summary>Shot storage</summary>') ||
       diagHtml.indexOf('<summary>Shot storage</summary>') > diagHtml.indexOf('<summary>Date and time</summary>') ||

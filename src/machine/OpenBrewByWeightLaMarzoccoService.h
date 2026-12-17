@@ -90,6 +90,7 @@ class OpenBrewByWeightLaMarzoccoService {
                               const char *refusal = nullptr);
   LaMarzoccoCompanionOutbox companionOutbox() const;
   LaMarzoccoCompanionRouteStatus companionRouteStatus() const;
+  LaMarzoccoBleStatus bleStatus() const;
   bool companionCopyCredentials(uint32_t generation, char *email, size_t emailCapacity,
                                 char *password, size_t passwordCapacity, char *serial,
                                 size_t serialCapacity) const;
@@ -409,6 +410,7 @@ class OpenBrewByWeightLaMarzoccoService {
     bool syncHold = false;  // the companion is silent: no ping to miss
     bool release = false;  // the cloud worker frees the direct session once per switch
   } companion_;
+  LaMarzoccoBleStatus bleStatus_;  // Protected by mux_; the cloud task writes it.
   LaMarzoccoBleRecord bleRecord_;  // Protected by mux_, like the three below.
   uint32_t bleRecordRetryAtMs_ = 0;
   // Cloud task only: since when the cloud has been steady, and the next time

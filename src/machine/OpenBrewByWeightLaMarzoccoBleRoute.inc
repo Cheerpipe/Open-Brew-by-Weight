@@ -155,11 +155,17 @@ void OpenBrewByWeightLaMarzoccoService::learnBleAddress() {
   serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth address learned");
 }
 
+LaMarzoccoBleStatus OpenBrewByWeightLaMarzoccoService::bleStatus() const {
+  TaskLockGuard lock(mux_);
+  return bleStatus_;
+}
+
 void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
+  ble_.service();
   learnBleAddress();
   if (bleTokenDue()) requestBleToken();
   {
-    // The machine's own brew range, so a preset can be applied without the cloud.
+    // The machine's own brew range is kept, so a preset can be applied without the cloud.
     TaskLockGuard lock(mux_);
     if (published_.targetMinDeciC != 0 && bleRecord_.serial[0] != '\0' &&
         (bleRecord_.targetMinDeciC != published_.targetMinDeciC ||
@@ -168,6 +174,11 @@ void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
       bleRecord_.targetMaxDeciC = published_.targetMaxDeciC;
       bleRecordDirty_ = true;
     }
+    bleStatus_.state = ble_.state();
+    bleStatus_.error = ble_.lastError();
+    bleStatus_.code = ble_.lastCode();
+    bleStatus_.tokenPresent = bleRecord_.token[0] != '\0';
+    bleStatus_.addressKnown = bleRecord_.address.known;
   }
   saveBleRecord();
 }
