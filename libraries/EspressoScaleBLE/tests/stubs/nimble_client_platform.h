@@ -366,3 +366,4 @@ inline bool openBrewByWeightBleRuntimeReady() { return testRuntimeReady; }
 inline uint32_t openBrewByWeightBleRuntimeSyncGeneration() { return testSyncGeneration; }
 inline uint8_t openBrewByWeightBleRuntimeOwnAddressType() { return 0; }
 inline OpenBrewByWeightBleHealth openBrewByWeightBleRuntimeHealth() { return {BLE_HS_ENOTSYNCED}; }
+#include "../../../../idf/components/OpenBrewByWeightBleRuntime/OpenBrewByWeightBleLease.cpp"

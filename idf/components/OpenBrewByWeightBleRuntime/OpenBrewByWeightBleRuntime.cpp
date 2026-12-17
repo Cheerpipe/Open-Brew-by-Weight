@@ -1,4 +1,8 @@
 #include "OpenBrewByWeightBleRuntime.h"
+#include "OpenBrewByWeightBleLease.h"
+
+#include <atomic>
+#include <string.h>
 
 #if defined(OPEN_BREW_BY_WEIGHT_BLE_RUNTIME_HOST_TEST)
 #include "ble_runtime_host_stubs.h"
@@ -11,7 +15,9 @@
 #include "freertos/event_groups.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "host/ble_gap.h"
 #include "host/ble_hs.h"
+#include "host/ble_hs_adv.h"
 #include "host/util/util.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
@@ -35,6 +41,26 @@ bool gPortInitialized = false;
 TaskHandle_t gHostTask = nullptr;
 StaticSemaphore_t gHostTaskMutexStorage;
 SemaphoreHandle_t gHostTaskMutex = xSemaphoreCreateMutexStatic(&gHostTaskMutexStorage);
+
+ble_gap_event_listener gGapListener;
+std::atomic<OpenBrewByWeightBleAdvertisementSubscriber> gAdvertisementSubscriber{nullptr};
+
+// Sees every event of every client, each notification included.
+int onAnyGapEvent(ble_gap_event *event, void *) {
+  if (event->type != BLE_GAP_EVENT_DISC) return 0;
+  const auto subscriber = gAdvertisementSubscriber.load(std::memory_order_acquire);
+  if (subscriber == nullptr) return 0;
+  ble_hs_adv_fields fields = {};
+  if (ble_hs_adv_parse_fields(&fields, event->disc.data, event->disc.length_data) != 0 ||
+      fields.name == nullptr || fields.name_len == 0) return 0;
+  OpenBrewByWeightBleAdvertisement advertisement = {};
+  memcpy(advertisement.address, event->disc.addr.val, sizeof(advertisement.address));
+  advertisement.addressType = event->disc.addr.type;
+  advertisement.nameLength = fields.name_len;
+  advertisement.name = reinterpret_cast<const char *>(fields.name);
+  subscriber(advertisement);
+  return 0;
+}
 
 struct MemorySnapshot {
   uint32_t internalFreeBytes;
@@ -65,6 +91,7 @@ void storeMemoryLocked(const MemorySnapshot &memory) {
 }
 
 void onReset(int reason) {
+  bleLeaseReset();
   const MemorySnapshot memory = captureMemory();
   portENTER_CRITICAL(&gMux);
   gHealth.state = OpenBrewByWeightBleRuntimeState::Unsynced;
@@ -167,6 +194,9 @@ bool openBrewByWeightBleRuntimeStart(uint32_t timeoutMs) {
     gPortInitialized = true;
     ble_hs_cfg.reset_cb = onReset;
     ble_hs_cfg.sync_cb = onSync;
+    // Before the host runs, and for as long as it does: its list has no lock.
+    const int listening = ble_gap_event_listener_register(&gGapListener, onAnyGapEvent, nullptr);
+    if (listening != 0) ESP_LOGW(kTag, "advertisement listener not registered: %d", listening);
     ble_svc_gap_init();
     ble_svc_gatt_init();
     nimble_port_freertos_init(hostTask);
@@ -186,6 +216,10 @@ bool openBrewByWeightBleRuntimeStart(uint32_t timeoutMs) {
   storeMemoryLocked(timeoutMemory);
   portEXIT_CRITICAL(&gMux);
   return false;
+}
+
+void openBrewByWeightBleRuntimeListen(OpenBrewByWeightBleAdvertisementSubscriber subscriber) {
+  gAdvertisementSubscriber.store(subscriber, std::memory_order_release);
 }
 
 bool openBrewByWeightBleRuntimeReady() {

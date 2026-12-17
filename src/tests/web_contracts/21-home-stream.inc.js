@@ -137,6 +137,7 @@
     assert.equal(formatCleaning({...lm, websocket: {...lm.websocket, cleaning}}), expected);
   assert.equal(formatCleaning({...lm, connectionType: 'api'}), 'Needs WebSocket');
   assert.equal(formatCleaning({...lm, observeState: false}), 'Disabled');
+  assert.equal(formatCleaning({...lm, route: 'bluetooth'}), 'Can’t follow a backflush without the La Marzocco cloud');
   assert(codeIncludes(viewJs.diagnostic, "set('Cleaning',R.formatLaMarzoccoCleaning(lm))"));
   assert(codeIncludes(viewJs.home, 'R.formatLaMarzoccoCleaning(s.laMarzocco)'));
 }

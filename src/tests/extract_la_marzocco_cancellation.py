@@ -26,7 +26,7 @@ names = ["secureWipe", "secureCopy", "powerAllowed", "automaticStandby", "powerV
 names += ["OpenBrewByWeightLaMarzoccoService::" + name for name in
           ["WorkBuffer", "publishConfig", "publishManualPower", "publishNetworkState", "queue",
            "queueLocked", "muxWaitAnomalyDue", "reportMuxWaitAnomaly",
-           "networkEligible", "dropPowerLocked", "backflushAbandonedLocked", "cleaningBlocksLocked",
+           "mayActNow", "cloudReachable", "networkEligible", "dropPowerLocked", "backflushAbandonedLocked", "cleaningBlocksLocked",
            "taskLoop", "clearSession", "discardAccessToken", "deferObservation",
            "executeObservation",
            "observationCurrent", "identityCurrent", "powerRequestCurrent", "publish",
@@ -57,13 +57,20 @@ output.mkdir(parents=True, exist_ok=True)
                "temperatureEligible", "deferTemperature", "deferPower",
                "discardAccessToken",
                "executeTemperatureApplication", "executePowerApplication")])
-    + "\n")
+    # Without Bluetooth a command is never handed over.
+    + "\nbool OpenBrewByWeightLaMarzoccoService::handOverToBle(const LaMarzoccoRequest &) { return false; }\n")
 (output / "la_marzocco_cancellation_methods.inc").write_text(
     "namespace openbrewbyweight {\nconstexpr size_t kTokenCapacity = 2048;\n"
     + "\n".join(map(definition, names)) + "\n"
     + definition("OpenBrewByWeightLaMarzoccoService::websocketAdmitted",
                  source.with_name("OpenBrewByWeightLaMarzoccoWebSocket.inc").read_text(),
                  source.with_name("OpenBrewByWeightLaMarzoccoWebSocket.inc")) + "\n}\n")
+# The Bluetooth route keeps its record here; the radio and flash stay out.
+bluetooth = source.with_name("OpenBrewByWeightLaMarzoccoBleRoute.inc")
+with (output / "la_marzocco_cancellation_methods.inc").open("a") as methods:
+    methods.write("namespace openbrewbyweight {\n" + definition(
+        "OpenBrewByWeightLaMarzoccoService::adoptBleMachineLocked", bluetooth.read_text(), bluetooth)
+        + "\nvoid OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {}\n}\n")
 retry = definition("OpenBrewByWeightLaMarzoccoService::waitRetry")
 (output / "la_marzocco_cancellation_retry.inc").write_text(
     retry.split("\n", 1)[0] + "\n" + retry[retry.index("{") + 1:retry.rindex("}")])

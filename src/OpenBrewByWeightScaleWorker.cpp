@@ -2413,6 +2413,7 @@ bool syncScalePower() {
   bool busy = scale.isConnecting() || scale.isLinkUp();
   powerScaleBusy.store(busy, std::memory_order_release);
   bool sleep = powerIdleSavings() && !busy &&
+               !powerBleClientBusy.load(std::memory_order_acquire) &&
                powerBleError.load(std::memory_order_relaxed) == 0;
   if (!scalePowerInitialized ||
       sleep != powerBleSleeping.load(std::memory_order_relaxed)) {

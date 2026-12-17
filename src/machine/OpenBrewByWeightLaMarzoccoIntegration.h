@@ -1,5 +1,6 @@
 #pragma once
 
+#include "OpenBrewByWeightLaMarzoccoBleTest.h"
 #include "OpenBrewByWeightLaMarzoccoTypes.h"
 #include "OpenBrewByWeightPsram.h"
 #include "OpenBrewByWeightLaMarzoccoWebSocket.h"
@@ -15,6 +16,11 @@ bool selectMachineIntegrationDevice(const char *serial,
 void clearMachineIntegrationDiscovery();
 LaMarzoccoStatus machineIntegrationStatus();
 LaMarzoccoCloudCall machineIntegrationCloudCall();
+LaMarzoccoBleStatus machineIntegrationBleStatus();
+bool setMachineIntegrationBluetooth(bool allowed);
+void releaseMachineIntegrationBluetooth();
+LaMarzoccoBleTestRefusal startMachineIntegrationBleTest(LaMarzoccoBleTest test);  // Temporary.
+LaMarzoccoBleTestStatus machineIntegrationBleTestStatus();                        // Temporary.
 LaMarzoccoWebSocketStatus machineIntegrationWebSocketStatus(bool includeTraffic = true);
 HeapLifecycleAggregate machineIntegrationHeapTelemetry();
 LaMarzoccoDiscoverySnapshot machineIntegrationDiscovery();

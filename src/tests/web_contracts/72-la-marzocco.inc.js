@@ -35,7 +35,7 @@ const laMarzoccoDiagnosticHtml = rawPartialHtml.diagnostic;
   const heading = () => [idState.textContent, idDetail.textContent, machineId.dataset.state];
   let lastStatus = null;
   const rowSlots = {};
-  const context = {R: {applyHomeStatus() {}, formatLaMarzoccoCleaning:()=>'', deviceUtcSec: () => 60,
+  const context = {R: {applyHomeStatus() {}, formatLaMarzoccoCleaning:()=>'', ...laMarzoccoClaims(() => 60), deviceUtcSec: () => 60,
       homeStatusCache: () => lastStatus, shotRecorded: () => null, uiState: {companionHere: null},
       companionPairable: () => false, companionHere: () => Promise.resolve(null),
       $: id => ({homeLaMarzoccoCleaning: cleaning, homeLaMarzoccoPower: power, machineRowState: rowState, state: brew, machineRow,
@@ -601,7 +601,7 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
   get('laMarzoccoSteps').children = [node(), node(), node()];
   const steps = () => get('laMarzoccoSteps').children.map(li => li.className).join();
   const context = vm.createContext({__LA_MARZOCCO__: true, $: get, controlsMutable: true,
-    laMarzoccoDirty: false, laMarzoccoSignInState: null, laMarzoccoChange: false,
+    laMarzoccoDirty: false, laMarzoccoSignInState: null, laMarzoccoChange: false, ...laMarzoccoClaims(() => 1000),
     refreshStatus: () => {}, setTimeout: () => { polls++; return 1; },
     laMarzoccoAction: async action => { commands.push({action}); return actionOk; },
     document: {documentElement: {classList: {toggle(name, on) {
@@ -625,7 +625,7 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
       applyTemperature: true, recognizeWakeGesture: true, shutdownWithScale: true, shutdownGraceSeconds: 15,
       scaleOffWithMachine: true, boostScaleDetectionWhenOn: true, reduceScaleScanningWhenOff: true,
       powerOnWithScale: false, standbyAfterShot: false, standbyAfterShotMinutes: 15, standbyWhenIdle: false,
-      standbyIdleMinutes: 60};
+      standbyIdleMinutes: 60, bluetoothFallback: true};
     apply(base);
     assert.strictEqual(panes(), 'SignIn', 'Only the sign-in form shows before an account is connected');
     assert.strictEqual(get('laMarzoccoProgress').textContent, '');
@@ -659,7 +659,7 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
       recognizeWakeGesture: true, powerOnWithScale: false, shutdownWithScale: true,
       scaleOffWithMachine: true, standbyAfterShot: false, standbyWhenIdle: false,
       connectionType: 'websocket', shutdownGraceSeconds: 15, standbyAfterShotMinutes: 15,
-      standbyIdleMinutes: 60}});
+      standbyIdleMinutes: 60, bluetoothFallback: true}});
     apply(lone);
     assert.strictEqual(panes(), 'Busy', 'The lone machine is linked without a choice screen');
     assert.strictEqual(steps(), 'ok,ok,on');
@@ -714,6 +714,24 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
     assert.deepStrictEqual(pill({apActive: true}), ['runtime.ap_mode_paused', 'warn']);
     assert.deepStrictEqual(pill({observeState: false}), ['runtime.la_marzocco_pill_monitoring_off', '']);
     assert.deepStrictEqual(pill({shotPaused: true}), ['runtime.la_marzocco_power_on · runtime.target 93.5 °C · runtime.shot_paused', 'on']);
+    // Over Bluetooth the pill shows the machine, not the cloud's trouble, and
+    // a warm-up counts until its last estimate passes.
+    const local = {route: 'bluetooth', error: 'communication_error', apActive: true, machineOffline: true},
+      heats = readyAtUtcSec => ({...local, readiness: 'warming_up', boiler: {coffee: {targetDeciC: 935, readyAtUtcSec}}});
+    assert.deepStrictEqual(pill({...local, powerState: 'OFF'}), ['runtime.la_marzocco_power_standby · runtime.over_bluetooth', '']);
+    assert.deepStrictEqual(pill(heats(1001)),
+        ['runtime.la_marzocco_pill_heating · runtime.target 93.5 °C · runtime.over_bluetooth', 'warn']);
+    assert.deepStrictEqual(pill(heats(1000)),
+        ['runtime.la_marzocco_power_on · runtime.target 93.5 °C · runtime.over_bluetooth', 'on']);
+    // Changing the machine needs the cloud; an account it refuses has reached it.
+    const change = lm => { apply({...connected, ...lm});
+      return [get('laMarzoccoChangeButton').disabled, get('laMarzoccoCloudNote').classes.has('hidden')]; };
+    assert.deepStrictEqual(change({route: 'cloud'}), [false, true]);
+    assert.deepStrictEqual(change({route: 'waiting', quality: 'stale'}), [false, true], 'A short loss greys nothing');
+    for (const lm of [{route: 'bluetooth'}, {route: 'released'}, {route: 'none', quality: 'communication_error'}])
+      assert.deepStrictEqual(change(lm), [true, false], JSON.stringify(lm));
+    assert.deepStrictEqual(change({route: 'none', quality: 'current'}), [false, true], 'A shot pauses the cloud: not a loss');
+    assert.deepStrictEqual(change({route: 'bluetooth', accountProblem: 'auth'}), [false, true]);
     apply(connected);
     // The flag autosave raises for these fields is the one status respects.
     const section = vm.runInNewContext('(' + blockAt(rawRuntimeJs, 'function settingsSectionOf(') +
@@ -939,6 +957,8 @@ if (!laMarzoccoMachinePower.includes('LA_MARZOCCO_SCALE_OFF_WITH_MACHINE') ||
       !integration.includes('request.type = LaMarzoccoRequestType::SET_STANDBY;\n      request.origin = rule;') ||
       !laMarzoccoService.includes('else if (automaticStandby(desiredPower_.request) &&') ||
       !laMarzoccoWeb.includes('"standbyAfterShotMinutes"') ||
+      !laMarzoccoStatusSource.includes('fields.field("laMarzocco.bluetoothFallback", bluetoothFallback)') ||
+      !/laMarzocco\w*State\[\] = \{[^}]*bluetoothFallback\}/.test(laMarzoccoStatusSource) ||
       !laMarzoccoStatusSource.includes('fields.field("laMarzocco.standbyIdleMinutes"')) {
     throw new Error('Standby rules must wait for a busy machine or guided cleaning, follow every history entry, and send only an authorized standby');
   }
@@ -999,7 +1019,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   const button = el(), warm = el(), slots = {};
   let now = 1000, last = null;
   const sent = [];
-  const context = {R: {applyHomeStatus() {}, formatLaMarzoccoCleaning: () => '', deviceUtcSec: () => now,
+  const context = {R: {applyHomeStatus() {}, formatLaMarzoccoCleaning: () => '', ...laMarzoccoClaims(() => now), deviceUtcSec: () => now,
       homeStatusCache: () => last, shotRecorded: () => null, uiState: {companionHere: null},
       companionPairable: () => false, companionHere: () => Promise.resolve(null),
       accountProblemLabel: (problem) => 'account:' + problem, adminUnlockedFor: () => false,
@@ -1051,6 +1071,30 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   apply(frame({...off, accountProblem: 'auth'}));
   assert.equal(button.disabled, true);
   assert.match(button.attrs['aria-label'], /— account:auth$/);
+  // Bluetooth turns the machine on and off whatever the cloud says of the account.
+  apply(frame({...off, accountProblem: 'auth', route: 'bluetooth'}));
+  assert.deepEqual([button.disabled, /account/.test(button.title)], [false, false]);
+  // Without a state to act on, the button and the heading say why.
+  for (const [route, why] of [['waiting', /Reconnecting/], ['released', /Bluetooth free/], ['none', /Can’t reach/]]) {
+    apply(frame({powerState: 'UNKNOWN', quality: 'stale', readiness: 'unknown', route}));
+    assert.equal(button.disabled, true);
+    assert.match(button.title, why);
+    assert.match(slots.machineIdDetail.textContent, why);
+    assert.deepEqual([slots.machineIdState.textContent, slots.machineId.dataset.state], ['Unknown', 'warn']);
+  }
+  // Over Bluetooth a warm-up is the cloud's last estimate: shown as such
+  // until its time passes, then the machine is simply on.
+  const estimated = {powerState: 'ON', readiness: 'warming_up', route: 'bluetooth', warmingSinceUtcSec: 900,
+    boiler: {coffee: {state: 'heating_up', readyAtUtcSec: 1120}, steam: {state: 'ready', readyAtUtcSec: 0}}};
+  apply(frame(estimated));
+  assert.equal(slots.machineIdDetail.textContent, 'ready in ~2 min');
+  assert.match(slots.homeLaMarzoccoBrewBoiler.textContent, /last estimate$/);
+  assert.equal(button.dataset.tone, 'warm');
+  now = 1120;
+  apply(frame(estimated));
+  assert.deepEqual([slots.machineIdState.textContent, slots.machineIdDetail.textContent, button.dataset.tone], ['On', '', 'stop']);
+  assert.equal(slots.homeLaMarzoccoBrewBoiler.textContent, '—');
+  now = 1000;
   // Machine control is the owner's consent: a locked Admin never dims it.
   apply(frame(off));
   assert.equal(button.disabled, false, 'usable while Admin is locked');
@@ -1140,4 +1184,102 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
       (machineIntegration.match(/LaMarzoccoRequestOrigin::MANUAL/g) || []).length !== 1) {
     throw new Error('Manual machine power must pass Machine control (with no Admin unlock), then the account, idle and busy gates in order, and the service must gate manual requests on Machine control alone while scale requests keep their options');
   }
+}
+// La Marzocco Bluetooth in Diagnostics: every state and error the firmware
+// names has its own text, and the token is reported as present, never shown.
+{
+  const assert = require('assert');
+  const vm = require('vm');
+  const client = fs.readFileSync(path.join(sketchDir, 'machine/OpenBrewByWeightLaMarzoccoBle.cpp'), 'utf8');
+  const names = (fn) => [...client.slice(client.indexOf(`${fn}(`)).match(/names\[\] = \{([^}]+)\}/)[1]
+    .matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const states = names('*laMarzoccoBleStateName'), errors = names('*laMarzoccoBleErrorName');
+  const source = fs.readFileSync(path.join(sketchDir, 'web/js/diagnostic.js'), 'utf8');
+  const dom = Object.fromEntries(['State', 'Read', 'Error', 'Setup', 'Route', 'Command', 'Links', 'Quiet'].map((id) => ['dLaMarzoccoBle' + id, {}]));
+  const context = vm.createContext({$: (id) => dom[id],
+    R: {formatWallTimeLocal: String, sub: (text, values) => text.replace(/\{(\d)\}/g, (_, i) => values[i])},
+    __WEBUI_TEXT__: (key) => localeReference.strings[key]});
+  vm.runInContext(source.slice(source.indexOf('const bluetoothName ='),
+      source.indexOf('// On the companion route the state comes')), context);
+  const show = (ble, route = 'cloud') => {
+    context.ble = {state: 'idle', error: 'none', code: 0, readAtUtcSec: 0, token: false, address: false, rssi: 0,
+      command: 'none', commandResult: '', commandAtUtcSec: 0, links: 0, failures: 0, cloudUpAttempts: 0, scaleWaits: 0, ...ble};
+    context.route = route;
+    vm.runInContext('renderLaMarzoccoBluetooth(route, ble)', context);
+    return Object.values(dom).map((node) => node.textContent);
+  };
+  const text = (key) => localeReference.strings['diagnostic.bluetooth_' + key].split('|');
+  assert.deepEqual(states.map((state) => show({state})[0]), text('states'));
+  assert.deepEqual(errors.map((error) => show({error})[2]), text('errors'));
+  assert.deepEqual([{}, {token: true}, {token: true, address: true}].map((ble) => show(ble)[3]), text('setups'));
+  const routeHeader = fs.readFileSync(path.join(sketchDir, 'machine/OpenBrewByWeightLaMarzoccoRoute.h'), 'utf8');
+  const routes = [...routeHeader.match(/names\[\] = \{([^}]+)\}/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...routes, 'released'].map((route) => show({}, route)[4]), text('routes'));
+  const service = fs.readFileSync(path.join(sketchDir, 'machine/OpenBrewByWeightLaMarzoccoBleRoute.inc'), 'utf8');
+  const noted = service.slice(service.indexOf('::noteBleCommand('), service.indexOf('::noteBleCommand(') + 700);
+  const results = [...noted.matchAll(/[?:] "(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(results.map((commandResult) => show({command: 'on', commandResult})[5]),
+      text('command_results').map((result) => 'Turn on: ' + result));
+  assert.equal(show({})[5], 'None yet');
+  assert.equal(show({command: 'off', commandResult: 'done', commandAtUtcSec: 1700000000})[5], 'Standby: done · 1700000000 UTC');
+  assert.equal(show({state: 'ready', rssi: -61})[0], 'Connected · -61 dBm');
+  assert.equal(show({rssi: -61})[0], 'Not connected', 'An old signal says nothing of a closed link');
+  assert.deepEqual(show({links: 2, failures: 1, scaleWaits: 3}).slice(6),
+      ['2 made · 1 lost or failed', '0 attempts with the cloud working · 3 times the scale waited']);
+  assert.equal(show({error: 'link_lost', code: 520})[2], 'The connection was lost · 520');
+  assert(show({readAtUtcSec: 1700000000})[1].startsWith('1700000000'));
+  for (const id of Object.keys(dom)) assert(laMarzoccoDiagnosticHtml.includes(`id="${id}"`), id);
+  const field = laMarzoccoStatusSource.slice(laMarzoccoStatusSource.indexOf('"laMarzocco.bluetooth"'));
+  assert(/link\.tokenPresent \? "true" : "false"/.test(field.slice(0, 1200)) && !/bleRecord|\.token\b/.test(field.slice(0, 1200)));
+}
+// Temporary: the Bluetooth test buttons, enabled only where the firmware
+// would take the request, with every result it names shown as text.
+{
+  const assert = require('assert');
+  const vm = require('vm');
+  const read = (file) => fs.readFileSync(path.join(sketchDir, file), 'utf8');
+  const source = read('web/js/diagnostic.js'), route = read('machine/OpenBrewByWeightLaMarzoccoBleTest.inc');
+  const actions = ['connect', 'disconnect', 'on', 'off', 'read'];
+  const buttons = actions.map((bleTest) => ({dataset: {bleTest}}));
+  const dom = {bleTestResult: {}, bleTestHint: {}, bleTestButtons: {children: buttons}};
+  const context = vm.createContext({$: (id) => dom[id], R: {webUiOwner: true},
+    __WEBUI_TEXT__: (key) => localeReference.strings[key]});
+  vm.runInContext(source.slice(source.indexOf('const bluetoothName ='),
+      source.indexOf('// On the companion route the state comes')), context);
+  const show = ({test = {}, ble = {}, power = true} = {}) => {
+    context.status = {machineControl: {power}, laMarzocco: {
+      bleTest: {action: 'none', running: false, result: 'none', durationMs: 0, power: 'none', ...test},
+      bluetooth: {state: 'ready', token: true, address: true, ...ble}}};
+    vm.runInContext('renderBleTest(status)', context);
+    return buttons.filter((button) => !button.disabled).map((button) => button.dataset.bleTest);
+  };
+  const text = (key) => localeReference.strings['diagnostic.ble_test' + key];
+  assert.deepEqual(show(), actions);
+  assert.equal(dom.bleTestResult.textContent, text('_none'));
+  assert.deepEqual(buttons.map((button) => button.textContent), text('_actions').split('|'));
+  assert.deepEqual(show({ble: {state: 'idle'}}), ['connect']);
+  assert.deepEqual(show({ble: {token: false}}), []);
+  assert.deepEqual(show({ble: {state: 'idle', address: false}}), []);
+  assert.deepEqual(show({test: {action: 'on', running: true, result: 'running'}}), []);
+  assert.equal(dom.bleTestResult.textContent, 'Turn machine on: ' + text('_running'));
+  assert.deepEqual(show({power: false}), ['connect', 'disconnect', 'read']);
+  assert.equal(dom.bleTestHint.textContent, text('_power_off'));
+  context.R.webUiOwner = false;
+  assert.deepEqual(show(), []);
+  context.R.webUiOwner = true;
+  // Every result the firmware writes literally; the rest are link errors.
+  const results = [...new Set([...route.matchAll(/finishBleTest\("([a-z_]+)"\)/g)].map((match) => match[1]))];
+  assert.deepEqual(results.sort(),
+      ['already', 'canceled', 'not_confirmed', 'not_connected', 'not_possible', 'ok']);
+  const shown = results.map((result) => {
+    show({test: {action: 'read', result, durationMs: 340}});
+    return dom.bleTestResult.textContent.split(': ')[1].split(' · ')[0];
+  });
+  assert.deepEqual([...shown].sort(), text('_results').split('|').sort());
+  show({test: {action: 'read', result: 'ok', durationMs: 340, power: 'off'}});
+  assert.equal(dom.bleTestResult.textContent, 'Read state: Done · the machine is off · 0.3 s');
+  show({test: {action: 'connect', result: 'token_refused', durationMs: 4200}});
+  assert.equal(dom.bleTestResult.textContent, 'Connect: The machine refused the access token · 4.2 s');
+  for (const action of actions) assert(laMarzoccoDiagnosticHtml.includes(`data-ble-test="${action}"`), action);
+  assert(source.includes('"/api/v1/machine/la-marzocco/ble-test"'));
 }

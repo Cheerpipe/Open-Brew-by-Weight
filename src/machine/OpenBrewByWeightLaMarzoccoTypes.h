@@ -19,13 +19,14 @@ enum class LaMarzoccoRequestType : uint8_t {
   ACCEPT_POLICY
 };
 enum class LaMarzoccoPowerState : uint8_t { UNKNOWN, ON, OFF };
-enum class LaMarzoccoObservationSource : uint8_t { NONE, HTTP, HTTP_INITIAL, WEBSOCKET };
+enum class LaMarzoccoObservationSource : uint8_t { NONE, HTTP, HTTP_INITIAL, WEBSOCKET, BLUETOOTH };
 
 inline const char *laMarzoccoPowerSourceName(LaMarzoccoObservationSource source) {
   switch (source) {
     case LaMarzoccoObservationSource::HTTP: return "api";
     case LaMarzoccoObservationSource::HTTP_INITIAL: return "api_initial";
     case LaMarzoccoObservationSource::WEBSOCKET: return "websocket";
+    case LaMarzoccoObservationSource::BLUETOOTH: return "bluetooth";
     case LaMarzoccoObservationSource::NONE: return "none";
   }
   return "none";
@@ -511,5 +512,54 @@ static_assert(sizeof(LaMarzoccoStatus) <= 80,
 static_assert(std::is_trivially_copyable<LaMarzoccoRequest>::value);
 static_assert(std::is_trivially_copyable<LaMarzoccoStatus>::value);
 static_assert(std::is_trivially_copyable<LaMarzoccoDiscoverySnapshot>::value);
+
+// The Bluetooth client's states and errors, which Diagnostics names.
+enum class LaMarzoccoBleState : uint8_t {
+  IDLE,
+  WAITING_TURN,    // For the radio to wake and for the turn to connect.
+  CONNECTING,
+  PREPARING,       // Finding the characteristics.
+  AUTHENTICATING,  // Until the machine accepts the token and reports its mode.
+  READY,
+  BUSY,            // One read or one order.
+  CLOSING,
+  LOST             // The host never confirmed the end: looked up until it does.
+};
+enum class LaMarzoccoBleError : uint8_t {
+  NONE,
+  RADIO_BUSY,
+  CONNECT_FAILED,
+  CONNECT_TIMEOUT,
+  LINK_LOST,
+  UNSUPPORTED,    // The expected characteristics are missing.
+  TOKEN_REFUSED,  // Answered on a healthy link: asking again will not help.
+  NO_ANSWER,
+  BAD_ANSWER,
+  NO_MEMORY,
+  HOST_RESET,
+  COUNT
+};
+const char *laMarzoccoBleStateName(LaMarzoccoBleState state);
+const char *laMarzoccoBleErrorName(LaMarzoccoBleError error);
+
+// What Diagnostics shows. The token itself never leaves the service.
+struct LaMarzoccoBleStatus {
+  const char *route = "none";  // A laMarzoccoRouteName(), or "released" while the slot is left free.
+  LaMarzoccoBleState state = LaMarzoccoBleState::IDLE;
+  LaMarzoccoBleError error = LaMarzoccoBleError::NONE;  // Of the last attempt or link.
+  int32_t code = 0;
+  uint32_t readAtUtcSec = 0;  // Last state read over Bluetooth; 0 for none.
+  int8_t rssi = 0;            // Signal at that reading; 0 for unknown.
+  const char *command = "none";  // Last order carried over Bluetooth, and how it ended.
+  const char *commandResult = "";
+  uint32_t commandAtUtcSec = 0;
+  // Since the start, test buttons left out.
+  uint32_t links = 0, failures = 0;
+  uint32_t cloudUpAttempts = 0;  // Attempts while the cloud delivered the state.
+  uint32_t scaleWaits = 0;       // Times the scale found the radio taken.
+  bool fallback = true;       // The owner lets Bluetooth stand in for the cloud.
+  bool tokenPresent = false;
+  bool addressKnown = false;
+};
 
 }  // namespace openbrewbyweight

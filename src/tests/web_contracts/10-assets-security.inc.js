@@ -59,6 +59,10 @@ const blockAt = (source, marker) => {
   const at = source.indexOf(marker);
   return at < 0 ? '' : source.slice(at, source.indexOf('\n}', at) + 2);
 };
+// What a page may claim without the La Marzocco cloud, for the view fixtures.
+const laMarzoccoClaims = (deviceUtcSec) => new Function('deviceUtcSec',
+  blockAt(rawRuntimeJs, 'function laMarzoccoNoCloud(') + blockAt(rawRuntimeJs, 'function laMarzoccoReadiness(') +
+  ';return {laMarzoccoNoCloud, laMarzoccoReadiness};')(deviceUtcSec);
 if (codeIncludes(rawAppJsSource, 'htmlCache') ||
     !compactSource(rawAppJsSource).includes(
         'if(viewLoads.has(name))returnviewLoads.get(name)') ||
@@ -758,7 +762,7 @@ if (!network.includes('"firstDropBeep"') ||
   if (!html.includes('The buzzer knows this scale&#39;s own power-on and power-off sounds. ' +
         'Choose whether it plays them under Alerts.') ||
       !codeIncludes(runtimeJs,
-        'const off = scaleOnly || (!!e.dataset.parent && !$(e.dataset.parent).checked);') ||
+        'const off = scaleOnly || (!!e.dataset.parent && !$(e.dataset.parent).checked) ||') ||
       !firmware.includes('localBuzzer.configureScaleTones(link.stockTones)') ||
       !firmware.includes('runtimeConfig.buzzerScaleConnectedStockTone') ||
       !firmware.includes('runtimeConfig.buzzerScaleLostStockTone')) {
@@ -786,6 +790,17 @@ if (!network.includes('"firstDropBeep"') ||
         throw new Error('The power-off tone switch must follow its parent and the buzzer rules');
       }
     }
+  }
+  // The backflush alert needs the La Marzocco cloud: greyed without it, its choice kept.
+  if (!/data-cloud\s*><input id="buzzerBackflushReadyBeep"/.test(html)) throw new Error('The backflush alert must be marked');
+  for (const noCloud of [false, true]) {
+    const ready = {checked: true}, label = {off: null, dataset: {cloud: ''},
+      classList: {toggle(_, off) { label.off = off; }}, querySelectorAll: () => [ready]};
+    new Function('$', 'document', 'controlsMutable', 'soundAlertsAreOn',
+      refresh + ';return updateScaleIncapableAlertControls;')(() => ({value: 'buzzer_only'}),
+      {querySelectorAll: () => [label], documentElement: {classList: {contains: () => noCloud}}}, true, () => true)(true);
+    if (label.off !== noCloud || ready.disabled !== noCloud || !ready.checked)
+      throw new Error('The backflush alert must be greyed only without the cloud');
   }
 }
 if (firmware.includes('OPEN_BREW_BY_WEIGHT_ENABLE_ALED') ||

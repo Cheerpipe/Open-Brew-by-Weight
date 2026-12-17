@@ -298,6 +298,22 @@ paddle behaves exactly like the Linea Micra's. Treat them as a starting point
 for your own investigation, at your own risk; reports of what you find are
 welcome.
 
+### What happens to my Linea Micra when the internet is down?
+
+Your shots don't change: the scale, the paddle and the cut never depend on the
+internet. After about a minute the controller also talks to the Micra over
+Bluetooth, so you can still see whether it's on, switch it, and get each
+preset's brew temperature. Steam settings and the automatic backflush wait for
+the cloud. See
+[When the cloud is down](settings/linea-micra.md#when-the-cloud-is-down).
+
+### The La Marzocco app can't connect to my Micra over Bluetooth
+
+The Micra accepts one Bluetooth connection at a time, and the controller uses it
+while La Marzocco's cloud is down. Tap the machine icon in the Web UI header and
+choose **Free Bluetooth for 5 minutes**, or turn **Use Bluetooth when the cloud
+is down** off in **Settings → La Marzocco Cloud → Machine power**.
+
 ### Can I use Quick rinse on the Linea Mini or Linea Mini R?
 
 Yes. Both machines already rinse the group on their own when you flick the

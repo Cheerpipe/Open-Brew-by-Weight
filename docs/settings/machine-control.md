@@ -3,7 +3,7 @@
 **Admin → Machine control** decides whether your machine can be switched on
 and off from the Web UI. It appears only on firmware built for a machine the
 controller can switch on and off, which today means the La Marzocco Linea
-Micra through its [cloud connection](linea-micra.md). It is off on a new
+Micra through its [La Marzocco connection](linea-micra.md). It is off on a new
 controller, after a factory reset, and after updating from firmware that did
 not have it.
 
@@ -48,15 +48,18 @@ starts from that point instead of guessing. A new estimate from the machine
 slows the ring down; it never jumps back.
 
 The button is dimmed during a shot, a rinse, a backflush or any other active
-cycle, and while La Marzocco refuses the account or the machine's state is
-unknown. You don't need to unlock Admin to use it: once you allow machine
+cycle, and while the machine's state is unknown. When La Marzocco's cloud is down
+or refuses the account, the button keeps working
+[over Bluetooth](linea-micra.md#when-the-cloud-is-down), and is dimmed only if
+that isn't possible either. You don't need to unlock Admin to use it: once you allow machine
 control, anyone who can open the Web UI can turn the machine on and off.
 
 ### If the request can't get through
 
 Sometimes the controller takes your request but can't reach La Marzocco right
-away, for example because the Wi-Fi drops just after you press. It keeps trying
-for up to 2 minutes and then gives up, so a forgotten request never turns the
+away, for example because the Wi-Fi drops just after you press. It then tries
+[over Bluetooth](linea-micra.md#when-the-cloud-is-down), keeps trying for up to
+2 minutes and then gives up, so a forgotten request never turns the
 machine on hours later. Home goes on showing the machine as it really is, and
 the Web UI log says the request **expired**. Try again once the connection is
 back.
@@ -72,8 +75,8 @@ the new one, for example from Home Assistant: the latest one wins.
   options.
 - With the switch off, the controller refuses every request to turn the
   machine on or off, whichever app, script or device sends it, including Home
-  Assistant and the Companion. It never forwards such a request to La
-  Marzocco. With it on, the
+  Assistant and the Companion. It never forwards such a request to the
+  machine, over the cloud or Bluetooth. With it on, the
   [Home Assistant](../features/home-assistant.md#turn-the-machine-on-and-off)
   **Machine power** switch works too.
 - The machine is never switched on or off during a shot or any other active

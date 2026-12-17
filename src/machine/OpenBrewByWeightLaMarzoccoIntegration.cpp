@@ -85,7 +85,7 @@ void publishMachineIntegrationNetworkState(bool staConnected, bool apActive,
                               scaleConnecting);
 }
 
-void inhibitMachineIntegrationCloud() { service.inhibitCloud(); }
+void interruptMachineIntegration() { service.inhibitCloud(); }
 
 void requestMachineIntegrationPresetSettings(PresetMachineSettings preset,
                                              uint32_t configGeneration) {
@@ -273,6 +273,11 @@ uint32_t machineIntegrationStandbyUndelivered() {
 LaMarzoccoStatus machineIntegrationStatus() { return service.currentStatus(); }
 
 LaMarzoccoCloudCall machineIntegrationCloudCall() { return service.cloudCall(); }
+LaMarzoccoBleStatus machineIntegrationBleStatus() { return service.bleStatus(); }
+bool setMachineIntegrationBluetooth(bool allowed) { return service.setBleFallback(allowed); }
+void releaseMachineIntegrationBluetooth() { service.requestBleRelease(); }
+LaMarzoccoBleTestRefusal startMachineIntegrationBleTest(LaMarzoccoBleTest test) { return service.startBleTest(test); }
+LaMarzoccoBleTestStatus machineIntegrationBleTestStatus() { return service.bleTestStatus(); }
 LaMarzoccoWebSocketStatus machineIntegrationWebSocketStatus(bool includeTraffic) { return service.websocketStatus(includeTraffic); }
 
 HeapLifecycleAggregate machineIntegrationHeapTelemetry() {

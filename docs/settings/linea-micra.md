@@ -4,10 +4,10 @@ Firmware built for the **La Marzocco Linea Micra** shows its controls in
 **Settings → La Marzocco Cloud**, between Presets and Shared settings. Other
 machine profiles omit the section and its diagnostics.
 
-The integration reads the selected machine through La Marzocco's cloud
-service. It does not use the Micra's Bluetooth connection, so scale discovery,
-scale commands, and weight streaming keep exclusive use of the firmware's BLE
-client.
+The controller follows your machine through La Marzocco's cloud service, which
+leaves its Bluetooth to your scale. If the cloud stops answering, it can talk
+to the Micra over Bluetooth until the cloud is back: see
+[When the cloud is down](#when-the-cloud-is-down).
 
 ## Connect an account and select a machine
 
@@ -124,7 +124,8 @@ a live command to the machine.
 The cloud interface used by the La Marzocco app is not a documented public API
 and can change independently of this firmware. A cloud outage or API change
 affects Micra monitoring, but never scale operation, paddle handling, relay
-safety, or local shot control.
+safety, or local shot control. Much of that monitoring continues
+[over Bluetooth](#when-the-cloud-is-down) during an outage.
 
 ### When La Marzocco updates its terms
 
@@ -180,6 +181,55 @@ signs in again first, and the card appears only if that fails too.
 
 The controller never retries a refused password on its own, so your La
 Marzocco account is not locked by repeated attempts.
+
+## When the cloud is down
+
+Your internet can fail, La Marzocco can have an outage, or it can stop accepting
+your account. With **Use Bluetooth when the cloud is down** on, in **Settings →
+La Marzocco Cloud → Machine power**, the controller then talks straight to your
+Micra over Bluetooth. It's on by default, works without Wi-Fi, and goes back to
+the cloud by itself.
+
+There is nothing to pair. While the cloud works, the controller gets the key to
+your machine from La Marzocco and recognizes the Micra nearby as it looks for
+your scale. That needs your account connected once and the controller within
+Bluetooth range of the machine. **Diagnostic → La Marzocco Bluetooth → Setup**
+says **Ready** when both are done.
+
+After an outage starts, expect about a minute before Bluetooth takes over. The
+machine icon in the header then carries a Bluetooth mark, and Home says
+**Bluetooth** beside the machine's state.
+
+| Over Bluetooth | What you get |
+| --- | --- |
+| Machine on or in standby | Works, read every 10 seconds outside shots |
+| Turning the machine on and off | Works from Home, Home Assistant, the scale and the standby rules, with the same permissions and limits as always |
+| Paddle wake gesture | Works |
+| A preset's brew temperature | Works |
+| A preset's steam settings | Waits. Choose the preset again once the cloud is back |
+| Boiler readiness | Shows the cloud's last estimate, marked as such |
+| Automatic backflush and its alert | Needs the cloud |
+| Signing in and choosing another machine | Needs the cloud |
+
+Your scale always comes first: nothing is sent to the machine during a shot or
+a rinse, and Bluetooth work for the machine gives way while a scale connects.
+
+When the cloud returns, the controller checks that it agrees with the machine
+for at least a minute before it closes the Bluetooth connection, so the state you see
+doesn't jump. If the cloud works but reports **Machine offline**, the
+controller doesn't switch to Bluetooth: check the machine's own Wi-Fi.
+
+### Use the La Marzocco app during an outage
+
+The Micra accepts one Bluetooth connection at a time, so the La Marzocco app
+can't reach it over Bluetooth while the controller is connected. Tap the machine
+icon in the header and choose **Free Bluetooth for 5 minutes**. The controller
+lets go at once and comes back after five minutes if the cloud is still down.
+
+If you would rather always leave the machine's Bluetooth to the app, turn
+**Use Bluetooth when the cloud is down** off. During an outage the controller
+then shows the machine's last known state for 15 minutes, and after that the
+state is unknown.
 
 ## Monitor machine power state
 
@@ -242,7 +292,9 @@ requested when the WebSocket subscription starts; a later manual API read shows
 An explicit machine-offline report, a lost subscription or a lost Wi-Fi link
 keeps the last value as a stale estimate for 15 minutes; moving the paddle
 tells the controller the machine is on and restarts that period. After it the
-state is unknown. When the machine comes back online, La Marzocco sends its
+state is unknown. When the controller is the one that can't reach the cloud,
+[Bluetooth](#when-the-cloud-is-down) usually replaces the estimate with a real
+reading within about a minute. When the machine comes back online, La Marzocco sends its
 full state over the WebSocket, so no extra API reading is needed.
 
 In API mode, power evidence becomes stale after 30 seconds. API failures use
@@ -387,7 +439,8 @@ unconfirmed or ambiguous activation never receives 180 seconds. When the
 physical paddle remains ON after any stop, return it OFF before trying again;
 restoring the connection cannot restart the machine.
 
-If the connection to La Marzocco drops while a backflush is requested or
+Automatic backflush needs the cloud; it isn't available over Bluetooth. If the
+connection to La Marzocco drops while a backflush is requested or
 running — your router, the internet or the cloud goes down — the controller
 stops supervising it and, for three minutes, the longest a cleaning program can
 run, it does not start the machine. After that the paddle works normally again,
@@ -475,6 +528,14 @@ call failed, even if the server returned HTTP 200.
 UNKNOWN is treated like ON for paddle behavior. It never qualifies a wake
 gesture, so brewing and rinse behavior remain unchanged when no confirmed ON
 or OFF observation is available.
+
+**Diagnostic → La Marzocco Bluetooth** shows the same for the
+[Bluetooth connection](#when-the-cloud-is-down): where the machine's state
+comes from right now, whether the controller is ready to use Bluetooth, the
+state of the connection with its signal strength, the last reading, the last command and the
+last problem. **Connections since the start** counts the ones made and the ones
+lost or failed. Under **Side effects since the start**, both figures stay at 0
+while the cloud works; include them in a report if your scale behaves differently after an outage.
 
 ## Machine-aware scale search
 
@@ -564,13 +625,13 @@ you switched the scale on.
 
 The machine is never woken while a shot or rinse is running; that power-on
 is ignored completely and nothing is queued for later. Starting a shot or rinse
-also cancels a wake that was still waiting to run. Because the command
-travels through the La Marzocco cloud, a saved, connected account is
+also cancels a wake that was still waiting to run. A saved, connected account is
 required: without one the option stays disabled and has no effect even if it
 was on before the account was removed.
 
 If the controller temporarily cannot reach the La Marzocco cloud when the
-scale powers on, the command stays pending and is retried for up to 2
+scale powers on, it tries [over Bluetooth](#when-the-cloud-is-down). If that
+isn't possible either, the command stays pending and is retried for up to 2
 minutes. Whoever switches the scale on expects the machine to start now, so
 after 2 minutes the wake is dropped and the log says so; switch the scale off
 and on again, or use Home, once the connection is back. The moment the cloud accepts it, the controller treats
@@ -603,8 +664,7 @@ turned off because the controller switched it off after the Micra went to
 standby (**Turn the scale off with the Micra**).
 
 The option only works with scales that report their power-off to the
-controller. Because the command travels through the La Marzocco cloud, a
-saved, connected account is required: without one the option stays disabled
+controller. A saved, connected account is required: without one the option stays disabled
 and has no effect even if it was on before the account was removed.
 
 While the option is on, a **Standby delay** choice appears below it:
@@ -617,7 +677,8 @@ the scale back on.
 
 Turning this option off or disconnecting the account stops any pending
 shutdown. If the controller temporarily cannot reach the La Marzocco cloud
-when the delay ends, the command stays pending and is retried for up to 15
+when the delay ends, it tries [over Bluetooth](#when-the-cloud-is-down). If
+that isn't possible either, the command stays pending and is retried for up to 15
 minutes, so a router restart or a short cloud outage still ends in standby (a
 shutdown queued while the clock is still synchronizing is also sent as soon as
 readiness clears). After 15 minutes the shutdown is dropped and the log says
@@ -719,7 +780,8 @@ count starts with your next shot.
 
 ### If the machine stays on
 
-A standby can get lost, for example because the internet is down. While the
+A standby can get lost, for example because the cloud is down and the machine
+is out of Bluetooth range. While the
 controller sees the machine on and nobody uses it, it asks again every 30
 minutes until the machine is off. A new shot, backflush or cleaning ends that
 and starts the counts again. A rinse or a warm-up flush only moves an
@@ -804,7 +866,9 @@ the live connection already shows the machine with every setting, nothing is
 sent: the preset is reported as applied without contacting the cloud. Without
 a live connection the controller reads the machine first and sends only what
 differs. While the La Marzocco cloud reports the machine offline, the settings
-wait and are sent as soon as the machine is back online.
+wait and are sent as soon as the machine is back online. During a cloud outage
+the brew temperature goes [over Bluetooth](#when-the-cloud-is-down); steam
+settings need the cloud.
 
 Application waits while a shot or backflush is active, while a backflush request
 is pending, and while the scale is connecting. These conditions cancel an
@@ -838,12 +902,12 @@ attempts first; if authorization remains invalid, automatic attempts stop. A
 redirect or other permanent request rejection also stops automatic attempts for
 that trigger, avoiding repeated cloud requests. Selecting or saving a preset
 again, or reconnecting the scale, creates a new trigger. Turning this option
-off, disconnecting the account, losing station Wi-Fi, or entering setup AP mode
-prevents writes; saved preset values remain unchanged. Applying machine
+off or disconnecting the account prevents writes; so does losing both the cloud
+and Bluetooth. Saved preset values remain unchanged. Applying machine
 settings does not require **Show power state** to be enabled.
 
 Factory reset removes the Micra cloud account, selected machine, installation
-key, and RAM session. The options return to the
+key, RAM session, and everything stored for the Bluetooth connection. The options return to the
 [recommended defaults](#recommended-options), and presets return to 91.0 °C
 with the steam boiler on at level 3. See
 [Factory reset](factory-reset.md) and [Presets](../features/presets.md).

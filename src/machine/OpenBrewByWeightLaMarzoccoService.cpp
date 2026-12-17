@@ -11,6 +11,7 @@
 #include "OpenBrewByWeightLaMarzoccoPublicIdentityCache.h"
 #include "OpenBrewByWeightPsram.h"
 #include "OpenBrewByWeightPersistedSettings.h"
+#include "OpenBrewByWeightLaMarzoccoBleStore.h"
 
 #include <Arduino.h>
 #include <cJSON.h>
@@ -432,6 +433,8 @@ struct OpenBrewByWeightLaMarzoccoService::RequestStateGuard {
 
 #include "OpenBrewByWeightLaMarzoccoWebSocket.inc"
 #include "OpenBrewByWeightLaMarzoccoCompanionRoute.inc"
+#include "OpenBrewByWeightLaMarzoccoBleRoute.inc"
+#include "OpenBrewByWeightLaMarzoccoBleTest.inc"  // Temporary.
 
 bool OpenBrewByWeightLaMarzoccoService::begin() {
   initJsonParser();
@@ -451,10 +454,12 @@ bool OpenBrewByWeightLaMarzoccoService::begin() {
     }
     unlockFlashIo();
   }
+  loadBleRecord();
   if (xTaskCreatePinnedToCore(taskEntry, "lm_cloud", kWorkerStackBytes, this,
                              tskIDLE_PRIORITY, &task_, 0) != pdPASS) {
     return false;
   }
+  gBleWorker.store(task_, std::memory_order_release);
   return true;
 }
 
@@ -500,6 +505,7 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
     }
     config_ = effective;
     configGeneration_ = configGeneration;
+    adoptBleMachineLocked(settings);
     if (identityChanged) {
       ++identityGeneration_;
       ++observationFence_.epoch;
@@ -511,6 +517,7 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
       websocketStatus_.machineConnectedKnown = false;
       websocketStatus_.cleaningLabel[0] = '\0';
       powerState_.reset();
+      observationFence_.forgetCloudPower();
       observationSchedule_ = {};
       wipeLaMarzoccoSettings(pending_.credentials);
       pending_.present = false;
@@ -574,6 +581,7 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
     }
     if (!observing) {
       powerState_.reset();
+      observationFence_.forgetCloudPower();
       observationSchedule_ = {};
       if (wasObserving && effective.accountConfigured) {
         published_.phase = LaMarzoccoPhase::IDLE;
@@ -823,6 +831,7 @@ bool OpenBrewByWeightLaMarzoccoService::queueLocked(const LaMarzoccoRequest &req
     desiredTemperature_.cycles = 0;
     desiredTemperature_.present = true;
     desiredTemperature_.accepted = 0;
+    desiredTemperature_.cloudBlocked = false;
     published_.requestedTargetDeciC = request.targetDeciC;
     published_.temperatureState = LaMarzoccoTemperatureState::PENDING;
     published_.temperatureError = LaMarzoccoError::NONE;
@@ -847,8 +856,8 @@ bool OpenBrewByWeightLaMarzoccoService::queueLocked(const LaMarzoccoRequest &req
         (manual && (automaticStandby(desiredPower_.request) ||
                     (desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL &&
                      !desiredPower_.commandAccepted)));
-    const bool canceledInFlight =
-        powerActive_.load(std::memory_order_acquire) || desiredPower_.canceledInFlight;
+    const bool canceledInFlight = powerActive_.load(std::memory_order_acquire) ||
+        desiredPower_.canceledInFlight || desiredPower_.sentOverBle;
     if (task_ == nullptr || !config_.accountConfigured ||
         shotActive_.load(std::memory_order_acquire) || outboundShotActive.load(std::memory_order_acquire) ||
         !powerAllowed(request, config_, manualPower_) || (desiredPower_.present && !replaces)) {
@@ -999,6 +1008,7 @@ LaMarzoccoStatus OpenBrewByWeightLaMarzoccoService::statusLocked() const {
                          (config_.options & LA_MARZOCCO_OBSERVE_STATE) != 0;
   result = powerState_.effectiveStatus(result, observing, now);
   if (result.connectionFreshness && result.quality == LaMarzoccoObservationQuality::CURRENT &&
+      !laMarzoccoPowerIsLocal(result) &&
       (!observationFence_.synchronized || !liveSubscriptionLocked()))
     result.quality = LaMarzoccoObservationQuality::STALE;
   result.assumedPower = laMarzoccoAssumedPower(result);
@@ -1300,7 +1310,13 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       }
       releaseWorkBuffer();
     }
-    if (!serviceCompanion()) serviceWebSocket();
+    bool cloudWaits;
+    {
+      TaskLockGuard lock(mux_);
+      cloudWaits = bleBusyWithCommandLocked();
+    }
+    if (!cloudWaits && !serviceCompanion()) serviceWebSocket();
+    serviceBluetooth();
     if (outboundMaintenance.load()) releaseWorkBuffer();
     const bool scaleInhibited = outboundScaleInhibited();
     bool websocketMode;
@@ -1415,7 +1431,7 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       powerLog_.droppedReason = nullptr;
       const bool observationReady =
           networkReady && !localActivity && !scaleConnecting_.load(std::memory_order_acquire) &&
-          observationSchedule_.observationAllowed(now);
+          !bleBusyWithCommandLocked() && observationSchedule_.observationAllowed(now);
       if (pending_.present && networkReady && !localActivity &&
           !scaleConnecting_.load(std::memory_order_acquire) &&
           (!pendingObservation || observationReady)) {
@@ -1426,7 +1442,7 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
                                  std::memory_order_release);
         active_ = true;
         haveRequest = true;
-      } else if (networkReady && !shotActive_.load(std::memory_order_acquire) &&
+      } else if (networkReady && !bleCommands_ && !shotActive_.load(std::memory_order_acquire) &&
                  !outboundShotActive.load(std::memory_order_acquire) &&
                  !scaleConnecting_.load(std::memory_order_acquire) &&
                  !cleaningBusy && desiredTemperature_.present &&
@@ -1438,7 +1454,7 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
         haveRequest = true;
         haveTemperature = true;
         temperatureActive_.store(true, std::memory_order_release);
-      } else if (networkReady && !shotActive_.load(std::memory_order_acquire) &&
+      } else if (networkReady && !bleCommands_ && !shotActive_.load(std::memory_order_acquire) &&
                  !outboundShotActive.load(std::memory_order_acquire) &&
                  !scaleConnecting_.load(std::memory_order_acquire) &&
                  desiredPower_.present &&
@@ -1542,39 +1558,31 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       active_ = false;
       continue;
     }
-    (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(250));
+    (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(idleWaitMs()));
   }
 }
 
-bool OpenBrewByWeightLaMarzoccoService::networkEligible(LaMarzoccoError &error, bool observation) const {
-  if (outboundMaintenance.load(std::memory_order_acquire)) {
-    error = LaMarzoccoError::CANCELED;
-    return false;
-  }
-  if (!observation && outboundScaleInhibited()) {
-    error = LaMarzoccoError::CANCELED;
-    return false;
-  }
-  if (!observation && shotTransportPaused()) {
-    error = LaMarzoccoError::CANCELED;
-    return false;
-  }
-  if (apActive_.load(std::memory_order_acquire)) {
-    error = LaMarzoccoError::AP_MODE;
-    return false;
-  }
-  if (!staConnected_.load(std::memory_order_acquire)) {
-    error = LaMarzoccoError::NO_STA;
-    return false;
-  }
+// What every route obeys: maintenance, the scale's radio needs and its shot.
+bool OpenBrewByWeightLaMarzoccoService::mayActNow(LaMarzoccoError &error, bool observation) const {
+  const bool allowed = !outboundMaintenance.load(std::memory_order_acquire) &&
+      (observation || (!outboundScaleInhibited() && !shotTransportPaused()));
+  error = allowed ? LaMarzoccoError::NONE : LaMarzoccoError::CANCELED;
+  return allowed;
+}
+
+// What only the cloud needs: Wi-Fi, no setup network and a synced clock.
+bool OpenBrewByWeightLaMarzoccoService::cloudReachable(LaMarzoccoError &error) const {
   timeval now{};
   gettimeofday(&now, nullptr);
-  if (now.tv_sec < 1700000000L) {
-    error = LaMarzoccoError::CLOCK_UNSYNCED;
-    return false;
-  }
-  error = LaMarzoccoError::NONE;
-  return true;
+  error = apActive_.load(std::memory_order_acquire) ? LaMarzoccoError::AP_MODE
+      : !staConnected_.load(std::memory_order_acquire) ? LaMarzoccoError::NO_STA
+      : now.tv_sec < 1700000000L ? LaMarzoccoError::CLOCK_UNSYNCED
+                                 : LaMarzoccoError::NONE;
+  return error == LaMarzoccoError::NONE;
+}
+
+bool OpenBrewByWeightLaMarzoccoService::networkEligible(LaMarzoccoError &error, bool observation) const {
+  return mayActNow(error, observation) && cloudReachable(error);
 }
 
 bool OpenBrewByWeightLaMarzoccoService::temperatureEligible(
@@ -2002,6 +2010,10 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
                        la_marzocco_timing::kGateRetryMs);
       return false;
     }
+    if (accepted == 0 && handOverToBle(request)) {
+      wipeLaMarzoccoSettings(settings);
+      return false;
+    }
     if (rejected) break;
     discardAccessToken();
     if ((pending & ~accepted) != 0 && commandAttempted &&
@@ -2038,7 +2050,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
     const LaMarzoccoRequest &request,
     uint32_t machineConfigGeneration) {
   LaMarzoccoPersistedSettings settings;
-  bool commandAccepted = false, refusedBefore = false;
+  bool commandAccepted = false, refusedBefore = false, readFirst = false;
   const bool standby = request.type == LaMarzoccoRequestType::SET_STANDBY;
   const LaMarzoccoPowerState wantedState =
       standby ? LaMarzoccoPowerState::OFF : LaMarzoccoPowerState::ON;
@@ -2071,6 +2083,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
     settings = config_;
     commandAccepted = desiredPower_.commandAccepted;
     refusedBefore = desiredPower_.commandRefused;
+    readFirst = desiredPower_.sentOverBle;
   }
   if (!ensureWorkBuffer()) {
     wipeLaMarzoccoSettings(settings);
@@ -2119,7 +2132,11 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
     uint8_t refused = 0;
     if ((companion || ensureSession(settings, false)) &&
         powerRequestCurrent(request, machineConfigGeneration)) {
-      if (!commandAccepted) {
+      // An order that left over Bluetooth is repeated only if it is still needed.
+      success = readFirst && !companion && readDashboard(settings, verification) &&
+          verification.powerState == wantedState;
+      readFirst = false;
+      if (!success && !commandAccepted && powerRequestCurrent(request, machineConfigGeneration)) {
         commandAttempted = true;
         serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco %s %s command sent",
                              laMarzoccoRequestOriginName(request.origin),
@@ -2137,6 +2154,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
               desiredPower_.shotGeneration == shotGeneration_.load(std::memory_order_acquire) &&
               sameCommandRequest(desiredPower_.request, request)) {
             desiredPower_.commandAccepted = true;
+            observationFence_.trustCloudPower(published_);
             powerLog_.wantedBy = laMarzoccoRequestOriginName(request.origin);
             powerLog_.wanted = wantedState;
             powerLog_.wantedAtMs = millis();
@@ -2164,12 +2182,12 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
                                standby ? "standby" : "power-on");
         }
       }
-      success = commandAccepted &&
+      success = success || (commandAccepted &&
                 powerRequestCurrent(request, machineConfigGeneration) &&
                 (pushConfirms(0, request, 0, wantedState) ||
                  ((refused = takeRefusals(kPowerCommand, refusedBefore ? kPowerCommand : 0)) == 0 &&
                   !companion && readDashboard(settings, verification) &&
-                  verification.powerState == wantedState));
+                  verification.powerState == wantedState)));
     }
     if (refused != 0) {
       // The machine keeps its mode: the optimistic overlay ends, the command is
@@ -2206,6 +2224,10 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
     if (!powerRequestCurrent(request, machineConfigGeneration)) {
       wipeLaMarzoccoSettings(settings);
       return true;
+    }
+    if (!commandAccepted && handOverToBle(request)) {
+      wipeLaMarzoccoSettings(settings);
+      return false;
     }
     if (rejected) break;
     discardAccessToken();
@@ -2400,7 +2422,9 @@ bool OpenBrewByWeightLaMarzoccoService::executeObservation(const PendingRequest 
     // Only accepting the policy unblocks the account: retrying cannot.
     if (classifyFailure() == LaMarzoccoError::POLICY_REQUIRED) break;
     discardAccessToken();
-    if (attempt + 1U >= la_marzocco_timing::kMaxAttempts) break;
+    // While Bluetooth keeps the state, its readings do not wait for repeats of
+    // a read the next poll makes anyway.
+    if (routePolicy_.wantsLink() || attempt + 1U >= la_marzocco_timing::kMaxAttempts) break;
     status.phase = LaMarzoccoPhase::BACKOFF;
     publish(status);
     waitRetry(la_marzocco_timing::kRetryDelaysMs[attempt]);
@@ -2430,7 +2454,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeObservation(const PendingRequest 
                        ? LaMarzoccoObservationQuality::UNSUPPORTED
                        : LaMarzoccoObservationQuality::CURRENT;
   publish(status);
-  scheduleAutomatic(status.sampleAtMs, false);
+  scheduleAutomatic(millis(), false);
   return true;
 }
 
@@ -2750,6 +2774,7 @@ bool OpenBrewByWeightLaMarzoccoService::listMachines(
                                "firmware built for %s",
                                model, OPEN_BREW_BY_WEIGHT_MACHINE_CLOUD_MODEL);
       });
+  storeBleToken(root, settings.selectedSerial);
   if (root != nullptr) cJSON_Delete(root);
   work_->responseUsed = 0;
   releaseIoBuffer(listed);

@@ -367,6 +367,21 @@ route through a lock-free mirror; a companion command waits on the worker's
 task notification, which the result, a link loss or a cancellation sends. The
 outbox notifier is called outside the mutex.
 
+The machine's Bluetooth client (`OpenBrewByWeightLaMarzoccoBle`) belongs to the
+cloud worker, which calls it and reads its state without a lock. The NimBLE
+host task reaches it only through one mailbox under a spinlock: callbacks copy
+what happened, tagged with the number of the attempt or request they belong
+to, and notify the worker. A callback whose number has ended is ignored, so a late
+event never touches a newer link. The worker applies a reading under the facade
+mutex through the same fence as a cloud reading, and takes neither lock inside
+the other.
+
+Radio turns (`OpenBrewByWeightBleLease`) are a spinlock leaf, safe from any task
+and from NimBLE callbacks; nothing in them waits. A firm request that finds the
+radio taken stays pending for 1 s unless it is repeated, and no new yieldable
+turn is granted meanwhile. A host reset cancels every turn. Returning a turn that has already passed on
+has no effect.
+
 An established Micra WSS connection stays open and subscribed through scale
 acquisition.
 New WSS setup and reconnection wait for acquisition, setup, BLE quiet and scale

@@ -427,7 +427,7 @@ bool beginMaintenanceLease(const WebCommand &networkCommand,
   maintenanceLease = MaintenanceLease{};
   maintenanceLease.active = true;
   outboundMaintenance.store(true, std::memory_order_release);
-  inhibitMachineIntegrationCloud();
+  interruptMachineIntegration();
   maintenanceLease.applyRuntimeOnSuccess = applyRuntimeOnSuccess;
   maintenanceLease.id = networkCommand.requestId;
   if (maintenanceLease.id == 0) {

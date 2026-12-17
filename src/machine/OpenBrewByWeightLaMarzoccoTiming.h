@@ -46,6 +46,9 @@ inline constexpr uint32_t kStatePollMs = 30000;
 // until the next poll was due. The exhausted-cycle cooldown shares the
 // optimistic overlay grace policy: two full poll intervals.
 inline constexpr uint32_t kStateFreshnessMs = kStatePollMs;
+// A state read over Bluetooth is proven by its age alone: no subscription
+// would push a later change.
+inline constexpr uint32_t kBluetoothFreshnessMs = 30000;
 inline constexpr uint32_t kOptimisticOverlayMs = 2U * kStatePollMs;
 inline constexpr uint32_t kPostWakeObservationDelayMs = 15000;
 inline constexpr uint32_t kExhaustedCooldownMs = kOptimisticOverlayMs;
@@ -73,6 +76,43 @@ inline constexpr uint32_t kPushConfirmMs = 10000;
 // long without a ping (none is expected during a sync hold) or with `up` false.
 inline constexpr uint32_t kCompanionAliveMs = 30000;
 inline constexpr uint32_t kGateRetryMs = 1000;
+// Bluetooth fallback. The cloud is steady after this long without a loss: only
+// then is its one extra request made, and the Bluetooth link let go.
+inline constexpr uint32_t kCloudSteadyMs = 60000;
+// How long the cloud may take to come back before Bluetooth replaces it, not
+// counting shots and scale connections, and after a start without Wi-Fi.
+inline constexpr uint32_t kCloudLossMs = 20000;
+inline constexpr uint32_t kOfflineStartMs = 15000;
+inline constexpr uint32_t kBleTokenRetryMs = 24U * 60U * 60U * 1000U;
+// The limits of each step of a Bluetooth link. The host gives up a connection
+// by itself after kBleConnectMs, but may try again up to three times; the
+// client cancels it at kBleConnectLimitMs, before its turn expires.
+inline constexpr uint32_t kBleConnectMs = 5000;
+inline constexpr uint32_t kBleConnectLimitMs = 6000;
+inline constexpr uint32_t kBlePrepareMs = 5000;
+inline constexpr uint32_t kBleAuthenticateMs = 3000;
+inline constexpr uint32_t kBleTokenRereadMs = 50;
+inline constexpr uint32_t kBleStepMs = 2000;
+inline constexpr uint32_t kBleCloseMs = 5000;
+// How long an order may take to show in the machine's own state.
+inline constexpr uint32_t kBleConfirmMs = 3000;
+// While Bluetooth keeps the state: one reading well inside the freshness of
+// the last, and the radio left to the scale's search between two attempts.
+inline constexpr uint32_t kBleReadMs = 10000;
+inline constexpr uint32_t kBleRetryMs = 10000;
+inline constexpr uint32_t kBleLogCountMs = 60UL * 60 * 1000;  // How often a long outage logs its failures.
+inline constexpr uint32_t kBleCommandRetryMs = 2000;  // With a command waiting.
+inline constexpr uint32_t kBleRetryMaxMs = 60000;
+inline constexpr uint32_t kBleTurnWaitMs = 10000;
+// A cloud just back that contradicts Bluetooth: when its state is read again,
+// and when the disagreement ends whoever is right.
+inline constexpr uint32_t kDisagreementReadMs[] = {60000, 300000};
+inline constexpr uint32_t kDisagreementEndMs = 330000;
+// The Bluetooth link gives way to a firmware update until it has been quiet
+// this long.
+inline constexpr uint32_t kFirmwareUpdateQuietMs = 30000;
+// How long the owner's release leaves the machine's only Bluetooth slot to others.
+inline constexpr uint32_t kBleReleaseMs = 5U * 60U * 1000U;
 inline constexpr uint32_t kHttpTimeoutMs = 10000;
 // The cloud silently drops keep-alive sockets idle for ~3-5 min (reuse
 // observed fine at 189 s, dead from 309 s); reconnect before that window.

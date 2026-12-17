@@ -17,6 +17,7 @@ constexpr uint32_t BIT0 = 1, BIT1 = 2;
 constexpr uint32_t MALLOC_CAP_INTERNAL = 1, MALLOC_CAP_8BIT = 2, MALLOC_CAP_SPIRAM = 4;
 #define pdMS_TO_TICKS(ms) (ms)
 #define ESP_LOGE(...) ((void)0)
+#define ESP_LOGW(...) ((void)0)
 using portMUX_TYPE = std::mutex;
 #define portMUX_INITIALIZER_UNLOCKED {}
 inline thread_local unsigned runtimeCriticalDepth = 0;
@@ -99,6 +100,30 @@ inline void nimble_port_freertos_deinit() {
   delete runtimeTask;
   runtimeTask = nullptr;
   ++runtimeDeleted;
+}
+inline int64_t esp_timer_get_time() { return static_cast<int64_t>(xTaskGetTickCount()) * 1000; }
+#include "../../idf/components/OpenBrewByWeightBleRuntime/OpenBrewByWeightBleLease.cpp"
+constexpr int BLE_GAP_EVENT_DISC = 7, BLE_GAP_EVENT_NOTIFY_RX = 12;
+struct ble_gap_event {
+  int type;
+  struct { struct { uint8_t type, val[6]; } addr; const uint8_t *data; uint8_t length_data; } disc;
+};
+using ble_gap_event_fn = int(ble_gap_event *, void *);
+struct ble_gap_event_listener { ble_gap_event_fn *fn; void *arg; };
+inline ble_gap_event_listener *runtimeListener = nullptr;
+inline int ble_gap_event_listener_register(ble_gap_event_listener *listener, ble_gap_event_fn *fn, void *arg) {
+  *listener = {fn, arg};
+  runtimeListener = listener;
+  return 0;
+}
+// The data of a simulated advertisement is its name alone.
+struct ble_hs_adv_fields { const uint8_t *name; uint8_t name_len; };
+inline unsigned runtimeAdvertisementsParsed = 0;
+inline int ble_hs_adv_parse_fields(ble_hs_adv_fields *fields, const uint8_t *data, uint8_t length) {
+  ++runtimeAdvertisementsParsed;
+  if (length != 0 && data[0] == 0xff) return 1;
+  *fields = {data, length};
+  return 0;
 }
 inline int ble_hs_id_infer_auto(int, uint8_t *type) { *type = 0; return 0; }
 inline void ble_svc_gap_init() {}

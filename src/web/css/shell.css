@@ -296,6 +296,19 @@ body {
   flex-shrink: 0;
 }
 
+.signalAction {
+  margin-top: 0.85rem;
+}
+
+.signalAction .btnGlyph {
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+
+.signalAction small {
+  color: var(--mu);
+}
+
 .signalDetails b {
   font-weight: 550;
   text-align: right;
@@ -1180,7 +1193,9 @@ html.themeDark #launchIntro {
 }
 
 #laMarzoccoSignal[data-paired="true"] .cloudAlone,
-#laMarzoccoSignal:not([data-paired="true"]) .cloudPaired {
+#laMarzoccoSignal:not([data-paired="true"]) .cloudPaired,
+#laMarzoccoSignal:not([data-local="true"]) .cloudLocal,
+#laMarzoccoSignal[data-local="true"] use:not(.cloudLocal) {
   display: none;
 }
 

@@ -448,6 +448,7 @@ esp_err_t OpenBrewByWeightNetwork::ownedApiHandler(httpd_req_t *request) {
       {"/api/v1/config", HTTP_POST, configHandler},
       {"/api/v1/webhooks", HTTP_POST, webhookHandler},
       {"/api/v1/machine/la-marzocco", HTTP_POST, laMarzoccoHandler},
+      {"/api/v1/machine/la-marzocco/ble-test", HTTP_POST, bleTestHandler},  // Temporary.
       {"/api/v1/mahlkonig", HTTP_POST, mahlkonigHandler},
       {"/api/v1/bullseye/test", HTTP_POST, bullseyeTestHandler},
       {"/api/v1/scale/preferred/clear", HTTP_POST, preferredScaleClearHandler},

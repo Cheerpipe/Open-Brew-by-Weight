@@ -1,5 +1,6 @@
 # Versioned production translation-unit baseline for F-21.
 # Update this manifest and the component CMake files in the same change.
+idf/components/OpenBrewByWeightBleRuntime/OpenBrewByWeightBleLease.cpp
 idf/components/OpenBrewByWeightBleRuntime/OpenBrewByWeightBleRuntime.cpp
 idf/main/main.cpp
 libraries/EspressoScaleBLE/src/EspressoScaleBLENimble.cpp
@@ -30,4 +31,5 @@ src/machine/OpenBrewByWeightMachineIntegration.cpp | integration=none
 src/machine/OpenBrewByWeightLaMarzoccoIntegration.cpp | integration=la_marzocco_cloud
 src/machine/OpenBrewByWeightLaMarzoccoService.cpp | integration=la_marzocco_cloud
 src/machine/OpenBrewByWeightLaMarzoccoObservation.cpp | integration=la_marzocco_cloud
+src/machine/OpenBrewByWeightLaMarzoccoBle.cpp | integration=la_marzocco_cloud
 src/openBrewByWeight.cpp

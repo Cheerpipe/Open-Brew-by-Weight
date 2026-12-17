@@ -337,7 +337,7 @@
             <option value="3" selected>{{webui:settings.steam_level_3}}</option>
           </select></span
         ><small class="fieldHint">{{webui:settings.steam_power_hint}}</small></label
-      >
+      ><small class="fieldHint laMarzoccoNoCloudOpt">{{webui:settings.steam_no_cloud}}</small>
     </details>
     <details data-g="fast" class="cfgGroup">
       <summary>{{webui:settings.fast_shots}}</summary>
@@ -768,6 +768,9 @@
           <strong>{{webui:settings.machine_status}}</strong>
           <span id="laMarzoccoStatus" class="laMarzoccoPill"></span>
         </div>
+        <p id="laMarzoccoCloudNote" class="readyMsg hidden">
+          {{webui:settings.la_marzocco_no_cloud}}
+        </p>
       </details>
       <p id="laMarzoccoLinkedNote" class="readyMsg isOk" role="status" hidden>
         {{webui:settings.la_marzocco_linked_note}}
@@ -837,6 +840,12 @@
             ><small class="fieldHint">{{webui:settings.standby_idle_delay_hint}}</small></label
           >
         </div>
+        <label
+          ><input id="laMarzoccoBluetoothFallback" type="checkbox" checked />
+          {{webui:settings.bluetooth_fallback}}<small class="fieldHint"
+            >{{webui:settings.bluetooth_fallback_hint}}</small
+          ></label
+        >
       </details>
       <details data-g="auto" class="cfgGroup">
         <summary>{{webui:settings.scale_automations}}</summary>
@@ -1753,10 +1762,12 @@
             ></label
           >
         </div>
-        <label class="buzzerOpt scaleIncapableOpt laMarzoccoOnly"
+        <label class="buzzerOpt scaleIncapableOpt laMarzoccoOnly" data-cloud
           ><input id="buzzerBackflushReadyBeep" type="checkbox" checked />
           {{webui:settings.backflush_ready_beep}}<small class="fieldHint"
             >{{webui:settings.backflush_ready_beep_hint}}</small
+          ><small class="fieldHint laMarzoccoNoCloudOpt"
+            >{{webui:settings.backflush_ready_no_cloud}}</small
           ></label
         ><label class="paddleOnly"
           >{{webui:settings.paddle_off_reminder}}<span class="selBox"

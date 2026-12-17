@@ -41,7 +41,9 @@ but it keeps everything it copied, including its shot archive: pair the
 controller with it again and the archive carries on, with your history from
 before the reset kept as an earlier history.
 On Linea Micra firmware it also erases
-the cloud account credentials, installation key, selected machine, and session.
+the cloud account credentials, installation key, selected machine, and session,
+along with the machine's Bluetooth key and address. **Use Bluetooth when the
+cloud is down** returns to on.
 Presets return to the six factory presets (Double · Adaptive, Single · Adaptive,
 Double · Fixed, Single · Fixed, Ristretto and Manual) with Manual active. Its
 three integration options return to ON, and factory presets return to their

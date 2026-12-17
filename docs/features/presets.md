@@ -226,8 +226,11 @@ these values, and turning the option off or disconnecting the account does not
 erase them. Choosing a preset, saving a change to the active one, or
 connecting the scale sends the Micra only the settings it doesn't already
 have, never during a shot or while the scale connects. The brew temperature
-stays inside the range the machine reports (80.0–100.0 °C on a Linea Micra);
-see [machine settings in presets](../settings/linea-micra.md#machine-settings-in-presets).
+stays inside the range the machine reports (80.0–100.0 °C on a Linea Micra).
+While La Marzocco's cloud is down it can still reach the machine
+[over Bluetooth](../settings/linea-micra.md#when-the-cloud-is-down), but steam
+can't: choose the preset again once the cloud is back.
+See [machine settings in presets](../settings/linea-micra.md#machine-settings-in-presets).
 
 ## Factory recipes
 

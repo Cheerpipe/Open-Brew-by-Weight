@@ -2108,8 +2108,13 @@ void p58_reset_all_durable_stores_and_mid_fail_keeps_settings() {
   GbsIdentity grinder;
   grinder.paired = 1;
   CHECK(saveGbsIdentity(grinder));
+  LaMarzoccoBleRecord machine;
+  strcpy(machine.serial, "MR001234");
+  strcpy(machine.token, "token");
+  CHECK(saveLaMarzoccoBle(machine) && loadLaMarzoccoBle(machine) == SettingsBlobLoad::LOADED);
 
   CHECK(resetAllDurableStores(settings, ble, log, history, lastShot));
+  CHECK(loadLaMarzoccoBle(machine) == SettingsBlobLoad::MISSING && machine.token[0] == '\0');
   // The Mahlkönig pairing goes with a factory reset.
   CHECK(loadGbsIdentity(grinder) == SettingsBlobLoad::MISSING && !grinder.paired);
   CHECK(loadSettingsBlob(NvsSubsystem::SETTINGS, LA_MARZOCCO_REJECTED_KEY, rejectedAccount,

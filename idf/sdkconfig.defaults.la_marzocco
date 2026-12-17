@@ -10,3 +10,8 @@ CONFIG_MBEDTLS_ECP_FIXED_POINT_OPTIM=y
 # CONFIG_MBEDTLS_ECP_DP_BP256R1_ENABLED is not set
 # CONFIG_MBEDTLS_ECP_DP_BP384R1_ENABLED is not set
 # CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED is not set
+# The machine's Bluetooth fallback may hold a link beside the scale's, and
+# needs a GATT operation of its own: the scale's client can use two at once.
+# CONFIG_BT_CTRL_BLE_MAX_ACT stays at 3: two links and one scan or connection.
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=2
+CONFIG_BT_NIMBLE_GATT_MAX_PROCS=3

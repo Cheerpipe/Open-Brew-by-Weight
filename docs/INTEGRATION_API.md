@@ -1818,7 +1818,7 @@ CSV order after browsing by rating without repeated store captures per frame.
 
 Micra-compiled firmware exposes `POST /api/v1/machine/la-marzocco` to the
 claimed Web UI. It accepts one strict `action`: `connect`, `select`, `save`,
-`refresh`, `relist`, `acceptPolicy`, `disconnect`, or `power`. `connect` requires only `username` and `password`
+`refresh`, `relist`, `acceptPolicy`, `releaseBluetooth`, `disconnect`, or `power`. `connect` requires only `username` and `password`
 and is rejected unless STA is connected and the setup AP is closed. It queues
 cloud authentication and account-machine discovery but does not persist or
 enable an account. `select` requires a `serial` from the latest discovery plus
@@ -1832,11 +1832,15 @@ the `scaleOffWithMachine` scale-link boolean, and the standby rules:
 default 15) and `standbyWhenIdle` with `standbyIdleMinutes` (30, 45, 60, 90,
 120, 180 or 240; default 60). Both rules default to off, each field is
 optional, and an omitted one keeps its saved value; any other minute value is
-rejected. The rules send only standby, are authorized by their own switch
+rejected. They accept `bluetoothFallback` too (**Use Bluetooth when the cloud is
+down**, default true), stored apart from the other options: it answers `503
+LA_MARZOCCO_BUSY` in the first moments after a start, before that record is read. The rules send only standby, are authorized by their own switch
 alone, and their commands log as `auto_shot` and `auto_idle`. `select` and `save` optionally accept `connectionType` as exactly `websocket`
 or `api`; missing retains the saved preference. Null, wrong types, unknown
 values and use with any other action are rejected. WebSocket is the default.
-`save` is a patch for an already selected machine: it needs at least one option or `connectionType`, and every option it omits keeps its saved value. `refresh`, `relist`, `acceptPolicy`, and `disconnect` accept no additional fields;
+`save` is a patch for an already selected machine: it needs at least one option or `connectionType`, and every option it omits keeps its saved value. `refresh`, `relist`, `acceptPolicy`, `releaseBluetooth`, and `disconnect` accept no additional fields;
+`releaseBluetooth` closes the Bluetooth connection to the machine and leaves it
+free for 5 minutes;
 `relist` requires a selected machine, STA, and a closed setup AP, and lists the
 saved account's machines again over the existing session and installation key
 without changing the active machine, the published request phase/error, or
@@ -1846,7 +1850,8 @@ duplicate, or action-inappropriate fields are rejected. Accepted commands
 return `202`.
 
 `power` turns the selected machine on (`{"action":"power","on":true}`, the
-app's BrewingMode) or into standby (`"on":false`) through the cloud. It takes
+app's BrewingMode) or into standby (`"on":false`), through the cloud or, while it
+is down, over Bluetooth. It takes
 exactly `action` and the boolean `on` (`422 LA_MARZOCCO_POWER_FIELDS_REQUIRED`
 otherwise, and `on` is refused with any other action). It needs no Admin
 unlock: the switch is the owner's consent. It is checked in this order:
@@ -1897,6 +1902,11 @@ Diagnostics; password, installation private key, access token and refresh
 token are never returned. `refresh` is read-only and requires a selected
 machine; none of these fields authorizes machine actuation.
 
+`laMarzocco.route`, in the Home frame, says where the machine's state comes from:
+`cloud`, `waiting` (the cloud was just lost), `bluetooth`, `none` or `released`
+(Bluetooth left free for 5 minutes). The Settings frame carries
+`laMarzocco.bluetoothFallback`.
+
 While the La Marzocco account has a pending policy, the cloud answers machine
 requests with HTTP 403 and code `USER_MUST_ACCEPT_POLICY`. The firmware reports
 it as error `policy_required`, keeps the session token, does not retry the
@@ -1915,7 +1925,14 @@ freshness, and temperature state. Beyond the cleaning fields Home shows, only
 it includes the `laMarzocco.websocket` detail: socket lifecycle/reason/epoch,
 subscription and machine connectivity, genuine evidence timestamps, payload
 byte counters, fixed 1s/60s rates, retry/stop/publication latency and memory
-metrics. It also carries a whole-second `laMarzocco.boiler.sampleAgeMs`.
+metrics. It also carries a whole-second `laMarzocco.boiler.sampleAgeMs`, and
+`laMarzocco.bluetooth`: the connection's `state`, the last `error` with the
+host's `code`, `readAtUtcSec` and `rssi` of the last reading, `token` and
+`address` as booleans that say whether each is known, the last `command` with
+`commandResult` and `commandAtUtcSec`, and the counters since the start `links`,
+`failures`, `cloudUpAttempts` (attempts while the cloud delivered) and
+`scaleWaits` (times the scale found the radio taken). The token itself is never
+returned.
 `cloudCall` remains the last HTTP call. Cleaning never changes control state.
 Payload byte totals use 64-bit counters and include positive partial sends.
 Rate windows use the 64-bit monotonic clock, independently of millisecond

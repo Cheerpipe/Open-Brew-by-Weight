@@ -78,6 +78,7 @@ const network = readSources([
   'network/OpenBrewByWeightConfiguration.inc',
   'network/OpenBrewByWeightControlRoutes.inc',
   'network/OpenBrewByWeightLaMarzoccoWeb.inc',
+  'network/OpenBrewByWeightBleTestWeb.inc',
   'network/OpenBrewByWeightNetworkOta.inc',
 ]);
 const networkHeader = fs.readFileSync(path.join(sketchDir, 'OpenBrewByWeightNetwork.h'), 'utf8');

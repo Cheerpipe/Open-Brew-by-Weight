@@ -58,6 +58,9 @@
   </symbol>
   <!-- The machine's own icon, from the build's machine profile. -->
   <symbol id="dg-marzocco-machine" viewBox="0 0 24 24">{{webui-meta:machine-icon}}</symbol>
+  <symbol id="dg-marzocco-bluetooth" viewBox="0 0 24 24">
+    <path d="m7 7 10 10-5 5V2l5 5L7 17" />
+  </symbol>
   <symbol id="dg-companion" viewBox="0 0 24 24">
     <rect x="4" y="4" width="16" height="7" rx="1.5" />
     <rect x="4" y="13" width="16" height="7" rx="1.5" />
@@ -748,6 +751,82 @@
     <details class="cfgGroup laMarzoccoOnly" data-g="marzocco-cloud">
       <summary>{{webui:diagnostic.marzocco_cloud}}</summary>
       <div id="laMarzoccoCloudDiagnostics" class="statusColumn"></div>
+    </details>
+    <details class="cfgGroup laMarzoccoOnly" data-g="marzocco-bluetooth">
+      <summary>{{webui:diagnostic.marzocco_bluetooth}}</summary>
+      <div class="statusColumn">
+        <div class="metric">
+          <strong>{{webui:diagnostic.bluetooth_route}}</strong>
+          <div id="dLaMarzoccoBleRoute">—</div>
+        </div>
+        <div class="metric">
+          <strong>{{webui:diagnostic.bluetooth_link}}</strong>
+          <div id="dLaMarzoccoBleState">—</div>
+        </div>
+        <div class="metric">
+          <strong>{{webui:diagnostic.bluetooth_last_read}}</strong>
+          <div id="dLaMarzoccoBleRead">—</div>
+        </div>
+        <div class="metric">
+          <strong>{{webui:diagnostic.bluetooth_last_command}}</strong>
+          <div id="dLaMarzoccoBleCommand">—</div>
+        </div>
+        <div class="metric">
+          <strong>{{webui:diagnostic.bluetooth_last_error}}</strong>
+          <div id="dLaMarzoccoBleError">—</div>
+        </div>
+        <div class="metric">
+          <strong>{{webui:diagnostic.bluetooth_links}}</strong>
+          <div id="dLaMarzoccoBleLinks">—</div>
+        </div>
+        <div class="metric">
+          <strong>{{webui:diagnostic.bluetooth_quiet}}</strong>
+          <div id="dLaMarzoccoBleQuiet">—</div>
+          <small class="fieldHint">{{webui:diagnostic.bluetooth_quiet_hint}}</small>
+        </div>
+        <div class="metric">
+          <strong>{{webui:diagnostic.bluetooth_setup}}</strong>
+          <div id="dLaMarzoccoBleSetup">—</div>
+        </div>
+        <!-- Temporary: the bleTest buttons. -->
+        <div class="metric">
+          <strong>{{webui:diagnostic.ble_test}}</strong>
+          <div id="bleTestResult">—</div>
+        </div>
+      </div>
+      <div id="bleTestButtons" class="btnBar glassBar">
+        <button
+          class="btnGlyph diagGate bleTestCtl"
+          type="button"
+          data-ble-test="connect"
+          disabled
+        ></button
+        ><button
+          class="btnGlyph diagGate bleTestCtl"
+          type="button"
+          data-ble-test="disconnect"
+          disabled
+        ></button
+        ><button
+          class="btnGlyph diagGate bleTestCtl"
+          type="button"
+          data-ble-test="on"
+          disabled
+        ></button
+        ><button
+          class="btnGlyph diagGate bleTestCtl"
+          type="button"
+          data-ble-test="off"
+          disabled
+        ></button
+        ><button
+          class="btnGlyph diagGate bleTestCtl"
+          type="button"
+          data-ble-test="read"
+          disabled
+        ></button>
+      </div>
+      <p id="bleTestHint" class="fieldHint"></p>
     </details>
     <details class="cfgGroup" data-g="compile-flags">
       <summary>{{webui:diagnostic.compile_flags}}</summary>

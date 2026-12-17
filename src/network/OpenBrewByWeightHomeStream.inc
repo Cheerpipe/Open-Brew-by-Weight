@@ -392,6 +392,8 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
           micra.error == LaMarzoccoError::REJECTED) ? "access" : "");
   delta.field("laMarzocco.standbyUndelivered", bool(machineIntegrationStandbyUndelivered() != 0));
   delta.field("laMarzocco.observeState", bool(options & LA_MARZOCCO_OBSERVE_STATE));
+  // Where the state comes from now: cloud, waiting, bluetooth, none or released.
+  delta.field("laMarzocco.route", "\"%s\"", machineIntegrationBleStatus().route);
   delta.field("laMarzocco.connectionType", "\"%s\"", laMarzoccoConnectionTypeName(connection));
   // The shared header's cloud indicator names the account and machine, so
   // Home owns these two; Settings and Diagnostic compose them from Home.
@@ -636,6 +638,24 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
                   static_cast<unsigned long>(call.durationMs),
                   static_cast<unsigned>(call.httpStatus),
                   static_cast<long>(call.transportStatus));
+    const LaMarzoccoBleStatus link = machineIntegrationBleStatus();
+    delta.field("laMarzocco.bluetooth",
+                "{\"state\":\"%s\",\"error\":\"%s\",\"code\":%ld,\"readAtUtcSec\":%lu,"
+                "\"token\":%s,\"address\":%s,\"rssi\":%d,"
+                "\"command\":\"%s\",\"commandResult\":\"%s\",\"commandAtUtcSec\":%lu,"
+                "\"links\":%lu,\"failures\":%lu,\"cloudUpAttempts\":%lu,\"scaleWaits\":%lu}",
+                laMarzoccoBleStateName(link.state), laMarzoccoBleErrorName(link.error),
+                static_cast<long>(link.code), static_cast<unsigned long>(link.readAtUtcSec),
+                link.tokenPresent ? "true" : "false", link.addressKnown ? "true" : "false",
+                static_cast<int>(link.rssi), link.command, link.commandResult,
+                static_cast<unsigned long>(link.commandAtUtcSec), static_cast<unsigned long>(link.links),
+                static_cast<unsigned long>(link.failures), static_cast<unsigned long>(link.cloudUpAttempts),
+                static_cast<unsigned long>(link.scaleWaits));
+    const LaMarzoccoBleTestStatus test = machineIntegrationBleTestStatus();  // Temporary.
+    delta.field("laMarzocco.bleTest",
+                "{\"action\":\"%s\",\"running\":%s,\"result\":\"%s\",\"durationMs\":%lu,\"power\":\"%s\"}",
+                laMarzoccoBleTestName(test.test), test.running ? "true" : "false", test.result,
+                static_cast<unsigned long>(test.durationMs), test.power);
   }
 #endif
   {

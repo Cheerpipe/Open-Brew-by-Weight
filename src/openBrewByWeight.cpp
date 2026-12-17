@@ -1021,7 +1021,7 @@ void syncScaleWorkerNetworkRf(bool scaleLinkOrConnecting,
 void notifyScaleAcquisition(bool held, uint32_t atMs) {
   publishOutboundAcquisition(held, atMs);
   networkManager.syncScaleConnectingRf(held);
-  inhibitMachineIntegrationCloud();
+  interruptMachineIntegration();
 }
 #endif
 

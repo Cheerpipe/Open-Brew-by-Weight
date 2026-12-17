@@ -135,20 +135,20 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
   if (bodyStatus != ESP_OK) return bodyStatus;
 
   cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
-  // The machine options run from applyTemperature to the standby rules.
+  // The machine options run from applyTemperature to bluetoothFallback.
   static const char *const fields[] = {
       "action", "username", "password", "serial", "applyTemperature",
       "observeState", "recognizeWakeGesture", "shutdownWithScale",
       "shutdownGraceSeconds", "powerOnWithScale", "scaleOffWithMachine",
       "boostScaleDetectionWhenOn", "reduceScaleScanningWhenOff",
       "standbyAfterShot", "standbyAfterShotMinutes", "standbyWhenIdle",
-      "standbyIdleMinutes", "connectionType", "on"};
+      "standbyIdleMinutes", "bluetoothFallback", "connectionType", "on"};
   const auto optionPresent = [&root] {
     for (size_t index = 4; index + 2 < std::size(fields); ++index)
       if (jsonFieldPresent(root, fields[index])) return true;
     return false;
   };
-  char action[16] = {};
+  char action[20] = {};
   char username[LA_MARZOCCO_USERNAME_CAPACITY] = {};
   char password[LA_MARZOCCO_PASSWORD_CAPACITY] = {};
   const bool known = root != nullptr &&
@@ -194,6 +194,8 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
   self.dataMux_.unlock();
 
   uint8_t connectionType = candidate.connectionType;
+  // Kept apart from these settings, so older firmware ignores it.
+  bool bluetoothFallback = machineIntegrationBleStatus().fallback;
   const auto option = [&root](const char *key, bool &value) {
     return !jsonFieldPresent(root, key) || jsonBoolean(root, key, value);
   };
@@ -257,7 +259,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
         !jsonInt16(root, "shutdownGraceSeconds", shutdownGraceSeconds) ||
         !laMarzoccoGraceCodeFromSeconds(shutdownGraceSeconds,
                                         shutdownGraceCode) ||
-        !standbyValid() ||
+        !standbyValid() || !option("bluetoothFallback", bluetoothFallback) ||
         jsonFieldPresent(root, "username") ||
         jsonFieldPresent(root, "password")) {
       parseError = validationFailure("LA_MARZOCCO_SELECT_FIELDS_REQUIRED");
@@ -301,7 +303,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
          !jsonInt16(root, "shutdownGraceSeconds", shutdownGraceSeconds)) ||
         !laMarzoccoGraceCodeFromSeconds(shutdownGraceSeconds,
                                         shutdownGraceCode) ||
-        !standbyValid() ||
+        !standbyValid() || !option("bluetoothFallback", bluetoothFallback) ||
         jsonFieldPresent(root, "username") ||
         jsonFieldPresent(root, "password") ||
         jsonFieldPresent(root, "serial")) {
@@ -319,6 +321,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
              (strcmp(action, "disconnect") == 0 ||
               strcmp(action, "refresh") == 0 ||
               strcmp(action, "acceptPolicy") == 0 ||
+              strcmp(action, "releaseBluetooth") == 0 ||
               strcmp(action, "relist") == 0)) {
     if (jsonFieldPresent(root, "username") ||
         jsonFieldPresent(root, "password") ||
@@ -350,6 +353,11 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
 
   if (strcmp(action, "power") == 0)
     return self.machinePowerRequest(request, powerOn, "Web UI");
+
+  if (strcmp(action, "releaseBluetooth") == 0) {
+    releaseMachineIntegrationBluetooth();
+    return self.sendAccepted(request, self.allocateRequestId());
+  }
 
   const bool relist = strcmp(action, "relist") == 0;
   const bool acceptPolicy = strcmp(action, "acceptPolicy") == 0;
@@ -385,6 +393,8 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
     return self.sendAccepted(request, integrationRequest.requestId);
   }
 
+  if (!setMachineIntegrationBluetooth(bluetoothFallback))
+    return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY", nullptr, "LA_MARZOCCO_BUSY");
   if (strcmp(action, "disconnect") == 0) {
     disconnectLaMarzocco(candidate);
     clearMachineIntegrationDiscovery();

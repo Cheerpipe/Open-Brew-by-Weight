@@ -1701,6 +1701,7 @@ if (!html.includes('<summary>AtomHeart Eclair</summary>') ||
   const R = new Function(blockAt(runtimeJs, 'function scaleBatteryLevel(') +
     runtimeJs.match(/const sub\s*=[^;]+;/)[0] + ';return {scaleBatteryLevel, sub};')();
   R.reveal = (el, show) => { el.hidden = !show; };
+  Object.assign(R, laMarzoccoClaims(() => 0));
   const render = new Function('$', 'R', 'readyIn', 'minsLeft', viewJs.home.slice(at, viewJs.home.indexOf('\n}', at) + 2) +
     ';return renderReadyMsg;')(() => msg, R, () => '', () => 0);
   const warming = {accountConfigured: true, observeState: true, readiness: 'warming_up', boiler: {coffee: {}}};

@@ -95,9 +95,49 @@ def main() -> int:
     ):
         if required not in la_marzocco_service:
             failures.append(f"La Marzocco cloud boundary missing {required!r}")
-    for forbidden in ("NimBLE", "OpenBrewByWeightBle", "ble_gap", "ble_gatt"):
-        if forbidden in la_marzocco_service:
-            failures.append(f"La Marzocco cloud service depends on BLE via {forbidden!r}")
+    # Only the machine's Bluetooth client may touch the radio: the state, the
+    # routes and the commands never learn how a link works.
+    for path in sorted((ROOT / "src/machine").iterdir()):
+        if path.name.startswith("OpenBrewByWeightLaMarzoccoBle."):
+            continue
+        source = path.read_text(encoding="utf-8")
+        for forbidden in ("NimBLE", "OpenBrewByWeightBle", "ble_gap", "ble_gatt", "bleLease"):
+            if forbidden in source:
+                failures.append(f"machine service depends on BLE via {forbidden!r} in {path.name}")
+    # Each side knows only its own part: whoever shares the radio does not know
+    # the other, and the machine's Bluetooth client does not know why it is used.
+    machine = "src/machine/OpenBrewByWeightLaMarzocco"
+    lease = "idf/components/OpenBrewByWeightBleRuntime/OpenBrewByWeightBleLease"
+    link_only = r"[Cc]loud|[Rr]oute|[Ss]cale|[Cc]ompanion|outbound"
+    pure = r"freertos|FreeRTOS|Arduino\.h|esp_|http|millis\("
+    neighbours = (
+        (f"{machine}Ble.h", link_only, "more than its link"),
+        (f"{machine}Ble.cpp", link_only, "more than its link"),
+        (f"{machine}BleProtocol.h", pure, "the platform"),
+        (f"{machine}Route.h", pure, "the platform"),
+        (f"{lease}.h", r"ble_\w+\(|host/", "the host"),
+        (f"{lease}.cpp", r"ble_\w+\(|host/", "the host"),
+        ("idf/components/OpenBrewByWeightBleRuntime", r"LaMarzocco|La Marzocco|machineIntegration|"
+         r"EspressoScale|ScaleWorker|\b[Ss]cales?\b|\b[Ss]hots?\b|\bOTA\b", "a client of the radio"),
+        ("libraries/EspressoScaleBLE/src", r"LaMarzocco|La Marzocco|machineIntegration", "the machine"),
+    )
+    for directory, pattern, who in neighbours:
+        root = ROOT / directory
+        for path in sorted(root.rglob("*")) if root.is_dir() else (root,):
+            if path.suffix not in {".h", ".cpp"}:
+                continue
+            found = re.search(pattern, path.read_text(encoding="utf-8"))
+            if found:
+                failures.append(f"{path.relative_to(ROOT)} knows {who} via {found.group()!r}")
+    # Only the machine integration and the Web UI's data may tell which route is
+    # used. A factory reset erases the stored record without reading it.
+    for path in sorted((ROOT / "src").rglob("OpenBrewByWeight*")) + [ROOT / "src/openBrewByWeight.cpp"]:
+        if (path.relative_to(ROOT).parts[1] in {"machine", "network", "tests", "web"} or
+                path.name == "OpenBrewByWeightDurableStores.h"):
+            continue
+        found = re.search(r"LaMarzocco(Ble|Route)|[mM]achineIntegrationBl(e|uetooth)", path.read_text(encoding="utf-8"))
+        if found:
+            failures.append(f"{path.relative_to(ROOT)} knows the machine's route via {found.group()!r}")
     entrypoints = text("src/platform/OpenBrewByWeightEntrypoints.inc")
     if "scaleBridgeOk && machineIntegrationOk" in entrypoints:
         failures.append("optional machine integration gates scale-worker startup")

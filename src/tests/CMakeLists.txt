@@ -70,19 +70,32 @@ host_test(ble_runtime_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_BLE_RUNTIME_HOST
 target_include_directories(ble_runtime_host_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 set_tests_properties(ble_runtime_host_test PROPERTIES LABELS "host;ble;concurrency")
 
+host_test(ble_advertisement_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_BLE_RUNTIME_HOST_TEST)
+target_include_directories(ble_advertisement_host_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+set_tests_properties(ble_advertisement_host_test PROPERTIES LABELS "host;ble;concurrency")
+host_test(ble_lease_host_test)
+set_tests_properties(ble_lease_host_test PROPERTIES LABELS "host;ble;concurrency")
+
 # Exercise actual Micra method bodies with deterministic task/HTTP shims.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(la_marzocco_source "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoccoService.cpp")
 set(la_marzocco_extract "${CMAKE_CURRENT_SOURCE_DIR}/extract_la_marzocco_cancellation.py")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
   "${la_marzocco_source}" "${la_marzocco_extract}"
-  "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoccoWebSocket.inc")
+  "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoccoWebSocket.inc"
+  "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoccoBleRoute.inc")
 execute_process(COMMAND "${Python3_EXECUTABLE}" "${la_marzocco_extract}"
   "${la_marzocco_source}" "${CMAKE_CURRENT_BINARY_DIR}"
   COMMAND_ERROR_IS_FATAL ANY)
 host_test(la_marzocco_cancellation_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_HOST_TEST
   LABEL "host;network;control;concurrency")
 target_include_directories(la_marzocco_cancellation_host_test PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/la_marzocco_stubs" "${CMAKE_CURRENT_BINARY_DIR}")
+# Admission and cancellation over every input combination, against a recording.
+host_test(la_marzocco_admission_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_HOST_TEST
+  "LA_MARZOCCO_ADMISSION=\"${CMAKE_CURRENT_SOURCE_DIR}/fixtures/la_marzocco_admission_v1.txt\""
+  LABEL "host;network;control")
+target_include_directories(la_marzocco_admission_host_test PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/la_marzocco_stubs" "${CMAKE_CURRENT_BINARY_DIR}")
 host_test(la_marzocco_stomp_host_test LABEL "host;network;concurrency")
 host_test(boot_heap_host_test LABEL "host;resources;network;concurrency")
@@ -185,6 +198,25 @@ host_test(nimble_client_test
   DEFINITIONS ESPRESSO_SCALE_BLE_HOST_TEST LABEL "host;ble;concurrency")
 target_include_directories(nimble_client_test PRIVATE "${ble_dir}/tests/stubs" "${ble_dir}/src")
 set_tests_properties(nimble_client_test PROPERTIES LABELS "host;ble;concurrency")
+# The scale client's radio calls, in order, against a recording.
+host_test(nimble_call_sequence_test
+  SOURCE "${ble_dir}/tests/nimble_call_sequence_test.cpp"
+  SOURCES "${ble_dir}/src/ScaleProtocolCommon.cpp"
+    "${ble_dir}/src/nimble/NimbleAdvertisement.cpp"
+    "${ble_dir}/src/nimble/NimbleResilience.cpp" ${scale_protocol_sources}
+  DEFINITIONS ESPRESSO_SCALE_BLE_HOST_TEST
+    "NIMBLE_CALL_SEQUENCE=\"${ble_dir}/tests/nimble_call_sequence.txt\"")
+target_include_directories(nimble_call_sequence_test PRIVATE "${ble_dir}/tests/stubs" "${ble_dir}/src")
+set_tests_properties(nimble_call_sequence_test PROPERTIES LABELS "host;ble")
+# The scale client sharing the radio with another client.
+host_test(nimble_radio_turn_test
+  SOURCE "${ble_dir}/tests/nimble_radio_turn_test.cpp"
+  SOURCES "${ble_dir}/src/ScaleProtocolCommon.cpp"
+    "${ble_dir}/src/nimble/NimbleAdvertisement.cpp"
+    "${ble_dir}/src/nimble/NimbleResilience.cpp" ${scale_protocol_sources}
+  DEFINITIONS ESPRESSO_SCALE_BLE_HOST_TEST)
+target_include_directories(nimble_radio_turn_test PRIVATE "${ble_dir}/tests/stubs" "${ble_dir}/src")
+set_tests_properties(nimble_radio_turn_test PROPERTIES LABELS "host;ble")
 
 # The buzzer host cases parse every protocol's real stock tones. Only the
 # protocol files see the library include path, so the stubs stay in charge.
@@ -228,12 +260,35 @@ host_test(la_marzocco_observation_host_test
   LABEL "host;network;control;concurrency")
 target_include_directories(la_marzocco_observation_host_test PRIVATE "${CJSON_INCLUDE_DIR}")
 target_link_libraries(la_marzocco_observation_host_test PRIVATE "${CJSON_LIBRARY}")
+host_test(la_marzocco_local_state_host_test LABEL "host;network;control")
+# The whole machine service against a simulated machine, cloud and flash.
+foreach(test la_marzocco_ble_client_host_test la_marzocco_ble_record_host_test
+    la_marzocco_ble_token_host_test la_marzocco_ble_test_host_test
+    la_marzocco_ble_route_host_test)
+  host_test(${test} LABEL "host;network;control")
+  target_include_directories(${test} PRIVATE "${CJSON_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/la_marzocco_service_stubs")
+  target_link_libraries(${test} PRIVATE "${CJSON_LIBRARY}")
+endforeach()
+host_test(la_marzocco_route_host_test LABEL "host;ble;network;control")
+host_test(la_marzocco_ble_protocol_host_test LABEL "host;ble")
+target_include_directories(la_marzocco_ble_protocol_host_test PRIVATE "${CJSON_INCLUDE_DIR}")
+target_link_libraries(la_marzocco_ble_protocol_host_test PRIVATE "${CJSON_LIBRARY}")
+set_tests_properties(la_marzocco_ble_protocol_host_test PROPERTIES LABELS "host;ble")
 host_test(la_marzocco_websocket_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_HOST_TEST
   SOURCES "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoccoObservation.cpp"
   LABEL "host;network;control;concurrency")
 target_include_directories(la_marzocco_websocket_host_test PRIVATE "${CJSON_INCLUDE_DIR}"
   "${CMAKE_CURRENT_SOURCE_DIR}/la_marzocco_stubs" "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(la_marzocco_websocket_host_test PRIVATE "${CJSON_LIBRARY}")
+# Every published status field, against the recording of cloud dashboards.
+host_test(la_marzocco_status_replay_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_HOST_TEST
+  "LA_MARZOCCO_STATUS_REPLAY=\"${CMAKE_CURRENT_SOURCE_DIR}/fixtures/la_marzocco_status_replay_v1.txt\""
+  SOURCES "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoccoObservation.cpp"
+  LABEL "host;network;control")
+target_include_directories(la_marzocco_status_replay_host_test PRIVATE "${CJSON_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}/la_marzocco_stubs" "${CMAKE_CURRENT_BINARY_DIR}")
+target_link_libraries(la_marzocco_status_replay_host_test PRIVATE "${CJSON_LIBRARY}")
 target_include_directories(json_arena_host_test PRIVATE "${CJSON_INCLUDE_DIR}")
 target_link_libraries(json_arena_host_test PRIVATE "${CJSON_LIBRARY}")
 host_test(integration_request_host_test LABEL "host;network;safety")
