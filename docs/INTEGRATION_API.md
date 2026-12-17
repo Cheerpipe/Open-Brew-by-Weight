@@ -1856,10 +1856,15 @@ idle controller (`409 MACHINE_POWER_REQUIRES_READY` during a shot, rinse,
 backflush or any other active cycle, whatever the unsafe Web UI override
 says), and a station connection with the setup AP closed (`409
 LA_MARZOCCO_STA_REQUIRED`, so a command never waits offline to run later).
-The cloud worker then accepts the command unless another power
-command is still pending or a shot started meanwhile (`503 LA_MARZOCCO_BUSY`);
+The cloud worker then accepts the command unless a scale automation's power
+command is still pending, the cloud already accepted an earlier manual one that
+the machine has not confirmed yet, or a shot started meanwhile (`503
+LA_MARZOCCO_BUSY`). Otherwise the latest manual command replaces an earlier
+manual one or a standby rule's, canceling it if it is being sent.
 `202` means queued, not done, and the Home stream's optimistic overlay and
-power state report the outcome. The worker checks the same switch on its own,
+power state report the outcome. A manual command the cloud has not accepted
+within 2 minutes is dropped: the power state stays as it was and the Web UI log
+records `reason=expired`. The worker checks the same switch on its own,
 so a manual command never runs while it is off, and switching it off drops a
 manual command still pending. The worker's only Web API entry marks every
 request it queues as manual, so no network request can borrow the scale

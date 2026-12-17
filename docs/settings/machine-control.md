@@ -52,6 +52,18 @@ cycle, and while La Marzocco refuses the account or the machine's state is
 unknown. You don't need to unlock Admin to use it: once you allow machine
 control, anyone who can open the Web UI can turn the machine on and off.
 
+### If the request can't get through
+
+Sometimes the controller takes your request but can't reach La Marzocco right
+away, for example because the Wi-Fi drops just after you press. It keeps trying
+for up to 2 minutes and then gives up, so a forgotten request never turns the
+machine on hours later. Home goes on showing the machine as it really is, and
+the Web UI log says the request **expired**. Try again once the connection is
+back.
+
+If you change your mind before La Marzocco has accepted the request, just send
+the new one, for example from Home Assistant: the latest one wins.
+
 ## What stays the same
 
 - **Turn the Micra on with the scale** and **Standby when the scale turns

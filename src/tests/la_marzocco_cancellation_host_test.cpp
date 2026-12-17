@@ -936,10 +936,24 @@ void LaMarzoccoCancellationTest::manualPowerGate() {
   settings.options |= LA_MARZOCCO_RECOGNIZE_WAKE;
   service.publishConfig(settings, 3);
   assert(service.powerRequestCurrent(pending, 3));
-  // One manual command at a time: a second one is refused, never replaces it.
+  // The latest manual command replaces one still pending, and cancels it when
+  // it is being sent; one the cloud already accepted is left to finish.
   LaMarzoccoRequest off = manual;
   off.type = LaMarzoccoRequestType::SET_STANDBY;
+  service.abortRequested_.store(false);
+  assert(service.queue(off) && service.desiredPower_.request.type == LaMarzoccoRequestType::SET_STANDBY);
+  assert(!service.powerRequestCurrent(pending, 3) && !service.abortRequested_.load());
+  service.powerActive_.store(true);
+  assert(service.queue(manual) && service.abortRequested_.load());
+  assert(service.desiredPower_.request.type == LaMarzoccoRequestType::SET_POWER_ON);
+  service.powerActive_.store(false);
+  service.desiredPower_.commandAccepted = true;
   assert(!service.queue(off) && service.desiredPower_.request.type == LaMarzoccoRequestType::SET_POWER_ON);
+  service.desiredPower_.commandAccepted = false;
+  // A manual command never replaces a scale one.
+  service.desiredPower_.request.origin = LaMarzoccoRequestOrigin::SCALE;
+  assert(!service.queue(off));
+  service.desiredPower_.request.origin = LaMarzoccoRequestOrigin::MANUAL;
   // Turning the setting off drops the pending manual command and aborts it.
   service.powerActive_.store(true);
   service.abortRequested_.store(false);
@@ -961,8 +975,8 @@ void LaMarzoccoCancellationTest::manualPowerGate() {
   assert(!service.queue(manual));
 }
 
-// Automatic power commands outlive no more than their validity: standby 15
-// min and a scale power-on 2 min after they are due, never a manual one. A
+// Power commands outlive no more than their validity: an automatic standby 15
+// min, a scale power-on and either manual command 2 min after they are due. A
 // standby rule's command is withdrawn by activity, needs its own switch and
 // never turns the machine on. Every drop and confirmed change is logged.
 void LaMarzoccoCancellationTest::automaticPowerValidity() {
@@ -988,7 +1002,9 @@ void LaMarzoccoCancellationTest::automaticPowerValidity() {
   for (const Case &item : {Case{LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_STANDBY, 15 * minute},
                            Case{LaMarzoccoRequestOrigin::AUTO_SHOT, LaMarzoccoRequestType::SET_STANDBY, 15 * minute},
                            Case{LaMarzoccoRequestOrigin::SCALE, LaMarzoccoRequestType::SET_STANDBY, 15 * minute},
-                           Case{LaMarzoccoRequestOrigin::SCALE, LaMarzoccoRequestType::SET_POWER_ON, 2 * minute}}) {
+                           Case{LaMarzoccoRequestOrigin::SCALE, LaMarzoccoRequestType::SET_POWER_ON, 2 * minute},
+                           Case{LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_STANDBY, 2 * minute},
+                           Case{LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_POWER_ON, 2 * minute}}) {
     assert(service.queue(request(item.origin, item.type)));
     testNowMs += item.validMs - 1;
     loop();
@@ -1001,9 +1017,16 @@ void LaMarzoccoCancellationTest::automaticPowerValidity() {
            " power request dropped type=" +
            (item.type == LaMarzoccoRequestType::SET_STANDBY ? "standby" : "power_on") + " reason=expired");
   }
-  // A manual command keeps its own lifetime.
+  // A manual command the cloud accepted is delivered: it never expires.
   assert(service.queue(request(LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_STANDBY)));
+  service.desiredPower_.commandAccepted = true;
   testNowMs += 60 * minute;
+  loop();
+  assert(service.desiredPower_.present);
+  service.desiredPower_ = {};
+  // One queued just after the worker read the clock is new, not expired.
+  assert(service.queue(request(LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_STANDBY)));
+  ++service.desiredPower_.queuedAtMs;
   loop();
   assert(service.desiredPower_.present);
   service.desiredPower_ = {};
@@ -1031,11 +1054,13 @@ void LaMarzoccoCancellationTest::automaticPowerValidity() {
   service.desiredPower_ = {};
   assert(service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_STANDBY)));
   assert(service.queue(request(LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_POWER_ON)));
-  assert(!service.queue(request(LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_STANDBY)));
-  assert(service.desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL &&
-         service.desiredPower_.request.type == LaMarzoccoRequestType::SET_POWER_ON);
   loop();
   assert(powerTrace == "La Marzocco auto_idle power request dropped type=standby reason=replaced");
+  assert(service.queue(request(LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_STANDBY)));
+  assert(service.desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL &&
+         service.desiredPower_.request.type == LaMarzoccoRequestType::SET_STANDBY);
+  loop();
+  assert(powerTrace == "La Marzocco manual power request dropped type=power_on reason=replaced");
   service.desiredPower_ = {};
   // A rule never powers the machine on, and needs its own switch.
   assert(!service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_POWER_ON)));

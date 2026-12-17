@@ -2639,6 +2639,54 @@ struct LaMarzoccoWebSocketTest {
     finish(service);
     TaskMutex::hostObserver = nullptr;
   }
+  static void manualCommandReplacesOneBeingSent() {
+    // Off arrives while On is on its way: On is canceled, but the cloud may
+    // already have it, so Off is sent although the machine still reads as off.
+    now = 1000;
+    OpenBrewByWeightLaMarzoccoService service;
+    direct(service);
+    link(service);
+    route(service, R"({"connected":true,"widgets":[{"code":"CMMachineStatus","output":{"mode":"StandBy"}}]})");
+    service.work_ = new OpenBrewByWeightLaMarzoccoService::WorkBuffer;
+    service.task_ = &service;
+    service.manualPower_ = true;
+    LaMarzoccoRequest request;
+    request.origin = LaMarzoccoRequestOrigin::MANUAL;
+    const auto queue = [&](LaMarzoccoRequestType type) {
+      request.type = type;
+      return service.queue(request);
+    };
+    const auto work = [&] {  // As taskLoop() runs the pending command.
+      service.abortRequested_.store(false);
+      service.powerActive_.store(true);
+      const LaMarzoccoRequest running = service.desiredPower_.request;
+      const bool done = service.executePowerApplication(running, service.configGeneration_);
+      service.powerActive_.store(false);
+      return done;
+    };
+    std::string sent;
+    notifyHook = [&] {
+      const auto box = service.companionOutbox();
+      if (!box.commandId) return;
+      const bool on = box.commandOp == LaMarzoccoCompanionCommandOp::POWER_ON;
+      sent += on ? "on " : "off ";
+      if (on) assert(queue(LaMarzoccoRequestType::SET_STANDBY));
+      else service.companionCommandResult(box.commandId, true, 0);
+    };
+    assert(queue(LaMarzoccoRequestType::SET_POWER_ON));
+    assert(work() && sent == "on " && service.companionOutbox().commandId == 0);
+    assert(service.desiredPower_.present &&
+           service.desiredPower_.request.type == LaMarzoccoRequestType::SET_STANDBY);
+    // Repeating Off before its turn keeps what the canceled On left unknown.
+    assert(queue(LaMarzoccoRequestType::SET_STANDBY));
+    assert(work() && sent == "on off " && !service.desiredPower_.present);
+    // Nothing was on its way this time: a machine already off needs no command.
+    assert(queue(LaMarzoccoRequestType::SET_STANDBY));
+    assert(work() && sent == "on off " && !service.desiredPower_.present);
+    notifyHook = nullptr;
+    service.task_ = nullptr;
+    finish(service);
+  }
   static void companionConcurrentFeed() {
     now = 1000;
     OpenBrewByWeightLaMarzoccoService service;
@@ -2736,5 +2784,6 @@ int main() {
   openbrewbyweight::LaMarzoccoWebSocketTest::companionSyncHoldSilence();
   openbrewbyweight::LaMarzoccoWebSocketTest::companionBasisLoss();
   openbrewbyweight::LaMarzoccoWebSocketTest::companionCommands();
+  openbrewbyweight::LaMarzoccoWebSocketTest::manualCommandReplacesOneBeingSent();
   openbrewbyweight::LaMarzoccoWebSocketTest::companionConcurrentFeed();
 }
