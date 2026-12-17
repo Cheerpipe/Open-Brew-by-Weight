@@ -484,7 +484,7 @@ class OpenBrewByWeightLaMarzoccoService {
   LaMarzoccoObservationStamp bleReadStamp_;
   bool bleReading_ = false, bleOpening_ = false, bleRouteLink_ = false;
   uint8_t bleFailures_ = 0;  // Attempts in a row that did not reach the machine.
-  uint32_t bleNextAtMs_ = 0, bleLostAtMs_ = 0;
+  uint32_t bleNextAtMs_ = 0, bleLostAtMs_ = 0, blePausedAtMs_ = 0;
   bool bleUsable_ = false, bleCommands_ = false;
   // One stay on Bluetooth, for the log: a cause is told once an hour.
   struct BleStay {

@@ -276,13 +276,14 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     t.network(false);
     t.run(1000);
     const size_t calls = blesim::calls.size();
+    const unsigned routes = host::logged("state route:");
     t.run(90000);
     assert(blesim::calls.size() == calls && blesim::link.connected);
     assert(t.status().assumedPower == LaMarzoccoAssumedPower::ON_STALE);
     outboundShotActive.store(false);
     t.network(false);
     t.run(2000);
-    assert(t.bluetooth());
+    assert(t.bluetooth() && host::logged("state route:") == routes);
   }
   void reconnect() {
     cloud.reachable = true;

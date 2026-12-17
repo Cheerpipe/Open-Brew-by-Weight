@@ -298,10 +298,12 @@ void OpenBrewByWeightLaMarzoccoService::publishBleReading() {
 }
 
 // What the policy needs to know. An old reading is held from when it was
-// taken, unless only a shot or a scale connection keeps it from being renewed.
+// taken, unless a shot or a scale connection keeps it from being renewed, or
+// did until a moment ago.
 LaMarzoccoRouteFacts OpenBrewByWeightLaMarzoccoService::routeFacts(uint32_t now) {
   LaMarzoccoRouteFacts facts;
   facts.cloudPaused = !bleAllowed();
+  if (facts.cloudPaused) blePausedAtMs_ = now;
   facts.wifi = staConnected_.load(std::memory_order_acquire);
   TaskLockGuard lock(mux_);
   const bool local = laMarzoccoPowerIsLocal(published_);
@@ -311,7 +313,7 @@ LaMarzoccoRouteFacts OpenBrewByWeightLaMarzoccoService::routeFacts(uint32_t now)
   facts.cloudDelivers = cloudDeliversLocked();
   facts.stateReturned = !local;
   facts.bleCurrent = bleRouteLink_ && ble_.linked() &&
-      (!facts.observing || (local && (facts.cloudPaused || laMarzoccoLocalPowerFresh(published_, now))));
+      (!facts.observing || (local && (now - blePausedAtMs_ < la_marzocco_timing::kBleConfirmMs || laMarzoccoLocalPowerFresh(published_, now))));
   facts.ordering = bleOrdering_;
   facts.commandWaiting = desiredPower_.present || desiredTemperature_.present;
   facts.commandBlocked = (desiredPower_.present && desiredPower_.cloudBlocked) ||
