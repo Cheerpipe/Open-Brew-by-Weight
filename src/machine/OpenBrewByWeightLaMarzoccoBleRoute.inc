@@ -669,7 +669,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
     bleStatus_.links = bleLinks_;
     bleStatus_.failures = bleFailed_;
     bleStatus_.cloudUpAttempts = bleCloudUpAttempts_;
-    bleStatus_.scaleWaits = ble_.scaleWaits();
+    bleStatus_.scaleWaits = ble_.searchWaits();
   }
   saveBleRecord();
 }

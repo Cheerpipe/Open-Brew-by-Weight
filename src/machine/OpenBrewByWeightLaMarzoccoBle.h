@@ -1,7 +1,7 @@
 #pragma once
 
 // The controller's Bluetooth client for one La Marzocco machine. It knows how
-// a link works and nothing of the cloud, the routes, the scale or who may ask.
+// a link works, not who asks for one, why, or who else uses the radio.
 // Except where noted, one task owns it: nothing here waits, service() advances
 // it and state() tells what came of the last request.
 
@@ -18,7 +18,7 @@ class OpenBrewByWeightLaMarzoccoBle {
   void begin(void (*wake)()) { wake_ = wake; }
 
   // The client never searches: it waits for the machine with this serial
-  // among the advertisements that the scale's own search already receives.
+  // among the advertisements that any search under way already receives.
   void learnAddress(const char *serial);
   void stopLearning();
   // The address once it was heard; hands it over a single time.
@@ -43,8 +43,8 @@ class OpenBrewByWeightLaMarzoccoBle {
   int32_t lastCode() const { return code_; }
   LaMarzoccoPowerState power() const { return power_; }
   uint32_t powerAtMs() const { return powerAtMs_; }  // When it was asked for.
-  // Times the scale found the radio taken since the start.
-  static uint32_t scaleWaits();
+  // Times another client's search found the radio taken since the start.
+  static uint32_t searchWaits();
   int8_t rssi() const { return rssi_; }              // Measured with it; 0 for unknown.
   uint16_t brewTargetDeciC() const { return brewTarget_; }
   // What the machine said to the last order, until the next request.

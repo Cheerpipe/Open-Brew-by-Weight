@@ -26,7 +26,7 @@ using Error = LaMarzoccoBleError;
 namespace timing = la_marzocco_timing;
 
 // The link is slow on purpose: 100 ms between exchanges leaves the radio to
-// the scale and Wi-Fi, and no reply of the machine is ever urgent.
+// everyone else, and no reply of the machine is ever urgent.
 static constexpr uint16_t kLinkIntervalUnits = 80;       // 1.25 ms each.
 static constexpr uint16_t kLinkSupervisionUnits = 400;   // 10 ms each.
 static constexpr uint16_t kConnectScanIntervalUnits = 160, kConnectScanWindowUnits = 80;  // 0.625 ms.
@@ -83,7 +83,7 @@ void onAdvertisement(const OpenBrewByWeightBleAdvertisement &advertisement) {
 }
 
 // Host task. The turn goes back here, not from the client: whatever keeps its
-// task busy must not keep the radio from the scale.
+// task busy must not keep the radio from others.
 int onLink(ble_gap_event *event, void *arg) {
   const uint32_t number = numberOf(arg);
   switch (event->type) {
@@ -253,7 +253,7 @@ void OpenBrewByWeightLaMarzoccoBle::enter(State state, uint32_t limitMs) {
   limitMs_ = limitMs;
 }
 
-uint32_t OpenBrewByWeightLaMarzoccoBle::scaleWaits() { return bleLeaseYieldableRefusals(); }
+uint32_t OpenBrewByWeightLaMarzoccoBle::searchWaits() { return bleLeaseYieldableRefusals(); }
 
 void OpenBrewByWeightLaMarzoccoBle::returnTurn() { bleLeaseRelease(gTurn.exchange(0)); }
 
@@ -276,7 +276,7 @@ bool OpenBrewByWeightLaMarzoccoBle::open(const LaMarzoccoBleAddress &address, co
   brewTarget_ = 0;
   request_ = Request::NONE;
   reading_ = rereading_ = false;
-  // The scale worker owns the radio's sleep and reads this on its next pass.
+  // The owner of the radio's sleep reads this on its next pass.
   powerBleClientBusy.store(true, std::memory_order_release);
   enter(State::WAITING_TURN, turnLimitMs);
   service();
@@ -333,7 +333,7 @@ void OpenBrewByWeightLaMarzoccoBle::beginClosing() {
   // The answer is the final event either way; without one the link is LOST.
   terminated_ = connected;
   if (connected) (void)ble_gap_terminate(handle, BLE_ERR_REM_USER_CONN_TERM);
-  else if (bleLeaseKeep(gTurn.load())) (void)ble_gap_conn_cancel();  // Never the scale's.
+  else if (bleLeaseKeep(gTurn.load())) (void)ble_gap_conn_cancel();  // Never another client's.
 }
 
 void OpenBrewByWeightLaMarzoccoBle::connect() {
@@ -395,7 +395,7 @@ bool OpenBrewByWeightLaMarzoccoBle::request(Request request, const char *text, s
   portEXIT_CRITICAL(&gMux);
   os_mbuf *bytes = ble_hs_mbuf_from_flat(text, static_cast<uint16_t>(length));
   // The long form splits what exceeds one packet: the global MTU also belongs
-  // to the scale's link and stays as it is.
+  // to any other link and stays as it is.
   return submitted(bytes == nullptr ? BLE_HS_ENOMEM
                                     : ble_gattc_write_long(link, value, 0, bytes, onWritten, argument(number)));
 }
