@@ -517,6 +517,7 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
       websocketStatus_.machineConnectedKnown = false;
       websocketStatus_.cleaningLabel[0] = '\0';
       powerState_.reset();
+      observationFence_.forgetCloudPower();
       observationSchedule_ = {};
       wipeLaMarzoccoSettings(pending_.credentials);
       pending_.present = false;
@@ -580,6 +581,7 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
     }
     if (!observing) {
       powerState_.reset();
+      observationFence_.forgetCloudPower();
       observationSchedule_ = {};
       if (wasObserving && effective.accountConfigured) {
         published_.phase = LaMarzoccoPhase::IDLE;
@@ -2139,6 +2141,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
               desiredPower_.shotGeneration == shotGeneration_.load(std::memory_order_acquire) &&
               sameCommandRequest(desiredPower_.request, request)) {
             desiredPower_.commandAccepted = true;
+            if (standby) observationFence_.refusesOff = false;
             powerLog_.wantedBy = laMarzoccoRequestOriginName(request.origin);
             powerLog_.wanted = wantedState;
             powerLog_.wantedAtMs = millis();
@@ -2434,7 +2437,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeObservation(const PendingRequest 
                        ? LaMarzoccoObservationQuality::UNSUPPORTED
                        : LaMarzoccoObservationQuality::CURRENT;
   publish(status);
-  scheduleAutomatic(status.sampleAtMs, false);
+  scheduleAutomatic(millis(), false);
   return true;
 }
 

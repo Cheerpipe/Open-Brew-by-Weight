@@ -72,9 +72,10 @@ bool OpenBrewByWeightLaMarzoccoService::cloudDeliversLocked() const {
   if (companion_.status.route == LaMarzoccoCompanionRoute::COMPANION ||
       config_.connectionType == static_cast<uint8_t>(LaMarzoccoConnectionType::WEBSOCKET))
     return liveSubscriptionLocked();
-  return staConnected_.load() && !apActive_.load() && published_.error == LaMarzoccoError::NONE &&
-      published_.sampleAtMs != 0 && !laMarzoccoPowerIsLocal(published_) &&
-      millis() - published_.sampleAtMs < 2 * la_marzocco_timing::kStatePollMs;
+  // "Machine offline" is an error of the read, but the cloud did answer.
+  return staConnected_.load() && !apActive_.load() && observationFence_.cloudAtMs != 0 &&
+      (published_.error == LaMarzoccoError::NONE || observationFence_.offline) &&
+      millis() - observationFence_.cloudAtMs < 2 * la_marzocco_timing::kStatePollMs;
 }
 
 // The token comes with the account's machine list, which is otherwise read
@@ -270,6 +271,44 @@ LaMarzoccoRouteFacts OpenBrewByWeightLaMarzoccoService::routeFacts(uint32_t now)
   return facts;
 }
 
+// Follows a disagreement between a cloud just back and Bluetooth to its end.
+void OpenBrewByWeightLaMarzoccoService::serviceDisagreement(const LaMarzoccoRouteFacts &facts, uint32_t now) {
+  const char *news = nullptr;
+  {
+    TaskLockGuard lock(mux_);
+    if (!facts.cloudDelivers) observationFence_.cloudDiffers = false;
+    if (!observationFence_.cloudDiffers) {
+      disagreeing_ = false;
+      return;
+    }
+    if (facts.cloudPaused) return;
+    if (!disagreeing_) {
+      disagreeing_ = true;
+      disagreementReads_ = 0;
+      disagreementAtMs_ = now;
+      news = published_.powerState == LaMarzoccoPowerState::ON ? "cloud says off, Bluetooth on: keeping Bluetooth's"
+                                                               : "cloud says on, Bluetooth off: keeping Bluetooth's";
+    }
+    const uint32_t lasted = now - disagreementAtMs_;
+    if (!facts.bleCurrent || lasted >= la_marzocco_timing::kDisagreementEndMs) {
+      observationFence_.endDisagreement(published_, powerState_, now);
+      mirrorPowerLocked();
+      news = observationFence_.refusesOff ? "unknown: the cloud's off could not be confirmed" : "taken from the cloud";
+    } else if (!pending_.present && disagreementReads_ < std::size(la_marzocco_timing::kDisagreementReadMs) &&
+               lasted >= la_marzocco_timing::kDisagreementReadMs[disagreementReads_]) {
+      ++disagreementReads_;
+      pending_ = {};
+      pending_.request.type = LaMarzoccoRequestType::OBSERVE_STATE;
+      pending_.request.requestId = nextAutomaticRequestId_++;
+      pending_.request.configGeneration = configGeneration_;
+      pending_.identityGeneration = identityGeneration_;
+      pending_.present = true;
+    }
+  }
+  if (news != nullptr)
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK, "La Marzocco power state: %s", news);
+}
+
 // Holds the link while the policy wants it, and keeps the state read over it.
 void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
   const uint32_t now = millis();
@@ -279,6 +318,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
   if (route != before && (route == LaMarzoccoRoute::BLUETOOTH || before == LaMarzoccoRoute::BLUETOOTH))
     serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco state route: %s -> %s",
                          laMarzoccoRouteName(before), laMarzoccoRouteName(route));
+  serviceDisagreement(facts, now);
   if (!routePolicy_.wantsLink()) {
     // A link a test button opened outlives the route.
     if ((bleRouteLink_ || bleOpening_) && !bleTestLink_) ble_.close();
@@ -329,6 +369,8 @@ void OpenBrewByWeightLaMarzoccoService::noteBleLinkLost(uint32_t now) {
 
 void OpenBrewByWeightLaMarzoccoService::readBleState(const LaMarzoccoRouteFacts &facts, uint32_t now) {
   if (!bleReading_) {
+    // The state is the cloud's again: the link only waits for it to be steady.
+    if (facts.cloudDelivers && facts.stateReturned) return;
     if (!facts.observing || facts.cloudPaused || !tickReached(now, bleNextAtMs_)) return;
     bleRead_ = {};
     bleReading_ = true;

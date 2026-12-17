@@ -159,6 +159,125 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     t.run(2000);
     assert(t.bluetooth());
   }
+  void reconnect() {
+    cloud.reachable = true;
+    network(true);
+  }
+  // The cloud is lost with the machine on, and comes back saying this.
+  void returnSaying(bool on) {
+    cut();
+    run(60000);
+    assert(bluetooth());
+    machine.on = !on;
+    run(12000);
+    cloud.dashboard = [on] { return machineDashboard(on, 930); };
+    host::logs.clear();
+    reconnect();
+  }
+  bool fromCloud() const {
+    return status().powerSource != LaMarzoccoObservationSource::BLUETOOTH &&
+        status().powerSource != LaMarzoccoObservationSource::NONE;
+  }
+  static void anAgreeingCloudTakesTheStateBack() {
+    for (const auto &settings : {account(), polling()}) {
+      LaMarzoccoBleRouteTest t(settings);
+      t.cut();
+      t.run(60000);
+      assert(t.bluetooth());
+      t.reconnect();
+      t.run(40000);
+      assert(t.fromCloud() && t.status().quality == LaMarzoccoObservationQuality::CURRENT);
+      assert(t.service.routePolicy_.route() == LaMarzoccoRoute::CLOUD && blesim::link.connected);
+      if (settings.connectionType == static_cast<uint8_t>(LaMarzoccoConnectionType::WEBSOCKET))
+        assert(t.service.observationFence_.powerTrusted && t.service.observationFence_.synchronized);
+      const unsigned reads = blesim::called("read setting");
+      t.run(70000);
+      assert(!blesim::link.connected && blesim::called("read setting") == reads && t.fromCloud());
+      assert(host::logged("power state: ") == 0);
+      machine.on = false;
+      t.run(35000);
+      assert(t.status().assumedPower == LaMarzoccoAssumedPower::OFF && t.fromCloud());
+    }
+  }
+  static void anOldOffIsNeverInstalled() {  // F24, F41
+    for (const auto &settings : {account(), polling()}) {
+      LaMarzoccoBleRouteTest t(settings);
+      t.returnSaying(false);
+      for (int i = 0; i < 320; ++i) {
+        t.run(1000);
+        assert(t.status().assumedPower == LaMarzoccoAssumedPower::ON && !t.service.powerOff_.load() && t.bluetooth());
+        assert(!t.service.observationFence_.powerTrusted);
+      }
+      if (settings.connectionType == static_cast<uint8_t>(LaMarzoccoConnectionType::WEBSOCKET))
+        assert(requested("GET dashboard") == 3);  // On subscribing, and after one and five minutes.
+      t.run(50000);
+      assert(t.status().assumedPower == LaMarzoccoAssumedPower::UNKNOWN && !blesim::link.connected);
+      assert(host::logged("cloud says off, Bluetooth on") == 1 && host::logged("could not be confirmed") == 1);
+      cloud.requests.clear();
+      t.run(600000);
+      assert(t.status().assumedPower == LaMarzoccoAssumedPower::UNKNOWN && requested("GET dashboard") <= 21);
+      cloud.dashboard = {};
+      t.run(35000);
+      assert(t.status().assumedPower == LaMarzoccoAssumedPower::ON && t.fromCloud());
+      machine.on = false;  // From then on it is believed as always.
+      t.run(35000);
+      assert(t.status().assumedPower == LaMarzoccoAssumedPower::OFF);
+    }
+  }
+  static void aDisagreementThatEndsIsForgotten() {
+    for (const auto &settings : {account(), polling()}) {
+      {
+        LaMarzoccoBleRouteTest t(settings);
+        t.returnSaying(false);
+        t.run(90000);
+        cloud.dashboard = {};  // The cloud catches up.
+        t.run(35000);
+        assert(t.fromCloud() && t.status().assumedPower == LaMarzoccoAssumedPower::ON);
+      }
+      LaMarzoccoBleRouteTest t(settings);
+      t.returnSaying(false);
+      t.run(90000);
+      machine.on = false;  // The machine does, by hand: the cloud's word holds now.
+      t.run(12000);
+      assert(t.fromCloud() && t.status().assumedPower == LaMarzoccoAssumedPower::OFF);
+      t.run(600000);
+      assert(t.status().assumedPower == LaMarzoccoAssumedPower::OFF && !blesim::link.connected);
+      assert(host::logged("power state: ") == 1);
+    }
+  }
+  static void anOnThatLastsIsAccepted() {
+    LaMarzoccoBleRouteTest t;
+    t.returnSaying(true);
+    t.run(320000);
+    assert(t.bluetooth() && t.status().assumedPower == LaMarzoccoAssumedPower::OFF);
+    t.run(30000);
+    assert(t.fromCloud() && t.status().assumedPower == LaMarzoccoAssumedPower::ON);
+  }
+  static void bluetoothLostWhileTheyDiffer() {  // F42
+    LaMarzoccoBleRouteTest t;
+    t.returnSaying(false);
+    t.run(30000);
+    blesim::faults.absent = true;
+    blesim::drop(8);
+    for (int i = 0; i < 1200; ++i) {
+      t.run(1000);
+      assert(!t.service.powerOff_.load() && t.status().effectiveOn);
+    }
+    assert(t.status().assumedPower == LaMarzoccoAssumedPower::UNKNOWN);
+  }
+  static void aShotWaitsForTheAnswer() {
+    LaMarzoccoBleRouteTest t;
+    t.returnSaying(false);
+    t.run(30000);
+    outboundShotActive.store(true);
+    t.network(true);
+    for (int i = 0; i < 400; ++i) {
+      t.run(1000);
+      assert(!t.service.powerOff_.load() && t.status().effectiveOn && t.service.observationFence_.refusesOff == false);
+    }
+    outboundShotActive.store(false);
+    t.network(true);
+  }
   static void whatKeepsItOff() {
     for (int reason = 0; reason < 4; ++reason) {
       LaMarzoccoBleRouteTest t;
@@ -186,5 +305,11 @@ int main() {
   Test::theAddressIsLearnedAgain();
   Test::aRefusedTokenStopsIt();
   Test::nothingStartsDuringAShot();
+  Test::anAgreeingCloudTakesTheStateBack();
+  Test::anOldOffIsNeverInstalled();
+  Test::aDisagreementThatEndsIsForgotten();
+  Test::anOnThatLastsIsAccepted();
+  Test::bluetoothLostWhileTheyDiffer();
+  Test::aShotWaitsForTheAnswer();
   Test::whatKeepsItOff();
 }

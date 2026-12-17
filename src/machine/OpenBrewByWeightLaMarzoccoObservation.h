@@ -121,6 +121,14 @@ struct LaMarzoccoObservationFence {
   bool temperatureTrusted = false;
   bool steamTrusted = false;
   bool powerTrusted = false;
+  // The cloud's last word on power while a Bluetooth state contradicts it, and
+  // what is left of a disagreement that never ended: an OFF is not believed
+  // until the cloud reports ON or takes a standby command.
+  bool cloudDiffers = false;
+  bool refusesOff = false;
+  LaMarzoccoObservedMode cloudMode = LaMarzoccoObservedMode::NONE;
+  LaMarzoccoObservationSource cloudSource = LaMarzoccoObservationSource::NONE;
+  uint32_t cloudAtMs = 0;  // The last report that got through, whatever it said.
 
   void invalidate() {
     ++connectionRevision;
@@ -131,6 +139,61 @@ struct LaMarzoccoObservationFence {
     return {identity, epoch, intent, powerRevision, temperatureRevision, connectionRevision, onlineRevision};
   }
 
+  void forgetCloudPower() {
+    cloudDiffers = refusesOff = false;
+    cloudAtMs = 0;
+  }
+
+  // Whether the cloud's word is kept from the state. A cloud just back may
+  // still carry what it knew before it was lost, so it only replaces a
+  // Bluetooth state it agrees with, or one too old to mean anything.
+  bool refusesPower(const LaMarzoccoStatus &status, const LaMarzoccoObservation &update) {
+    const LaMarzoccoPowerState state = laMarzoccoPowerStateForMode(update.mode);
+    if (refusesOff) {
+      refusesOff = state != LaMarzoccoPowerState::ON;
+      return state == LaMarzoccoPowerState::OFF;
+    }
+    if (!laMarzoccoPowerIsLocal(status) ||
+        (!cloudDiffers && static_cast<uint32_t>(update.receivedAtMs - status.sampleAtMs) >=
+                              la_marzocco_timing::kStaleRetentionMs)) return false;
+    if (state == LaMarzoccoPowerState::UNKNOWN) return true;
+    cloudDiffers = state != status.powerState;
+    cloudMode = update.mode;
+    cloudSource = update.source;
+    return cloudDiffers;
+  }
+
+  // The cloud's last word becomes the state, as if it had just arrived.
+  void acceptCloudPower(LaMarzoccoStatus &status, LaMarzoccoPowerStateTracker &power, uint32_t now) {
+    LaMarzoccoObservation word;
+    word.stamp = stamp(status.identityGeneration, power.generation());
+    word.source = cloudSource;
+    word.mode = cloudMode;
+    word.powerPresent = true;
+    word.receivedAtMs = now;
+    cloudDiffers = false;
+    status.powerSource = LaMarzoccoObservationSource::NONE;
+    (void)merge(status, power, word, true, true);
+  }
+
+  // The disagreement lasted too long, or Bluetooth is gone. ON is safe to
+  // believe; instead of an OFF that may be old the power is unknown.
+  void endDisagreement(LaMarzoccoStatus &status, LaMarzoccoPowerStateTracker &power, uint32_t now) {
+    if (laMarzoccoPowerStateForMode(cloudMode) == LaMarzoccoPowerState::ON) {
+      acceptCloudPower(status, power, now);
+      return;
+    }
+    cloudDiffers = false;
+    refusesOff = true;
+    power.reset();
+    status.observedMode = LaMarzoccoObservedMode::NONE;
+    status.powerState = LaMarzoccoPowerState::UNKNOWN;
+    status.effectiveOn = true;
+    status.powerSource = LaMarzoccoObservationSource::NONE;
+    status.quality = LaMarzoccoObservationQuality::STALE;
+    ++powerRevision;
+  }
+
   bool merge(LaMarzoccoStatus &status, LaMarzoccoPowerStateTracker &power,
              const LaMarzoccoObservation &update, bool observing,
              bool reconcile = false) {
@@ -139,6 +202,7 @@ struct LaMarzoccoObservationFence {
     const bool local = update.source == LaMarzoccoObservationSource::BLUETOOTH;
     if (update.stamp.identity != status.identityGeneration ||
         (!local && update.stamp.epoch != epoch)) return false;
+    if (!local) cloudAtMs = update.receivedAtMs;
     const bool push = update.source == LaMarzoccoObservationSource::WEBSOCKET;
     if (!push && !local && (update.stamp.connectionRevision != connectionRevision ||
         (update.connectedPresent && !update.connected &&
@@ -152,6 +216,7 @@ struct LaMarzoccoObservationFence {
       }
     }
     if (offline && !local) {
+      cloudDiffers = false;
       power.hold(status, observing, update.receivedAtMs);
       if (!laMarzoccoLocalPowerFresh(status, update.receivedAtMs))
         status.quality = LaMarzoccoObservationQuality::STALE;
@@ -159,6 +224,7 @@ struct LaMarzoccoObservationFence {
     }
     if (update.powerPresent && observing &&
         (push || update.stamp.powerRevision == powerRevision) &&
+        (local || update.stamp.intent != power.generation() || !refusesPower(status, update)) &&
         power.noteEvidence(update.stamp.intent,
                            laMarzoccoPowerStateForMode(update.mode),
                            update.receivedAtMs, reconcile)) {
@@ -180,6 +246,11 @@ struct LaMarzoccoObservationFence {
                            ? LaMarzoccoObservationQuality::STALE
                            : LaMarzoccoObservationQuality::CURRENT;
       ++powerRevision;
+      if (local) {
+        refusesOff = false;
+        if (cloudDiffers && laMarzoccoPowerStateForMode(cloudMode) == status.powerState)
+          acceptCloudPower(status, power, update.receivedAtMs);
+      }
     }
     // Boiler-widget data rides the temperature revision: the coffee target
     // and both boilers' status/estimate fields arrive in the same widget

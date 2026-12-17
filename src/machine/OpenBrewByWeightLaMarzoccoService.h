@@ -221,6 +221,7 @@ class OpenBrewByWeightLaMarzoccoService {
   void publishBleReading();
   LaMarzoccoRouteFacts routeFacts(uint32_t now);
   void noteBleLinkLost(uint32_t now);
+  void serviceDisagreement(const LaMarzoccoRouteFacts &facts, uint32_t now);
   void readBleState(const LaMarzoccoRouteFacts &facts, uint32_t now);
   // The worker's pause between passes: short while a link needs its attention.
   uint32_t idleWaitMs() const {
@@ -461,6 +462,9 @@ class OpenBrewByWeightLaMarzoccoService {
   bool bleReading_ = false, bleOpening_ = false, bleRouteLink_ = false;
   uint8_t bleFailures_ = 0;  // Attempts in a row that did not reach the machine.
   uint32_t bleNextAtMs_ = 0;
+  uint32_t disagreementAtMs_ = 0;
+  uint8_t disagreementReads_ = 0;
+  bool disagreeing_ = false;  // A cloud just back contradicts Bluetooth.
   bool bleTokenRefused_ = false;  // Until the cloud gives a token again.
   bool bleReleased_ = false;  // The owner left the slot free, for kBleReleaseMs.
   bool bleRecordLoaded_ = false, bleRecordDirty_ = false;
