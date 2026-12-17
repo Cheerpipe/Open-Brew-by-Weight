@@ -79,6 +79,10 @@ inline constexpr uint32_t kGateRetryMs = 1000;
 // Bluetooth fallback. The cloud is steady after this long without a loss: only
 // then is its one extra request made, and the Bluetooth link let go.
 inline constexpr uint32_t kCloudSteadyMs = 60000;
+// How long the cloud may take to come back before Bluetooth replaces it, not
+// counting shots and scale connections, and after a start without Wi-Fi.
+inline constexpr uint32_t kCloudLossMs = 20000;
+inline constexpr uint32_t kOfflineStartMs = 15000;
 inline constexpr uint32_t kBleTokenRetryMs = 24U * 60U * 60U * 1000U;
 // The limits of each step of a Bluetooth link. The host gives up a connection
 // by itself after kBleConnectMs, but may try again up to three times; the

@@ -269,6 +269,7 @@ foreach(test la_marzocco_ble_client_host_test la_marzocco_ble_record_host_test
     "${CMAKE_CURRENT_SOURCE_DIR}/la_marzocco_service_stubs")
   target_link_libraries(${test} PRIVATE "${CJSON_LIBRARY}")
 endforeach()
+host_test(la_marzocco_route_host_test LABEL "host;ble;network;control")
 host_test(la_marzocco_ble_protocol_host_test LABEL "host;ble")
 target_include_directories(la_marzocco_ble_protocol_host_test PRIVATE "${CJSON_INCLUDE_DIR}")
 target_link_libraries(la_marzocco_ble_protocol_host_test PRIVATE "${CJSON_LIBRARY}")
