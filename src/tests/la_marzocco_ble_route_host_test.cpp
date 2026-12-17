@@ -1,5 +1,6 @@
 // Bluetooth as the source of the machine's state, over the whole service.
 #include "la_marzocco_service_harness.h"
+#include "machine/OpenBrewByWeightLaMarzoccoMachinePower.h"
 
 namespace openbrewbyweight {
 struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
@@ -26,6 +27,7 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
         status().powerSource == LaMarzoccoObservationSource::BLUETOOTH &&
         status().quality == LaMarzoccoObservationQuality::CURRENT;
   }
+  bool bluetoothLocked() const { return laMarzoccoPowerIsLocal(service.published_); }
   void cut() {
     cloud.reachable = false;
     network(false);
@@ -278,6 +280,136 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     outboundShotActive.store(false);
     t.network(true);
   }
+  static void offlineWithTheCloudUpIsAsToday() {  // D13
+    for (const auto &settings : {account(), polling()}) {
+      LaMarzoccoBleRouteTest t(settings);
+      cloud.online = false;
+      t.run(600000);
+      assert(blesim::calls.empty() && t.status().assumedPower == LaMarzoccoAssumedPower::ON_STALE);
+    }
+  }
+  static void theWakeGesture() {
+    LaMarzoccoBleRouteTest t;
+    machine.on = false;
+    t.cut();
+    t.run(60000);
+    assert(t.bluetooth() && t.status().assumedPower == LaMarzoccoAssumedPower::OFF);
+    machine.on = true;  // The paddle wakes it.
+    assert(t.service.physicalStart() == MachinePhysicalStartDisposition::WAKE_PASSTHROUGH);
+    assert(t.status().optimisticOn && t.status().effectiveOn);
+    for (int i = 0; i < 90; ++i) {
+      t.run(1000);
+      assert(t.status().effectiveOn);
+    }
+    assert(t.bluetooth() && t.status().assumedPower == LaMarzoccoAssumedPower::ON);
+    assert(t.service.physicalStart() == MachinePhysicalStartDisposition::NORMAL);  // The next one is a shot.
+    assert(host::logged("power OFF -> ON cause=wake_gesture") == 1);
+  }
+  // What the control task derives from the state: the scale goes off once per
+  // real standby, and its search follows the machine.
+  static void theScaleFollowsTheMachine() {
+    LaMarzoccoBleRouteTest t;
+    LaMarzoccoMachinePowerTracker tracker;
+    unsigned scaleOffs = 0;
+    const auto follow = [&](uint32_t ms) {
+      for (uint32_t done = 0; done < ms; done += 250) {
+        t.run(250);
+        scaleOffs += tracker.service(t.status(), LA_MARZOCCO_SCALE_OFF_WITH_MACHINE, true);
+      }
+      return laMarzoccoScanOverride(t.status(), LA_MARZOCCO_SCALE_SCAN_BOOST_WHEN_ON |
+                                                    LA_MARZOCCO_SCALE_SCAN_RELAX_WHEN_OFF);
+    };
+    assert(follow(1000) == LaMarzoccoScanOverride::AGGRESSIVE);
+    t.cut();
+    assert(follow(60000) == LaMarzoccoScanOverride::AGGRESSIVE && t.bluetooth());
+    cloud.dashboard = [] { return machineDashboard(false, 930); };
+    t.reconnect();
+    assert(follow(320000) == LaMarzoccoScanOverride::AGGRESSIVE && scaleOffs == 0);
+    assert(follow(60000) == LaMarzoccoScanOverride::NONE && scaleOffs == 0);  // Unknown moves nothing.
+    cloud.dashboard = {};
+    assert(follow(35000) == LaMarzoccoScanOverride::AGGRESSIVE);
+    t.cut();
+    (void)follow(60000);
+    machine.on = false;
+    assert(follow(12000) == LaMarzoccoScanOverride::RELAXED && scaleOffs == 1);
+    t.reconnect();
+    (void)follow(120000);
+    assert(scaleOffs == 1);
+  }
+  static void supervisedBackflushWaitsForTheCloud() {
+    LaMarzoccoBleRouteTest t;
+    t.cut();
+    t.run(60000);
+    TaskLockGuard lock(t.service.mux_);
+    assert(t.bluetoothLocked() && !t.service.observationFence_.synchronized && !t.service.backflushReadyLocked());
+  }
+  static void theSetupNetwork() {  // F26, D10c
+    LaMarzoccoBleRouteTest t;
+    t.cut();
+    t.network(false, true);
+    t.run(120000);
+    assert(blesim::calls.empty());  // Nothing new starts while it is open.
+    t.network(false);
+    t.run(5000);
+    assert(t.bluetooth());
+    t.network(false, true);
+    t.run(120000);
+    assert(t.bluetooth() && blesim::called("connect") == 1);  // An open link stays, and is read.
+  }
+  static void aStartWithoutWifi() {
+    LaMarzoccoBleRouteTest t;  // Fills the record's token and address.
+    LaMarzoccoBleRecord record = t.service.bleRecord_;
+    resetHost();
+    const uint64_t later = host::nowMs;
+    host::nowMs = 3000;
+    {
+      LaMarzoccoServiceHarness start;
+      start.boot(account());
+      start.network(false);
+      {
+        TaskLockGuard lock(start.service.mux_);
+        start.service.bleRecord_ = record;
+      }
+      start.stepMs = 50;
+      start.run(11000);
+      assert(blesim::calls.empty());
+      start.run(7000);
+      assert(blesim::called("connect") == 1 && start.status().assumedPower == LaMarzoccoAssumedPower::ON);
+    }
+    host::nowMs = later;
+    current = &t;
+  }
+  static void turningItOffClosesTheLink() {  // F27
+    LaMarzoccoBleRouteTest t;
+    t.cut();
+    t.run(60000);
+    assert(t.bluetooth());
+    {
+      TaskLockGuard lock(t.service.mux_);
+      t.service.bleRecord_.fallback = 0;
+    }
+    t.run(2000);
+    assert(!blesim::link.connected);
+    t.run(600000);
+    assert(blesim::called("connect") == 1);
+  }
+  static void anUpdateTakesTheRadio() {  // F28
+    LaMarzoccoBleRouteTest t;
+    t.cut();
+    t.run(60000);
+    outboundMaintenance.store(true);  // A Wi-Fi search, say: the link stays.
+    t.run(20000);
+    assert(blesim::link.connected);
+    outboundMaintenance.store(false);
+    for (int i = 0; i < 12; ++i) {
+      outboundFirmwareUpdateAtMs.store(millis());
+      t.run(i == 0 ? 1000 : 10000);
+      assert(!blesim::link.connected && t.service.ble_.state() == LaMarzoccoBleState::IDLE);
+    }
+    assert(blesim::called("connect") == 1);
+    t.run(40000);  // Abandoned.
+    assert(t.bluetooth());
+  }
   static void whatKeepsItOff() {
     for (int reason = 0; reason < 4; ++reason) {
       LaMarzoccoBleRouteTest t;
@@ -311,5 +443,13 @@ int main() {
   Test::anOnThatLastsIsAccepted();
   Test::bluetoothLostWhileTheyDiffer();
   Test::aShotWaitsForTheAnswer();
+  Test::offlineWithTheCloudUpIsAsToday();
+  Test::theWakeGesture();
+  Test::theScaleFollowsTheMachine();
+  Test::supervisedBackflushWaitsForTheCloud();
+  Test::theSetupNetwork();
+  Test::aStartWithoutWifi();
+  Test::turningItOffClosesTheLink();
+  Test::anUpdateTakesTheRadio();
   Test::whatKeepsItOff();
 }

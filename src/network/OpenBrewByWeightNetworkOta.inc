@@ -1217,6 +1217,7 @@ esp_err_t OpenBrewByWeightNetwork::otaSessionWork(httpd_req_t *request) {
     return sendError(request, STATUS_UNPROCESSABLE, "INVALID_OTA_SESSION",
                      nullptr, "OTA_IMAGE_IDENTITY_FIELDS_INVALID");
   }
+  outboundFirmwareUpdateAtMs.store(millis(), std::memory_order_release);
   OpenBrewByWeightOta &ota = OpenBrewByWeightOta::instance();
   self.beginOwnedHeapLifecycle(self.otaHeap_,
                                HeapLifecycleEvent::OTA_SESSION_BEGIN);
@@ -1260,6 +1261,7 @@ esp_err_t OpenBrewByWeightNetwork::otaPatchWork(httpd_req_t *request) {
     return rejectRange(STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID",
                        nullptr, "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED");
   }
+  outboundFirmwareUpdateAtMs.store(millis(), std::memory_order_release);
   if (!controlAllowsConfiguration(self.controlGate())) {
     return rejectRange(STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
                        nullptr, "OTA_UPDATE_REQUIRES_READY");

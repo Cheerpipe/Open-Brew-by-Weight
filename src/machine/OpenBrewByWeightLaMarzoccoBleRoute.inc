@@ -171,11 +171,16 @@ void OpenBrewByWeightLaMarzoccoService::learnBleAddress() {
   serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth address learned");
 }
 
+bool firmwareUpdating() {
+  const uint32_t at = outboundFirmwareUpdateAtMs.load(std::memory_order_acquire);
+  return at != 0 && millis() - at < la_marzocco_timing::kFirmwareUpdateQuietMs;
+}
+
 // What nothing over Bluetooth may overlap, whoever asks: a shot or rinse with
-// or without a scale, a scale connecting, and maintenance.
+// or without a scale, a scale connecting, maintenance and a firmware update.
 bool OpenBrewByWeightLaMarzoccoService::bleAllowed() const {
   LaMarzoccoError gate;
-  return mayActNow(gate) && !shotActive_.load(std::memory_order_acquire) &&
+  return mayActNow(gate) && !firmwareUpdating() && !shotActive_.load(std::memory_order_acquire) &&
       !outboundShotActive.load(std::memory_order_acquire) && !scaleConnecting_.load(std::memory_order_acquire);
 }
 
@@ -392,7 +397,8 @@ void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
     otherMachine = bleIdentity_ != identityGeneration_;
   }
   if (otherMachine) bleTokenRefused_ = false;
-  if (otherMachine || outboundMaintenance.load()) ble_.close();
+  // Other maintenance only keeps new operations from starting.
+  if (otherMachine || firmwareUpdating()) ble_.close();
   if (bleReleased_ && millis() - bleReleasedAtMs_ >= la_marzocco_timing::kBleReleaseMs) bleReleased_ = false;
   serviceBleTest();  // Temporary.
   serviceBleRoute();

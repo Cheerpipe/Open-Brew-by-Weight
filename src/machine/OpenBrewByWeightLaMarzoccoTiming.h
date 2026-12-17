@@ -107,6 +107,9 @@ inline constexpr uint32_t kBleTurnWaitMs = 10000;
 // and when the disagreement ends whoever is right.
 inline constexpr uint32_t kDisagreementReadMs[] = {60000, 300000};
 inline constexpr uint32_t kDisagreementEndMs = 330000;
+// The Bluetooth link gives way to a firmware update until it has been quiet
+// this long.
+inline constexpr uint32_t kFirmwareUpdateQuietMs = 30000;
 inline constexpr uint32_t kBleReleaseMs = 5U * 60U * 1000U;
 inline constexpr uint32_t kHttpTimeoutMs = 10000;
 // The cloud silently drops keep-alive sockets idle for ~3-5 min (reuse

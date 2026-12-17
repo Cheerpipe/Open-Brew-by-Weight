@@ -252,6 +252,7 @@ struct LaMarzoccoServiceHarness {
     firmwareModeRaw = static_cast<uint8_t>(FirmwareMode::FULL);
     for (auto *flag : {&outboundAcquisitionHeld, &outboundShotActive, &outboundScaleConnected,
                        &outboundMaintenance, &outboundScaleSetup, &outboundBleQuiet}) flag->store(false);
+    outboundFirmwareUpdateAtMs.store(0);
   }
   static LaMarzoccoPersistedSettings account(const char *serial = "MR001234") {
     LaMarzoccoPersistedSettings settings;

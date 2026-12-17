@@ -10,6 +10,8 @@ inline std::atomic<bool> outboundShotActive{false};
 // The scale worker owns live connection state, independently of shot history.
 inline std::atomic<bool> outboundScaleConnected{false};
 inline std::atomic<bool> outboundMaintenance{false};
+// When a firmware update last asked for something, 0 for never.
+inline std::atomic<uint32_t> outboundFirmwareUpdateAtMs{0};
 inline std::atomic<bool> outboundScaleSetup{false};
 inline std::atomic<bool> outboundBleQuiet{false};
 inline bool outboundScaleInhibited() {
