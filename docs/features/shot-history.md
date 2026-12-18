@@ -78,7 +78,7 @@ no arrival time, but it still shows on the charts, because a shot that slow
 is exactly what the charts should reveal. When it ran past the window, the
 timing charts count it as **Slow** at the moment it was stopped, since it
 would have reached its target later still; the cursor's label reads, for
-example, **≥ 50 s**. One stopped before the window ended can't be judged on
+example, **≥ 60 s**. One stopped before the window ended can't be judged on
 time, so only Cut accuracy shows it. On the column charts it is drawn in grey
 with a grey dashed outline, and the legend calls it **Max shot time**.
 

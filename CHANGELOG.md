@@ -6,6 +6,8 @@ Web UI footer.
 
 ## Unreleased
 
+- **Longer default Max shot time:** new and factory-reset presets now start at
+  60 s instead of 50 s. Presets you already have keep their value.
 - **Scale buttons in Diagnostic:** **Diagnostic → Scale** now ends with a
   button bar that sends one command to the connected scale: tare, start, stop
   or reset its timer, tare and start, beep, keep awake, and power off. Every

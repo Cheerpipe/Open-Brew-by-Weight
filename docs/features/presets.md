@@ -244,7 +244,7 @@ See [machine settings in presets](../settings/linea-micra.md#machine-settings-in
 | Fast and slow transitions | 6 s, Gentle: Steep early (fast), Steep late (slow) | same as Double | 5 s, Even, Gentle (saved) | 5 s, Even, Gentle (saved) | 5 s, Even, Gentle (saved) |
 | Drip correction | 0.1 g | 0.1 g | 0.1 g | 0.1 g | 0.1 g |
 
-All six start with brew by weight and grind hints on, Max shot time 50 s,
+All six start with brew by weight and grind hints on, Max shot time 60 s,
 Earliest weight stop 12 s, and no fixed scale-loss stop time. The Fixed
 presets keep their fast and slow amounts saved but switched off, so they always
 stop at the target — useful while dialing in a new coffee.

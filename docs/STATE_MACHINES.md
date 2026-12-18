@@ -320,7 +320,7 @@ Source: `OpenBrewByWeightSafety.h`, `OpenBrewByWeightMachine.h`.
 | `INVALID_LIMIT` | Close requested with a bad operational limit. | Lockout |
 | `TIMER_ARM_FAILED` | Could not start the deadline timers. | Lockout |
 | `HARD_LIMIT` | 60 s normally; qualified backflush permits at most 180 s from the original close. ISR-safe. | Trip (not lockout) |
-| `OPERATIONAL_LIMIT` | Configured Max BBW time (default 50 s) on automatic BBW, or Original-mode wall after paddle release. Not armed on timer-only or no-scale shots. | Trip |
+| `OPERATIONAL_LIMIT` | Configured Max BBW time (default 60 s) on automatic BBW, or Original-mode wall after paddle release. Not armed on timer-only or no-scale shots. | Trip |
 | `FEEDBACK_STUCK_CLOSED` | Optional echo GPIO already closed before arm. | Lockout |
 | `FEEDBACK_FAILED_TO_CLOSE` | Echo never matched a commanded close. | Lockout |
 | `FEEDBACK_CHANGED_UNEXPECTEDLY` | Echo flipped while closed/open unexpectedly. | Lockout |

@@ -2615,7 +2615,7 @@
     "settings.machine_status": "Status",
     "settings.mahlkonig": "Mahlkönig",
     "settings.manual_without_scale_bbw_on": "Manual without scale",
-    "settings.max_bbw_time_hint": "Shots under weight control stop here at the latest; others at the 60 s safety limit.",
+    "settings.max_bbw_time_hint": "Shots under weight control stop here at the latest.",
     "settings.max_bbw_time_s": "Max shot time (s)",
     "settings.maximum_500_characters_the_tune_is_kept": "Paste a tune in RTTTL format, up to 500 characters. Kept while the melody is off.",
     "settings.maximum_difference_between_the_lowest_and_highest": "How much readings may vary and still count as steady.",

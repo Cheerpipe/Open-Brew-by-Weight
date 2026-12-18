@@ -365,7 +365,7 @@ Silvia Pro X uses the historical momentary source defaults:
   "integration": "none",
   "interface": { "control": "momentary", "feedback": "none" },
   "factory_defaults": {
-    "operational_wall_ms": 50000,
+    "operational_wall_ms": 60000,
     "momentary": {
       "start_edge": "press",
       "stop_pulse_ms": 300,
@@ -403,7 +403,7 @@ and adds the historical 1000 ms confirmation timeout:
   "integration": "none",
   "interface": { "control": "momentary", "feedback": "reed" },
   "factory_defaults": {
-    "operational_wall_ms": 50000,
+    "operational_wall_ms": 60000,
     "momentary": {
       "start_edge": "press",
       "stop_pulse_ms": 300,
@@ -446,7 +446,7 @@ disabled because the machines run their own rinse on the same paddle gesture:
   "cloud_model": "LINEAMICRA",
   "interface": { "control": "paddle", "feedback": "none" },
   "factory_defaults": {
-    "operational_wall_ms": 50000,
+    "operational_wall_ms": 60000,
     "paddle": {
       "mode": "natural",
       "return_reminder": {

@@ -234,7 +234,7 @@ Factory Double · Adaptive: 36 g target, 27–36 s window, up to 6 g extra and
 - A shot that would reach 36 g at 24 s keeps running and stops near 37 g.
 - A gusher reaching 36 g at 16 s stops at 42 g.
 - A shot that would reach 36 g at 40 s stops a little earlier, near 35 g.
-- A very slow shot stops once it reaches 33 g, or at the 50 s Max shot time.
+- A very slow shot stops once it reaches 33 g, or at the 60 s Max shot time.
 - Scale lost during the shot: weight decisions pause, and the
   [scale-loss backup](auto-to-manual.md) and the time limits take over until
   the scale recovers.

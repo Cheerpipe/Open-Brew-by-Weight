@@ -16,7 +16,7 @@
     "feedback": "reed"
   },
   "factory_defaults": {
-    "operational_wall_ms": 50000,
+    "operational_wall_ms": 60000,
     "momentary": {
       "start_edge": "press",
       "stop_pulse_ms": 300,
