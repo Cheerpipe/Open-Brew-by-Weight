@@ -10,7 +10,7 @@ struct esp_websocket_event_data_t {
   bool fin;
   uint8_t op_code;
   esp_websocket_client_handle_t client;
-  int payload_len, payload_offset;
+  int payload_len, payload_offset, close_status_code;
   struct {
     int esp_tls_last_esp_err, esp_tls_stack_err, esp_tls_cert_verify_flags;
     int esp_ws_handshake_status_code, esp_transport_sock_errno;

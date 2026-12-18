@@ -133,6 +133,9 @@ CONFIG_LWIP_DHCPS_MAX_STATION_NUM=4
 # MAX_INTERFACES=2 and fails to compile.
 CONFIG_MDNS_MAX_INTERFACES=2
 CONFIG_MDNS_MAX_SERVICES=1
+# Bound the shared answers waiting for their 25-100 ms delay: a LAN query storm
+# cannot grow the PSRAM queue or burst replies; a dropped answer is re-asked.
+CONFIG_MDNS_TX_QUEUE_MAX=8
 CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM=y
 CONFIG_MDNS_MEMORY_ALLOC_SPIRAM=y
 CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM=y

@@ -1240,7 +1240,8 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   const read = (file) => fs.readFileSync(path.join(sketchDir, file), 'utf8');
   const source = read('web/js/diagnostic.js'), route = read('machine/OpenBrewByWeightLaMarzoccoBleTest.inc');
   const actions = ['connect', 'disconnect', 'on', 'off', 'read', 'setup'];
-  const buttons = actions.map((bleTest) => ({dataset: {bleTest}}));
+  const buttons = actions.map((bleTest) =>
+      ({dataset: {bleTest}, textContent: localeReference.strings['diagnostic.ble_test_action_' + bleTest]}));
   const dom = {bleTestResult: {}, bleTestHint: {}, bleTestButtons: {children: buttons}};
   const context = vm.createContext({$: (id) => dom[id], R: {webUiOwner: true},
     __WEBUI_TEXT__: (key) => localeReference.strings[key]});
@@ -1256,7 +1257,6 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   const text = (key) => localeReference.strings['diagnostic.ble_test' + key];
   assert.deepEqual(show(), actions);
   assert.equal(dom.bleTestResult.textContent, text('_none'));
-  assert.deepEqual(buttons.map((button) => button.textContent), text('_actions').split('|'));
   assert.deepEqual(show({ble: {state: 'idle'}}), ['connect', 'setup']);
   assert.deepEqual(show({ble: {token: false}}), ['setup']);
   assert.deepEqual(show({ble: {state: 'idle', address: false}}), ['setup']);
@@ -1282,6 +1282,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   assert.equal(dom.bleTestResult.textContent, 'Setup: Done · 48.2 s');
   show({test: {action: 'connect', result: 'token_refused', durationMs: 4200}});
   assert.equal(dom.bleTestResult.textContent, 'Connect: The machine refused the access token · 4.2 s');
-  for (const action of actions) assert(laMarzoccoDiagnosticHtml.includes(`data-ble-test="${action}"`), action);
+  for (const action of actions) assert(laMarzoccoDiagnosticHtml.includes(`data-ble-test="${action}"`) &&
+      laMarzoccoDiagnosticHtml.includes(`{{webui:diagnostic.ble_test_action_${action}}}`), action);
   assert(source.includes('"/api/v1/machine/la-marzocco/ble-test"'));
 }

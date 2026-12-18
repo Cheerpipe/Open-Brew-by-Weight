@@ -573,7 +573,8 @@ obbw_idf_verify_production_profile() {
   # Every build has a TLS client (a Mahlkönig grinder); its allocations stay in PSRAM.
   required+=("CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y" "CONFIG_MBEDTLS_DYNAMIC_BUFFER=y")
   if [[ "${OPENBREWBYWEIGHT_MACHINE_INTEGRATION:-none}" == "la_marzocco_cloud" ]]; then
-    required+=("CONFIG_WS_BUFFER_SIZE=4096")
+    required+=("CONFIG_WS_BUFFER_SIZE=4096" "CONFIG_ESP_WS_CLIENT_ALLOC_IN_EXT_RAM=y"
+      "CONFIG_ESP_WS_CLIENT_BUFFERS_IN_EXT_RAM=y")
   fi
   for selector in "${required[@]}"; do
     if ! grep -Fqx "$selector" "$sdkconfig"; then

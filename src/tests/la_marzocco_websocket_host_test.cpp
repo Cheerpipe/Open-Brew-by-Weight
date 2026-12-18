@@ -94,7 +94,7 @@ struct esp_websocket_event_data_t {
     int esp_ws_handshake_status_code = 0, esp_tls_last_esp_err = 0;
     int esp_tls_stack_err = 0, esp_tls_cert_verify_flags = 0, esp_transport_sock_errno = 0;
   } error_handle;
-  int data_len = 0, payload_len = 0, payload_offset = 0, op_code = 1;
+  int data_len = 0, payload_len = 0, payload_offset = 0, op_code = 1, close_status_code = 0;
   bool fin = true;
   const char *data_ptr = nullptr;
 };
@@ -522,9 +522,12 @@ struct LaMarzoccoWebSocketTest {
     deliver(service, observation(service, off));
     esp_websocket_event_data_t event;
     event.client = service.websocket_->client;
+    event.close_status_code = 1006;
     callback = true;
     service.websocketEvent(&service, nullptr, WEBSOCKET_EVENT_CLOSED, &event);
     callback = false;
+    assert(disconnectLog == "La Marzocco WS closed close=1006 http=0 tls=0 stack=0 verify=0 errno=0");
+    event.close_status_code = 0;
     service.serviceWebSocket();
     // The first retry is immediate: the loss is processed and the socket
     // reconnects within the same worker pass.
@@ -550,7 +553,7 @@ struct LaMarzoccoWebSocketTest {
         event.error_handle.esp_transport_sock_errno = 110;
         event.data_ptr = "synthetic-token-and-signed-header";
         service.websocketEvent(&service, nullptr, WEBSOCKET_EVENT_DISCONNECTED, &event);
-        assert(disconnectLog == "La Marzocco WS disconnected http=401 tls=32774 stack=-29312 verify=8 errno=110");
+        assert(disconnectLog == "La Marzocco WS disconnected close=0 http=401 tls=32774 stack=-29312 verify=8 errno=110");
       }
       callback = false;
       service.serviceWebSocket();

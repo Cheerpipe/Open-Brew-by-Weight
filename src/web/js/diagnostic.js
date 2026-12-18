@@ -125,14 +125,15 @@ function renderLaMarzoccoBluetooth(route, ble) {
 }
 
 // Temporary: the Bluetooth test buttons. A test runs over Bluetooth alone.
-const bleTests = ["connect", "disconnect", "on", "off", "read", "setup"];
 function renderBleTest(s) {
   const test = s.laMarzocco.bleTest,
     ble = s.laMarzocco.bluetooth;
   if (!test || !ble) return;
   const pick = (key, index) => key.split("|")[index],
     label = (action) =>
-      pick(__WEBUI_TEXT__("diagnostic.ble_test_actions"), bleTests.indexOf(action)),
+      [...$("bleTestButtons").children]
+        .find((b) => b.dataset.bleTest === action)
+        .textContent.trim(),
     results = [
       "ok",
       "already",
@@ -166,7 +167,6 @@ function renderBleTest(s) {
             " s");
   for (const b of $("bleTestButtons").children) {
     const action = b.dataset.bleTest;
-    b.textContent = label(action);
     b.disabled =
       !R.webUiOwner ||
       test.running ||

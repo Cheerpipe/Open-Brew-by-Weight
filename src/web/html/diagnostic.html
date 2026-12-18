@@ -795,42 +795,24 @@
         </div>
       </div>
       <div id="bleTestButtons" class="btnBar glassBar">
-        <button
-          class="btnGlyph diagGate bleTestCtl"
-          type="button"
-          data-ble-test="connect"
-          disabled
-        ></button
+        <button class="btnGlyph diagGate bleTestCtl" type="button" data-ble-test="connect" disabled>
+          {{webui:diagnostic.ble_test_action_connect}}</button
         ><button
           class="btnGlyph diagGate bleTestCtl"
           type="button"
           data-ble-test="disconnect"
           disabled
-        ></button
-        ><button
-          class="btnGlyph diagGate bleTestCtl"
-          type="button"
-          data-ble-test="on"
-          disabled
-        ></button
-        ><button
-          class="btnGlyph diagGate bleTestCtl"
-          type="button"
-          data-ble-test="off"
-          disabled
-        ></button
-        ><button
-          class="btnGlyph diagGate bleTestCtl"
-          type="button"
-          data-ble-test="read"
-          disabled
-        ></button
-        ><button
-          class="btnGlyph diagGate bleTestCtl"
-          type="button"
-          data-ble-test="setup"
-          disabled
-        ></button>
+        >
+          {{webui:diagnostic.ble_test_action_disconnect}}</button
+        ><button class="btnGlyph diagGate bleTestCtl" type="button" data-ble-test="on" disabled>
+          {{webui:diagnostic.ble_test_action_on}}</button
+        ><button class="btnGlyph diagGate bleTestCtl" type="button" data-ble-test="off" disabled>
+          {{webui:diagnostic.ble_test_action_off}}</button
+        ><button class="btnGlyph diagGate bleTestCtl" type="button" data-ble-test="read" disabled>
+          {{webui:diagnostic.ble_test_action_read}}</button
+        ><button class="btnGlyph diagGate bleTestCtl" type="button" data-ble-test="setup" disabled>
+          {{webui:diagnostic.ble_test_action_setup}}
+        </button>
       </div>
       <p id="bleTestHint" class="fieldHint"></p>
     </details>

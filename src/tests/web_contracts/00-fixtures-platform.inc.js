@@ -316,9 +316,11 @@ if (!idfHelpers.includes('sdkconfig.defaults.la_marzocco') ||
     !sdkconfigDefaults.includes('# CONFIG_MBEDTLS_DEFAULT_MEM_ALLOC is not set') ||
     !sdkconfigDefaults.includes('CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y') ||
     !sdkconfigDefaults.includes('CONFIG_MBEDTLS_DYNAMIC_BUFFER=y') ||
-    !sdkconfigLaMarzocco.includes('CONFIG_WS_BUFFER_SIZE=4096')) {
+    !sdkconfigLaMarzocco.includes('CONFIG_WS_BUFFER_SIZE=4096') ||
+    !sdkconfigLaMarzocco.includes('CONFIG_ESP_WS_CLIENT_ALLOC_IN_EXT_RAM=y') ||
+    !sdkconfigLaMarzocco.includes('CONFIG_ESP_WS_CLIENT_BUFFERS_IN_EXT_RAM=y')) {
   throw new Error(
-      'Every build\'s mbedTLS must use PSRAM and dynamic record buffers');
+      'Every build\'s mbedTLS and the Micra WebSocket client must use PSRAM');
 }
 if (sdkconfigDefaults.includes('CONFIG_FREERTOS_USE_TICKLESS_IDLE=y') ||
     !sdkconfigDefaults.includes('CONFIG_PM_ENABLE=y') ||

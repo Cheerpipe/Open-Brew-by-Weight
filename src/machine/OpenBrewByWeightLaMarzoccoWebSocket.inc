@@ -317,9 +317,11 @@ void OpenBrewByWeightLaMarzoccoService::websocketEvent(void *context, const char
   }
   if (event == WEBSOCKET_EVENT_DISCONNECTED || event == WEBSOCKET_EVENT_CLOSED ||
       event == WEBSOCKET_EVENT_ERROR) {
-    if (event == WEBSOCKET_EVENT_DISCONNECTED)
+    // A close that fails midway arrives as CLOSED with code 1006 since client 1.9.0.
+    if (event != WEBSOCKET_EVENT_ERROR)
       serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
-          "La Marzocco WS disconnected http=%d tls=%d stack=%d verify=%u errno=%d",
+          "La Marzocco WS %s close=%d http=%d tls=%d stack=%d verify=%u errno=%d",
+          event == WEBSOCKET_EVENT_CLOSED ? "closed" : "disconnected", message.close_status_code,
           message.error_handle.esp_ws_handshake_status_code,
           int(message.error_handle.esp_tls_last_esp_err), message.error_handle.esp_tls_stack_err,
           unsigned(message.error_handle.esp_tls_cert_verify_flags), message.error_handle.esp_transport_sock_errno);

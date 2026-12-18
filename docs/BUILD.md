@@ -943,7 +943,7 @@ EspressoScaleBLE library is not installed through Library Manager.
 | Node.js | No pin; any current release resolved from `PATH` | [`./scripts/dev doctor`](../scripts/dev) |
 | Web UI packages | Exact direct and resolved versions via `npm ci` | [`package.json`](../package.json), [`package-lock.json`](../package-lock.json) |
 | ESP-IDF | Exactly 6.1.1 (tag v6.1.1) | This guide and the build scripts |
-| IDF components | Locked graph, including mDNS 1.14.1 and ESP WebSocket client 1.8.0 | [`idf/dependencies.lock`](../idf/dependencies.lock) |
+| IDF components | Locked graph, including mDNS 1.16.1 and ESP WebSocket client 1.9.0 | [`idf/dependencies.lock`](../idf/dependencies.lock) |
 | Cppcheck | No pin; any current release resolved from `PATH` | [`./scripts/dev doctor`](../scripts/dev) |
 | Host CMake | 3.25 or newer | [`CMakePresets.json`](../CMakePresets.json) schema 6 |
 
@@ -1007,8 +1007,8 @@ matches, the activation error names the missing directory so you can run the
 install script for it.
 
 `idf/main/idf_component.yml` and `idf/dependencies.lock` define the component
-graph, including Arduino-ESP32 4.0.0, mDNS 1.14.1 and ESP WebSocket client
-1.8.0. The WebSocket component supplies selectable Micra WebSocket
+graph, including Arduino-ESP32 4.0.0, mDNS 1.16.1 and ESP WebSocket client
+1.9.0. The WebSocket component supplies selectable Micra WebSocket
 observation; authentication and commands remain HTTP. The build fails if
 dependency resolution changes the lockfile; review and commit such updates
 separately. First firmware builds may need network access to resolve SDK

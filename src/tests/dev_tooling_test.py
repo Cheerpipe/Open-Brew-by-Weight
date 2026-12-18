@@ -1850,7 +1850,8 @@ for arch, arch_selectors in profile_arch.items():
         assert result.returncode == 1 and "Production profile mismatch" in result.stderr
     assert verify_production_profile(
         arch, selectors + ["CONFIG_SPIRAM_MODE_QUAD=y"]).returncode == 1
-    micra = selectors + ["CONFIG_WS_BUFFER_SIZE=4096"]
+    micra = selectors + ["CONFIG_WS_BUFFER_SIZE=4096", "CONFIG_ESP_WS_CLIENT_ALLOC_IN_EXT_RAM=y",
+                         "CONFIG_ESP_WS_CLIENT_BUFFERS_IN_EXT_RAM=y"]
     assert verify_production_profile(arch, micra, "la_marzocco_cloud").returncode == 0
     assert "CONFIG_WS_BUFFER_SIZE=4096" in verify_production_profile(
         arch, selectors, "la_marzocco_cloud").stderr
