@@ -98,7 +98,7 @@ bool scanWindow(const esp_partition_t *part) {
 
 }  // namespace
 
-void auditStoreBootOpen(AuditLogLatch &latch, uint32_t &latchPendingAfter) {
+void auditStoreBootOpen(void (*adopt)(const AuditRecord &), uint32_t &latchPendingAfter) {
   g_status = AuditStoreStatus{};
   latchPendingAfter = 0;
   const esp_partition_t *part = storePartition();
@@ -122,7 +122,7 @@ void auditStoreBootOpen(AuditLogLatch &latch, uint32_t &latchPendingAfter) {
       ok = false;
       break;
     }
-    if (auditStoreDecodeRecord(slot, record)) latch.adopt(record);
+    if (auditStoreDecodeRecord(slot, record)) adopt(record);
   }
   if (ok) latchPendingAfter = g_status.seqHigh;
   g_status.state = ok ? AuditStoreState::READY : AuditStoreState::IO_ERROR;

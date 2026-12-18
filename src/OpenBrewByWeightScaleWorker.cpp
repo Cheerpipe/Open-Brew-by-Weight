@@ -182,8 +182,8 @@ QueueHandle_t scaleEventQueue = nullptr;
 portMUX_TYPE scaleLinkMux = portMUX_INITIALIZER_UNLOCKED;
 TaskMutex idleScaleTareMux;
 IdleTareStatus workerIdleTare;
-uint32_t activeScaleCommandCycle = 0; // Protected by idleScaleTareMux.
-WeightSample approvedTareSample; // Protected by idleScaleTareMux.
+uint32_t activeScaleCommandCycle OBBW_GUARDED_BY(idleScaleTareMux) = 0;
+WeightSample approvedTareSample OBBW_GUARDED_BY(idleScaleTareMux);
 TaskMutex scalePreferredMacMux;
 portMUX_TYPE scaleBeepMux = portMUX_INITIALIZER_UNLOCKED;
 portMUX_TYPE scaleDebugMux = portMUX_INITIALIZER_UNLOCKED;

@@ -43,11 +43,17 @@ static void resetStore() {
   g_status = AuditStoreStatus{};
 }
 
+static AuditLogLatch *bootLatch = nullptr;
+static void bootOpen(AuditLogLatch &latch, uint32_t &pendingAfter) {
+  bootLatch = &latch;
+  auditStoreBootOpen([](const AuditRecord &record) { bootLatch->adopt(record); }, pendingAfter);
+}
+
 static void testRoundtripAndPaging() {
   resetStore();
   AuditLogLatch latch;
   uint32_t pendingAfter = 0;
-  auditStoreBootOpen(latch, pendingAfter);
+  bootOpen(latch, pendingAfter);
   check(auditStoreStatus().state == AuditStoreState::READY,
         "empty store must open ready");
   check(pendingAfter == 0 && auditStoreStatus().retained == 0,
@@ -73,7 +79,7 @@ static void testRoundtripAndPaging() {
 static void testBootBackfill() {
   AuditLogLatch latch;
   uint32_t pendingAfter = 12345;
-  auditStoreBootOpen(latch, pendingAfter);
+  bootOpen(latch, pendingAfter);
   AuditRecord retained[AUDIT_RECORD_CAPACITY];
   check(latch.copyAfter(0, retained, AUDIT_RECORD_CAPACITY) == 20,
         "boot must backfill the whole retained window");
@@ -94,7 +100,7 @@ static void testTornRecordTerminal() {
   resetStore();
   AuditLogLatch latch;
   uint32_t pendingAfter = 0;
-  auditStoreBootOpen(latch, pendingAfter);
+  bootOpen(latch, pendingAfter);
   for (uint32_t seq = 1; seq <= 5; ++seq) {
     check(auditStoreAppend(makeRecord(seq, 1)), "append failed");
   }
@@ -102,7 +108,7 @@ static void testTornRecordTerminal() {
   const size_t offset = 4 * AUDIT_STORE_RECORD_BYTES;
   fakeAuditLog.bytes[offset] = 0x02;
   AuditLogLatch recovered;
-  auditStoreBootOpen(recovered, pendingAfter);
+  bootOpen(recovered, pendingAfter);
   check(auditStoreStatus().retained == 5,
         "a torn slot stays in the window, as one in its middle does, and is never written over");
   AuditRecord page[8];
@@ -114,7 +120,7 @@ static void testFullWrap() {
   resetStore();
   AuditLogLatch latch;
   uint32_t pendingAfter = 0;
-  auditStoreBootOpen(latch, pendingAfter);
+  bootOpen(latch, pendingAfter);
   for (uint32_t seq = 1; seq <= AUDIT_STORE_RECORD_CAPACITY + 150; ++seq) {
     check(auditStoreAppend(makeRecord(seq, static_cast<int32_t>(seq))),
           "append failed during wrap");
@@ -131,7 +137,7 @@ static void testFullWrap() {
             page[7].sequence == oldest + 7,
         "the wrap must retire the oldest records");
   AuditLogLatch recovered;
-  auditStoreBootOpen(recovered, pendingAfter);
+  bootOpen(recovered, pendingAfter);
   check(auditStoreStatus().retained >= AUDIT_STORE_RECORD_CAPACITY - kRecordsPerSector + 1 &&
             auditStoreStatus().seqHigh == AUDIT_STORE_RECORD_CAPACITY + 150,
         "boot after wrap must restore the full window");
@@ -145,13 +151,13 @@ static void testFullRingScanFindsOldest() {
   resetStore();
   AuditLogLatch latch;
   uint32_t pendingAfter = 0;
-  auditStoreBootOpen(latch, pendingAfter);
+  bootOpen(latch, pendingAfter);
   const uint32_t total = AUDIT_STORE_RECORD_CAPACITY + 2 * kRecordsPerSector;
   for (uint32_t seq = 1; seq <= total; ++seq) {
     check(auditStoreAppend(makeRecord(seq, 1)), "append failed");
   }
   AuditLogLatch recovered;
-  auditStoreBootOpen(recovered, pendingAfter);
+  bootOpen(recovered, pendingAfter);
   AuditRecord page[2];
   check(auditStoreStatus().retained == AUDIT_STORE_RECORD_CAPACITY &&
             auditStoreCopyAfter(0, page, 2) == 2 &&
@@ -170,7 +176,7 @@ static void testFirstLapStaleSectorKeepsWindow() {
             0x00);
   AuditLogLatch latch;
   uint32_t pendingAfter = 0;
-  auditStoreBootOpen(latch, pendingAfter);
+  bootOpen(latch, pendingAfter);
   for (uint32_t seq = 1; seq <= kRecordsPerSector + 1; ++seq) {
     check(auditStoreAppend(makeRecord(seq, 1)), "append failed");
   }
@@ -185,13 +191,13 @@ static void testAbsentPartitionAndClear() {
   fakeAuditLogPresent = false;
   AuditLogLatch latch;
   uint32_t pendingAfter = 0;
-  auditStoreBootOpen(latch, pendingAfter);
+  bootOpen(latch, pendingAfter);
   check(auditStoreStatus().state == AuditStoreState::UNSUPPORTED,
         "an absent partition must degrade to RAM mode");
   check(!auditStoreAppend(makeRecord(1, 1)), "append without a store fails");
   check(auditStoreEraseAll(), "clear without a store succeeds");
   fakeAuditLogPresent = true;
-  auditStoreBootOpen(latch, pendingAfter);
+  bootOpen(latch, pendingAfter);
   for (uint32_t seq = 1; seq <= 5; ++seq) {
     check(auditStoreAppend(makeRecord(seq, 1)), "append failed");
   }
@@ -212,7 +218,7 @@ static void testIoFailureLeavesWindowConsistent() {
   resetStore();
   AuditLogLatch latch;
   uint32_t pendingAfter = 0;
-  auditStoreBootOpen(latch, pendingAfter);
+  bootOpen(latch, pendingAfter);
   for (uint32_t seq = 1; seq <= 4; ++seq) {
     check(auditStoreAppend(makeRecord(seq, 1)), "append failed");
   }
@@ -221,7 +227,7 @@ static void testIoFailureLeavesWindowConsistent() {
         "a failed program must report failure");
   fakeAuditFailWriteAt = 0;
   AuditLogLatch recovered;
-  auditStoreBootOpen(recovered, pendingAfter);
+  bootOpen(recovered, pendingAfter);
   check(auditStoreStatus().retained == 4,
         "a failed program must not corrupt the window");
   check(auditStoreAppend(makeRecord(6, 1)), "append works after the failure");
@@ -237,7 +243,7 @@ static void testTornSlotsKeepNewestWindow() {
   resetStore();
   AuditLogLatch latch;
   uint32_t pendingAfter = 0;
-  auditStoreBootOpen(latch, pendingAfter);
+  bootOpen(latch, pendingAfter);
   for (uint32_t seq = 1; seq <= 40; ++seq) {
     check(auditStoreAppend(makeRecord(seq, 1)), "append failed");
   }
@@ -245,7 +251,7 @@ static void testTornSlotsKeepNewestWindow() {
     fakeAuditLog.bytes[slotOffset(slot)] = 0x02;
   }
   AuditLogLatch recovered;
-  auditStoreBootOpen(recovered, pendingAfter);
+  bootOpen(recovered, pendingAfter);
   AuditRecord page[64];
   check(auditStoreStatus().state == AuditStoreState::READY &&
             auditStoreStatus().seqHigh == 40 &&
@@ -256,20 +262,20 @@ static void testTornSlotsKeepNewestWindow() {
         "the next append must follow the newest record");
 
   resetStore();
-  auditStoreBootOpen(latch, pendingAfter);
+  bootOpen(latch, pendingAfter);
   for (uint32_t seq = 1; seq <= 5; ++seq) {
     check(auditStoreAppend(makeRecord(seq, 1)), "append failed");
   }
   fakeAuditLog.bytes[slotOffset(5)] = 0x00;  // A power cut mid-program, right at the cursor.
-  auditStoreBootOpen(recovered, pendingAfter);
+  bootOpen(recovered, pendingAfter);
   check(auditStoreAppend(makeRecord(6, 1)), "append after the tear failed");
-  auditStoreBootOpen(recovered, pendingAfter);
+  bootOpen(recovered, pendingAfter);
   check(auditStoreStatus().seqHigh == 6 && auditStoreCopyAfter(5, page, 64) == 1 &&
             page[0].sequence == 6,
         "the first record after a tear must survive a restart");
 
   resetStore();
-  auditStoreBootOpen(latch, pendingAfter);
+  bootOpen(latch, pendingAfter);
   const uint32_t last = AUDIT_STORE_RECORD_CAPACITY - 1;
   for (uint32_t seq = 1; seq <= last; ++seq) {
     check(auditStoreAppend(makeRecord(seq, 1)), "append failed");
@@ -277,11 +283,11 @@ static void testTornSlotsKeepNewestWindow() {
   std::fill(fakeAuditLog.bytes.begin() + slotOffset(last),
             fakeAuditLog.bytes.begin() + slotOffset(last) + AUDIT_STORE_RECORD_BYTES,
             0x00);
-  auditStoreBootOpen(recovered, pendingAfter);
+  bootOpen(recovered, pendingAfter);
   for (uint32_t seq = last + 1; seq <= last + 6; ++seq) {
     check(auditStoreAppend(makeRecord(seq, 1)), "append after the tear failed");
   }
-  auditStoreBootOpen(recovered, pendingAfter);
+  bootOpen(recovered, pendingAfter);
   check(auditStoreStatus().seqHigh == last + 6 &&
             auditStoreCopyAfter(last + 3, page, 64) == 3,
         "a tear at the body end must not hide the post-wrap records");
@@ -307,7 +313,7 @@ static void testExtensionRoundtripAndLegacyDecoder() {
   resetStore();
   AuditLogLatch latch;
   uint32_t pendingAfter = 0;
-  auditStoreBootOpen(latch, pendingAfter);
+  bootOpen(latch, pendingAfter);
   LoopGapAudit gap;
   gap.idleMs = 412;
   gap.delayMs = 3;

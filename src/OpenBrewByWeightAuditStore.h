@@ -140,10 +140,11 @@ struct AuditStoreStatus {
   size_t retained = 0;
 };
 
-// Opens (or recovers) the store at boot: backfills `latch` with the retained
-// window marked as already durable, and positions the append cursor. Must run
-// before any flush; safe to call when the partition is absent.
-void auditStoreBootOpen(AuditLogLatch &latch, uint32_t &latchPendingAfter);
+// Opens (or recovers) the store at boot: hands `adopt` each record of the
+// retained window, already durable, and positions the append cursor. Must run
+// before any flush; safe to call when the partition is absent. `adopt` takes
+// the latch's mutex itself: a flash error logged here needs that mutex too.
+void auditStoreBootOpen(void (*adopt)(const AuditRecord &), uint32_t &latchPendingAfter);
 
 // Appends one encoded record at the cursor, erasing the wrap-ahead sector when
 // the cursor enters a new one. Returns false on I/O failure (record skipped).
