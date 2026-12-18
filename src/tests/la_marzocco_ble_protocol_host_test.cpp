@@ -65,9 +65,11 @@ static void onlyTheOwnMachineIsRecognized() {  // F30
   const auto own = [](const std::string &name, const char *serial) {
     return advertisesMachine(name.data(), name.size(), serial);
   };
-  assert(own("MICRA_MR001234", "MR001234") && own("micra_mr001234", "MR001234"));
+  assert(own("MICRA_MR001234", "MR001234") && own("micra_mr001234", "MR001234") &&
+         own("MINI_LM001234", "LM001234"));
   assert(!own("MICRA_MR001235", "MR001234") && !own("MICRA_MR0012345", "MR001234") &&
-         !own("MICRA_MR00123", "MR001234") && !own("MINI_MR001234", "MR001234") && !own("", "MR001234"));
+         !own("MICRA_MR00123", "MR001234") && !own("MICRAMR001234", "MR001234") &&
+         !own("_MR001234", "MR001234") && !own("MR001234", "MR001234") && !own("", "MR001234"));
   assert(!own("MICRA_", "") && !advertisesMachine(nullptr, 0, "MR001234") &&
          !advertisesMachine("MICRA_", 6, nullptr));
 }

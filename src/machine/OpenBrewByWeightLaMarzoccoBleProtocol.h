@@ -46,18 +46,16 @@ inline bool validToken(const char *token) {
   return laMarzoccoBoundedText(token, LA_MARZOCCO_BLE_TOKEN_CAPACITY, false);
 }
 
-// The advertised name is MICRA_<serial>: the only proof of which machine it is.
+// The advertised name is <model>_<serial>, such as MICRA_MR001234. The model
+// differs between machines; the serial is the only proof of which one it is.
 inline bool advertisesMachine(const char *name, size_t length, const char *serial) {
-  static constexpr char kPrefix[] = "MICRA_";
-  const size_t prefix = sizeof(kPrefix) - 1;
-  if (name == nullptr || serial == nullptr || serial[0] == '\0' ||
-      length != prefix + std::strlen(serial)) return false;
-  for (size_t i = 0; i < length; ++i) {
-    const auto upper = [](char value) {
-      return value >= 'a' && value <= 'z' ? static_cast<char>(value - 'a' + 'A') : value;
-    };
-    if (upper(name[i]) != upper(i < prefix ? kPrefix[i] : serial[i - prefix])) return false;
-  }
+  const size_t digits = serial == nullptr ? 0 : std::strlen(serial);
+  if (name == nullptr || digits == 0 || length < digits + 2 || name[length - digits - 1] != '_') return false;
+  const auto upper = [](char value) {
+    return value >= 'a' && value <= 'z' ? static_cast<char>(value - 'a' + 'A') : value;
+  };
+  for (size_t i = 0; i < digits; ++i)
+    if (upper(name[length - digits + i]) != upper(serial[i])) return false;
   return true;
 }
 
