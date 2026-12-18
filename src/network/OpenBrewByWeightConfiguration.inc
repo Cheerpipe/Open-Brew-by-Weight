@@ -1125,7 +1125,7 @@ esp_err_t OpenBrewByWeightNetwork::resetCalibrationHandler(httpd_req_t *request)
       (!jsonFieldPresent(root, "fullEwma") || jsonBoolean(root, "fullEwma", fullEwma)) &&
       (!jsonFieldPresent(root, "quickStart") || (jsonBoolean(root, "quickStart", quickStart) &&
                                                   quickStart && !fullEwma && !drip && !speed)) &&
-      (drip == nullptr || (dripG >= 0.0 && dripG <= MAX_OFFSET_G)) &&
+      (drip == nullptr || (dripG >= 0.0 && dripG <= static_cast<double>(MAX_OFFSET_G))) &&
       (speed == nullptr ||
        (cJSON_IsNumber(speed) && parseBbwAlphaBaseline(speed->valuedouble, alpha)));
   if (root != nullptr) {

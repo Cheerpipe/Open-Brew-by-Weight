@@ -1115,8 +1115,9 @@ and memory budgets. Use only the image for the intended profile pair.
 
 The wrapper preserves project diagnostics but hides ESP-IDF 6.1's known
 `esp_wifi`/`wpa_supplicant` component-validation warnings. Project-owned
-components compile with `-Wall -Wextra -Wunused-parameter`, and any warning
-they emit fails the build.
+components compile with `-Wall -Wextra -Wunused-parameter` plus
+`-Wdouble-promotion`, `-Wshadow`, `-Wnull-dereference`, `-Wduplicated-cond`,
+and `-Wduplicated-branches`, and any warning they emit fails the build.
 
 ### Power management defaults
 

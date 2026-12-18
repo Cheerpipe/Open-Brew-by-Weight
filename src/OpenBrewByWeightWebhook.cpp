@@ -611,15 +611,15 @@ bool WebhookDispatcher::buildPayload(const WebhookEvent &event, char *output,
                   "\"stopDetail\":\"%s\"",
                   event.type == WebhookEventType::BREWING ? "brewing" : "idle",
                   static_cast<unsigned long>(event.durationMs),
-                  event.targetWeightG, static_cast<unsigned>(event.presetId),
+                  static_cast<double>(event.targetWeightG), static_cast<unsigned>(event.presetId),
                   presetName,
                   event.stopDetail)) return false;
       break;
     case WebhookEventType::FIRST_DROP:
       if (!appendFormat(output, capacity, used, ",\"firstDropMs\":%lu,\"weightG\":%.2f,"
                   "\"targetWeightG\":%.1f,\"presetId\":%u,\"presetName\":\"%s\"",
-                  static_cast<unsigned long>(event.firstDropMs), event.weightG,
-                  event.targetWeightG, static_cast<unsigned>(event.presetId),
+                  static_cast<unsigned long>(event.firstDropMs), static_cast<double>(event.weightG),
+                  static_cast<double>(event.targetWeightG), static_cast<unsigned>(event.presetId),
                   presetName)) {
         return false;
       }
@@ -629,15 +629,17 @@ bool WebhookDispatcher::buildPayload(const WebhookEvent &event, char *output,
                   "\"presetId\":%u,\"presetName\":\"%s\",\"shotType\":\"%s\","
                   "\"stopDetail\":\"%s\"",
                   static_cast<unsigned long>(event.durationMs),
-                  event.targetWeightG, static_cast<unsigned>(event.presetId),
+                  static_cast<double>(event.targetWeightG), static_cast<unsigned>(event.presetId),
                   presetName, event.shotType, event.stopDetail)) return false;
       if (event.firstDropValid &&
           !appendFormat(output, capacity, used, ",\"firstDropMs\":%lu",
                   static_cast<unsigned long>(event.firstDropMs))) return false;
-      if (event.weightValid && !appendFormat(output, capacity, used, ",\"weightG\":%.2f", event.weightG))
+      if (event.weightValid && !appendFormat(output, capacity, used, ",\"weightG\":%.2f",
+                                             static_cast<double>(event.weightG)))
         return false;
       if (event.averageFlowValid &&
-          !appendFormat(output, capacity, used, ",\"averageFlowGps\":%.2f", event.averageFlowGps))
+          !appendFormat(output, capacity, used, ",\"averageFlowGps\":%.2f",
+                        static_cast<double>(event.averageFlowGps)))
         return false;
       break;
     case WebhookEventType::TEST:

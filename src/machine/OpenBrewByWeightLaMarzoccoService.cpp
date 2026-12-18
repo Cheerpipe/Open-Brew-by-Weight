@@ -988,8 +988,10 @@ uint8_t OpenBrewByWeightLaMarzoccoService::takeRefusals(uint8_t commands, uint8_
     LaMarzoccoRefusals::Entry refusal;
     {
       TaskLockGuard lock(mux_);
-      if (refusedLocked(commands & command) == 0) continue;
-      refusal = *refusals_.find(commandKeys_[slot]);
+      const LaMarzoccoRefusals::Entry *found =
+          (commands & command) != 0 ? refusals_.find(commandKeys_[slot]) : nullptr;
+      if (found == nullptr) continue;
+      refusal = *found;
     }
     commandKeys_[slot] = 0;
     refused |= command;

@@ -1824,7 +1824,7 @@ inline size_t formatScaleProfileRow(char *out, size_t capacity,
   if (used >= capacity) return 0;
   if (std::isfinite(record.weightG)) {
     used += static_cast<size_t>(snprintf(out + used, capacity - used, "%.9g",
-                                         record.weightG));
+                                         static_cast<double>(record.weightG)));
   } else {
     used += static_cast<size_t>(
         snprintf(out + used, capacity - used, "\xE2\x80\x94"));

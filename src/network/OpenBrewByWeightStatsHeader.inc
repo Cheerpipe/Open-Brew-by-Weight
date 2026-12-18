@@ -149,7 +149,8 @@ bool appendStatsDensity(StatsHeaderWork &cache, size_t n, size_t *used) {
   if (!jsonScratchAppend(cache.header, sizeof(cache.header), used,
           "{\"lo\":%d,\"hi\":%d,\"a\":%.1f,\"b\":%.1f,\"shared\":%s,"
           "\"n\":[%u,%u,%u],\"h\":[",
-          lo, hi, a, b, shared ? "true" : "false", counts[1], counts[0], counts[2]))
+          lo, hi, static_cast<double>(a), static_cast<double>(b), shared ? "true" : "false",
+          counts[1], counts[0], counts[2]))
     return false;
   for (size_t k = 0; k < 121; ++k)
     if (!jsonScratchAppend(cache.header, sizeof(cache.header), used, "%s%ld", k ? "," : "",

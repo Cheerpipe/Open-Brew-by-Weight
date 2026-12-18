@@ -80,7 +80,8 @@ bool acceptWeightIntoTrajectory(WeightSample sample) {
     session.lastAcceptedWeightG = sample.weightG;
     session.lastAcceptedPacketSequence = sample.packetSequence;
     serialTraceCategoryf(LogLevel::DEBUG, DebugCategory::SCALE,
-                         "%.2fg, t=dup, kept freshness only", sample.weightG);
+                         "%.2fg, t=dup, kept freshness only",
+                         static_cast<double>(sample.weightG));
     return true;
   }
   size_t index;
@@ -106,7 +107,9 @@ bool acceptWeightIntoTrajectory(WeightSample sample) {
 
   serialTraceCategoryf(LogLevel::DEBUG, DebugCategory::SCALE,
                        "%.2fg, t=%.2fs, expected end=%.2fs",
-                       sample.weightG, shot.timeS[index], shot.expectedEndS);
+                       static_cast<double>(sample.weightG),
+                       static_cast<double>(shot.timeS[index]),
+                       static_cast<double>(shot.expectedEndS));
   return true;
 }
 
