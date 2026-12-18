@@ -1954,7 +1954,7 @@ struct LaMarzoccoWebSocketTest {
                     const char *body, uint32_t afterCommand = 0, uint32_t epoch = 7) {
     cJSON *root = cJSON_Parse(body);
     const bool ok =
-        service.companionState(kind, epoch, afterCommand, root, service.companionIngress());
+        service.companionState(kind, {epoch, afterCommand}, root, service.companionIngress());
     cJSON_Delete(root);
     return ok;
   }
@@ -1974,7 +1974,7 @@ struct LaMarzoccoWebSocketTest {
     service.companion_.outbox.credentialsGeneration = 1;  // publishConfig's first account.
     service.companionLink(true, true);
     service.companionCredentials(1, true);
-    service.companionUpstream(true, 7, 3000);
+    service.companionUpstream({true, 7, 3000});
     service.companionPing(true);
   }
   static void route(OpenBrewByWeightLaMarzoccoService &service, const char *full = kBrewing93) {
@@ -2023,9 +2023,9 @@ struct LaMarzoccoWebSocketTest {
     const auto backflush = service.backflush();
     assert(backflush.valid && backflush.phase == MachineBackflushPhase::AWAITING && backflush.ready);
     // Readiness needs >210 s of the companion's token and an `up` ping < 30 s.
-    service.companionUpstream(true, 7, 200);
+    service.companionUpstream({true, 7, 200});
     assert(!service.backflush().ready);
-    service.companionUpstream(true, 7, 3000);
+    service.companionUpstream({true, 7, 3000});
     assert(service.backflush().ready);
     now += 30000;
     assert(!service.backflush().valid);
@@ -2204,7 +2204,7 @@ struct LaMarzoccoWebSocketTest {
     const LaMarzoccoCompanionIngress ingress = service.companionIngress();
     assert(service.powerState_.noteStandbyCommandAccepted(service.published_, true, millis()));
     cJSON *root = cJSON_Parse(kStandby);
-    assert(service.companionState(LaMarzoccoCompanionStateKind::PUSH, 7, 0, root, ingress));
+    assert(service.companionState(LaMarzoccoCompanionStateKind::PUSH, {7, 0}, root, ingress));
     cJSON_Delete(root);
     assert(service.published_.powerState == LaMarzoccoPowerState::ON);
     finish(service);
@@ -2315,7 +2315,7 @@ struct LaMarzoccoWebSocketTest {
     OpenBrewByWeightLaMarzoccoService service;
     direct(service);
     link(service);
-    service.companionUpstream(true, 7, 3000, true);
+    service.companionUpstream({true, 7, 3000, true});
     assert(service.companionRouteStatus().upstreamRefused);
     const auto sequence = service.companionOutbox().routeSequence;
     assert(!service.serviceCompanion());
@@ -2324,19 +2324,19 @@ struct LaMarzoccoWebSocketTest {
     assert(!service.companionOutbox().routeCompanion &&
            service.companionOutbox().routeSequence == sequence);
     // The refusal clearing re-arms routing.
-    service.companionUpstream(true, 7, 3000);
+    service.companionUpstream({true, 7, 3000});
     assert(!service.companionRouteStatus().upstreamRefused);
     assert(service.serviceCompanion());
     assert(service.companionRouteStatus().route == LaMarzoccoCompanionRoute::PENDING);
     // A pending La Marzocco policy met by the companion is the account's
     // state; only the companion reporting its end clears it.
-    service.companionUpstream(true, 7, 3000, true, true);
+    service.companionUpstream({true, 7, 3000, true, true});
     assert(service.currentStatus().error == LaMarzoccoError::POLICY_REQUIRED);
-    service.companionUpstream(true, 7, 3000, true);
+    service.companionUpstream({true, 7, 3000, true});
     assert(service.currentStatus().error == LaMarzoccoError::NONE);
-    service.companionUpstream(true, 7, 3000, true, true);
+    service.companionUpstream({true, 7, 3000, true, true});
     service.companionLink(false, true);
-    service.companionUpstream(true, 7, 3000);
+    service.companionUpstream({true, 7, 3000});
     assert(service.currentStatus().error == LaMarzoccoError::POLICY_REQUIRED);
     finish(service);
   }
@@ -2432,7 +2432,7 @@ struct LaMarzoccoWebSocketTest {
     route(service);
     // A new upstream epoch ends the basis, as a socket stop would, until its
     // full frame arrives; the controller makes no request meanwhile.
-    service.companionUpstream(true, 8, 3000);
+    service.companionUpstream({true, 8, 3000});
     assert(!service.websocketStatus().subscribed && !service.observationFence_.synchronized);
     assert(retained(service.powerState_) && !service.backflush().valid);
     assert(frame(service, LaMarzoccoCompanionStateKind::PUSH, kStandby, 0, 8));
@@ -2441,7 +2441,7 @@ struct LaMarzoccoWebSocketTest {
     assert(frame(service, LaMarzoccoCompanionStateKind::FULL, kBrewing93, 0, 8));
     assert(service.currentStatus().quality == LaMarzoccoObservationQuality::CURRENT);
     // A full frame that never comes returns the route to direct.
-    service.companionUpstream(true, 9, 3000);
+    service.companionUpstream({true, 9, 3000});
     now += 30000;
     service.companionPing(true);
     assert(!service.serviceCompanion());
@@ -2701,7 +2701,7 @@ struct LaMarzoccoWebSocketTest {
       for (unsigned i = 0; i < 2000; ++i) {
         (void)frame(service, LaMarzoccoCompanionStateKind::PUSH, i % 2 ? kAwaiting : kStandby);
         service.companionPing(true);
-        service.companionUpstream(true, 7, 3000);
+        service.companionUpstream({true, 7, 3000});
         (void)service.companionOutbox();
       }
       done.store(true);

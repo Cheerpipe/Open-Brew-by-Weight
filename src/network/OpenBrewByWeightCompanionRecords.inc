@@ -172,7 +172,7 @@ bool OpenBrewByWeightNetwork::companionShotEventBody(uint8_t &count, bool syncHo
   const CompanionShotEventVerdict verdict =
       callbacks_.copyShotRecords(&shot, 1) == 0
           ? CompanionShotEventVerdict::NONE
-          : companionShotEventVerdict(shot, callbacks_.bootId(), after, now);
+          : companionShotEventVerdict(shot, {callbacks_.bootId(), after, now});
   if (verdict == CompanionShotEventVerdict::SEND) {
     char text[256];
     if (companionShotEventText(shot, text, sizeof(text)) && companionAddBody(count, "%s", text)) {
@@ -280,9 +280,9 @@ bool OpenBrewByWeightNetwork::companionRecordsSend(size_t used, bool wrap, bool 
 
 namespace {
 // The trace reader's sink: each chunk straight into the frame as base64.
-bool companionTraceSink(void *context, const uint8_t *data, size_t bytes, uint32_t) {
+bool companionTraceSink(void *context, std::span<const uint8_t> data, uint32_t) {
   auto &stream = *static_cast<CompanionBase64Stream *>(context);
-  stream.add(data, bytes);
+  stream.add(data.data(), data.size());
   return stream.ok;
 }
 }  // namespace
@@ -309,7 +309,7 @@ bool OpenBrewByWeightNetwork::companionTraceFrame() {
   constexpr std::string_view okHead = "\"r\":\"ok\",\"d\":\"";
   stream.used = used + okHead.size();
   const ShotTraceRead read = callbacks_.streamShotTrace == nullptr ? ShotTraceRead::UNAVAILABLE
-      : callbacks_.streamShotTrace(id, boot, end, 0, shotTraceDownloadChunk,
+      : callbacks_.streamShotTrace({id, boot, end}, 0, shotTraceDownloadChunk,
                                    sizeof(shotTraceDownloadChunk), companionTraceSink, &stream);
   const bool ok = read == ShotTraceRead::FOUND && stream.finish();
   const char *result = ok ? "ok"

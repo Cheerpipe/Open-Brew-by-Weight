@@ -182,36 +182,34 @@ void aeadKeystream(const uint8_t key[32], const uint8_t nonce[12], size_t block,
 }
 }  // namespace
 
-bool companionAeadSealBytes(const uint8_t key[32], const uint8_t nonce[12],
-                            const uint8_t *plain, size_t plainSize, uint8_t *out,
+bool companionAeadSealBytes(CompanionAeadKey seal, const uint8_t *plain, size_t plainSize, uint8_t *out,
                             size_t capacity, size_t &length,
                             const uint8_t *aad, size_t aadSize) {
   if (plainSize + 16 > capacity) return false;
   for (size_t base = 0; base < plainSize; base += 32) {
     uint8_t stream[32];
-    aeadKeystream(key, nonce, base / 32, stream);
+    aeadKeystream(seal.key, seal.nonce, base / 32, stream);
     for (size_t i = 0; i + base < plainSize && i < 32; ++i) out[base + i] = plain[base + i] ^ stream[i];
   }
-  const CompanionBytes tag[] = {{nonce, 12}, {"\x02", 1}, {out, plainSize}, {aad, aadSize}};
+  const CompanionBytes tag[] = {{seal.nonce, 12}, {"\x02", 1}, {out, plainSize}, {aad, aadSize}};
   uint8_t mac[32];
-  companionHmacSha256(key, 32, tag, 4, mac);
+  companionHmacSha256(seal.key, 32, tag, 4, mac);
   memcpy(out + plainSize, mac, 16);
   length = plainSize + 16;
   return true;
 }
 
-bool companionAeadOpenBytes(const uint8_t key[32], const uint8_t nonce[12],
-                            const uint8_t *sealed, size_t sealedSize, uint8_t *out,
+bool companionAeadOpenBytes(CompanionAeadKey seal, const uint8_t *sealed, size_t sealedSize, uint8_t *out,
                             size_t capacity, size_t &length) {
   if (sealedSize < 16 || sealedSize - 16 > capacity) return false;
   const size_t plainSize = sealedSize - 16;
-  const CompanionBytes tag[] = {{nonce, 12}, {"\x02", 1}, {sealed, plainSize}};
+  const CompanionBytes tag[] = {{seal.nonce, 12}, {"\x02", 1}, {sealed, plainSize}};
   uint8_t mac[32];
-  companionHmacSha256(key, 32, tag, 3, mac);
+  companionHmacSha256(seal.key, 32, tag, 3, mac);
   if (!companionSame(mac, sealed + plainSize, 16)) return false;
   for (size_t base = 0; base < plainSize; base += 32) {
     uint8_t stream[32];
-    aeadKeystream(key, nonce, base / 32, stream);
+    aeadKeystream(seal.key, seal.nonce, base / 32, stream);
     for (size_t i = 0; i + base < plainSize && i < 32; ++i) out[base + i] = sealed[base + i] ^ stream[i];
   }
   length = plainSize;
@@ -220,7 +218,7 @@ bool companionAeadOpenBytes(const uint8_t key[32], const uint8_t nonce[12],
 
 // The companion's side of a relay secret: canonical base64 ciphertext of
 // `text` under the request's q.
-bool companionSealSecret(const uint8_t bodyKey[32], uint8_t context, uint32_t q,
+bool companionSealSecret(const uint8_t bodyKey[32], CompanionRelayContext context, uint32_t q,
                          const char *text, char out[COMPANION_RELAY_SECRET_TEXT]) {
   // 81 sealed bytes are the most whose base64 fits the header value's 111.
   constexpr size_t kSealed = 3 * ((COMPANION_RELAY_SECRET_TEXT - 1) / 4);
@@ -229,7 +227,7 @@ bool companionSealSecret(const uint8_t bodyKey[32], uint8_t context, uint32_t q,
   uint8_t nonce[12], sealed[kSealed];
   companionRelayNonce('c', context, q, nonce);
   size_t used = 0;
-  if (!companionAeadSealBytes(bodyKey, nonce, reinterpret_cast<const uint8_t *>(text),
+  if (!companionAeadSealBytes({bodyKey, nonce}, reinterpret_cast<const uint8_t *>(text),
                               length, sealed, sizeof(sealed), used))
     return false;
   size_t text2 = 0;
@@ -252,13 +250,13 @@ static void testVectors() {
 
   const auto shared = fromHex(field(vectors, "ecdhX"));
   uint8_t secret[32];
-  CHECK(companionPairingSecret(shared.data(), companionKey.data(), controllerKey.data(), secret));
+  CHECK(companionPairingSecret(shared.data(), {companionKey.data(), controllerKey.data()}, secret));
   CHECK(fromHex(field(vectors, "pairingSecret")) == std::vector<uint8_t>(secret, secret + 32));
 
   const auto nc = fromBase64(field(vectors, "companionNonce"), 16);
   const auto ns = fromBase64(field(vectors, "controllerNonce"), 16);
   uint8_t key[32], mac[32];
-  CHECK(companionSessionKey(secret, nc.data(), ns.data(), key));
+  CHECK(companionSessionKey(secret, {nc.data(), ns.data()}, key));
   CHECK(fromHex(field(vectors, "sessionKey")) == std::vector<uint8_t>(key, key + 32));
   CHECK(companionHandshakeMac(secret, 'C', nc.data(), ns.data(), mac));
   CHECK(toBase64(mac, 32) == field(vectors, "proof"));
@@ -307,7 +305,7 @@ static void testRelayVectors() {
   CHECK(toBase64(mac, 32) == field(relay, "reply"));
   CHECK(companionHandshakeMac(secret.data(), 'E', nc.data(), nullptr, mac));
   CHECK(toBase64(mac, 32) == field(relay, "erase"));
-  CHECK(companionSessionKey(secret.data(), rb.data(), nc.data(), key, "obbw-relay-v1"));
+  CHECK(companionSessionKey(secret.data(), {rb.data(), nc.data()}, key, "obbw-relay-v1"));
   CHECK(fromHex(field(relay, "key")) == std::vector<uint8_t>(key, key + 32));
   uint8_t bodyKey[32];
   CHECK(companionBodyKey(key, bodyKey));
@@ -441,18 +439,18 @@ static void testRelayEnvelope() {
   uint8_t sealedBody[96], openedBody[96], requestNonce[12];
   size_t sealedLength = 0, openedLength = 0;
   companionRelayNonce('c', COMPANION_RELAY_CTX_REQUEST, 5, requestNonce);
-  CHECK(companionAeadSealBytes(bodyKey, requestNonce,
+  CHECK(companionAeadSealBytes({bodyKey, requestNonce},
                                reinterpret_cast<const uint8_t *>(login.data()), login.size(),
                                sealedBody, sizeof(sealedBody), sealedLength) &&
         sealedLength == login.size() + 16);
-  CHECK(companionAeadOpenBytes(bodyKey, requestNonce, sealedBody, sealedLength, openedBody,
+  CHECK(companionAeadOpenBytes({bodyKey, requestNonce}, sealedBody, sealedLength, openedBody,
                                sizeof(openedBody), openedLength) &&
         openedLength == login.size() && !memcmp(openedBody, login.data(), login.size()));
   sealedBody[0] ^= 1;
-  CHECK(!companionAeadOpenBytes(bodyKey, requestNonce, sealedBody, sealedLength, openedBody,
+  CHECK(!companionAeadOpenBytes({bodyKey, requestNonce}, sealedBody, sealedLength, openedBody,
                                 sizeof(openedBody), openedLength));  // tampered range
   sealedBody[0] ^= 1;
-  CHECK(!companionAeadOpenBytes(bodyKey, response, sealedBody, sealedLength, openedBody,
+  CHECK(!companionAeadOpenBytes({bodyKey, response}, sealedBody, sealedLength, openedBody,
                                 sizeof(openedBody), openedLength));  // another nonce
 
   CompanionRelay relay;
@@ -678,7 +676,7 @@ static void testCommitThenReveal() {
   CHECK(companionCommitment(key, commitment));
   uint32_t now = 1000;
   CompanionPairing pairing;
-  CHECK(companionPairRequest(pairing, false, kCompanionId, "Kitchen", "1.0.0", "192.168.1.9",
+  CHECK(companionPairRequest(pairing, false, {kCompanionId, "Kitchen", "1.0.0", "192.168.1.9"},
                              commitment, now) == CompanionPairResult::NEW);
   // Nothing to reveal for another id; no code before the companion's key.
   CHECK(!companionPairReveal(pairing, kOtherId, key, true, now));
@@ -691,7 +689,7 @@ static void testCommitThenReveal() {
   // A key that does not match the commitment, or is off the curve, denies too.
   for (int variant = 0; variant < 2; ++variant) {
     now += COMPANION_NEW_REQUEST_MS;
-    CHECK(companionPairRequest(pairing, false, kCompanionId, "Kitchen", "1.0.0", "192.168.1.9",
+    CHECK(companionPairRequest(pairing, false, {kCompanionId, "Kitchen", "1.0.0", "192.168.1.9"},
                                commitment, now) == CompanionPairResult::NEW);
     pairing.request.keyReady = pairing.request.keyIssued = true;
     uint8_t other[COMPANION_KEY_BYTES];
@@ -702,11 +700,11 @@ static void testCommitThenReveal() {
   }
   // The matching key opens the code; asking or revealing again changes nothing.
   now += COMPANION_NEW_REQUEST_MS;
-  CHECK(companionPairRequest(pairing, false, kCompanionId, "Kitchen", "1.0.0", "192.168.1.9",
+  CHECK(companionPairRequest(pairing, false, {kCompanionId, "Kitchen", "1.0.0", "192.168.1.9"},
                              commitment, now) == CompanionPairResult::NEW);
   reveal(pairing, key, now);
   CHECK(companionCodeReady(pairing.request) && !memcmp(pairing.request.companionKey, key, sizeof(key)));
-  CHECK(companionPairRequest(pairing, false, kCompanionId, "Kitchen", "1.0.0", "192.168.1.9",
+  CHECK(companionPairRequest(pairing, false, {kCompanionId, "Kitchen", "1.0.0", "192.168.1.9"},
                              commitment, now + 1) == CompanionPairResult::PENDING);
   CHECK(companionPairReveal(pairing, kCompanionId, key, true, now + 2) && companionCodeReady(pairing.request));
   CHECK(companionPairApprove(pairing, 5, 5, true, true, true, true, now) == CompanionApproveResult::OK);
@@ -726,16 +724,16 @@ static void testPairing() {
   CHECK(companionCommitment(key, commitment));
   uint32_t now = 1000;
   CHECK(!strcmp(companionPairPoll(pairing, kCompanionId, now), "unknown"));
-  CHECK(companionPairRequest(pairing, false, kCompanionId, "Kitchen \"server\"", "1.0.0",
-                             "192.168.1.9", commitment, now) == CompanionPairResult::NEW);
+  CHECK(companionPairRequest(pairing, false, {kCompanionId, "Kitchen \"server\"", "1.0.0",
+                             "192.168.1.9"}, commitment, now) == CompanionPairResult::NEW);
   CHECK(!strcmp(pairing.request.name, "Kitchen server"));  // display copy is sanitized
   CHECK(!strcmp(companionPairPoll(pairing, kCompanionId, now), "pending"));
   CHECK(!strcmp(companionPairPoll(pairing, kOtherId, now), "unknown"));
   // The same companion polling with POST again keeps its request.
-  CHECK(companionPairRequest(pairing, false, kCompanionId, "Kitchen", "1.0.0", "192.168.1.9",
+  CHECK(companionPairRequest(pairing, false, {kCompanionId, "Kitchen", "1.0.0", "192.168.1.9"},
                              commitment, now + 100) == CompanionPairResult::PENDING);
   CHECK(pairing.request.serial == 1);
-  CHECK(companionPairRequest(pairing, false, kOtherId, "Other", "", "192.168.1.10", commitment,
+  CHECK(companionPairRequest(pairing, false, {kOtherId, "Other", "", "192.168.1.10"}, commitment,
                              now + 6000) == CompanionPairResult::BUSY);
   // The code waits for both keys, then three wrong codes deny it.
   CHECK(companionPairApprove(pairing, 1, 1, true, true, true, true, now) == CompanionApproveResult::NOT_READY);
@@ -746,35 +744,35 @@ static void testPairing() {
   CHECK(!strcmp(companionPairPoll(pairing, kCompanionId, now), "denied"));
   CHECK(companionPairApprove(pairing, 2, 2, true, true, true, true, now) == CompanionApproveResult::NOT_PENDING);
   // One new request per 5 s.
-  CHECK(companionPairRequest(pairing, false, kOtherId, "Other", "", "192.168.1.10", commitment,
+  CHECK(companionPairRequest(pairing, false, {kOtherId, "Other", "", "192.168.1.10"}, commitment,
                              now + 4999) == CompanionPairResult::RATE_LIMITED);
   now += 6000;
-  CHECK(companionPairRequest(pairing, false, kOtherId, "Other", "", "192.168.1.10", commitment,
+  CHECK(companionPairRequest(pairing, false, {kOtherId, "Other", "", "192.168.1.10"}, commitment,
                              now) == CompanionPairResult::NEW);
   CHECK(pairing.request.serial == 2 && !pairing.request.keyReady);
   // Ignore denies the request and refuses the id until Stop ignoring.
   CHECK(companionPairIgnore(pairing, now));
   CHECK(!companionPairIgnore(pairing, now));
   CHECK(companionIgnoredCount(pairing) == 1);
-  CHECK(companionPairRequest(pairing, false, kOtherId, "Other", "", "192.168.1.10", commitment,
+  CHECK(companionPairRequest(pairing, false, {kOtherId, "Other", "", "192.168.1.10"}, commitment,
                              now + 10000) == CompanionPairResult::IGNORED);
   companionUnignore(pairing);
   CHECK(companionIgnoredCount(pairing) == 0);
   // Expiry after ten minutes.
   now += 10000;
-  CHECK(companionPairRequest(pairing, false, kCompanionId, "Kitchen", "1.0.0", "192.168.1.9",
+  CHECK(companionPairRequest(pairing, false, {kCompanionId, "Kitchen", "1.0.0", "192.168.1.9"},
                              commitment, now) == CompanionPairResult::NEW);
   CHECK(!strcmp(companionPairPoll(pairing, kCompanionId, now + COMPANION_REQUEST_MS - 1), "pending"));
   CHECK(!strcmp(companionPairPoll(pairing, kCompanionId, now + COMPANION_REQUEST_MS), "expired"));
   now += COMPANION_REQUEST_MS + 1;
   // A changed commitment from the same companion is a new request.
-  CHECK(companionPairRequest(pairing, false, kCompanionId, "Kitchen", "1.0.0", "192.168.1.9",
+  CHECK(companionPairRequest(pairing, false, {kCompanionId, "Kitchen", "1.0.0", "192.168.1.9"},
                              commitment, now) == CompanionPairResult::NEW);
   key[5] = 9;
   CHECK(companionCommitment(key, commitment));
-  CHECK(companionPairRequest(pairing, false, kCompanionId, "Kitchen", "1.0.0", "192.168.1.9",
+  CHECK(companionPairRequest(pairing, false, {kCompanionId, "Kitchen", "1.0.0", "192.168.1.9"},
                              commitment, now + 1000) == CompanionPairResult::RATE_LIMITED);
-  CHECK(companionPairRequest(pairing, false, kCompanionId, "Kitchen", "1.0.0", "192.168.1.9",
+  CHECK(companionPairRequest(pairing, false, {kCompanionId, "Kitchen", "1.0.0", "192.168.1.9"},
                              commitment, now + 5000) == CompanionPairResult::NEW);
   now += 5000;
   // Approval: the network task derives S, which makes the pairing.
@@ -783,7 +781,7 @@ static void testPairing() {
   CHECK(!strcmp(companionPairPoll(pairing, kCompanionId, now + COMPANION_REQUEST_MS + 5), "pending"));
   CHECK(companionPairApprove(pairing, 7, 7, false, true, true, true, now) == CompanionApproveResult::NOT_PENDING);
   CHECK(!companionPairIgnore(pairing, now));
-  CHECK(companionPairRequest(pairing, false, kOtherId, "Other", "", "192.168.1.10", commitment,
+  CHECK(companionPairRequest(pairing, false, {kOtherId, "Other", "", "192.168.1.10"}, commitment,
                              now + 6000) == CompanionPairResult::BUSY);
   uint8_t secret[COMPANION_SECRET_BYTES];
   memset(secret, 0x5A, sizeof(secret));
@@ -794,7 +792,7 @@ static void testPairing() {
   CHECK(stored.paired == 1 && stored.lmSwitch == 0 && stored.forgotten == 0 &&
         !strcmp(stored.id, kCompanionId) && !strcmp(stored.address, "192.168.1.9") &&
         !strcmp(stored.name, "Kitchen") && stored.publicKey[5] == 9 && stored.secret[0] == 0x5A);
-  CHECK(companionPairRequest(pairing, true, kOtherId, "Other", "", "192.168.1.10", commitment,
+  CHECK(companionPairRequest(pairing, true, {kOtherId, "Other", "", "192.168.1.10"}, commitment,
                              now + 60000) == CompanionPairResult::ALREADY_PAIRED);
 
   // Hello verdicts, then Forget leaves {id, secret} for the signed erase.
@@ -811,7 +809,7 @@ static void testPairing() {
   CHECK(companionHelloVerdict(stored, kOtherId, 1) == CompanionHello::NOT_PAIRED);
   // Pairing another companion keeps the erase for the forgotten one.
   CompanionPairing next;
-  CHECK(companionPairRequest(next, false, kOtherId, "Other", "", "192.168.1.10", commitment, now) ==
+  CHECK(companionPairRequest(next, false, {kOtherId, "Other", "", "192.168.1.10"}, commitment, now) ==
         CompanionPairResult::NEW);
   reveal(next, key, now);
   CHECK(companionPairApprove(next, 3, 3, true, true, true, true, now) == CompanionApproveResult::OK);
@@ -825,7 +823,7 @@ static void testPairing() {
   char id[COMPANION_ID_TEXT];
   for (int i = 0; i < COMPANION_IGNORED_IDS + 1; ++i) {
     std::snprintf(id, sizeof(id), "%08d-2f4e-4d7a-9c1b-5e8f0a1d2c3b", i);
-    CHECK(companionPairRequest(many, false, id, "n", "", "10.0.0.2", commitment, 100000u * (i + 1)) ==
+    CHECK(companionPairRequest(many, false, {id, "n", "", "10.0.0.2"}, commitment, 100000u * (i + 1)) ==
           CompanionPairResult::NEW);
     CHECK(companionPairIgnore(many, 100000u * (i + 1)));
   }
@@ -836,7 +834,7 @@ static void testPairing() {
   CHECK(validCompanionIgnored(many.ignored) && validCompanionIgnored(CompanionIgnoredIds{}));
   CompanionPairing restored;
   restored.ignored = many.ignored;
-  CHECK(companionPairRequest(restored, false, id, "n", "", "10.0.0.2", commitment, 1u) ==
+  CHECK(companionPairRequest(restored, false, {id, "n", "", "10.0.0.2"}, commitment, 1u) ==
         CompanionPairResult::IGNORED);
   CompanionIgnoredIds torn = many.ignored;
   torn.ids[1][5] = 'x';
@@ -1090,32 +1088,32 @@ static void testShotEventRules() {
   using V = CompanionShotEventVerdict;
   const uint32_t after = 800000, now = 905000;
   const ShotLogRecord good = eventShot();
-  CHECK(companionShotEventVerdict(good, 42, after, now) == V::SEND);
-  CHECK(companionShotEventVerdict(good, 43, after, now) == V::NONE);  // another boot's clock
-  CHECK(companionShotEventVerdict(good, 42, 900000, now) == V::NONE);  // already looked at, a rating
-  CHECK(companionShotEventVerdict(good, 42, 950000, now) == V::NONE);  // older: a deletion, a Clear
-  CHECK(companionShotEventVerdict(good, 42, after, 900000 + COMPANION_EVENT_FRESH_MS) == V::SEND);
-  CHECK(companionShotEventVerdict(good, 42, after, 900001 + COMPANION_EVENT_FRESH_MS) == V::STALE);
+  CHECK(companionShotEventVerdict(good, {42, after, now}) == V::SEND);
+  CHECK(companionShotEventVerdict(good, {43, after, now}) == V::NONE);  // another boot's clock
+  CHECK(companionShotEventVerdict(good, {42, 900000, now}) == V::NONE);  // already looked at, a rating
+  CHECK(companionShotEventVerdict(good, {42, 950000, now}) == V::NONE);  // older: a deletion, a Clear
+  CHECK(companionShotEventVerdict(good, {42, after, 900000 + COMPANION_EVENT_FRESH_MS}) == V::SEND);
+  CHECK(companionShotEventVerdict(good, {42, after, 900001 + COMPANION_EVENT_FRESH_MS}) == V::STALE);
   ShotLogRecord wrapped = good;  // the clock wraps between arming and the shot
   wrapped.endedAtMs = 100;
-  CHECK(companionShotEventVerdict(wrapped, 42, 0xFFFFFF00U, 200) == V::SEND);
+  CHECK(companionShotEventVerdict(wrapped, {42, 0xFFFFFF00U, 200}) == V::SEND);
 
   ShotLogRecord bad = good;
   bad.durationDs = MIN_SHOT_LOG_DURATION_MS / 100U;
-  CHECK(companionShotEventVerdict(bad, 42, after, now) == V::BAD);
+  CHECK(companionShotEventVerdict(bad, {42, after, now}) == V::BAD);
   bad = good;
   bad.actualWeightCg = 200;
-  CHECK(companionShotEventVerdict(bad, 42, after, now) == V::BAD);
+  CHECK(companionShotEventVerdict(bad, {42, after, now}) == V::BAD);
   bad = good;
   bad.actualWeightCg = SHOT_LOG_WEIGHT_MISSING;
-  CHECK(companionShotEventVerdict(bad, 42, after, now) == V::BAD);  // no weight, no estimate
+  CHECK(companionShotEventVerdict(bad, {42, after, now}) == V::BAD);  // no weight, no estimate
   ShotLogRecord estimated = bad;  // the scale was lost and the stop was projected
   estimated.stopDetail = static_cast<uint8_t>(ShotLogStopDetail::AUTO_TO_MANUAL);
   estimated.verdict = corridor::packVerdict(corridor::Verdict::SLOW, false,
                                             corridor::LossSource::PROJECTION, false);
-  CHECK(companionShotEventVerdict(estimated, 42, after, now) == V::SEND);
+  CHECK(companionShotEventVerdict(estimated, {42, after, now}) == V::SEND);
   estimated.durationDs = 1;
-  CHECK(companionShotEventVerdict(estimated, 42, after, now) == V::BAD);
+  CHECK(companionShotEventVerdict(estimated, {42, after, now}) == V::BAD);
 }
 
 // The `ev` body, as the service worker reads it, with the Stats row's values.

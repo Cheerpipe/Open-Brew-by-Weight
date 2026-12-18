@@ -90,8 +90,8 @@ class OpenBrewByWeightNetwork {
   bool companionLinkLogSub(CompanionLinkSlot &slot, const cJSON *frame) const;
   void companionLogService();
   void companionLogApplyLocked(CompanionLinkSlot &link);
-  bool companionLogBody(uint8_t &count, const CompanionLinkSlot &sent, bool logSwitch, uint32_t &logLast,
-                        bool &logMore, uint32_t &logMiss);
+  bool companionLogBody(uint8_t &count, const CompanionLinkSlot &sent, bool logSwitch,
+                        CompanionLogPage &page);
   static void companionOutboxChanged() { ++outboxChanges; }
   static inline int outboxChanges = 0;
   Callbacks callbacks_{
@@ -145,8 +145,11 @@ Page page() {
   Page result;
   uint8_t count = 0;
   std::memset(workspace.job.bodies, 0, sizeof(workspace.job.bodies));
-  result.last = link.logSent;
-  result.built = network.companionLogBody(count, link, true, result.last, result.more, result.miss);
+  CompanionLogPage built{.last = link.logSent};
+  result.built = network.companionLogBody(count, link, true, built);
+  result.last = built.last;
+  result.more = built.more;
+  result.miss = built.missed;
   if (!result.built) return result;
   const std::string json = std::string("{\"q\":1,") + workspace.job.bodies;
   result.bytes = std::strlen(workspace.job.bodies);

@@ -355,9 +355,9 @@ void OpenBrewByWeightLaMarzoccoService::companionSyncHold(bool on) {
   companion_.pingAtMs = millis();
 }
 
-void OpenBrewByWeightLaMarzoccoService::companionUpstream(bool subscribed, uint32_t epoch,
-                                                     uint32_t tokenRenewInS, bool refused,
-                                                     bool policy) {
+void OpenBrewByWeightLaMarzoccoService::companionUpstream(
+    const LaMarzoccoCompanionUpstream &upstream) {
+  const auto &[subscribed, epoch, tokenRenewInS, refused, policy] = upstream;
   bool reset = false;
   {
     TaskLockGuard lock(mux_);
@@ -418,9 +418,10 @@ LaMarzoccoCompanionIngress OpenBrewByWeightLaMarzoccoService::companionIngress()
 }
 
 bool OpenBrewByWeightLaMarzoccoService::companionState(LaMarzoccoCompanionStateKind kind,
-                                                  uint32_t epoch, uint32_t afterCommand,
+                                                  LaMarzoccoCompanionStateOrder order,
                                                   const cJSON *dashboard,
                                                   LaMarzoccoCompanionIngress ingress) {
+  const auto [epoch, afterCommand] = order;
   static std::atomic<uint32_t> lastRejectAtMs{0};
   const bool push = kind == LaMarzoccoCompanionStateKind::PUSH;
   LaMarzoccoObservation update;

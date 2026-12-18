@@ -92,8 +92,8 @@ bool OpenBrewByWeightNetwork::sendHistoryStream(UiStreamSession &session,
     const HistoryRecord &record = page.records[index];
     // A standing refresh names the records the page already holds by id.
     if (kept || (!initial && !fetch &&
-                 uiStreamHeld(held.historyHeld, held.historyHeldCount, record.id,
-                              uiStreamRowHash(&record, sizeof(record))))) {
+                 uiStreamHeld(held.historyHeld, held.historyHeldCount,
+                              {record.id, uiStreamRowHash(&record, sizeof(record))}))) {
       if (!statusJsonAppend(&used, "%s%lu", index == 0 ? "" : ",",
                             static_cast<unsigned long>(record.id)))
         return false;
@@ -363,7 +363,7 @@ bool OpenBrewByWeightNetwork::sendStatsStream(UiStreamSession &session,
     size_t rowBytes;
     if (session.statsPageKept ||
         (row.hash && !session.statsPageSnapshot && !session.statsPageFetch &&
-         uiStreamHeld(held.statsHeld, held.statsHeldCount, row.id, row.hash))) {
+         uiStreamHeld(held.statsHeld, held.statsHeldCount, {row.id, row.hash}))) {
       // A standing refresh names the rows the page already holds by id.
       rowBytes = static_cast<size_t>(snprintf(work.jsonItem, NetworkWorkBuf::kJsonItem, "%lu",
                                               static_cast<unsigned long>(record.id)));
@@ -466,19 +466,18 @@ bool OpenBrewByWeightNetwork::sendRecordsIndex(UiStreamSession &session,
   // The header counters (S19), read before the rows: only a Clear or a
   // factory reset makes nextRecordId go back; the user's Clear count and
   // newest deleted ids tell the companion which removals were deletions.
-  uint32_t generation = 0, next = 0;
-  RecordStoreMarks marks = {};
-  if (callbacks_.recordStoreCounters)
-    callbacks_.recordStoreCounters(shots, generation, next, marks);
+  const RecordStoreCounters counters =
+      callbacks_.recordStoreCounters ? callbacks_.recordStoreCounters(shots) : RecordStoreCounters{};
   if (!statusJsonAppend(&used, "{\"v\":1,\"type\":\"records\",\"boot\":%lu,"
                                "\"store\":\"%s\",\"epoch\":%lu,\"gen\":%lu,\"next\":%lu,"
                                "\"clr\":%lu,\"gone\":[",
                         static_cast<unsigned long>(control.bootId), shots ? "shots" : "history",
-                        static_cast<unsigned long>(epoch), static_cast<unsigned long>(generation),
-                        static_cast<unsigned long>(next), static_cast<unsigned long>(marks.clears)))
+                        static_cast<unsigned long>(epoch), static_cast<unsigned long>(counters.generation),
+                        static_cast<unsigned long>(counters.next),
+                        static_cast<unsigned long>(counters.marks.clears)))
     return false;
-  for (uint32_t n = 0; n < marks.goneCount; ++n)
-    if (!statusJsonAppend(&used, "%s%lu", n ? "," : "", static_cast<unsigned long>(marks.gone[n])))
+  for (uint32_t n = 0; n < counters.marks.goneCount; ++n)
+    if (!statusJsonAppend(&used, "%s%lu", n ? "," : "", static_cast<unsigned long>(counters.marks.gone[n])))
       return false;
   if (!statusJsonAppend(&used, "]")) return false;
   RecordIndexWork *const work = rows && session.recordsKey ? recordIndexWork() : nullptr;

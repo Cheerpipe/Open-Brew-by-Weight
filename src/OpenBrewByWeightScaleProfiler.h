@@ -465,32 +465,38 @@ inline bool scaleProfileAutoRestarts(ScaleProfileAutoReason reason) {
          reason == ScaleProfileAutoReason::GAP;
 }
 
+// What the health worker saw of the scale link on one tick.
+struct ScaleProfileLinkState {
+  bool connected = false;
+  uint32_t generation = 0;
+  uint8_t disconnectReason = 0;
+};
+
 // Health worker only: one automatic-session decision per scale connection.
 // A restart decision repeats on every tick until served().
 class ScaleProfileAutoSession {
  public:
-  ScaleProfileAutoReason observe(bool connected, uint32_t generation,
-                                 uint8_t disconnectReason, bool recording,
-                                 bool activeCycle, uint32_t nowMs) {
+  ScaleProfileAutoReason observe(ScaleProfileLinkState link, bool recording, bool activeCycle,
+                                 uint32_t nowMs) {
     // Latch the reason at the drop edge, before reconnection scans replace
     // it; a drop and reconnection inside one tick latch on reconnection.
-    if (up_ && (!connected || generation != upGeneration_)) {
-      downReason_ = disconnectReason;
+    if (up_ && (!link.connected || link.generation != upGeneration_)) {
+      downReason_ = link.disconnectReason;
       downAtMs_ = nowMs;
       downKnown_ = true;
       downRecording_ = recording;
     }
-    up_ = connected;
-    upGeneration_ = generation;
+    up_ = link.connected;
+    upGeneration_ = link.generation;
     // A recording started after the drop is the user's own and keeps running.
     downRecording_ = downRecording_ && recording;
-    if (!connected)
+    if (!link.connected)
       return downRecording_ && !activeCycle &&
                      (downReason_ == SCALE_PROFILE_POWER_OFF_REASON ||
                       nowMs - downAtMs_ >= SCALE_PROFILE_SESSION_GAP_MS)
                  ? ScaleProfileAutoReason::ENDED
                  : ScaleProfileAutoReason::NONE;
-    if (generation == servedGeneration_) return ScaleProfileAutoReason::NONE;
+    if (link.generation == servedGeneration_) return ScaleProfileAutoReason::NONE;
     // Nothing to protect while no session records: start one even mid-shot.
     if (!recording) return ScaleProfileAutoReason::FIRST;
     if (activeCycle) return ScaleProfileAutoReason::BREWING;

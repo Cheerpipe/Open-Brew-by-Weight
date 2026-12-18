@@ -101,6 +101,12 @@ constexpr uint32_t AUDIT_RATE_WINDOW_MS = 60000;
 constexpr uint8_t AUDIT_RATE_LIMIT = 10;
 constexpr uint8_t AUDIT_RATE_SLOTS = 8;
 
+// Events the latch no longer holds: overwritten, or refused by its rate limit.
+struct AuditLosses {
+  uint32_t dropped = 0;
+  uint32_t rateLimited = 0;
+};
+
 struct AuditRecord {
   uint32_t sequence = 0;
   uint32_t wallSec = 0;

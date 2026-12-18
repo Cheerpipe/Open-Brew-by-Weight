@@ -296,9 +296,8 @@ void machineIntegrationCompanionPing(bool upstreamAlive) { service.companionPing
 
 void machineIntegrationCompanionSyncHold(bool on) { service.companionSyncHold(on); }
 
-void machineIntegrationCompanionUpstream(bool subscribed, uint32_t epoch,
-                                         uint32_t tokenRenewInS, bool refused, bool policy) {
-  service.companionUpstream(subscribed, epoch, tokenRenewInS, refused, policy);
+void machineIntegrationCompanionUpstream(const LaMarzoccoCompanionUpstream &upstream) {
+  service.companionUpstream(upstream);
 }
 
 void machineIntegrationCompanionCredentials(uint32_t generation, bool ok) {
@@ -307,10 +306,10 @@ void machineIntegrationCompanionCredentials(uint32_t generation, bool ok) {
 
 LaMarzoccoCompanionIngress machineIntegrationCompanionIngress() { return service.companionIngress(); }
 
-bool machineIntegrationCompanionState(LaMarzoccoCompanionStateKind kind, uint32_t epoch,
-                                      uint32_t afterCommand, const cJSON *dashboard,
+bool machineIntegrationCompanionState(LaMarzoccoCompanionStateKind kind,
+                                      LaMarzoccoCompanionStateOrder order, const cJSON *dashboard,
                                       LaMarzoccoCompanionIngress ingress) {
-  return service.companionState(kind, epoch, afterCommand, dashboard, ingress);
+  return service.companionState(kind, order, dashboard, ingress);
 }
 
 void machineIntegrationCompanionCommandResult(uint32_t id, bool accepted,

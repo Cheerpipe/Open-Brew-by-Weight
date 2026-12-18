@@ -2,6 +2,21 @@ namespace {
 // Stable field order gives each value one bounded fingerprint. Scratch and TX
 // reuse the HTTP workspace; no JSON tree, event queue or new task is allocated.
 struct HomeStreamDelta {
+  // A field's dotted name, checked at compile time so a format or a value in
+  // its place does not build; named() takes one from a table at run time.
+  struct Path {
+    const char *text;
+    consteval Path(const char *literal) : text(literal) {
+      if (*literal == '\0') literalRejected("a field has a name");
+      for (; *literal != '\0'; ++literal)
+        if (*literal == '%' || *literal == '"' || *literal == ' ') literalRejected("a field name is plain");
+    }
+    static constexpr Path named(const char *name) {
+      Path path("unnamed");
+      path.text = name;
+      return path;
+    }
+  };
   uint32_t *hashes = nullptr;
   size_t capacity = 0, index = 0, used = 0, changed = 0;
   bool snapshot = false, ok = true;
@@ -13,21 +28,21 @@ struct HomeStreamDelta {
   static constexpr uint32_t kIntegralTag = 0x9E3779B9U;
   bool emits(uint32_t hash) const { return (snapshot || hashes[index] != hash) && !skipNext; }
 
-  void field(const char *path, bool value) __attribute__((noinline)) {
+  void field(Path path, bool value) __attribute__((noinline)) {
     hashedField(path, kIntegralTag ^ (value ? 1U : 0U), value ? "true" : "false");
   }
-  void field(const char *path, float value) __attribute__((noinline)) {
+  void field(Path path, float value) __attribute__((noinline)) {
     if (std::isfinite(value)) field(path, "%.1f", static_cast<double>(value));
     else field(path, "null");
   }
-  void field(const char *path, unsigned long value) __attribute__((noinline)) {
+  void field(Path path, unsigned long value) __attribute__((noinline)) {
     const uint32_t hash = kIntegralTag ^ static_cast<uint32_t>(value);
     char text[24] = "";
     if (ok && index < capacity && emits(hash)) snprintf(text, sizeof(text), "%lu", value);
     hashedField(path, hash, text);
   }
 
-  void field(const char *path, const char *format, ...) __attribute__((format(printf, 3, 4))) {
+  void field(Path path, const char *format, ...) __attribute__((format(printf, 3, 4))) {
     if (!ok || index >= capacity) { ok = false; return; }
     // Fields are short; hash from stack scratch and keep the PSRAM work
     // buffer out of the steady-state read path. Overflow falls back to the
@@ -54,10 +69,10 @@ struct HomeStreamDelta {
   }
 
   // A value whose fingerprint is already known: no re-format, no re-hash.
-  void hashedField(const char *path, uint32_t hash, const char *value) {
+  void hashedField(Path path, uint32_t hash, const char *value) {
     if (!ok || index >= capacity) { ok = false; return; }
     if (emits(hash)) {
-      ok = statusJsonAppend(&used, "%s\"%s\":%s", changed ? "," : "", path, value);
+      ok = statusJsonAppend(&used, "%s\"%s\":%s", changed ? "," : "", path.text, value);
       ++changed;
     }
     hashes[index] = hash;

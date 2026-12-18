@@ -803,28 +803,41 @@ struct LoopGapWindowDecision {
   LoopGapEpisodeAudit episode = {};
 };
 
+struct LoopGapWindow {
+  uint32_t maxGapMs = 0;
+  uint8_t highGaps = 0;
+};
+
+// A window at limitMs or above opens or continues an episode; one at clearMs
+// or below ends it.
+struct LoopGapThresholds {
+  uint32_t limitMs = 0;
+  uint32_t clearMs = 0;
+};
+
 class LoopGapEpisodeTracker {
  public:
-  LoopGapWindowDecision onWindow(bool &latched, uint32_t nowMs, uint32_t maxGapMs,
-                                 uint8_t highGaps, uint32_t limitMs, uint32_t clearMs) {
+  LoopGapWindowDecision onWindow(bool &latched, uint32_t nowMs, LoopGapWindow window,
+                                 LoopGapThresholds thresholds) {
+    const uint32_t maxGapMs = window.maxGapMs;
     LoopGapWindowDecision out;
-    if (maxGapMs >= limitMs) {
+    if (maxGapMs >= thresholds.limitMs) {
       if (!latched) {
         latched = true;
         *this = LoopGapEpisodeTracker{};
         startedAtMs_ = summaryAtMs_ = nowMs;
       }
       windows_ = saturate16(windows_ + 1U);
-      gaps_ = saturate16(gaps_ + highGaps);
+      gaps_ = saturate16(gaps_ + window.highGaps);
       if (maxGapMs > maxGapMs_) maxGapMs_ = maxGapMs;
-      limitMs_ = saturate16(limitMs);
+      limitMs_ = saturate16(thresholds.limitMs);
       if (recordedMs_ == 0 || (uint64_t(maxGapMs) * 4U >= uint64_t(recordedMs_) * 5U &&
                                maxGapMs >= recordedMs_ + LOOP_GAP_EPISODE_MIN_STEP_MS)) {
         out.detail = true;
         recordedMs_ = maxGapMs;
         records_ = saturate8(records_ + 1U);
       }
-    } else if (latched && maxGapMs <= clearMs) {
+    } else if (latched && maxGapMs <= thresholds.clearMs) {
       latched = false;
       return summarize_(out, nowMs, false);
     }

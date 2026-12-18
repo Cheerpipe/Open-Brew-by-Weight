@@ -145,17 +145,23 @@ float cupLoadFloorG(float anchorG, bool requireQualifiedEmpty) {
          runtimeConfig.minimumCupWeightG;
 }
 
-// Commits a placement at weightG over [minimumG, maximumG]; cupWeightG is the
-// cup's own mass when known (NAN otherwise). A placement read below the
+// The load a placement settled at, its range while settling, and the threshold
+// it crossed.
+struct CupPlacementLoad {
+  float weightG = 0.0f, minimumG = 0.0f, maximumG = 0.0f, thresholdG = 0.0f;
+};
+
+// Commits a placement; cupWeightG is the cup's own mass when known (NAN
+// otherwise). A placement read below the
 // minimum cup weight is a cup already zeroed on the pan.
-void commitCupPlacement(float weightG, float minimumG, float maximumG, float thresholdG,
-                        uint32_t atMs, bool sampleValid, float cupWeightG) {
+void commitCupPlacement(const CupPlacementLoad &load, uint32_t atMs, bool sampleValid,
+                        float cupWeightG) {
   auto &mass = cupPresence.weight;
   const bool weightValid = std::isfinite(cupWeightG) &&
                            cupWeightG >= runtimeConfig.minimumCupWeightG;
   cupPresence.state = CupPresenceState::PRESENT;
   // Record the new occupied reading without inventing a stable-empty sample.
-  mass.present = CupStableWeight{weightG, atMs, sampleValid};
+  mass.present = CupStableWeight{load.weightG, atMs, sampleValid};
   mass.emptyValid = false;
   mass.unloadQualified = false;
   mass.unloadSamples = 0;
@@ -166,11 +172,11 @@ void commitCupPlacement(float weightG, float minimumG, float maximumG, float thr
   ++cupPresence.placementId;
   if (cupPresence.placementId == 0) ++cupPresence.placementId;
   cupPresence.referenceUncertain = false;
-  cupPresence.occupiedReferenceG = weightG;
-  cupPresence.occupiedMinimumG = minimumG;
-  cupPresence.occupiedMaximumG = maximumG;
-  cupPresence.occupiedPlacementThresholdG = thresholdG;
-  cupPresence.taredWhilePresent = weightG < runtimeConfig.minimumCupWeightG;
+  cupPresence.occupiedReferenceG = load.weightG;
+  cupPresence.occupiedMinimumG = load.minimumG;
+  cupPresence.occupiedMaximumG = load.maximumG;
+  cupPresence.occupiedPlacementThresholdG = load.thresholdG;
+  cupPresence.taredWhilePresent = load.weightG < runtimeConfig.minimumCupWeightG;
   cupPresence.inNegativeHole = false;
   cupPresence.holeWeightG = 0.0f;
   resetCupPlaceStabilityStreak();
@@ -612,9 +618,11 @@ CupPresenceEvent feedCupPresence(float weight, uint32_t receivedAtMs,
 
   const bool placementSampleValid = cupPresence.weight.sampleSequence == packetSequence &&
       packetSequence != 0 && cupPresence.weight.sampleAtMs == receivedAtMs;
-  commitCupPlacement(cupPresence.placeCandidateWeightG, cupPresence.placeMinimumG,
-                     cupPresence.placeMaximumG, placementThresholdG, receivedAtMs,
-                     placementSampleValid,
+  commitCupPlacement({.weightG = cupPresence.placeCandidateWeightG,
+                      .minimumG = cupPresence.placeMinimumG,
+                      .maximumG = cupPresence.placeMaximumG,
+                      .thresholdG = placementThresholdG},
+                     receivedAtMs, placementSampleValid,
                      qualifiedReference && placementSampleValid
                          ? cupPresence.placeCandidateWeightG - cupPresence.emptyAnchorG
                          : NAN);

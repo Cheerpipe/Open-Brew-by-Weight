@@ -750,6 +750,12 @@ struct RecordStoreMarks {
 };
 static_assert(sizeof(RecordStoreMarks) == 80, "record marks layout changed");
 
+// A store's header generation, its nextRecordId and its marks.
+struct RecordStoreCounters {
+  uint32_t generation = 0, next = 0;
+  RecordStoreMarks marks = {};
+};
+
 inline void recordMarksLoaded(RecordStoreMarks &marks, uint32_t generation) {
   if (marks.magic != RECORD_MARKS_MAGIC || marks.generation != generation ||
       marks.goneCount > RECORD_MARKS_GONE)
@@ -800,7 +806,7 @@ inline bool shotLogStatsInScope(const ShotLogRecord &record, size_t scope) {
 // Only the first ten durations are kept: they feed the integration's ten-shot
 // chart.
 template <typename At>
-inline ShotStatsView shotLogStatsView(size_t count, size_t scope, At at) {
+inline ShotStatsView shotLogStatsView(size_t count, At at, size_t scope) {
   const size_t window = shotLogStatsWindow(scope);
   ShotStatsView stats = {};
   int32_t newestDay = -1;

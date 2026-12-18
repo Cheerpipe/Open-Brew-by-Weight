@@ -462,7 +462,7 @@ void testFlashSaveKeepsNewestRecords() {
 ScaleProfileAutoReason tick(ScaleProfileAutoSession &session, bool connected,
                             uint32_t generation, uint8_t reason, uint32_t nowMs,
                             bool recording = true, bool brewing = false) {
-  return session.observe(connected, generation, reason, recording, brewing, nowMs);
+  return session.observe({connected, generation, reason}, recording, brewing, nowMs);
 }
 
 void testAutoSessionDecisions() {

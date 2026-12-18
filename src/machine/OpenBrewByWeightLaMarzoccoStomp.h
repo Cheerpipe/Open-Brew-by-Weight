@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <span>
 
 namespace openbrewbyweight {
 
@@ -31,8 +32,10 @@ class LaMarzoccoStompDecoder {
   bool incompleteExpired(uint32_t now) const {
     return used_ != 0 && now - startedAtMs_ >= 10000;
   }
-  bool feed(const char *data, size_t length, uint32_t now,
+  bool feed(std::span<const char> chunk, uint32_t now,
             Consumer consume, void *context, uint32_t ingressAttempt = 0) {
+    const char *data = chunk.data();
+    size_t length = chunk.size();
     if (incompleteExpired(now)) return false;
     size_t frames = 0;
     while (length != 0) {

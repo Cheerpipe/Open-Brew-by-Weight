@@ -11,6 +11,7 @@
 #include "OpenBrewByWeightPsram.h"
 #include "OpenBrewByWeightShotCurveTypes.h"
 #include "OpenBrewByWeightShotLogTypes.h"
+#include "OpenBrewByWeightSettings.h"
 #include "OpenBrewByWeightTime.h"
 #include "OpenBrewByWeightSemaphore.h"
 #include "OpenBrewByWeightTaskMutex.h"
@@ -70,6 +71,11 @@ struct WifiScanNetwork {
   int8_t rssi = 0;
   uint8_t channel = 0;
   bool open = false;
+};
+
+// The network count of a finished scan, or a negative driver code.
+struct WifiScanOutcome {
+  int16_t count;
 };
 
 struct WifiScanSnapshot {
@@ -219,8 +225,7 @@ struct NetworkBridgeCallbacks {
                             size_t capacity,
                             DebugLogReadMetadata *metadata) = nullptr;
   size_t (*copyAuditEvents)(uint32_t afterSequence, AuditRecord *output,
-                            size_t capacity, uint32_t *dropped,
-                            uint32_t *rateLimited) = nullptr;
+                            size_t capacity, AuditLosses *losses) = nullptr;
   uint32_t (*auditLogLatestSequence)() = nullptr;
   void (*copyAuditStoreStatus)(AuditStoreStatus &output) = nullptr;
   bool (*setAuditVerbose)(bool on) = nullptr;
@@ -238,8 +243,7 @@ struct NetworkBridgeCallbacks {
   ShotCurveRead (*copyShotCurveById)(uint32_t shotId, ShotCurveRecord &curve,
                                      bool readFlash) = nullptr;
   bool (*copyHomeShot)(ShotLogRecord &record, ShotCurveRecord *curve) = nullptr;
-  ShotTraceRead (*streamShotTrace)(uint32_t shotId, uint32_t bootId, uint32_t endedAtMs,
-                                   uint32_t knownCrc, uint8_t *chunk, size_t capacity,
+  ShotTraceRead (*streamShotTrace)(ShotKey shot, uint32_t knownCrc, uint8_t *chunk, size_t capacity,
                                    ShotTraceSink sink, void *context) = nullptr;
   ShotTraceRead (*copyShotStorage)(ShotStorageStats &out, uint32_t *tags, size_t capacity) =
       nullptr;
@@ -256,8 +260,7 @@ struct NetworkBridgeCallbacks {
   // stores only mutate alongside records).
   uint32_t (*shotLogEpoch)() = nullptr;
   // A store's header generation and nextRecordId (companion archive, S19).
-  void (*recordStoreCounters)(bool shots, uint32_t &generation, uint32_t &next,
-                              RecordStoreMarks &marks) = nullptr;
+  RecordStoreCounters (*recordStoreCounters)(bool shots) = nullptr;
   ShotStatsView (*copyShotStats)() = nullptr;
   bool (*deleteHistoryRecord)(uint32_t id) = nullptr;
   bool (*clearHistoryLog)() = nullptr;
@@ -294,9 +297,8 @@ struct NetworkBridgeCallbacks {
 // Pre-computed stats JSON fragment (WebUI/HA Stats mirror); defined in the
 // integration API include with external linkage so the shots-page handler
 // (inlined earlier in the same translation unit) can share it.
-bool buildIntegrationStats(const ShotStatsView &stats, char *output,
-                           size_t capacity, size_t window = SHOT_LOG_STATS_WINDOW,
-                           bool durations = true);
+bool buildIntegrationStats(const ShotStatsView &stats, size_t window, char *output,
+                           size_t capacity, bool durations = true);
 
 class OpenBrewByWeightNetwork {
  public:
@@ -322,8 +324,7 @@ class OpenBrewByWeightNetwork {
   void noteScaleSample();
   void syncLiveRuntime(const RuntimeConfig &runtime,
                        const ShotPresetBank *presets, bool ntpChanged);
-  static bool ntpSettingsChanged(const RuntimeConfig &before,
-                                 const RuntimeConfig &after);
+  static bool ntpSettingsChanged(const RuntimeSettingsChange &change);
   void syncLiveBullseye(const BullseyeMelodyConfig &config);
   void syncDurableStorageRevision(uint32_t storageRevision);
   PersistedSettings &workingSettings();
@@ -346,10 +347,9 @@ class OpenBrewByWeightNetwork {
                          uint8_t token[WEB_ACCESS_TOKEN_BYTES], bool &relayed);
   bool relayPassword(httpd_req_t *request, char *out, size_t capacity);
   bool relayBodyContext(httpd_req_t *request, uint8_t key[32], uint32_t &sequence);
-  bool relayResponseKey(httpd_req_t *request, uint8_t key[32], uint32_t &counter, uint32_t &q,
-                        uint8_t &version) const;
-  esp_err_t relaySendSealed(httpd_req_t *request, const char *status, const char *json,
-                            size_t length) const;
+  bool relayResponseKey(httpd_req_t *request, CompanionRelayAnswer &answer) const;
+  esp_err_t relaySendSealed(httpd_req_t *request, const char *json, size_t length,
+                            const char *status) const;
   esp_err_t relayEnvelopeReject(httpd_req_t *request) const;
 
   private:
@@ -767,7 +767,7 @@ class OpenBrewByWeightNetwork {
   void stopHttpServer();
   void serviceStaState(uint32_t now);
   void serviceWifiScan(uint32_t now);
-  void finishWifiScan(int16_t resultCount, uint32_t now);
+  void finishWifiScan(WifiScanOutcome outcome, uint32_t now);
   void processAcceptedCommands();
   void processAcceptedMaintenanceCommand(uint32_t now);
   bool processAcceptedCommand(const WebCommand &command);
@@ -974,9 +974,9 @@ class OpenBrewByWeightNetwork {
   // `params` carries a parameterized rule's pre-formatted params (see
   // ValidationFailure): the message is then formatted from the generated
   // catalog form and the params join the body between reason and message.
-  static esp_err_t sendError(httpd_req_t *request, const char *status,
-                             const char *error, const char *message,
-                             const char *reason,
+  static esp_err_t sendError(httpd_req_t *request, HttpStatus status,
+                             ApiToken error, const char *message,
+                             ApiToken reason,
                              const char *const *params = nullptr);
   static bool readJsonBody(httpd_req_t *request,
                            char body[REQUEST_BODY_CAPACITY],
@@ -992,34 +992,22 @@ class OpenBrewByWeightNetwork {
   void unlockJsonBody();
   esp_err_t lockJsonBody(httpd_req_t *request, const char *invalidMessage,
                          const char *reason);
-  bool lockConfirmedBody(httpd_req_t *request, const char *invalidMessage,
-                         const char *expectedConfirmation,
+  bool lockConfirmedBody(httpd_req_t *request, ApiToken expectedConfirmation,
                          const char *reason);
   // Shared destructive-action handler bodies: gate → confirm/parse → callback
   // → reply. Per-handler texts stay at the call sites; the response bytes are
   // identical to the previous inline implementations. Each *Reason parameter
-  // names the stable per-sentence code for the matching *Detail response.
-  esp_err_t runConfirmedClear(httpd_req_t *request, const char *lockedDetail,
-                              const char *expectedConfirmation,
-                              const char *notConfirmedCode,
-                              const char *notConfirmedDetail,
-                              bool (*clearFn)(), const char *failedCode,
-                              const char *failedDetail,
-                              const char *lockedReason,
-                              const char *notConfirmedReason,
-                              const char *failedReason);
-  esp_err_t runDeleteById(httpd_req_t *request, const char *lockedDetail,
-                          bool (*deleteFn)(uint32_t),
-                          const char *invalidDetail, const char *notFoundCode,
-                          const char *notFoundDetail,
-                          const char *lockedReason,
-                          const char *invalidReason,
-                          const char *notFoundReason);
+  // names the stable per-sentence code of its response.
+  esp_err_t runConfirmedClear(httpd_req_t *request, const char *lockedReason,
+                              ApiToken expectedConfirmation, bool (*clearFn)(),
+                              ApiToken notConfirmedCode, const char *notConfirmedReason,
+                              ApiToken failedCode, const char *failedReason);
+  esp_err_t runDeleteById(httpd_req_t *request, const char *lockedReason,
+                          bool (*deleteFn)(uint32_t), const char *invalidReason,
+                          ApiToken notFoundCode, const char *notFoundReason);
   esp_err_t enqueueAcceptedCommand(httpd_req_t *request, WebCommandType type,
-                                   bool unsafeWebUiOverride,
-                                   const char *queueFullDetail,
-                                   const char *extraJson,
-                                   const char *queueFullReason);
+                                   bool unsafeWebUiOverride, ApiToken queueFullReason,
+                                   const char *extraJson = nullptr);
   // WiFi failure bookkeeping shared by the STA failure paths: bump variant
   // records a failure, schedules the retry backoff and (optionally) logs it;
   // the clear variant resets the counter and optionally publishes
@@ -1124,7 +1112,7 @@ class OpenBrewByWeightNetwork {
   void companionLogService();
   void companionLogApplyLocked(CompanionLinkSlot &link) OBBW_REQUIRES(dataMux_);
   bool companionLogBody(uint8_t &count, const CompanionLinkSlot &sent, bool logSwitch,
-                        uint32_t &logLast, bool &logMore, uint32_t &logMiss);
+                        CompanionLogPage &page);
   static bool companionCredentialsBody(uint8_t &count, uint32_t generation,
                                        const uint8_t secret[COMPANION_SECRET_BYTES]);
   // The archive record sync (network/OpenBrewByWeightCompanionRecords.inc).

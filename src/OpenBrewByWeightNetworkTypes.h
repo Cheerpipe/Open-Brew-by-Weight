@@ -6,6 +6,37 @@
 
 namespace openbrewbyweight {
 
+// Never defined: reaching it while a literal is checked stops the build.
+void literalRejected(const char *why);
+
+// An HTTP status line. Literals are checked at compile time, so an error code
+// or a sentence in its place does not build.
+struct HttpStatus {
+  const char *line;
+  consteval HttpStatus(const char *text) : line(text) {
+    for (size_t i = 0; i < 3; ++i)
+      if (text[i] < '0' || text[i] > '9') literalRejected("a status line starts with three digits");
+    if (text[3] != ' ') literalRejected("a status line names its code");
+  }
+};
+
+// An upper-case word of the HTTP API (an error code, a confirmation), checked
+// like HttpStatus; named() takes one from a lookup table at run time.
+struct ApiToken {
+  const char *text;
+  consteval ApiToken(const char *literal) : text(literal) {
+    if (*literal == '\0') literalRejected("an API word is not empty");
+    for (; *literal != '\0'; ++literal)
+      if (*literal != '_' && (*literal < 'A' || *literal > 'Z') && (*literal < '0' || *literal > '9'))
+        literalRejected("an API word holds A-Z, 0-9 and _");
+  }
+  static constexpr ApiToken named(const char *word) {
+    ApiToken token("UNNAMED");
+    token.text = word;
+    return token;
+  }
+};
+
 // Network identity and STA configuration types shared by persistence and the
 // network service (keeps OpenBrewByWeightDomain.h within its line ceiling).
 

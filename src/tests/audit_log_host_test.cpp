@@ -268,27 +268,27 @@ static void testLoopGapEpisodes() {
   bool latched = false;
   const uint32_t hour = LOOP_GAP_EPISODE_SUMMARY_MS;
   // Below the limit nothing opens.
-  LoopGapWindowDecision decision = tracker.onWindow(latched, 1000, 150, 0, 200, 80);
+  LoopGapWindowDecision decision = tracker.onWindow(latched, 1000, {150, 0}, {200, 80});
   assert(!latched && !decision.detail && !decision.summary);
   // The first window at the limit opens the episode with a detail record.
-  decision = tracker.onWindow(latched, 2000, 300, 2, 200, 80);
+  decision = tracker.onWindow(latched, 2000, {300, 2}, {200, 80});
   assert(latched && decision.detail && !decision.summary);
   // A worse gap that misses the 25 % and 50 ms step is not recorded again.
-  decision = tracker.onWindow(latched, 3000, 349, 1, 200, 80);
+  decision = tracker.onWindow(latched, 3000, {349, 1}, {200, 80});
   assert(!decision.detail);
-  decision = tracker.onWindow(latched, 4000, 375, 1, 200, 80);
+  decision = tracker.onWindow(latched, 4000, {375, 1}, {200, 80});
   assert(decision.detail);
   // Between the clear and alert levels the episode stays open.
-  decision = tracker.onWindow(latched, 5000, 120, 0, 200, 80);
+  decision = tracker.onWindow(latched, 5000, {120, 0}, {200, 80});
   assert(latched && !decision.detail && !decision.summary);
   // An hour after it opened, an ongoing summary follows, once.
-  decision = tracker.onWindow(latched, 2000 + hour, 210, 1, 200, 80);
+  decision = tracker.onWindow(latched, 2000 + hour, {210, 1}, {200, 80});
   assert(decision.summary && decision.episode.ongoing == 1 && !decision.detail);
   assert(decision.maxGapMs == 375 && decision.durationS == hour / 1000U);
-  decision = tracker.onWindow(latched, 3000 + hour, 210, 1, 200, 80);
+  decision = tracker.onWindow(latched, 3000 + hour, {210, 1}, {200, 80});
   assert(!decision.summary);
   // Clearing closes the episode with the final summary.
-  decision = tracker.onWindow(latched, 4000 + hour, 40, 0, 200, 80);
+  decision = tracker.onWindow(latched, 4000 + hour, {40, 0}, {200, 80});
   assert(!latched && decision.summary && decision.episode.ongoing == 0);
   assert(decision.episode.windows == 5 && decision.episode.gaps == 6);
   assert(decision.episode.records == 2 && decision.episode.limitMs == 200);
@@ -301,7 +301,7 @@ static void testLoopGapEpisodes() {
   text[0] = '\0';
   assert(formatAuditExtension(extension, 0, text, sizeof(text), used) && used > 0);
   // A new episode starts from scratch and records its first window.
-  decision = tracker.onWindow(latched, 9000 + hour, 220, 1, 200, 80);
+  decision = tracker.onWindow(latched, 9000 + hour, {220, 1}, {200, 80});
   assert(latched && decision.detail);
 }
 

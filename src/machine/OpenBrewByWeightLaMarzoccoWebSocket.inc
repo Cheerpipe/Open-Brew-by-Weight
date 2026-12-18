@@ -395,7 +395,7 @@ void OpenBrewByWeightLaMarzoccoService::websocketEvent(void *context, const char
         }
         buffer.payloadOffset += message.data_len;
         if (buffer.payloadOffset == buffer.payloadLength) buffer.continuation = !message.fin;
-        valid = buffer.decoder.feed(message.data_ptr, message.data_len, millis(), stompFrame, &self, ingressAttempt);
+        valid = buffer.decoder.feed({message.data_ptr, static_cast<size_t>(message.data_len)}, millis(), stompFrame, &self, ingressAttempt);
         if (buffer.decoder.incompleteExpired(millis())) valid = false;
         if (buffer.decoder.pending())
           buffer.partialAtMs.store(buffer.decoder.pendingSince(), std::memory_order_release);

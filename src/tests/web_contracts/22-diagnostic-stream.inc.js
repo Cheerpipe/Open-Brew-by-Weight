@@ -99,7 +99,7 @@
   const closeFrame = uiStreamSrc.slice(uiStreamSrc.indexOf('void sendUiStreamClose'),
     uiStreamSrc.indexOf('#include "OpenBrewByWeightUiStreamTransport.inc"'));
   assert(closeFrame.includes('HTTPD_WS_TYPE_CLOSE') && uiStreamSrc.replace(/\s+/g, ' ').includes(
-      'kUiStreamCloseTakeover = 4001, kUiStreamCloseSilent = 4002, kUiStreamCloseRejected = 4003;'),
+      'kUiStreamCloseTakeover = 4001, kUiStreamCloseSilent = 4002, kUiStreamCloseRejected = 4003, };'),
       'the close frames must carry WS codes 4001 (takeover), 4002 (silent page) and 4003 (rejected op)');
   const rejected = uiStreamSrc.slice(uiStreamSrc.indexOf('if (!accepted)'), uiStreamSrc.indexOf('if (activity)'))
       .replace(/\s+/g, ' ');

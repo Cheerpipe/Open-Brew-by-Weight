@@ -103,15 +103,15 @@ class WallClock {
 
   // A software, panic or watchdog reset keeps the RTC clock NTP last set:
   // start from it, reading as stale, so NTP replaces it at its first chance.
-  void resume(uint32_t utcSec, uint32_t monotonicMs) {
-    if (utcSec < WALL_CLOCK_RESUME_MIN_UTC) return;
+  void resume(Instant now) {
+    if (now.utcSec < WALL_CLOCK_RESUME_MIN_UTC) return;
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && \
     !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
     portENTER_CRITICAL(&mux_);
 #endif
-    anchorUtcSec_ = utcSec;
-    anchorMonotonicMs_ = monotonicMs;
-    lastSyncMonotonicMs_ = monotonicMs - NTP_STALE_AFTER_MS - 1U;
+    anchorUtcSec_ = now.utcSec;
+    anchorMonotonicMs_ = now.monotonicMs;
+    lastSyncMonotonicMs_ = now.monotonicMs - NTP_STALE_AFTER_MS - 1U;
     state_ = TimeSyncState::SYNCED;
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && \
     !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)

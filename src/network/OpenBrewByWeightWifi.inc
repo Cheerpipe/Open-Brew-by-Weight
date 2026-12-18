@@ -1323,7 +1323,7 @@ void OpenBrewByWeightNetwork::serviceWifiScan(uint32_t now) {
       log(DebugCategory::NETWORK, DebugCode::WIFI_SCAN_STARTED);
       return;
     }
-    finishWifiScan(result, now);
+    finishWifiScan({result}, now);
     return;
   }
 
@@ -1342,10 +1342,11 @@ void OpenBrewByWeightNetwork::serviceWifiScan(uint32_t now) {
   if (result == wifidrv::SCAN_RUNNING) {
     return;
   }
-  finishWifiScan(result, now);
+  finishWifiScan({result}, now);
 }
 
-void OpenBrewByWeightNetwork::finishWifiScan(int16_t resultCount, uint32_t now) {
+void OpenBrewByWeightNetwork::finishWifiScan(WifiScanOutcome outcome, uint32_t now) {
+  const int16_t resultCount = outcome.count;
   WifiScanSnapshot &completed = g_wifiScanWorking;
   completed = WifiScanSnapshot{};
   completed.updatedAtMs = now;

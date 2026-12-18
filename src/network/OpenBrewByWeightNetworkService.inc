@@ -79,7 +79,7 @@ bool OpenBrewByWeightNetwork::begin(const PersistedSettings &settings,
   // Power-on and brownout lose the RTC; the other resets keep its NTP time.
   const esp_reset_reason_t reset = esp_reset_reason();
   if (reset != ESP_RST_POWERON && reset != ESP_RST_BROWNOUT && reset != ESP_RST_UNKNOWN) {
-    g_wallClock.resume(static_cast<uint32_t>(time(nullptr)), millis());
+    g_wallClock.resume({millis(), static_cast<uint32_t>(time(nullptr))});
     if (g_wallClock.synced())
       lifecycleLog("Clock resumed from before the restart; NTP will confirm it");
   }
@@ -175,7 +175,7 @@ esp_err_t OpenBrewByWeightNetwork::lockJsonBody(httpd_req_t *request,
     unlockJsonBody();
     if (envelopeFailed) return relayEnvelopeReject(request);
     return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
-                     invalidMessage, reason);
+                     invalidMessage, ApiToken::named(reason));
   }
   return ESP_OK;
 }
@@ -184,10 +184,9 @@ esp_err_t OpenBrewByWeightNetwork::lockJsonBody(httpd_req_t *request,
 // work buffer is locked and accept it only when it carries exactly
 // {"confirm": expectedConfirmation}. Handlers keep their own error responses.
 bool OpenBrewByWeightNetwork::lockConfirmedBody(httpd_req_t *request,
-                                           const char *invalidMessage,
-                                           const char *expectedConfirmation,
+                                           ApiToken expectedConfirmation,
                                            const char *reason) {
-  if (lockJsonBody(request, invalidMessage, reason) != ESP_OK) {
+  if (lockJsonBody(request, nullptr, reason) != ESP_OK) {
     return false;
   }
   char confirmation[32] = {};
@@ -196,7 +195,7 @@ bool OpenBrewByWeightNetwork::lockConfirmedBody(httpd_req_t *request,
   const bool confirmed =
       root != nullptr && jsonHasOnlyUniqueFields(root, fields, 1) &&
       jsonString(root, "confirm", confirmation, sizeof(confirmation), false) &&
-      strcmp(confirmation, expectedConfirmation) == 0;
+      strcmp(confirmation, expectedConfirmation.text) == 0;
   if (root != nullptr) {
     cJSON_Delete(root);
   }
@@ -418,12 +417,11 @@ void OpenBrewByWeightNetwork::syncLiveRuntime(const RuntimeConfig &runtime,
   dataMux_.unlock();
 }
 
-bool OpenBrewByWeightNetwork::ntpSettingsChanged(const RuntimeConfig &before,
-                                            const RuntimeConfig &after) {
-  return before.ntpSyncEnabled != after.ntpSyncEnabled ||
-         before.ntpServerPreset != after.ntpServerPreset ||
-         strncmp(before.ntpServerCustom, after.ntpServerCustom,
-                 sizeof(before.ntpServerCustom)) != 0;
+bool OpenBrewByWeightNetwork::ntpSettingsChanged(const RuntimeSettingsChange &change) {
+  return change.before.ntpSyncEnabled != change.after.ntpSyncEnabled ||
+         change.before.ntpServerPreset != change.after.ntpServerPreset ||
+         strncmp(change.before.ntpServerCustom, change.after.ntpServerCustom,
+                 sizeof(change.before.ntpServerCustom)) != 0;
 }
 
 void OpenBrewByWeightNetwork::syncLiveBullseye(
@@ -491,44 +489,37 @@ esp_err_t OpenBrewByWeightNetwork::sendAccepted(httpd_req_t *request,
 }
 
 esp_err_t OpenBrewByWeightNetwork::runConfirmedClear(
-    httpd_req_t *request, const char *lockedDetail,
-    const char *expectedConfirmation, const char *notConfirmedCode,
-    const char *notConfirmedDetail, bool (*clearFn)(),
-    const char *failedCode, const char *failedDetail,
-    const char *lockedReason, const char *notConfirmedReason,
-    const char *failedReason) {
+    httpd_req_t *request, const char *lockedReason, ApiToken expectedConfirmation,
+    bool (*clearFn)(), ApiToken notConfirmedCode, const char *notConfirmedReason,
+    ApiToken failedCode, const char *failedReason) {
   const ControlGateSnapshot status = controlGate();
   if (!historyMutationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE", lockedDetail,
-                     lockedReason);
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE", nullptr,
+                     ApiToken::named(lockedReason));
   }
-  if (!lockConfirmedBody(request, nullptr,
-                         expectedConfirmation, "CONFIRMATION_REQUIRED")) {
+  if (!lockConfirmedBody(request, expectedConfirmation, "CONFIRMATION_REQUIRED")) {
     return sendError(request, STATUS_UNPROCESSABLE, notConfirmedCode,
-                     notConfirmedDetail, notConfirmedReason);
+                     nullptr, ApiToken::named(notConfirmedReason));
   }
   if (clearFn == nullptr || !clearFn()) {
-    return sendError(request, STATUS_UNAVAILABLE, failedCode, failedDetail,
-                     failedReason);
+    return sendError(request, STATUS_UNAVAILABLE, failedCode, nullptr,
+                     ApiToken::named(failedReason));
   }
   return sendJson(request, STATUS_OK, "{\"cleared\":true}");
 }
 
 esp_err_t OpenBrewByWeightNetwork::runDeleteById(httpd_req_t *request,
-                                            const char *lockedDetail,
-                                            bool (*deleteFn)(uint32_t),
-                                            const char *invalidDetail,
-                                            const char *notFoundCode,
-                                            const char *notFoundDetail,
                                             const char *lockedReason,
+                                            bool (*deleteFn)(uint32_t),
                                             const char *invalidReason,
+                                            ApiToken notFoundCode,
                                             const char *notFoundReason) {
   const ControlGateSnapshot status = controlGate();
   if (!historyMutationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE", lockedDetail,
-                     lockedReason);
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE", nullptr,
+                     ApiToken::named(lockedReason));
   }
   const esp_err_t bodyStatus =
       lockJsonBody(request, nullptr,
@@ -548,26 +539,25 @@ esp_err_t OpenBrewByWeightNetwork::runDeleteById(httpd_req_t *request,
   unlockJsonBody();
   if (!parsed) {
     return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD",
-                     invalidDetail, invalidReason);
+                     nullptr, ApiToken::named(invalidReason));
   }
   if (deleteFn == nullptr || !deleteFn(id)) {
-    return sendError(request, STATUS_NOT_FOUND, notFoundCode, notFoundDetail,
-                     notFoundReason);
+    return sendError(request, STATUS_NOT_FOUND, notFoundCode, nullptr,
+                     ApiToken::named(notFoundReason));
   }
   return sendJson(request, STATUS_OK, "{\"deleted\":true}");
 }
 
 esp_err_t OpenBrewByWeightNetwork::enqueueAcceptedCommand(
     httpd_req_t *request, WebCommandType type, bool unsafeWebUiOverride,
-    const char *queueFullDetail, const char *extraJson,
-    const char *queueFullReason) {
+    ApiToken queueFullReason, const char *extraJson) {
   WebCommand command;
   command.type = type;
   command.requestId = allocateRequestId();
   command.unsafeWebUiOverride = unsafeWebUiOverride;
   if (!callbacks_.enqueueWebCommand(command)) {
     return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     queueFullDetail, queueFullReason);
+                     nullptr, queueFullReason);
   }
   return sendAccepted(request, command.requestId, extraJson);
 }

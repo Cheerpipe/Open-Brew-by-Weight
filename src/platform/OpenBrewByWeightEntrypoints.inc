@@ -103,9 +103,10 @@ void serviceScaleProfiler(uint32_t now) {
     ControlGateSnapshot gate;
     copyControlGate(gate);
     connection = link.connectionGeneration;
-    decision = autoSession.observe(link.state == ScaleLinkState::CONNECTED, connection,
-                                   link.lastDisconnectReason, scaleProfiler().recording(),
-                                   gate.activeCycle, now);
+    decision = autoSession.observe({.connected = link.state == ScaleLinkState::CONNECTED,
+                                    .generation = connection,
+                                    .disconnectReason = link.lastDisconnectReason},
+                                   scaleProfiler().recording(), gate.activeCycle, now);
   }
   const bool autoOn = scaleProfiler().autoStart();
   const bool restart = autoOn && scaleProfileAutoRestarts(decision) &&
@@ -891,8 +892,8 @@ void serviceHealthThresholdAlerts(uint32_t intervalMaxGapMs) {
   // Latched episodes (LoopGapEpisodeTracker): detailed records for the first
   // and each clearly larger gap, hourly and closing summaries.
   const LoopGapWindowDecision gap = healthLoopGapEpisode.onWindow(
-      healthLoopGapAlertLatched, millis(), intervalMaxGapMs, healthIntervalHighGaps,
-      healthLoopGapLimitMs, HEALTH_LOOP_GAP_CLEAR_MS);
+      healthLoopGapAlertLatched, millis(), {intervalMaxGapMs, healthIntervalHighGaps},
+      {healthLoopGapLimitMs, HEALTH_LOOP_GAP_CLEAR_MS});
   if (gap.detail) {
     LoopGapAudit audit = healthIntervalGap;
     audit.windowHighGaps = healthIntervalHighGaps;

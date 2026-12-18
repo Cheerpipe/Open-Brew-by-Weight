@@ -168,6 +168,7 @@
 #include <utility>
 struct NetworkWorkBuf { static constexpr size_t kJsonItem=3600,kStatusJson=40960; char jsonItem[kJsonItem],statusJson[kStatusJson]; } work;
 auto *g_work=&work;
+void literalRejected(const char *);
 bool statusJsonAppend(size_t *used,const char *fmt,...){
   va_list args;va_start(args,fmt);int n=vsnprintf(work.statusJson+*used,NetworkWorkBuf::kStatusJson-*used,fmt,args);va_end(args);
   if(n<0||size_t(n)>=NetworkWorkBuf::kStatusJson-*used)return false;*used+=n;return true;
@@ -209,7 +210,7 @@ int main(){
       level=connectionSignalLevel(level,valid,static_cast<int8_t>(rssi));
       HomeStreamDelta delta{hashes,3,0,0,0,initial};
       delta.field("connected",connected);
-      delta.field(path,"%s",connectionSignalLevelJson(level));
+      delta.field(HomeStreamDelta::Path::named(path),"%s",connectionSignalLevelJson(level));
       assert(delta.ok);return delta.changed;
     };
     assert(link(true,true,true,-44)==2&&level==3);
@@ -270,7 +271,7 @@ int main(){
       network.indexOf('esp_err_t OpenBrewByWeightNetwork::uiStreamHandshake'),
       network.indexOf('for (auto &session : self.uiStreams_)'));
   if (!handshake.includes('httpd_req_get_hdr_value_str(request, "Host", host, sizeof(host))') ||
-      !handshake.includes('!uiStreamOriginMatches(origin, host) ||') ||
+      !handshake.includes('!uiStreamOriginMatches({origin, host}) ||') ||
       !handshake.includes('!webAccessHostAllowed(host, network.mdnsHost)') ||
       handshake.includes('network.iface.staIp') ||
       !handshake.includes('logRefusedHost(origin, network.mdnsHost)') ||

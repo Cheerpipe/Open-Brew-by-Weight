@@ -93,8 +93,7 @@ void OpenBrewByWeightNetwork::companionLogApplyLocked(CompanionLinkSlot &link) {
 // remaining frame budget holds — to the send job. The rest pages on the next
 // pass; the events are the formatted ones the Web UI log view renders.
 bool OpenBrewByWeightNetwork::companionLogBody(uint8_t &count, const CompanionLinkSlot &sent,
-                                               bool logSwitch, uint32_t &logLast, bool &logMore,
-                                               uint32_t &logMiss) {
+                                               bool logSwitch, CompanionLogPage &page) {
   if (!sent.logSubscribed || !logSwitch) return false;
   const uint32_t latest =
       callbacks_.debugLogLatestSequence ? callbacks_.debugLogLatestSequence() : 0;
@@ -111,9 +110,9 @@ bool OpenBrewByWeightNetwork::companionLogBody(uint8_t &count, const CompanionLi
   if (callbacks_.copyDebugEvents != nullptr)
     (void)callbacks_.copyDebugEvents(cursor, nullptr, 0, &meta);
   if (meta.cursorInvalid) cursor = 0;  // the ring was cleared: refill
-  logMiss = meta.missedEvents;
+  page.missed = meta.missedEvents;
   char head[72];
-  companionLogHead(head, companionLogBootId_, meta.cursorInvalid, logMiss);
+  companionLogHead(head, companionLogBootId_, meta.cursorInvalid, page.missed);
   size_t start = 0;
   for (uint8_t index = 0; index < count; ++index)
     start += strlen(companionWs().job.bodies + start) + 1;
@@ -145,12 +144,12 @@ bool OpenBrewByWeightNetwork::companionLogBody(uint8_t &count, const CompanionLi
     used += static_cast<size_t>(written);
     first = false;
     cursor = event.sequence;
-    logLast = cursor;
+    page.last = cursor;
   }
   if (first) return false;
   memcpy(out + used, "]}", 3);
   ++count;
-  logMore = latest != 0 && tickAfter(latest, logLast);
+  page.more = latest != 0 && tickAfter(latest, page.last);
   return true;
 }
 

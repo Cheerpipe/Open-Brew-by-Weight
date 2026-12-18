@@ -81,7 +81,7 @@ bool escapeJsonString(const char *in,char *out,size_t cap){
   return true;
 }
 // The aggregate names the store generation it was built from.
-bool buildIntegrationStats(const ShotStatsView &,char *out,size_t cap,size_t window,bool durations){
+bool buildIntegrationStats(const ShotStatsView &,size_t window,char *out,size_t cap,bool durations){
   assert(!durations);snprintf(out,cap,"{\\"shotCount\\":%u,\\"window\\":%zu}",storeEpoch,window);return true;
 }
 uint32_t uiStreamCurveHash(const ShotCurveRecord &curve,uint16_t count){
@@ -173,9 +173,9 @@ ${deltaTypes}
     ShotCurveRead (*copyShotCurveById)(uint32_t,ShotCurveRecord &,bool)=curveById;
     uint32_t (*historyEpoch)()=+[](){return uint32_t(activations-53);};
     void (*copyHistoryPage)(HistoryPage &,size_t,size_t,ShotLogSortDir,uint8_t)=historyPage;
-    void (*recordStoreCounters)(bool,uint32_t &,uint32_t &,RecordStoreMarks &)=
-        +[](bool,uint32_t &generation,uint32_t &next,RecordStoreMarks &marks){
-          generation=storeEpoch+40;next=shots+1;marks.clears=3;marks.goneCount=2;marks.gone[0]=8;marks.gone[1]=6;};
+    RecordStoreCounters (*recordStoreCounters)(bool)=+[](bool){
+      RecordStoreCounters c;c.generation=storeEpoch+40;c.next=shots+1;
+      c.marks.clears=3;c.marks.goneCount=2;c.marks.gone[0]=8;c.marks.gone[1]=6;return c;};
   } callbacks_;
   bool appendRecordPageUi(const ControlStatusSnapshot &,size_t *used,bool){
     return statusJsonAppend(used,"\\"ui\\":{}");

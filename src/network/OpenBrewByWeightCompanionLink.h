@@ -224,12 +224,14 @@ bool companionHkdfSha256(const uint8_t *ikm, size_t ikmSize, const uint8_t *salt
 // plaintext without it (open); the same reference implementation contract as
 // the hashes above. Only a sealed answer to a version 3 request has additional
 // data.
-bool companionAeadSealBytes(const uint8_t key[32], const uint8_t nonce[12],
-                            const uint8_t *plain, size_t plainSize, uint8_t *out,
+struct CompanionAeadKey {
+  const uint8_t *key;    // 32 bytes
+  const uint8_t *nonce;  // 12 bytes, never repeated under one key
+};
+bool companionAeadSealBytes(CompanionAeadKey seal, const uint8_t *plain, size_t plainSize, uint8_t *out,
                             size_t capacity, size_t &length,
                             const uint8_t *aad = nullptr, size_t aadSize = 0);
-bool companionAeadOpenBytes(const uint8_t key[32], const uint8_t nonce[12],
-                            const uint8_t *sealed, size_t sealedSize, uint8_t *out,
+bool companionAeadOpenBytes(CompanionAeadKey seal, const uint8_t *sealed, size_t sealedSize, uint8_t *out,
                             size_t capacity, size_t &length);
 
 inline bool companionSame(const uint8_t *a, const uint8_t *b, size_t size) {
@@ -260,25 +262,29 @@ inline bool companionSas(const uint8_t companionKey[COMPANION_KEY_BYTES],
   return true;
 }
 
-inline bool companionPairingSecret(const uint8_t ecdhX[32],
-                                   const uint8_t companionKey[COMPANION_KEY_BYTES],
-                                   const uint8_t controllerKey[COMPANION_KEY_BYTES],
+// Both sides' public keys, COMPANION_KEY_BYTES each.
+struct CompanionPublicKeys {
+  const uint8_t *companion, *controller;
+};
+inline bool companionPairingSecret(const uint8_t ecdhX[32], CompanionPublicKeys pair,
                                    uint8_t secret[COMPANION_SECRET_BYTES]) {
-  const CompanionBytes keys[] = {{companionKey, COMPANION_KEY_BYTES},
-                                 {controllerKey, COMPANION_KEY_BYTES}};
+  const CompanionBytes keys[] = {{pair.companion, COMPANION_KEY_BYTES},
+                                 {pair.controller, COMPANION_KEY_BYTES}};
   uint8_t salt[32];
   return companionSha256(keys, 2, salt) &&
          companionHkdfSha256(ecdhX, 32, salt, sizeof(salt), "obbw-companion-pair-v1", secret);
 }
 
 // The link's K (nc ‖ ns), or with "obbw-relay-v1" the relay's Kr (rb ‖ nc).
+struct CompanionNonces {  // In salt order, COMPANION_NONCE_BYTES each.
+  const uint8_t *first, *second;
+};
 inline bool companionSessionKey(const uint8_t secret[COMPANION_SECRET_BYTES],
-                                const uint8_t nc[COMPANION_NONCE_BYTES],
-                                const uint8_t ns[COMPANION_NONCE_BYTES], uint8_t key[32],
+                                CompanionNonces nonces, uint8_t key[32],
                                 const char *info = "obbw-link-v1") {
   uint8_t salt[2 * COMPANION_NONCE_BYTES];
-  memcpy(salt, nc, COMPANION_NONCE_BYTES);
-  memcpy(salt + COMPANION_NONCE_BYTES, ns, COMPANION_NONCE_BYTES);
+  memcpy(salt, nonces.first, COMPANION_NONCE_BYTES);
+  memcpy(salt + COMPANION_NONCE_BYTES, nonces.second, COMPANION_NONCE_BYTES);
   return companionHkdfSha256(secret, COMPANION_SECRET_BYTES, salt, sizeof(salt), info, key);
 }
 
@@ -433,8 +439,12 @@ inline bool companionRelayMac(const uint8_t key[32], const char *method, const c
 // 0-2) or the response counter (context 3), so a nonce never repeats under
 // one Kb and a seal names the one request it belongs to.
 
-constexpr uint8_t COMPANION_RELAY_CTX_SESSION = 0, COMPANION_RELAY_CTX_PASSWORD = 1,
-                  COMPANION_RELAY_CTX_REQUEST = 2, COMPANION_RELAY_CTX_RESPONSE = 3;
+enum CompanionRelayContext : uint8_t {
+  COMPANION_RELAY_CTX_SESSION = 0,
+  COMPANION_RELAY_CTX_PASSWORD = 1,
+  COMPANION_RELAY_CTX_REQUEST = 2,
+  COMPANION_RELAY_CTX_RESPONSE = 3,
+};
 
 inline bool companionBodyKey(const uint8_t relayKey[32], uint8_t bodyKey[32]) {
   return companionHkdfSha256(relayKey, 32, nullptr, 0, "obbw-relay-body-v2", bodyKey);
@@ -453,7 +463,7 @@ inline size_t companionRelayAnswerAad(uint32_t q, const char *status,
                                       static_cast<unsigned long>(q), status));
 }
 
-inline void companionRelayNonce(char direction, uint8_t context, uint32_t counter,
+inline void companionRelayNonce(char direction, CompanionRelayContext context, uint32_t counter,
                                 uint8_t nonce[12]) {
   nonce[0] = static_cast<uint8_t>(direction);
   nonce[1] = context;
@@ -466,7 +476,7 @@ inline void companionRelayNonce(char direction, uint8_t context, uint32_t counte
 // Opens a header value the companion sealed as canonical base64 ciphertext
 // under the request's q. Opening fails on any tampering, wrong context, or a
 // value sealed for another request.
-inline bool companionOpenSecret(const uint8_t bodyKey[32], uint8_t context, uint32_t q,
+inline bool companionOpenSecret(const uint8_t bodyKey[32], CompanionRelayContext context, uint32_t q,
                                 const char *value, char *out, size_t capacity) {
   constexpr size_t kSealed = 3 * ((COMPANION_RELAY_SECRET_TEXT - 1) / 4);  // 81
   const size_t chars = strnlen(value, COMPANION_RELAY_SECRET_TEXT);
@@ -480,12 +490,19 @@ inline bool companionOpenSecret(const uint8_t bodyKey[32], uint8_t context, uint
   companionRelayNonce('c', context, q, nonce);
   size_t opened = 0;
   if (sealedSize < 16 ||
-      !companionAeadOpenBytes(bodyKey, nonce, sealed, sealedSize,
+      !companionAeadOpenBytes({bodyKey, nonce}, sealed, sealedSize,
                               reinterpret_cast<uint8_t *>(out), capacity - 1, opened))
     return false;
   out[opened] = '\0';
   return true;
 }
+
+// What sealing the answer to one relayed request needs.
+struct CompanionRelayAnswer {
+  uint8_t key[32] = {};
+  uint32_t counter = 0, q = 0;
+  uint8_t version = 2;
+};
 
 // Replay window: the highest q and a bitmap of the 64 below it (bit 0 = high).
 struct CompanionRelayWindow {
@@ -702,18 +719,20 @@ inline uint8_t companionIgnoredCount(const CompanionPairing &pairing) {
                                             [](const char *ignored) { return ignored[0] != '\0'; }));
 }
 
-// Fields are validated by the caller; `address` comes from the socket.
+// Who asks to pair: validated by the caller; `address` comes from the socket.
+struct CompanionApplicant {
+  const char *id, *name, *version, *address;
+};
 inline CompanionPairResult companionPairRequest(CompanionPairing &pairing, bool paired,
-                                                const char *id, const char *name,
-                                                const char *version, const char *address,
+                                                const CompanionApplicant &applicant,
                                                 const uint8_t commitment[COMPANION_COMMITMENT_BYTES],
                                                 uint32_t now) {
   companionPairTick(pairing, now);
   CompanionRequest &request = pairing.request;
-  if (companionIgnored(pairing, id)) return CompanionPairResult::IGNORED;
+  if (companionIgnored(pairing, applicant.id)) return CompanionPairResult::IGNORED;
   if (paired) return CompanionPairResult::ALREADY_PAIRED;
   if (request.state == CompanionPairState::PENDING) {
-    if (strcmp(request.id, id) != 0 || request.approving) return CompanionPairResult::BUSY;
+    if (strcmp(request.id, applicant.id) != 0 || request.approving) return CompanionPairResult::BUSY;
     // The same companion asking again: its request stands unless its commitment changed.
     if (memcmp(request.commitment, commitment, COMPANION_COMMITMENT_BYTES) == 0)
       return CompanionPairResult::PENDING;
@@ -725,10 +744,10 @@ inline CompanionPairResult companionPairRequest(CompanionPairing &pairing, bool 
   request.state = CompanionPairState::PENDING;
   request.serial = serial;
   request.untilMs = now + COMPANION_REQUEST_MS;
-  memcpy(request.id, id, COMPANION_ID_TEXT - 1);
-  copyWebAccessLabel(request.name, name);
-  copyWebAccessLabel(request.version, version);
-  snprintf(request.address, sizeof(request.address), "%s", address);
+  memcpy(request.id, applicant.id, COMPANION_ID_TEXT - 1);
+  copyWebAccessLabel(request.name, applicant.name);
+  copyWebAccessLabel(request.version, applicant.version);
+  snprintf(request.address, sizeof(request.address), "%s", applicant.address);
   memcpy(request.commitment, commitment, COMPANION_COMMITMENT_BYTES);
   pairing.newSeen = true;
   pairing.newAtMs = now;
@@ -861,6 +880,14 @@ inline CompanionHello companionHelloVerdict(const CompanionStored &stored, const
 }
 
 enum class CompanionLinkPhase : uint8_t { HELLO, PROOF, READY };
+
+// What one `log` body carried: the cursor it reached, the events the ring had
+// already dropped, and whether more wait.
+struct CompanionLogPage {
+  uint32_t last = 0;
+  uint32_t missed = 0;
+  bool more = false;
+};
 
 struct CompanionLinkSlot {
   int fd = -1;
@@ -1110,16 +1137,19 @@ inline const char *companionShotEventYield(const ShotLogRecord &record, char (&t
   return text;
 }
 
+// This boot's clock, and up to when its shots were already looked at.
+struct CompanionShotEventClock {
+  uint32_t bootId, afterMs, nowMs;
+};
 inline CompanionShotEventVerdict companionShotEventVerdict(const ShotLogRecord &record,
-                                                           uint32_t bootId, uint32_t afterMs,
-                                                           uint32_t nowMs) {
-  if (record.bootId != bootId || static_cast<int32_t>(record.endedAtMs - afterMs) <= 0)
+                                                           CompanionShotEventClock clock) {
+  if (record.bootId != clock.bootId || static_cast<int32_t>(record.endedAtMs - clock.afterMs) <= 0)
     return CompanionShotEventVerdict::NONE;
   char field[32];
   if (record.durationDs <= MIN_SHOT_LOG_DURATION_MS / 100U ||
       companionShotEventYield(record, field) == nullptr)
     return CompanionShotEventVerdict::BAD;
-  return nowMs - record.endedAtMs > COMPANION_EVENT_FRESH_MS ? CompanionShotEventVerdict::STALE
+  return clock.nowMs - record.endedAtMs > COMPANION_EVENT_FRESH_MS ? CompanionShotEventVerdict::STALE
                                                              : CompanionShotEventVerdict::SEND;
 }
 

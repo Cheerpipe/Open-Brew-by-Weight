@@ -175,10 +175,6 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
   uint8_t shutdownGraceCode = 0;
   LaMarzoccoPersistedSettings candidate = {};
   struct SensitiveWiper {
-    SensitiveWiper(char (&user)[LA_MARZOCCO_USERNAME_CAPACITY],
-                   char (&pass)[LA_MARZOCCO_PASSWORD_CAPACITY],
-                   LaMarzoccoPersistedSettings &settingsToWipe)
-        : username(user), password(pass), settings(settingsToWipe) {}
     char (&username)[LA_MARZOCCO_USERNAME_CAPACITY];
     char (&password)[LA_MARZOCCO_PASSWORD_CAPACITY];
     LaMarzoccoPersistedSettings &settings;
@@ -187,7 +183,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
       memset(password, 0, LA_MARZOCCO_PASSWORD_CAPACITY);
       wipeLaMarzoccoSettings(settings);
     }
-  } sensitiveWiper(username, password, candidate);
+  } sensitiveWiper{username, password, candidate};
   uint32_t currentRevision = 0;
   self.dataMux_.lock();
   candidate = self.settings_.laMarzocco;
@@ -349,7 +345,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
   self.unlockJsonBody();
   if (parseError.reason != nullptr) {
     return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD", nullptr,
-                     parseError.reason, parseError.params);
+                     ApiToken::named(parseError.reason), parseError.params);
   }
 
   if (strcmp(action, "power") == 0)

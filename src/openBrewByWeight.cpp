@@ -997,8 +997,12 @@ void serviceHealthThresholdAlerts(uint32_t intervalMaxGapMs);
 void emitBootAuditRecord();
 void emitCrashCaptureRecords(bool crashSaved);
 
-WebhookEvent baseWebhookEvent(WebhookEventType type, uint32_t cycleId,
-                              uint32_t occurredAtMs);
+// When a webhook event happened and in which cycle (0: outside one).
+struct WebhookOccurrence {
+  uint32_t cycleId = 0;
+  uint32_t atMs = millis();
+};
+WebhookEvent baseWebhookEvent(WebhookEventType type, WebhookOccurrence occurrence = {});
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
 OPEN_BREW_BY_WEIGHT_PSRAM_BSS PersistedSettings persistedSettings;
 OpenBrewByWeightNetwork networkManager;
@@ -1006,7 +1010,7 @@ OpenBrewByWeightNetwork networkManager;
 bool enqueueControllerStartedWebhook() {
   if (!controllerStartedPending) return true;
   WebhookEvent started =
-      baseWebhookEvent(WebhookEventType::CONTROLLER_STARTED, 0, millis());
+      baseWebhookEvent(WebhookEventType::CONTROLLER_STARTED);
   started.presetRevision = runtimeConfig.revision;
   if (!networkManager.enqueueWebhook(started)) return false;
   controllerStartedPending = false;
@@ -1039,7 +1043,7 @@ bool enqueueControllerStartedWebhook() {
     return false;
   }
   hostControllerStartedWebhookEvent =
-      baseWebhookEvent(WebhookEventType::CONTROLLER_STARTED, 0, millis());
+      baseWebhookEvent(WebhookEventType::CONTROLLER_STARTED);
   ++hostControllerStartedWebhookCount;
   controllerStartedPending = false;
   return true;
@@ -1054,7 +1058,7 @@ void enqueueActivationHistoryWebhook(uint32_t id, const HistoryRecord &record) {
   if (!config.enabled || !config.presetChanges) return;
 #endif
   WebhookEvent event =
-      baseWebhookEvent(WebhookEventType::ACTIVATION_HISTORY, 0, millis());
+      baseWebhookEvent(WebhookEventType::ACTIVATION_HISTORY);
   event.activationId = id;
   event.activationEndedAtUnixSec = record.endedAtUnixSec;
   event.activationEndedAtLocalSec = record.endedAtLocalSec;
@@ -1076,7 +1080,7 @@ void reportStationIpChange(const char *ip) {
   ++hostIpChangedWebhookCount;
   copyCString(hostIpChangedWebhookAddress, sizeof(hostIpChangedWebhookAddress), ip);
 #else
-  WebhookEvent changed = baseWebhookEvent(WebhookEventType::IP_CHANGED, 0, millis());
+  WebhookEvent changed = baseWebhookEvent(WebhookEventType::IP_CHANGED);
   copyCString(changed.ipAddress, sizeof(changed.ipAddress), ip);
   (void)networkManager.enqueueWebhook(changed);
 #endif
@@ -1092,7 +1096,7 @@ void reportMachinePowerChange(MachinePower power, bool machineBusy) {
   ++hostMachinePowerWebhookCount;
   hostMachinePowerWebhookPower = power;
 #else
-  WebhookEvent changed = baseWebhookEvent(WebhookEventType::MACHINE_POWER, 0, millis());
+  WebhookEvent changed = baseWebhookEvent(WebhookEventType::MACHINE_POWER);
   changed.machinePower = power;
   (void)networkManager.enqueueWebhook(changed);
 #endif

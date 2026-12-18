@@ -174,7 +174,7 @@ void panicHandlerHook(panic_info_t *info) __asm__("__wrap_esp_panic_handler");
 void IRAM_ATTR panicHandlerHook(panic_info_t *info) {
   if (panicHandlerArmed) {
     openRelayElectricalFromIsr();
-    openbrewbyweight::crashArchiveRecordPanicFrame(info->core, info->addr, info->frame);
+    openbrewbyweight::crashArchiveRecordPanicFrame(*info);
     openbrewbyweight::shotTraceWriteBackForPanic();
   }
   espPanicHandler(info);

@@ -202,7 +202,7 @@
   if (!firmwareCore.includes('case WebCommandType::SCALE_PROFILE_AUTO: {') ||
       !firmwareCore.includes('persistAutoScaleRecord(command.bleScan.autoScaleRecord != 0);') ||
       !firmwareCore.includes('scaleProfiler().setAutoStart(bleScanPersistedSettings.autoScaleRecord ==') ||
-      !firmwareCore.includes('autoSession.observe(link.state == ScaleLinkState::CONNECTED, connection,') ||
+      !firmwareCore.includes('autoSession.observe({.connected = link.state == ScaleLinkState::CONNECTED,') ||
       !firmwareCore.includes('if (ended) request = ScaleProfilerRequest::END;'))
     throw new Error('Automatic scale recording must persist, load at boot, and decide per connection');
 }

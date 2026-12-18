@@ -766,12 +766,12 @@ void serialCliPrintAuditDump(const char *countArg) {
   // external RAM once records carried extensions.
   constexpr uint32_t kCliPage = 16;
   static OPEN_BREW_BY_WEIGHT_PSRAM_BSS AuditRecord auditCliBatch[kCliPage];
-  uint32_t dropped = 0, rateLimited = 0;
+  AuditLosses losses;
   const auto visitNewestFirst = [&](auto &&each) {
     for (uint32_t high = latest; high > after;) {
       const uint32_t low = high - after > kCliPage ? high - kCliPage : after;
       const size_t copied =
-          copyAuditEvents(low, auditCliBatch, kCliPage, &dropped, &rateLimited);
+          copyAuditEvents(low, auditCliBatch, kCliPage, &losses);
       for (size_t index = copied; index > 0; --index) {
         if (auditCliBatch[index - 1].sequence <= high) each(auditCliBatch[index - 1]);
       }
@@ -791,8 +791,8 @@ void serialCliPrintAuditDump(const char *countArg) {
   serialCliReply(line);
   snprintf(line, sizeof(line), "audit: records=%u dropped=%lu rateLimited=%lu",
            static_cast<unsigned>(count),
-           static_cast<unsigned long>(dropped),
-           static_cast<unsigned long>(rateLimited));
+           static_cast<unsigned long>(losses.dropped),
+           static_cast<unsigned long>(losses.rateLimited));
   serialCliReply(line);
   static OPEN_BREW_BY_WEIGHT_PSRAM_BSS char detail[AUDIT_DETAIL_BYTES];
   static OPEN_BREW_BY_WEIGHT_PSRAM_BSS char recordLine[AUDIT_DETAIL_BYTES + 96];

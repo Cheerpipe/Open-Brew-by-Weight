@@ -14,13 +14,12 @@ bool OpenBrewByWeightNetwork::sendAuditDiagFrame(UiStreamSession &session,
   if (callbacks_.copyAuditStoreStatus != nullptr) {
     callbacks_.copyAuditStoreStatus(store);
   }
-  uint32_t dropped = 0, rateLimited = 0;
+  AuditLosses losses;
   const uint32_t latest = callbacks_.auditLogLatestSequence();
   const uint32_t after = latest > 24 ? latest - 24 : 0;
   const size_t records =
       callbacks_.copyAuditEvents(after, g_work->auditBatch,
-                                 NetworkWorkBuf::kAuditBatchSize, &dropped,
-                                 &rateLimited);
+                                 NetworkWorkBuf::kAuditBatchSize, &losses);
   size_t used = 0;
   if (!statusJsonAppend(&used,
           "{\"type\":\"diagnostic\","
@@ -32,8 +31,8 @@ bool OpenBrewByWeightNetwork::sendAuditDiagFrame(UiStreamSession &session,
               : store.state == AuditStoreState::UNSUPPORTED ? "unsupported"
                                                             : "io_error",
           static_cast<unsigned long>(store.retained),
-          static_cast<unsigned long>(dropped),
-          static_cast<unsigned long>(rateLimited),
+          static_cast<unsigned long>(losses.dropped),
+          static_cast<unsigned long>(losses.rateLimited),
           static_cast<unsigned long>(callbacks_.auditVerboseDeadline != nullptr
                                          ? callbacks_.auditVerboseDeadline()
                                          : 0))) {

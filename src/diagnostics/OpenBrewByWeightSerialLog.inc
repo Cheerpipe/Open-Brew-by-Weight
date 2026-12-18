@@ -561,12 +561,10 @@ size_t copyDebugEvents(uint32_t afterSequence, DebugEvent *output,
 }
 
 size_t copyAuditEvents(uint32_t afterSequence, AuditRecord *output,
-                       size_t capacity, uint32_t *dropped = nullptr,
-                       uint32_t *rateLimited = nullptr) {
-  {
+                       size_t capacity, AuditLosses *losses = nullptr) {
+  if (losses != nullptr) {
     TaskLockGuard lock(debugLogMutex);
-    if (dropped != nullptr) *dropped = auditLog.overwritten();
-    if (rateLimited != nullptr) *rateLimited = auditLog.rateLimited();
+    *losses = {auditLog.overwritten(), auditLog.rateLimited()};
   }
   // Boot adoption mirrors every flushed record in the latch, so the durable
   // window only contributes records older than the latch's oldest page item;

@@ -79,7 +79,7 @@ void origin(const std::string &input) {
   const size_t split = input.find(' ');
   const std::string page = input.substr(0, split).substr(0, UI_STREAM_ORIGIN_CAPACITY - 1);
   const std::string host = split == std::string::npos ? "" : input.substr(split + 1, UI_STREAM_ORIGIN_CAPACITY - 1);
-  if (uiStreamOriginMatches(page.c_str(), host.c_str()))
+  if (uiStreamOriginMatches({page.c_str(), host.c_str()}))
     FUZZ_CHECK(!host.empty() && (page == "http://" + host || page == "http://" + host + ":80"));
 }
 

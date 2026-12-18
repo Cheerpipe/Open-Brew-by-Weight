@@ -20,7 +20,7 @@ struct ShotTraceResponse {
 // The first chunk sends the headers: a pool record is immutable (its URL
 // names the shot's full identity), so its CRC is a strong ETag and the
 // browser may keep it; the newest trace from RAM (crc 0) is never cached.
-bool sendShotTraceChunk(void *context, const uint8_t *data, size_t bytes, uint32_t crc) {
+bool sendShotTraceChunk(void *context, std::span<const uint8_t> data, uint32_t crc) {
   ShotTraceResponse &response = *static_cast<ShotTraceResponse *>(context);
   if (!response.started) {
     response.started = true;
@@ -36,8 +36,8 @@ bool sendShotTraceChunk(void *context, const uint8_t *data, size_t bytes, uint32
       httpd_resp_set_hdr(response.request, "Cache-Control", "private, max-age=31536000, immutable");
     }
   }
-  return httpd_resp_send_chunk(response.request, reinterpret_cast<const char *>(data),
-                               static_cast<ssize_t>(bytes)) == ESP_OK;
+  return httpd_resp_send_chunk(response.request, reinterpret_cast<const char *>(data.data()),
+                               static_cast<ssize_t>(data.size())) == ESP_OK;
 }
 
 // id, boot and end: the shot's summary identity (id 0, end 0 for an
@@ -107,7 +107,7 @@ esp_err_t OpenBrewByWeightNetwork::shotTraceDownloadHandler(httpd_req_t *request
     const ShotTraceExport exported = shotTrace().exportCompleted(
         shotTraceDownloadChunk, sizeof(shotTraceDownloadChunk),
         [&](const uint8_t *data, size_t bytes) {
-          return sendShotTraceChunk(&response, data, bytes, 0);
+          return sendShotTraceChunk(&response, {data, bytes}, 0);
         });
     if (exported == ShotTraceExport::OK) return httpd_resp_send_chunk(request, nullptr, 0);
     if (response.started) return ESP_FAIL;
@@ -129,7 +129,7 @@ esp_err_t OpenBrewByWeightNetwork::shotTraceDownloadHandler(httpd_req_t *request
     if (end != tag + 9 || strcmp(end, "\"") != 0) known = 0;
     const OpenBrewByWeightNetwork &self = *instance_;
     if (self.callbacks_.streamShotTrace != nullptr)
-      result = self.callbacks_.streamShotTrace(identity[0], identity[1], identity[2],
+      result = self.callbacks_.streamShotTrace({identity[0], identity[1], identity[2]},
                                                static_cast<uint32_t>(known),
                                                shotTraceDownloadChunk,
                                                sizeof(shotTraceDownloadChunk),

@@ -100,7 +100,7 @@ esp_err_t OpenBrewByWeightNetwork::companionRelayHandler(httpd_req_t *request) {
   const bool proven = companionHandshakeMac(secret, 'R', rb, nc, expected) &&
                       companionSame(mac, expected, sizeof(mac)) &&
                       companionHandshakeMac(secret, 'Q', rb, nc, mac) &&
-                      companionSessionKey(secret, rb, nc, key, "obbw-relay-v1") &&
+                      companionSessionKey(secret, {rb, nc}, key, "obbw-relay-v1") &&
                       companionBodyKey(key, bodyKey);
   memset(secret, 0, sizeof(secret));
   if (!proven) {
@@ -165,8 +165,9 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::relayAdmit(httpd_req_t *
   const size_t sessionLength = httpd_req_get_hdr_value_len(request, "X-WebUI-Session");
   size_t passwordLength = httpd_req_get_hdr_value_len(request, "X-Device-Password");
   CompanionRelayHeader header;
-  const char *status = STATUS_BAD_REQUEST, *code = "RELAY_INVALID",
-             *reason = "a malformed relay header";
+  HttpStatus status = STATUS_BAD_REQUEST;
+  ApiToken code = "RELAY_INVALID";
+  const char *reason = "a malformed relay header";
   bool early = false;
   if (!companionRelayPeerAllowed(companionPeer(fd, address), socketServedBySoftAp(fd))) {
     status = STATUS_FORBIDDEN;
@@ -382,16 +383,15 @@ bool OpenBrewByWeightNetwork::relayBodyContext(httpd_req_t *request, uint8_t key
 
 // One sealed response: the admitting session's Kb and the next response
 // counter, which never repeats within a boot (see CompanionRelay).
-bool OpenBrewByWeightNetwork::relayResponseKey(httpd_req_t *request, uint8_t key[32],
-                                               uint32_t &counter, uint32_t &q,
-                                               uint8_t &version) const {
+bool OpenBrewByWeightNetwork::relayResponseKey(httpd_req_t *request,
+                                               CompanionRelayAnswer &answer) const {
   TaskLockGuard lock(dataMux_);
   for (const auto &entry : g_relayIdentities) {
     if (entry.screen[0] == '\0' || entry.fd != httpd_req_to_sockfd(request)) continue;
-    memcpy(key, entry.bodyKey, 32);
-    q = entry.sequence;
-    version = entry.version;
-    counter = ++g_companion.relay.responses;
+    memcpy(answer.key, entry.bodyKey, 32);
+    answer.q = entry.sequence;
+    answer.version = entry.version;
+    answer.counter = ++g_companion.relay.responses;
     return true;
   }
   return false;
@@ -401,23 +401,22 @@ bool OpenBrewByWeightNetwork::relayResponseKey(httpd_req_t *request, uint8_t key
 // under. A seal that cannot be made is never sent opened. For a version 3
 // request the seal also covers the q and status, so an answer held back from
 // one request cannot be delivered for another.
-esp_err_t OpenBrewByWeightNetwork::relaySendSealed(httpd_req_t *request, const char *status,
-                                                   const char *json, size_t length) const {
-  uint8_t key[32], nonce[12];
-  uint32_t counter = 0, q = 0;
-  uint8_t version = 2;
+esp_err_t OpenBrewByWeightNetwork::relaySendSealed(httpd_req_t *request, const char *json,
+                                                   size_t length, const char *status) const {
+  CompanionRelayAnswer answer;
+  uint8_t nonce[12];
   uint8_t *const cipher = static_cast<uint8_t *>(malloc(length + 16));
-  const bool keyed = cipher != nullptr && relayResponseKey(request, key, counter, q, version);
+  const bool keyed = cipher != nullptr && relayResponseKey(request, answer);
   size_t sealedLength = 0;
-  if (keyed) companionRelayNonce('f', COMPANION_RELAY_CTX_RESPONSE, counter, nonce);
+  if (keyed) companionRelayNonce('f', COMPANION_RELAY_CTX_RESPONSE, answer.counter, nonce);
   char aad[COMPANION_RELAY_ANSWER_AAD_TEXT];
-  const size_t aadSize = version == 3 ? companionRelayAnswerAad(q, status, aad) : 0;
+  const size_t aadSize = answer.version == 3 ? companionRelayAnswerAad(answer.q, status, aad) : 0;
   const bool sealed =
-      keyed && companionAeadSealBytes(key, nonce,
+      keyed && companionAeadSealBytes({answer.key, nonce},
                                       reinterpret_cast<const uint8_t *>(json), length,
                                       cipher, length + 16, sealedLength,
                                       reinterpret_cast<const uint8_t *>(aad), aadSize);
-  memset(key, 0, sizeof(key));
+  memset(answer.key, 0, sizeof(answer.key));
   if (!sealed) {
     free(cipher);
     httpd_resp_set_status(request, STATUS_SERVER_ERROR);
@@ -425,7 +424,7 @@ esp_err_t OpenBrewByWeightNetwork::relaySendSealed(httpd_req_t *request, const c
   }
   char counterText[12];
   snprintf(counterText, sizeof(counterText), "%lu",
-           static_cast<unsigned long>(counter));
+           static_cast<unsigned long>(answer.counter));
   httpd_resp_set_hdr(request, "X-OBBW-Enc", counterText);
   const esp_err_t sent = sendBody(request, cipher, sealedLength);
   free(cipher);

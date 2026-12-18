@@ -185,9 +185,9 @@ bool formatStatsHeader(StatsHeaderWork &cache, size_t scope, uint8_t presetId) {
   const ShotStatsRecordsSnapshot &snapshot = cache.snapshot;
   char *out = cache.header;
   const size_t capacity = sizeof(cache.header), window = shotLogStatsWindow(scope);
-  const ShotStatsView stats = shotLogStatsView(snapshot.count, scope,
-      [&](size_t n) -> const ShotLogRecord & { return snapshot.records[n]; });
-  if (!buildIntegrationStats(stats, out, capacity, window, false)) return false;
+  const ShotStatsView stats = shotLogStatsView(snapshot.count,
+      [&](size_t n) -> const ShotLogRecord & { return snapshot.records[n]; }, scope);
+  if (!buildIntegrationStats(stats, window, out, capacity, false)) return false;
   size_t used = strlen(out) - 1;  // Reopen the aggregate over its closing brace.
   size_t timed = 0, own = 0;
   for (size_t i = 0, found = 0; i < snapshot.count && found < window; ++i) {

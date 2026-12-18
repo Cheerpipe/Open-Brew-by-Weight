@@ -200,11 +200,11 @@ void IRAM_ATTR crashArchiveRecordPanic(const PanicInfo *info) {
 }
 
 #ifndef OPEN_BREW_BY_WEIGHT_CRASH_HOST_TEST
-void IRAM_ATTR crashArchiveRecordPanicFrame(int core, const void *pc, const void *frame) {
+void IRAM_ATTR crashArchiveRecordPanicFrame(const panic_info_t &panic) {
   PanicInfo info;
-  info.core = core;
-  info.pc = pc;
-  const XtExcFrame *exception = static_cast<const XtExcFrame *>(frame);
+  info.core = panic.core;
+  info.pc = panic.addr;
+  const XtExcFrame *exception = static_cast<const XtExcFrame *>(panic.frame);
   esp_backtrace_frame_t walk = {.pc = uint32_t(exception->pc), .sp = uint32_t(exception->a1),
                                 .next_pc = uint32_t(exception->a0),
                                 .exc_frame = const_cast<XtExcFrame *>(exception)};

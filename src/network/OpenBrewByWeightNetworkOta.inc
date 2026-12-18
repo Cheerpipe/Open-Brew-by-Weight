@@ -298,7 +298,7 @@ esp_err_t OpenBrewByWeightNetwork::networkHandler(httpd_req_t *request) {
       networkError = validationFailure("NETWORK_SSID_PASSWORD_INVALID");
     }
     return sendError(request, STATUS_UNPROCESSABLE, "INVALID_NETWORK", nullptr,
-                     networkError.reason, networkError.params);
+                     ApiToken::named(networkError.reason), networkError.params);
   }
   if (!self.callbacks_.enqueueWebCommand(command)) {
     command.wipePassword();
@@ -779,7 +779,7 @@ esp_err_t OpenBrewByWeightNetwork::auditLogExportHandler(httpd_req_t *request) {
   uint32_t after = 0;
   while (ok) {
     const size_t count =
-        self.callbacks_.copyAuditEvents(after, batch, 8, nullptr, nullptr);
+        self.callbacks_.copyAuditEvents(after, batch, 8, nullptr);
     if (count == 0) break;
     for (size_t index = 0; ok && index < count; ++index) {
       const AuditRecord &record = batch[index];
@@ -867,7 +867,7 @@ bool validOtaVersion(const char *value) {
   return true;
 }
 
-const char *otaResultHttpStatus(OtaResult result) {
+HttpStatus otaResultHttpStatus(OtaResult result) {
   switch (result) {
     case OtaResult::OK: return STATUS_OK;
     case OtaResult::UNAVAILABLE:
@@ -1195,16 +1195,16 @@ esp_err_t OpenBrewByWeightNetwork::otaSessionWork(httpd_req_t *request) {
                                              : HeapLifecycleResult::FAILURE);
   if (result != OtaResult::OK) {
     return sendError(request, otaResultHttpStatus(result),
-                     otaResultName(result), nullptr,
-                     otaResultName(result));
+                     ApiToken::named(otaResultName(result)), nullptr,
+                     ApiToken::named(otaResultName(result)));
   }
   return self.sendOtaSnapshot(request, STATUS_OK);
 }
 
 esp_err_t OpenBrewByWeightNetwork::otaPatchWork(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
-  auto rejectRange = [&self, request](const char *status, const char *error,
-                                      const char *message, const char *reason) {
+  auto rejectRange = [&self, request](HttpStatus status, ApiToken error,
+                                      const char *message, ApiToken reason) {
     // An async request's leftover body is never purged by httpd, and closing
     // over unread bytes answers RST, which loses this error at the client.
     // Drain at most one range for at most 5 s, as readJsonBody allows a body,
@@ -1281,8 +1281,8 @@ esp_err_t OpenBrewByWeightNetwork::otaPatchWork(httpd_req_t *request) {
     self.log(DebugCategory::NETWORK, DebugCode::OTA_UPLOAD_REJECTED,
              static_cast<int32_t>(result),
              static_cast<int32_t>(snapshot.lastReceivedBytes / 1024U));
-    return rejectRange(otaResultHttpStatus(result), otaResultName(result),
-                       nullptr, otaResultName(result));
+    return rejectRange(otaResultHttpStatus(result), ApiToken::named(otaResultName(result)),
+                       nullptr, ApiToken::named(otaResultName(result)));
   }
   snapshot = ota.snapshot();
   if (snapshot.stagedValid) {
@@ -1320,8 +1320,8 @@ esp_err_t OpenBrewByWeightNetwork::otaFlashWork(httpd_req_t *request) {
   // A retried flash after a failed restart request asks for the restart again.
   if (result != OtaResult::OK && result != OtaResult::COMMITTED) {
     return sendError(request, otaResultHttpStatus(result),
-                     otaResultName(result),
-                     nullptr, otaResultName(result));
+                     ApiToken::named(otaResultName(result)),
+                     nullptr, ApiToken::named(otaResultName(result)));
   }
   if (result == OtaResult::OK) {
     self.log(DebugCategory::NETWORK, DebugCode::OTA_FLASH_COMMITTED,
@@ -1360,8 +1360,8 @@ esp_err_t OpenBrewByWeightNetwork::otaAbortWork(httpd_req_t *request) {
       ? HeapLifecycleResult::SUCCESS : HeapLifecycleResult::FAILURE);
   if (result != OtaResult::OK) {
     return sendError(request, otaResultHttpStatus(result),
-                     otaResultName(result), nullptr,
-                     otaResultName(result));
+                     ApiToken::named(otaResultName(result)), nullptr,
+                     ApiToken::named(otaResultName(result)));
   }
   return self.sendOtaSnapshot(request, STATUS_OK);
 }

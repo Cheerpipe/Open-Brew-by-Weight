@@ -113,10 +113,9 @@ class ShotLog
   // The integration's ten-shot aggregate. Caller holds the store mutex.
   ShotStatsView statsView() const {
     const size_t write = store_.header.writeIndex;
-    return shotLogStatsView(store_.header.count, SHOT_LOG_STATS_WINDOW,
-                            [&](size_t n) -> const ShotLogRecord & {
+    return shotLogStatsView(store_.header.count, [&](size_t n) -> const ShotLogRecord & {
       return store_.records[(write + SHOT_LOG_CAPACITY - 1U - n) % SHOT_LOG_CAPACITY];
-    });
+    }, SHOT_LOG_STATS_WINDOW);
   }
 
   // The drip each newest good shot of a preset needed (offset used + final −

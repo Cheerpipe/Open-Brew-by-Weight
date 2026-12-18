@@ -50,9 +50,9 @@ uint32_t uiStreamRowHash(const void *bytes, size_t length) {
   return crc32Update(0xFFFFFFFFU, static_cast<const uint8_t *>(bytes), length);
 }
 // True when the page holds this row unchanged in its standing page.
-bool uiStreamHeld(const HeldRow *rows, size_t count, uint32_t id, uint32_t hash) {
+bool uiStreamHeld(const HeldRow *rows, size_t count, HeldRow row) {
   for (size_t index = 0; index < count; ++index)
-    if (rows[index].id == id) return rows[index].hash == hash;
+    if (rows[index].id == row.id) return rows[index].hash == row.hash;
   return false;
 }
 
@@ -62,9 +62,12 @@ bool uiStreamHeld(const HeldRow *rows, size_t count, uint32_t id, uint32_t hash)
 // reconnect quietly once visible, without the out-of-reach overlay; 4003 (an
 // owner op failed validation) makes it drop its list filters and Stats window
 // before reconnecting, so a bad subscription is not replayed forever.
-constexpr uint16_t kUiStreamCloseTakeover = 4001, kUiStreamCloseSilent = 4002,
-                   kUiStreamCloseRejected = 4003;
-void sendUiStreamClose(httpd_handle_t server, int fd, uint16_t reason) {
+enum UiStreamClose : uint16_t {
+  kUiStreamCloseTakeover = 4001,
+  kUiStreamCloseSilent = 4002,
+  kUiStreamCloseRejected = 4003,
+};
+void sendUiStreamClose(httpd_handle_t server, int fd, UiStreamClose reason) {
   uint8_t code[] = {static_cast<uint8_t>(reason >> 8), static_cast<uint8_t>(reason)};
   httpd_ws_frame_t close = {};
   close.type = HTTPD_WS_TYPE_CLOSE;
@@ -102,7 +105,7 @@ esp_err_t OpenBrewByWeightNetwork::uiStreamHandshake(httpd_req_t *request) {
   if (httpd_req_get_hdr_value_str(request, "Host", host, sizeof(host)) != ESP_OK)
     host[0] = '\0';
   const NetworkStatusSnapshot network = self.snapshot();
-  if (!uiStreamOriginMatches(origin, host) ||
+  if (!uiStreamOriginMatches({origin, host}) ||
       !webAccessHostAllowed(host, network.mdnsHost)) {
     logRefusedHost(origin, network.mdnsHost);
     return ESP_FAIL;
@@ -849,7 +852,7 @@ bool OpenBrewByWeightNetwork::sendShotCard(UiStreamSession &session,
   scalars.used = delta.used;
   scalars.snapshot = replace;
   (void)forEachShotCurveScalar(curve, [&](const char *key, const char *value) {
-    scalars.field(key, "%s", value);
+    scalars.field(HomeStreamDelta::Path::named(key), "%s", value);
     return scalars.ok;
   });
   if (!scalars.ok) return false;
