@@ -147,8 +147,9 @@
       'the audit export must download the full text log');
   const routes = fs.readFileSync(
       path.join(sketchDir, 'network/OpenBrewByWeightHttpAuthAssets.inc'), 'utf8');
-  assert(routes.includes('{"/api/v1/diagnostic/audit", HTTP_GET, auditLogExportHandler}'),
-      'the audit export route must be registered');
+  assert(routes.includes('{"/api/v1/diagnostic/audit", HTTP_GET, auditLogExportHandler, false, false,'
+                         + ' true},'),
+      'the audit export route must follow the Diagnostic page gate');
   const localeStrings = JSON.parse(fs.readFileSync(
       path.join(sketchDir, 'web', 'locales', 'en.json'), 'utf8')).strings;
   for (const key of ['diagnostic.download_trace', 'diagnostic.audit_export_failed',

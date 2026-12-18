@@ -972,8 +972,9 @@ Downloads the whole retained audit log (durable window plus RAM latch, oldest
 first) as a plain-text attachment (`openbrewbyweight-audit.txt`): a small header
 with the store state, then one tab-separated line per record — wall time in
 UTC (or `unset` when the record predates clock synchronization), level,
-category, event, and the full detail text. Requires the Admin unlock (or a
-development build), like the other audit routes.
+category, event, and the full detail text. Like the debug export, it needs
+**Show diagnostic page** on or the Admin unlock, since the page already shows
+these records; emptying the log still requires the Admin unlock.
 
 The diagnostic stream carries the audit surface on its own fingerprinted
 frame under `changes.audit`: `state` (`ready` / `unsupported` / `io_error`),
@@ -1590,8 +1591,8 @@ Commands from the Diagnostic page (log levels, profiler start and stop, loop
 and scale-gap resets, reset-history clearing, machine-integration refresh)
 keep their HTTP endpoints; their results reach the page through the stream's
 `lastCommand` and configuration revision fields, so no status polling backs
-them. The diagnostic actions under `/api/v1/diagnostic/` (verbose audit,
-task profiler, scale profile start/stop/delete/auto, heap map, loop and scale-gap
+them. The diagnostic actions under `/api/v1/diagnostic/` (audit download,
+verbose audit, task profiler, scale profile start/stop/delete/auto, heap map, loop and scale-gap
 resets, tare, reset-history clearing) additionally need **Show diagnostic
 page** on or the Admin unlock; otherwise they answer `401 ADMIN_LOCKED`.
 

@@ -745,10 +745,10 @@ esp_err_t OpenBrewByWeightNetwork::scaleProfileDownloadHandler(
 
 // Full audit-log export: the merged durable window + latch, oldest first,
 // one record per line with the composed detail rebuilt from the stored
-// whole-gram arguments and excerpt.
+// whole-gram arguments and excerpt. Public with the Diagnostic page, which
+// already shows these records.
 esp_err_t OpenBrewByWeightNetwork::auditLogExportHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
-  if (!self.requireAdminUnlock(request)) return ESP_OK;
   if (self.callbacks_.copyAuditEvents == nullptr) {
     return sendError(request, STATUS_SERVER_ERROR, "AUDIT_EXPORT_UNAVAILABLE",
                      nullptr, "AUDIT_EXPORT_UNAVAILABLE");
