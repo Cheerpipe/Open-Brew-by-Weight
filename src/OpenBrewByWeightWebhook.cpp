@@ -150,11 +150,13 @@ bool WebhookDispatcher::stop() {
     workerState_ = WorkerState::STOPPING;
     stopAfterDrain_ = false;
     mux_.unlock();
+    // A draining worker exits only after taking this mutex: once it is given
+    // back, the handle may name a deleted task.
+    xTaskNotifyGive(worker);
   }
   semaphoreGive(lifecycleMutex_);
 
   if (worker != nullptr) {
-    xTaskNotifyGive(worker);
     if (workerStopped_ == nullptr ||
         xSemaphoreTake(workerStopped_, pdMS_TO_TICKS(kWebhookStopTimeoutMs)) !=
             pdTRUE) {

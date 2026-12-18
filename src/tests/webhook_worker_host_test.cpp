@@ -48,6 +48,7 @@ struct WebhookDispatcherTest {
     d.workerState_ = WebhookDispatcher::WorkerState::STOPPING;
   }
   static bool stopAfterDrain(WebhookDispatcher &d) { return d.stopAfterDrain_; }
+  static bool lifecycleHeld(const WebhookDispatcher &d) { return d.lifecycleMutex_->count == 0; }
   static bool payload(WebhookDispatcher &d, const WebhookEvent &event,
                       char *output, size_t capacity) {
     return d.buildPayload(event, output, capacity);
@@ -253,6 +254,19 @@ static void testActivationHistorySubscription() {
   WebhookDispatcherTest::run(d);
   assert(d.status().sent == 2 && d.status().dropped == 0);
   assert(d.stop());
+}
+// The worker deletes itself only after taking the lifecycle mutex, so stop()
+// must notify it while still holding that mutex.
+static void testStopNotifiesUnderLifecycleLock() {
+  resetPlatform();
+  WebhookDispatcher d;
+  assert(d.begin(config(true)));
+  bool held = false;
+  onNotify = [&]() { held = WebhookDispatcherTest::lifecycleHeld(d); };
+  assert(!d.stop());  // No scheduler here: the worker never acknowledges.
+  onNotify = nullptr;
+  assert(held);
+  WebhookDispatcherTest::finish(d);
 }
 static void testWorkerLeavesLifecycleLockToEnqueue() {
   resetPlatform();
@@ -537,6 +551,7 @@ int main() {
   testHeldItemSurvivesDrainAndGate();
   testQueueCapacity();
   testActivationHistorySubscription();
+  testStopNotifiesUnderLifecycleLock();
   testWorkerLeavesLifecycleLockToEnqueue();
   testDisableReleasesClient();
   testUnsentRequestsAreNotUnknown();

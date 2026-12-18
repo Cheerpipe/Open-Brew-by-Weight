@@ -66,7 +66,8 @@ inline int xTaskCreatePinnedToCore(void (*)(void *), const char *, unsigned, voi
   *task = reinterpret_cast<void *>(1);
   return pdPASS;
 }
-inline void xTaskNotifyGive(TaskHandle_t) {}
+inline std::function<void()> onNotify;
+inline void xTaskNotifyGive(TaskHandle_t) { if (onNotify) onNotify(); }
 inline void vTaskDelay(TickType_t ticks) {
   workerTrace.push_back("delay");
   workerNow += ticks;
