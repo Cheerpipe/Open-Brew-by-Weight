@@ -260,7 +260,7 @@ bool scaleBeepPending = false;
 uint32_t scaleBeepCycleId = 0;
 uint32_t scaleBeepConnectionGeneration = 0;
 bool scaleDebugPending = false;
-BookooDebugAction scaleDebugAction = BookooDebugAction::START;
+ScaleDebugAction scaleDebugAction = ScaleDebugAction::START;
 uint8_t scaleDebugBeepLevel = 0;
 uint32_t scaleDebugConnectionGeneration = 0;
 bool scalePaddleReturnReminderBeepPending = false;
@@ -1325,15 +1325,19 @@ bool scaleHasVolumeControl() {
   return scale.isConnected() && scale.features().has(ScaleFeatureVolume);
 }
 
-bool enqueueScaleDebugCommand(BookooDebugAction action, uint8_t beepLevel) {
+bool enqueueScaleDebugCommand(ScaleDebugAction action, uint8_t beepLevel) {
   const ScaleLinkSnapshot link = getScaleLinkSnapshot();
   if (link.state != ScaleLinkState::CONNECTED ||
-      !link.features.has(ScaleFeatureVolume) ||
+      !scaleDebugActionSupported(link.features, action) ||
       scalePowerOffBlocksGeneration(link.connectionGeneration)) {
     return false;
   }
-  if (action == BookooDebugAction::VOLUME && beepLevel > BOOKOO_BEEP_LEVEL_MAX) {
+  if (action == ScaleDebugAction::VOLUME && beepLevel > BOOKOO_BEEP_LEVEL_MAX) {
     return false;
+  }
+  if (action == ScaleDebugAction::POWER_OFF) {
+    requestScalePowerOff();
+    return true;
   }
   portENTER_CRITICAL(&scaleDebugMux);
   const bool busy = scaleDebugPending;
@@ -1347,7 +1351,7 @@ bool enqueueScaleDebugCommand(BookooDebugAction action, uint8_t beepLevel) {
   return !busy;
 }
 
-bool takeScaleDebugCommand(BookooDebugAction &action, uint8_t &beepLevel) {
+bool takeScaleDebugCommand(ScaleDebugAction &action, uint8_t &beepLevel) {
   bool pending = false;
   uint32_t connectionGeneration = 0;
   portENTER_CRITICAL(&scaleDebugMux);
@@ -1357,7 +1361,7 @@ bool takeScaleDebugCommand(BookooDebugAction &action, uint8_t &beepLevel) {
     beepLevel = scaleDebugBeepLevel;
     connectionGeneration = scaleDebugConnectionGeneration;
     scaleDebugPending = false;
-    scaleDebugAction = BookooDebugAction::START;
+    scaleDebugAction = ScaleDebugAction::START;
     scaleDebugBeepLevel = 0;
     scaleDebugConnectionGeneration = 0;
   }
@@ -1370,14 +1374,12 @@ bool takeScaleDebugCommand(BookooDebugAction &action, uint8_t &beepLevel) {
       connectionGeneration == 0 ||
       connectionGeneration != link.connectionGeneration ||
       scalePowerOffBlocksGeneration(connectionGeneration)) {
-    static const char *const actionNames[] = {
-        "start", "stop", "tare", "combined", "beep", "volume"};
     const size_t actionIndex = static_cast<size_t>(action);
     char detail[DEBUG_EVENT_TEXT_CAPACITY];
     snprintf(detail, sizeof(detail),
              "stale scale event rejected: debug=%s reason=%s gen=%lu/%lu",
-             actionIndex < sizeof(actionNames) / sizeof(actionNames[0])
-                 ? actionNames[actionIndex] : "unknown",
+             actionIndex < std::size(SCALE_DEBUG_ACTION_NAMES)
+                 ? SCALE_DEBUG_ACTION_NAMES[actionIndex] : "unknown",
              link.state != ScaleLinkState::CONNECTED ? "disconnected" :
              connectionGeneration == 0 ? "missing generation" :
              connectionGeneration != link.connectionGeneration
@@ -1392,14 +1394,14 @@ bool takeScaleDebugCommand(BookooDebugAction &action, uint8_t &beepLevel) {
   return true;
 }
 
-void executeScaleDebugCommand(BookooDebugAction action, uint8_t beepLevel) {
+void executeScaleDebugCommand(ScaleDebugAction action, uint8_t beepLevel) {
   if (!scale.isConnected()) {
     updateWorkerLinkState();
     setScaleLinkState(ScaleLinkState::DISCONNECTED);
     addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_DEBUG_FAILED);
     return;
   }
-  if (!scaleHasVolumeControl()) {
+  if (!scaleDebugActionSupported(scale.features(), action)) {
     addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_DEBUG_UNSUPPORTED);
     return;
   }
@@ -1407,23 +1409,27 @@ void executeScaleDebugCommand(BookooDebugAction action, uint8_t beepLevel) {
   uint32_t generation = scaleConnectionGenerationNow();
   const ScaleCommandAdmission admission{approveScaleGeneration, &generation};
   switch (action) {
-    case BookooDebugAction::START:
+    case ScaleDebugAction::START:
       result = scale.startTimer(&admission);
       break;
-    case BookooDebugAction::STOP:
+    case ScaleDebugAction::STOP:
       result = scale.stopTimer(&admission);
       break;
-    case BookooDebugAction::TARE:
-    case BookooDebugAction::COMBINED:
-      if (action == BookooDebugAction::COMBINED &&
-          !scale.features().has(ScaleFeatureCombinedTareStart)) {
-        addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_DEBUG_UNSUPPORTED);
-        return;
-      }
+    case ScaleDebugAction::RESET:
+      result = scale.resetTimer(&admission);
+      break;
+    case ScaleDebugAction::KEEP_AWAKE:
+      result = scale.features().has(ScaleFeatureAutoOffReset) ? scale.resetAutoOff()
+                                                              : scale.heartbeat();
+      break;
+    case ScaleDebugAction::POWER_OFF:  // requestScalePowerOff owns it.
+      return;
+    case ScaleDebugAction::TARE:
+    case ScaleDebugAction::COMBINED:
       scaleProfileNoteEvent(ScaleProfileEvent::TARE_REQUEST, millis(),
                             {.connectionGeneration = generation,
                              .arg2 = static_cast<uint32_t>(ScaleProfileTareOrigin::MANUAL)});
-      result = action == BookooDebugAction::TARE
+      result = action == ScaleDebugAction::TARE
                    ? scale.tare(&admission)
                    : scale.tareStartTimer(&admission);
       scaleProfileNoteEvent(
@@ -1431,18 +1437,10 @@ void executeScaleDebugCommand(BookooDebugAction action, uint8_t beepLevel) {
                                  : ScaleProfileEvent::TARE_WRITE_FAILED,
           millis(), {.connectionGeneration = generation});
       break;
-    case BookooDebugAction::BEEP:
-      if (!scale.features().has(ScaleFeatureIndependentBeep)) {
-        addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_DEBUG_UNSUPPORTED);
-        return;
-      }
+    case ScaleDebugAction::BEEP:
       result = scale.beepWithoutStateChange(&admission);
       break;
-    case BookooDebugAction::VOLUME:
-      if (!scale.features().has(ScaleFeatureVolume)) {
-        addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_DEBUG_UNSUPPORTED);
-        return;
-      }
+    case ScaleDebugAction::VOLUME:
       result = scale.setBeepLevel(beepLevel, &admission);
       break;
   }
@@ -1450,8 +1448,8 @@ void executeScaleDebugCommand(BookooDebugAction action, uint8_t beepLevel) {
       result == ScaleCommandResult::InvalidArgument) {
     serialTraceCategoryf(LogLevel::WARNING, DebugCategory::SCALE,
                          "Scale command not sent: %s%u is unsupported by this model",
-                         action == BookooDebugAction::VOLUME ? "volume level " : "action ",
-                         action == BookooDebugAction::VOLUME
+                         action == ScaleDebugAction::VOLUME ? "volume level " : "action ",
+                         action == ScaleDebugAction::VOLUME
                                  ? static_cast<unsigned>(beepLevel)
                                  : static_cast<unsigned>(action));
     addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_DEBUG_UNSUPPORTED);
@@ -1460,7 +1458,7 @@ void executeScaleDebugCommand(BookooDebugAction action, uint8_t beepLevel) {
   const bool succeeded = scaleCommandOk(result);
   yieldBetweenScaleAttOps();
   if (result != ScaleCommandResult::Deferred &&
-      (action == BookooDebugAction::TARE || action == BookooDebugAction::COMBINED)) {
+      (action == ScaleDebugAction::TARE || action == ScaleDebugAction::COMBINED)) {
     // Debug commands bypass the normal pre-tare capture contract.
     ScaleEvent event;
     event.type = ScaleEventType::REFERENCE_CHANGED;
@@ -2981,7 +2979,7 @@ void scaleWorkerTask(void *) {
                                     DebugCode::SCALE_BEEP_UNSUPPORTED);
             finishScaleSection(ScaleWorkerPhase::COMMANDS);
           } else {
-            BookooDebugAction debugAction = BookooDebugAction::START;
+            ScaleDebugAction debugAction = ScaleDebugAction::START;
             uint8_t debugLevel = 0;
             if (takeScaleDebugCommand(debugAction, debugLevel)) {
               executeScaleDebugCommand(debugAction, debugLevel);

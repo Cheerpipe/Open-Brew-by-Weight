@@ -454,6 +454,8 @@ void publishControlStatus() {
   }
   next.scaleModel = scaleLink.state == ScaleLinkState::CONNECTED
                         ? scaleLink.model : ScaleModel::Unknown;
+  next.scaleFeatures = scaleLink.state == ScaleLinkState::CONNECTED
+                           ? static_cast<uint16_t>(scaleLink.features.flags) : 0;
   copyCString(next.preferredScaleMac, sizeof(next.preferredScaleMac), preferredMac);
   copyCString(next.preferredScaleName, sizeof(next.preferredScaleName), preferredName);
   next.scaleMacCachePauseRemainingMs = macPauseRemainingMs;

@@ -58,7 +58,7 @@
   const owned = body(network, 'esp_err_t OpenBrewByWeightNetwork::ownedApiHandler(');
   for (const handler of ['heapMapDownloadHandler', 'auditVerboseHandler', 'clearResetHistoryHandler',
                          'taskProfilerHandler', 'scaleProfileHandler', 'loopMaxResetHandler',
-                         'scaleGapMaxResetHandler', 'scaleTareHandler']) {
+                         'scaleGapMaxResetHandler', 'scaleActionHandler']) {
     assert.match(owned, new RegExp(`${handler},\\s*false, false,\\s*true\\}`), handler);
   }
   assert.ok(codeIncludes(owned, 'if(matched->diagnostic&&!self.diagnosticPageEnabled()&&' +

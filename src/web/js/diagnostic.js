@@ -332,6 +332,11 @@ function applyScaleCommands(scale) {
       ? __WEBUI_TEXT__("diagnostic.ultra_charging_note")
       : "";
 }
+// Every action button stays visible; only the ones the connected scale takes work.
+function applyScaleActions(scale) {
+  for (const b of $("scaleActionButtons").children)
+    b.disabled = !R.webUiOwner || !(scale.actions || []).includes(b.dataset.scaleAction);
+}
 function formatWallTime(unixSec, tz) {
   return R.formatWallTimeLocal(unixSec + tz * 60);
 }
@@ -2396,6 +2401,7 @@ export function applyStatus(s) {
   if (s.companion) renderCompanionDiagnostic(s.companion);
   const sc = s.scale || {};
   applyScaleCommands(sc);
+  applyScaleActions(sc);
   applyDiagnosticGuards(s);
   applyTaskProfiler(s.tasks);
   const p = s.scaleProfile;
@@ -2577,6 +2583,15 @@ export function init() {
       R.command("/api/v1/diagnostic/scale-profile", { action: "delete" }),
     );
   $("scaleProfileDownloadButton").onclick = () => R.downloadScaleProfile();
+  for (const b of $("scaleActionButtons").children)
+    b.onclick = () =>
+      R.command(
+        "/api/v1/diagnostic/scale-action",
+        { action: b.dataset.scaleAction },
+        false,
+        "",
+        __WEBUI_TEXT__("diagnostic.scale_action_failed"),
+      );
   $("scaleProfileAuto").onchange = () => R.noteEdit(autosave.profileAuto, 300);
   $("heapMapDownload").onclick = () => (downloadHeapMap(), false);
   $("shotStorage").addEventListener("toggle", loadShotStorage);

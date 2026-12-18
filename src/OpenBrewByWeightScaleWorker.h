@@ -158,7 +158,22 @@ bool setScaleFriendlyName(const char *mac, const char *name);
 void clearPreferredScaleCache();
 void requestScalePreferenceModeReset();
 
-bool enqueueScaleDebugCommand(BookooDebugAction action, uint8_t beepLevel);
+// Wire names in enum order; Diagnostic offers every one except volume.
+inline constexpr const char *SCALE_DEBUG_ACTION_NAMES[] = {
+    "start", "stop", "tare", "tare_start", "beep", "volume", "reset",
+    "keep_awake", "power_off"};
+// Whether the connected scale's protocol can carry the action at all.
+inline bool scaleDebugActionSupported(const ScaleFeatureSet &features,
+                                      ScaleDebugAction action) {
+  static constexpr uint32_t needs[] = {
+      ScaleFeatureStartTimer, ScaleFeatureStopTimer, ScaleFeatureTare,
+      ScaleFeatureCombinedTareStart, ScaleFeatureIndependentBeep,
+      ScaleFeatureVolume, ScaleFeatureResetTimer,
+      ScaleFeatureAutoOffReset | ScaleFeatureHeartbeat, ScaleFeaturePowerOff};
+  const size_t index = static_cast<size_t>(action);
+  return index < sizeof(needs) / sizeof(needs[0]) && (features.flags & needs[index]) != 0;
+}
+bool enqueueScaleDebugCommand(ScaleDebugAction action, uint8_t beepLevel);
 bool scaleHasVolumeControl();
 
 void requestScaleBrewBeep(uint32_t cycleId);
