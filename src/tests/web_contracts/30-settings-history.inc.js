@@ -830,7 +830,7 @@ if (!codeIncludes(ui, 'id="shotTable"') ||
     !codeIncludes(ui, 'id="exportShotsButton"') ||
     // D1: Clear lives in Admin, not on Stats.
     codeIncludes(ui, 'id="clearShotsButton"') ||
-    !html.includes('id="clearShotHistoryButton" class="btnGlyph mutable btnInvert"') ||
+    !html.includes('id="clearShotHistoryButton" class="inlineAction mutable"') ||
     // The generic invert rule follows the glass-bar button rule, so it wins there too.
     !(css.indexOf('.btnGlyph.btnInvert{background:var(--pri)') > css.indexOf('.glassBar>.btnGlyph{')) ||
     !codeIncludes(ui, '"/api/v1/stats/clear","CLEAR_SHOT_LOG"') ||
@@ -1235,7 +1235,7 @@ if (!shellHtml.includes('href="/history" data-route="/history"') ||
     !partialHtml.history.includes('class="shotSort"') ||
     // D1: Clear lives in Admin, not on History.
     partialHtml.history.includes('id="clearHistoryButton"') ||
-    !partialHtml.admin.includes('id="clearActivationHistoryButton" class="btnGlyph mutable btnInvert"') ||
+    !partialHtml.admin.includes('id="clearActivationHistoryButton" class="inlineAction mutable"') ||
     !css.includes('#historyTable{') ||
     !css.includes('#historySentinel{min-height:1px') ||
     css.includes('.panelState{') ||

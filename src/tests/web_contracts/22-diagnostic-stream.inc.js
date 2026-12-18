@@ -672,7 +672,8 @@
   // only through the companion, asks first, posts through the shared Web UI
   // session helper; Diagnostic needs no word of it, since every entry starts
   // its view over from the newest page.
-  assert(partialHtml.admin.includes('id="clearLogHistoryButton" class="btnGlyph mutable btnInvert" type="button" hidden') &&
+  assert(partialHtml.admin.includes('id="clearLogHistoryButton" class="inlineAction mutable" type="button" hidden') &&
+         css.includes('.recordsList li:has(>[hidden]){display:none}') &&
          !partialHtml.diagnostic.includes('logDeleteButton') &&
          codeIncludes(viewJs.admin, '$("clearLogHistoryButton").hidden=!here?.paired') &&
          codeIncludes(viewJs.admin, 'await R.companionLog("/__companion/log/delete",{});R.message(') &&

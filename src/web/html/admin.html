@@ -1075,18 +1075,23 @@
   <details data-g="records" class="cfgGroup">
     <summary>{{webui:admin.records}}</summary>
     <p>{{webui:admin.records_hint}}</p>
-    <div class="btnBar">
-      <button id="clearShotHistoryButton" class="btnGlyph mutable btnInvert" type="button">
-        <span class="g" aria-hidden="true">×</span
-        ><span class="t">{{webui:admin.clear_shot_history}}</span></button
-      ><button id="clearActivationHistoryButton" class="btnGlyph mutable btnInvert" type="button">
-        <span class="g" aria-hidden="true">×</span
-        ><span class="t">{{webui:admin.clear_activation_history}}</span></button
-      ><button id="clearLogHistoryButton" class="btnGlyph mutable btnInvert" type="button" hidden>
-        <span class="g" aria-hidden="true">×</span
-        ><span class="t">{{webui:admin.clear_log_history}}</span>
-      </button>
-    </div>
+    <ul class="recordsList">
+      <li>
+        <button id="clearShotHistoryButton" class="inlineAction mutable" type="button">
+          {{webui:admin.clear_shot_history}}
+        </button>
+      </li>
+      <li>
+        <button id="clearActivationHistoryButton" class="inlineAction mutable" type="button">
+          {{webui:admin.clear_activation_history}}
+        </button>
+      </li>
+      <li>
+        <button id="clearLogHistoryButton" class="inlineAction mutable" type="button" hidden>
+          {{webui:admin.clear_log_history}}
+        </button>
+      </li>
+    </ul>
   </details>
   <details data-g="reset" class="cfgGroup">
     <summary>{{webui:admin.factory_reset}}</summary>

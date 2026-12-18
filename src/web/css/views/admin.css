@@ -28,6 +28,29 @@
   list-style: none;
 }
 
+/* Admin → Shot, activation and log history: rare clears, so a quiet list of
+   links; a clear the screen cannot offer hides its whole item. */
+.recordsList {
+  margin: 0.5rem 0 0.25rem;
+  padding-left: 1.3rem;
+}
+
+.recordsList li::marker {
+  color: var(--mu);
+}
+
+.recordsList li:has(> [hidden]) {
+  display: none;
+}
+
+.recordsList .inlineAction {
+  min-height: var(--tap);
+  color: var(--ac);
+  font-weight: 600;
+  text-align: left;
+  text-underline-offset: 0.2em;
+}
+
 .dev {
   display: flex;
   flex-wrap: wrap;
