@@ -306,7 +306,8 @@ bool OpenBrewByWeightNetwork::companionTraceFrame() {
   CompanionBase64Stream stream;
   stream.out = out;
   stream.capacity = NetworkWorkBuf::kStatusJson - 2;
-  stream.used = used + strlen("\"r\":\"ok\",\"d\":\"");
+  constexpr std::string_view okHead = "\"r\":\"ok\",\"d\":\"";
+  stream.used = used + okHead.size();
   const ShotTraceRead read = callbacks_.streamShotTrace == nullptr ? ShotTraceRead::UNAVAILABLE
       : callbacks_.streamShotTrace(id, boot, end, 0, shotTraceDownloadChunk,
                                    sizeof(shotTraceDownloadChunk), companionTraceSink, &stream);
@@ -317,7 +318,7 @@ bool OpenBrewByWeightNetwork::companionTraceFrame() {
                        : read == ShotTraceRead::PENDING ? "saving"
                                                         : "error";
   if (ok) {
-    memcpy(out + head, "\"r\":\"ok\",\"d\":\"", strlen("\"r\":\"ok\",\"d\":\""));
+    okHead.copy(out + head, okHead.size());
     used = stream.used;
     out[used++] = '"';
   } else {

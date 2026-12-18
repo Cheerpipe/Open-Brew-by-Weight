@@ -655,8 +655,8 @@ esp_err_t OpenBrewByWeightNetwork::debugExportHandler(httpd_req_t *request) {
            static_cast<unsigned long>(c.largestFreeHeapBlockBytes),
            static_cast<unsigned long>(c.internalHeapAllocatedBlocks),
            static_cast<unsigned long>(c.internalHeapFreeBlocks),
-           static_cast<unsigned long>(c.internalHeapAllocatedBlocks +
-                                      c.internalHeapFreeBlocks),
+           static_cast<unsigned long>(c.internalHeapAllocatedBlocks) +
+               c.internalHeapFreeBlocks,
            static_cast<unsigned>(c.internalHeapFragmentationPermille),
            static_cast<unsigned long>(c.psramSizeBytes),
            static_cast<unsigned long>(c.psramFreeBytes),

@@ -765,15 +765,16 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkInbound(
     machineIntegrationCompanionCredentials(first, flag);
   } else if (!strcmp(type, "res") && jsonUint32(frame, "id", first) &&
              jsonString(frame, "r", text, sizeof(text), false) &&
-             ((flag = !strcmp(text, "accepted")) || !strcmp(text, "failed")) &&
+             (!strcmp(text, "accepted") || !strcmp(text, "failed")) &&
              // An absent `http` leaves the status at 0.
              (!jsonFieldPresent(frame, "http") ||
               (jsonUint32(frame, "http", second) && second <= UINT16_MAX))) {
     // `err`: the machine refused a command already answered as accepted.
+    const bool accepted = !strcmp(text, "accepted");
     char refusal[48] = {};
     machineIntegrationCompanionCommandResult(
-        first, flag, static_cast<uint16_t>(second),
-        !flag && jsonString(frame, "err", refusal, sizeof(refusal), false) ? refusal : nullptr);
+        first, accepted, static_cast<uint16_t>(second),
+        !accepted && jsonString(frame, "err", refusal, sizeof(refusal), false) ? refusal : nullptr);
   } else if (!strcmp(type, "st") && jsonString(frame, "k", text, sizeof(text), false) &&
              (!strcmp(text, "full") || !strcmp(text, "push") || !strcmp(text, "read")) &&
              jsonUint32(frame, "ep", first) &&

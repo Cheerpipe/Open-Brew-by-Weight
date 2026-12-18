@@ -366,7 +366,7 @@
       '"scale.streamState"', '"scale.timerMs"', '"scale.observedWeightG"', '"laMarzocco.powerState"'])
     assert(!diagRegion.includes('delta.field(' + field), 'Home-owned path repeated by Diagnostic: ' + field);
   assert(homeStream.includes('control.scaleAvailable && control.currentTimerValid') &&
-      homeStream.includes('control.currentTimerMs / 100 * 100'),
+      homeStream.includes('control.currentTimerMs) / 100 * 100'),
       'the timer keeps the Home projection 0.1 s quantization');
   assert(diagRegion.includes('static_cast<uint32_t>(millis() - micra.sampleAtMs) / 1000 * 1000'),
       'the Micra sample age must quantize to whole seconds so an idle stream'

@@ -36,8 +36,8 @@ bool sendShotTraceChunk(void *context, const uint8_t *data, size_t bytes, uint32
       httpd_resp_set_hdr(response.request, "Cache-Control", "private, max-age=31536000, immutable");
     }
   }
-  return httpd_resp_send_chunk(response.request, reinterpret_cast<const char *>(data), bytes) ==
-         ESP_OK;
+  return httpd_resp_send_chunk(response.request, reinterpret_cast<const char *>(data),
+                               static_cast<ssize_t>(bytes)) == ESP_OK;
 }
 
 // id, boot and end: the shot's summary identity (id 0, end 0 for an
@@ -65,7 +65,7 @@ struct ShotTraceJson {
   bool ok;
   void flush() {
     ok = ok && httpd_resp_send_chunk(request, reinterpret_cast<const char *>(shotTraceDownloadChunk),
-                                     used) == ESP_OK;
+                                     static_cast<ssize_t>(used)) == ESP_OK;
     used = 0;
   }
   void add(const char *text) {

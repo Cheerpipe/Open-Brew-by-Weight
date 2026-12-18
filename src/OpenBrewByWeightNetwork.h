@@ -67,7 +67,7 @@ constexpr size_t kNetworkLogBatchSize = 32;
 
 struct WifiScanNetwork {
   char ssid[WIFI_SSID_CAPACITY] = {};
-  int32_t rssi = 0;
+  int8_t rssi = 0;
   uint8_t channel = 0;
   bool open = false;
 };
@@ -183,16 +183,6 @@ inline uint8_t wifiRssiToSignalQualityPct(int32_t rssi) {
     return 100;
   }
   return static_cast<uint8_t>(2 * (rssi + 100));
-}
-
-inline int8_t clampWifiRssi(int32_t rssi) {
-  if (rssi < -128) {
-    return -128;
-  }
-  if (rssi > 127) {
-    return 127;
-  }
-  return static_cast<int8_t>(rssi);
 }
 
 struct NetworkWorkBuf;

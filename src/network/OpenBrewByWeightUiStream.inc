@@ -439,7 +439,7 @@ esp_err_t OpenBrewByWeightNetwork::uiStreamHandler(httpd_req_t *request) {
             session->statsKnownTag = tag ? static_cast<uint32_t>(tag->valuedouble) : 0;
             session->statsWindow = scoped ? scope : SHOT_LOG_STATS_WINDOW;
             session->statsPresetChoice =
-                preset ? static_cast<int16_t>(preset->valueint) : -1;
+                static_cast<int16_t>(preset ? preset->valueint : -1);
             if (offset)
               session->statsOffset = static_cast<size_t>(offset->valueint);
             if (limit)
@@ -789,10 +789,10 @@ bool OpenBrewByWeightNetwork::sendShotCard(UiStreamSession &session,
                   "{\"v\":1,\"boot\":%lu,\"seq\":%lu,\"snapshot\":true,\"cycle\":%lu,"
                   "\"cursor\":%u",
                   static_cast<unsigned long>(control.bootId),
-                  static_cast<unsigned long>(session.sequence + 1),
+                  static_cast<unsigned long>(session.sequence) + 1,
                   static_cast<unsigned long>(card.cycleId), curve.count)
             : statusJsonAppend(&used, "{\"seq\":%lu,\"cursor\":%u",
-                  static_cast<unsigned long>(session.sequence + 1), curve.count)) ||
+                  static_cast<unsigned long>(session.sequence) + 1, curve.count)) ||
       (envelope && !statusJsonAppend(&used, ",\"stale\":%s,\"phase\":\"%s\"",
                                      stale ? "true" : "false", phase)) ||
       !statusJsonAppend(&used, ",\"card\":{"))

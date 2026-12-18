@@ -658,12 +658,12 @@ class TaskProfiler {
       return;
     }
     uint32_t ignoredTotal = 0;
-    const int64_t captureStartedUs = esp_timer_get_time();
+    const uint64_t captureStartedUs = static_cast<uint64_t>(esp_timer_get_time());
     noteGapActivity(GapActivity::TASK_SNAPSHOT, true,
                     static_cast<uint32_t>(captureStartedUs / 1000));
     const UBaseType_t count = uxTaskGetSystemState(
         workspace_->capture, TASK_PROFILER_MAX_TRACKED, &ignoredTotal);
-    const int64_t captureEndedUs = esp_timer_get_time();
+    const uint64_t captureEndedUs = static_cast<uint64_t>(esp_timer_get_time());
     noteGapActivity(GapActivity::TASK_SNAPSHOT, false,
                     static_cast<uint32_t>(captureEndedUs / 1000));
     if (count == 0) {

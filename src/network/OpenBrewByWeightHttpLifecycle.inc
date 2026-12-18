@@ -42,7 +42,7 @@ void OpenBrewByWeightNetwork::processAcceptedCommands() {
         acceptedCommandRetryAtMs_ =
             now + COMMAND_RETRY_MIN_MS * acceptedCommandAttempts_;
         log(DebugCategory::SECURITY, DebugCode::COMMAND_RETRY,
-            acceptedCommand_.requestId, acceptedCommandAttempts_);
+            static_cast<int32_t>(acceptedCommand_.requestId), acceptedCommandAttempts_);
         return;
       }
       recordCommandResult(acceptedCommand_.requestId,
@@ -144,7 +144,7 @@ void OpenBrewByWeightNetwork::processAcceptedMaintenanceCommand(uint32_t now) {
           COMMAND_RETRY_MIN_MS * acceptedCommandAttempts_;
       acceptedCommandRetryAtMs_ = now + backoff;
       log(DebugCategory::SECURITY, DebugCode::COMMAND_RETRY,
-          acceptedCommand_.requestId, acceptedCommandAttempts_);
+          static_cast<int32_t>(acceptedCommand_.requestId), acceptedCommandAttempts_);
       return;
     }
     if (acceptedCommand_.type == WebCommandType::SAVE_WEBHOOK) {
@@ -155,7 +155,7 @@ void OpenBrewByWeightNetwork::processAcceptedMaintenanceCommand(uint32_t now) {
     }
     (void)enqueueMaintenanceCompletion(acceptedCommand_, false);
     log(DebugCategory::SECURITY, DebugCode::COMMAND_FAILED,
-        acceptedCommand_.requestId, acceptedCommandAttempts_);
+        static_cast<int32_t>(acceptedCommand_.requestId), acceptedCommandAttempts_);
     acceptedCommandPending_ = false;
     acceptedCommand_ = WebCommand{};
     return;

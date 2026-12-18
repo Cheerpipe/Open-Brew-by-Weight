@@ -829,7 +829,7 @@ float postStopCeilingG(const PendingShotFinalize &pending, uint32_t atMs) {
 // a late cup must stand half a minimum cup above the lowest accepted reading
 // of the second before that window started, both in shot coordinates.
 bool cupPlacementIsStep(float weight, uint32_t placementStartedAtMs) {
-  const float startS = ticksSince(placementStartedAtMs, shot.startMs) / 1000.0f;
+  const float startS = static_cast<float>(ticksSince(placementStartedAtMs, shot.startMs)) / 1000.0f;
   float baseG = INFINITY;
   for (size_t i = shot.datapoints; i-- > 0;) {
     if (shot.timeS[i] >= startS) continue;
@@ -1151,7 +1151,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
         deltaMs = 1;
       }
       const float allowedDelta = AUTOMATION_WEIGHT_SLEW_ALLOWANCE_G +
-          MAX_AUTOMATION_WEIGHT_SLEW_G_PER_S * deltaMs / 1000.0f;
+          MAX_AUTOMATION_WEIGHT_SLEW_G_PER_S * static_cast<float>(deltaMs) / 1000.0f;
       plausible = fabsf(weight - session.lastAcceptedWeightG) <= allowedDelta;
     }
   }
@@ -1198,7 +1198,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
       } else {
         const float allowedIncrease = AUTOMATION_WEIGHT_SLEW_ALLOWANCE_G +
             MAX_AUTOMATION_WEIGHT_SLEW_G_PER_S *
-                static_cast<uint32_t>(signedDelta) / 1000.0f;
+                static_cast<float>(signedDelta) / 1000.0f;
         const float change = weight - session.recoveryLastWeightG;
         recoveryPlausible = (!dropFloor || change >= -MAX_RECOVERY_WEIGHT_DROP_G) &&
                             change <= allowedIncrease;

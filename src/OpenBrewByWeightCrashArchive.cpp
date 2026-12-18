@@ -213,12 +213,12 @@ void IRAM_ATTR crashArchiveRecordPanicFrame(int core, const void *pc, const void
   // The first PC may be bad on an instruction fetch fault; that alone does
   // not make the backtrace corrupt.
   bool corrupt = !(esp_stack_ptr_is_sane(walk.sp) &&
-                   (esp_ptr_executable(reinterpret_cast<void *>(address)) ||
+                   (esp_ptr_executable(__builtin_bit_cast(void *, address)) ||
                     exception->exccause == EXCCAUSE_INSTR_PROHIBITED));
   for (uint32_t frames = 100; frames-- > 0 && walk.next_pc != 0 && !corrupt;) {
     if (!esp_backtrace_get_next_frame(&walk)) corrupt = true;
     address = esp_cpu_process_stack_pc(walk.pc);
-    if (esp_ptr_executable(reinterpret_cast<void *>(address))) {
+    if (esp_ptr_executable(__builtin_bit_cast(void *, address))) {
       info.backtrace[info.backtrace_len++] = address;
       if (info.backtrace_len == CRASH_ADDRESS_CAPACITY) break;
     }

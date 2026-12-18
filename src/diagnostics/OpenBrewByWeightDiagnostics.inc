@@ -236,9 +236,8 @@ void publishControlStatus() {
   const corridor::LossDeadline scaleLossProjection =
       idleScaleLossDeadline(activeShotPreset(presetBank));
   // The curve source is control-task owned: refresh it outside the lock.
-  if (session.active) shotCurveSampler.snapshot(statusLiveCurve);
-  else if (!homeCycleResult.valid) resetShotCurveRecord(statusLiveCurve);
-  else if (pendingFinalize.cycleId == homeCycleResult.cycleId)
+  if (!session.active && !homeCycleResult.valid) resetShotCurveRecord(statusLiveCurve);
+  else if (!session.active && pendingFinalize.cycleId == homeCycleResult.cycleId)
     copyShotCurve(statusLiveCurve, pendingFinalize.curve);
   else shotCurveSampler.snapshot(statusLiveCurve);
   if (recordStatusPhases)
@@ -345,7 +344,7 @@ void publishControlStatus() {
   next.currentFlowRateCgS = next.currentFlowRateValid
       ? static_cast<int16_t>(lroundf(std::fmax(-32767.0f,
             std::fmin(32767.0f, scaleLink.flowRateGps * 100.0f))))
-      : 0;
+      : int16_t{0};
   next.scaleConnectionGeneration = scaleLink.connectionGeneration;
   next.scalePacketSequence = scaleLink.packetSequence;
   next.scalePacketGaps = scaleLink.packetGaps;
@@ -431,7 +430,7 @@ void publishControlStatus() {
   next.homePending = pendingFinalize.pending && !session.active &&
                      pendingFinalize.cycleId == next.homeCycle.cycleId;
   if (next.homePending && pendingFinalize.curve.count > 0) {
-    next.homeCycle.currentWeightG = pendingFinalize.curve.lastWeightCg / 100.0f;
+    next.homeCycle.currentWeightG = static_cast<float>(pendingFinalize.curve.lastWeightCg) / 100.0f;
     next.homeCycle.weightValid = weightFresh;
   }
   next.lastGoodShotHistoryLinked = statusLastGoodLinked;
@@ -508,7 +507,7 @@ void publishControlStatus() {
     next.cycleSlowExtractionExtended = session.slowExtractionExtended;
     next.cycleTargetReachedEarly = session.targetReachedEarly;
     // The live cut line f(t) (the planned stop weight before the drip offset).
-    next.cycleActiveStopWeightG = cutLineNowDg() / 10.0f;
+    next.cycleActiveStopWeightG = static_cast<float>(cutLineNowDg()) / 10.0f;
     next.cycleExpectedEndMs = shot.expectedEndS < NO_CUT_PREDICTION_S
         ? static_cast<uint32_t>(shot.expectedEndS * 1000.0f) : 0U;
     next.cycleForecastEndMs = session.predictor.fcSmoother.shownMs >= 0

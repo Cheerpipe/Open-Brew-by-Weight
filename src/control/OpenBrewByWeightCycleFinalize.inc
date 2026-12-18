@@ -523,19 +523,18 @@ uint32_t commitPendingShotLog(const PendingShotFinalize &snapshot, float finalWe
     record.errorCg = shotLogWeightToCentigrams(
         finalWeightG - (shotLogWeightIsMissing(record.cutLineCg)
                             ? goalWeightDgToGrams(snapshot.goalWeightDg)
-                            : record.cutLineCg / 100.0f));
+                            : static_cast<float>(record.cutLineCg) / 100.0f));
     if (snapshot.firstDropDs != SHOT_LOG_METRIC_MISSING &&
         (weightSource == ActualWeightSource::POST_DRIP ||
          weightSource == ActualWeightSource::LAST_KNOWN)) {
-      const float durationS = snapshot.durationDs / 10.0f;
-      const float firstDropS = snapshot.firstDropDs / 10.0f;
+      const float durationS = static_cast<float>(snapshot.durationDs) / 10.0f;
+      const float firstDropS = static_cast<float>(snapshot.firstDropDs) / 10.0f;
       const float brewS = durationS - firstDropS;
       const float deltaG = finalWeightG - snapshot.scaleBaselineG;
       if (brewS > 0.5f && deltaG > 0.0f) {
         const float flowGs = deltaG / brewS;
         if (std::isfinite(flowGs) && flowGs >= 0.0f && flowGs <= 655.35f) {
-          record.avgFlowCgS =
-              static_cast<uint16_t>(flowGs * 100.0f + 0.5f);
+          record.avgFlowCgS = static_cast<uint16_t>(lroundf(flowGs * 100.0f));
         }
       }
     }

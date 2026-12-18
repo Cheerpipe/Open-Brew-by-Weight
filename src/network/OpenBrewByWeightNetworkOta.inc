@@ -876,7 +876,7 @@ const char *otaResultHttpStatus(OtaResult result) {
     case OtaResult::SAFETY_LOST:
     case OtaResult::NO_IDENTITY:
     case OtaResult::NOTHING_STAGED:
-    case OtaResult::COMMITTED: return STATUS_CONFLICT;
+    case OtaResult::COMMITTED:
     case OtaResult::SESSION_REQUIRED:
     case OtaResult::SESSION_CONFLICT:
     case OtaResult::SESSION_IDENTITY_MISMATCH:

@@ -62,7 +62,7 @@ void invalidateBbwEvidenceOnRecipeChange(ShotPreset previous, const ShotPreset &
   previous.doseDg = next.doseDg;
   previous.grindHintsEnabled = next.grindHintsEnabled;
   previous.ratioLinked = next.ratioLinked;
-  if (memcmp(&previous, &next, sizeof(previous)) != 0)
+  if (previous != next)
     bbwLearningBank.invalidate(next.id, presetBank);
 }
 
@@ -663,8 +663,7 @@ void processWebCommand(const WebCommand &command) {
       // A recipe edit, a restore or a deletion may have changed the learning
       // memory; an unchanged copy costs no flash write.
       stageBbwLearning();
-      const bool presetChanged =
-          memcmp(&quickBefore.presets, &presetBank, sizeof(presetBank)) != 0;
+      const bool presetChanged = quickBefore.presets != presetBank;
       RuntimeConfig candidate = runtimeConfig;
       // The deleted preset cannot stay the scale-connect default: fall back
       // to "keep the last preset" (same policy as the boot repair).
@@ -730,9 +729,6 @@ void processWebCommand(const WebCommand &command) {
       return;
 
     case WebCommandType::PERSIST_RUNTIME:
-      rejectWebCommand(command);
-      return;
-
     case WebCommandType::CLEAR_SHOT_LOG:
       rejectWebCommand(command);
       return;

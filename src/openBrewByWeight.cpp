@@ -55,6 +55,7 @@
 #include <esp_timer.h>
 #include <soc/gpio_reg.h>
 #include <soc/soc.h>
+#include <bit>
 #include <cmath>
 #include "OpenBrewByWeightNetwork.h"
 #include "OpenBrewByWeightOta.h"

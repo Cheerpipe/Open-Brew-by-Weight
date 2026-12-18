@@ -2,7 +2,7 @@ namespace {
 
 bool crashTarChunk(httpd_req_t *request, const void *data, size_t length) {
   return httpd_resp_send_chunk(request, static_cast<const char *>(data),
-                               length) == ESP_OK;
+                               static_cast<ssize_t>(length)) == ESP_OK;
 }
 
 bool crashTarHeader(httpd_req_t *request, const char *name, size_t length) {

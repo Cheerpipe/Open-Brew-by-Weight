@@ -15,6 +15,7 @@
 #include <host/ble_hs.h>
 
 #include <atomic>
+#include <bit>
 #include <cstring>
 #include <new>
 
@@ -62,7 +63,7 @@ std::atomic<BleLease> gTurn{0};      // Returned from callbacks too.
 std::atomic<void (*)()> gWake{nullptr};
 
 uint32_t numberOf(void *arg) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(arg)); }
-void *argument(uint32_t number) { return reinterpret_cast<void *>(static_cast<uintptr_t>(number)); }
+void *argument(uint32_t number) { return std::bit_cast<void *>(static_cast<uintptr_t>(number)); }
 uint32_t nextNumber() {
   if (++gLastNumber == 0) ++gLastNumber;
   return gLastNumber;

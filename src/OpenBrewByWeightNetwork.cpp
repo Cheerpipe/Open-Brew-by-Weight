@@ -53,6 +53,7 @@
 #include <float.h>
 #include <new>
 #include <numeric>
+#include <string_view>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -327,7 +328,6 @@ constexpr const char *STATUS_FORBIDDEN = "403 Forbidden";
 constexpr const char *STATUS_TOO_LARGE = "413 Content Too Large";
 constexpr const char *STATUS_SERVER_ERROR = "500 Internal Server Error";
 constexpr const char *DEVICE_PASSWORD_HEADER = "X-Device-Password";
-constexpr const char *OTA_ALLOW_DOWNGRADE_HEADER = "X-OTA-Allow-Downgrade";
 constexpr const char *OTA_TRANSFER_HEADER = "X-OTA-Transfer";
 constexpr const char *OTA_OFFSET_HEADER = "X-OTA-Offset";
 constexpr const char *OTA_LENGTH_HEADER = "X-OTA-Length";

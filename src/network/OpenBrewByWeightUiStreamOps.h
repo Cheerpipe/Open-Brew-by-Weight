@@ -45,7 +45,7 @@ inline bool uiStreamParseHistoryTypes(const cJSON *types, uint8_t &out) {
     if (!cJSON_IsString(item)) return false;
     uint8_t type = 0;
     while (type <= kLast &&
-           strcmp(item->valuestring, historyTypeName(static_cast<HistoryType>(type))))
+           strcmp(item->valuestring, historyTypeName(static_cast<HistoryType>(type))) != 0)
       ++type;
     if (type > kLast) return false;
     mask |= static_cast<uint8_t>(1U << type);

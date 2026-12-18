@@ -80,9 +80,10 @@ inline void beanconquerorFlow(const ShotCurveRecord &curve, const BeanconquerorS
     if (t > limit && end == BEANCONQUEROR_NONE) continue;
     if (shotCurveHeld(curve, i)) {
       const int32_t from = static_cast<int32_t>(t) - 500;
-      if (windows && w.touched[windows - 1][1] >= from) w.touched[windows - 1][1] = static_cast<int32_t>(t);
-      else if (windows < 128) w.touched[windows][0] = from, w.touched[windows++][1] = static_cast<int32_t>(t);
-      else w.touched[windows - 1][1] = static_cast<int32_t>(t);  // never reached: ≤ 121 windows in 60 s
+      // 128 windows are never reached: ≤ 121 in 60 s.
+      if (windows && (w.touched[windows - 1][1] >= from || windows == 128))
+        w.touched[windows - 1][1] = static_cast<int32_t>(t);
+      else w.touched[windows][0] = from, w.touched[windows++][1] = static_cast<int32_t>(t);
       continue;
     }
     if (atm != BEANCONQUEROR_NONE && t >= atm && (clear == BEANCONQUEROR_NONE || t < clear)) {

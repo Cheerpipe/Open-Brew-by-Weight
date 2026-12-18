@@ -368,7 +368,8 @@ inline bool gbsJsonNumber(const char *body, size_t length, const char *key, doub
   };
   bool found = false;
   ws();
-  if (i >= length || body[i++] != '{') return false;
+  if (i >= length || body[i] != '{') return false;
+  ++i;
   ws();
   if (i < length && body[i] == '}') return false;
   for (;;) {
@@ -378,7 +379,8 @@ inline bool gbsJsonNumber(const char *body, size_t length, const char *key, doub
     i = keyAt;
     const bool wanted = string(key) && !found;
     ws();
-    if (i >= length || body[i++] != ':') return false;
+    if (i >= length || body[i] != ':') return false;
+    ++i;
     ws();
     if (wanted && i < length && (body[i] == '-' || (body[i] >= '0' && body[i] <= '9'))) {
       char number[32];

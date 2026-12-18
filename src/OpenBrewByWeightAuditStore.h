@@ -71,7 +71,7 @@ inline bool auditStoreDecodeRecord(const uint8_t *slot, AuditRecord &record) {
   }
   for (uint8_t i = 0; i < textLen; ++i) record.text[i] = static_cast<char>(*cursor++);
   if (textLen == 0) {
-    for (size_t i = 0; i < AUDIT_EXTENSION_BYTES; ++i) record.extension[i] = *cursor++;
+    for (uint8_t &byte : record.extension) byte = *cursor++;
   }
   const uint8_t *stored = slot + AUDIT_STORE_RECORD_BYTES - 2;
   const uint16_t checksum =
@@ -117,7 +117,7 @@ inline void auditStoreEncodeRecord(uint8_t *slot, const AuditRecord &record) {
     *cursor++ = static_cast<uint8_t>(record.text[i]);
   }
   if (extended) {
-    for (size_t i = 0; i < AUDIT_EXTENSION_BYTES; ++i) *cursor++ = record.extension[i];
+    for (const uint8_t byte : record.extension) *cursor++ = byte;
   }
   const uint16_t checksum =
       auditStoreChecksum(slot, AUDIT_STORE_RECORD_BYTES - 2);

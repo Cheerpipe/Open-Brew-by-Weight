@@ -165,21 +165,21 @@ void serviceScaleProfiler(uint32_t now) {
 // `started`, with the same saved stack pointer afterwards.
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
 bool readBlockedLoopStack(uint32_t started, LoopStackAudit &out) {
-  const auto blockedTop = []() -> uint32_t {
+  const auto blockedTop = []() -> const void * {
     TaskSnapshot_t snapshot = {};
     return eTaskGetState(controlTaskHandle) == eBlocked &&
                    vTaskGetSnapshot(controlTaskHandle, &snapshot) == pdTRUE
-               ? reinterpret_cast<uint32_t>(snapshot.pxTopOfStack) : 0U;
+               ? snapshot.pxTopOfStack : nullptr;
   };
   out = LoopStackAudit{};
-  const uint32_t top = controlTaskHandle != nullptr ? blockedTop() : 0U;
-  if (!esp_stack_ptr_is_sane(top)) return false;
-  const XtExcFrame *saved = reinterpret_cast<const XtExcFrame *>(top);
+  const void *top = controlTaskHandle != nullptr ? blockedTop() : nullptr;
+  if (top == nullptr || !esp_stack_ptr_is_sane(reinterpret_cast<uint32_t>(top))) return false;
+  const XtExcFrame *saved = static_cast<const XtExcFrame *>(top);
   esp_backtrace_frame_t frame = {static_cast<uint32_t>(saved->pc),
                                  static_cast<uint32_t>(saved->a1),
                                  static_cast<uint32_t>(saved->a0), nullptr};
   bool sane = esp_stack_ptr_is_sane(frame.sp) &&
-              esp_ptr_executable(reinterpret_cast<void *>(esp_cpu_process_stack_pc(frame.pc)));
+              esp_ptr_executable(std::bit_cast<void *>(esp_cpu_process_stack_pc(frame.pc)));
   while (sane && out.count < LOOP_STACK_AUDIT_FRAMES) {
     out.frames[out.count++] = esp_cpu_process_stack_pc(frame.pc);
     if (frame.next_pc == 0) break;

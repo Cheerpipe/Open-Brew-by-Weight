@@ -2824,7 +2824,7 @@ class NimbleScaleClient {
     }
     portEXIT_CRITICAL(&mux_);
     if (debug_) {
-      scaleLogDebug(kScaleLog, "ready: %s @ %s", protocol_->id, address_);
+      scaleLogDebug(kScaleLog, "ready: %s @ %s", protocolName(), address_);
     }
   }
 

@@ -144,7 +144,8 @@ void OpenBrewByWeightNetwork::serviceWebAccess() {
   bool dirty = false;
   {
     TaskLockGuard lock(dataMux_);
-    if ((dirty = g_webAccess.dirty)) stored = g_webAccess.stored;
+    dirty = g_webAccess.dirty;
+    if (dirty) stored = g_webAccess.stored;
     g_webAccess.dirty = false;
   }
   const bool saved = !dirty || saveWebAccessStored(stored);

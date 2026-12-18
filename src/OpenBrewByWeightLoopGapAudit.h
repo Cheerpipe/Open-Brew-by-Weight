@@ -593,9 +593,9 @@ inline void encodeCrashAudit(const CrashAudit &in, uint8_t *out) {
     putText(cursor, in.task, CRASH_AUDIT_TASK_BYTES);
     return;
   }
-  for (uint8_t i = 0; i < CRASH_AUDIT_FRAMES; ++i) {
-    put16(cursor, static_cast<uint16_t>(in.frames[i]));
-    put16(cursor, static_cast<uint16_t>(in.frames[i] >> 16));
+  for (const uint32_t frame : in.frames) {
+    put16(cursor, static_cast<uint16_t>(frame));
+    put16(cursor, static_cast<uint16_t>(frame >> 16));
   }
 }
 
@@ -604,9 +604,9 @@ inline void encodeLoopStackAudit(const LoopStackAudit &in, uint8_t *out) {
   uint8_t *cursor = out;
   *cursor++ = AUDIT_LAYOUT_LOOP_STACK;
   *cursor++ = static_cast<uint8_t>(in.flags | std::min(in.count, LOOP_STACK_AUDIT_FRAMES));
-  for (uint8_t i = 0; i < LOOP_STACK_AUDIT_FRAMES; ++i) {
-    put16(cursor, static_cast<uint16_t>(in.frames[i]));
-    put16(cursor, static_cast<uint16_t>(in.frames[i] >> 16));
+  for (const uint32_t frame : in.frames) {
+    put16(cursor, static_cast<uint16_t>(frame));
+    put16(cursor, static_cast<uint16_t>(frame >> 16));
   }
 }
 
@@ -617,9 +617,9 @@ inline bool decodeLoopStackAudit(const uint8_t *in, LoopStackAudit &out) {
   const uint8_t *cursor = in + 1;
   out.flags = static_cast<uint8_t>(*cursor & (CRASH_FLAG_CORRUPT | CRASH_FLAG_TRUNCATED));
   out.count = std::min(static_cast<uint8_t>(*cursor++ & 0x0F), LOOP_STACK_AUDIT_FRAMES);
-  for (uint8_t i = 0; i < LOOP_STACK_AUDIT_FRAMES; ++i) {
-    out.frames[i] = get16(cursor);
-    out.frames[i] |= static_cast<uint32_t>(get16(cursor)) << 16;
+  for (uint32_t &frame : out.frames) {
+    frame = get16(cursor);
+    frame |= static_cast<uint32_t>(get16(cursor)) << 16;
   }
   return true;
 }
@@ -644,9 +644,9 @@ inline bool decodeCrashAudit(const uint8_t *in, CrashAudit &out) {
     return true;
   }
   if (out.count > CRASH_AUDIT_FRAMES) out.count = CRASH_AUDIT_FRAMES;
-  for (uint8_t i = 0; i < CRASH_AUDIT_FRAMES; ++i) {
-    out.frames[i] = get16(cursor);
-    out.frames[i] |= static_cast<uint32_t>(get16(cursor)) << 16;
+  for (uint32_t &frame : out.frames) {
+    frame = get16(cursor);
+    frame |= static_cast<uint32_t>(get16(cursor)) << 16;
   }
   return true;
 }

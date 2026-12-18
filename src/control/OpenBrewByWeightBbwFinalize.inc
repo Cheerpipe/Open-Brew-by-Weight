@@ -35,7 +35,7 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
   if (finalWeightG < 1.0f) return skip(DripLearnNote::FINAL_TOO_LOW);
 
   // Observation = offsetUsed + (final - f(t_cut)): the cut line at the stop.
-  const float cutLineG = pendingCutLineDg(snapshot) / 10.0f;
+  const float cutLineG = static_cast<float>(pendingCutLineDg(snapshot)) / 10.0f;
   const float observation = snapshot.weightOffsetG + (finalWeightG - cutLineG);
   const int32_t neededCg = lroundf(observation * 100.0f);
   serialTracef(LogLevel::INFO,
@@ -79,12 +79,12 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
   bool stepConfirmed = false;
   if (bbwEwma::hampelOutlier(learning.evidence, observation)) {
     if (learning.pendingOutlier &&
-        fabsf(observation - learning.pendingCg / 100.0f) <=
+        fabsf(observation - static_cast<float>(learning.pendingCg) / 100.0f) <=
             bbwEwma::DRIP_STEP_AGREE_G) {
       // Two shots agree far from the history: a real change, not noise. Jump
       // to their mean and restart the evidence for the new regime.
       updatedOffset = bbwEwma::clampOffset(
-          (observation + learning.pendingCg / 100.0f) * 0.5f);
+          (observation + static_cast<float>(learning.pendingCg) / 100.0f) * 0.5f);
       bbwLearningBank.invalidate(preset->id, presetBank);
       stepConfirmed = true;
       serialTracef(LogLevel::INFO,
@@ -112,7 +112,7 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
              observeQuickStart(bbwQuickStart, presetBank, preset->id,
                                {static_cast<int16_t>(neededCg), shotStatisticsEpochNow()},
                                jumpCg)) {
-    if (jumpCg >= 0) updatedOffset = jumpCg / 100.0f;
+    if (jumpCg >= 0) updatedOffset = static_cast<float>(jumpCg) / 100.0f;
     if (quick->count == QUICK_START_SHOTS)
       serialTraceCategoryf(LogLevel::INFO, DebugCategory::CONFIG,
                            jumpCg >= 0 ? "Quick start: three shots agree; drip correction %.2f g"

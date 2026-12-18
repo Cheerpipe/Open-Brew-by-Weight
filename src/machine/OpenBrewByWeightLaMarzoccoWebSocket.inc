@@ -232,7 +232,7 @@ bool OpenBrewByWeightLaMarzoccoService::stompFrame(void *context, const LaMarzoc
     // the subscription silently. The body is length-delimited, not
     // NUL-terminated: copy a bounded excerpt before printing.
     char excerpt[97];
-    const int excerptLength = frame.bodyLength < 96 ? frame.bodyLength : 96;
+    const size_t excerptLength = frame.bodyLength < 96 ? frame.bodyLength : 96;
     memcpy(excerpt, frame.body, excerptLength);
     excerpt[excerptLength] = '\0';
     serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
@@ -333,7 +333,8 @@ void OpenBrewByWeightLaMarzoccoService::websocketEvent(void *context, const char
     buffer.failed.store(true, std::memory_order_release);
   } else if (event == WEBSOCKET_EVENT_CONNECTED && self.websocketAdmitted()) {
     const size_t length = strlen(buffer.connect) + 1;
-    const int sent = esp_websocket_client_send_text(message.client, buffer.connect, length,
+    const int sent = esp_websocket_client_send_text(message.client, buffer.connect,
+                                                   static_cast<int>(length),
                                                    pdMS_TO_TICKS(1000));
     const bool admitted = self.websocketAdmitted();
     {
