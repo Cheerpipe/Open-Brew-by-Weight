@@ -29,6 +29,11 @@ focused profiles are:
 | `ota` | Exercises OTA host logic plus command-line and Web resilience cases | After changing firmware-update behavior or its interfaces |
 | `tooling` | Checks the developer command facade, risk classification, and validation contracts | After changing scripts or repository workflow rules |
 
+Every host build also turns on the C++ standard library's own checks
+(`_GLIBCXX_ASSERTIONS` for libstdc++, the extensive hardening mode for libc++),
+so an out-of-range container or `std::span` index stops the test instead of
+reading past the end. The firmware image does not include these checks.
+
 Run these profiles locally with `./scripts/dev test <profile>` and the risk
 gates with `./scripts/dev validate --risk R0..R3`; `./scripts/dev classify`
 determines the gate required for the changed paths. These commands do not
