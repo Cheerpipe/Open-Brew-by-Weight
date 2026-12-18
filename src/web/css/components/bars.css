@@ -43,7 +43,8 @@ dialog .btnBar {
   min-width: 4.5rem;
   padding: 0.6rem 0.85rem;
   white-space: normal;
-  flex: 1;
+  /* Content-sized, so a bar that cannot fit its labels wraps buttons, not words. */
+  flex: 1 1 auto;
 }
 
 .btnGlyph .g {
