@@ -181,14 +181,14 @@ QueueHandle_t scaleCommandQueue = nullptr;
 QueueHandle_t scaleEventQueue = nullptr;
 portMUX_TYPE scaleLinkMux = portMUX_INITIALIZER_UNLOCKED;
 TaskMutex idleScaleTareMux;
-IdleTareStatus workerIdleTare;
+IdleTareStatus workerIdleTare OBBW_GUARDED_BY(idleScaleTareMux);
 uint32_t activeScaleCommandCycle OBBW_GUARDED_BY(idleScaleTareMux) = 0;
 WeightSample approvedTareSample OBBW_GUARDED_BY(idleScaleTareMux);
 TaskMutex scalePreferredMacMux;
 portMUX_TYPE scaleBeepMux = portMUX_INITIALIZER_UNLOCKED;
 portMUX_TYPE scaleDebugMux = portMUX_INITIALIZER_UNLOCKED;
 TaskMutex scaleCriticalEventMux;
-static ScaleEvent shotTareResult;
+static ScaleEvent shotTareResult OBBW_GUARDED_BY(scaleCriticalEventMux);
 
 ScaleEvent copyScaleShotTareResult() {
   const TaskLockGuard lock(scaleCriticalEventMux);
@@ -229,32 +229,32 @@ int8_t scaleLinkRssi = 0;
 bool scaleBatteryValid = false;
 uint8_t scaleBatteryPct = 0;
 uint32_t lastScaleLinkRssiSampleMs = 0;
-char scalePreferredMac[PREFERRED_SCALE_MAC_CAPACITY] = {};
-char scalePreferredName[PREFERRED_SCALE_NAME_CAPACITY] = {};
-ScaleHistoryEntry scaleHistory[SCALE_HISTORY_CAPACITY] = {};
-uint32_t scaleHistorySeq = 0;
-bool scalePreferredMacDirty = false;
-uint32_t scaleDiscoveryPausedUntilMs = 0;
-uint32_t scalePreferredDirectedResetGeneration = 0;
-uint32_t scalePreferredAppliedResetGeneration = 0;
-uint8_t scalePreferredResetReasonBits = 0;
+char scalePreferredMac[PREFERRED_SCALE_MAC_CAPACITY] OBBW_GUARDED_BY(scalePreferredMacMux) = {};
+char scalePreferredName[PREFERRED_SCALE_NAME_CAPACITY] OBBW_GUARDED_BY(scalePreferredMacMux) = {};
+ScaleHistoryEntry scaleHistory[SCALE_HISTORY_CAPACITY] OBBW_GUARDED_BY(scalePreferredMacMux) = {};
+uint32_t scaleHistorySeq OBBW_GUARDED_BY(scalePreferredMacMux) = 0;
+bool scalePreferredMacDirty OBBW_GUARDED_BY(scalePreferredMacMux) = false;
+uint32_t scaleDiscoveryPausedUntilMs OBBW_GUARDED_BY(scalePreferredMacMux) = 0;
+uint32_t scalePreferredDirectedResetGeneration OBBW_GUARDED_BY(scalePreferredMacMux) = 0;
+uint32_t scalePreferredAppliedResetGeneration OBBW_GUARDED_BY(scalePreferredMacMux) = 0;
+uint8_t scalePreferredResetReasonBits OBBW_GUARDED_BY(scalePreferredMacMux) = 0;
 uint32_t scaleWorkerProgressAtMs = 0;
 static std::atomic<uint32_t> scaleEventsDropped{0};
 static std::atomic<uint32_t> scaleWorkerStackMinBytes{UINT32_MAX};
 static std::atomic<uint32_t> scaleWorkerMaxGapMs{0};
 static std::atomic<uint32_t> scaleWorkerDeadlineMisses{0};
 static std::atomic<uint32_t> scaleWorkerMaxExecutionUs{0};
-ScaleEvent scaleCriticalEvent;
-bool scaleCriticalEventPending = false;
-ScaleEvent scaleReferenceChangedEvent;
-bool scaleReferenceChangedEventPending = false;
-ScaleEvent scaleTimerStartEvent;
-bool scaleTimerStartEventPending = false;
-ScaleEvent scaleWeightEvents[SCALE_WEIGHT_EVENT_CAPACITY];
-uint8_t scaleWeightEventHead = 0;
-uint8_t scaleWeightEventCount = 0;
-uint32_t scaleWeightEventDrops = 0;
-uint32_t profileLastWeightFifoDrops = 0;
+ScaleEvent scaleCriticalEvent OBBW_GUARDED_BY(scaleCriticalEventMux);
+bool scaleCriticalEventPending OBBW_GUARDED_BY(scaleCriticalEventMux) = false;
+ScaleEvent scaleReferenceChangedEvent OBBW_GUARDED_BY(scaleCriticalEventMux);
+bool scaleReferenceChangedEventPending OBBW_GUARDED_BY(scaleCriticalEventMux) = false;
+ScaleEvent scaleTimerStartEvent OBBW_GUARDED_BY(scaleCriticalEventMux);
+bool scaleTimerStartEventPending OBBW_GUARDED_BY(scaleCriticalEventMux) = false;
+ScaleEvent scaleWeightEvents[SCALE_WEIGHT_EVENT_CAPACITY] OBBW_GUARDED_BY(scaleCriticalEventMux);
+uint8_t scaleWeightEventHead OBBW_GUARDED_BY(scaleCriticalEventMux) = 0;
+uint8_t scaleWeightEventCount OBBW_GUARDED_BY(scaleCriticalEventMux) = 0;
+uint32_t scaleWeightEventDrops OBBW_GUARDED_BY(scaleCriticalEventMux) = 0;
+uint32_t profileLastWeightFifoDrops OBBW_GUARDED_BY(scaleCriticalEventMux) = 0;
 std::atomic<bool> scaleWeightEventPending{false};
 bool scaleBeepPending = false;
 uint32_t scaleBeepCycleId = 0;
@@ -896,11 +896,10 @@ bool publishScaleEvent(const ScaleEvent &event, bool critical) {
     scaleWeightEvents[tail] = stamped;
     ++scaleWeightEventCount;
     scaleWeightEventPending = true;
+    const uint32_t droppedWindow = scaleWeightEventDrops - profileLastWeightFifoDrops;
+    profileLastWeightFifoDrops = scaleWeightEventDrops;
     scaleCriticalEventMux.unlock();
-    if (scaleWeightEventDrops != profileLastWeightFifoDrops) {
-      const uint32_t droppedWindow =
-          scaleWeightEventDrops - profileLastWeightFifoDrops;
-      profileLastWeightFifoDrops = scaleWeightEventDrops;
+    if (droppedWindow != 0) {
       scaleProfileNoteEvent(ScaleProfileEvent::CONTROL_FIFO_LOSS, millis(),
                             {.connectionGeneration = stamped.connectionGeneration,
                              .sequence = stamped.packetSequence, .arg1 = droppedWindow});

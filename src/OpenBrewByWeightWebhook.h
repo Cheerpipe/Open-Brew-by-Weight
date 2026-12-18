@@ -369,24 +369,26 @@ class WebhookDispatcher {
   int8_t queuedStates(WebhookEventType type, int8_t delta);
 
   mutable TaskMutex mux_;
-  WebhookConfig config_ = {};
-  WebhookStatus status_ = {};
-  HeapLifecycleTracker tlsHeap_ = {};
-  uint32_t configGeneration_ = 1;
-  WorkerState workerState_ = WorkerState::STOPPED;
+  WebhookConfig config_ OBBW_GUARDED_BY(mux_) = {};
+  WebhookStatus status_ OBBW_GUARDED_BY(mux_) = {};
+  HeapLifecycleTracker tlsHeap_ OBBW_GUARDED_BY(mux_) = {};
+  uint32_t configGeneration_ OBBW_GUARDED_BY(mux_) = 1;
+  WorkerState workerState_ OBBW_GUARDED_BY(mux_) = WorkerState::STOPPED;
   SemaphoreHandle_t lifecycleMutex_ = nullptr;
   SemaphoreHandle_t workerStopped_ = nullptr;
-  bool stopAfterDrain_ = false;
-  int8_t queuedStates_[5] = {};
-  QueueHandle_t queue_ = nullptr;
+  bool stopAfterDrain_ OBBW_GUARDED_BY(mux_) = false;
+  int8_t queuedStates_[5] OBBW_GUARDED_BY(mux_) = {};
+  QueueHandle_t queue_ OBBW_GUARDED_BY(mux_) = nullptr;
   StaticQueue_t queueControl_ = {};
-  uint8_t *queueStorage_ = nullptr;
-  TaskHandle_t task_ = nullptr;
+  uint8_t *queueStorage_ OBBW_GUARDED_BY(mux_) = nullptr;
+  TaskHandle_t task_ = nullptr;  // under lifecycleMutex_
+  // Written under mux_; only the worker uses the buffer, and it frees it.
   char *payload_ = nullptr;
   std::atomic<bool> controlCritical_{false};
   std::atomic<bool> deferDuringShot_{false};
   std::atomic<bool> cleanupRequested_{false};
-  // Set by the client event handler once request headers reach the socket.
+  // Worker only: set by the client event handler, which runs on the worker,
+  // once request headers reach the socket.
   bool requestSent_ = false;
   // lwIP's DNS cache warmed off the worker so perform() never blocks in DNS.
   std::atomic<HostLookup> hostLookup_{HostLookup::IDLE};

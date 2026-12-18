@@ -509,19 +509,20 @@ uint32_t auditFlushPendingSinceMs = 0;
 bool auditFlushBusy = false;
 LogLevel serialLogLevel = LogLevel::NONE;
 LogLevel ringRetainLogLevel = LogLevel::NONE;
+// Serializes complete RAM-store operations across control and NetworkService;
+// every durable write remains owned by the existing store/flash path.
+TaskMutex shotStoreMutex;
 // Working copies: NVS/partition I/O copies through internal flash scratch
 // first. Safe in PSRAM BSS because putBytes/erase/write never DMA these.
 // ActivationStores is the single owner of the two activation ring stores;
 // the aliases below keep every existing call site and test working against
 // that owner. Static-init order is safe: PSRAM BSS plus references bound to
 // constant addresses. The curve cache is RAM only, under the same mutex.
+// Its boot id is written once, at boot, and needs no lock.
 OPEN_BREW_BY_WEIGHT_PSRAM_BSS ActivationStores activationStores;
-ShotLog &shotLog = activationStores.shotLog;
-HistoryLog &historyLog = activationStores.historyLog;
-OPEN_BREW_BY_WEIGHT_PSRAM_BSS ShotCurveCache shotCurves;
-// Serializes complete RAM-store operations across control and NetworkService;
-// every durable write remains owned by the existing store/flash path.
-TaskMutex shotStoreMutex;
+ShotLog &shotLog OBBW_GUARDED_BY(shotStoreMutex) = activationStores.shotLog;
+HistoryLog &historyLog OBBW_GUARDED_BY(shotStoreMutex) = activationStores.historyLog;
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS ShotCurveCache shotCurves OBBW_GUARDED_BY(shotStoreMutex);
 OPEN_BREW_BY_WEIGHT_PSRAM_BSS ShotCurveSampler shotCurveSampler;
 
 void markShotCurveBreak() {
@@ -530,10 +531,11 @@ void markShotCurveBreak() {
 }
 // Same PSRAM-safe working-copy contract as ActivationStores above: NVS I/O
 // goes through the internal flash scratch and mutations hold shotStoreMutex.
-OPEN_BREW_BY_WEIGHT_PSRAM_BSS LastShotStore lastShotStore;
-const PersistedLastShot &persistedLastShot = lastShotStore.get();
-const PersistedLastShot &persistedLastGoodShot = lastShotStore.getGood();
-bool lastShotNvsDirty = false;
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS LastShotStore lastShotStore OBBW_GUARDED_BY(shotStoreMutex);
+const PersistedLastShot &persistedLastShot OBBW_GUARDED_BY(shotStoreMutex) = lastShotStore.get();
+const PersistedLastShot &persistedLastGoodShot OBBW_GUARDED_BY(shotStoreMutex) =
+    lastShotStore.getGood();
+bool lastShotNvsDirty OBBW_GUARDED_BY(shotStoreMutex) = false;
 bool controllerStartedPending = false;
 uint32_t shotStorePersistRetryAtMs = 0;
 uint32_t shotStorePersistIoRetryMs = 0;

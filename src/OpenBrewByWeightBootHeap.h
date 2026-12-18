@@ -61,7 +61,7 @@ static_assert(sizeof(BootHeapCapture) <= 768, "Boot heap capture exceeds its PSR
 // One capture owner, shared by task-only producers and the serial reader.
 // Synchronization stays internal; retained payload never consumes heap DRAM.
 inline TaskMutex bootHeapMutex;
-inline OPEN_BREW_BY_WEIGHT_PSRAM_BSS BootHeapCapture bootHeapCapture;
+inline OPEN_BREW_BY_WEIGHT_PSRAM_BSS BootHeapCapture bootHeapCapture OBBW_GUARDED_BY(bootHeapMutex);
 inline std::atomic<bool> bootHeapSampling{false};
 
 // True while `now` is inside the window opened by `stage` (recorded).

@@ -569,7 +569,7 @@ if (!network.includes('copyTaskProfiler') ||
 const psram = fs.readFileSync(path.join(sketchDir, 'OpenBrewByWeightPsram.h'), 'utf8');
 if (!psram.includes('#define OPEN_BREW_BY_WEIGHT_PSRAM_BSS EXT_RAM_BSS_ATTR') ||
     !firmwareCore.includes('OPEN_BREW_BY_WEIGHT_PSRAM_BSS ActivationStores activationStores') ||
-    !firmwareCore.includes('HistoryLog &historyLog = activationStores.historyLog') ||
+    !firmwareCore.includes('HistoryLog &historyLog OBBW_GUARDED_BY(shotStoreMutex) = activationStores.historyLog') ||
     !firmwareCore.includes(
         'OPEN_BREW_BY_WEIGHT_PSRAM_BSS PersistedSettings persistedSettings') ||
     !firmwareCore.includes(
