@@ -810,8 +810,8 @@ void processWebCommand(const WebCommand &command) {
         if (localBuzzer.canStartNow()) {
           accepted = localBuzzer.configureBullseyeRtttl(testBullseye.rtttl) &&
                      localBuzzer.requestBullseye(/*allowQueue=*/false);
-          (void)localBuzzer.configureBullseyeRtttl(
-              bullseyeMelodyConfig.rtttl);
+          bullseyeConfigMux.assertSoleWriter();
+          (void)localBuzzer.configureBullseyeRtttl(bullseyeMelodyConfig.rtttl);
         }
       } else {
         accepted = buzzerPatternIsPulseTrain(command.buzzerPattern)

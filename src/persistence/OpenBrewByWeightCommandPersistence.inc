@@ -324,9 +324,9 @@ void commitLiveBullseyeConfig(const BullseyeMelodyConfig &config) {
   if (changed) bullseyeMelodyConfig = config;
   bullseyeConfigMux.unlock();
   if (!changed) return;
-  (void)localBuzzer.configureBullseyeRtttl(bullseyeMelodyConfig.rtttl);
+  (void)localBuzzer.configureBullseyeRtttl(config.rtttl);
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
-  networkManager.syncLiveBullseye(bullseyeMelodyConfig);
+  networkManager.syncLiveBullseye(config);
 #endif
 }
 
@@ -1078,16 +1078,14 @@ void serviceSettingsPersistResult() {
 
 bool dispatchSettingsPersist() {
   if (!settingsSchemaWritesAdmitted.load(std::memory_order_acquire)) return false;
-  if (!settingsPersistenceAvailable() || settingsPersistInFlight) {
-    if (!settingsPersistenceAvailable()) {
-      runtimePersistFailed = true;
-    }
+  if (!settingsPersistenceAvailable()) {
+    runtimePersistFailed = true;
     return false;
   }
   SettingsPersistRequest &request = settingsPersistRequest;
   networkManager.copySettings(request.blob);
   request.blob.runtime = overlaySessionQuickSettings(sessionQuickSettings, runtimeConfig, true);
-  request.blob.bullseyeMelody = bullseyeMelodyConfig;
+  copyBullseyeConfig(&request.blob.bullseyeMelody);
   request.blob.presets = presetBank;
   copyPreferredScaleMac(request.blob.preferredScaleMac,
                         sizeof(request.blob.preferredScaleMac));
@@ -1388,7 +1386,7 @@ void serviceRuntimePersistence(
   if (inFlight || maintenanceLease.active ||
       tickBefore(millis(), runtimePersistRetryAtMs) ||
       !durableFlashWriteAllowed(
-          session.active || controlDefersDurableWrites(publishedControlGate),
+          session.active || controlDefersDurableWrites(ownControlGate()),
           link.connecting)) {
     return;
   }
@@ -1407,7 +1405,7 @@ void serviceRuntimePersistence(
   if (!runtimePersistPending || maintenanceLease.active ||
       tickBefore(millis(), runtimePersistRetryAtMs) ||
       !durableFlashWriteAllowed(
-          session.active || controlDefersDurableWrites(publishedControlGate),
+          session.active || controlDefersDurableWrites(ownControlGate()),
           link.connecting)) {
     return;
   }

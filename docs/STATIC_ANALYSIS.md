@@ -258,6 +258,7 @@ The annotations live in `src/OpenBrewByWeightTaskMutex.h`:
 | `OBBW_GUARDED_BY(mutex)` | Data that may be read or written only while holding `mutex`. Declare the mutex before global data it guards. |
 | `OBBW_REQUIRES(mutex)` | A function its caller runs with `mutex` held: every `*Locked` helper. |
 | `OBBW_ACQUIRE(mutex)` / `OBBW_RELEASE(mutex)` | A function that takes or releases `mutex` for its caller. |
+| `mutex.assertSoleWriter()` | The one task that writes the data, reading it without the lock. Writes still need the lock. The analysis cannot check which task calls it: confirm that every writer runs on that task first. |
 
 ```cpp
 TaskMutex mux_;
