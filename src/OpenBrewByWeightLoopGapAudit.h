@@ -12,10 +12,6 @@
 #include "OpenBrewByWeightResetHistory.h"
 #include "OpenBrewByWeightLoopPhase.h"
 
-#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
-#include <esp_attr.h>
-#endif
-
 namespace openbrewbyweight {
 
 // Binary audit extensions. A record that carries one keeps schema version 0,
@@ -170,19 +166,17 @@ struct TickOccupancyWindow {
   TickOccupancySlot slots[TICK_OCCUPANCY_SLOTS] = {};
 };
 
-#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
-#define OPEN_BREW_BY_WEIGHT_TICK_HOOK_ATTR IRAM_ATTR
-#else
-#define OPEN_BREW_BY_WEIGHT_TICK_HOOK_ATTR
-#endif
-
+// note() and hashOf_() run from IRAM by being always inlined into the IRAM
+// tick hook. IRAM_ATTR on these header functions is not enough: when the
+// optimizer keeps an out-of-line copy (-Os, -Og), its COMDAT literal pool is
+// placed in flash, after the IRAM code, and the l32r relocations fail to link.
 class TickOccupancyCore {
  public:
   // Called from the tick ISR with the interrupted task's handle and name;
   // the name is read only on a cache miss, while that task is current and so
   // cannot be freed. Handles are compared, never dereferenced, afterwards.
-  OPEN_BREW_BY_WEIGHT_TICK_HOOK_ATTR void note(uint32_t epoch, const void *task,
-                                               const char *(*nameOf)(const void *)) {
+  [[gnu::always_inline]] void note(uint32_t epoch, const void *task,
+                                   const char *(*nameOf)(const void *)) {
     TickOccupancyWindow &window = windows_[epoch & 1U];
     if (window.epoch != epoch) {
       window.epoch = epoch;
@@ -219,8 +213,8 @@ class TickOccupancyCore {
   }
 
  private:
-  OPEN_BREW_BY_WEIGHT_TICK_HOOK_ATTR uint16_t hashOf_(const void *task,
-                                                      const char *(*nameOf)(const void *)) {
+  [[gnu::always_inline]] uint16_t hashOf_(const void *task,
+                                          const char *(*nameOf)(const void *)) {
     for (uint8_t i = 0; i < TICK_OCCUPANCY_CACHE; ++i) {
       if (cacheTask_[i] == task && task != nullptr) return cacheHash_[i];
     }
