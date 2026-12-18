@@ -35,8 +35,9 @@ bool jsonScratchAppend(char *buf, size_t cap, size_t *used, const char *fmt,
   return true;
 }
 
-// The guard that decided a shot's stop: 1 the fast-shot guard extended it,
-// 2 the slow-shot guard shortened it, 0 none.
+// What decided a shot's stop instead of the plain weight cut: 1 the fast-shot
+// guard extended it, 2 the slow-shot guard shortened it, 3 a time limit (Max
+// shot time or the hard cap) ended it, 0 none.
 uint8_t statsGuardStop(const ShotLogRecord &record) {
   switch (static_cast<ShotLogStopDetail>(record.stopDetail)) {
     case ShotLogStopDetail::EXTENDED_MAX_WEIGHT:
@@ -45,9 +46,30 @@ uint8_t statsGuardStop(const ShotLogRecord &record) {
     case ShotLogStopDetail::SLOW_MAX_TIME:
     case ShotLogStopDetail::SLOW_MIN_WEIGHT:
       return 2;
+    case ShotLogStopDetail::WALL_LIMIT:
+    case ShotLogStopDetail::HARD_LIMIT:
+      return 3;
     default:
       return 0;
   }
+}
+
+// An automatic shot a time limit ended before its target: stored without an
+// arrival, which is at least its duration. The charts still show it.
+bool statsTimeLimit(const ShotLogRecord &record) {
+  return statsGuardStop(record) == 3 && shotLogType(record) == ShotLogType::AUTO &&
+         record.goalWeightDg > 0;
+}
+
+// The timing charts' result (shotLogResult) and arrival: a time-limit shot
+// that ran past its window's slow edge, dead band included, is Slow at its
+// duration; one stopped before it has no verdict.
+uint8_t statsResult(const ShotLogRecord &record) {
+  if (!statsTimeLimit(record)) return shotLogResult(record);
+  return record.durationDs > record.slowAfterDs + corridor::VERDICT_DEAD_BAND_MS / 100 ? 2 : 3;
+}
+uint16_t statsArrivalDs(const ShotLogRecord &record) {
+  return statsTimeLimit(record) ? record.durationDs : record.arrivalDs;
 }
 
 // `value` over the first `n` shots of cache.scope, oldest first, after
@@ -97,13 +119,13 @@ bool appendStatsDensity(StatsHeaderWork &cache, size_t n, size_t *used) {
     shared = shared && shots[i]->fastBeforeDs == shots[0]->fastBeforeDs &&
              shots[i]->slowAfterDs == shots[0]->slowAfterDs;
     width += (shots[i]->slowAfterDs - shots[i]->fastBeforeDs) / 10.0f;
-    ++counts[shotLogResult(*shots[i])];
+    ++counts[statsResult(*shots[i])];
   }
   const float a = shared ? shots[0]->fastBeforeDs / 10.0f : 0.0f,
               b = shared ? shots[0]->slowAfterDs / 10.0f : roundf(width / n);
   float low = a - 5, high = b + 5;
   for (size_t i = 0; i < n; ++i) {
-    const float t = shots[i]->arrivalDs / 10.0f, f = shots[i]->fastBeforeDs / 10.0f,
+    const float t = statsArrivalDs(*shots[i]) / 10.0f, f = shots[i]->fastBeforeDs / 10.0f,
                 s = shots[i]->slowAfterDs / 10.0f;
     const float x = t < f ? a + t - f : t > s ? b + t - s
                     : s > f ? a + (t - f) / (s - f) * (b - a) : a;
@@ -140,18 +162,18 @@ bool appendStatsDensity(StatsHeaderWork &cache, size_t n, size_t *used) {
 // (shotLogStatsWindow: a window, or a range of local days): the aggregate;
 // "dens", the density charts for all presets and for `presetId` (null
 // without its timed shots, true when it equals the first); "cons", the timed
-// arrivals oldest first in tenths of a second with their preset ids ("p", one
+// arrivals (statsArrivalDs) oldest first in tenths of a second with their preset ids ("p", one
 // number when they share one), when any guard decided a stop, the guard per
 // shot ("g", statsGuardStop), for the consistency chart, and for the recipe
 // timing chart each shot's own window, fast-before ("f") and slow-after ("s")
 // in tenths of a second (each one number when they share one; absent without
-// timed shots), and, when any is not on recipe, its stored verdict ("v",
-// shotLogResult: 0 on recipe, 1 fast, 2 slow), and each shot's number ("n",
+// timed shots), and, when any is not on recipe, its verdict ("v",
+// statsResult: 0 on recipe, 1 fast, 2 slow), and each shot's number ("n",
 // the tag Shots shows, the id when it has none); "facets", the
 // presets and scales the good shots of the whole log hold, newest first, for
 // the list filter (scales keyed by shotLogScaleKey); and "cut", for the cut
-// accuracy chart: `presetId`'s newest `window` good weight cuts in the scope
-// with a settled weight, oldest first, as their own targets ("t", tenths of a
+// accuracy chart: `presetId`'s newest `window` good weight cuts and time-limit
+// stops (statsTimeLimit) in the scope with a settled weight, oldest first, as their own targets ("t", tenths of a
 // gram, one number when they share one), their presets ("p", likewise), the
 // settled weight's miss from that target ("e", hundredths of a gram), "g"
 // and "n" as above; "preset", the `presetId` they follow, so a page can tell a header
@@ -170,7 +192,7 @@ bool formatStatsHeader(StatsHeaderWork &cache, size_t scope, uint8_t presetId) {
     const ShotLogRecord &record = snapshot.records[i];
     if (!shotLogRecordEligible(record) || !shotLogStatsInScope(record, scope)) continue;
     ++found;
-    if (shotLogResult(record) > 2) continue;
+    if (statsResult(record) > 2) continue;
     cache.timed[timed++] = &record;
     own += presetId && shotLogPresetId(record) == presetId;
   }
@@ -191,17 +213,16 @@ bool formatStatsHeader(StatsHeaderWork &cache, size_t scope, uint8_t presetId) {
     return false;
   }
   for (size_t i = 0; i < timed; ++i) cache.scope[i] = cache.timed[i];
-  const auto arrival = [](const ShotLogRecord &r) { return r.arrivalDs; };
   const auto preset = [](const ShotLogRecord &r) { return shotLogPresetId(r); };
   const auto fast = [](const ShotLogRecord &r) { return r.fastBeforeDs; };
   const auto slow = [](const ShotLogRecord &r) { return r.slowAfterDs; };
   const auto number = [](const ShotLogRecord &r) { return r.shotNumber ? r.shotNumber : r.id; };
-  if (!appendStatsSeries(cache, timed, &used, "],\"cons\":{\"t\":[", false, arrival) ||
+  if (!appendStatsSeries(cache, timed, &used, "],\"cons\":{\"t\":[", false, statsArrivalDs) ||
       !appendStatsShared(cache, timed, &used, ",\"p\":", preset) ||
       !appendStatsSeries(cache, timed, &used, ",\"g\":[", true, statsGuardStop) ||
       (timed && (!appendStatsShared(cache, timed, &used, ",\"f\":", fast) ||
                  !appendStatsShared(cache, timed, &used, ",\"s\":", slow))) ||
-      !appendStatsSeries(cache, timed, &used, ",\"v\":[", true, shotLogResult) ||
+      !appendStatsSeries(cache, timed, &used, ",\"v\":[", true, statsResult) ||
       !appendStatsSeries(cache, timed, &used, ",\"n\":[", true, number) ||
       !jsonScratchAppend(out, capacity, &used, "},\"facets\":{\"presets\":["))
     return false;
@@ -239,7 +260,9 @@ bool formatStatsHeader(StatsHeaderWork &cache, size_t scope, uint8_t presetId) {
   for (size_t i = 0; i < snapshot.count && cuts < window; ++i) {
     const ShotLogRecord &record = snapshot.records[i];
     if ((presetId && shotLogPresetId(record) != presetId) || !shotLogRecordEligible(record) ||
-        !shotLogStatsInScope(record, scope) || !shotLogBbwErrorEligible(record) || record.actualWeightCg == SHOT_LOG_WEIGHT_MISSING)
+        !shotLogStatsInScope(record, scope) ||
+        !(shotLogBbwErrorEligible(record) || statsTimeLimit(record)) ||
+        record.actualWeightCg == SHOT_LOG_WEIGHT_MISSING)
       continue;
     cache.scope[cuts++] = &record;
   }

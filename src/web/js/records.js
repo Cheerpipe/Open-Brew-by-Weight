@@ -730,6 +730,8 @@ const f32 = Math.fround,
     ["extended_min_time", 1],
     ["slow_max_time", 2],
     ["slow_min_weight", 2],
+    ["wall_limit", 3],
+    ["hard_limit", 3],
   ]),
   HEADER_FACETS = 8;
 function printed(v, places) {
@@ -741,20 +743,35 @@ function printed(v, places) {
 function headerRecord(r) {
   const tenths = (v) => (v == null ? null : Math.round(v * 10)),
     hundredths = (v) => (v == null ? null : Math.round(v * 100)),
-    arrival = tenths(r.arrivalS);
+    arrival = tenths(r.arrivalS),
+    duration = tenths(r.durationS) || 0,
+    goal = Math.round((r.goalG || 0) * 10),
+    slow = tenths(r.slowAfterS) || 0,
+    guard = GUARD_STOPS.get(r.stopDetail) || 0,
+    // statsTimeLimit, statsResult and statsArrivalDs: an automatic shot a time
+    // limit ended before its target is Slow at its duration once it ran past
+    // its window's slow edge (and the 0.5 s dead band), unjudged before it.
+    timeLimit = guard === 3 && r.shotType === "auto" && goal > 0;
   return {
-    duration: tenths(r.durationS) || 0,
-    goal: Math.round((r.goalG || 0) * 10),
+    duration,
+    goal,
     fast: tenths(r.fastBeforeS) || 0,
-    slow: tenths(r.slowAfterS) || 0,
-    arrival,
+    slow,
+    arrival: timeLimit ? duration : arrival,
     actual: hundredths(r.actualG),
     cut: hundredths(r.cutLineG),
     flow: hundredths(r.avgFlowGS),
-    result: arrival ? (VERDICTS.get(r.verdict) ?? 3) : 3,
+    result: timeLimit
+      ? duration > slow + 5
+        ? 2
+        : 3
+      : arrival
+        ? (VERDICTS.get(r.verdict) ?? 3)
+        : 3,
     auto: r.shotType === "auto",
     bbwStop: BBW_STOPS.includes(r.stopDetail),
-    guard: GUARD_STOPS.get(r.stopDetail) || 0,
+    timeLimit,
+    guard,
     preset: r.presetId || 0,
     presetName: r.presetName || "",
     scale: r.scaleName || "",
@@ -930,7 +947,12 @@ function statsHeaderOf(rows, window, active, days) {
     // with All, with a settled yield, oldest first, each against its own target.
     cuts = scoped
       .filter(
-        (r) => (!active || r.preset === active) && eligible(r) && r.auto && r.goal > 0 && r.bbwStop,
+        (r) =>
+          (!active || r.preset === active) &&
+          eligible(r) &&
+          r.auto &&
+          r.goal > 0 &&
+          (r.bbwStop || r.timeLimit),
       )
       .slice(0, window)
       .reverse();

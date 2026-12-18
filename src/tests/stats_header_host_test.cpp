@@ -47,6 +47,10 @@ const ShotLogStopDetail kDetails[] = {
     ShotLogStopDetail::SLOW_MIN_WEIGHT, ShotLogStopDetail::EXTENDED_MIN_TIME,
     ShotLogStopDetail::SLOW_MAX_TIME,  ShotLogStopDetail::AUTO_TO_MANUAL,
     ShotLogStopDetail::WEB_STOP,       ShotLogStopDetail::OTHER};
+// Time-limit stops, parsed always but generated only by Shape::limitEvery so
+// the older cases keep their rows.
+const ShotLogStopDetail kLimits[] = {ShotLogStopDetail::WALL_LIMIT,
+                                     ShotLogStopDetail::HARD_LIMIT};
 
 const cJSON *field(const cJSON *row, const char *name) {
   const cJSON *item = cJSON_GetObjectItemCaseSensitive(row, name);
@@ -95,11 +99,13 @@ ShotLogRecord recordOf(const cJSON *row) {
   record.shotType = named(text(row, "shotType"), kTypes, 3);
   shotLogSetPresetId(record, static_cast<uint8_t>(scaled(row, "presetId", 1)));
   bool detail = false;
-  for (const ShotLogStopDetail candidate : kDetails)
-    if (std::strcmp(text(row, "stopDetail"), shotLogStopDetailName(candidate)) == 0) {
-      record.stopDetail = static_cast<uint8_t>(candidate);
-      detail = true;
-    }
+  const auto match = [&](ShotLogStopDetail candidate) {
+    if (std::strcmp(text(row, "stopDetail"), shotLogStopDetailName(candidate)) != 0) return;
+    record.stopDetail = static_cast<uint8_t>(candidate);
+    detail = true;
+  };
+  for (const ShotLogStopDetail candidate : kDetails) match(candidate);
+  for (const ShotLogStopDetail candidate : kLimits) match(candidate);
   CHECK(detail);
   CHECK(std::strlen(text(row, "presetName")) < sizeof(record.presetName));
   CHECK(std::strlen(text(row, "scaleName")) < sizeof(record.scaleName));
@@ -135,6 +141,9 @@ void number(cJSON *row, const char *name, long value, double scale, bool missing
 
 struct Shape {
   uint8_t presets = 3, scales = 2, badEvery = 0, untimedEvery = 0;
+  // Every limitEvery-th shot is an automatic one a time limit ended: no
+  // arrival nor verdict.
+  uint8_t limitEvery = 0;
   bool clockless = false, sharedWindow = true, arrivalTies = false;
   // Every shot asks for the same target (the cut series' shared "t"), or
   // lands on recipe (no "v").
@@ -163,6 +172,7 @@ cJSON *rowsOf(size_t count, const Shape &shape) {
                            : bad && badKind == 2 ? static_cast<int16_t>(50 + next(151))
                                                  : static_cast<int16_t>(3200 + next(900));
     const bool untimed = shape.untimedEvery && index % shape.untimedEvery == shape.untimedEvery / 2u;
+    const bool limit = shape.limitEvery && index % shape.limitEvery == 0;
     const uint16_t fast = shape.sharedWindow ? 250 : static_cast<uint16_t>(220 + 10 * next(5));
     const uint16_t slow = shape.sharedWindow ? 320 : static_cast<uint16_t>(300 + 10 * next(5));
     const uint16_t arrival = shape.arrivalTies ? static_cast<uint16_t>(270 + 5 * next(4))
@@ -174,7 +184,8 @@ cJSON *rowsOf(size_t count, const Shape &shape) {
     number(row, "actualG", probe.actualWeightCg, 100,
            shotLogWeightIsMissing(probe.actualWeightCg));
     number(row, "avgFlowGS", 100 + next(200), 100, next(7) == 0);
-    number(row, "arrivalS", untimed && index % 2 ? 0 : arrival, 10, untimed && !(index % 2));
+    number(row, "arrivalS", untimed && index % 2 ? 0 : arrival, 10,
+           limit || (untimed && !(index % 2)));
     const bool cutLine = next(3) != 0;
     number(row, "cutLineG", 3400 + next(300), 100, !cutLine);
     const long goal = next(9) == 0 ? 0 : 340 + 10 * next(5);
@@ -185,13 +196,17 @@ cJSON *rowsOf(size_t count, const Shape &shape) {
     cJSON_AddBoolToObject(row, "hasWallTime", wall);
     number(row, "endedAtLocalSec", wall ? (day + index / 4) * 86400L + next(80000) : 0, 1);
     const uint8_t verdict = static_cast<uint8_t>(next(3));
-    cJSON_AddStringToObject(row, "verdict", kVerdicts[shape.onRecipe ? 0 : verdict]);
+    if (limit) cJSON_AddNullToObject(row, "verdict");
+    else cJSON_AddStringToObject(row, "verdict", kVerdicts[shape.onRecipe ? 0 : verdict]);
     cJSON_AddNumberToObject(row, "presetId", preset);
     cJSON_AddStringToObject(row, "presetName", kPresetNames[(preset - 1) % 12]);
     cJSON_AddStringToObject(row, "scaleName",
                             next(6) == 0 ? "" : kScaleNames[next(shape.scales)]);
-    cJSON_AddStringToObject(row, "shotType", kTypes[next(4) == 0 ? 1 + next(2) : 0]);
-    cJSON_AddStringToObject(row, "stopDetail", shotLogStopDetailName(kDetails[next(std::size(kDetails))]));
+    const uint8_t type = next(4) == 0 ? static_cast<uint8_t>(1 + next(2)) : 0;
+    cJSON_AddStringToObject(row, "shotType", kTypes[limit && index % 4 ? 0 : type]);
+    const ShotLogStopDetail detail = kDetails[next(std::size(kDetails))];
+    cJSON_AddStringToObject(row, "stopDetail",
+                            shotLogStopDetailName(limit ? kLimits[index % 2] : detail));
     const char *reason = shotLogBadReason(probe);
     if (reason == nullptr) cJSON_AddNullToObject(row, "badReason");
     else cJSON_AddStringToObject(row, "badReason", reason);
@@ -269,6 +284,10 @@ void regenerate(const char *path) {
   Shape onRecipe;
   onRecipe.onRecipe = true;
   cJSON_AddItemToArray(cases, caseOf("window25_all_on_recipe", 25, 1, rowsOf(30, onRecipe)));
+  // Time-limit stops: Slow at their duration past the window, unscored cuts.
+  Shape limits;
+  limits.limitEvery = 3;
+  cJSON_AddItemToArray(cases, caseOf("window50_time_limit_stops", 50, 0, rowsOf(60, limits)));
   char *printed = cJSON_Print(root);
   FILE *file = std::fopen(path, "wb");
   CHECK(file != nullptr && printed != nullptr);

@@ -252,6 +252,9 @@ int httpd_ws_send_frame_async(int, int, httpd_ws_frame_t *frame) {
   return ESP_OK;
 }
 ${block(statsHeader, 'uint8_t statsGuardStop(')}
+${block(statsHeader, 'bool statsTimeLimit(')}
+${block(statsHeader, 'uint8_t statsResult(')}
+${block(statsHeader, 'uint16_t statsArrivalDs(')}
 ${block(statsHeader, 'template <typename Value>')}
 ${block(statsHeader, 'template <typename Value>\nbool appendStatsShared(')}
 ${block(statsHeader, 'bool appendStatsDensity(')}

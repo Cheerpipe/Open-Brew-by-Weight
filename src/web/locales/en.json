@@ -2120,6 +2120,7 @@
     "runtime.stats_legend_slow": "Slow: after {0}",
     "runtime.stats_legend_slow_window": "Slow: after the window",
     "runtime.stats_legend_spread": "Recent average and reach",
+    "runtime.stats_legend_time_limit": "Max shot time",
     "runtime.stats_legend_within": "Within \u00b1{0}",
     "runtime.stats_reset_confirm": "Shot statistics only count shots with this window and target, so they start over.",
     "runtime.stats_time_cursor": "Time on the shot time chart",

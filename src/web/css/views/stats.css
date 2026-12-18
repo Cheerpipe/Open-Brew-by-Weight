@@ -267,6 +267,10 @@ again with the key under To on the narrowest phones. */
   --bc: var(--gSlow);
 }
 
+:is(#statsConsistency, #statsRecipeTiming, #statsCutAccuracy) .g3 {
+  --bc: var(--mu);
+}
+
 /* A tinted body under a solid tip; a guard-stopped shot is neutral under a
    dashed border on its three free sides. */
 .consBar {
