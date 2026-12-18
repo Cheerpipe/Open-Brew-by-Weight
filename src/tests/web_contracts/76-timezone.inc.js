@@ -35,6 +35,8 @@
       service.indexOf('if (g_wallClock.applyPendingSync'));
   if (!networkHeader.includes('bool ntpManualAttempt_ = false;') ||
       !service.includes('!ntpSyncEnabled && !ntpManualSyncPending_ && !ntpManualAttempt_') ||
+      // Taken in one step, so a press during this pass waits for the next one.
+      !service.includes('manualRequest = ntpManualSyncPending_.exchange(false);') ||
       !service.includes('ntpManualAttempt_ = manualRequest;') ||
       !service.includes('ntpManualAttempt_ = false;') ||
       !failure.includes('ntpManualAttempt_ = false;') ||

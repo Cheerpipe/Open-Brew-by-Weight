@@ -1115,9 +1115,9 @@ void OpenBrewByWeightNetwork::serviceNtp(uint32_t now, bool staConnected) {
   }
 
   if (ntpRearmPending_ || ntpManualSyncPending_ || ntpActivitySyncPending_) {
-    const bool manualRequest = ntpManualSyncPending_;
+    // One step: a request arriving now stays pending for the next pass.
+    const bool manualRequest = ntpManualSyncPending_.exchange(false);
     ntpRearmPending_ = false;
-    ntpManualSyncPending_ = false;
     ntpActivitySyncPending_ = false;
     ntpFailoverIndex_ = 0;
     if (armNtp(now, staConnected, gateGeneration)) {

@@ -689,11 +689,11 @@ class OpenBrewByWeightNetwork {
   uint32_t restartRequestedAtMs_ = 0;
   bool ntpStarted_ = false;
   bool ntpRearmPending_ = false;
-  bool ntpManualSyncPending_ = false;
+  std::atomic<bool> ntpManualSyncPending_{false};  // httpd requests, network task serves
   // Network-task marker: the in-flight attempt was armed by Sync now, so it
   // must survive the ntpSyncEnabled=false gate and RF-gate aborts.
   bool ntpManualAttempt_ = false;
-  bool ntpActivitySyncPending_ = false;
+  std::atomic<bool> ntpActivitySyncPending_{false};  // control requests, network task serves
   uint8_t ntpFailoverIndex_ = 0;
   uint32_t ntpSyncStartedAtMs_ = 0;
   uint32_t staNtpEligibleAtMs_ = 0;
