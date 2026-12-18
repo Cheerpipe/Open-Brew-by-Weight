@@ -792,15 +792,15 @@ void OpenBrewByWeightNetwork::printActionSnapshot(const char *command, bool ok) 
              "ap=%s apIp=%s clients=%u http=%s holds sta/ap/http=%d/%d/%d",
              command != nullptr ? command : "NETWORK",
              ok ? "OK" : "ERR",
-             status_.iface.staSsid[0] != '\0' ? status_.iface.staSsid : "-",
+             status.iface.staSsid[0] != '\0' ? status.iface.staSsid : "-",
              serialCliWifiModeName(status.wifiMode),
              static_cast<long>(status.wifiStatus),
              serialCliWlStatusName(status.wifiStatus),
              staStateName(status.staState),
-             status_.iface.staIp[0] != '\0' ? status_.iface.staIp : "-",
+             status.iface.staIp[0] != '\0' ? status.iface.staIp : "-",
              status.staLinkMetricsValid ? static_cast<int>(status.staRssi) : 0,
              status.apActive ? "up" : "down",
-             status_.iface.apIp,
+             status.iface.apIp,
              static_cast<unsigned>(status.apClients),
              status.httpActive ? "up" : "down",
              status.staReconnectHeld ? 1 : 0,
@@ -868,7 +868,6 @@ void OpenBrewByWeightNetwork::refreshExtendedStatus(uint32_t now) {
   fillSoftApSsid(apSsid, sizeof(apSsid));
   const bool ntpArm = ntpMayArm(now, staConnected);
   const bool httpActive = server_ != nullptr;
-  const bool factoryPassword = passwordIsFactoryDefault(settings_);
   dataMux_.lock();
   status_.httpActive = httpActive;
   status_.wifiMode = wifiMode;
@@ -880,7 +879,7 @@ void OpenBrewByWeightNetwork::refreshExtendedStatus(uint32_t now) {
       staReconnectHeld_ || setupHoldsReconnect(status_.setupPhase);
   status_.apStartHeld = apStartHeld_;
   status_.httpStartHeld = httpStartHeld_;
-  status_.devicePasswordFactory = factoryPassword;
+  status_.devicePasswordFactory = passwordIsFactoryDefault(settings_);
   status_.scanState = static_cast<uint8_t>(g_wifiScan.state);
   status_.ntpState = static_cast<uint8_t>(timeStatus.state);
   status_.ntpMayArm = ntpArm;

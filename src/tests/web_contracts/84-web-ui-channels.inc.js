@@ -110,6 +110,8 @@ esp_err_t sendJson(httpd_req_t *, int status, const char *) {
   lastError.clear();
   return ESP_OK;
 }
+#define OBBW_GUARDED_BY(mutex)
+#define OBBW_REQUIRES(...)
 struct TaskMutex { void lock() {} void unlock() {} };
 struct TaskLockGuard { explicit TaskLockGuard(TaskMutex &) {} };
 

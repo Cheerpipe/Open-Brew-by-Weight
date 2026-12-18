@@ -17,7 +17,6 @@ bool OpenBrewByWeightNetwork::begin(const PersistedSettings &settings,
     return false;
   }
   quietIdfWifiDriverWarnings();
-  settings_ = settings;
   callbacks_ = callbacks;
   // A factory password (paddle recovery, USB reset) cannot back a login:
   // the login and every session go before the first request.
@@ -25,9 +24,14 @@ bool OpenBrewByWeightNetwork::begin(const PersistedSettings &settings,
   if (loadWebAccessStored(access) == WebAccessLoad::INVALID) {
     lifecycleLog("Web UI access settings unreadable; the Web UI password is off");
   }
-  g_webAccess = WebAccessState{};
-  g_webAccess.stored = access;
-  if (passwordIsFactoryDefault(settings_)) webAccessDisable(g_webAccess);
+  {
+    TaskLockGuard lock(dataMux_);
+    settings_ = settings;
+    ntpAppliedSettingsGeneration_ = ntpSettingsGeneration_;
+    g_webAccess = WebAccessState{};
+    g_webAccess.stored = access;
+    if (passwordIsFactoryDefault(settings_)) webAccessDisable(g_webAccess);
+  }
   memset(&access, 0, sizeof(access));
   if (!eraseStaleCardDismissals()) {
     lifecycleLog("Old record of dismissed Home cards not removed; retrying at the next restart");
@@ -71,7 +75,6 @@ bool OpenBrewByWeightNetwork::begin(const PersistedSettings &settings,
   g_work = workBuf_;
   instance_ = this;
   initJsonParser();
-  ntpAppliedSettingsGeneration_ = ntpSettingsGeneration_;
   g_wallClock.reset();
   // Power-on and brownout lose the RTC; the other resets keep its NTP time.
   const esp_reset_reason_t reset = esp_reset_reason();
@@ -274,6 +277,20 @@ void OpenBrewByWeightNetwork::finishOwnedHeapLifecycle(
 PersistedSettings &OpenBrewByWeightNetwork::workingSettings() {
   copySettings(g_networkWorkingSettings);
   return g_networkWorkingSettings;
+}
+
+uint32_t OpenBrewByWeightNetwork::networkRevision() const {
+  TaskLockGuard lock(dataMux_);
+  const uint8_t shape[] = {settings_.staOpen, settings_.staWifiSleep, settings_.staIpMode};
+  const uint8_t *addresses[] = {settings_.staIp, settings_.staNetmask, settings_.staGateway,
+                                settings_.staDns1, settings_.staDns2};
+  const uint32_t revision = webAccessFnv(shape, sizeof(shape)) ^
+                            webAccessFnv(settings_.staSsid, strlen(settings_.staSsid)) * 3U ^
+                            webAccessFnv(settings_.deviceName, strlen(settings_.deviceName)) * 5U;
+  return std::accumulate(std::begin(addresses), std::end(addresses), revision,
+                         [](uint32_t hash, const uint8_t *address) {
+                           return hash * 16777619U ^ webAccessFnv(address, 4);
+                         });
 }
 
 void OpenBrewByWeightNetwork::copySettings(PersistedSettings &output) {
