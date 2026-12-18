@@ -22,12 +22,18 @@
       "name": "tsan",
       "inherits": "base",
       "cacheVariables": {"OPENBREWBYWEIGHT_SANITIZER": "thread"}
+    },
+    {
+      "name": "fuzz",
+      "inherits": "base",
+      "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo", "OPENBREWBYWEIGHT_FUZZ": "ON"}
     }
   ],
   "buildPresets": [
     {"name": "normal", "configurePreset": "normal"},
     {"name": "asan-ubsan", "configurePreset": "asan-ubsan"},
-    {"name": "tsan", "configurePreset": "tsan"}
+    {"name": "tsan", "configurePreset": "tsan"},
+    {"name": "fuzz", "configurePreset": "fuzz"}
   ],
   "testPresets": [
     {"name": "normal", "configurePreset": "normal", "output": {"outputOnFailure": true}},

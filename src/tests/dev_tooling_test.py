@@ -2025,7 +2025,12 @@ assert set(release_baselines["releaseTargets"]) == {
     f"{hardware}--{machine}" for hardware, machine in local_pairs}, \
     "every default pair needs its own release-image baseline; experimental pairs carry none"
 # The opt-in Web UI lint profile never installs: absent linters fail with 127.
-assert "test [normal|asan|tsan|web|budgets|ble|ota|tooling|lint]" in dev_module["help_text"]()
+assert "test [normal|asan|tsan|web|budgets|ble|ota|tooling|lint|fuzz]" in dev_module["help_text"]()
+# The fuzz profile needs a Clang with libFuzzer and never installs one.
+fuzz_main = runpy.run_path(str(DEV))["main"]
+with patch.dict(fuzz_main.__globals__, {"fuzz_compiler": lambda: None}), \
+        patch.object(sys, "argv", ["dev", "--verbosity", "compact", "test", "fuzz", "json"]):
+    assert fuzz_main() == 127, "a missing libFuzzer toolchain must exit 127"
 with tempfile.TemporaryDirectory(prefix="openbrewbyweight-lint-") as temporary:
     lint_main = runpy.run_path(str(DEV))["main"]
     with patch.dict(lint_main.__globals__, {"ROOT": Path(temporary)}), \

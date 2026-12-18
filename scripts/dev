@@ -333,6 +333,22 @@ def require(commands: list[str]) -> list[str]:
     return [command for command in commands if shutil.which(command) is None]
 
 
+def fuzz_compiler() -> str | None:
+    """The first Clang whose runtime ships libFuzzer; Apple Clang does not."""
+    candidates = [os.environ.get("OPENBREWBYWEIGHT_FUZZ_CXX", ""),
+                  "/opt/homebrew/opt/llvm/bin/clang++", "/usr/local/opt/llvm/bin/clang++",
+                  shutil.which("clang++") or ""]
+    for candidate in filter(None, candidates):
+        if not os.access(candidate, os.X_OK):
+            continue
+        result = subprocess.run([candidate, "-print-resource-dir"], capture_output=True,
+                                text=True, check=False)
+        if result.returncode == 0 and any(
+                Path(result.stdout.strip()).glob("lib/**/libclang_rt.fuzzer*.a")):
+            return candidate
+    return None
+
+
 def extract_option(args: list[str], option: str) -> tuple[str | None, list[str]]:
     value = None
     output: list[str] = []
@@ -613,7 +629,9 @@ commands:
   doctor                     report local tools and the ESP-IDF environment; never installs
   context AREA               list focused paths and their purpose
   classify [PATH ...]        print path risks and aggregate risk
-  test [normal|asan|tsan|web|budgets|ble|ota|tooling|lint]
+  test [normal|asan|tsan|web|budgets|ble|ota|tooling|lint|fuzz]
+  test fuzz [--seconds N] [TARGET ...]
+                             run the libFuzzer targets, 60 s each by default
   validate [--risk R0..R3] [--webui-language CODE] [--experimental-pairs] [PATH ...]
   quality [--webui-language CODE] [--experimental-pairs]
                              full Cppcheck, dead code, preview, and budget evidence;
@@ -771,7 +789,7 @@ def main() -> int:
 
         if verb == "test":
             profile = args[0] if args else "normal"
-            if len(args) > 1:
+            if len(args) > 1 and profile != "fuzz":
                 raise ValueError("test accepts one profile")
             missing = require(["cmake", "ctest", "c++"])
             if missing:
@@ -817,6 +835,27 @@ def main() -> int:
                          ("stylelint", [bins[1], "--config", "scripts/lint/stylelint.json",
                                         "--max-warnings", "0", "src/web/css"]),
                          ("webui-markup", ["node", "scripts/lint_web_ui.js"])]
+            elif profile == "fuzz":
+                seconds, targets = extract_option(args[1:], "--seconds")
+                seconds = seconds or "60"
+                if not seconds.isdigit() or int(seconds) < 1:
+                    raise ValueError("--seconds must be a positive integer")
+                known = sorted(path.stem.removeprefix("fuzz_") for path in
+                               (ROOT / "src/tests/fuzz").glob("fuzz_*.cpp"))
+                unknown = sorted(set(targets) - set(known))
+                if unknown:
+                    raise ValueError("unknown fuzz target: " + ", ".join(unknown)
+                                     + " (known: " + ", ".join(known) + ")")
+                compiler = fuzz_compiler()
+                if compiler is None:
+                    return record(command, "R1", verbosity,
+                                  ["missing: a Clang with libFuzzer (Homebrew llvm, or "
+                                   "OPENBREWBYWEIGHT_FUZZ_CXX)"], 127, profile)
+                steps = [("configure-fuzz", ["cmake", "--preset", "fuzz",
+                                             f"-DCMAKE_CXX_COMPILER={compiler}"]),
+                         ("build-fuzz", ["cmake", "--build", "--preset", "fuzz"])]
+                steps += [(f"fuzz-{target}", ["scripts/internal/fuzz", target, seconds])
+                          for target in targets or known]
             elif profile == "tooling":
                 steps = [("tooling-contracts", ["python3", "src/tests/dev_tooling_test.py"]),
                          ("build-profiles", ["python3", "src/tests/build_profiles_test.py"]),

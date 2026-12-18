@@ -35,7 +35,7 @@ analysis (`warning`, `performance`, `portability`, `style`, inconclusive
 findings included), the dead-code check, the design preview, and the size
 budget verdict. It always covers the whole tree and every profile pair, and
 it adds to R3 rather than replacing it: a release candidate passes both. Focused commands are
-`./scripts/dev test [normal|asan|tsan|web|ble|ota|tooling|lint]`, `./scripts/dev build`, and
+`./scripts/dev test [normal|asan|tsan|web|ble|ota|tooling|lint|fuzz]`, `./scripts/dev build`, and
 `./scripts/dev analyze`; `lint` is the opt-in Web UI static analysis and is not part
 of any risk gate. The supported IDF setup and commands remain documented
 in [Build](docs/BUILD.md), [scripts](docs/SCRIPTS.md), and

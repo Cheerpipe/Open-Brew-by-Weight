@@ -16,6 +16,7 @@ flash over USB.
 | Run host tests | `./scripts/dev test normal` |
 | Preview Web UI designs | `./scripts/dev preview` |
 | Lint the Web UI sources | `./scripts/dev test lint` |
+| Fuzz the input parsers | `./scripts/dev test fuzz [--seconds N] [TARGET ...]` |
 | Validate changes | `./scripts/dev validate` |
 | Package and publish a release | `./scripts/dev release --machine <machine> [--machine <machine> ...] [--confirm]` |
 
@@ -88,6 +89,37 @@ three steps:
 Warnings fail the run like errors. The lint is static analysis, so
 `./scripts/dev validate` does not run it; use it while editing the Web UI or
 when a review asks for it.
+
+## Fuzzing
+
+`./scripts/dev test fuzz` runs coverage-guided fuzzing (libFuzzer with
+AddressSanitizer and UndefinedBehaviorSanitizer) on the host, against the
+parsers that read input the firmware does not control. Each target runs for
+`--seconds` (60 by default); name targets to run only those:
+
+| Target | Input it covers |
+| --- | --- |
+| `json` | The bounded JSON entry point of every request, stream message and cloud answer |
+| `requests` | Integration API bodies, the Web UI session token, the OTA image tag, the Companion relay header |
+| `ble` | Scale notifications for every protocol, advertisement names, the La Marzocco machine's advertisement and answers |
+| `la_marzocco` | The cloud STOMP stream and the dashboard, account, token and refusal answers |
+| `mahlkonig` | The grinder's answers |
+| `records` | Settings blobs, shot curve sections and audit records read back from flash |
+| `text` | RTTTL melodies, UTF-8 text and time zone ids |
+
+It needs a Clang whose runtime includes libFuzzer: Apple Clang does not, so
+on macOS install Homebrew's `llvm`; `OPENBREWBYWEIGHT_FUZZ_CXX` names another
+`clang++`. Without one the profile fails with exit 127. It builds in
+`build-host/fuzz/` and keeps the inputs that reached new code in
+`artifacts/fuzz/corpus/<target>/`, so later runs continue from there. Each
+target's full log and any crashing input go to the run directory
+(`artifacts/runs/<id>/fuzz/`); nothing is copied into tracked files.
+
+The tracked seeds in `src/tests/fuzz/corpus/fuzz_<target>/` are replayed once
+by every other host preset except TSAN (label `fuzz-replay`), with any
+compiler. After fixing a finding, add its minimized input there
+(`build-host/fuzz/src/tests/fuzz/fuzz_<target> -minimize_crash=1 <input>`) so
+the fix stays covered.
 
 ## Web UI design preview
 

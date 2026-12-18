@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Runs one libFuzzer target for a bounded time. New coverage grows the ignored
+# working corpus under artifacts/fuzz/; the tracked seeds are only read.
+# Findings and the full fuzzer log go to the run directory and are never
+# copied into tracked files.
+set -euo pipefail
+
+target=$1
+seconds=$2
+root=$(cd "$(dirname "$0")/../.." && pwd)
+binary="$root/build-host/fuzz/src/tests/fuzz/fuzz_$target"
+seeds="$root/src/tests/fuzz/corpus/fuzz_$target"
+corpus="$root/artifacts/fuzz/corpus/fuzz_$target"
+findings="${OPENBREWBYWEIGHT_RUN_DIR:?run through ./scripts/dev test fuzz}/fuzz"
+log="$findings/fuzz_$target.log"
+mkdir -p "$corpus" "$findings"
+
+# Cloud answers and their STOMP frames reach 16 KiB; other inputs stay small.
+case $target in
+  json | la_marzocco) max_len=17000 ;;
+  *) max_len=4096 ;;
+esac
+
+# A loaded or throttled host can pause the process for many seconds, so only
+# a minute-long input counts as a hang.
+status=0
+"$binary" "$corpus" "$seeds" -max_total_time="$seconds" -max_len="$max_len" \
+  -timeout=60 -rss_limit_mb=2048 -print_final_stats=1 \
+  -artifact_prefix="$findings/fuzz_$target-" >"$log" 2>&1 || status=$?
+
+grep -E '^INFO: Seed:|^stat::|^Done ' "$log" || true
+for finding in "$findings/fuzz_$target-"*; do
+  [ -e "$finding" ] && echo "finding: $finding"
+done
+if [ "$status" -ne 0 ]; then
+  tail -n 60 "$log"
+fi
+echo "log: $log"
+exit "$status"

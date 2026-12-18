@@ -38,6 +38,13 @@ if(OPENBREWBYWEIGHT_SANITIZER)
   list(APPEND common_options -fno-omit-frame-pointer -fsanitize=${OPENBREWBYWEIGHT_SANITIZER})
   add_link_options(-fno-omit-frame-pointer -fsanitize=${OPENBREWBYWEIGHT_SANITIZER})
 endif()
+# The fuzz preset builds only the libFuzzer targets; every other preset also
+# replays their saved corpora (below).
+option(OPENBREWBYWEIGHT_FUZZ "Build only the libFuzzer targets" OFF)
+if(OPENBREWBYWEIGHT_FUZZ)
+  add_subdirectory(fuzz)
+  return()
+endif()
 
 function(host_test name)
   cmake_parse_arguments(ARG "" "SOURCE" "LABEL;SOURCES;DEFINITIONS;ARGS;CASES" ${ARGN})
@@ -333,3 +340,7 @@ if(NOT OPENBREWBYWEIGHT_SANITIZER STREQUAL "thread")
 endif()
 host_test(eta_smoother_host_test LABEL "host;control")
 host_test(cleaning_program_host_test LABEL "host;control")
+# Saved fuzz corpora as regression tests; TSAN has no threads to watch there.
+if(NOT OPENBREWBYWEIGHT_SANITIZER STREQUAL "thread")
+  add_subdirectory(fuzz)
+endif()
