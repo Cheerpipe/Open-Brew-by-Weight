@@ -655,7 +655,14 @@ void handleGlobalLimitTrip() {
     return;
   }
 
-  finalizeCycle(EndReason::GLOBAL_LIMIT, StopperState::REQUIRES_OFF);
+  // A Max shot time set to the circuit cap expires as the hard limit.
+  const bool maxShotTime =
+      session.startedWithScale && !session.config.timerOnly &&
+      session.config.operationalWallMs >= HARD_MAX_CIRCUIT_CLOSED_MS &&
+      machineAllowsAutomationStop();
+  finalizeCycle(maxShotTime ? EndReason::CONFIGURED_WALL_LIMIT
+                            : EndReason::GLOBAL_LIMIT,
+                StopperState::REQUIRES_OFF);
 }
 
 void handleOperationalLimitTrip() {

@@ -8,6 +8,8 @@ Web UI footer.
 
 - **Longer default Max shot time:** new and factory-reset presets now start at
   60 s instead of 50 s. Presets you already have keep their value.
+  A weighted shot stopped at 60 s is recorded as reaching **Max shot time**,
+  not the safety limit.
 - **Scale buttons in Diagnostic:** **Diagnostic → Scale** now ends with a
   button bar that sends one command to the connected scale: tare, start, stop
   or reset its timer, tare and start, beep, keep awake, and power off. Every

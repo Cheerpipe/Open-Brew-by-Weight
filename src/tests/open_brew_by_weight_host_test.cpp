@@ -1744,6 +1744,7 @@ void t12_global_limit_opens_manual_and_brew_cycles() {
   advanceToBrew();
   reachSessionElapsed(HARD_MAX_CIRCUIT_CLOSED_MS);
   CHECK(stopperState == StopperState::REQUIRES_OFF);
+  CHECK(session.endReason == EndReason::CONFIGURED_WALL_LIMIT);
   CHECK(commandCount(ScaleCommandType::STOP_TIMER) == 1);
 }
 
@@ -1831,7 +1832,7 @@ void t17_simultaneous_global_limit_and_paddle_off_is_idempotent() {
   hostRelayOpenWrites = 0;
   runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
   CHECK(stopperState == StopperState::REQUIRES_OFF);
-  CHECK(session.endReason == EndReason::GLOBAL_LIMIT);
+  CHECK(session.endReason == EndReason::CONFIGURED_WALL_LIMIT);
   CHECK(hostRelayOpenWrites == 1);
   CHECK(commandCount(ScaleCommandType::STOP_TIMER) == 1);
 }
@@ -13678,7 +13679,7 @@ void rs08_first_drop_while_retare_pending_keeps_stop_protections() {
     if (mode == 0) {
       reachSessionElapsed(HARD_MAX_CIRCUIT_CLOSED_MS);
       CHECK(!getRelaySafetySnapshot().closed);
-      CHECK(session.endReason == EndReason::GLOBAL_LIMIT);
+      CHECK(session.endReason == EndReason::CONFIGURED_WALL_LIMIT);
     } else if (mode == 1) {
       hostMillis = session.startedAtMs + session.config.bbwProtectionMs + 1U;
       serviceBbwProtectionPhases();
