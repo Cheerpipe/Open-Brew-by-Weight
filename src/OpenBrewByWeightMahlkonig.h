@@ -8,6 +8,7 @@
 // companion reproduces. Grinder input is a signal only: nothing here reaches
 // the relay or any machine command.
 
+#include "OpenBrewByWeightJsonArena.h"
 #include "OpenBrewByWeightShotLogTypes.h"
 #include "OpenBrewByWeightTimingTypes.h"
 
@@ -522,7 +523,11 @@ inline GbsResponse gbsParseResponse(GbsRequest request, int httpStatus, const ch
     out.status = GbsResponse::FAILED;
     return out;
   }
-  cJSON *root = body == nullptr ? nullptr : cJSON_ParseWithLength(body, length);
+  // The depth bound keeps cJSON's recursion on the network task within what
+  // the stack gate charges it; the body size already bounds everything else.
+  cJSON *root = body == nullptr || !detail::jsonNestingWithinLimit({body, length}, JSON_DOCUMENT_MAX_DEPTH)
+                    ? nullptr
+                    : cJSON_ParseWithLength(body, length);
   if (!cJSON_IsObject(root)) {
     cJSON_Delete(root);
     return out;

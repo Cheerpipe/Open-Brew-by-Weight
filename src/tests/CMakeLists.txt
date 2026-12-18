@@ -306,7 +306,7 @@ host_test(beanconqueror_host_test LABEL "host;network" DEFINITIONS
 target_include_directories(beanconqueror_host_test PRIVATE "${CJSON_INCLUDE_DIR}")
 target_link_libraries(beanconqueror_host_test PRIVATE "${CJSON_LIBRARY}")
 # Mahlkönig Grind-by-Sync over the vectors the companion reproduces.
-host_test(mahlkonig_host_test LABEL "host;network;concurrency" DEFINITIONS
+host_test(mahlkonig_host_test LABEL "host;network;concurrency" DEFINITIONS OPEN_BREW_BY_WEIGHT_HOST_TEST
   "GBS_VECTORS=\"${CMAKE_SOURCE_DIR}/docs/schemas/mahlkonig-gbs-v1.vectors.json\""
   "COMPANION_VECTORS=\"${CMAKE_SOURCE_DIR}/docs/schemas/companion-link-v1.vectors.json\""
   "GBS_HEADER=\"${CMAKE_SOURCE_DIR}/src/OpenBrewByWeightMahlkonig.h\""
