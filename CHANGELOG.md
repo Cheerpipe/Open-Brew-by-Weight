@@ -10,6 +10,9 @@ Web UI footer.
   60 s instead of 50 s. Presets you already have keep their value.
   A weighted shot stopped at 60 s is recorded as reaching **Max shot time**,
   not the safety limit.
+- **Sync now always counts:** pressing **Sync now** at the exact moment the
+  controller was starting another time sync could be ignored. It now waits its
+  turn.
 - **Scale buttons in Diagnostic:** **Diagnostic → Scale** now ends with a
   button bar that sends one command to the connected scale: tare, start, stop
   or reset its timer, tare and start, beep, keep awake, and power off. Every

@@ -246,7 +246,7 @@ esp_err_t OpenBrewByWeightNetwork::statusHandler(httpd_req_t *request) {
     } else if (ok) {
       // Admin page: Wi-Fi/AP status + STA address form hydration only.
       // Diagnostics metrics ride the owned UI WebSocket stream.
-      const uint32_t networkRev = networkRevision(self.settings_, self.dataMux_);
+      const uint32_t networkRev = self.networkRevision();
       ok = statusJsonAppend(
           &used,
           ",\"network\":{\"apActive\":%s,\"apSsid\":\"%s\",\"apIp\":\"%s\",\"apClients\":%u,"

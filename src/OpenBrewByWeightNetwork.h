@@ -430,7 +430,7 @@ class OpenBrewByWeightNetwork {
 
   static OpenBrewByWeightNetwork *instance_;
 
-  PersistedSettings &settings_;
+  PersistedSettings &settings_ OBBW_GUARDED_BY(dataMux_);
   NetworkBridgeCallbacks callbacks_ = {};
   UniqueResource<QueueHandle_t, FreeRtosQueueDeleter> acceptedCommandQueue_;
   TaskHandle_t taskHandle_ = nullptr;
@@ -534,7 +534,7 @@ class OpenBrewByWeightNetwork {
     // screens holds Admin and the override (relay.*).
     bool relayed = false;
   };
-  UiStreamSession uiStreams_[UI_STREAM_SESSIONS];
+  UiStreamSession uiStreams_[UI_STREAM_SESSIONS] OBBW_GUARDED_BY(dataMux_);
   // The companion archive's record sync (network/OpenBrewByWeightCompanionRecords.inc):
   // PSRAM, allocated with the link workspace by the first handshake, so a
   // never-paired controller reserves nothing. httpd records the companion's
@@ -587,6 +587,9 @@ class OpenBrewByWeightNetwork {
   // scale worker); the worker only wakes this task while a stream is open.
   std::atomic<uint32_t> scaleSamples_{0}, uiStreamDispatchSamples_{0};
   std::atomic<bool> uiStreamOpen_{false};
+  // Guards what several tasks share, as annotated. An unannotated plain member
+  // below belongs to the network task, and to begin() and stop() while that
+  // task does not run; the exceptions say so.
   mutable TaskMutex dataMux_;
   // One claim per channel: a browser at the controller's own address, and the
   // companion for all its screens. Neither ever displaces the other.
@@ -597,28 +600,30 @@ class OpenBrewByWeightNetwork {
     uint8_t token[WEB_ACCESS_TOKEN_BYTES] = {};
     bool tokenValid = false;
   };
-  WebUiClaim directClaim_, companionClaim_;
-  WebUiClaim &webUiClaim(bool relayed) { return relayed ? companionClaim_ : directClaim_; }
-  bool webUiOverrideActive_ = false;
-  uint32_t webUiOverrideUntilMs_ = 0;
+  WebUiClaim directClaim_ OBBW_GUARDED_BY(dataMux_);
+  WebUiClaim companionClaim_ OBBW_GUARDED_BY(dataMux_);
+  WebUiClaim &webUiClaim(bool relayed) OBBW_REQUIRES(dataMux_) { return relayed ? companionClaim_ : directClaim_; }
+  bool webUiOverrideActive_ OBBW_GUARDED_BY(dataMux_) = false;
+  uint32_t webUiOverrideUntilMs_ OBBW_GUARDED_BY(dataMux_) = 0;
   // One holder each (a companion screen or a direct window): a newer unlock
   // or override replaces the previous holder's.
-  CompanionPrincipal webUiOverride_ = {};
-  CompanionPrincipal adminUnlock_ = {};
-  bool adminUnlocked_ = false;
-  uint32_t adminUnlockUntilMs_ = 0;
-  WebAccessPasswordPeer passwordPeers_[WEB_ACCESS_PASSWORD_PEERS] = {};
+  CompanionPrincipal webUiOverride_ OBBW_GUARDED_BY(dataMux_) = {};
+  CompanionPrincipal adminUnlock_ OBBW_GUARDED_BY(dataMux_) = {};
+  bool adminUnlocked_ OBBW_GUARDED_BY(dataMux_) = false;
+  uint32_t adminUnlockUntilMs_ OBBW_GUARDED_BY(dataMux_) = 0;
+  WebAccessPasswordPeer passwordPeers_[WEB_ACCESS_PASSWORD_PEERS] OBBW_GUARDED_BY(dataMux_) = {};
   // Last Integration API request; the Access panel warns before the login
   // starts asking Home Assistant for a token.
-  uint32_t integrationSeenMs_ = 0;
-  bool integrationSeen_ = false;
+  uint32_t integrationSeenMs_ OBBW_GUARDED_BY(dataMux_) = 0;
+  bool integrationSeen_ OBBW_GUARDED_BY(dataMux_) = false;
   // Web UI session that asked for that password-change request; it stays
   // signed in. Another request (USB, a later one) keeps nobody.
-  uint8_t passwordKeepToken_[WEB_ACCESS_TOKEN_BYTES] = {};
-  uint32_t passwordKeepRequestId_ = 0;
-  bool passwordKeepValid_ = false;
+  uint8_t passwordKeepToken_[WEB_ACCESS_TOKEN_BYTES] OBBW_GUARDED_BY(dataMux_) = {};
+  uint32_t passwordKeepRequestId_ OBBW_GUARDED_BY(dataMux_) = 0;
+  bool passwordKeepValid_ OBBW_GUARDED_BY(dataMux_) = false;
   uint32_t webAccessRetryAtMs_ = 0;  // 0 = no failed save waiting
-  NetworkStatusSnapshot status_ = {};
+  NetworkStatusSnapshot status_ OBBW_GUARDED_BY(dataMux_) = {};
+  // Shared, through begin/finishOwnedHeapLifecycle, which lock dataMux_.
   HeapLifecycleTracker httpHeap_ = {};
   HeapLifecycleTracker wifiHeap_ = {};
   HeapLifecycleTracker otaHeap_ = {};
@@ -626,7 +631,7 @@ class OpenBrewByWeightNetwork {
   // Latched for process lifetime after first STA CONNECTED. SoftAP auto-raise
   // is boot/bootstrap only; never cleared by startStation / pending revert.
   bool staEverConnected_ = false;
-  bool scanRequested_ = false;
+  bool scanRequested_ OBBW_GUARDED_BY(dataMux_) = false;
   bool restartPending_ = false;
   bool apRestartPending_ = false;
   // SetupPhase::QUEUED retry: the live-apply connect waits out deferred RF
@@ -634,8 +639,8 @@ class OpenBrewByWeightNetwork {
   uint32_t liveApplyRetryAtMs_ = 0;
   bool acceptedCommandPending_ = false;
   bool completionPending_ = false;
-  bool staConfirmArmed_ = false;
-  bool pendingConfirmRequest_ = false;
+  bool staConfirmArmed_ OBBW_GUARDED_BY(dataMux_) = false;
+  bool pendingConfirmRequest_ OBBW_GUARDED_BY(dataMux_) = false;
   bool staReconnectHeld_ = false;
   bool apStartHeld_ = false;
   // Latched when SoftAP idle timeout fires. Blocks further auto SoftAP this
@@ -673,7 +678,7 @@ class OpenBrewByWeightNetwork {
   uint32_t httpRetryAtMs_ = 0;
   std::atomic<uint32_t> lastTaskProgressAtMs_{0};
   std::atomic<uint32_t> taskStackMinBytes_{UINT32_MAX};
-  uint32_t nextRequestId_ = 1;
+  uint32_t nextRequestId_ OBBW_GUARDED_BY(dataMux_) = 1;
   uint32_t scanMaintenanceLeaseId_ = 0;
   uint32_t scanRequestId_ = 0;
   uint32_t networkStartedAtMs_ = 0;
@@ -685,29 +690,29 @@ class OpenBrewByWeightNetwork {
   uint32_t staReconnectIntervalMs_ = STA_RECONNECT_INTERVAL_MS;
   uint32_t extendedStatusAtMs_ = 0;
   uint32_t staRssiSampledAtMs_ = 0;
-  uint32_t staConfirmDeadlineMs_ = 0;
+  uint32_t staConfirmDeadlineMs_ OBBW_GUARDED_BY(dataMux_) = 0;
   uint32_t restartRequestedAtMs_ = 0;
   bool ntpStarted_ = false;
   bool ntpRearmPending_ = false;
-  bool ntpManualSyncPending_ = false;
+  std::atomic<bool> ntpManualSyncPending_{false};  // httpd requests, network task serves
   // Network-task marker: the in-flight attempt was armed by Sync now, so it
   // must survive the ntpSyncEnabled=false gate and RF-gate aborts.
   bool ntpManualAttempt_ = false;
-  bool ntpActivitySyncPending_ = false;
+  std::atomic<bool> ntpActivitySyncPending_{false};  // control requests, network task serves
   uint8_t ntpFailoverIndex_ = 0;
   uint32_t ntpSyncStartedAtMs_ = 0;
   uint32_t staNtpEligibleAtMs_ = 0;
-  uint32_t ntpSettingsGeneration_ = 1;
+  uint32_t ntpSettingsGeneration_ OBBW_GUARDED_BY(dataMux_) = 1;
   uint32_t ntpAppliedSettingsGeneration_ = 0;
-  char ntpServerBuffer_[NTP_SERVER_HOST_CAPACITY] = {};
+  char ntpServerBuffer_[NTP_SERVER_HOST_CAPACITY] OBBW_GUARDED_BY(dataMux_) = {};
   std::atomic<bool> ntpCallbackAccepting_{false};
   std::atomic<bool> ntpAbortRequested_{false};
-  WebhookDispatcher webhooks_;
-  WebhookConfig stagedWebhook_ = {};
-  uint32_t stagedWebhookRequestId_ = 0;
-  LaMarzoccoPersistedSettings stagedLaMarzocco_ = {};
-  uint32_t stagedLaMarzoccoRequestId_ = 0;
-  uint32_t stagedPresetRequestId_ = 0;
+  WebhookDispatcher webhooks_;  // any task; locks itself
+  WebhookConfig stagedWebhook_ OBBW_GUARDED_BY(dataMux_) = {};
+  uint32_t stagedWebhookRequestId_ OBBW_GUARDED_BY(dataMux_) = 0;
+  LaMarzoccoPersistedSettings stagedLaMarzocco_ OBBW_GUARDED_BY(dataMux_) = {};
+  uint32_t stagedLaMarzoccoRequestId_ OBBW_GUARDED_BY(dataMux_) = 0;
+  uint32_t stagedPresetRequestId_ OBBW_GUARDED_BY(dataMux_) = 0;
 
   static void taskEntry(void *parameter);
   void taskLoop();
@@ -734,7 +739,7 @@ class OpenBrewByWeightNetwork {
   bool ensureMdns();
   void applyMdnsName();
   void stopMdns();
-  void clearStaLinkMetrics();
+  void clearStaLinkMetrics() OBBW_REQUIRES(dataMux_);
   bool brewRfActive() const;
   bool ensureAccessPoint(uint32_t now, bool force = false);
   void stopSoftApKeepStation();
@@ -780,6 +785,8 @@ class OpenBrewByWeightNetwork {
   void publishConfiguredAddressStatus();
   void armPendingConfirmWindow(uint32_t now, uint32_t timeoutMs = STA_CONFIRM_TIMEOUT_MS);
   void clearPendingConfirmWindow();
+  bool pendingConfirmExpired(uint32_t now) const;
+  uint32_t networkRevision() const;
   void requestPendingNetworkConfirm(bool fromOwner = false);
   void requestPendingNetworkDiscard();
   bool confirmPendingNetwork(const char *reason);
@@ -953,7 +960,7 @@ class OpenBrewByWeightNetwork {
   void runOtaJob(const OtaJob &job);
   void drainOtaJobs();
   static void otaWorkerTask(void *context);
-  QueueHandle_t otaJobs_ = nullptr;
+  QueueHandle_t otaJobs_ = nullptr;  // httpd creates it before the worker task
   std::atomic<bool> otaWorkerRunning_{false};
   std::atomic<bool> otaWorkerStopping_{false};
   // Accepted OTA requests not yet answered; httpd_stop waits for zero.

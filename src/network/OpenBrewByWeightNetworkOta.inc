@@ -247,7 +247,7 @@ esp_err_t OpenBrewByWeightNetwork::networkHandler(httpd_req_t *request) {
     }
     // A form filled before another screen saved is refused (Admin's revision).
     networkStale = parsed &&
-        !baseRevisionCurrent(root, networkRevision(self.settings_, self.dataMux_));
+        !baseRevisionCurrent(root, self.networkRevision());
     parsed = parsed && !networkStale;
     if (parsed) {
       command.network.wifiSleepSpecified = true;

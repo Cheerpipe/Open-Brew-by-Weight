@@ -193,6 +193,11 @@ void OpenBrewByWeightNetwork::clearPendingConfirmWindow() {
   dataMux_.unlock();
 }
 
+bool OpenBrewByWeightNetwork::pendingConfirmExpired(uint32_t now) const {
+  TaskLockGuard lock(dataMux_);
+  return staConfirmArmed_ && tickReached(now, staConfirmDeadlineMs_);
+}
+
 void OpenBrewByWeightNetwork::requestPendingNetworkConfirm(bool fromOwner) {
   dataMux_.lock();
   // Runs on the httpd task: read the published phase under the lock. A page
@@ -1059,10 +1064,9 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
         lifecycleLog("HTTP start retry failed on STA");
       }
     }
-    if (staConfirmArmed_ &&
+    if (pendingConfirmExpired(now) &&
         staJoinHints().staConfigState ==
-            static_cast<uint8_t>(StaConfigState::PENDING) &&
-        tickReached(now, staConfirmDeadlineMs_)) {
+            static_cast<uint8_t>(StaConfigState::PENDING)) {
       wifidrv::staDisconnect();
       if (!revertPendingNetwork("confirm timeout")) {
         noteNetworkRetryBackoff(false);
@@ -1148,9 +1152,7 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
   // wrong credentials kept the retries from connecting). Revert to the
   // previous state; the SoftAP keeps serving /setup for another attempt.
   if (status.apActive && setupKeepsSoftAp(status.setupPhase) &&
-      staConfirmArmed_ &&
-      !wifiScanInProgress() &&
-      tickReached(now, staConfirmDeadlineMs_)) {
+      !wifiScanInProgress() && pendingConfirmExpired(now)) {
     wifidrv::staDisconnect();
     if (!revertPendingNetwork("confirm timeout")) {
       // Durable-write gate closed: retry in a second without the startup

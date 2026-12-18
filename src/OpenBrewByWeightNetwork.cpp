@@ -778,20 +778,6 @@ uint32_t webhookRevision(const WebhookConfig &config) {
   return webAccessFnv(flags, sizeof(flags)) ^ webAccessFnv(config.url, strlen(config.url));
 }
 
-uint32_t networkRevision(const PersistedSettings &settings, TaskMutex &mux) {
-  TaskLockGuard lock(mux);
-  const uint8_t shape[] = {settings.staOpen, settings.staWifiSleep, settings.staIpMode};
-  const uint8_t *addresses[] = {settings.staIp, settings.staNetmask, settings.staGateway,
-                                settings.staDns1, settings.staDns2};
-  const uint32_t revision = webAccessFnv(shape, sizeof(shape)) ^
-                            webAccessFnv(settings.staSsid, strlen(settings.staSsid)) * 3U ^
-                            webAccessFnv(settings.deviceName, strlen(settings.deviceName)) * 5U;
-  return std::accumulate(std::begin(addresses), std::end(addresses), revision,
-                         [](uint32_t hash, const uint8_t *address) {
-                           return hash * 16777619U ^ webAccessFnv(address, 4);
-                         });
-}
-
 // A save without baseRevision is current; one with it must name `revision`.
 bool baseRevisionCurrent(const cJSON *root, uint32_t revision) {
   uint32_t base = revision;
