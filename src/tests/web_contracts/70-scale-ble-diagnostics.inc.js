@@ -21,6 +21,14 @@
   apply({model: 'unknown', supportedCommandsKnown: false, supportedCommands: []});
   assert(elements.scaleCommandTable.hidden); assert.equal(rows.values.length, 0);
   assert(elements.scaleCommandHint.textContent.includes('unknown'));
+  // Every action button stays; only those the connected scale takes are live.
+  const buttons = ['tare', 'start', 'power_off'].map(scaleAction => ({dataset: {scaleAction}}));
+  const applyActions = new Function('$', 'R', blockAt(viewJs.diagnostic, 'function applyScaleActions(') +
+    ';return applyScaleActions;')(() => ({children: buttons}), {webUiOwner: true});
+  applyActions({actions: ['tare', 'power_off']});
+  assert.deepEqual(buttons.map(b => b.disabled), [false, true, false]);
+  applyActions({});
+  assert(buttons.every(b => b.disabled), 'No scale greys every action');
 }
 {
   const source = runtimeJs;
@@ -101,7 +109,7 @@
       !cup[1].includes('id="cupAccessory"') ||
       !/<details id="scaleRow" class="lampRow">[\s\S]*?<\/details><details id="cupRow" class="lampRow">/.test(home) ||
       !/<summary>Scale<\/summary>[\s\S]*?id="dCupWeight"/.test(diagnostic) ||
-      !diagnostic.includes('id="dCup"') || diagnostic.includes('id="scaleTareButton"') ||
+      !diagnostic.includes('id="dCup"') || !/id="scaleActionButtons"[\s\S]*?data-scale-action="power_off"/.test(diagnostic) ||
       !codeIncludes(source, "setHomeSub('cupWeight',formatCupWeight(s))") ||
       !codeIncludes(viewJs.diagnostic, "t('dCupWeight',R.formatCupWeight(s))") ||
       !codeIncludes(source, 'function noteReachFail(err){clearCupWeights();') ||

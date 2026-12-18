@@ -70,7 +70,7 @@ if (firmware.indexOf('publishLogLevels(runtimeConfig)',
     !firmware.includes('NTP_STATUS') ||
     !firmware.includes('NET_STATUS') ||
     !firmware.includes('WebCommandType::BUZZER_TEST') ||
-    !firmware.includes('WebCommandType::BOOKOO_DEBUG') ||
+    !firmware.includes('WebCommandType::SCALE_DEBUG') ||
     !firmware.includes('localBuzzer.request(command.buzzerPattern)') ||
     !firmware.includes('enqueueScaleDebugCommand') ||
     !firmware.includes('executeScaleDebugCommand')) {

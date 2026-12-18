@@ -6,6 +6,12 @@ Web UI footer.
 
 ## Unreleased
 
+- **Scale buttons in Diagnostic:** **Diagnostic → Scale** now ends with a
+  button bar that sends one command to the connected scale: tare, start, stop
+  or reset its timer, tare and start, beep, keep awake, and power off. Every
+  button is always there; the ones your scale doesn't support stay greyed, and
+  all of them do while no scale is connected. See
+  [Scale commands for diagnosis](docs/settings/scales.md#scale-commands-for-diagnosis).
 - **Slow shots stay on the Stats charts:** a shot that Max shot time stopped
   before it reached its target now shows on the Stats charts instead of
   quietly dropping out, drawn in gray with a dashed outline and labelled

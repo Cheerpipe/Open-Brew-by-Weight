@@ -1240,28 +1240,37 @@ esp_err_t OpenBrewByWeightNetwork::firmwareModeHandler(httpd_req_t *request) {
                                 nullptr, nullptr, "CONTROL_QUEUE_FULL");
 }
 
-esp_err_t OpenBrewByWeightNetwork::scaleTareHandler(httpd_req_t *request) {
+// A manual scale command from Diagnostic: {"action": a SCALE_DEBUG_ACTION_NAMES
+// entry but volume}. The control task refuses it during a cycle or when the
+// connected scale cannot take it.
+esp_err_t OpenBrewByWeightNetwork::scaleActionHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!controlAllowsConfiguration(self.controlGate())) {
     return sendError(request, STATUS_CONFLICT, "CONTROL_STATE_CONFLICT",
-                     nullptr, "TARE_REQUIRES_READY");
+                     nullptr, "SCALE_ACTION_REQUIRES_READY");
   }
   const esp_err_t bodyStatus =
-      self.lockJsonBody(request, nullptr, "EMPTY_JSON_REQUIRED");
+      self.lockJsonBody(request, nullptr, "JSON_BODY_REQUIRED");
   if (bodyStatus != ESP_OK) return bodyStatus;
   cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
-  static const char *const noFields[] = {nullptr};
-  const bool parsed = root != nullptr &&
-                      jsonHasOnlyUniqueFields(root, noFields, 0);
-  if (root != nullptr) cJSON_Delete(root);
+  static const char *const fields[] = {"action"};
+  char action[16] = {};
+  const bool parsed = root != nullptr && jsonHasOnlyUniqueFields(root, fields, 1) &&
+                      jsonString(root, "action", action, sizeof(action), false);
+  cJSON_Delete(root);
   self.unlockJsonBody();
-  if (!parsed) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST",
-                     nullptr, "TARE_REQUIRES_EMPTY_OBJECT");
-  }
+  const auto *const found = std::find_if(
+      std::begin(SCALE_DEBUG_ACTION_NAMES), std::end(SCALE_DEBUG_ACTION_NAMES),
+      [&action](const char *name) { return strcmp(name, action) == 0; });
   WebCommand command;
-  command.type = WebCommandType::BOOKOO_DEBUG;
-  command.bookooDebugAction = BookooDebugAction::TARE;
+  command.type = WebCommandType::SCALE_DEBUG;
+  command.scaleDebugAction =
+      static_cast<ScaleDebugAction>(found - std::begin(SCALE_DEBUG_ACTION_NAMES));
+  if (!parsed || found == std::end(SCALE_DEBUG_ACTION_NAMES) ||
+      command.scaleDebugAction == ScaleDebugAction::VOLUME) {
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST",
+                     nullptr, "SCALE_ACTION_INVALID");
+  }
   command.requestId = self.allocateRequestId();
   if (!self.callbacks_.enqueueWebCommand(command)) {
     return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",

@@ -238,15 +238,28 @@ Mini firmware 1.4.3 or later and Themis Ultra firmware 4.0.1 or later; BooKoo
 does not say how older firmware reacts. If the command cannot be sent, the log
 notes it once per connection and the controller tries again two minutes later.
 
-## Manual tare for diagnosis
+## Scale commands for diagnosis
 
-With a Bookoo connected and the controller **Ready**, use **Diagnostic → Scale
-→ Tare** to request one standalone tare. It zeroes the scale without starting
-or resetting its timer, changing volume, or sending another scale command.
-The button is unavailable during a cycle. For an isolated test, turn off
-automatic tare outside a brew and late-cup retare beforehand; this button does
-not change those settings. **Tare requested** confirms the request was queued;
-check the scale's reading and diagnostic log for its result.
+The button bar at the bottom of **Diagnostic → Scale** sends one command at a
+time to the connected scale, so you can check that it responds without pulling
+a shot:
+
+| Button | What the scale does |
+| --- | --- |
+| **Tare** | Zeroes the weight; the timer and volume stay as they are. |
+| **Start timer** / **Stop timer** / **Reset timer** | Runs, pauses, or clears the scale's own timer. |
+| **Tare and start** | Zeroes the weight and starts the timer in one step. |
+| **Beep** | Beeps once without changing anything else. |
+| **Keep awake** | Restarts the scale's own auto-off countdown, or sends the link keep-alive on scales that have no countdown to restart. |
+| **Power off** | Switches the scale off; turn it on by hand to reconnect. |
+
+Every button is always shown, but only the commands the connected scale
+supports can be pressed; the rest stay greyed, and all of them do while no
+scale is connected. Commands are refused while a shot or another cycle is
+running. The Web UI log reports whether each command reached the scale.
+
+A manual tare does not change your tare settings. For an isolated test, turn
+off automatic tare outside a brew and late-cup retare beforehand.
 
 **Diagnostic → Scale → Supported commands** lists the commands implemented for
 the connected, identified Bookoo model in a two-column table, with command names

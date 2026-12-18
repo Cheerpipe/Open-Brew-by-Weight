@@ -399,7 +399,7 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   scaleBeepPending = false;
   scaleBeepCycleId = 0;
   scaleDebugPending = false;
-  scaleDebugAction = BookooDebugAction::START;
+  scaleDebugAction = ScaleDebugAction::START;
   scaleDebugBeepLevel = 0;
   scalePaddleReturnReminderBeepPending = false;
 #if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 0
@@ -5626,7 +5626,7 @@ void w61_web_buzzer_test_rejected_while_active() {
 }
 
 bool executePendingScaleDebugCommand() {
-  BookooDebugAction action = BookooDebugAction::START;
+  ScaleDebugAction action = ScaleDebugAction::START;
   uint8_t level = 0;
   if (!takeScaleDebugCommand(action, level)) {
     return false;
@@ -5637,25 +5637,29 @@ bool executePendingScaleDebugCommand() {
 
 void w66_web_bookoo_debug_dispatches_actions() {
   static const struct {
-    BookooDebugAction action;
+    ScaleDebugAction action;
     uint8_t level;
     const char *expected;
   } cases[] = {
-      {BookooDebugAction::START, 0, "startTimer"},
-      {BookooDebugAction::STOP, 0, "stopTimer"},
-      {BookooDebugAction::TARE, 0, "tare"},
-      {BookooDebugAction::COMBINED, 0, "tareStartTimer"},
-      {BookooDebugAction::BEEP, 0, "beepWithoutStateChange"},
-      {BookooDebugAction::VOLUME, 0, "setBeepLevel:0"},
-      {BookooDebugAction::VOLUME, 3, "setBeepLevel:3"},
-      {BookooDebugAction::VOLUME, 5, "setBeepLevel:5"},
+      {ScaleDebugAction::START, 0, "startTimer"},
+      {ScaleDebugAction::STOP, 0, "stopTimer"},
+      {ScaleDebugAction::TARE, 0, "tare"},
+      {ScaleDebugAction::COMBINED, 0, "tareStartTimer"},
+      {ScaleDebugAction::BEEP, 0, "beepWithoutStateChange"},
+      {ScaleDebugAction::VOLUME, 0, "setBeepLevel:0"},
+      {ScaleDebugAction::VOLUME, 3, "setBeepLevel:3"},
+      {ScaleDebugAction::VOLUME, 5, "setBeepLevel:5"},
+      {ScaleDebugAction::RESET, 0, "resetTimer"},
+      {ScaleDebugAction::KEEP_AWAKE, 0, "resetAutoOff"},
   };
   for (const auto &entry : cases) {
     resetHarness(false, true);
     reachReadyFromBoot();
+    scale.connectedFeatures.flags |= ScaleFeatureAutoOffReset;
+    updateWorkerLinkState();
     scale.commandLog.clear();
-    WebCommand command = webControlCommand(WebCommandType::BOOKOO_DEBUG);
-    command.bookooDebugAction = entry.action;
+    WebCommand command = webControlCommand(WebCommandType::SCALE_DEBUG);
+    command.scaleDebugAction = entry.action;
     command.bookooBeepLevel = entry.level;
     processWebCommand(command);
     CHECK(scaleDebugPending);
@@ -5669,8 +5673,8 @@ void w67_web_bookoo_debug_rejected_while_active() {
   resetHarness(false, true);
   reachReadyFromBoot();
   startCycle();
-  WebCommand command = webControlCommand(WebCommandType::BOOKOO_DEBUG);
-  command.bookooDebugAction = BookooDebugAction::TARE;
+  WebCommand command = webControlCommand(WebCommandType::SCALE_DEBUG);
+  command.scaleDebugAction = ScaleDebugAction::TARE;
   processWebCommand(command);
   CHECK(!scaleDebugPending);
   CHECK(session.active);
@@ -5679,26 +5683,46 @@ void w67_web_bookoo_debug_rejected_while_active() {
 void w68_web_bookoo_debug_rejected_when_disconnected() {
   resetHarness(false, false);
   reachReadyFromBoot();
-  WebCommand command = webControlCommand(WebCommandType::BOOKOO_DEBUG);
-  command.bookooDebugAction = BookooDebugAction::START;
+  WebCommand command = webControlCommand(WebCommandType::SCALE_DEBUG);
+  command.scaleDebugAction = ScaleDebugAction::START;
   processWebCommand(command);
   CHECK(!scaleDebugPending);
   CHECK(scale.commandLog.empty());
 }
 
-void w69_web_bookoo_debug_rejected_when_not_generic() {
+// Each action follows the connected scale's features, not its brand; power
+// off takes the guarded power-off mailbox.
+void w69_web_scale_debug_follows_scale_features() {
   resetHarness(false, true);
   reachReadyFromBoot();
   std::strncpy(scale.connectedProtocol, "acaia",
                sizeof(scale.connectedProtocol) - 1);
   scale.independentBeepSupported = false;
   scale.tareStartTimerSupported = false;
+  scale.connectedFeatures.flags |= ScaleFeatureHeartbeat | ScaleFeaturePowerOff;
+  scale.connectedFeatures.flags &= ~static_cast<uint32_t>(ScaleFeatureAutoOffReset);
   updateWorkerLinkState();
-  WebCommand command = webControlCommand(WebCommandType::BOOKOO_DEBUG);
-  command.bookooDebugAction = BookooDebugAction::TARE;
-  processWebCommand(command);
-  CHECK(!scaleDebugPending);
+  for (const ScaleDebugAction action : {ScaleDebugAction::COMBINED, ScaleDebugAction::BEEP}) {
+    WebCommand command = webControlCommand(WebCommandType::SCALE_DEBUG);
+    command.scaleDebugAction = action;
+    processWebCommand(command);
+    CHECK(!scaleDebugPending);
+  }
   CHECK(scale.commandLog.empty());
+  for (const auto &[action, expected] : {std::pair{ScaleDebugAction::TARE, "tare"},
+                                         std::pair{ScaleDebugAction::KEEP_AWAKE, "heartbeat"}}) {
+    scale.commandLog.clear();
+    WebCommand command = webControlCommand(WebCommandType::SCALE_DEBUG);
+    command.scaleDebugAction = action;
+    processWebCommand(command);
+    CHECK(executePendingScaleDebugCommand());
+    CHECK(scale.commandLog.size() == 1 && scale.commandLog[0] == expected);
+  }
+  WebCommand powerOff = webControlCommand(WebCommandType::SCALE_DEBUG);
+  powerOff.scaleDebugAction = ScaleDebugAction::POWER_OFF;
+  processWebCommand(powerOff);
+  CHECK(!scaleDebugPending);
+  CHECK(takeScalePowerOff());
 }
 
 void w70_bookoo_connect_mutes_in_buzzer_only() {
@@ -5984,11 +6008,11 @@ void w75_bookoo_discovery_connect_applies_beep_policy() {
 void w75b_old_debug_volume_and_beeps_do_not_cross_connections() {
   resetHarness(false, true);
   reachReadyFromBoot();
-  CHECK(enqueueScaleDebugCommand(BookooDebugAction::VOLUME, 0));
+  CHECK(enqueueScaleDebugCommand(ScaleDebugAction::VOLUME, 0));
   requestScaleBrewBeep(77);
   setScaleConnected(false);
   setScaleConnected(true);
-  BookooDebugAction action = BookooDebugAction::START;
+  ScaleDebugAction action = ScaleDebugAction::START;
   uint8_t level = 9;
   uint32_t cycleId = 0;
   CHECK(!takeScaleDebugCommand(action, level));
@@ -6004,7 +6028,7 @@ void w75b_old_debug_volume_and_beeps_do_not_cross_connections() {
   }
   CHECK(sawVolume);
 
-  CHECK(enqueueScaleDebugCommand(BookooDebugAction::VOLUME, 0));
+  CHECK(enqueueScaleDebugCommand(ScaleDebugAction::VOLUME, 0));
   CHECK(takeScaleDebugCommand(action, level));
   executeScaleDebugCommand(action, level);
   CHECK(scale.commandLog.size() == 1);
@@ -6369,7 +6393,7 @@ void d13b_scale_power_off_is_terminal_for_connection_generation() {
   queued.type = ScaleCommandType::TARE_ONLY;
   CHECK(enqueueScaleCommand(queued));
   requestScaleBrewBeep(1);
-  CHECK(enqueueScaleDebugCommand(BookooDebugAction::VOLUME, 0));
+  CHECK(enqueueScaleDebugCommand(ScaleDebugAction::VOLUME, 0));
 
   requestScalePowerOff();
   CHECK(scalePowerOffBlocksGeneration(generation));
@@ -6445,7 +6469,7 @@ void d13d_known_mini_accepts_shutdown_like_the_ultra() {
   CHECK(link.features.has(ScaleFeaturePowerOff));
   requestScaleBrewBeep(1);
   CHECK(scaleBeepPending);
-  CHECK(enqueueScaleDebugCommand(BookooDebugAction::VOLUME, 3));
+  CHECK(enqueueScaleDebugCommand(ScaleDebugAction::VOLUME, 3));
   CHECK(scaleDebugPending);
   requestScalePowerOff();
   CHECK(scalePowerOffBlocksGeneration(link.connectionGeneration));
@@ -6470,7 +6494,7 @@ void d13d2_scale_without_power_off_support_keeps_pending_commands() {
   CHECK(!link.features.has(ScaleFeaturePowerOff));
   requestScaleBrewBeep(1);
   CHECK(scaleBeepPending);
-  CHECK(enqueueScaleDebugCommand(BookooDebugAction::VOLUME, 3));
+  CHECK(enqueueScaleDebugCommand(ScaleDebugAction::VOLUME, 3));
   CHECK(scaleDebugPending);
   requestScalePowerOff();
   CHECK(!scalePowerOffBlocksGeneration(link.connectionGeneration));
@@ -6569,10 +6593,10 @@ void d13e_ultra_volume_rejection_preserves_saved_level() {
   CHECK(runtimeConfig.bookooVolume == 5);
   CHECK(scale.commandLog.empty());
   CHECK(scaleWarningContains("Connection volume 5 not sent"));
-  executeScaleDebugCommand(BookooDebugAction::VOLUME, 4);
+  executeScaleDebugCommand(ScaleDebugAction::VOLUME, 4);
   CHECK(scale.commandLog.empty());
   CHECK(scaleWarningContains("volume level 4 is unsupported"));
-  executeScaleDebugCommand(BookooDebugAction::VOLUME, 3);
+  executeScaleDebugCommand(ScaleDebugAction::VOLUME, 3);
   CHECK(scale.commandLog.size() == 1);
   CHECK(scale.commandLog[0] == "setBeepLevel:3");
   copyCString(scale.connectedLocalName, sizeof(scale.connectedLocalName),
@@ -8243,9 +8267,9 @@ void race05_shutdown_during_spacing_blocks_all_operational_writes() {
     setScaleConnected(true);
     scale.beforeCommandAdmission = [] { requestScalePowerOff(); };
     if (operation < 6) {
-      const auto action = static_cast<BookooDebugAction>(operation);
+      const auto action = static_cast<ScaleDebugAction>(operation);
       CHECK(enqueueScaleDebugCommand(action, 1));
-      BookooDebugAction taken;
+      ScaleDebugAction taken;
       uint8_t level;
       CHECK(takeScaleDebugCommand(taken, level));
       executeScaleDebugCommand(taken, level);
@@ -8271,7 +8295,7 @@ void race05_shutdown_during_spacing_blocks_all_operational_writes() {
   scale.connectedFeatures.flags |= ScaleFeaturePowerOff;
   setScaleConnected(true);
   scale.duringTareWrite = [] { requestScalePowerOff(); };
-  executeScaleDebugCommand(BookooDebugAction::TARE, 0);
+  executeScaleDebugCommand(ScaleDebugAction::TARE, 0);
   scale.duringTareWrite = {};
   CHECK(scalePowerOffPending && scale.tareCalls == 1); // Already admitted.
 }
@@ -9950,7 +9974,7 @@ void cw08_pending_timeout_and_request_wrap() {
 }
 
 void cw09_debug_tare_invalidates_without_changing_presence() {
-  for (BookooDebugAction action : {BookooDebugAction::TARE, BookooDebugAction::COMBINED}) {
+  for (ScaleDebugAction action : {ScaleDebugAction::TARE, ScaleDebugAction::COMBINED}) {
     prepareIdleTare();
     idleCup(0.0f);
     idleCup(80.0f);
@@ -9967,7 +9991,7 @@ void cw09_debug_tare_invalidates_without_changing_presence() {
 }
 
 void cw17_debug_tare_rebases_negative_replacement() {
-  for (BookooDebugAction action : {BookooDebugAction::TARE, BookooDebugAction::COMBINED}) {
+  for (ScaleDebugAction action : {ScaleDebugAction::TARE, ScaleDebugAction::COMBINED}) {
     prepareIdleTare();
     idleCup(0.0f);
     idleCup(80.0f);
@@ -9999,7 +10023,7 @@ void cw17_debug_tare_rebases_negative_replacement() {
 void cw18_debug_tare_cancels_queued_false_placement() {
   prepareIdleTare();
   idleCup(-300.0f);
-  executeScaleDebugCommand(BookooDebugAction::TARE, 0);
+  executeScaleDebugCommand(ScaleDebugAction::TARE, 0);
   for (unsigned i = 0; i < 3; ++i) {
     hostMillis += 150;
     ScaleEvent event;
@@ -11585,7 +11609,7 @@ void it54_unknown_empty_recovers_only_with_qualified_pan() {
   idleCup(100.0f);
   CHECK(commandCount(ScaleCommandType::TARE_ONLY) == 0);
   idleCup(-100.0f); // Remove the replacement before taring the empty pan.
-  executeScaleDebugCommand(BookooDebugAction::TARE, 0);
+  executeScaleDebugCommand(ScaleDebugAction::TARE, 0);
   processScaleWorkerEvents();
   idleCup(0.0f);
   idleCup(100.0f);
@@ -11617,7 +11641,7 @@ void r25d_reference_change_survives_full_critical_queue() {
   filler.disconnectSequence = link.disconnectSequence;
   for (size_t index = 0; index < SCALE_EVENT_QUEUE_LENGTH; ++index)
     CHECK(xQueueSend(scaleEventQueue, &filler, 0) == pdTRUE);
-  executeScaleDebugCommand(BookooDebugAction::TARE, 0);
+  executeScaleDebugCommand(ScaleDebugAction::TARE, 0);
   CHECK(scaleReferenceChangedEventPending);
   CHECK(publishScaleEvent(filler, true));
   processScaleWorkerEvents();
@@ -28232,7 +28256,7 @@ const TestCase testCases[] = {
     {"W66", w66_web_bookoo_debug_dispatches_actions},
     {"W67", w67_web_bookoo_debug_rejected_while_active},
     {"W68", w68_web_bookoo_debug_rejected_when_disconnected},
-    {"W69", w69_web_bookoo_debug_rejected_when_not_generic},
+    {"W69", w69_web_scale_debug_follows_scale_features},
     {"W70", w70_bookoo_connect_mutes_in_buzzer_only},
     {"W71", w71_bookoo_connect_sets_volume_in_scale_priority},
     {"W72", w72_bookoo_connect_mutes_disabled_volume_and_skips_non_bookoo},

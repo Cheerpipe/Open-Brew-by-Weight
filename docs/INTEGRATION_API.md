@@ -186,13 +186,13 @@ params substituted in order (see the example above).
 | ``NO_ACTIVE_SHOT`` | There is no active shot to stop. |
 | ``REMOTE_CONTROL_DISABLED`` | Remote machine control actuation is disabled in this firmware build. |
 | ``RINSE_REQUIRES_READY`` | Rinse can only start from Ready. |
+| ``SCALE_ACTION_INVALID`` | The action field must name a scale action the Diagnostic page offers. |
+| ``SCALE_ACTION_REQUIRES_READY`` | Stop the cycle and wait for Ready before sending scale commands. |
 | ``STATE_FIELD_INVALID`` | The state field must be "off" or "on". |
 | ``STATE_OVERRIDE_SWITCH_ONLY`` | Inferred-state override is only available on switch-only builds. |
 | ``STATUS_PAGE_UNKNOWN`` | Unknown status page; use /api/v1/status/admin. |
 | ``STATUS_TOO_LARGE`` | Status snapshot exceeds its size limit. |
 | ``STOP_PREDICTION_FIELDS_INVALID`` | Use fullEwma, dripG (0–5 g), alpha (0.01–1.00) or quickStart alone. |
-| ``TARE_REQUIRES_EMPTY_OBJECT`` | The tare request must be an empty object. |
-| ``TARE_REQUIRES_READY`` | Stop the cycle and wait for Ready before taring. |
 
 #### Settings, presets, and setup
 
@@ -1048,6 +1048,19 @@ Web UI log) with its reason.
 authority for pending/saving/saved/failed state: recorded bytes are not
 claimed as durable before the save completes.
 
+### `POST /api/v1/diagnostic/scale-action`
+
+Sends one command to the connected scale, like the buttons in **Diagnostic →
+Scale**. The body is `{"action":"<name>"}` with one of `tare`, `start`,
+`stop`, `reset`, `tare_start`, `beep`, `keep_awake`, or `power_off`; replies
+`202 Accepted` with a request id that follows the common acknowledgement
+rules. An unknown action answers `422 SCALE_ACTION_INVALID`, and a request
+during a cycle `409 SCALE_ACTION_REQUIRES_READY`. The control task refuses a
+command the connected scale does not support, or any command while none is
+connected. The status stream's `scale.actions` lists the actions the connected
+scale supports (empty without one). `keep_awake` restarts the scale's auto-off
+countdown, or sends the link heartbeat when the scale has no countdown.
+
 ### `GET /api/v1/diagnostic/scale-profile/download`
 
 Streams the current or most recent capture as a chunked `text/plain`
@@ -1595,7 +1608,7 @@ keep their HTTP endpoints; their results reach the page through the stream's
 `lastCommand` and configuration revision fields, so no status polling backs
 them. The diagnostic actions under `/api/v1/diagnostic/` (verbose audit,
 task profiler, scale profile start/stop/delete/auto, heap map, loop and scale-gap
-resets, tare, reset-history clearing) additionally need **Show diagnostic
+resets, scale actions, reset-history clearing) additionally need **Show diagnostic
 page** on or the Admin unlock; otherwise they answer `401 ADMIN_LOCKED`.
 
 The former `/api/v1/shots` route family was renamed to `/api/v1/stats` and its

@@ -240,6 +240,33 @@
           <p id="scaleCommandHint" class="fieldHint">{{webui:diagnostic.commands_unknown}}</p>
         </div>
       </div>
+      <div id="scaleActionButtons" class="btnBar glassBar">
+        <button class="btnGlyph diagGate" type="button" data-scale-action="tare" disabled>
+          {{webui:diagnostic.scale_action_tare}}
+        </button>
+        <button class="btnGlyph diagGate" type="button" data-scale-action="start" disabled>
+          {{webui:diagnostic.scale_action_start}}
+        </button>
+        <button class="btnGlyph diagGate" type="button" data-scale-action="stop" disabled>
+          {{webui:diagnostic.scale_action_stop}}
+        </button>
+        <button class="btnGlyph diagGate" type="button" data-scale-action="reset" disabled>
+          {{webui:diagnostic.scale_action_reset}}
+        </button>
+        <button class="btnGlyph diagGate" type="button" data-scale-action="tare_start" disabled>
+          {{webui:diagnostic.scale_action_tare_start}}
+        </button>
+        <button class="btnGlyph diagGate" type="button" data-scale-action="beep" disabled>
+          {{webui:diagnostic.scale_action_beep}}
+        </button>
+        <button class="btnGlyph diagGate" type="button" data-scale-action="keep_awake" disabled>
+          {{webui:diagnostic.scale_action_keep_awake}}
+        </button>
+        <button class="btnGlyph diagGate" type="button" data-scale-action="power_off" disabled>
+          {{webui:diagnostic.scale_action_power_off}}
+        </button>
+      </div>
+      <p class="fieldHint">{{webui:diagnostic.scale_action_hint}}</p>
     </details>
     <details class="cfgGroup" data-g="scale-profiling">
       <summary>{{webui:diagnostic.scale_profiling}}</summary>

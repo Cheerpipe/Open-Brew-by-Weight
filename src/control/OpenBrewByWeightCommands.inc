@@ -26,7 +26,7 @@ bool webCommandBlockedInCompatibilityMode(WebCommandType type) {
     case WebCommandType::RESET_WEIGHT_OFFSET:
     case WebCommandType::RESET_AUTO_TO_MANUAL_GUARD_SAMPLES:
     case WebCommandType::BUZZER_TEST:
-    case WebCommandType::BOOKOO_DEBUG:
+    case WebCommandType::SCALE_DEBUG:
       return true;
     default:
       // Remote web start/off and web rinse belong to the same actuation
@@ -829,12 +829,12 @@ void processWebCommand(const WebCommand &command) {
       return;
     }
 
-    case WebCommandType::BOOKOO_DEBUG: {
+    case WebCommandType::SCALE_DEBUG: {
       if (!controlAllowsConfigurationNow()) {
         rejectWebCommand(command);
         return;
       }
-      if (!enqueueScaleDebugCommand(command.bookooDebugAction,
+      if (!enqueueScaleDebugCommand(command.scaleDebugAction,
                                     command.bookooBeepLevel)) {
         rejectWebCommand(command);
         return;

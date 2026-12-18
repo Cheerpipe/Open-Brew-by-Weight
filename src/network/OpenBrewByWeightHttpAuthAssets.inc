@@ -507,7 +507,8 @@ esp_err_t OpenBrewByWeightNetwork::ownedApiHandler(httpd_req_t *request) {
        true},
       {"/api/v1/diagnostic/scale-gap-max/reset", HTTP_POST, scaleGapMaxResetHandler,
        false, false, true},
-      {"/api/v1/diagnostic/tare", HTTP_POST, scaleTareHandler, false, false, true},
+      {"/api/v1/diagnostic/scale-action", HTTP_POST, scaleActionHandler, false, false,
+       true},
   };
   const Route *const matched =
       std::find_if(std::begin(routes), std::end(routes), [request](const Route &route) {

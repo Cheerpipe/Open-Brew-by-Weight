@@ -587,6 +587,18 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
     commandsJson[commandBytes] = '\0';
     delta.field("scale.supportedCommands", "%s", commandsJson);
   }
+  {
+    // The Diagnostic actions this scale takes; volume needs a level.
+    char actions[96] = "[";
+    ScaleFeatureSet features = scaleFeatureSetNone();
+    features.flags = control.scaleFeatures;
+    for (size_t i = 0; i < std::size(SCALE_DEBUG_ACTION_NAMES); ++i)
+      if (i != static_cast<size_t>(ScaleDebugAction::VOLUME) &&
+          scaleDebugActionSupported(features, static_cast<ScaleDebugAction>(i)))
+        snprintf(actions + strlen(actions), sizeof(actions) - strlen(actions), "%s\"%s\"",
+                 actions[1] != '\0' ? "," : "", SCALE_DEBUG_ACTION_NAMES[i]);
+    delta.field("scale.actions", "%s]", actions);
+  }
   int32_t linkAgeS = -1;
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION == OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
   {

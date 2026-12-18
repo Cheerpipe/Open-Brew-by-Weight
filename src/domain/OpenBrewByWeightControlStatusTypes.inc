@@ -180,6 +180,7 @@ struct ControlStatusFields : ScaleLinkMetrics {
   char preferredScaleMac[PREFERRED_SCALE_MAC_CAPACITY] = {};
   char preferredScaleName[PREFERRED_SCALE_NAME_CAPACITY] = {};
   ScaleModel scaleModel = ScaleModel::Unknown;
+  uint16_t scaleFeatures = 0;  // ScaleFeature flags of the connected scale.
   uint32_t scaleMacCachePauseRemainingMs = 0;
   bool noScaleShotGuardEnabled = true;
   bool noScaleShotGuardArmed = true;

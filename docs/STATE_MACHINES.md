@@ -1469,7 +1469,7 @@ Web commands: `processWebCommand` rejects actuation and disabled-feature
 commands (`REMOTE_ON`, `REMOTE_OFF`, `RINSE`, `STOP`, `STOP_HEARTBEAT`,
 `FORCE_SWITCH_PULSE`, `STATE_OVERRIDE_ON/OFF`, `BLE_SCAN_INTENSITY`,
 `RESET_WEIGHT_OFFSET`, `RESET_AUTO_TO_MANUAL_GUARD_SAMPLES`, `BUZZER_TEST`,
-`BOOKOO_DEBUG`) with `FAILED` results. Configuration, persistence, network,
+`SCALE_DEBUG`) with `FAILED` results. Configuration, persistence, network,
 restart, OTA, and factory-reset commands keep flowing. The HTTP surface adds
 `POST /api/v1/firmware-mode` (`{enabled: bool}`, admin unlock required;
 `409 CONFIG_LOCKED_DURING_ACTIVE_CYCLE` while durable flash writes are

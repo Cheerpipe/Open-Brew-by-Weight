@@ -1546,14 +1546,14 @@ int8_t configuredBookooVolume() {
 
 void requestBookooSilenceIfConfigured() {
   if (configuredBookooVolume() == 0) {
-    (void)enqueueScaleDebugCommand(BookooDebugAction::VOLUME, 0);
+    (void)enqueueScaleDebugCommand(ScaleDebugAction::VOLUME, 0);
   }
 }
 
 void requestBookooAlertVolumeRestore() {
   const int8_t volume = configuredBookooVolume();
   if (volume > 0) {
-    (void)enqueueScaleDebugCommand(BookooDebugAction::VOLUME,
+    (void)enqueueScaleDebugCommand(ScaleDebugAction::VOLUME,
                                    static_cast<uint8_t>(volume));
   }
 }

@@ -387,13 +387,9 @@ inline bool validBookooVolume(uint8_t volume) {
   return volume <= BOOKOO_BEEP_LEVEL_MAX || volume == BOOKOO_VOLUME_KEEP;
 }
 
-enum class BookooDebugAction : uint8_t {
-  START = 0,
-  STOP,
-  TARE,
-  COMBINED,
-  BEEP,
-  VOLUME
+// A manual scale command: Diagnostic actions and the Bookoo volume policy.
+enum class ScaleDebugAction : uint8_t {
+  START = 0, STOP, TARE, COMBINED, BEEP, VOLUME, RESET, KEEP_AWAKE, POWER_OFF
 };
 
 // Where alert sounds are routed when local buzzer support is compiled in.
@@ -1618,7 +1614,7 @@ enum class WebCommandType : uint8_t {
   PERSIST_RUNTIME,
   START_WIFI_SCAN,
   BUZZER_TEST,
-  BOOKOO_DEBUG,
+  SCALE_DEBUG,
   WIFI_CONNECT,
   WIFI_DISCONNECT,
   WIFI_RESTART,
@@ -1674,7 +1670,7 @@ inline const char *webCommandTypeName(WebCommandType type) {
     case WebCommandType::PERSIST_RUNTIME: return "persist workflow";
     case WebCommandType::START_WIFI_SCAN: return "scan Wi-Fi networks";
     case WebCommandType::BUZZER_TEST: return "buzzer test";
-    case WebCommandType::BOOKOO_DEBUG: return "bookoo debug";
+    case WebCommandType::SCALE_DEBUG: return "scale debug";
     case WebCommandType::WIFI_CONNECT: return "Wi-Fi connect";
     case WebCommandType::WIFI_DISCONNECT: return "Wi-Fi disconnect";
     case WebCommandType::WIFI_RESTART: return "Wi-Fi restart";
@@ -1801,7 +1797,7 @@ struct WebCommand {
   bool bbwQuickStart = false;  // Quick start alone: the drip and speed stay.
   bool bbwResetRevisionSpecified = false;
   BuzzerPattern buzzerPattern = BuzzerPattern::NONE;
-  BookooDebugAction bookooDebugAction = BookooDebugAction::START;
+  ScaleDebugAction scaleDebugAction = ScaleDebugAction::START;
   uint8_t bookooBeepLevel = 0;
   BleScanCommandPayload bleScan = {};
   // APPLY_CONFIG carries identity separately from the persisted runtime schema.
