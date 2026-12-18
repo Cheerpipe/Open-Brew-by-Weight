@@ -119,20 +119,21 @@ void publishControlGate() {
   next.maintenanceLeaseActive = maintenanceLease.active;
   next.maintenanceLeaseId = maintenanceLease.active ? maintenanceLease.id : 0;
   next.source = session.active ? session.source : ControlSource::NONE;
-  if (next.machineRunning != publishedControlGate.machineRunning)
+  const ControlGateSnapshot previous = ownControlGate();
+  if (next.machineRunning != previous.machineRunning)
     shotTrace().note(ShotTraceKind::MACHINE_RUNNING, millis(), next.machineRunning, 0);
   // Single writer on the control task: an unchanged gate needs no commit —
   // readers keep the identical value and the RF gate setter is idempotent.
-  if (publishedControlGate.bootState == next.bootState &&
-      publishedControlGate.state == next.state &&
-      publishedControlGate.activeCycle == next.activeCycle &&
-      publishedControlGate.relayClosed == next.relayClosed &&
-      publishedControlGate.machineRunning == next.machineRunning &&
-      publishedControlGate.physicalActivatorOn == next.physicalActivatorOn &&
-      publishedControlGate.maintenanceLeaseActive ==
+  if (previous.bootState == next.bootState &&
+      previous.state == next.state &&
+      previous.activeCycle == next.activeCycle &&
+      previous.relayClosed == next.relayClosed &&
+      previous.machineRunning == next.machineRunning &&
+      previous.physicalActivatorOn == next.physicalActivatorOn &&
+      previous.maintenanceLeaseActive ==
           next.maintenanceLeaseActive &&
-      publishedControlGate.maintenanceLeaseId == next.maintenanceLeaseId &&
-      publishedControlGate.source == next.source) {
+      previous.maintenanceLeaseId == next.maintenanceLeaseId &&
+      previous.source == next.source) {
     return;
   }
   {
@@ -596,6 +597,7 @@ void refreshControlStatus() {
 }
 
 void serviceControlStatusPublish() {
+  controlStatusMutex.assertSoleWriter();
   const RelaySafetySnapshot relaySnap = getRelaySafetySnapshot();
   const bool requested =
       __atomic_load_n(&controlStatusPublishRequested, __ATOMIC_ACQUIRE);

@@ -520,7 +520,10 @@ void startAfterBootRecovery() {
                                BLE_SCAN_AUTO_SCALE_RECORD_ON);
   if (settingsLoaded) {
     runtimeConfig = persistedSettings.runtime;
-    bullseyeMelodyConfig = persistedSettings.bullseyeMelody;
+    {
+      TaskLockGuard lock(bullseyeConfigMux);
+      bullseyeMelodyConfig = persistedSettings.bullseyeMelody;
+    }
     presetBank = persistedSettings.presets;
     ensureShotPresetBank(presetBank, runtimeConfig.retareWindowMs,
                          runtimeConfig.autoRetare);
@@ -549,6 +552,7 @@ void startAfterBootRecovery() {
   bullseyeMelodyConfig = BullseyeMelodyConfig{};
   seedDefaultShotPresetBank(presetBank);
 #endif
+  bullseyeConfigMux.assertSoleWriter();
   (void)localBuzzer.configureBullseyeRtttl(bullseyeMelodyConfig.rtttl);
   publishLogLevels(runtimeConfig);
   configureEspLogRuntime();

@@ -700,6 +700,7 @@ void queueWebhookQuickSettingsChanged() {
 // exactly its target.
 void playBullseyeIfOnTarget(const PendingShotFinalize &snapshot, float yieldG,
                             ActualWeightSource source) {
+  bullseyeConfigMux.assertSoleWriter();
   if (!snapshot.bullseyeEligible || source != ActualWeightSource::POST_DRIP ||
       gramsToDg(yieldG) != snapshot.goalWeightDg || !bullseyeMelodyConfig.enabled ||
       !soundAlertsEnabled() ||

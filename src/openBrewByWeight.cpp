@@ -459,10 +459,12 @@ CycleWallTime captureCycleWallTime() {
 uint32_t cupSettingsGeneration = 1;
 uint32_t idleTareSettingsGeneration = 1;
 PowerPolicy powerPolicy;
-OPEN_BREW_BY_WEIGHT_PSRAM_BSS BullseyeMelodyConfig bullseyeMelodyConfig;
-OPEN_BREW_BY_WEIGHT_PSRAM_BSS BullseyeMelodyConfig stagedBullseyeMelodyConfig;
-uint32_t stagedBullseyeRequestId = 0;
 TaskMutex bullseyeConfigMux;
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS BullseyeMelodyConfig bullseyeMelodyConfig
+    OBBW_GUARDED_BY(bullseyeConfigMux);
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS BullseyeMelodyConfig stagedBullseyeMelodyConfig
+    OBBW_GUARDED_BY(bullseyeConfigMux);
+uint32_t stagedBullseyeRequestId OBBW_GUARDED_BY(bullseyeConfigMux) = 0;
 LocalBuzzer localBuzzer;
 ShotPresetBank presetBank;
 // All-zero defaults; touched at shot start/finalize and once per publish.
@@ -608,17 +610,23 @@ bool webhookBrewStartPending = false;
 bool virtualHoldOn = false;
 // One lock/version commits internal scalars and the external presentation
 // payload together. Control/safety never depend on an external pointer.
-ControlStatusFields publishedControlStatus;
-OPEN_BREW_BY_WEIGHT_PSRAM_BSS ControlStatusCurve publishedControlCurve;
 TaskMutex controlStatusMutex;
-uint32_t controlStatusVersion = 0;
-ControlGateSnapshot publishedControlGate;
+ControlStatusFields publishedControlStatus OBBW_GUARDED_BY(controlStatusMutex);
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS ControlStatusCurve publishedControlCurve
+    OBBW_GUARDED_BY(controlStatusMutex);
+uint32_t controlStatusVersion OBBW_GUARDED_BY(controlStatusMutex) = 0;
 TaskMutex controlGateMutex;
+ControlGateSnapshot publishedControlGate OBBW_GUARDED_BY(controlGateMutex);
+// Control task only.
+ControlGateSnapshot ownControlGate() {
+  controlGateMutex.assertSoleWriter();
+  return publishedControlGate;
+}
 bool controlStatusPublishRequested = false;
-OPEN_BREW_BY_WEIGHT_PSRAM_BSS RuntimeConfig publishedRuntimeConfig;
-SessionQuickSettings publishedSessionQuickSettings;
-OPEN_BREW_BY_WEIGHT_PSRAM_BSS ShotPresetBank publishedPresetBank;
 TaskMutex recipeMutex;
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS RuntimeConfig publishedRuntimeConfig OBBW_GUARDED_BY(recipeMutex);
+SessionQuickSettings publishedSessionQuickSettings OBBW_GUARDED_BY(recipeMutex);
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS ShotPresetBank publishedPresetBank OBBW_GUARDED_BY(recipeMutex);
 BootCapabilities bootCapabilities;
 BootState bootState = BootState::BOOTING;
 bool bootDegraded = false;
@@ -736,12 +744,12 @@ enum class PersistenceWork : uint8_t {
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
 OPEN_BREW_BY_WEIGHT_PSRAM_BSS SettingsPersistRequest settingsPersistRequest;
 TaskMutex settingsPersistMux;
-bool settingsPersistInFlight = false;
-bool settingsPersistResultReady = false;
-bool settingsPersistResultOk = false;
-bool settingsPersistResultLockContended = false;
-uint32_t settingsPersistResultRuntimeRevision = 0;
-uint32_t settingsPersistResultStorageRevision = 0;
+bool settingsPersistInFlight OBBW_GUARDED_BY(settingsPersistMux) = false;
+bool settingsPersistResultReady OBBW_GUARDED_BY(settingsPersistMux) = false;
+bool settingsPersistResultOk OBBW_GUARDED_BY(settingsPersistMux) = false;
+bool settingsPersistResultLockContended OBBW_GUARDED_BY(settingsPersistMux) = false;
+uint32_t settingsPersistResultRuntimeRevision OBBW_GUARDED_BY(settingsPersistMux) = 0;
+uint32_t settingsPersistResultStorageRevision OBBW_GUARDED_BY(settingsPersistMux) = 0;
 #endif
 QueueHandle_t settingsPersistQueue = nullptr;
 TaskHandle_t settingsPersistTaskHandle = nullptr;
@@ -749,13 +757,13 @@ bool settingsPersistenceReady = false;
 ActivationStores *shotStorePersistImage = nullptr;
 LastShotStore *lastShotPersistImage = nullptr;
 TaskMutex shotStorePersistMux;
-bool shotStorePersistInFlight = false;
-bool shotStorePersistResultReady = false;
-bool shotStorePersistResultOk = false;
-bool shotStorePersistResultIoFail = false;
+bool shotStorePersistInFlight OBBW_GUARDED_BY(shotStorePersistMux) = false;
+bool shotStorePersistResultReady OBBW_GUARDED_BY(shotStorePersistMux) = false;
+bool shotStorePersistResultOk OBBW_GUARDED_BY(shotStorePersistMux) = false;
+bool shotStorePersistResultIoFail OBBW_GUARDED_BY(shotStorePersistMux) = false;
 bool shotStorePersistImageLastShotDirty = false;
 uint32_t shotStorePersistImageGeneration = 0;
-uint32_t shotStorePersistResultGeneration = 0;
+uint32_t shotStorePersistResultGeneration OBBW_GUARDED_BY(shotStorePersistMux) = 0;
 // Generation of the last image the worker acknowledged as persisted with no
 // newer mutation behind it. While shotStoreDirtyGeneration equals it, the
 // 100 Hz persistence service is in its clean common case and skips the
@@ -803,7 +811,8 @@ std::atomic<uint32_t> controlIterationStartedAtMs{0};
 TaskHandle_t controlTaskHandle = nullptr;
 TaskMutex loopStackMutex;
 // PSRAM: only tasks touch them, and only around a long block.
-OPEN_BREW_BY_WEIGHT_PSRAM_BSS LoopStackCapture loopStackCapture;  // health, under the mutex
+// Written by the health task.
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS LoopStackCapture loopStackCapture OBBW_GUARDED_BY(loopStackMutex);
 OPEN_BREW_BY_WEIGHT_PSRAM_BSS LoopStackCapture healthIntervalStack;  // loop only
 // Per-core tick occupancy of the open loop gap (TickOccupancyCore). Internal
 // DRAM: the tick hook reads it from IRAM, also while flash is busy.
