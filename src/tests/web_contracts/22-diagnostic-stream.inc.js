@@ -99,7 +99,7 @@
   const closeFrame = uiStreamSrc.slice(uiStreamSrc.indexOf('void sendUiStreamClose'),
     uiStreamSrc.indexOf('#include "OpenBrewByWeightUiStreamTransport.inc"'));
   assert(closeFrame.includes('HTTPD_WS_TYPE_CLOSE') && uiStreamSrc.replace(/\s+/g, ' ').includes(
-      'kUiStreamCloseTakeover = 4001, kUiStreamCloseSilent = 4002, kUiStreamCloseRejected = 4003;'),
+      'kUiStreamCloseTakeover = 4001, kUiStreamCloseSilent = 4002, kUiStreamCloseRejected = 4003, };'),
       'the close frames must carry WS codes 4001 (takeover), 4002 (silent page) and 4003 (rejected op)');
   const rejected = uiStreamSrc.slice(uiStreamSrc.indexOf('if (!accepted)'), uiStreamSrc.indexOf('if (activity)'))
       .replace(/\s+/g, ' ');
@@ -366,7 +366,7 @@
       '"scale.streamState"', '"scale.timerMs"', '"scale.observedWeightG"', '"laMarzocco.powerState"'])
     assert(!diagRegion.includes('delta.field(' + field), 'Home-owned path repeated by Diagnostic: ' + field);
   assert(homeStream.includes('control.scaleAvailable && control.currentTimerValid') &&
-      homeStream.includes('control.currentTimerMs / 100 * 100'),
+      homeStream.includes('control.currentTimerMs) / 100 * 100'),
       'the timer keeps the Home projection 0.1 s quantization');
   assert(diagRegion.includes('static_cast<uint32_t>(millis() - micra.sampleAtMs) / 1000 * 1000'),
       'the Micra sample age must quantize to whole seconds so an idle stream'

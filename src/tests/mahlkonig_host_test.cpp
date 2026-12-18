@@ -104,7 +104,7 @@ void testVectors() {
     state.armedAtMs = number(c, "armedAtMs");
     state.timeMs = number(c, "timeMs");
     state.volumeDg = number(c, "volumeDg");
-    CHECK(gbsMakoBody(body, sizeof(body), state, number(c, "nowMs"), number(c, "unixS")) > 0);
+    CHECK(gbsMakoBody(body, sizeof(body), state, {number(c, "nowMs"), number(c, "unixS")}) > 0);
     CHECK(text(c, "body") == body);
   }
   cJSON_ArrayForEach(c, item(pull, "numbers")) {
@@ -130,8 +130,8 @@ void testVectors() {
     CHECK(report.massMg == number(c, "massMg"));
     GbsPull armed;
     armed.recipeDg = 0;
-    CHECK(gbsPullExecute(armed, 1000, 0));
-    CHECK(gbsPullShot(armed, report, 2000, 40000, 0));
+    CHECK(gbsPullExecute(armed, {1000, 0}));
+    CHECK(gbsPullShot(armed, report, 2000, {40000, 0}));
     char volume[16];
     std::snprintf(volume, sizeof(volume), "%lu.%lu", static_cast<unsigned long>(armed.volumeDg / 10),
                   static_cast<unsigned long>(armed.volumeDg % 10));
@@ -140,8 +140,8 @@ void testVectors() {
   }
   cJSON_ArrayForEach(c, item(root, "attribution")) {
     const uint32_t base = 0xFFFF0000U;  // across the millis() wrap
-    CHECK(gbsAttributable(base + number(c, "priorS") * 1000, base + number(c, "seenS") * 1000,
-                          base + number(c, "startS") * 1000, base + number(c, "endS") * 1000) ==
+    CHECK(gbsAttributable({base + number(c, "priorS") * 1000, base + number(c, "seenS") * 1000},
+                          {base + number(c, "startS") * 1000, base + number(c, "endS") * 1000}) ==
           cJSON_IsTrue(item(c, "result")));
   }
   const cJSON *push = item(root, "push");
@@ -223,32 +223,32 @@ void testVectors() {
 void testPull() {
   GbsPull p;
   uint32_t polls = 0;
-  CHECK(!gbsPullRelease(p, 10, polls));
-  CHECK(gbsPullExecute(p, 1000, polls));
-  CHECK(!gbsPullExecute(p, 1500, polls));  // the grinder's retries
+  CHECK(!gbsPullRelease(p, {10, polls}));
+  CHECK(gbsPullExecute(p, {1000, polls}));
+  CHECK(!gbsPullExecute(p, {1500, polls}));  // the grinder's retries
   CHECK(p.state == GbsPullState::ARMED && p.armedAtMs == 1000);
   // A rinse while armed: brewing for its cycle, armed again once it left no shot.
-  CHECK(gbsPullTick(p, 2000, polls, true) && p.state == GbsPullState::BREWING);
-  CHECK(!gbsPullExecute(p, 2100, polls));
-  CHECK(!gbsPullTick(p, 2000 + GBS_RESULT_CAP_MS - 1, polls, false));
-  CHECK(gbsPullTick(p, 2000 + GBS_RESULT_CAP_MS, polls, false) && p.state == GbsPullState::ARMED);
+  CHECK(gbsPullTick(p, {2000, polls}, true) && p.state == GbsPullState::BREWING);
+  CHECK(!gbsPullExecute(p, {2100, polls}));
+  CHECK(!gbsPullTick(p, {2000 + GBS_RESULT_CAP_MS - 1, polls}, false));
+  CHECK(gbsPullTick(p, {2000 + GBS_RESULT_CAP_MS, polls}, false) && p.state == GbsPullState::ARMED);
   // The window closes 180 s after execute with an abort.
-  CHECK(!gbsPullTick(p, 1000 + GBS_PULL_WINDOW_MS - 1, polls, false));
-  CHECK(gbsPullTick(p, 1000 + GBS_PULL_WINDOW_MS, polls, false) && p.state == GbsPullState::ABORTED);
+  CHECK(!gbsPullTick(p, {1000 + GBS_PULL_WINDOW_MS - 1, polls}, false));
+  CHECK(gbsPullTick(p, {1000 + GBS_PULL_WINDOW_MS, polls}, false) && p.state == GbsPullState::ABORTED);
   CHECK(p.timeMs == GBS_PULL_WINDOW_MS && p.volumeDg == 0);
   // Status 4 holds 6 s and one poll, at most 60 s.
   const uint32_t at = 1000 + GBS_PULL_WINDOW_MS;
-  CHECK(!gbsPullTick(p, at + GBS_RESULT_HOLD_MS, polls, false));
+  CHECK(!gbsPullTick(p, {at + GBS_RESULT_HOLD_MS, polls}, false));
   ++polls;
-  CHECK(!gbsPullTick(p, at + GBS_RESULT_HOLD_MS - 1, polls, false));
-  CHECK(gbsPullTick(p, at + GBS_RESULT_HOLD_MS, polls, false) && p.state == GbsPullState::READY);
-  CHECK(gbsPullExecute(p, 500000, polls) && gbsPullTick(p, 500100, polls, true));
-  CHECK(gbsPullTick(p, 500000 + 60000 + GBS_RESULT_CAP_MS, polls, false));
+  CHECK(!gbsPullTick(p, {at + GBS_RESULT_HOLD_MS - 1, polls}, false));
+  CHECK(gbsPullTick(p, {at + GBS_RESULT_HOLD_MS, polls}, false) && p.state == GbsPullState::READY);
+  CHECK(gbsPullExecute(p, {500000, polls}) && gbsPullTick(p, {500100, polls}, true));
+  CHECK(gbsPullTick(p, {500000 + 60000 + GBS_RESULT_CAP_MS, polls}, false));
   CHECK(p.state == GbsPullState::ARMED);
   p = GbsPull{};
-  CHECK(gbsPullExecute(p, 600000, polls));
-  CHECK(gbsPullTick(p, 600000 + GBS_PULL_WINDOW_MS, polls, false));
-  CHECK(gbsPullTick(p, 600000 + GBS_PULL_WINDOW_MS + GBS_RESULT_CAP_MS, polls, false));  // no poll at all
+  CHECK(gbsPullExecute(p, {600000, polls}));
+  CHECK(gbsPullTick(p, {600000 + GBS_PULL_WINDOW_MS, polls}, false));
+  CHECK(gbsPullTick(p, {600000 + GBS_PULL_WINDOW_MS + GBS_RESULT_CAP_MS, polls}, false));  // no poll at all
   CHECK(p.state == GbsPullState::READY);
 
   // The measured shot, a shot started before execute, Release.
@@ -260,22 +260,22 @@ void testPull() {
   facts.yieldCg = 3621;
   const GbsShotReport good = gbsReport(facts);
   p = GbsPull{};
-  CHECK(gbsPullExecute(p, 10000, polls));
-  CHECK(!gbsPullShot(p, good, 9000, 40000, polls) && p.state == GbsPullState::ARMED);
-  CHECK(gbsPullShot(p, good, 12000, 45000, polls) && p.state == GbsPullState::FINISHING);
+  CHECK(gbsPullExecute(p, {10000, polls}));
+  CHECK(!gbsPullShot(p, good, 9000, {40000, polls}) && p.state == GbsPullState::ARMED);
+  CHECK(gbsPullShot(p, good, 12000, {45000, polls}) && p.state == GbsPullState::FINISHING);
   CHECK(p.timeMs == 28400 && p.volumeDg == 362);
-  CHECK(!gbsPullShot(p, good, 50000, 80000, polls));  // already settled
-  CHECK(gbsPullExecute(p, 46000, polls) && p.state == GbsPullState::ARMED);  // a new grind in status 4
-  CHECK(gbsPullRelease(p, 56000, polls) && p.state == GbsPullState::ABORTED && p.timeMs == 10000);
+  CHECK(!gbsPullShot(p, good, 50000, {80000, polls}));  // already settled
+  CHECK(gbsPullExecute(p, {46000, polls}) && p.state == GbsPullState::ARMED);  // a new grind in status 4
+  CHECK(gbsPullRelease(p, {56000, polls}) && p.state == GbsPullState::ABORTED && p.timeMs == 10000);
   // No weight falls back to the recipe weight; neither refuses.
   GbsShotReport light = good;
   light.massMg = 0;
   p = GbsPull{};
   p.recipeDg = 365;
-  CHECK(gbsPullExecute(p, 1000, polls) && gbsPullShot(p, light, 2000, 30000, polls));
+  CHECK(gbsPullExecute(p, {1000, polls}) && gbsPullShot(p, light, 2000, {30000, polls}));
   CHECK(p.state == GbsPullState::FINISHING && p.volumeDg == 365);
   p = GbsPull{};
-  CHECK(gbsPullExecute(p, 1000, polls) && gbsPullShot(p, light, 2000, 30000, polls));
+  CHECK(gbsPullExecute(p, {1000, polls}) && gbsPullShot(p, light, 2000, {30000, polls}));
   CHECK(p.state == GbsPullState::ABORTED);
   // Every disqualifier is an abort: hand stop, channeling, scale lost, a short shot.
   for (const auto change : {+[](GbsShotFacts &f) { f.stop = ShotLogStopDetail::WEB_STOP; },
@@ -286,7 +286,7 @@ void testPull() {
     GbsShotFacts bad = facts;
     change(bad);
     p = GbsPull{};
-    CHECK(gbsPullExecute(p, 1000, polls) && gbsPullShot(p, gbsReport(bad), 2000, 30000, polls));
+    CHECK(gbsPullExecute(p, {1000, polls}) && gbsPullShot(p, gbsReport(bad), 2000, {30000, polls}));
     CHECK(p.state == GbsPullState::ABORTED && p.timeMs == 28400 && p.volumeDg == 0);
   }
   // A record rebuilt from its stored fields gives the same facts.
@@ -745,14 +745,14 @@ void testProperties() {
     }
     if (rng() % 3 == 0) ++polls;
     switch (rng() % 6) {
-      case 0: (void)gbsPullExecute(pull, now, polls); break;
-      case 1: (void)gbsPullRelease(pull, now, polls); break;
+      case 0: (void)gbsPullExecute(pull, {now, polls}); break;
+      case 1: (void)gbsPullRelease(pull, {now, polls}); break;
       case 2: (void)gbsPullShot(pull, GbsShotReport{(rng() & 1) != 0, rng() % 90000, rng() % 60000},
-                               now - rng() % 200000, now, polls);
+                               now - rng() % 200000, {now, polls});
         break;
-      default: (void)gbsPullTick(pull, now, polls, (rng() & 1) != 0);
+      default: (void)gbsPullTick(pull, {now, polls}, (rng() & 1) != 0);
     }
-    CHECK(gbsMakoBody(body, sizeof(body), pull, now, now / 1000) > 0);
+    CHECK(gbsMakoBody(body, sizeof(body), pull, {now, now / 1000}) > 0);
   }
 }
 

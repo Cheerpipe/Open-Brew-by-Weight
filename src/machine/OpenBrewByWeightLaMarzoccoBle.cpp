@@ -15,6 +15,7 @@
 #include <host/ble_hs.h>
 
 #include <atomic>
+#include <bit>
 #include <cstring>
 #include <new>
 
@@ -62,7 +63,7 @@ std::atomic<BleLease> gTurn{0};      // Returned from callbacks too.
 std::atomic<void (*)()> gWake{nullptr};
 
 uint32_t numberOf(void *arg) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(arg)); }
-void *argument(uint32_t number) { return reinterpret_cast<void *>(static_cast<uintptr_t>(number)); }
+void *argument(uint32_t number) { return std::bit_cast<void *>(static_cast<uintptr_t>(number)); }
 uint32_t nextNumber() {
   if (++gLastNumber == 0) ++gLastNumber;
   return gLastNumber;
@@ -147,12 +148,17 @@ int onLink(ble_gap_event *event, void *arg) {
   return 0;
 }
 
+// A host or ATT error code; 0 for success.
+struct GattResult {
+  int32_t status;
+};
+
 // Marks the running request as answered; false when it is no longer the one.
-bool finishRequest(uint32_t number, int32_t status) {
+bool finishRequest(uint32_t number, GattResult result) {
   portENTER_CRITICAL(&gMux);
   const bool current = number == gMail.request;
   if (current) {
-    gMail.requestStatus = status;
+    gMail.requestStatus = result.status;
     gMail.answered = true;
     gMail.request = 0;
   }
@@ -165,7 +171,7 @@ bool finishRequest(uint32_t number, int32_t status) {
 int onCharacteristic(uint16_t, const ble_gatt_error *error, const ble_gatt_chr *characteristic, void *arg) {
   const uint32_t number = numberOf(arg);
   if (error->status != 0) {
-    (void)finishRequest(number, error->status == BLE_HS_EDONE ? 0 : error->status);
+    (void)finishRequest(number, {error->status == BLE_HS_EDONE ? 0 : error->status});
     return 0;
   }
   if (characteristic->uuid.u.type != BLE_UUID_TYPE_128) return 0;
@@ -177,12 +183,12 @@ int onCharacteristic(uint16_t, const ble_gatt_error *error, const ble_gatt_chr *
   if (current) gMail.values[static_cast<size_t>(found)] = characteristic->val_handle;
   for (const uint16_t value : gMail.values) complete = complete && value != 0;
   portEXIT_CRITICAL(&gMux);
-  if (complete) (void)finishRequest(number, 0);
+  if (complete) (void)finishRequest(number, {0});
   return current && !complete ? 0 : BLE_HS_EDONE;
 }
 
 int onWritten(uint16_t, const ble_gatt_error *error, ble_gatt_attr *, void *arg) {
-  (void)finishRequest(numberOf(arg), error->status);
+  (void)finishRequest(numberOf(arg), {error->status});
   return 0;
 }
 
@@ -196,7 +202,7 @@ int onRead(uint16_t, const ble_gatt_error *error, ble_gatt_attr *value, void *ar
     const bool end = error->status == BLE_HS_EDONE ||
         (some && (error->status == BLE_HS_ATT_ERR(BLE_ATT_ERR_INVALID_OFFSET) ||
                   error->status == BLE_HS_ATT_ERR(BLE_ATT_ERR_ATTR_NOT_LONG)));
-    (void)finishRequest(number, end ? 0 : error->status);
+    (void)finishRequest(number, {end ? 0 : error->status});
     return 0;
   }
   const uint16_t count = OS_MBUF_PKTLEN(value->om);
@@ -208,7 +214,7 @@ int onRead(uint16_t, const ble_gatt_error *error, ble_gatt_attr *value, void *ar
     gMail.length = static_cast<uint16_t>(gMail.length + count);
   }
   portEXIT_CRITICAL(&gMux);
-  if (current && !fits) (void)finishRequest(number, BLE_HS_EMSGSIZE);
+  if (current && !fits) (void)finishRequest(number, {BLE_HS_EMSGSIZE});
   return fits ? 0 : BLE_HS_EDONE;
 }
 

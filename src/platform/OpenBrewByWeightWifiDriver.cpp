@@ -237,7 +237,8 @@ int32_t takeStaDisconnectDetail() { return g_disconnectDetail.exchange(0, std::m
 
 int8_t staRssi() {
   wifi_ap_record_t record = {};
-  return staConnected() && esp_wifi_sta_get_ap_info(&record) == ESP_OK ? record.rssi : 0;
+  if (!staConnected() || esp_wifi_sta_get_ap_info(&record) != ESP_OK) return 0;
+  return record.rssi;
 }
 
 bool staBssid(uint8_t bssid[6]) {
@@ -349,7 +350,7 @@ int16_t scanStart() {
 int16_t scanComplete() {
   const EventBits_t bits = g_events == nullptr ? 0 : xEventGroupGetBits(g_events);
   uint16_t count = 0;
-  if (bits & SCAN_DONE) return esp_wifi_scan_get_ap_num(&count) == ESP_OK ? static_cast<int16_t>(count) : 0;
+  if (bits & SCAN_DONE) return static_cast<int16_t>(esp_wifi_scan_get_ap_num(&count) == ESP_OK ? count : 0);
   return bits & SCANNING ? SCAN_RUNNING : SCAN_FAILED;
 }
 

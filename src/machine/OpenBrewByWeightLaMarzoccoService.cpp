@@ -981,7 +981,7 @@ uint8_t OpenBrewByWeightLaMarzoccoService::refusedLocked(uint8_t commands) const
   return refused;
 }
 
-uint8_t OpenBrewByWeightLaMarzoccoService::takeRefusals(uint8_t commands, uint8_t before) {
+uint8_t OpenBrewByWeightLaMarzoccoService::takeRefusals(RefusalQuery query) {
   uint8_t refused = 0;
   for (uint8_t slot = 0; slot < 4; ++slot) {
     const uint8_t command = static_cast<uint8_t>(1U << slot);
@@ -989,7 +989,7 @@ uint8_t OpenBrewByWeightLaMarzoccoService::takeRefusals(uint8_t commands, uint8_
     {
       TaskLockGuard lock(mux_);
       const LaMarzoccoRefusals::Entry *found =
-          (commands & command) != 0 ? refusals_.find(commandKeys_[slot]) : nullptr;
+          (query.commands & command) != 0 ? refusals_.find(commandKeys_[slot]) : nullptr;
       if (found == nullptr) continue;
       refusal = *found;
     }
@@ -998,7 +998,7 @@ uint8_t OpenBrewByWeightLaMarzoccoService::takeRefusals(uint8_t commands, uint8_
     serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
                          "La Marzocco machine refused the %s command (%s), %s",
                          command == kPowerCommand ? "power" : presetSettingName(command),
-                         refusal.reason, (before & command) ? "giving up" : "sending it once more");
+                         refusal.reason, (query.refusedBefore & command) ? "giving up" : "sending it once more");
   }
   return refused;
 }
@@ -1965,7 +1965,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
       success = sent && target != 0 &&
                 temperatureRequestCurrent(request, machineConfigGeneration) &&
                 (pushConfirms(pending, request, target, LaMarzoccoPowerState::UNKNOWN) ||
-                 ((refused = takeRefusals(accepted, refusedBefore)) == 0 &&
+                 ((refused = takeRefusals({accepted, refusedBefore})) == 0 &&
                   !companion && readDashboard(settings, verification) &&
                   laMarzoccoPresetSettingsUnheld(verification, true, true, request, target) == 0));
     }
@@ -2187,7 +2187,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
       success = success || (commandAccepted &&
                 powerRequestCurrent(request, machineConfigGeneration) &&
                 (pushConfirms(0, request, 0, wantedState) ||
-                 ((refused = takeRefusals(kPowerCommand, refusedBefore ? kPowerCommand : 0)) == 0 &&
+                 ((refused = takeRefusals({kPowerCommand, refusedBefore ? kPowerCommand : uint8_t{0}})) == 0 &&
                   !companion && readDashboard(settings, verification) &&
                   verification.powerState == wantedState)));
     }

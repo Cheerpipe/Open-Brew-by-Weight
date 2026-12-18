@@ -69,13 +69,19 @@ CompanionWorkspace &companionWs() { return *g_companionWorkspace.load(std::memor
 constexpr size_t kCompanionFrameDepth = 8;
 constexpr const char *STATUS_UNSUPPORTED_MEDIA = "415 Unsupported Media Type";
 
+// What an imported key is and may do.
+struct CompanionKeyPolicy {
+  psa_key_type_t type;
+  psa_algorithm_t algorithm;
+  psa_key_usage_t usage;
+};
+
 mbedtls_svc_key_id_t companionImportKey(const uint8_t *bytes, size_t size,
-                                        psa_key_type_t type, psa_algorithm_t algorithm,
-                                        psa_key_usage_t usage) {
+                                        CompanionKeyPolicy policy) {
   psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
-  psa_set_key_type(&attributes, type);
-  psa_set_key_usage_flags(&attributes, usage);
-  psa_set_key_algorithm(&attributes, algorithm);
+  psa_set_key_type(&attributes, policy.type);
+  psa_set_key_usage_flags(&attributes, policy.usage);
+  psa_set_key_algorithm(&attributes, policy.algorithm);
   mbedtls_svc_key_id_t key = MBEDTLS_SVC_KEY_ID_INIT;
   if (psa_import_key(&attributes, bytes, size, &key) != PSA_SUCCESS) key = MBEDTLS_SVC_KEY_ID_INIT;
   psa_reset_key_attributes(&attributes);
@@ -85,8 +91,8 @@ mbedtls_svc_key_id_t companionImportKey(const uint8_t *bytes, size_t size,
 // Import validates that the point lies on P-256; nothing is kept.
 bool companionPublicKeyValid(const uint8_t key[COMPANION_KEY_BYTES]) {
   const mbedtls_svc_key_id_t id = companionImportKey(
-      key, COMPANION_KEY_BYTES, PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1),
-      PSA_ALG_ECDH, 0);
+      key, COMPANION_KEY_BYTES,
+      {PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1), PSA_ALG_ECDH, 0});
   if (mbedtls_svc_key_id_is_null(id)) return false;
   (void)psa_destroy_key(id);
   return true;
@@ -115,14 +121,13 @@ void companionDropRequestKey() {
 }
 
 // The credentials frame's sealing (Linea Micra builds).
-[[maybe_unused]] bool companionAeadSeal(const uint8_t key[32], const uint8_t iv[12],
-                                        const char *aad, const uint8_t *plain, size_t plainSize,
+[[maybe_unused]] bool companionAeadSeal(CompanionAeadKey seal, const char *aad, const uint8_t *plain, size_t plainSize,
                                         uint8_t *out, size_t capacity, size_t &length) {
   const mbedtls_svc_key_id_t id =
-      companionImportKey(key, 32, PSA_KEY_TYPE_AES, PSA_ALG_GCM, PSA_KEY_USAGE_ENCRYPT);
+      companionImportKey(seal.key, 32, {PSA_KEY_TYPE_AES, PSA_ALG_GCM, PSA_KEY_USAGE_ENCRYPT});
   if (mbedtls_svc_key_id_is_null(id)) return false;
   const bool sealed =
-      psa_aead_encrypt(id, PSA_ALG_GCM, iv, 12, reinterpret_cast<const uint8_t *>(aad),
+      psa_aead_encrypt(id, PSA_ALG_GCM, seal.nonce, 12, reinterpret_cast<const uint8_t *>(aad),
                        strlen(aad), plain, plainSize, out, capacity, &length) == PSA_SUCCESS;
   (void)psa_destroy_key(id);
   return sealed;
@@ -227,7 +232,7 @@ bool companionHmacSha256(const uint8_t *key, size_t keySize, const CompanionByte
                          size_t count, uint8_t out[32]) {
   const psa_algorithm_t algorithm = PSA_ALG_HMAC(PSA_ALG_SHA_256);
   const mbedtls_svc_key_id_t id =
-      companionImportKey(key, keySize, PSA_KEY_TYPE_HMAC, algorithm, PSA_KEY_USAGE_SIGN_MESSAGE);
+      companionImportKey(key, keySize, {PSA_KEY_TYPE_HMAC, algorithm, PSA_KEY_USAGE_SIGN_MESSAGE});
   if (mbedtls_svc_key_id_is_null(id)) return false;
   psa_mac_operation_t operation = PSA_MAC_OPERATION_INIT;
   bool ok = psa_mac_sign_setup(&operation, id, algorithm) == PSA_SUCCESS;
@@ -261,26 +266,24 @@ bool companionHkdfSha256(const uint8_t *ikm, size_t ikmSize, const uint8_t *salt
 
 // Relay protocol 2's seals: AES-256-GCM, no additional data, the tag riding
 // with the bytes (16 appended on seal, expected on open).
-bool companionAeadSealBytes(const uint8_t key[32], const uint8_t nonce[12],
-                            const uint8_t *plain, size_t plainSize, uint8_t *out,
+bool companionAeadSealBytes(CompanionAeadKey seal, const uint8_t *plain, size_t plainSize, uint8_t *out,
                             size_t capacity, size_t &length,
                             const uint8_t *aad, size_t aadSize) {
   const mbedtls_svc_key_id_t id =
-      companionImportKey(key, 32, PSA_KEY_TYPE_AES, PSA_ALG_GCM, PSA_KEY_USAGE_ENCRYPT);
+      companionImportKey(seal.key, 32, {PSA_KEY_TYPE_AES, PSA_ALG_GCM, PSA_KEY_USAGE_ENCRYPT});
   if (mbedtls_svc_key_id_is_null(id)) return false;
-  const bool sealed = psa_aead_encrypt(id, PSA_ALG_GCM, nonce, 12, aad, aadSize, plain,
+  const bool sealed = psa_aead_encrypt(id, PSA_ALG_GCM, seal.nonce, 12, aad, aadSize, plain,
                                        plainSize, out, capacity, &length) == PSA_SUCCESS;
   (void)psa_destroy_key(id);
   return sealed;
 }
 
-bool companionAeadOpenBytes(const uint8_t key[32], const uint8_t nonce[12],
-                            const uint8_t *sealed, size_t sealedSize, uint8_t *out,
+bool companionAeadOpenBytes(CompanionAeadKey seal, const uint8_t *sealed, size_t sealedSize, uint8_t *out,
                             size_t capacity, size_t &length) {
   const mbedtls_svc_key_id_t id =
-      companionImportKey(key, 32, PSA_KEY_TYPE_AES, PSA_ALG_GCM, PSA_KEY_USAGE_DECRYPT);
+      companionImportKey(seal.key, 32, {PSA_KEY_TYPE_AES, PSA_ALG_GCM, PSA_KEY_USAGE_DECRYPT});
   if (mbedtls_svc_key_id_is_null(id)) return false;
-  const bool opened = psa_aead_decrypt(id, PSA_ALG_GCM, nonce, 12, nullptr, 0, sealed,
+  const bool opened = psa_aead_decrypt(id, PSA_ALG_GCM, seal.nonce, 12, nullptr, 0, sealed,
                                        sealedSize, out, capacity, &length) == PSA_SUCCESS;
   (void)psa_destroy_key(id);
   return opened;
@@ -628,7 +631,7 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkProof(httpd_req_t *request,
   }
   const bool proven = paired && companionHandshakeMac(secret, 'C', nc, ns, expected) &&
                       companionSame(mac, expected, sizeof(mac)) &&
-                      companionSessionKey(secret, nc, ns, key) &&
+                      companionSessionKey(secret, {nc, ns}, key) &&
                       companionHandshakeMac(secret, 'F', nc, ns, mac);
   memset(secret, 0, sizeof(secret));
   if (!proven) {
@@ -756,24 +759,27 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkInbound(
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION == OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
   } else if (!strcmp(type, "lm") && jsonBoolean(frame, "sub", flag) &&
              jsonUint32(frame, "ep", first) && jsonUint32(frame, "tok", second)) {
-    machineIntegrationCompanionUpstream(flag, first, second,
-                                        jsonString(frame, "err", text, sizeof(text), false) &&
-                                            !strcmp(text, "auth"),
-                                        jsonBoolean(frame, "policy", flag2) && flag2);
+    machineIntegrationCompanionUpstream(
+        {.subscribed = flag,
+         .epoch = first,
+         .tokenRenewInS = second,
+         .refused = jsonString(frame, "err", text, sizeof(text), false) && !strcmp(text, "auth"),
+         .policy = jsonBoolean(frame, "policy", flag2) && flag2});
   } else if (!strcmp(type, "creds") && jsonUint32(frame, "gen", first) &&
              jsonBoolean(frame, "ok", flag)) {
     machineIntegrationCompanionCredentials(first, flag);
   } else if (!strcmp(type, "res") && jsonUint32(frame, "id", first) &&
              jsonString(frame, "r", text, sizeof(text), false) &&
-             ((flag = !strcmp(text, "accepted")) || !strcmp(text, "failed")) &&
+             (!strcmp(text, "accepted") || !strcmp(text, "failed")) &&
              // An absent `http` leaves the status at 0.
              (!jsonFieldPresent(frame, "http") ||
               (jsonUint32(frame, "http", second) && second <= UINT16_MAX))) {
     // `err`: the machine refused a command already answered as accepted.
+    const bool accepted = !strcmp(text, "accepted");
     char refusal[48] = {};
     machineIntegrationCompanionCommandResult(
-        first, flag, static_cast<uint16_t>(second),
-        !flag && jsonString(frame, "err", refusal, sizeof(refusal), false) ? refusal : nullptr);
+        first, accepted, static_cast<uint16_t>(second),
+        !accepted && jsonString(frame, "err", refusal, sizeof(refusal), false) ? refusal : nullptr);
   } else if (!strcmp(type, "st") && jsonString(frame, "k", text, sizeof(text), false) &&
              (!strcmp(text, "full") || !strcmp(text, "push") || !strcmp(text, "read")) &&
              jsonUint32(frame, "ep", first) &&
@@ -783,7 +789,7 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkInbound(
     const LaMarzoccoCompanionStateKind kind = !strcmp(text, "full")   ? LaMarzoccoCompanionStateKind::FULL
                                          : !strcmp(text, "push") ? LaMarzoccoCompanionStateKind::PUSH
                                                                  : LaMarzoccoCompanionStateKind::READ;
-    if (!machineIntegrationCompanionState(kind, first, third,
+    if (!machineIntegrationCompanionState(kind, {first, third},
                                           cJSON_GetObjectItemCaseSensitive(frame, "d"), ingress))
       return companionLinkRefuse(slot, "a machine state push was rejected", false);
 #endif
@@ -846,7 +852,7 @@ void OpenBrewByWeightNetwork::serviceCompanion(uint32_t now) {
         psa_raw_key_agreement(PSA_ALG_ECDH, g_companionRequestKey, companionKey,
                               COMPANION_KEY_BYTES, shared, sizeof(shared), &length) == PSA_SUCCESS &&
         length == sizeof(shared) &&
-        companionPairingSecret(shared, companionKey, controllerKey, secret);
+        companionPairingSecret(shared, {companionKey, controllerKey}, secret);
     companionDropRequestKey();
     char name[COMPANION_NAME_TEXT] = {};
     {
@@ -989,7 +995,7 @@ bool OpenBrewByWeightNetwork::companionCredentialsBody(uint8_t &count, uint32_t 
   esp_fill_random(iv, sizeof(iv));
   snprintf(aad, sizeof(aad), "obbw-creds|%lu", static_cast<unsigned long>(generation));
   ok = ok && companionCredentialsKey(secret, key) &&
-       companionAeadSeal(key, iv, aad, companionWs().crypt, used, sealed,
+       companionAeadSeal({key, iv}, aad, companionWs().crypt, used, sealed,
                          sizeof(companionWs().crypt) - kCompanionPlainBytes, sealedLength) &&
        appendBase64(ivText, sizeof(ivText), ivUsed, iv, sizeof(iv));
   memset(key, 0, sizeof(key));
@@ -1140,10 +1146,8 @@ void OpenBrewByWeightNetwork::companionPrepareSends() {
     job.replyBody = static_cast<uint8_t>(count - 1);
   // The diagnostic log stream (2B): one `log` body per pass; the rest pages
   // on the next pass.
-  bool logMore = false;
-  uint32_t logLast = sent.logSent, logMiss = 0;
-  const bool logBuilt =
-      companionLogBody(count, sent, logSwitch, logLast, logMore, logMiss);
+  CompanionLogPage logPage{.last = sent.logSent};
+  const bool logBuilt = companionLogBody(count, sent, logSwitch, logPage);
   if (logBuilt) {
     job.logBody = static_cast<uint8_t>(count - 1);
     job.logFrom = sent.logSent;
@@ -1177,7 +1181,7 @@ void OpenBrewByWeightNetwork::companionPrepareSends() {
   }
   // A body that could not be built stays due and is tried on the next pass.
   const bool complete = built == due;
-  if (!complete || logMore) companionNotified_.store(true, std::memory_order_release);
+  if (!complete || logPage.more) companionNotified_.store(true, std::memory_order_release);
   if (count == 0) return;
   companionWs().job.generation = generation;
   companionWs().job.count = count;
@@ -1210,11 +1214,11 @@ void OpenBrewByWeightNetwork::companionPrepareSends() {
     }
     if (built.credentials) slot.sentCredentials = outbox.credentialsGeneration;
     if (logBuilt) {
-      slot.logSent = logLast;
-      slot.logCatchUp = logMore;
+      slot.logSent = logPage.last;
+      slot.logCatchUp = logPage.more;
       g_companion.logHeard = false;  // this flush consumed the heartbeat
       g_companion.logFlushAtMs = millis();
-      if (logMiss != 0) g_companion.logGaps += logMiss;
+      if (logPage.missed != 0) g_companion.logGaps += logPage.missed;
     }
   }
   if (built.command) g_companion.lastCommandSent = outbox.commandId;

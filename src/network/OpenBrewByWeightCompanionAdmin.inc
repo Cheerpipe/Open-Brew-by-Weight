@@ -19,8 +19,7 @@ esp_err_t OpenBrewByWeightNetwork::companionPairHandler(httpd_req_t *request) {
     // The key is public: the companion needs it for the code and the secret.
     if (!pending.keyReady) return;
     pending.keyIssued = true;
-    memcpy(json + used, ",\"controllerKey\":\"", 18);
-    used += 18;
+    used += std::string_view(",\"controllerKey\":\"").copy(json + used, sizeof(json) - used);
     (void)appendBase64(json, sizeof(json), used, pending.controllerKey, COMPANION_KEY_BYTES);
     json[used++] = '"';
   };
@@ -85,8 +84,8 @@ esp_err_t OpenBrewByWeightNetwork::companionPairHandler(httpd_req_t *request) {
       accepted = companionPairReveal(g_companion.pairing, id, key, onCurve, now);
       denied = open && pending.state == CompanionPairState::DENIED;
     } else {
-      result = companionPairRequest(g_companion.pairing, g_companion.stored.paired != 0, id, name,
-                                    version, address, commitment, now);
+      result = companionPairRequest(g_companion.pairing, g_companion.stored.paired != 0,
+                                    {id, name, version, address}, commitment, now);
     }
     memcpy(label, pending.name, sizeof(label));
     used = static_cast<size_t>(snprintf(json, sizeof(json), "{\"state\":\"pending\""));

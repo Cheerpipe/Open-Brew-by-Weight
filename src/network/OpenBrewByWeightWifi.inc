@@ -1045,10 +1045,10 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
         static_cast<uint32_t>(now - staRssiSampledAtMs_) >=
             STA_RSSI_SAMPLE_INTERVAL_MS) {
       staRssiSampledAtMs_ = now;
-      const int32_t rssi = wifidrv::staRssi();
+      const int8_t rssi = wifidrv::staRssi();
       dataMux_.lock();
       status_.staLinkMetricsValid = true;
-      status_.staRssi = clampWifiRssi(rssi);
+      status_.staRssi = rssi;
       status_.staSignalLevel = connectionSignalLevel(status_.staSignalLevel, true, status_.staRssi);
       status_.staSignalQualityPct = wifiRssiToSignalQualityPct(rssi);
       dataMux_.unlock();
@@ -1092,7 +1092,7 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
     staEverConnected_ = true;
     staDownSinceMs_ = 0;
     {
-      const int32_t rssi = wifidrv::staRssi();
+      const int8_t rssi = wifidrv::staRssi();
       char bssidText[18] = {};
       uint8_t bssid[6] = {};
       if (wifidrv::staBssid(bssid)) {
@@ -1105,7 +1105,7 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
       copyCString(previousAddress, sizeof(previousAddress), status_.iface.staIp);
       copyCString(status_.iface.staIp, sizeof(status_.iface.staIp), address);
       status_.staLinkMetricsValid = true;
-      status_.staRssi = clampWifiRssi(rssi);
+      status_.staRssi = rssi;
       status_.staSignalLevel = connectionSignalLevel(status_.staSignalLevel, true, status_.staRssi);
       status_.staSignalQualityPct = wifiRssiToSignalQualityPct(rssi);
       status_.windowRemainingMs = 0;
@@ -1323,7 +1323,7 @@ void OpenBrewByWeightNetwork::serviceWifiScan(uint32_t now) {
       log(DebugCategory::NETWORK, DebugCode::WIFI_SCAN_STARTED);
       return;
     }
-    finishWifiScan(result, now);
+    finishWifiScan({result}, now);
     return;
   }
 
@@ -1342,10 +1342,11 @@ void OpenBrewByWeightNetwork::serviceWifiScan(uint32_t now) {
   if (result == wifidrv::SCAN_RUNNING) {
     return;
   }
-  finishWifiScan(result, now);
+  finishWifiScan({result}, now);
 }
 
-void OpenBrewByWeightNetwork::finishWifiScan(int16_t resultCount, uint32_t now) {
+void OpenBrewByWeightNetwork::finishWifiScan(WifiScanOutcome outcome, uint32_t now) {
+  const int16_t resultCount = outcome.count;
   WifiScanSnapshot &completed = g_wifiScanWorking;
   completed = WifiScanSnapshot{};
   completed.updatedAtMs = now;
@@ -1379,7 +1380,7 @@ void OpenBrewByWeightNetwork::finishWifiScan(int16_t resultCount, uint32_t now) 
     if (length == 0 || length >= WIFI_SSID_CAPACITY) {
       continue;
     }
-    const int32_t rssi = ap.rssi;
+    const int8_t rssi = ap.rssi;
     size_t duplicate = completed.count;
     for (size_t item = 0; item < completed.count; ++item) {
       if (strcmp(completed.networks[item].ssid,

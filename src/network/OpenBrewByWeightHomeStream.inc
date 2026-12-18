@@ -2,6 +2,21 @@ namespace {
 // Stable field order gives each value one bounded fingerprint. Scratch and TX
 // reuse the HTTP workspace; no JSON tree, event queue or new task is allocated.
 struct HomeStreamDelta {
+  // A field's dotted name, checked at compile time so a format or a value in
+  // its place does not build; named() takes one from a table at run time.
+  struct Path {
+    const char *text;
+    consteval Path(const char *literal) : text(literal) {
+      if (*literal == '\0') literalRejected("a field has a name");
+      for (; *literal != '\0'; ++literal)
+        if (*literal == '%' || *literal == '"' || *literal == ' ') literalRejected("a field name is plain");
+    }
+    static constexpr Path named(const char *name) {
+      Path path("unnamed");
+      path.text = name;
+      return path;
+    }
+  };
   uint32_t *hashes = nullptr;
   size_t capacity = 0, index = 0, used = 0, changed = 0;
   bool snapshot = false, ok = true;
@@ -13,21 +28,21 @@ struct HomeStreamDelta {
   static constexpr uint32_t kIntegralTag = 0x9E3779B9U;
   bool emits(uint32_t hash) const { return (snapshot || hashes[index] != hash) && !skipNext; }
 
-  void field(const char *path, bool value) __attribute__((noinline)) {
+  void field(Path path, bool value) __attribute__((noinline)) {
     hashedField(path, kIntegralTag ^ (value ? 1U : 0U), value ? "true" : "false");
   }
-  void field(const char *path, float value) __attribute__((noinline)) {
+  void field(Path path, float value) __attribute__((noinline)) {
     if (std::isfinite(value)) field(path, "%.1f", static_cast<double>(value));
     else field(path, "null");
   }
-  void field(const char *path, unsigned long value) __attribute__((noinline)) {
+  void field(Path path, unsigned long value) __attribute__((noinline)) {
     const uint32_t hash = kIntegralTag ^ static_cast<uint32_t>(value);
     char text[24] = "";
     if (ok && index < capacity && emits(hash)) snprintf(text, sizeof(text), "%lu", value);
     hashedField(path, hash, text);
   }
 
-  void field(const char *path, const char *format, ...) __attribute__((format(printf, 3, 4))) {
+  void field(Path path, const char *format, ...) __attribute__((format(printf, 3, 4))) {
     if (!ok || index >= capacity) { ok = false; return; }
     // Fields are short; hash from stack scratch and keep the PSRAM work
     // buffer out of the steady-state read path. Overflow falls back to the
@@ -54,10 +69,10 @@ struct HomeStreamDelta {
   }
 
   // A value whose fingerprint is already known: no re-format, no re-hash.
-  void hashedField(const char *path, uint32_t hash, const char *value) {
+  void hashedField(Path path, uint32_t hash, const char *value) {
     if (!ok || index >= capacity) { ok = false; return; }
     if (emits(hash)) {
-      ok = statusJsonAppend(&used, "%s\"%s\":%s", changed ? "," : "", path, value);
+      ok = statusJsonAppend(&used, "%s\"%s\":%s", changed ? "," : "", path.text, value);
       ++changed;
     }
     hashes[index] = hash;
@@ -194,12 +209,12 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
   delta.field("config.brewByWeight", !bool(config.timerOnly));
   delta.field("config.goalWeightG", goalWeightDgToGrams(config.goalWeightDg));
   delta.field("config.operationalWallMs", static_cast<unsigned long>(config.operationalWallMs));
-  delta.field("config.fastBeforeS", config.fastBeforeMs / 1000.0f);
-  delta.field("config.slowAfterS", config.slowAfterMs / 1000.0f);
+  delta.field("config.fastBeforeS", static_cast<float>(config.fastBeforeMs) / 1000.0f);
+  delta.field("config.slowAfterS", static_cast<float>(config.slowAfterMs) / 1000.0f);
   delta.field("config.fastMarginG", goalWeightDgToGrams(config.fastMarginDg));
   delta.field("config.slowMarginG", goalWeightDgToGrams(config.slowMarginDg));
-  delta.field("config.fastRampS", config.fastRampMs / 1000.0f);
-  delta.field("config.slowRampS", config.slowRampMs / 1000.0f);
+  delta.field("config.fastRampS", static_cast<float>(config.fastRampMs) / 1000.0f);
+  delta.field("config.slowRampS", static_cast<float>(config.slowRampMs) / 1000.0f);
   delta.field("config.fastCurve", "\"%s\"", rampCurveName(config.fastCurve));
   delta.field("config.slowCurve", "\"%s\"", rampCurveName(config.slowCurve));
   delta.field("config.fastCurveHardness",
@@ -225,7 +240,7 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
   // Whole minutes, rounded up: the header panel shows ceil(remainingS / 60),
   // so a per-second value would only re-hash and resend the field every tick.
   delta.field("quickRevert.remainingS",
-              static_cast<unsigned long>((control.quickRevertRemainingMs + 59999) / 60000 * 60));
+              (static_cast<unsigned long>(control.quickRevertRemainingMs) + 59999) / 60000 * 60);
   delta.field("state", "\"%s\"", stopperStateName(control.state));
   delta.field("stateLabel", "\"%s\"", stateLabel(control.state));
   delta.field("machineState", "\"%s\"", machineRunStateName(control.machineRunState));
@@ -282,7 +297,7 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
     delta.field("scale.observedWeightG", control.currentWeightG);
   else delta.field("scale.observedWeightG", "null");
   if (control.scaleAvailable && control.currentTimerValid)
-    delta.field("scale.timerMs", static_cast<unsigned long>(control.currentTimerMs / 100 * 100));
+    delta.field("scale.timerMs", static_cast<unsigned long>(control.currentTimerMs) / 100 * 100);
   else delta.field("scale.timerMs", "null");
   if (control.scaleBatteryValid)
     delta.field("scale.batteryPct", static_cast<unsigned long>(control.scaleBatteryPct));
@@ -299,7 +314,7 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
   // Whole-second ceiling (UI resolution): the delta hash must change only
   // when the displayed countdown does, not on every stream tick.
   delta.field("scale.macCachePauseRemainingMs",
-              static_cast<unsigned long>((control.scaleMacCachePauseRemainingMs + 999U) / 1000U * 1000U));
+              (static_cast<unsigned long>(control.scaleMacCachePauseRemainingMs) + 999U) / 1000U * 1000U);
   delta.field("connections.wifiConnected", bool(network.staState == StaState::CONNECTED));
   delta.field("connections.wifiLevel", "%s", connectionSignalLevelJson(network.staSignalLevel));
   delta.field("connections.bluetoothLevel", "%s", connectionSignalLevelJson(control.scaleSignalLevel));
@@ -756,7 +771,7 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
   delta.field("network.configState", "\"%s\"", staConfigStateName(network.staConfigState));
   // Whole seconds: the UI ceils the remaining window for display.
   delta.field("network.confirmRemainingMs",
-              static_cast<unsigned long>(network.confirmRemainingMs / 1000 * 1000));
+              static_cast<unsigned long>(network.confirmRemainingMs) / 1000 * 1000);
   {
     const CrashArchiveStatus crash = crashArchiveStatus();
     delta.field("crashCount", "%u", static_cast<unsigned>(crash.count));
@@ -807,17 +822,17 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
     delta.field("guards.activeStopWeightG", static_cast<float>(control.cycleActiveStopWeightG));
     delta.field("guards.noScale.hold", bool(control.noScaleShotGuardHold));
     delta.field("guards.noScale.cooldownRemainingMs",
-                static_cast<unsigned long>(control.noScaleShotGuardCooldownRemainingMs / 60000 * 60000));
+                static_cast<unsigned long>(control.noScaleShotGuardCooldownRemainingMs) / 60000 * 60000);
     delta.field("guards.noScale.scaleWasAvailable",
                 bool(control.noScaleShotGuardScaleWasAvailable));
     delta.field("guards.atm.armed", bool(control.cycleAutoToManualGuardArmed));
     delta.field("guards.atm.enforced", bool(control.cycleAutoToManualGuardEnforced));
     delta.field("guards.atm.remainingMs",
-                static_cast<unsigned long>(control.cycleAutoToManualGuardRemainingMs / 1000 * 1000));
+                static_cast<unsigned long>(control.cycleAutoToManualGuardRemainingMs) / 1000 * 1000);
     delta.field("guards.slowExtraction.extended", bool(control.cycleSlowExtractionExtended));
     delta.field("guards.fastExtraction.extended", bool(control.cycleExtractionExtended));
     delta.field("guards.fastExtraction.minBbwBrewTimeRemainingMs",
-                static_cast<unsigned long>(control.cycleMinBbwBrewTimeRemainingMs / 1000 * 1000));
+                static_cast<unsigned long>(control.cycleMinBbwBrewTimeRemainingMs) / 1000 * 1000);
     delta.field("guards.accidentalTouch.holding", bool(control.cycleAccidentalTouchHolding));
     delta.field("guards.accidentalTouch.phase", "\"%s\"",
                 accidentalTouchPhaseName(static_cast<AccidentalTouchPhase>(control.cycleAccidentalTouchPhase)));
@@ -842,7 +857,7 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
                               delta.index, 0, 0, initial};
     telemetry.ok = statusJsonAppend(&telemetry.used, "{\"type\":\"diagnostic\",\"changes\":{");
     // Whole seconds: the uptime renderer shows seconds.
-    telemetry.field("health.uptimeMs", static_cast<unsigned long>(control.uptimeMs / 1000 * 1000));
+    telemetry.field("health.uptimeMs", static_cast<unsigned long>(control.uptimeMs) / 1000 * 1000);
     telemetry.field("health.loopMaxGapMs", static_cast<unsigned long>(control.loopMaxGapMs));
     telemetry.field("health.minimumFreeHeapBytes",
                     static_cast<unsigned long>(control.minimumFreeHeapBytes));
@@ -967,7 +982,7 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
       char safeReason[48] = {};
       sanitizeJsonEmbed(ws.reason, safeReason, sizeof(safeReason));
       // Whole seconds: the UI derives ages from nowMs locally.
-      telemetry.field("laMarzocco.websocket.nowMs", static_cast<unsigned long>(now / 1000 * 1000));
+      telemetry.field("laMarzocco.websocket.nowMs", static_cast<unsigned long>(now) / 1000 * 1000);
       telemetry.field("laMarzocco.websocket.state", "\"%s\"", laMarzoccoSocketStateName(ws.state));
       telemetry.field("laMarzocco.websocket.reason", "\"%s\"", safeReason);
       telemetry.field("laMarzocco.websocket.subscribed", bool(ws.subscribed));
@@ -1125,8 +1140,7 @@ bool OpenBrewByWeightNetwork::sendLogStream(UiStreamSession &session,
             static_cast<unsigned long>(event.sequence),
             static_cast<unsigned long>(event.atMs),
             static_cast<unsigned long>(event.wallSec),
-            static_cast<unsigned long>(event.wallSec +
-                                       static_cast<int32_t>(eventOffset) * 60),
+            static_cast<unsigned long>(event.wallSec) + static_cast<int32_t>(eventOffset) * 60,
             logLevelName(event.level), debugCategoryName(event.category),
             work.jsonItem)) {
       return false;

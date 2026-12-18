@@ -426,9 +426,9 @@ ShotTraceRead shotTraceReadOf(ShotTracePoolStatus status) {
 // the record CRC with each chunk (the ETag; a copy with `knownCrc` is
 // NOT_MODIFIED); a shot starting or the ring recycling the record mid-stream
 // ends it UNAVAILABLE.
-ShotTraceRead streamShotTrace(uint32_t shotId, uint32_t bootId, uint32_t endedAtMs,
-                              uint32_t knownCrc, uint8_t *chunk, size_t capacity,
+ShotTraceRead streamShotTrace(ShotKey key, uint32_t knownCrc, uint8_t *chunk, size_t capacity,
                               ShotTraceSink sink, void *context) {
+  const auto [shotId, bootId, endedAtMs] = key;
   if (!shotTracePoolGateOpen()) return ShotTraceRead::BUSY;
   if (shotId != 0) {
     TaskLockGuard lock(shotStoreMutex);
@@ -456,7 +456,7 @@ ShotTraceRead streamShotTrace(uint32_t shotId, uint32_t bootId, uint32_t endedAt
     const size_t piece = section.length - at < capacity ? section.length - at : capacity;
     if (!shotTracePoolGateOpen() ||
         pool.read(ref, section.offset + at, chunk, piece) != ShotTracePoolStatus::OK ||
-        !sink(context, chunk, piece, ref.header.crc))
+        !sink(context, {chunk, piece}, ref.header.crc))
       return ShotTraceRead::UNAVAILABLE;
   }
   return ShotTraceRead::FOUND;

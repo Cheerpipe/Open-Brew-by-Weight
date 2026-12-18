@@ -230,7 +230,7 @@ void OpenBrewByWeightNetwork::mahlkonigShots(uint32_t now) {
   uint8_t randomBytes[16];
   esp_fill_random(randomBytes, sizeof(randomBytes));
   bool claimed = false;
-  if (work.model == GBS_MODEL_E64WS) claimed = gbsPullShot(work.pull, report, start, now, polls);
+  if (work.model == GBS_MODEL_E64WS) claimed = gbsPullShot(work.pull, report, start, {now, polls});
   else if (!work.companionRoute)
     claimed = gbsPushShotEnded(work.push, report, start, end, randomBytes, now);
   work.lastId = shot.id;
@@ -552,7 +552,7 @@ void OpenBrewByWeightNetwork::serviceMahlkonig(uint32_t now) {
       lifecycleLog("Mahlkönig: grinder pairing forgotten");
       break;
     case GbsAction::RELEASE:
-      if (gbsPullRelease(work.pull, now, polls)) lifecycleLog("Mahlkönig: grinder released from its shot");
+      if (gbsPullRelease(work.pull, {now, polls})) lifecycleLog("Mahlkönig: grinder released from its shot");
       break;
     default: break;
   }
@@ -569,7 +569,7 @@ void OpenBrewByWeightNetwork::serviceMahlkonig(uint32_t now) {
     if (executes != work.executesSeen) {
       work.executesSeen = executes;
       gbsJournal(dataMux_, work, now, GBS_JOURNAL_EXECUTE, GbsResponse::OK, 200, 0, 0);
-      (void)gbsPullExecute(work.pull, now, polls);
+      (void)gbsPullExecute(work.pull, {now, polls});
     }
     const uint32_t recipe = g_gbsCounters.recipeDg.load(std::memory_order_acquire);
     if (recipe != work.recipeSeen) {
@@ -577,13 +577,13 @@ void OpenBrewByWeightNetwork::serviceMahlkonig(uint32_t now) {
       gbsJournal(dataMux_, work, now, GBS_JOURNAL_RATIO, GbsResponse::OK, 200, 0, 0);
     }
     const GbsPullState before = work.pull.state;
-    const bool changed = gbsPullTick(work.pull, now, polls, outboundShotActive.load(std::memory_order_acquire));
+    const bool changed = gbsPullTick(work.pull, {now, polls}, outboundShotActive.load(std::memory_order_acquire));
     // A result the grinder polled before it cleared was delivered.
     if (changed && before == GbsPullState::FINISHING && polls != work.pull.pollsAtEnter) work.lastDelivered = true;
     if (changed || before != work.pull.state || ticksSince(now, work.publishedAtMs) >= static_cast<int32_t>(GBS_PUBLISH_MS)) {
       const TimeStatusSnapshot clock = g_wallClock.snapshot(now);
       char body[GBS_BODY_CAPACITY];
-      const size_t length = gbsMakoBody(body, sizeof(body), work.pull, now, clock.utcSec);
+      const size_t length = gbsMakoBody(body, sizeof(body), work.pull, {now, clock.utcSec});
       g_gbsMako.publish(body, length);
       work.publishedAtMs = now;
     }

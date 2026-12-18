@@ -47,6 +47,22 @@ struct LaMarzoccoCompanionIngress {
   uint32_t attempt = 0;  // backflush ingress attempt
 };
 
+// The companion's report on its La Marzocco subscription.
+struct LaMarzoccoCompanionUpstream {
+  bool subscribed = false;
+  uint32_t epoch = 0;
+  uint32_t tokenRenewInS = 0;
+  bool refused = false;  // The account was rejected.
+  bool policy = false;   // The account must accept a policy first.
+};
+
+// What a state frame is ordered by: its upstream epoch and, for a read, the
+// last command it was taken after.
+struct LaMarzoccoCompanionStateOrder {
+  uint32_t epoch = 0;
+  uint32_t afterCommand = 0;
+};
+
 // Published by the service for Admin and Diagnostic.
 struct LaMarzoccoCompanionRouteStatus {
   LaMarzoccoCompanionRoute route = LaMarzoccoCompanionRoute::DIRECT;
@@ -66,16 +82,14 @@ void machineIntegrationCompanionLink(bool ready, bool lmSwitch);
 void machineIntegrationCompanionPing(bool upstreamAlive);
 // A sync hold started or ended: the companion pings neither during it.
 void machineIntegrationCompanionSyncHold(bool on);
-void machineIntegrationCompanionUpstream(bool subscribed, uint32_t epoch,
-                                         uint32_t tokenRenewInS, bool refused = false,
-                                         bool policy = false);
+void machineIntegrationCompanionUpstream(const LaMarzoccoCompanionUpstream &upstream);
 void machineIntegrationCompanionCredentials(uint32_t generation, bool ok);
 LaMarzoccoCompanionIngress machineIntegrationCompanionIngress();
 // `dashboard` is the `d` object of an `st` frame. False rejects a push (the
 // link closes, as the direct socket does on a rejected push); a rejected
 // `full` or `read` is logged and ignored, as a failed direct read is.
 bool machineIntegrationCompanionState(LaMarzoccoCompanionStateKind kind,
-                                      uint32_t epoch, uint32_t afterCommand,
+                                      LaMarzoccoCompanionStateOrder order,
                                       const cJSON *dashboard, LaMarzoccoCompanionIngress ingress);
 void machineIntegrationCompanionCommandResult(uint32_t id, bool accepted,
                                               uint16_t httpStatus,

@@ -187,12 +187,12 @@ void stats_json_preserves_independent_metrics() {
     rows[i].stopDetail = static_cast<uint8_t>(ShotLogStopDetail::ACTIVATOR);
   }
   const auto view = [&rows](size_t count, size_t window = SHOT_LOG_STATS_WINDOW) {
-    return shotLogStatsView(count, window, [&rows](size_t n) -> const ShotLogRecord & {
+    return shotLogStatsView(count, [&rows](size_t n) -> const ShotLogRecord & {
       return rows[n];
-    });
+    }, window);
   };
   const auto build = [](const ShotStatsView &stats, char *output, size_t capacity) {
-    return buildIntegrationStats(stats, output, capacity, SHOT_LOG_STATS_WINDOW, true);
+    return buildIntegrationStats(stats, SHOT_LOG_STATS_WINDOW, output, capacity, true);
   };
   char output[384];
   for (unsigned count = 1; count <= 3; ++count) {
@@ -224,7 +224,7 @@ void stats_json_preserves_independent_metrics() {
   // Ineligible records never count; a wider window keeps ten durations.
   rows[1].actualWeightCg = 150;
   CHECK(view(3).shotCount == 2);
-  CHECK(buildIntegrationStats(view(3), output, sizeof(output), 50, false));
+  CHECK(buildIntegrationStats(view(3), 50, output, sizeof(output), false));
   CHECK(strstr(output, "\"window\"") == nullptr && strstr(output, "totalDurationS") == nullptr &&
         strstr(output, "durationsS") == nullptr);
   rows[1].actualWeightCg = 3790;

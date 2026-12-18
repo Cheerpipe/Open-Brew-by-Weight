@@ -1,47 +1,48 @@
 // Fixed registrations run on the control task after the new runtime snapshot is
 // published. Subscribers own both their relevant-field filter and the effect.
-static bool cupSettingsChanged(const RuntimeConfig &a, const RuntimeConfig &b) {
-  return a.minimumCupWeightG != b.minimumCupWeightG ||
-         a.cupRemovedWeightG != b.cupRemovedWeightG ||
-         a.retareStabilitySamples != b.retareStabilitySamples ||
-         a.retareStabilityToleranceG != b.retareStabilityToleranceG ||
-         a.retareStabilityMaxGapMs != b.retareStabilityMaxGapMs ||
-         a.retareStabilityMinDurationMs != b.retareStabilityMinDurationMs ||
-         a.postTareBaselineGraceMs != b.postTareBaselineGraceMs ||
-         a.autoRetare != b.autoRetare || a.retareWindowMs != b.retareWindowMs;
+static bool cupSettingsChanged(const RuntimeSettingsChange &c) {
+  return c.before.minimumCupWeightG != c.after.minimumCupWeightG ||
+         c.before.cupRemovedWeightG != c.after.cupRemovedWeightG ||
+         c.before.retareStabilitySamples != c.after.retareStabilitySamples ||
+         c.before.retareStabilityToleranceG != c.after.retareStabilityToleranceG ||
+         c.before.retareStabilityMaxGapMs != c.after.retareStabilityMaxGapMs ||
+         c.before.retareStabilityMinDurationMs != c.after.retareStabilityMinDurationMs ||
+         c.before.postTareBaselineGraceMs != c.after.postTareBaselineGraceMs ||
+         c.before.autoRetare != c.after.autoRetare ||
+         c.before.retareWindowMs != c.after.retareWindowMs;
 }
 
 const RuntimeSettingsSubscription runtimeSettingsSubscribers[] = {
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
     {OpenBrewByWeightNetwork::ntpSettingsChanged,
-     [](const RuntimeConfig &, const RuntimeConfig &after) {
+     [](const RuntimeConfig &after) {
        networkManager.syncLiveRuntime(
            overlaySessionQuickSettings(sessionQuickSettings, after, true), &presetBank, true);
      }},
-    {[](const RuntimeConfig &a, const RuntimeConfig &b) {
-       return !OpenBrewByWeightNetwork::ntpSettingsChanged(a, b);
-     }, [](const RuntimeConfig &, const RuntimeConfig &after) {
+    {[](const RuntimeSettingsChange &c) {
+       return !OpenBrewByWeightNetwork::ntpSettingsChanged(c);
+     }, [](const RuntimeConfig &after) {
        networkManager.syncLiveRuntime(
            overlaySessionQuickSettings(sessionQuickSettings, after, true), &presetBank, false);
      }},
 #endif
-    {[](const RuntimeConfig &a, const RuntimeConfig &b) {
-       return a.soundAlertsMuted != b.soundAlertsMuted ||
-              a.alertOutputChannel != b.alertOutputChannel ||
-              a.bookooVolume != b.bookooVolume ||
-              a.scaleMacCacheMode != b.scaleMacCacheMode;
-     }, [](const RuntimeConfig &, const RuntimeConfig &after) {
+    {[](const RuntimeSettingsChange &c) {
+       return c.before.soundAlertsMuted != c.after.soundAlertsMuted ||
+              c.before.alertOutputChannel != c.after.alertOutputChannel ||
+              c.before.bookooVolume != c.after.bookooVolume ||
+              c.before.scaleMacCacheMode != c.after.scaleMacCacheMode;
+     }, [](const RuntimeConfig &after) {
        publishScaleWorkerPolicy(after, firmwareInitializationComplete);
      }},
-    {[](const RuntimeConfig &a, const RuntimeConfig &b) {
-       return a.scaleMacCacheMode != b.scaleMacCacheMode;
-     }, [](const RuntimeConfig &, const RuntimeConfig &) {
+    {[](const RuntimeSettingsChange &c) {
+       return c.before.scaleMacCacheMode != c.after.scaleMacCacheMode;
+     }, [](const RuntimeConfig &) {
        requestScalePreferenceModeReset();
      }},
-    {[](const RuntimeConfig &a, const RuntimeConfig &b) {
-       return noScaleBbwModeValue(a.noScaleBbwMode) !=
-              noScaleBbwModeValue(b.noScaleBbwMode);
-     }, [](const RuntimeConfig &, const RuntimeConfig &after) {
+    {[](const RuntimeSettingsChange &c) {
+       return noScaleBbwModeValue(c.before.noScaleBbwMode) !=
+              noScaleBbwModeValue(c.after.noScaleBbwMode);
+     }, [](const RuntimeConfig &after) {
        noScaleShotGuardActivityAtMs = 0;
        noScaleShotGuardArmed = noScaleBbwEnabled(after.noScaleBbwMode);
        resetNoScaleRequireBypassGesture();
@@ -49,39 +50,39 @@ const RuntimeSettingsSubscription runtimeSettingsSubscribers[] = {
        if (!noScaleShotGuardArmed)
          noScaleShotGuardHold = machineLastIntention().holdActive;
      }},
-    {cupSettingsChanged, [](const RuntimeConfig &, const RuntimeConfig &) {
+    {cupSettingsChanged, [](const RuntimeConfig &) {
        if (++cupSettingsGeneration == 0) ++cupSettingsGeneration;
      }},
-    {[](const RuntimeConfig &a, const RuntimeConfig &b) {
-       return cupSettingsChanged(a, b) ||
-              a.autoTareOutsideBrew != b.autoTareOutsideBrew ||
-              a.noScaleBbwMode != b.noScaleBbwMode;
-     }, [](const RuntimeConfig &, const RuntimeConfig &) {
+    {[](const RuntimeSettingsChange &c) {
+       return cupSettingsChanged(c) ||
+              c.before.autoTareOutsideBrew != c.after.autoTareOutsideBrew ||
+              c.before.noScaleBbwMode != c.after.noScaleBbwMode;
+     }, [](const RuntimeConfig &) {
        if (++idleTareSettingsGeneration == 0) ++idleTareSettingsGeneration;
      }},
-    {[](const RuntimeConfig &a, const RuntimeConfig &b) {
-       return a.machinePowerControlEnabled != b.machinePowerControlEnabled;
-     }, [](const RuntimeConfig &, const RuntimeConfig &after) {
+    {[](const RuntimeSettingsChange &c) {
+       return c.before.machinePowerControlEnabled != c.after.machinePowerControlEnabled;
+     }, [](const RuntimeConfig &after) {
        publishMachineIntegrationManualPower(after.machinePowerControlEnabled);
      }},
-    {[](const RuntimeConfig &a, const RuntimeConfig &b) {
-       return !a.soundAlertsMuted && b.soundAlertsMuted;
-     }, [](const RuntimeConfig &, const RuntimeConfig &) {
+    {[](const RuntimeSettingsChange &c) {
+       return !c.before.soundAlertsMuted && c.after.soundAlertsMuted;
+     }, [](const RuntimeConfig &) {
        cancelOperationalAlerts();
      }},
-    {[](const RuntimeConfig &a, const RuntimeConfig &b) {
-       return a.serialLogLevel != b.serialLogLevel ||
-              a.ringRetainLogLevel != b.ringRetainLogLevel;
-     }, [](const RuntimeConfig &, const RuntimeConfig &after) {
+    {[](const RuntimeSettingsChange &c) {
+       return c.before.serialLogLevel != c.after.serialLogLevel ||
+              c.before.ringRetainLogLevel != c.after.ringRetainLogLevel;
+     }, [](const RuntimeConfig &after) {
        publishLogLevels(after);
        configureEspLogRuntime();
      }},
-    {[](const RuntimeConfig &a, const RuntimeConfig &b) {
-       return bookooDesiredVolume(!a.soundAlertsMuted,
-                 effectiveAlertOutputChannel(a.alertOutputChannel), a.bookooVolume) !=
-              bookooDesiredVolume(!b.soundAlertsMuted,
-                 effectiveAlertOutputChannel(b.alertOutputChannel), b.bookooVolume);
-     }, [](const RuntimeConfig &, const RuntimeConfig &after) {
+    {[](const RuntimeSettingsChange &c) {
+       return bookooDesiredVolume(!c.before.soundAlertsMuted,
+                 effectiveAlertOutputChannel(c.before.alertOutputChannel), c.before.bookooVolume) !=
+              bookooDesiredVolume(!c.after.soundAlertsMuted,
+                 effectiveAlertOutputChannel(c.after.alertOutputChannel), c.after.bookooVolume);
+     }, [](const RuntimeConfig &after) {
        const int8_t volume = bookooDesiredVolume(
            !after.soundAlertsMuted,
            effectiveAlertOutputChannel(after.alertOutputChannel), after.bookooVolume);

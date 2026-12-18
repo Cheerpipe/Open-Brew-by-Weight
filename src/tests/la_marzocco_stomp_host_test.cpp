@@ -32,30 +32,30 @@ int main() {
     for (size_t split = 0; split <= bytes.size(); ++split) {
       LaMarzoccoStompDecoder decoder;
       Received received;
-      assert(decoder.feed(bytes.data(), split, 1, Received::accept, &received));
-      assert(decoder.feed(bytes.data() + split, bytes.size() - split, 2, Received::accept, &received));
+      assert(decoder.feed({bytes.data(), split}, 1, Received::accept, &received));
+      assert(decoder.feed({bytes.data() + split, bytes.size() - split}, 2, Received::accept, &received));
       assert(received.bodies.size() == 1 && received.bodies[0] == "{\"widgets\":[]}");
       assert(!decoder.pendingSince());
     }
     LaMarzoccoStompDecoder decoder;
     Received received;
-    for (char byte : bytes) assert(decoder.feed(&byte, 1, 1, Received::accept, &received));
+    for (char byte : bytes) assert(decoder.feed({&byte, 1}, 1, Received::accept, &received));
     assert(received.bodies.size() == 1);
     const auto batch = "\n\r\n" + bytes + bytes + "\n";
-    assert(decoder.feed(batch.data(), batch.size(), 2, Received::accept, &received));
+    assert(decoder.feed({batch.data(), batch.size()}, 2, Received::accept, &received));
     assert(received.bodies.size() == 3);
   }
   LaMarzoccoStompDecoder decoder;
   Received received;
   const auto oldFrame = frame("{}", true, false);
-  assert(decoder.feed(oldFrame.data(), 5, 0, Received::accept, &received, 10));
+  assert(decoder.feed({oldFrame.data(), 5}, 0, Received::accept, &received, 10));
   const auto joined = oldFrame.substr(5) + oldFrame + oldFrame;
-  assert(decoder.feed(joined.data(), joined.size(), 1, Received::accept, &received, 11));
+  assert(decoder.feed({joined.data(), joined.size()}, 1, Received::accept, &received, 11));
   assert((received.attempts == std::vector<uint32_t>{10, 11, 11}));
   const auto binary = frame(std::string("a\0b", 3), true, false);
   for (size_t split = 0; split <= binary.size(); ++split) {
-    assert(decoder.feed(binary.data(), split, 1, Received::accept, &received));
-    assert(decoder.feed(binary.data() + split, binary.size() - split, 2, Received::accept, &received));
+    assert(decoder.feed({binary.data(), split}, 1, Received::accept, &received));
+    assert(decoder.feed({binary.data() + split, binary.size() - split}, 2, Received::accept, &received));
     assert(received.bodies.back() == std::string("a\0b", 3) && !decoder.pending());
   }
   for (const auto &invalid : {
@@ -67,19 +67,19 @@ int main() {
       std::string("MESSAGE\ncontent-length:0\ncontent-length:0\n\n"),
       std::string("MESSAGE\nsubscription:a\\z\n\n")}) {
     decoder.reset();
-    assert(!decoder.feed(invalid.data(), invalid.size(), 1, Received::accept, &received));
+    assert(!decoder.feed({invalid.data(), invalid.size()}, 1, Received::accept, &received));
   }
   decoder.reset();
-  assert(decoder.feed("MESSAGE\n", 8, 1, Received::accept, &received));
+  assert(decoder.feed({"MESSAGE\n", 8}, 1, Received::accept, &received));
   assert(!decoder.incompleteExpired(10000));
   assert(decoder.incompleteExpired(10001));
-  assert(!decoder.feed("\n", 1, 10001, Received::accept, &received));
+  assert(!decoder.feed({"\n", 1}, 10001, Received::accept, &received));
   decoder.reset();
-  assert(decoder.feed("MESSAGE\n", 8, UINT32_MAX - 99, Received::accept, &received));
+  assert(decoder.feed({"MESSAGE\n", 8}, UINT32_MAX - 99, Received::accept, &received));
   assert(decoder.incompleteExpired(10000));
   decoder.reset();
   const auto maximum = frame(std::string(16384, 'x'), true, false);
-  assert(decoder.feed(maximum.data(), maximum.size(), 1, Received::accept, &received));
+  assert(decoder.feed({maximum.data(), maximum.size()}, 1, Received::accept, &received));
   assert(received.bodies.back().size() == 16384);
   // Header storage is reused in place; multiline/binary bodies and subsequent
   // frames must stay intact across callback-sized fragments and decoder resets.
@@ -92,7 +92,7 @@ int main() {
     decoder.reset();
     received = {};
     for (size_t offset = 0; offset < bytes.size(); offset += 1024)
-      assert(decoder.feed(bytes.data() + offset, std::min(size_t(1024), bytes.size() - offset),
+      assert(decoder.feed({bytes.data() + offset, std::min(size_t(1024), bytes.size() - offset)},
                           1, Received::accept, &received, 12));
     assert((received.bodies == std::vector<std::string>{body, "", "{}"}));
     assert((received.attempts == std::vector<uint32_t>{12, 12, 12}));
@@ -100,16 +100,16 @@ int main() {
   }
   decoder.reset();
   const std::string bodyHeader = "MESSAGE\ncontent-length:3\n\n";
-  assert(decoder.feed(bodyHeader.data(), bodyHeader.size(), 1, Received::accept, &received));
-  assert(!decoder.feed("abc\0", 4, 10001, Received::accept, &received));
+  assert(decoder.feed({bodyHeader.data(), bodyHeader.size()}, 1, Received::accept, &received));
+  assert(!decoder.feed({"abc\0", 4}, 10001, Received::accept, &received));
   decoder.reset();
   auto unterminated = frame("abc", true, false);
   unterminated.back() = 'x';
-  assert(!decoder.feed(unterminated.data(), unterminated.size(), 1, Received::accept, &received));
+  assert(!decoder.feed({unterminated.data(), unterminated.size()}, 1, Received::accept, &received));
   decoder.reset();
   std::string batch;
   for (unsigned count = 0; count < 33; ++count) batch += frame("{}", false, false);
   received = {};
-  assert(!decoder.feed(batch.data(), batch.size(), 1, Received::accept, &received));
+  assert(!decoder.feed({batch.data(), batch.size()}, 1, Received::accept, &received));
   assert(received.bodies.size() == 32);
 }

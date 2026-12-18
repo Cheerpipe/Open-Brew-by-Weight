@@ -655,8 +655,8 @@ esp_err_t OpenBrewByWeightNetwork::debugExportHandler(httpd_req_t *request) {
            static_cast<unsigned long>(c.largestFreeHeapBlockBytes),
            static_cast<unsigned long>(c.internalHeapAllocatedBlocks),
            static_cast<unsigned long>(c.internalHeapFreeBlocks),
-           static_cast<unsigned long>(c.internalHeapAllocatedBlocks +
-                                      c.internalHeapFreeBlocks),
+           static_cast<unsigned long>(c.internalHeapAllocatedBlocks) +
+               c.internalHeapFreeBlocks,
            static_cast<unsigned>(c.internalHeapFragmentationPermille),
            static_cast<unsigned long>(c.psramSizeBytes),
            static_cast<unsigned long>(c.psramFreeBytes),
@@ -799,23 +799,22 @@ esp_err_t OpenBrewByWeightNetwork::debugExportHandler(httpd_req_t *request) {
   ok = ok && debugExportChunk(request, "]},");
 
   // Curated audit latch: rare, classified events that outlive ring rotation.
-  uint32_t auditDropped = 0, auditRateLimited = 0;
+  AuditLosses auditLosses;
   if (ok && self.callbacks_.copyAuditEvents != nullptr) {
-    (void)self.callbacks_.copyAuditEvents(0, nullptr, 0, &auditDropped,
-                                          &auditRateLimited);
+    (void)self.callbacks_.copyAuditEvents(0, nullptr, 0, &auditLosses);
   }
   ok = ok && debugExportChunkf(request, buf, cap,
                                "\"audit\":{\"dropped\":%lu,\"rateLimited\":%lu,"
                                "\"items\":[",
-                               static_cast<unsigned long>(auditDropped),
-                               static_cast<unsigned long>(auditRateLimited));
+                               static_cast<unsigned long>(auditLosses.dropped),
+                               static_cast<unsigned long>(auditLosses.rateLimited));
   if (ok && self.callbacks_.copyAuditEvents != nullptr) {
     uint32_t after = 0;
     bool first = true;
     for (;;) {
       AuditRecord *batch = work.auditBatch;
       const size_t count = self.callbacks_.copyAuditEvents(
-          after, batch, NetworkWorkBuf::kAuditBatchSize, nullptr, nullptr);
+          after, batch, NetworkWorkBuf::kAuditBatchSize, nullptr);
       if (count == 0) {
         break;
       }
@@ -1012,23 +1011,17 @@ esp_err_t OpenBrewByWeightNetwork::shotsClearHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   return self.runConfirmedClear(
-      request,
-      nullptr,
-      "CLEAR_SHOT_LOG", "SHOT_LOG_CLEAR_NOT_CONFIRMED",
-      nullptr,
-      self.callbacks_.clearShotLog, "SHOT_LOG_CLEAR_FAILED",
-      nullptr, "SHOT_HISTORY_CLEAR_REQUIRES_IDLE", "SHOT_HISTORY_CLEAR_NOT_CONFIRMED", "SHOT_HISTORY_CLEAR_FAILED");
+      request, "SHOT_HISTORY_CLEAR_REQUIRES_IDLE", "CLEAR_SHOT_LOG", self.callbacks_.clearShotLog,
+      "SHOT_LOG_CLEAR_NOT_CONFIRMED", "SHOT_HISTORY_CLEAR_NOT_CONFIRMED",
+      "SHOT_LOG_CLEAR_FAILED", "SHOT_HISTORY_CLEAR_FAILED");
 }
 
 esp_err_t OpenBrewByWeightNetwork::shotsDeleteHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   return self.runDeleteById(
-      request,
-      nullptr,
-      self.callbacks_.deleteShotRecord,
-      nullptr, "SHOT_NOT_FOUND",
-      nullptr, "SHOT_DELETE_REQUIRES_IDLE", "SHOT_ID_REQUIRED", "SHOT_NOT_FOUND");
+      request, "SHOT_DELETE_REQUIRES_IDLE", self.callbacks_.deleteShotRecord,
+      "SHOT_ID_REQUIRED", "SHOT_NOT_FOUND", "SHOT_NOT_FOUND");
 }
 
 esp_err_t OpenBrewByWeightNetwork::shotsRateHandler(httpd_req_t *request) {
@@ -1088,23 +1081,17 @@ esp_err_t OpenBrewByWeightNetwork::historyClearHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   return self.runConfirmedClear(
-      request,
-      nullptr,
-      "CLEAR_HISTORY", "HISTORY_CLEAR_NOT_CONFIRMED",
-      nullptr,
-      self.callbacks_.clearHistoryLog, "HISTORY_CLEAR_FAILED",
-      nullptr, "ACTIVATION_HISTORY_CLEAR_REQUIRES_IDLE", "ACTIVATION_HISTORY_CLEAR_NOT_CONFIRMED", "ACTIVATION_HISTORY_CLEAR_FAILED");
+      request, "ACTIVATION_HISTORY_CLEAR_REQUIRES_IDLE", "CLEAR_HISTORY", self.callbacks_.clearHistoryLog,
+      "HISTORY_CLEAR_NOT_CONFIRMED", "ACTIVATION_HISTORY_CLEAR_NOT_CONFIRMED",
+      "HISTORY_CLEAR_FAILED", "ACTIVATION_HISTORY_CLEAR_FAILED");
 }
 
 esp_err_t OpenBrewByWeightNetwork::historyDeleteHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   return self.runDeleteById(
-      request,
-      nullptr,
-      self.callbacks_.deleteHistoryRecord,
-      nullptr, "HISTORY_RECORD_NOT_FOUND",
-      nullptr, "HISTORY_DELETE_REQUIRES_IDLE", "HISTORY_RECORD_ID_REQUIRED", "HISTORY_RECORD_NOT_FOUND");
+      request, "HISTORY_DELETE_REQUIRES_IDLE", self.callbacks_.deleteHistoryRecord,
+      "HISTORY_RECORD_ID_REQUIRED", "HISTORY_RECORD_NOT_FOUND", "HISTORY_RECORD_NOT_FOUND");
 }
 
 // Verbose audit hunt session toggle: marked DEBUG codes join the latch for

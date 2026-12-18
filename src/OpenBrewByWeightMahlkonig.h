@@ -138,9 +138,16 @@ inline GbsShotReport gbsReport(const GbsShotFacts &facts) {
 // seen) when it started after the poll before it (`priorAtMs`, equal to
 // seenAtMs for the E64 WS) and either after the grind was seen or, for a job
 // seen late, ended less than GBS_LATE_JOB_MS before it was seen.
-inline bool gbsAttributable(uint32_t priorAtMs, uint32_t seenAtMs, uint32_t startMs, uint32_t endMs) {
-  if (!tickAfter(startMs, priorAtMs)) return false;
-  return !tickAfter(seenAtMs, startMs) || ticksSince(seenAtMs, endMs) < static_cast<int32_t>(GBS_LATE_JOB_MS);
+struct GbsGrindSeen {
+  uint32_t priorAtMs, seenAtMs;
+};
+struct GbsShotSpan {
+  uint32_t startMs, endMs;
+};
+inline bool gbsAttributable(GbsGrindSeen grind, GbsShotSpan shot) {
+  if (!tickAfter(shot.startMs, grind.priorAtMs)) return false;
+  return !tickAfter(grind.seenAtMs, shot.startMs) ||
+         ticksSince(grind.seenAtMs, shot.endMs) < static_cast<int32_t>(GBS_LATE_JOB_MS);
 }
 
 // --- Pull mode (E64 WS) ----------------------------------------------------------
@@ -164,79 +171,83 @@ struct GbsPull {
   uint32_t recipeDg = 0;              // the last SYNC_BEVERAGE_WEIGHT
 };
 
-inline void gbsPullEnter(GbsPull &pull, GbsPullState state, uint32_t now, uint32_t polls) {
+// millis() and how often the grinder had polled by then.
+struct GbsPullMoment {
+  uint32_t nowMs = 0, polls = 0;
+};
+
+inline void gbsPullEnter(GbsPull &pull, GbsPullState state, GbsPullMoment at) {
   pull.state = state;
-  pull.enteredAtMs = now;
-  pull.pollsAtEnter = polls;
+  pull.enteredAtMs = at.nowMs;
+  pull.pollsAtEnter = at.polls;
 }
 
 // `execute {"ID":9}`: the start-brew request after a GbS grind, a signal
 // only. A repeat while armed or brewing is the grinder's own retry.
-inline bool gbsPullExecute(GbsPull &pull, uint32_t now, uint32_t polls) {
+inline bool gbsPullExecute(GbsPull &pull, GbsPullMoment at) {
   if (pull.state == GbsPullState::ARMED || pull.state == GbsPullState::BREWING) return false;
-  pull.armedAtMs = pull.idleSinceMs = now;
+  pull.armedAtMs = pull.idleSinceMs = at.nowMs;
   pull.timeMs = pull.volumeDg = 0;
-  gbsPullEnter(pull, GbsPullState::ARMED, now, polls);
+  gbsPullEnter(pull, GbsPullState::ARMED, at);
   return true;
 }
 
-inline void gbsPullAbort(GbsPull &pull, uint32_t timeMs, uint32_t now, uint32_t polls) {
+inline void gbsPullAbort(GbsPull &pull, uint32_t timeMs, GbsPullMoment at) {
   pull.timeMs = timeMs;
   pull.volumeDg = 0;
-  gbsPullEnter(pull, GbsPullState::ABORTED, now, polls);
+  gbsPullEnter(pull, GbsPullState::ABORTED, at);
 }
 
 // Release from Settings: the grinder stops waiting and may grind again.
-inline bool gbsPullRelease(GbsPull &pull, uint32_t now, uint32_t polls) {
+inline bool gbsPullRelease(GbsPull &pull, GbsPullMoment at) {
   if (pull.state != GbsPullState::ARMED && pull.state != GbsPullState::BREWING) return false;
-  gbsPullAbort(pull, now - pull.armedAtMs, now, polls);
+  gbsPullAbort(pull, at.nowMs - pull.armedAtMs, at);
   return true;
 }
 
 // A stored shot that started after the arm settles it; earlier shots (a
 // flush the machine ran on its own) leave it armed.
-inline bool gbsPullShot(GbsPull &pull, const GbsShotReport &report, uint32_t startMs, uint32_t now,
-                        uint32_t polls) {
+inline bool gbsPullShot(GbsPull &pull, const GbsShotReport &report, uint32_t startMs, GbsPullMoment at) {
   if ((pull.state != GbsPullState::ARMED && pull.state != GbsPullState::BREWING) ||
-      !gbsAttributable(pull.armedAtMs, pull.armedAtMs, startMs, startMs))
+      !gbsAttributable({pull.armedAtMs, pull.armedAtMs}, {startMs, startMs}))
     return false;
   // No weight falls back to the recipe weight the grinder sent; neither refuses.
   const uint32_t volumeDg = report.massMg ? (report.massMg + 50U) / 100U : pull.recipeDg;
   if (!report.success || volumeDg == 0) {
-    gbsPullAbort(pull, report.timeMs, now, polls);
+    gbsPullAbort(pull, report.timeMs, at);
     return true;
   }
   pull.timeMs = report.timeMs;
   pull.volumeDg = volumeDg;
-  gbsPullEnter(pull, GbsPullState::FINISHING, now, polls);
+  gbsPullEnter(pull, GbsPullState::FINISHING, at);
   return true;
 }
 
 // Every network pass: a running cycle is BREWING; a cycle that left no shot
 // (a rinse) returns to ARMED; the window and the result hold expire. True
 // when the answer changed.
-inline bool gbsPullTick(GbsPull &pull, uint32_t now, uint32_t polls, bool cycleActive) {
+inline bool gbsPullTick(GbsPull &pull, GbsPullMoment at, bool cycleActive) {
   const GbsPullState before = pull.state;
   switch (pull.state) {
     case GbsPullState::ARMED:
       if (cycleActive) {
-        pull.idleSinceMs = now;
-        gbsPullEnter(pull, GbsPullState::BREWING, now, polls);
-      } else if (ticksSince(now, pull.armedAtMs) >= static_cast<int32_t>(GBS_PULL_WINDOW_MS))
-        gbsPullAbort(pull, GBS_PULL_WINDOW_MS, now, polls);
+        pull.idleSinceMs = at.nowMs;
+        gbsPullEnter(pull, GbsPullState::BREWING, at);
+      } else if (ticksSince(at.nowMs, pull.armedAtMs) >= static_cast<int32_t>(GBS_PULL_WINDOW_MS))
+        gbsPullAbort(pull, GBS_PULL_WINDOW_MS, at);
       break;
     case GbsPullState::BREWING:
-      if (cycleActive) pull.idleSinceMs = now;
+      if (cycleActive) pull.idleSinceMs = at.nowMs;
       // The record lands after the drip; a cycle quiet this long left none.
-      else if (ticksSince(now, pull.idleSinceMs) >= static_cast<int32_t>(GBS_RESULT_CAP_MS))
-        gbsPullEnter(pull, GbsPullState::ARMED, now, polls);
+      else if (ticksSince(at.nowMs, pull.idleSinceMs) >= static_cast<int32_t>(GBS_RESULT_CAP_MS))
+        gbsPullEnter(pull, GbsPullState::ARMED, at);
       break;
     case GbsPullState::FINISHING:
     case GbsPullState::ABORTED:
-      if ((ticksSince(now, pull.enteredAtMs) >= static_cast<int32_t>(GBS_RESULT_HOLD_MS) &&
-           polls != pull.pollsAtEnter) ||
-          ticksSince(now, pull.enteredAtMs) >= static_cast<int32_t>(GBS_RESULT_CAP_MS))
-        gbsPullEnter(pull, GbsPullState::READY, now, polls);
+      if ((ticksSince(at.nowMs, pull.enteredAtMs) >= static_cast<int32_t>(GBS_RESULT_HOLD_MS) &&
+           at.polls != pull.pollsAtEnter) ||
+          ticksSince(at.nowMs, pull.enteredAtMs) >= static_cast<int32_t>(GBS_RESULT_CAP_MS))
+        gbsPullEnter(pull, GbsPullState::READY, at);
       break;
     default: break;
   }
@@ -245,13 +256,12 @@ inline bool gbsPullTick(GbsPull &pull, uint32_t now, uint32_t polls, bool cycleA
 
 // The answer to GET /api/v2/mako. Always ready to grind: set and sensed
 // temperatures equal, tank full (no machine state gates a grind in v1).
-inline size_t gbsMakoBody(char *out, size_t capacity, const GbsPull &pull, uint32_t now,
-                          uint32_t unixS) {
+inline size_t gbsMakoBody(char *out, size_t capacity, const GbsPull &pull, Instant now) {
   uint32_t status = 1, extraction = 0, timeMs = 0, volumeDg = 0;
   switch (pull.state) {
     case GbsPullState::ARMED:
     case GbsPullState::BREWING:
-      status = 3, extraction = 1, timeMs = now - pull.armedAtMs;
+      status = 3, extraction = 1, timeMs = now.monotonicMs - pull.armedAtMs;
       break;
     case GbsPullState::FINISHING: status = 4, timeMs = pull.timeMs, volumeDg = pull.volumeDg; break;
     case GbsPullState::ABORTED: status = 4, extraction = 2, timeMs = pull.timeMs; break;
@@ -264,7 +274,7 @@ inline size_t gbsMakoBody(char *out, size_t capacity, const GbsPull &pull, uint3
                          "\"TIMESTAMP\":%lu}",
                          static_cast<unsigned long>(status), static_cast<unsigned long>(extraction),
                          static_cast<unsigned long>(timeMs), static_cast<unsigned long>(volumeDg / 10U),
-                         static_cast<unsigned long>(volumeDg % 10U), static_cast<unsigned long>(unixS));
+                         static_cast<unsigned long>(volumeDg % 10U), static_cast<unsigned long>(now.utcSec));
   return n > 0 && static_cast<size_t>(n) < capacity ? static_cast<size_t>(n) : 0;
 }
 
@@ -368,7 +378,8 @@ inline bool gbsJsonNumber(const char *body, size_t length, const char *key, doub
   };
   bool found = false;
   ws();
-  if (i >= length || body[i++] != '{') return false;
+  if (i >= length || body[i] != '{') return false;
+  ++i;
   ws();
   if (i < length && body[i] == '}') return false;
   for (;;) {
@@ -378,7 +389,8 @@ inline bool gbsJsonNumber(const char *body, size_t length, const char *key, doub
     i = keyAt;
     const bool wanted = string(key) && !found;
     ws();
-    if (i >= length || body[i++] != ':') return false;
+    if (i >= length || body[i] != ':') return false;
+    ++i;
     ws();
     if (wanted && i < length && (body[i] == '-' || (body[i] >= '0' && body[i] <= '9'))) {
       char number[32];
@@ -677,7 +689,7 @@ inline size_t gbsRequestBody(char *out, size_t capacity, GbsRequest request, con
 // the caller's random bytes. False when the shot is not this job's.
 inline bool gbsPushShot(GbsPush &push, const GbsShotReport &report, uint32_t startMs, uint32_t endMs,
                         const uint8_t randomBytes[16], uint32_t now) {
-  if (!push.hasJob || !gbsAttributable(push.jobPriorAtMs, push.jobSeenAtMs, startMs, endMs)) return false;
+  if (!push.hasJob || !gbsAttributable({push.jobPriorAtMs, push.jobSeenAtMs}, {startMs, endMs})) return false;
   push.result = GbsResult{};
   push.result.due = true;
   push.result.retake = !push.jobTaken;

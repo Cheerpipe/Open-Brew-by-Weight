@@ -399,8 +399,8 @@ bool finalizeCycle(EndReason reason, StopperState nextState,
     const WebhookConfig webhook = networkManager.webhookConfig();
     if (webhook.enabled && webhook.brewState &&
         !endingRinseCycle(reason) && !brewEndIsAbandonedStart(reason)) {
-      WebhookEvent event = baseWebhookEvent(WebhookEventType::IDLE, session.id,
-                                           cycleEndTime.endedAtMs);
+      WebhookEvent event = baseWebhookEvent(WebhookEventType::IDLE,
+                                           {session.id, cycleEndTime.endedAtMs});
       event.unixSec = cycleEndTime.available ? cycleEndTime.utcSec : 0;
       event.durationMs = durationMs;
       event.targetWeightG = goalWeightDgToGrams(session.config.goalWeightDg);

@@ -414,11 +414,13 @@ if (!logStreamRegion.includes('debugLogLatestSequence()') ||
 {
   // The panic hook opens K1 before recording anything and always chains to
   // ESP-IDF's handler, which records the dump and reboots.
-  const hookAt = firmware.indexOf('void IRAM_ATTR __wrap_esp_panic_handler(');
+  const hookAt = firmware.indexOf('void IRAM_ATTR panicHandlerHook(');
   const hook = hookAt >= 0 ? firmware.slice(hookAt, firmware.indexOf('\n}\n', hookAt)) : '';
   const openAt = hook.indexOf('openRelayElectricalFromIsr();');
   if (openAt < 0 || openAt > hook.indexOf('crashArchiveRecordPanicFrame(') ||
-      !/\}\s*__real_esp_panic_handler\(info\);\s*$/.test(hook) ||
+      !/\}\s*espPanicHandler\(info\);\s*$/.test(hook) ||
+      !firmware.includes('void espPanicHandler(panic_info_t *info) __asm__("__real_esp_panic_handler");') ||
+      !firmware.includes('void panicHandlerHook(panic_info_t *info) __asm__("__wrap_esp_panic_handler");') ||
       !firmwareCore.includes('panicHandlerArmed = true;')) {
     throw new Error('The panic hook must open the relay first and always chain to the ESP-IDF handler');
   }

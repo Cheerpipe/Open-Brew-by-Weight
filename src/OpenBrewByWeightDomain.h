@@ -3006,7 +3006,7 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
       formatResetReasonLine(event.argument1, event.argument2, message, capacity);
       return true;
     case DebugCode::CRASH_CAPTURE:
-      formatCrashHeadline(event.argument1, event.argument2, message, capacity);
+      formatCrashHeadline({event.argument1, event.argument2}, message, capacity);
       return true;
     case DebugCode::CRASH_TEST:
       snprintf(message, capacity, "%s armed", crashTestModeName(event.argument1));

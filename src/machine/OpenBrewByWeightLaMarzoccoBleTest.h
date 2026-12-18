@@ -17,7 +17,7 @@ inline const char *laMarzoccoBleTestName(LaMarzoccoBleTest test) {
 }
 // NONE for an unknown name.
 inline LaMarzoccoBleTest laMarzoccoBleTestFor(const char *name) {
-  for (uint8_t test = 1; test < sizeof(kLaMarzoccoBleTestNames) / sizeof(kLaMarzoccoBleTestNames[0]); ++test)
+  for (size_t test = 1; test < sizeof(kLaMarzoccoBleTestNames) / sizeof(kLaMarzoccoBleTestNames[0]); ++test)
     if (std::strcmp(name, kLaMarzoccoBleTestNames[test]) == 0) return static_cast<LaMarzoccoBleTest>(test);
   return LaMarzoccoBleTest::NONE;
 }

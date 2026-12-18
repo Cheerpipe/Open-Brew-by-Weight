@@ -160,7 +160,8 @@ class CleaningProgram {
     cleanerPumped_ = false;
     pumpedThisRun_ = false;
     lastForwardMs_ = nowMs - CLEANING_PRESS_GESTURE_MS;
-    enterArm(0, nowMs, paddleOn, false);
+    stage_ = 0;
+    enterArm(nowMs, paddleOn);
     return true;
   }
   // Web: rinse only, from the first stage after the cleaner stages.
@@ -176,7 +177,8 @@ class CleaningProgram {
     } else if (!waitingForBarista()) {
       return false;
     }
-    enterArm(first, nowMs, paddleOn, false);
+    stage_ = first;
+    enterArm(nowMs, paddleOn);
     return true;
   }
   // Web: the basket at the current gate is in place.
@@ -288,8 +290,8 @@ class CleaningProgram {
     waitFromMs_ = nowMs;
     warned_ = false;
   }
-  void waitFor(uint32_t nowMs, uint32_t limitMs) {
-    waitLimitMs_ = limitMs;
+  void waitFrom(uint32_t nowMs) {
+    waitLimitMs_ = CLEANING_WAIT_MS;
     waitFromMs_ = nowMs;
     warned_ = false;
   }
@@ -308,20 +310,21 @@ class CleaningProgram {
     }
   }
 
-  void enterArm(uint8_t stageIndex, uint32_t nowMs, bool paddleOn, bool confirmed) {
+  // At the gate of stage_, which the caller has set.
+  void enterArm(uint32_t nowMs, bool paddleOn) {
     view_ = CleaningView::ARM;
-    stage_ = stageIndex;
     cycle_ = 0;
     rest_ = false;
-    confirmed_ = confirmed;
+    confirmed_ = false;
     armedOff_ = !paddleOn;
-    waitFor(nowMs, pumpedThisRun_ ? CLEANING_WAIT_MS : CLEANING_FIRST_WAIT_MS);
+    waitFrom(nowMs);
+    if (!pumpedThisRun_) waitLimitMs_ = CLEANING_FIRST_WAIT_MS;
   }
   void enterStopping(uint32_t nowMs, CleaningEnd then) {
     view_ = CleaningView::STOPPING;
     stoppingThen_ = then;
     stoppingFromMs_ = nowMs;
-    waitFor(nowMs, CLEANING_WAIT_MS);
+    waitFrom(nowMs);
   }
   void startPhase(bool rest, uint32_t durationMs, uint32_t nowMs) {
     view_ = rest ? CleaningView::REST : CleaningView::PUMP;
@@ -338,13 +341,13 @@ class CleaningProgram {
     phaseLeftMs_ = left(nowMs, phaseEndsAtMs_);
     view_ = CleaningView::PAUSED;
     armedOff_ = true;
-    waitFor(nowMs, CLEANING_WAIT_MS);
+    waitFrom(nowMs);
   }
   void resume(uint32_t nowMs) { startPhase(rest_, phaseLeftMs_, nowMs); }
   void waitPress(uint32_t nowMs) {
     view_ = CleaningView::PRESS;
     rest_ = false;
-    waitFor(nowMs, CLEANING_WAIT_MS);
+    waitFrom(nowMs);
     alert(CleaningAlert::TURN);
   }
 
@@ -368,7 +371,8 @@ class CleaningProgram {
       finish(CleaningEnd::DONE);
       return;
     } else {
-      enterArm(stage_ + 1, nowMs, onNow_, false);
+      ++stage_;
+      enterArm(nowMs, onNow_);
       alert(CleaningAlert::TURN);
       return;
     }
@@ -493,7 +497,7 @@ class CleaningProgram {
             finish(stoppingThen_);
           } else {
             view_ = startFrom_;
-            waitFor(now, CLEANING_WAIT_MS);
+            waitFrom(now);
           }
         } else if (water_ && stoppingThen_ != CleaningEnd::NONE) {
           stopPressNow_ = true;
@@ -516,7 +520,7 @@ class CleaningProgram {
             enterStopping(now, CleaningEnd::NONE);
           } else {
             view_ = CleaningView::PRESS_STOP;
-            waitFor(now, CLEANING_WAIT_MS);
+            waitFrom(now);
             alert(CleaningAlert::TURN);
           }
         }
@@ -541,7 +545,7 @@ class CleaningProgram {
           }
         } else if (reed && since(now, stoppingFromMs_) >= sensorWaitMs_) {
           view_ = CleaningView::STUCK;
-          waitFor(now, CLEANING_WAIT_MS);
+          waitFrom(now);
           alert(CleaningAlert::STUCK);
         }
         return;

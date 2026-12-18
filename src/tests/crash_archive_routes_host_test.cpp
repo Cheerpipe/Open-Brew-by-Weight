@@ -79,15 +79,12 @@ class OpenBrewByWeightNetwork {
     request->status = status;
     return ESP_OK;
   }
-  esp_err_t runConfirmedClear(httpd_req_t *request, const char *,
-                              const char *, const char *notConfirmedCode,
-                              const char *notConfirmedDetail,
-                              bool (*clearFn)(), const char *, const char *,
-                              const char *, const char *notConfirmedReason,
-                              const char *) {
+  esp_err_t runConfirmedClear(httpd_req_t *request, const char *, const char *,
+                              bool (*clearFn)(), const char *notConfirmedCode,
+                              const char *notConfirmedReason, const char *, const char *) {
     if (!request->confirmed)
       return sendError(request, STATUS_UNPROCESSABLE, notConfirmedCode,
-                       notConfirmedDetail, notConfirmedReason);
+                       nullptr, notConfirmedReason);
     return clearFn() ? sendJson(request, STATUS_OK, "{}") : ESP_FAIL;
   }
 };

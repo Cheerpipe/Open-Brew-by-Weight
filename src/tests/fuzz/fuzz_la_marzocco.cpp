@@ -45,7 +45,7 @@ void stomp(const uint8_t *data, size_t size) {
   for (size_t part = 0; part < 3; ++part) {
     // Each read is its own exact-size buffer, as a WebSocket callback's span.
     const std::vector<char> span(bytes.begin() + cuts[part], bytes.begin() + cuts[part + 1]);
-    if (!decoder->feed(span.data(), span.size(), 1, frameConsumer, nullptr)) return;
+    if (!decoder->feed({span.data(), span.size()}, 1, frameConsumer, nullptr)) return;
   }
 }
 

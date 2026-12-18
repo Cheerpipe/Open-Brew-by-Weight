@@ -120,7 +120,6 @@ esp_err_t OpenBrewByWeightNetwork::unlockHandler(httpd_req_t *request) {
   if (!self.requireActiveWebUiClient(request)) return ESP_OK;
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   if (!self.lockConfirmedBody(request,
-                              nullptr,
                               "UNSAFE_WEBUI_OVERRIDE", "CONFIRMATION_REQUIRED")) {
     return sendError(request, STATUS_UNPROCESSABLE, "UNLOCK_NOT_CONFIRMED",
                      nullptr, "UNLOCK_NOT_CONFIRMED");
@@ -614,7 +613,7 @@ bool OpenBrewByWeightNetwork::readJsonBody(
   companionRelayNonce('c', COMPANION_RELAY_CTX_REQUEST, sequence, nonce);
   size_t opened = 0;
   const bool ok =
-      companionAeadOpenBytes(bodyKey, nonce, scratch, received,
+      companionAeadOpenBytes({bodyKey, nonce}, scratch, received,
                              reinterpret_cast<uint8_t *>(body), REQUEST_BODY_CAPACITY - 1,
                              opened);
   free(scratch);

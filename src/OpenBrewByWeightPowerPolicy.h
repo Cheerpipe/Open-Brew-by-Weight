@@ -69,16 +69,16 @@ class PowerPolicy {
     const bool scaleBoost = in.scaleBusy || scaleGrace_;
     if (cooldown_ && uint32_t(now - lastUseMs_) >= cooldownMs)
       cooldown_ = false;
-    PowerProfile desired = PowerProfile::IDLE;
-    if (!in.idleSaving && !in.performanceBoost) desired = PowerProfile::OFF;
-    else if (in.machineBusy)
-      desired = scaleBoost ? PowerProfile::WORKING : PowerProfile::MANUAL;
-    else if (scaleBoost) desired = PowerProfile::WAITING;
-    else if (in.maintenance) desired = PowerProfile::MAINTENANCE;
-    else if (in.webActive) desired = PowerProfile::WEB;
-    else if (in.machinePower == MachinePower::ON) desired = PowerProfile::MACHINE_ON;
-    else if (cooldown_) desired = PowerProfile::COOLDOWN;
-    else if (!in.idleSaving) desired = PowerProfile::OFF;
+    PowerProfile desired = in.idleSaving ? PowerProfile::IDLE : PowerProfile::OFF;
+    if (in.idleSaving || in.performanceBoost) {
+      if (in.machineBusy)
+        desired = scaleBoost ? PowerProfile::WORKING : PowerProfile::MANUAL;
+      else if (scaleBoost) desired = PowerProfile::WAITING;
+      else if (in.maintenance) desired = PowerProfile::MAINTENANCE;
+      else if (in.webActive) desired = PowerProfile::WEB;
+      else if (in.machinePower == MachinePower::ON) desired = PowerProfile::MACHINE_ON;
+      else if (cooldown_) desired = PowerProfile::COOLDOWN;
+    }
     if (desired != PowerProfile::IDLE) idlePending_ = false;
     else {
       if (!idlePending_) {

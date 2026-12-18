@@ -200,11 +200,11 @@ void IRAM_ATTR crashArchiveRecordPanic(const PanicInfo *info) {
 }
 
 #ifndef OPEN_BREW_BY_WEIGHT_CRASH_HOST_TEST
-void IRAM_ATTR crashArchiveRecordPanicFrame(int core, const void *pc, const void *frame) {
+void IRAM_ATTR crashArchiveRecordPanicFrame(const panic_info_t &panic) {
   PanicInfo info;
-  info.core = core;
-  info.pc = pc;
-  const XtExcFrame *exception = static_cast<const XtExcFrame *>(frame);
+  info.core = panic.core;
+  info.pc = panic.addr;
+  const XtExcFrame *exception = static_cast<const XtExcFrame *>(panic.frame);
   esp_backtrace_frame_t walk = {.pc = uint32_t(exception->pc), .sp = uint32_t(exception->a1),
                                 .next_pc = uint32_t(exception->a0),
                                 .exc_frame = const_cast<XtExcFrame *>(exception)};
@@ -213,12 +213,12 @@ void IRAM_ATTR crashArchiveRecordPanicFrame(int core, const void *pc, const void
   // The first PC may be bad on an instruction fetch fault; that alone does
   // not make the backtrace corrupt.
   bool corrupt = !(esp_stack_ptr_is_sane(walk.sp) &&
-                   (esp_ptr_executable(reinterpret_cast<void *>(address)) ||
+                   (esp_ptr_executable(__builtin_bit_cast(void *, address)) ||
                     exception->exccause == EXCCAUSE_INSTR_PROHIBITED));
   for (uint32_t frames = 100; frames-- > 0 && walk.next_pc != 0 && !corrupt;) {
     if (!esp_backtrace_get_next_frame(&walk)) corrupt = true;
     address = esp_cpu_process_stack_pc(walk.pc);
-    if (esp_ptr_executable(reinterpret_cast<void *>(address))) {
+    if (esp_ptr_executable(__builtin_bit_cast(void *, address))) {
       info.backtrace[info.backtrace_len++] = address;
       if (info.backtrace_len == CRASH_ADDRESS_CAPACITY) break;
     }

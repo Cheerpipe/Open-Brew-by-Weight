@@ -85,11 +85,11 @@ void shotTraceNoteDroppedFrame(bool) {}
 ShotTraceRead fakeResult = ShotTraceRead::FOUND;
 uint32_t fakeCrc = 0xA1B2C3D4U, seenKnown = 0, seenIdentity[3] = {};
 size_t fakeCutAfter = SIZE_MAX;
-ShotTraceRead fakeStream(uint32_t shotId, uint32_t bootId, uint32_t endedAtMs, uint32_t knownCrc,
-                         uint8_t *chunk, size_t capacity, ShotTraceSink sink, void *context) {
-  seenIdentity[0] = shotId;
-  seenIdentity[1] = bootId;
-  seenIdentity[2] = endedAtMs;
+ShotTraceRead fakeStream(ShotKey shot, uint32_t knownCrc, uint8_t *chunk, size_t capacity,
+                         ShotTraceSink sink, void *context) {
+  seenIdentity[0] = shot.shotId;
+  seenIdentity[1] = shot.bootId;
+  seenIdentity[2] = shot.endedAtMs;
   seenKnown = knownCrc;
   if (fakeResult != ShotTraceRead::FOUND) return fakeResult;
   if (knownCrc == fakeCrc) return ShotTraceRead::NOT_MODIFIED;
@@ -97,7 +97,7 @@ ShotTraceRead fakeStream(uint32_t shotId, uint32_t bootId, uint32_t endedAtMs, u
     if (n == fakeCutAfter) return ShotTraceRead::UNAVAILABLE;
     const size_t piece = 9000 - at < capacity ? 9000 - at : capacity;
     memset(chunk, static_cast<int>(n), piece);
-    if (!sink(context, chunk, piece, fakeCrc)) return ShotTraceRead::UNAVAILABLE;
+    if (!sink(context, {chunk, piece}, fakeCrc)) return ShotTraceRead::UNAVAILABLE;
   }
   return ShotTraceRead::FOUND;
 }
@@ -112,8 +112,7 @@ ShotTraceRead fakeCopyStorage(ShotStorageStats &out, uint32_t *tags, size_t capa
 class OpenBrewByWeightNetwork {
  public:
   struct Callbacks {
-    ShotTraceRead (*streamShotTrace)(uint32_t, uint32_t, uint32_t, uint32_t, uint8_t *, size_t,
-                                     ShotTraceSink, void *) = fakeStream;
+    ShotTraceRead (*streamShotTrace)(ShotKey, uint32_t, uint8_t *, size_t, ShotTraceSink, void *) = fakeStream;
     ShotTraceRead (*copyShotStorage)(ShotStorageStats &, uint32_t *, size_t) = fakeCopyStorage;
   } callbacks_;
   static OpenBrewByWeightNetwork *instance_;

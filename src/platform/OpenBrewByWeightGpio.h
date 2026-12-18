@@ -9,10 +9,9 @@
 
 constexpr uint8_t LOW = 0;
 constexpr uint8_t HIGH = 1;
-constexpr uint8_t OUTPUT = 0x03;
-constexpr uint8_t INPUT_PULLUP = 0x05;
+enum PinMode : uint8_t { OUTPUT = 0x03, INPUT_PULLUP = 0x05 };
 
-inline void pinMode(uint8_t pin, uint8_t mode) {
+inline void pinMode(uint8_t pin, PinMode mode) {
   gpio_config_t config = {};
   config.pin_bit_mask = 1ULL << pin;
   config.mode = mode == OUTPUT ? GPIO_MODE_INPUT_OUTPUT : GPIO_MODE_INPUT;

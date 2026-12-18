@@ -5907,12 +5907,12 @@ void w74d_settings_dispatches_each_matching_subscriber_once() {
   static unsigned volumeCalls = 0;
   logCalls = volumeCalls = 0;
   const RuntimeSettingsSubscription subscribers[] = {
-      {[](const RuntimeConfig &a, const RuntimeConfig &b) {
-         return a.serialLogLevel != b.serialLogLevel;
-       }, [](const RuntimeConfig &, const RuntimeConfig &) { ++logCalls; }},
-      {[](const RuntimeConfig &a, const RuntimeConfig &b) {
-         return a.bookooVolume != b.bookooVolume;
-       }, [](const RuntimeConfig &, const RuntimeConfig &) { ++volumeCalls; }},
+      {[](const RuntimeSettingsChange &change) {
+         return change.before.serialLogLevel != change.after.serialLogLevel;
+       }, [](const RuntimeConfig &) { ++logCalls; }},
+      {[](const RuntimeSettingsChange &change) {
+         return change.before.bookooVolume != change.after.bookooVolume;
+       }, [](const RuntimeConfig &) { ++volumeCalls; }},
   };
   const RuntimeConfig before;
   RuntimeConfig after = before;
@@ -16199,9 +16199,9 @@ void n01d_wall_clock_keeps_time_through_failures_and_rebase() {
 
 void n01c_wall_clock_resumes_from_the_rtc() {
   g_wallClock.reset();
-  g_wallClock.resume(86'400U, 2000);  // an RTC that lost power
+  g_wallClock.resume({2000, 86'400U});  // an RTC that lost power
   CHECK(!g_wallClock.synced());
-  g_wallClock.resume(1'800'000'000U, 2000);
+  g_wallClock.resume({2000, 1'800'000'000U});
   CHECK(g_wallClock.synced());
   CHECK(g_wallClock.nowUtcSec(5000) == 1'800'000'003U);
   TimeStatusSnapshot snap = g_wallClock.snapshot(5000);
@@ -18644,8 +18644,9 @@ void sh02_stats_snapshot_captures_one_store_generation() {
   CHECK(snapshot->count == 1);
   // The network aggregates its selected window from the copied records; at
   // ten shots that equals the store's own integration aggregate.
-  const ShotStatsView windowed = shotLogStatsView(snapshot->count, SHOT_LOG_STATS_WINDOW,
-      [&](size_t n) -> const ShotLogRecord & { return snapshot->records[n]; });
+  const ShotStatsView windowed = shotLogStatsView(snapshot->count,
+      [&](size_t n) -> const ShotLogRecord & { return snapshot->records[n]; },
+      SHOT_LOG_STATS_WINDOW);
   CHECK(windowed.shotCount == 1 && windowed.actualCgSum == 3000);
   CHECK(copyShotStats().actualCgSum == windowed.actualCgSum);
   CHECK(snapshot->records[0].id == record.id);
@@ -22997,9 +22998,9 @@ void rt24_late_cup_step_uses_shot_coordinates() {
   }
   const uint32_t placementStartedAtMs = shot.startMs + 2100;
   session.softwareZeroG = 300.0f;
-  CHECK(!cupPlacementIsStep(305.2f, placementStartedAtMs));
+  CHECK(!cupPlacementIsStep({305.2f, placementStartedAtMs}));
   session.softwareZeroG = 0.0f;
-  CHECK(cupPlacementIsStep(305.2f, placementStartedAtMs));  // A real new cup.
+  CHECK(cupPlacementIsStep({305.2f, placementStartedAtMs}));  // A real new cup.
 }
 
 void ff19_foreign_generation_cannot_latch_first_drop() {
@@ -23068,7 +23069,7 @@ void fw03_dense_tail_decimates_to_reachable_median() {
                                34.9f, 35.0f};
     uint32_t atMs = 10000;
     for (float sample : shortTail) {
-      notePostStopTailSample(burst, sample, atMs);
+      notePostStopTailSample(burst, {sample, atMs});
       atMs += 100;
     }
     CHECK(burst.tailCount == 3);
@@ -23081,7 +23082,7 @@ void fw03_dense_tail_decimates_to_reachable_median() {
                               35.2f, 35.2f, 35.2f, 35.2f};
     atMs = 10000;
     for (float sample : longTail) {
-      notePostStopTailSample(dense, sample, atMs);
+      notePostStopTailSample(dense, {sample, atMs});
       atMs += 100;
     }
     CHECK(dense.tailCount == POST_STOP_TAIL_SAMPLE_COUNT);
@@ -23152,7 +23153,7 @@ uint32_t feedPostStopTail(PendingShotFinalize &pending,
     if (sample.weightG > postStopCeilingG(pending, atMs)) {
       ++refused;
     } else {
-      notePostStopTailSample(pending, sample.weightG, atMs);
+      notePostStopTailSample(pending, {sample.weightG, atMs});
     }
   }
   return refused;
@@ -27374,9 +27375,9 @@ struct TraceDownload {
   uint32_t crc = 0;
   void (*onChunk)(size_t chunk) = nullptr;
 };
-bool collectTraceChunk(void *context, const uint8_t *data, size_t bytes, uint32_t crc) {
+bool collectTraceChunk(void *context, std::span<const uint8_t> data, uint32_t crc) {
   TraceDownload &download = *static_cast<TraceDownload *>(context);
-  download.bytes.insert(download.bytes.end(), data, data + bytes);
+  download.bytes.insert(download.bytes.end(), data.begin(), data.end());
   download.crc = crc;
   if (download.onChunk != nullptr) download.onChunk(download.chunks);
   ++download.chunks;
@@ -27386,7 +27387,7 @@ bool collectTraceChunk(void *context, const uint8_t *data, size_t bytes, uint32_
 ShotTraceRead downloadTrace(uint32_t id, uint32_t endedAtMs, TraceDownload &download,
                             uint32_t knownCrc = 0, uint32_t bootId = 0) {
   static uint8_t chunk[1000];
-  return streamShotTrace(id, bootId != 0 ? bootId : currentBootId(), endedAtMs, knownCrc, chunk,
+  return streamShotTrace({id, bootId != 0 ? bootId : currentBootId(), endedAtMs}, knownCrc, chunk,
                          sizeof(chunk), collectTraceChunk, &download);
 }
 

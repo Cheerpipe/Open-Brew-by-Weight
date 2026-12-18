@@ -42,7 +42,7 @@ void OpenBrewByWeightNetwork::processAcceptedCommands() {
         acceptedCommandRetryAtMs_ =
             now + COMMAND_RETRY_MIN_MS * acceptedCommandAttempts_;
         log(DebugCategory::SECURITY, DebugCode::COMMAND_RETRY,
-            acceptedCommand_.requestId, acceptedCommandAttempts_);
+            static_cast<int32_t>(acceptedCommand_.requestId), acceptedCommandAttempts_);
         return;
       }
       recordCommandResult(acceptedCommand_.requestId,
@@ -144,7 +144,7 @@ void OpenBrewByWeightNetwork::processAcceptedMaintenanceCommand(uint32_t now) {
           COMMAND_RETRY_MIN_MS * acceptedCommandAttempts_;
       acceptedCommandRetryAtMs_ = now + backoff;
       log(DebugCategory::SECURITY, DebugCode::COMMAND_RETRY,
-          acceptedCommand_.requestId, acceptedCommandAttempts_);
+          static_cast<int32_t>(acceptedCommand_.requestId), acceptedCommandAttempts_);
       return;
     }
     if (acceptedCommand_.type == WebCommandType::SAVE_WEBHOOK) {
@@ -155,7 +155,7 @@ void OpenBrewByWeightNetwork::processAcceptedMaintenanceCommand(uint32_t now) {
     }
     (void)enqueueMaintenanceCompletion(acceptedCommand_, false);
     log(DebugCategory::SECURITY, DebugCode::COMMAND_FAILED,
-        acceptedCommand_.requestId, acceptedCommandAttempts_);
+        static_cast<int32_t>(acceptedCommand_.requestId), acceptedCommandAttempts_);
     acceptedCommandPending_ = false;
     acceptedCommand_ = WebCommand{};
     return;
@@ -1385,38 +1385,34 @@ esp_err_t OpenBrewByWeightNetwork::sendJson(httpd_req_t *request,
     (void)httpd_sess_trigger_close(request->handle, httpd_req_to_sockfd(request));
     return sent;
   }
-  const esp_err_t sealed = instance_->relaySendSealed(request, status, json, length);
+  const esp_err_t sealed = instance_->relaySendSealed(request, json, length, status);
   (void)httpd_sess_trigger_close(request->handle, httpd_req_to_sockfd(request));
   return sealed;
 }
 
 esp_err_t OpenBrewByWeightNetwork::sendError(httpd_req_t *request,
-                                        const char *status,
-                                        const char *error,
+                                        HttpStatus status,
+                                        ApiToken error,
                                         const char *message,
-                                        const char *reason,
+                                        ApiToken reason,
                                         const char *const *params) {
   // Reason-coded sentences carry no prose argument: the sentence lives in the
   // generated catalog table (en.json err.*). A parameterized rule formats its
   // message from the generated form (one snprintf) and its params join the
   // body; a table miss (the build's checks prevent one) falls back to the
-  // reason code, never empty. Debt sites pass their own prose with a null
-  // reason and keep it verbatim.
+  // reason code, never empty. A site that passes its own prose keeps it.
   const char *prose = message;
-  if (prose == nullptr && reason != nullptr) {
-    char formatted[160];
-    prose = errorReasonProse(reason, params, formatted, sizeof(formatted));
+  char formatted[160];  // Outlives the branch: prose may point into it.
+  if (prose == nullptr) {
+    prose = errorReasonProse(reason.text, params, formatted, sizeof(formatted));
   } else {
     params = nullptr;
   }
-  // No caller sends both nulls (debt sites always pass prose); keep the
-  // format string free of a null %s regardless.
-  if (prose == nullptr) prose = "";
   char body[256] = {};
-  if (reason != nullptr && params != nullptr && params[0] != nullptr) {
+  if (params != nullptr && params[0] != nullptr) {
     size_t at = static_cast<size_t>(snprintf(
         body, sizeof(body),
-        "{\"error\":\"%s\",\"reason\":\"%s\",\"params\":[\"%s\"", error, reason,
+        "{\"error\":\"%s\",\"reason\":\"%s\",\"params\":[\"%s\"", error.text, reason.text,
         params[0]));
     if (at >= sizeof(body)) at = sizeof(body) - 1;
     for (size_t i = 1; i < 3 && params[i] != nullptr; ++i) {
@@ -1426,15 +1422,12 @@ esp_err_t OpenBrewByWeightNetwork::sendError(httpd_req_t *request,
       at += static_cast<size_t>(added);
     }
     snprintf(body + at, sizeof(body) - at, "],\"message\":\"%s\"}", prose);
-  } else if (reason != nullptr) {
-    snprintf(body, sizeof(body),
-             "{\"error\":\"%s\",\"reason\":\"%s\",\"message\":\"%s\"}", error,
-             reason, prose);
   } else {
-    snprintf(body, sizeof(body), "{\"error\":\"%s\",\"message\":\"%s\"}",
-             error, prose);
+    snprintf(body, sizeof(body),
+             "{\"error\":\"%s\",\"reason\":\"%s\",\"message\":\"%s\"}", error.text,
+             reason.text, prose);
   }
-  return sendJson(request, status, body);
+  return sendJson(request, status.line, body);
 }
 
 namespace {

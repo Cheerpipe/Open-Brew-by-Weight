@@ -69,7 +69,7 @@ esp_err_t OpenBrewByWeightNetwork::timeZonePreviewHandler(httpd_req_t *request) 
   self.unlockJsonBody();
   if (error.reason != nullptr)
     return sendError(request, STATUS_UNPROCESSABLE, "INVALID_TIMEZONE", nullptr,
-                     error.reason, error.params);
+                     ApiToken::named(error.reason), error.params);
   const TimeStatusSnapshot clock = g_wallClock.snapshot(millis());
   const uint32_t utcSec = clock.utcSec != 0 ? clock.utcSec : browserUtcSec;
   int16_t offset = 0;
@@ -560,7 +560,7 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
   if (parseError.reason != nullptr) {
     memset(customNtp, 0, sizeof(customNtp));
     return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD", nullptr,
-                   parseError.reason, parseError.params);
+                   ApiToken::named(parseError.reason), parseError.params);
   }
   if (dateTimePatch && !browserTimezonePatch && !self.requireAdminUnlock(request)) {
     memset(customNtp, 0, sizeof(customNtp));
@@ -796,8 +796,7 @@ esp_err_t OpenBrewByWeightNetwork::preferredScaleClearHandler(httpd_req_t *reque
   }
   return self.enqueueAcceptedCommand(request,
                                 WebCommandType::CLEAR_PREFERRED_SCALE,
-                                self.webUiOverrideAllowed(request),
-                                nullptr, nullptr, "PREFERRED_SCALE_CLEAR_BUSY");
+                                self.webUiOverrideAllowed(request), "PREFERRED_SCALE_CLEAR_BUSY");
 }
 
 esp_err_t OpenBrewByWeightNetwork::preferredScaleSelectHandler(httpd_req_t *request) {
@@ -839,7 +838,7 @@ esp_err_t OpenBrewByWeightNetwork::preferredScaleSelectHandler(httpd_req_t *requ
   self.unlockJsonBody();
   if (parseError.reason != nullptr) {
     return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST", nullptr,
-                 parseError.reason, parseError.params);
+                 ApiToken::named(parseError.reason), parseError.params);
   }
 
   WebCommand command;
@@ -893,7 +892,7 @@ esp_err_t OpenBrewByWeightNetwork::scaleFriendlyNameHandler(httpd_req_t *request
   if (parseError.reason != nullptr) {
     self.unlockJsonBody();
     return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST", nullptr,
-                 parseError.reason, parseError.params);
+                 ApiToken::named(parseError.reason), parseError.params);
   }
 
   if (self.callbacks_.copyScaleHistory != nullptr) {
@@ -1083,7 +1082,7 @@ esp_err_t OpenBrewByWeightNetwork::presetsHandler(httpd_req_t *request) {
   self.unlockJsonBody();
   if (parseError.reason != nullptr) {
     return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD", nullptr,
-                   parseError.reason, parseError.params);
+                   ApiToken::named(parseError.reason), parseError.params);
   }
 
   command.presetAction = static_cast<uint8_t>(presetAction);
@@ -1183,8 +1182,7 @@ esp_err_t OpenBrewByWeightNetwork::resetGuardSamplesHandler(httpd_req_t *request
   }
   return self.enqueueAcceptedCommand(
       request, WebCommandType::RESET_AUTO_TO_MANUAL_GUARD_SAMPLES,
-      self.webUiOverrideAllowed(request),
-      nullptr, nullptr, "GUARD_SAMPLES_RESET_BUSY");
+      self.webUiOverrideAllowed(request), "GUARD_SAMPLES_RESET_BUSY");
 }
 
 esp_err_t OpenBrewByWeightNetwork::restartHandler(httpd_req_t *request) {
@@ -1195,8 +1193,7 @@ esp_err_t OpenBrewByWeightNetwork::restartHandler(httpd_req_t *request) {
   // Shot always wins. Queue the restart even mid-cycle; the control task
   // holds it until idle instead of opening K1 to make way for the reset.
   // Override must not cut a pour.
-  return self.enqueueAcceptedCommand(request, WebCommandType::RESTART, false,
-                                nullptr, nullptr, "CONTROL_QUEUE_FULL");
+  return self.enqueueAcceptedCommand(request, WebCommandType::RESTART, false, "CONTROL_QUEUE_FULL");
 }
 
 esp_err_t OpenBrewByWeightNetwork::firmwareModeHandler(httpd_req_t *request) {
@@ -1236,8 +1233,7 @@ esp_err_t OpenBrewByWeightNetwork::firmwareModeHandler(httpd_req_t *request) {
     return sendError(request, STATUS_UNAVAILABLE, "FIRMWARE_MODE_SAVE_FAILED",
                      nullptr, "FIRMWARE_MODE_SAVE_FAILED");
   }
-  return self.enqueueAcceptedCommand(request, WebCommandType::RESTART, false,
-                                nullptr, nullptr, "CONTROL_QUEUE_FULL");
+  return self.enqueueAcceptedCommand(request, WebCommandType::RESTART, false, "CONTROL_QUEUE_FULL");
 }
 
 // A manual scale command from Diagnostic: {"action": a SCALE_DEBUG_ACTION_NAMES
@@ -1282,14 +1278,13 @@ esp_err_t OpenBrewByWeightNetwork::scaleActionHandler(httpd_req_t *request) {
 esp_err_t OpenBrewByWeightNetwork::clearResetHistoryHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.lockConfirmedBody(
-          request, nullptr,
+          request,
           "CLEAR_RESET_HISTORY", "RESET_HISTORY_CONFIRMATION_REQUIRED")) {
     return sendError(request, STATUS_UNPROCESSABLE, "INVALID_CONFIRMATION",
                      nullptr, "RESET_HISTORY_NOT_CONFIRMED");
   }
   return self.enqueueAcceptedCommand(request, WebCommandType::CLEAR_RESET_HISTORY,
-                                false,
-                                nullptr, nullptr, "RESET_HISTORY_CLEAR_BUSY");
+                                false, "RESET_HISTORY_CLEAR_BUSY");
 }
 
 esp_err_t OpenBrewByWeightNetwork::factoryResetHandler(httpd_req_t *request) {
@@ -1305,7 +1300,7 @@ esp_err_t OpenBrewByWeightNetwork::factoryResetHandler(httpd_req_t *request) {
   }
 
   if (!self.lockConfirmedBody(
-          request, nullptr,
+          request,
           "ERASE_ALL_SETTINGS", "FACTORY_RESET_CONFIRMATION_REQUIRED")) {
     return sendError(request, STATUS_UNPROCESSABLE,
                      "FACTORY_RESET_NOT_CONFIRMED",
@@ -1314,8 +1309,7 @@ esp_err_t OpenBrewByWeightNetwork::factoryResetHandler(httpd_req_t *request) {
 
   return self.enqueueAcceptedCommand(request, WebCommandType::FACTORY_RESET,
                                 self.webUiOverrideAllowed(request),
-                                nullptr,
-                                "\"state\":\"QUEUED\"", "FACTORY_RESET_BUSY");
+                                "FACTORY_RESET_BUSY", "\"state\":\"QUEUED\"");
 }
 
 // Onboarding brewing choice (the setup "brew" action), accepted only while the

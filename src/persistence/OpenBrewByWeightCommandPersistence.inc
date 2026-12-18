@@ -99,12 +99,11 @@ uint32_t copyHistoryEpoch() {
 // A store's header counters for the companion archive's reset detection
 // (plan S19): both only grow, and nextRecordId returns to 1 on a Clear or a
 // factory reset; the marks tell a user's Clear and deletions apart.
-void copyRecordStoreCounters(bool shots, uint32_t &generation, uint32_t &next,
-                             RecordStoreMarks &marks) {
+RecordStoreCounters copyRecordStoreCounters(bool shots) {
   TaskLockGuard lock(shotStoreMutex);
-  generation = shots ? shotLog.generation() : historyLog.generation();
-  next = shots ? shotLog.nextRecordId() : historyLog.nextRecordId();
-  marks = shots ? shotLog.marks() : historyLog.marks();
+  return shots ? RecordStoreCounters{shotLog.generation(), shotLog.nextRecordId(), shotLog.marks()}
+               : RecordStoreCounters{historyLog.generation(), historyLog.nextRecordId(),
+                                     historyLog.marks()};
 }
 
 uint32_t copyShotLogEpoch() {
@@ -345,8 +344,9 @@ bool controlAllowsConfigurationNow() {
          !maintenanceLease.active;
 }
 
-uint32_t nextPersistenceIoRetry(uint32_t currentMs, uint32_t baseMs) {
-  if (currentMs == 0) return baseMs;
+template <uint32_t BaseMs>
+uint32_t nextPersistenceIoRetry(uint32_t currentMs) {
+  if (currentMs == 0) return BaseMs;
   return currentMs >= PERSIST_IO_RETRY_MAX_MS / 2U
              ? PERSIST_IO_RETRY_MAX_MS
              : currentMs * 2U;
@@ -617,8 +617,7 @@ void serviceMaintenanceLease() {
         result.succeeded = forwardedType == WebCommandType::RESTART;
         runtimePersistFailed = true;
         runtimePersistPending = true;
-        runtimePersistIoRetryMs = nextPersistenceIoRetry(
-            runtimePersistIoRetryMs, RUNTIME_PERSIST_RETRY_MS);
+        runtimePersistIoRetryMs = nextPersistenceIoRetry<RUNTIME_PERSIST_RETRY_MS>(runtimePersistIoRetryMs);
         runtimePersistRetryAtMs = millis() + runtimePersistIoRetryMs;
       } else {
         runtimePersistPending = false;
@@ -1067,8 +1066,7 @@ void serviceSettingsPersistResult() {
     runtimePersistFailed = true;
     runtimePersistPending = true;
     if (!lockContended) {
-      runtimePersistIoRetryMs = nextPersistenceIoRetry(
-          runtimePersistIoRetryMs, RUNTIME_PERSIST_RETRY_MS);
+      runtimePersistIoRetryMs = nextPersistenceIoRetry<RUNTIME_PERSIST_RETRY_MS>(runtimePersistIoRetryMs);
     }
     runtimePersistRetryAtMs =
         millis() + (lockContended ? RUNTIME_PERSIST_RETRY_MS
@@ -1287,8 +1285,7 @@ void serviceShotStorePersistence() {
       if (controllerStartedPending) (void)enqueueControllerStartedWebhook();
     } else {
       if (resultIoFail) {
-        shotStorePersistIoRetryMs = nextPersistenceIoRetry(
-            shotStorePersistIoRetryMs, SHOT_STORE_PERSIST_RETRY_MS);
+        shotStorePersistIoRetryMs = nextPersistenceIoRetry<SHOT_STORE_PERSIST_RETRY_MS>(shotStorePersistIoRetryMs);
       }
       shotStorePersistRetryAtMs =
           millis() + (resultIoFail ? shotStorePersistIoRetryMs
@@ -1418,8 +1415,7 @@ void serviceRuntimePersistence(
     }
     runtimePersistFailed = true;
     runtimePersistPending = true;
-    runtimePersistIoRetryMs = nextPersistenceIoRetry(
-        runtimePersistIoRetryMs, RUNTIME_PERSIST_RETRY_MS);
+    runtimePersistIoRetryMs = nextPersistenceIoRetry<RUNTIME_PERSIST_RETRY_MS>(runtimePersistIoRetryMs);
     runtimePersistRetryAtMs = millis() + runtimePersistIoRetryMs;
     return;
   }
@@ -1482,8 +1478,7 @@ void completeMaintenanceLease(const WebCommand &result) {
     runtimePersistFailed = true;
     // RUNTIME_PERSIST_FAILED already formats a detailed Serial line.
     runtimePersistPending = true;
-    runtimePersistIoRetryMs = nextPersistenceIoRetry(
-        runtimePersistIoRetryMs, RUNTIME_PERSIST_RETRY_MS);
+    runtimePersistIoRetryMs = nextPersistenceIoRetry<RUNTIME_PERSIST_RETRY_MS>(runtimePersistIoRetryMs);
     runtimePersistRetryAtMs = millis() + runtimePersistIoRetryMs;
   }
   addDebugEvent(DebugCategory::SECURITY,

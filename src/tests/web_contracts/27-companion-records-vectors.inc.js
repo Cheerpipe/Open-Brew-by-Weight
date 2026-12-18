@@ -178,14 +178,14 @@ void historyPage(HistoryPage &page, size_t offset, size_t limit, ShotLogSortDir 
   page.hasMore = page.start + page.count < page.total;
 }
 // Trace 1 is a deterministic 5,000-byte record (two chunks); 2 has none, 3 is busy.
-ShotTraceRead streamTrace(uint32_t id, uint32_t, uint32_t, uint32_t, uint8_t *chunk, size_t capacity,
+ShotTraceRead streamTrace(ShotKey shot, uint32_t, uint8_t *chunk, size_t capacity,
                           ShotTraceSink sink, void *context) {
-  if (id == 2) return ShotTraceRead::NONE;
-  if (id == 3) return ShotTraceRead::BUSY;
+  if (shot.shotId == 2) return ShotTraceRead::NONE;
+  if (shot.shotId == 3) return ShotTraceRead::BUSY;
   for (size_t at = 0; at < 5000;) {
     const size_t n = std::min(capacity, size_t(5000) - at);
     for (size_t k = 0; k < n; ++k) chunk[k] = static_cast<uint8_t>((at + k) * 31 + 7);
-    if (!sink(context, chunk, n, 0)) return ShotTraceRead::UNAVAILABLE;
+    if (!sink(context, {chunk, n}, 0)) return ShotTraceRead::UNAVAILABLE;
     at += n;
   }
   return ShotTraceRead::FOUND;
@@ -213,16 +213,16 @@ ${header.slice(header.indexOf('  struct RecordIndexBaseline {'), header.indexOf(
     ShotCurveRead (*copyShotCurveById)(uint32_t, ShotCurveRecord &, bool) = curveById;
     uint32_t (*historyEpoch)() = +[] { return kHistoryEpoch; };
     void (*copyHistoryPage)(HistoryPage &, size_t, size_t, ShotLogSortDir, uint8_t) = historyPage;
-    void (*recordStoreCounters)(bool, uint32_t &, uint32_t &, RecordStoreMarks &) =
-        +[](bool shots, uint32_t &generation, uint32_t &next, RecordStoreMarks &marks) {
-          generation = shots ? 2400 : 1300;
-          next = shots ? kShots + 1 + moved : kActivations + 1;
-          marks.clears = shots ? 1 : 0;
-          marks.goneCount = shots ? 1 : 0;
-          marks.gone[0] = shots ? 999 : 0;
-        };
-    ShotTraceRead (*streamShotTrace)(uint32_t, uint32_t, uint32_t, uint32_t, uint8_t *, size_t,
-                                     ShotTraceSink, void *) = streamTrace;
+    RecordStoreCounters (*recordStoreCounters)(bool) = +[](bool shots) {
+      RecordStoreCounters counters;
+      counters.generation = shots ? 2400 : 1300;
+      counters.next = shots ? kShots + 1 + moved : kActivations + 1;
+      counters.marks.clears = shots ? 1 : 0;
+      counters.marks.goneCount = shots ? 1 : 0;
+      counters.marks.gone[0] = shots ? 999 : 0;
+      return counters;
+    };
+    ShotTraceRead (*streamShotTrace)(ShotKey, uint32_t, uint8_t *, size_t, ShotTraceSink, void *) = streamTrace;
   } callbacks_;
   bool companionRecordsSession(const UiStreamSession &s) const { return &s == &records.session; }
   // The real in-place sealer; the vector keeps each frame after its MAC and dot.

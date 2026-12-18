@@ -191,7 +191,7 @@ bool OpenBrewByWeightNetwork::sendSettingsStream(UiStreamSession &session,
   fields.field("config.retareStabilityMinDurationMs",
                static_cast<unsigned long>(config.retareStabilityMinDurationMs));
   fields.field("config.bbwProtectionMs", static_cast<unsigned long>(config.bbwProtectionMs));
-  fields.field("config.scaleLossFixedS", config.scaleLossFixedMs / 1000.0f);
+  fields.field("config.scaleLossFixedS", static_cast<float>(config.scaleLossFixedMs) / 1000.0f);
   fields.field("config.touchStopFallbackEnabled", bool(config.touchStopFallbackEnabled));
   fields.field("config.cupRemovedWeightG", static_cast<float>(config.cupRemovedWeightG));
   fields.field("config.bookooKeepAwakeWhileMachineOn",
@@ -207,7 +207,7 @@ bool OpenBrewByWeightNetwork::sendSettingsStream(UiStreamSession &session,
   fields.field("config.bullseyeRtttl", "\"%s\"", g_work->safeBullseyeRtttl);
   buildScaleHistoryJson(g_work->scaleHistory);
   fields.field("scale.history", "%s", g_work->historyJson);
-  fields.field("scaleLoss.projectedS", control.autoToManualGuardTrendMs / 1000.0f);
+  fields.field("scaleLoss.projectedS", static_cast<float>(control.autoToManualGuardTrendMs) / 1000.0f);
   fields.field("scaleLoss.source", "%s",
                shotLogScaleLossSourceJson(static_cast<uint8_t>(control.scaleLossProjectedSource << 3)));
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION == OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD

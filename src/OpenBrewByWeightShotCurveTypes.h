@@ -13,6 +13,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <span>
+
 namespace openbrewbyweight {
 
 // Curves the PSRAM cache keeps, the newest; older ones are read from flash.
@@ -27,7 +29,7 @@ enum class ShotCurveRead : uint8_t { NONE, FOUND, BUSY, STORED };
 // failed or a read failed, NOT_MODIFIED when the caller's copy is current.
 enum class ShotTraceRead : uint8_t { FOUND, NONE, BUSY, PENDING, UNAVAILABLE, NOT_MODIFIED };
 // Called with each chunk and the record CRC (the response's ETag).
-using ShotTraceSink = bool (*)(void *context, const uint8_t *data, size_t bytes, uint32_t crc);
+using ShotTraceSink = bool (*)(void *context, std::span<const uint8_t> data, uint32_t crc);
 // Diagnostic Shot storage: the pool in bytes (pool = live + reclaimable +
 // unindexed + never written), its records (good and bad summaries, trace
 // only, interrupted), the oldest stored shot, and what still waits.

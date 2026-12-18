@@ -10,8 +10,8 @@ const char *formatStatFloat(char (&buffer)[32], double value, unsigned decimals)
 // always ten, and the Web UI Stats header, which leaves out the window, total
 // and durations it never shows). External linkage with a header declaration:
 // the shots-page handler is inlined into this translation unit before this include.
-bool buildIntegrationStats(const ShotStatsView &stats, char *output,
-                           size_t capacity, size_t window, bool durations) {
+bool buildIntegrationStats(const ShotStatsView &stats, size_t window, char *output,
+                           size_t capacity, bool durations) {
   char values[5][32], head[96];
   if (durations)
     snprintf(head, sizeof(head), "\"window\":%u,\"shotCount\":%lu,\"totalDurationS\":%.1f",

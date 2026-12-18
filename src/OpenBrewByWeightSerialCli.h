@@ -902,21 +902,21 @@ inline void serialCliPrintHealth(const SerialCliHealthDump &dump) {
   Serial.print("psramEccErrors=");
   Serial.println(static_cast<unsigned long>(dump.psramEccErrors));
   Serial.print("cpuLoad5s=");
-  Serial.println(dump.cpuLoad5s, 2);
+  Serial.println(static_cast<double>(dump.cpuLoad5s), 2);
   Serial.print("cpuLoad1m=");
-  Serial.println(dump.cpuLoad1m, 2);
+  Serial.println(static_cast<double>(dump.cpuLoad1m), 2);
   Serial.print("cpuLoad5m=");
-  Serial.println(dump.cpuLoad5m, 2);
+  Serial.println(static_cast<double>(dump.cpuLoad5m), 2);
   Serial.print("cpu0Busy=");
-  Serial.println(dump.cpu0Busy, 2);
+  Serial.println(static_cast<double>(dump.cpu0Busy), 2);
   Serial.print("cpu1Busy=");
-  Serial.println(dump.cpu1Busy, 2);
+  Serial.println(static_cast<double>(dump.cpu1Busy), 2);
   Serial.print("tempValid=");
   Serial.println(dump.tempValid ? "true" : "false");
   Serial.print("tempC=");
-  Serial.println(dump.tempC, 1);
+  Serial.println(static_cast<double>(dump.tempC), 1);
   Serial.print("tempPeakC=");
-  Serial.println(dump.tempPeakC, 1);
+  Serial.println(static_cast<double>(dump.tempPeakC), 1);
 }
 
 inline void serialCliPrintHeap(const HeapCapSnapshot &snapshot,

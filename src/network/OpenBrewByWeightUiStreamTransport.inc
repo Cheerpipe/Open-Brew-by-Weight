@@ -24,10 +24,16 @@ bool uiStreamAwaitingPayload = false, uiStreamBatching = false;
 // A failed write drops the whole batch; clean means none of it was written.
 bool uiStreamBatchFailed = false, uiStreamBatchClean = true;
 
-int uiStreamSendFailed(int fd, size_t done, size_t length, uint32_t started,
-                       bool committed) {
+// How far one bounded write got.
+struct UiStreamWriteProgress {
+  size_t done, length;
+  uint32_t startedAtMs;
+  bool committed;
+};
+
+int uiStreamSendFailed(int fd, UiStreamWriteProgress write) {
   const int error = errno;
-  uiStreamSendCleanAbort = done == 0 && !committed &&
+  uiStreamSendCleanAbort = write.done == 0 && !write.committed &&
       (error == EAGAIN || error == EWOULDBLOCK);
   uiStreamPendingBytes = 0;
   uiStreamAwaitingPayload = false;
@@ -42,8 +48,9 @@ int uiStreamSendFailed(int fd, size_t done, size_t length, uint32_t started,
     // A clean abort is a deferral the caller retries, not a lost frame.
     ESP_LOG_LEVEL(uiStreamSendCleanAbort ? ESP_LOG_INFO : ESP_LOG_WARN, "ui_stream",
              "%s fd=%d bytes=%u/%u ms=%lu errno=%d failures=%lu",
-             uiStreamSendKind, fd, static_cast<unsigned>(done),
-             static_cast<unsigned>(length), static_cast<unsigned long>(now - started),
+             uiStreamSendKind, fd, static_cast<unsigned>(write.done),
+             static_cast<unsigned>(write.length),
+             static_cast<unsigned long>(now - write.startedAtMs),
              error, static_cast<unsigned long>(failures));
   }
   errno = error;
@@ -89,7 +96,7 @@ int uiStreamWrite(int fd, const char *data, size_t length, bool committed) {
     } else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) break;
   }
   return done == length ? static_cast<int>(done)
-                        : uiStreamSendFailed(fd, done, length, started, committed);
+                        : uiStreamSendFailed(fd, {done, length, started, committed});
 }
 
 int uiStreamFlush() {

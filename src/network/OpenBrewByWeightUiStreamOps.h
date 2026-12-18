@@ -45,7 +45,7 @@ inline bool uiStreamParseHistoryTypes(const cJSON *types, uint8_t &out) {
     if (!cJSON_IsString(item)) return false;
     uint8_t type = 0;
     while (type <= kLast &&
-           strcmp(item->valuestring, historyTypeName(static_cast<HistoryType>(type))))
+           strcmp(item->valuestring, historyTypeName(static_cast<HistoryType>(type))) != 0)
       ++type;
     if (type > kLast) return false;
     mask |= static_cast<uint8_t>(1U << type);
@@ -96,7 +96,13 @@ inline bool uiStreamParseShotFilter(const cJSON *filter, ShotListFilter &out) {
 // Router DNS names and reverse-proxy hosts are longer than the device name.
 constexpr size_t UI_STREAM_ORIGIN_CAPACITY = 128;
 
-inline bool uiStreamOriginMatches(const char *origin, const char *host) {
+// The Origin and Host headers of one upgrade request.
+struct UiStreamRequestSite {
+  const char *origin, *host;
+};
+
+inline bool uiStreamOriginMatches(UiStreamRequestSite site) {
+  const auto [origin, host] = site;
   if (!host || !host[0]) return false;
   char accepted[UI_STREAM_ORIGIN_CAPACITY + 12];
   snprintf(accepted, sizeof(accepted), "http://%s", host);

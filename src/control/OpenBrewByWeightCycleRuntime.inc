@@ -190,12 +190,9 @@ void profileControlState(uint32_t captureSequence = 0, uint32_t evidenceConnecti
 // Observe all exits of sample/timer handlers, including early rejection. The
 // callback only reads control-owned scalars; it never services control logic.
 struct ProfileControlObservation {
-  uint32_t captureSequence;
-  uint32_t connection;
-  explicit ProfileControlObservation(uint32_t sequence = 0, uint32_t generation = 0)
-      : captureSequence(sequence), connection(generation) {
-    profileControlState();
-  }
+  uint32_t captureSequence = 0;
+  uint32_t connection = 0;
+  ProfileControlObservation() { profileControlState(); }
   ~ProfileControlObservation() { profileControlState(captureSequence, connection); }
 };
 
@@ -289,9 +286,8 @@ void finishCupWeight(uint32_t requestId, bool succeeded, bool uncertain,
         preTareWeightG >= cupLoadFloorG(mass.pendingEmptyAnchorG, false);
     cupPresence.emptyAnchorG = samePlacement ? mass.pendingEmptyAnchorG - preTareWeightG : NAN;
     if (inferCup) {
-      commitCupPlacement(0.0f, 0.0f, 0.0f,
-                         cupPresence.emptyAnchorG + runtimeConfig.minimumCupWeightG, millis(),
-                         false, -cupPresence.emptyAnchorG);
+      commitCupPlacement({.thresholdG = cupPresence.emptyAnchorG + runtimeConfig.minimumCupWeightG},
+                         millis(), false, -cupPresence.emptyAnchorG);
       scaleProfileNoteEvent(ScaleProfileEvent::CUP_PLACED, millis(),
                             {.connectionGeneration = mass.connectionGeneration,
                              .weightG = preTareWeightG, .arg1 = cupPresencePlacementId(),
@@ -327,13 +323,12 @@ uint32_t webhookUnixSecAt(uint32_t occurredAtMs) {
   return nowUtcSec >= ageSec ? nowUtcSec - ageSec : 0U;
 }
 
-WebhookEvent baseWebhookEvent(WebhookEventType type, uint32_t cycleId,
-                              uint32_t occurredAtMs = millis()) {
+WebhookEvent baseWebhookEvent(WebhookEventType type, WebhookOccurrence occurrence) {
   WebhookEvent event;
   event.type = type;
-  event.cycleId = cycleId;
-  event.uptimeMs = occurredAtMs;
-  event.unixSec = webhookUnixSecAt(occurredAtMs);
+  event.cycleId = occurrence.cycleId;
+  event.uptimeMs = occurrence.atMs;
+  event.unixSec = webhookUnixSecAt(occurrence.atMs);
   event.bootId = currentBootId();
   return event;
 }
@@ -347,8 +342,7 @@ void queueWebhookBrewStart() {
   const uint32_t startedAtMs = session.circuitClosedAtMs != 0U
                                    ? session.circuitClosedAtMs
                                    : session.startedAtMs;
-  WebhookEvent event = baseWebhookEvent(WebhookEventType::BREWING, session.id,
-                                        startedAtMs);
+  WebhookEvent event = baseWebhookEvent(WebhookEventType::BREWING, {session.id, startedAtMs});
   event.targetWeightG = goalWeightDgToGrams(session.config.goalWeightDg);
   event.presetId = session.activePresetId;
   copyCString(event.presetName, sizeof(event.presetName), session.activePresetName);
@@ -369,8 +363,7 @@ void notifyWebhookFirstDrop(const FirstFlowObservation &observation) {
   queueWebhookBrewStart();
   const WebhookConfig config = networkManager.webhookConfig();
   if (!config.enabled || !config.firstDrop) return;
-  WebhookEvent event = baseWebhookEvent(WebhookEventType::FIRST_DROP, session.id,
-                                        observation.atMs);
+  WebhookEvent event = baseWebhookEvent(WebhookEventType::FIRST_DROP, {session.id, observation.atMs});
   const uint32_t anchor = session.circuitClosedAtMs != 0
                               ? session.circuitClosedAtMs
                               : session.startedAtMs;
@@ -720,25 +713,9 @@ void confirmLateRetareBaseline() {
   }
 }
 
-// Observes the control decision about one weight sample. Accepted rows carry
-// the packet sequence; rejected rows carry the DebugCode and reference.
-void profileScaleWeightDecision(bool accepted, DebugCode reason, float weight,
-                                uint32_t receivedAtMs, uint32_t packetSequence,
-                                uint32_t connectionGeneration,
-                                uint32_t captureSequence, float referenceG) {
-  (void)receivedAtMs;
-  scaleProfileNoteEvent(
-      accepted ? ScaleProfileEvent::WEIGHT_ACCEPTED
-               : ScaleProfileEvent::WEIGHT_REJECTED,
-      millis(),
-      {.connectionGeneration = connectionGeneration, .sequence = captureSequence,
-       .weightG = weight,
-       .arg1 = accepted ? packetSequence : static_cast<uint32_t>(reason),
-       .arg2 = accepted ? 0 : static_cast<uint32_t>(weightToCentigrams(referenceG))});
-}
-
-void notePostStopTailSample(PendingShotFinalize &pending, float weightG,
-                            uint32_t atMs) {
+void notePostStopTailSample(PendingShotFinalize &pending, WeightSample sample) {
+  const float weightG = sample.weightG;
+  const uint32_t atMs = sample.atMs;
   pending.tailMaxG = pending.tailCount == 0
                          ? weightG
                          : fmaxf(pending.tailMaxG, weightG);
@@ -828,8 +805,9 @@ float postStopCeilingG(const PendingShotFinalize &pending, uint32_t atMs) {
 // Coffee filling a cup-less pan can look stable over the placement window;
 // a late cup must stand half a minimum cup above the lowest accepted reading
 // of the second before that window started, both in shot coordinates.
-bool cupPlacementIsStep(float weight, uint32_t placementStartedAtMs) {
-  const float startS = ticksSince(placementStartedAtMs, shot.startMs) / 1000.0f;
+// `placement` is the settled reading at its window's start time.
+bool cupPlacementIsStep(WeightSample placement) {
+  const float startS = static_cast<float>(ticksSince(placement.atMs, shot.startMs)) / 1000.0f;
   float baseG = INFINITY;
   for (size_t i = shot.datapoints; i-- > 0;) {
     if (shot.timeS[i] >= startS) continue;
@@ -837,7 +815,7 @@ bool cupPlacementIsStep(float weight, uint32_t placementStartedAtMs) {
     if (shot.timeS[i] < startS - 1.0f) break;
   }
   return !std::isfinite(baseG) ||
-         baseG < weight - session.softwareZeroG - runtimeConfig.minimumCupWeightG / 2.0f;
+         baseG < placement.weightG - session.softwareZeroG - runtimeConfig.minimumCupWeightG / 2.0f;
 }
 
 // A software zero stands in for a start tare the scale acknowledged but had
@@ -853,24 +831,24 @@ bool cupPlacementIsStep(float weight, uint32_t placementStartedAtMs) {
 // plus the shot weight (the cup and the coffee it held, which a real scale
 // zero never adds back) restore that zero, and the shot no longer learns.
 // True while the first packet is held.
-bool holdLateStartTare(float rawG, uint32_t receivedAtMs, uint32_t packetSequence,
-                       uint32_t connectionGeneration) {
+bool holdLateStartTare(WeightSample raw) {
+  const float rawG = raw.weightG;
   const float halfCupG = runtimeConfig.minimumCupWeightG / 2.0f;
   const bool undo = session.lateTareDroppedZeroG > 0.0f;
-  if (!shouldTrackWeight() || connectionGeneration != session.tareConnectionGeneration ||
+  if (!shouldTrackWeight() || raw.connectionGeneration != session.tareConnectionGeneration ||
       (undo ? !session.hasWeightAnchor ||
                   fabsf(rawG - session.lastAcceptedWeightG - session.lateTareDroppedZeroG) > halfCupG
             : session.softwareZeroG <= 0.0f || session.cupRemovedPending ||
                   session.weightControlState == WeightControlState::SUSPENDED ||
-                  ticksSince(receivedAtMs, session.postTareBaselineDeadlineMs) >=
+                  ticksSince(raw.atMs, session.postTareBaselineDeadlineMs) >=
                       static_cast<int32_t>(session.config.postTareBaselineGraceMs) ||
                   fabsf(rawG) > halfCupG || !postTareBaselinePlausible(rawG))) {
     session.lateTareSequence = 0;
     return false;
   }
   if (session.lateTareSequence == 0 ||
-      packetSequence != (session.lateTareSequence == UINT32_MAX ? 1U : session.lateTareSequence + 1U)) {
-    session.lateTareSequence = packetSequence;
+      raw.packetSequence != (session.lateTareSequence == UINT32_MAX ? 1U : session.lateTareSequence + 1U)) {
+    session.lateTareSequence = raw.packetSequence;
     shotCurveSampler.markBreak();
     shotTrace().noteHeld();
     return true;
@@ -898,7 +876,20 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
                                       uint32_t packetSequence,
                                       uint32_t connectionGeneration,
                                       uint32_t captureSequence = 0) {
-  const ProfileControlObservation profile(captureSequence, connectionGeneration);
+  ProfileControlObservation profile;
+  profile.captureSequence = captureSequence;
+  profile.connection = connectionGeneration;
+  // Observes the control decision about this sample. Accepted rows carry the
+  // packet sequence; rejected rows carry the DebugCode and reference.
+  const auto profileDecision = [&](bool accepted, DebugCode reason, float referenceG) {
+    scaleProfileNoteEvent(
+        accepted ? ScaleProfileEvent::WEIGHT_ACCEPTED : ScaleProfileEvent::WEIGHT_REJECTED,
+        millis(),
+        {.connectionGeneration = connectionGeneration, .sequence = captureSequence,
+         .weightG = weight,
+         .arg1 = accepted ? packetSequence : static_cast<uint32_t>(reason),
+         .arg2 = accepted ? 0 : static_cast<uint32_t>(weightToCentigrams(referenceG))});
+  };
   shotTrace().noteReading(receivedAtMs);
   session.postTareReadingSeen = true;  // Pre-write readings were dropped upstream.
   const bool touchProvenanceValid = packetSequence != 0 && connectionGeneration != 0;
@@ -910,9 +901,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
     serialTraceCategory(LogLevel::WARNING, DebugCategory::SCALE,
                         "Invalid or out-of-range weight ignored");
     rejectScaleSample(DebugCode::SCALE_SAMPLE_REJECTED_INVALID, weight);
-    profileScaleWeightDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_INVALID,
-                               weight, receivedAtMs, packetSequence,
-                               connectionGeneration, captureSequence, 0);
+    profileDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_INVALID, 0);
     return false;
   }
 
@@ -1011,11 +1000,11 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
   if (cupEvent == CupPresenceEvent::PLACED && session.active &&
       session.startedWithScale && retareWindowOpen() &&
       !session.awaitingPostTareBaseline && weight >= MIN_AUTOMATION_WEIGHT_G &&
-      weight <= MAX_AUTOMATION_WEIGHT_G && cupPlacementIsStep(weight, placementStartedAtMs)) {
+      weight <= MAX_AUTOMATION_WEIGHT_G && cupPlacementIsStep({weight, placementStartedAtMs})) {
     performAutomaticRetare();
   }
 
-  if (holdLateStartTare(weight, receivedAtMs, packetSequence, connectionGeneration)) return false;
+  if (holdLateStartTare({weight, receivedAtMs, packetSequence, connectionGeneration})) return false;
   // Shot (and its drip tail) in shot coordinates after a software zero.
   if (session.active || pendingFinalize.pending) weight -= session.softwareZeroG;
 
@@ -1045,9 +1034,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
       // No drip explains it (a touch, an object): traced per reading, logged
       // once per hold.
       if (owned && !continuous) {
-        profileScaleWeightDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_SLEW,
-                                   weight, receivedAtMs, packetSequence,
-                                   connectionGeneration, captureSequence, ceilingG);
+        profileDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_SLEW, ceilingG);
         if (!pendingFinalize.tailRefusalLogged) {
           pendingFinalize.tailRefusalLogged = true;
           serialTracef(LogLevel::INFO,
@@ -1060,7 +1047,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
               receivedAtMs - pendingFinalize.cycleStartedAtMs, pendingFinalize.curveBreakPending);
       if (continuous) {
         pendingFinalize.curveLastSequence = packetSequence;
-        notePostStopTailSample(pendingFinalize, weight, receivedAtMs);
+        notePostStopTailSample(pendingFinalize, {weight, receivedAtMs});
       }
     }
     return valid;
@@ -1090,18 +1077,13 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
                                     : MAX_AUTOMATION_WEIGHT_G;
     rejectScaleSample(DebugCode::SCALE_SAMPLE_REJECTED_RANGE, weight,
                       violatedLimit);
-    profileScaleWeightDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_RANGE,
-                               weight, receivedAtMs, packetSequence,
-                               connectionGeneration, captureSequence,
-                               violatedLimit);
+    profileDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_RANGE, violatedLimit);
     return false;
   }
 
   if (tickBefore(receivedAtMs, shot.startMs)) {
     rejectScaleSample(DebugCode::SCALE_SAMPLE_REJECTED_PRE_CYCLE, weight);
-    profileScaleWeightDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_PRE_CYCLE,
-                               weight, receivedAtMs, packetSequence,
-                               connectionGeneration, captureSequence, 0);
+    profileDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_PRE_CYCLE, 0);
     return false;
   }
 
@@ -1134,10 +1116,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
     serialTraceCategoryf(LogLevel::DEBUG, DebugCategory::SCALE,
                          "Scale reading %.1fg ignored: the tare has not taken effect yet",
                          static_cast<double>(weight));
-    profileScaleWeightDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_SLEW,
-                               weight, receivedAtMs, packetSequence,
-                               connectionGeneration, captureSequence,
-                               POST_TARE_BASELINE_MAX_ABS_G);
+    profileDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_SLEW, POST_TARE_BASELINE_MAX_ABS_G);
     return false;
   }
 
@@ -1151,7 +1130,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
         deltaMs = 1;
       }
       const float allowedDelta = AUTOMATION_WEIGHT_SLEW_ALLOWANCE_G +
-          MAX_AUTOMATION_WEIGHT_SLEW_G_PER_S * deltaMs / 1000.0f;
+          MAX_AUTOMATION_WEIGHT_SLEW_G_PER_S * static_cast<float>(deltaMs) / 1000.0f;
       plausible = fabsf(weight - session.lastAcceptedWeightG) <= allowedDelta;
     }
   }
@@ -1175,8 +1154,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
                                  : DebugCode::SCALE_SAMPLE_REJECTED_SLEW;
     const float referenceG = range ? emptyFloorG : session.lastAcceptedWeightG;
     rejectScaleSample(code, weight, referenceG);
-    profileScaleWeightDecision(false, code, weight, receivedAtMs, packetSequence,
-                               connectionGeneration, captureSequence, referenceG);
+    profileDecision(false, code, referenceG);
     return false;
   }
 
@@ -1198,7 +1176,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
       } else {
         const float allowedIncrease = AUTOMATION_WEIGHT_SLEW_ALLOWANCE_G +
             MAX_AUTOMATION_WEIGHT_SLEW_G_PER_S *
-                static_cast<uint32_t>(signedDelta) / 1000.0f;
+                static_cast<float>(signedDelta) / 1000.0f;
         const float change = weight - session.recoveryLastWeightG;
         recoveryPlausible = (!dropFloor || change >= -MAX_RECOVERY_WEIGHT_DROP_G) &&
                             change <= allowedIncrease;
@@ -1217,10 +1195,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
       session.recoveryLastPacketSequence = 0;
       rejectScaleSample(DebugCode::SCALE_SAMPLE_REJECTED_RECOVERY, weight,
                         referenceG);
-      profileScaleWeightDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_RECOVERY,
-                                 weight, receivedAtMs, packetSequence,
-                                 connectionGeneration, captureSequence,
-                                 referenceG);
+      profileDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_RECOVERY, referenceG);
       return false;
     }
 
@@ -1236,9 +1211,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
     }
     if (belowEmpty) {
       rejectScaleSample(DebugCode::SCALE_SAMPLE_REJECTED_RANGE, weight, emptyFloorG);
-      profileScaleWeightDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_RANGE,
-                                 weight, receivedAtMs, packetSequence,
-                                 connectionGeneration, captureSequence, emptyFloorG);
+      profileDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_RANGE, emptyFloorG);
       session.recoveryConfirmations = 0;
       suspendWeightControl(DripLearnNote::CUP_LIFTED);
       return false;
@@ -1278,9 +1251,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
   considerDirectStopSample(weight, receivedAtMs, packetSequence,
                            connectionGeneration);
   weightStreamState = WeightStreamState::FRESH;
-  profileScaleWeightDecision(true, static_cast<DebugCode>(0), weight,
-                             receivedAtMs, packetSequence, connectionGeneration,
-                             captureSequence, 0);
+  profileDecision(true, static_cast<DebugCode>(0), 0);
   return acceptWeightIntoTrajectory({weight, receivedAtMs, packetSequence});
 }
 

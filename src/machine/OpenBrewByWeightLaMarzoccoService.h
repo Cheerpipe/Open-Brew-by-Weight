@@ -81,11 +81,10 @@ class OpenBrewByWeightLaMarzoccoService {
   void companionLink(bool ready, bool lmSwitch);
   void companionPing(bool upstreamAlive);
   void companionSyncHold(bool on);
-  void companionUpstream(bool subscribed, uint32_t epoch, uint32_t tokenRenewInS,
-                         bool refused = false, bool policy = false);
+  void companionUpstream(const LaMarzoccoCompanionUpstream &upstream);
   void companionCredentials(uint32_t generation, bool ok);
   LaMarzoccoCompanionIngress companionIngress() const;
-  bool companionState(LaMarzoccoCompanionStateKind kind, uint32_t epoch, uint32_t afterCommand,
+  bool companionState(LaMarzoccoCompanionStateKind kind, LaMarzoccoCompanionStateOrder order,
                       const cJSON *dashboard, LaMarzoccoCompanionIngress ingress);
   // `refusal`: why the machine refused a command already answered as accepted.
   void companionCommandResult(uint32_t id, bool accepted, uint16_t httpStatus,
@@ -315,8 +314,12 @@ class OpenBrewByWeightLaMarzoccoService {
   // Which of these commands (preset setting bits, or kPowerCommand) the machine
   // refused after the cloud accepted them.
   uint8_t refusedLocked(uint8_t commands) const OBBW_REQUIRES(mux_);
-  // Logs and forgets them; `before` holds the ones already refused once.
-  uint8_t takeRefusals(uint8_t commands, uint8_t before);
+  // Logs and forgets them.
+  struct RefusalQuery {
+    uint8_t commands;
+    uint8_t refusedBefore;  // The ones already refused once.
+  };
+  uint8_t takeRefusals(RefusalQuery query);
   bool queueLocked(const LaMarzoccoRequest &request) OBBW_REQUIRES(mux_);
   void qualifyBackflushLocked() OBBW_REQUIRES(mux_);
   bool backflushReadyLocked() const OBBW_REQUIRES(mux_);

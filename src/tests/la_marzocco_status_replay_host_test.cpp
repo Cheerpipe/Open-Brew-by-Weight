@@ -201,9 +201,9 @@ struct LaMarzoccoStatusReplayTest {
     frame("companion.read_on", LaMarzoccoCompanionStateKind::READ, kOn);
     frame("companion.offline", LaMarzoccoCompanionStateKind::PUSH, kOffline);
     frame("companion.online", LaMarzoccoCompanionStateKind::PUSH, kOnline);
-    service.companionUpstream(false, 7, 3000);
+    service.companionUpstream({false, 7, 3000});
     record(service, "companion.upstream_lost");
-    service.companionUpstream(true, 7, 3000);
+    service.companionUpstream({true, 7, 3000});
     record(service, "companion.upstream_back");
     frame("companion.full_again", LaMarzoccoCompanionStateKind::FULL, kFull);
     service.companionLink(false, false);

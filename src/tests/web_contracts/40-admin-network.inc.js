@@ -522,7 +522,7 @@ if (!webhookHeader.includes('UniqueResource<esp_http_client_handle_t') ||
 }
 if (!webhookSource.includes('\\"sentAtUptimeMs\\"') ||
     !firmwareCore.includes('webhookUnixSecAt(uint32_t occurredAtMs)') ||
-    !firmwareCore.includes('baseWebhookEvent(WebhookEventType::END, snapshot.cycleId,\n                                        snapshot.endedAtMs)')) {
+    !firmwareCore.includes('baseWebhookEvent(WebhookEventType::END,\n                                        {snapshot.cycleId, snapshot.endedAtMs})')) {
   throw new Error('Webhook payloads must preserve occurrence time separately from delivery time');
 }
 if (!firmwareCore.includes('if (brewEndIsAbandonedStart(reason) || endingRinseCycle(reason)) {\n    webhookBrewStartPending = false;') ||

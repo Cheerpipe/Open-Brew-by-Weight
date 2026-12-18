@@ -523,19 +523,18 @@ uint32_t commitPendingShotLog(const PendingShotFinalize &snapshot, float finalWe
     record.errorCg = shotLogWeightToCentigrams(
         finalWeightG - (shotLogWeightIsMissing(record.cutLineCg)
                             ? goalWeightDgToGrams(snapshot.goalWeightDg)
-                            : record.cutLineCg / 100.0f));
+                            : static_cast<float>(record.cutLineCg) / 100.0f));
     if (snapshot.firstDropDs != SHOT_LOG_METRIC_MISSING &&
         (weightSource == ActualWeightSource::POST_DRIP ||
          weightSource == ActualWeightSource::LAST_KNOWN)) {
-      const float durationS = snapshot.durationDs / 10.0f;
-      const float firstDropS = snapshot.firstDropDs / 10.0f;
+      const float durationS = static_cast<float>(snapshot.durationDs) / 10.0f;
+      const float firstDropS = static_cast<float>(snapshot.firstDropDs) / 10.0f;
       const float brewS = durationS - firstDropS;
       const float deltaG = finalWeightG - snapshot.scaleBaselineG;
       if (brewS > 0.5f && deltaG > 0.0f) {
         const float flowGs = deltaG / brewS;
         if (std::isfinite(flowGs) && flowGs >= 0.0f && flowGs <= 655.35f) {
-          record.avgFlowCgS =
-              static_cast<uint16_t>(flowGs * 100.0f + 0.5f);
+          record.avgFlowCgS = static_cast<uint16_t>(lroundf(flowGs * 100.0f));
         }
       }
     }
@@ -605,7 +604,7 @@ uint32_t commitPendingShotLog(const PendingShotFinalize &snapshot, float finalWe
 
 // Closes the shot trace with the summary it explains (0: not stored).
 void completeShotTrace(const PendingShotFinalize &snapshot, uint32_t shotLogId,
-                       float weightG, bool valid, ActualWeightSource source) {
+                       ActualWeightSource source, float weightG, bool valid) {
   shotTrace().note(ShotTraceKind::FINAL_WEIGHT, millis(), shotTraceDg(valid ? weightG : NAN),
                    static_cast<uint16_t>(source));
   shotTrace().complete(shotLogId, snapshot.bootId, snapshot.endedAtMs,
@@ -621,8 +620,8 @@ void queueWebhookEnd(const PendingShotFinalize &snapshot, float finalWeightG,
     return;
   }
 #endif
-  WebhookEvent event = baseWebhookEvent(WebhookEventType::END, snapshot.cycleId,
-                                        snapshot.endedAtMs);
+  WebhookEvent event = baseWebhookEvent(WebhookEventType::END,
+                                        {snapshot.cycleId, snapshot.endedAtMs});
   event.unixSec = snapshot.endedAtHasWallTime ? snapshot.endedAtUtcSec : 0;
   event.durationMs = static_cast<uint32_t>(snapshot.durationDs) * 100U;
   event.firstDropValid = snapshot.firstDropDs != SHOT_LOG_METRIC_MISSING;
@@ -664,7 +663,7 @@ void queueWebhookPresetsChanged() {
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
   const WebhookConfig config = networkManager.webhookConfig();
   if (!config.enabled || !config.presetChanges) return;
-  WebhookEvent event = baseWebhookEvent(WebhookEventType::PRESETS_CHANGED, 0);
+  WebhookEvent event = baseWebhookEvent(WebhookEventType::PRESETS_CHANGED);
   event.presetId = presetBank.activeId;
   event.presetRevision = runtimeConfig.revision;
   event.presetCount = presetBank.count < 8 ? presetBank.count : 8;
@@ -688,7 +687,7 @@ void queueWebhookQuickSettingsChanged() {
   recipe.presets = presetBank;
   recipe.runtime = runtimeConfig;
   WebhookEvent event =
-      baseWebhookEvent(WebhookEventType::QUICK_SETTINGS_CHANGED, 0);
+      baseWebhookEvent(WebhookEventType::QUICK_SETTINGS_CHANGED);
   event.quickSettings = quickSettingsSnapshot(recipe);
   (void)networkManager.enqueueWebhook(event);
 #else
@@ -767,7 +766,7 @@ void cancelPendingFinalize(const char *reason, uint32_t profileReason) {
   if ((good || snapshot.startedWithScale) && !pendingFinalizeIsRinse(snapshot))
     shotLogId = commitPendingShotLog(snapshot, weightG, valid, source);
   if (!good && shotLogId != 0) logBadShot(snapshot, weightG, valid, source);
-  completeShotTrace(snapshot, shotLogId, weightG, valid, source);
+  completeShotTrace(snapshot, shotLogId, source, weightG, valid);
   queueWebhookEnd(snapshot, weightG, valid);
 }
 
@@ -881,7 +880,7 @@ void pendingShotFinalizeTask() {
   if ((good || snapshot.startedWithScale) && !pendingFinalizeIsRinse(snapshot))
     shotLogId = commitPendingShotLog(snapshot, logWeightG, logWeightValid, weightSource);
   if (!good && shotLogId != 0) logBadShot(snapshot, logWeightG, logWeightValid, weightSource);
-  completeShotTrace(snapshot, shotLogId, logWeightG, logWeightValid, weightSource);
+  completeShotTrace(snapshot, shotLogId, weightSource, logWeightG, logWeightValid);
   queueWebhookEnd(snapshot, logWeightG, logWeightValid);
 
 

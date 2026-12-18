@@ -80,9 +80,10 @@ inline void beanconquerorFlow(const ShotCurveRecord &curve, const BeanconquerorS
     if (t > limit && end == BEANCONQUEROR_NONE) continue;
     if (shotCurveHeld(curve, i)) {
       const int32_t from = static_cast<int32_t>(t) - 500;
-      if (windows && w.touched[windows - 1][1] >= from) w.touched[windows - 1][1] = static_cast<int32_t>(t);
-      else if (windows < 128) w.touched[windows][0] = from, w.touched[windows++][1] = static_cast<int32_t>(t);
-      else w.touched[windows - 1][1] = static_cast<int32_t>(t);  // never reached: ≤ 121 windows in 60 s
+      // 128 windows are never reached: ≤ 121 in 60 s.
+      if (windows && (w.touched[windows - 1][1] >= from || windows == 128))
+        w.touched[windows - 1][1] = static_cast<int32_t>(t);
+      else w.touched[windows][0] = from, w.touched[windows++][1] = static_cast<int32_t>(t);
       continue;
     }
     if (atm != BEANCONQUEROR_NONE && t >= atm && (clear == BEANCONQUEROR_NONE || t < clear)) {
@@ -181,7 +182,12 @@ struct BeanconquerorOut {
   }
 };
 
-// Each non-held reading, in order: emit(index, atMs, weightCg). A shot without
+struct BeanconquerorReading {
+  uint16_t index, atMs;
+  int16_t weightCg;
+};
+
+// Emits each non-held reading, in order. A shot without
 // one gets a single closing reading (its time, its yield, index 0 with no flow),
 // since Beanconqueror cannot import a shot with no samples.
 template <typename Emit>
@@ -190,10 +196,11 @@ inline void beanconquerorSamples(const BeanconquerorShot &s, const ShotCurveReco
   ShotCurveReader reader{curve.stream, curve.bytes};
   bool any = false;
   for (uint16_t i = 0; i < curve.count && reader.next(); ++i)
-    if (!shotCurveHeld(curve, i)) emit(i, reader.atMs, reader.weightCg), any = true;
+    if (!shotCurveHeld(curve, i)) emit(BeanconquerorReading{i, reader.atMs, reader.weightCg}), any = true;
   if (!any)
-    emit(uint16_t{0}, static_cast<uint16_t>(s.durationDs * 100U > 65535U ? 65535U : s.durationDs * 100U),
-         static_cast<int16_t>(s.yieldCg > 32767 ? 32767 : s.yieldCg));
+    emit(BeanconquerorReading{
+        0, static_cast<uint16_t>(s.durationDs * 100U > 65535U ? 65535U : s.durationDs * 100U),
+        static_cast<int16_t>(s.yieldCg > 32767 ? 32767 : s.yieldCg)});
 }
 
 inline void beanconquerorGaggiuinoShot(const BeanconquerorShot &s, const ShotCurveRecord &curve,
@@ -206,34 +213,34 @@ inline void beanconquerorGaggiuinoShot(const BeanconquerorShot &s, const ShotCur
     out.text("%s\"%s\":[", comma, key);
     comma = ",";
     bool first = true;
-    beanconquerorSamples(s, curve, [&](uint16_t i, uint16_t ms, int16_t cg) {
-      out.text(first ? "%d" : ",%d", value(i, ms, cg));
+    beanconquerorSamples(s, curve, [&](BeanconquerorReading reading) {
+      out.text(first ? "%d" : ",%d", value(reading));
       first = false;
     });
     out.text("]");
   };
   const int temp = s.targetTempDeciC;
-  series("timeInShot", [](uint16_t, uint16_t ms, int16_t) { return (ms + 50) / 100; });
-  series("pressure", [](uint16_t, uint16_t, int16_t) { return 0; });
-  series("pumpFlow", [&](uint16_t i, uint16_t, int16_t) { return int{w.tenths[i]}; });
-  series("weightFlow", [&](uint16_t i, uint16_t, int16_t) { return int{w.tenths[i]}; });
-  series("temperature", [&](uint16_t, uint16_t, int16_t) { return temp; });
-  series("shotWeight", [](uint16_t, uint16_t, int16_t cg) { return int{beanconquerorDg(cg)}; });
-  series("waterPumped", [](uint16_t, uint16_t, int16_t) { return 0; });
-  series("targetTemperature", [&](uint16_t, uint16_t, int16_t) { return temp; });
-  series("targetPumpFlow", [](uint16_t, uint16_t, int16_t) { return 0; });
-  series("targetPressure", [](uint16_t, uint16_t, int16_t) { return 0; });
+  series("timeInShot", [](BeanconquerorReading reading) { return (reading.atMs + 50) / 100; });
+  series("pressure", [](BeanconquerorReading) { return 0; });
+  series("pumpFlow", [&](BeanconquerorReading reading) { return int{w.tenths[reading.index]}; });
+  series("weightFlow", [&](BeanconquerorReading reading) { return int{w.tenths[reading.index]}; });
+  series("temperature", [&](BeanconquerorReading) { return temp; });
+  series("shotWeight", [](BeanconquerorReading reading) { return int{beanconquerorDg(reading.weightCg)}; });
+  series("waterPumped", [](BeanconquerorReading) { return 0; });
+  series("targetTemperature", [&](BeanconquerorReading) { return temp; });
+  series("targetPumpFlow", [](BeanconquerorReading) { return 0; });
+  series("targetPressure", [](BeanconquerorReading) { return 0; });
   out.text("},\"profile\":{\"id\":%u,\"name\":\"", static_cast<unsigned>(s.presetId));
   out.jsonText(s.presetName);
   out.text("\",\"waterTemperature\":%d.%d}}", temp / 10, temp % 10);
 }
 
-// A C string into a fixed field: at most `max` bytes, never splitting a
-// UTF-8 character, zero-padded to `field`.
-inline void beanconquerorCString(BeanconquerorOut &out, const char *text, size_t max, size_t field) {
+// A C string into a fixed, zero-padded field with at least one closing zero,
+// never splitting a UTF-8 character.
+inline void beanconquerorCString(BeanconquerorOut &out, const char *text, size_t field) {
   size_t n = strlen(text);  // always terminated: the record and a local id
-  if (n > max) {
-    n = max;
+  if (n >= field) {
+    n = field - 1;
     while (n > 0 && (static_cast<uint8_t>(text[n]) & 0xC0) == 0x80) n--;
   }
   out.bytes(text, n);
@@ -258,8 +265,8 @@ inline void beanconquerorIndexEntry(BeanconquerorOut &out, const BeanconquerorSh
   out.u16(beanconquerorDg(s.yieldCg));
   out.u8(s.rating);
   out.u8(0x01 | (s.doseDg ? 0x04 : 0));  // completed, has notes
-  beanconquerorCString(out, id, 31, 32);
-  beanconquerorCString(out, s.presetName, 47, 48);
+  beanconquerorCString(out, id, 32);
+  beanconquerorCString(out, s.presetName, 48);
   out.u16(0);  // avgTemp: not measured
   out.u16(0);  // maxPressure: not measured
   out.u16(s.avgFlowCgS);
@@ -269,7 +276,7 @@ inline void beanconquerorIndexEntry(BeanconquerorOut &out, const BeanconquerorSh
 inline void beanconquerorSlog(BeanconquerorOut &out, const BeanconquerorShot &s,
                               const ShotCurveRecord &curve, const BeanconquerorFlowWork &w) {
   uint32_t count = 0;
-  beanconquerorSamples(s, curve, [&](uint16_t, uint16_t, int16_t) { count++; });
+  beanconquerorSamples(s, curve, [&](BeanconquerorReading) { count++; });
   char id[8];
   snprintf(id, sizeof(id), "%u", static_cast<unsigned>(s.presetId));
   out.u32(0x544F4853);  // 'SHOT'
@@ -282,16 +289,16 @@ inline void beanconquerorSlog(BeanconquerorOut &out, const BeanconquerorShot &s,
   out.u32(count);
   out.u32(s.durationDs * 100U);
   out.u32(s.startUnix);
-  beanconquerorCString(out, id, 31, 32);
-  beanconquerorCString(out, s.presetName, 47, 48);
+  beanconquerorCString(out, id, 32);
+  beanconquerorCString(out, s.presetName, 48);
   out.u16(beanconquerorDg(s.yieldCg));
   out.zeros(BEANCONQUEROR_SLOG_HEADER - 110);  // no phase transitions
-  beanconquerorSamples(s, curve, [&](uint16_t i, uint16_t ms, int16_t cg) {
-    out.u32(ms);
+  beanconquerorSamples(s, curve, [&](BeanconquerorReading reading) {
+    out.u32(reading.atMs);
     out.u16(s.targetTempDeciC);
     out.zeros(12);  // ct, tp, cp, fl, tf, pf
-    out.u16(static_cast<uint16_t>(w.hundredths[i]));
-    out.u16(beanconquerorDg(cg));
+    out.u16(static_cast<uint16_t>(w.hundredths[reading.index]));
+    out.u16(beanconquerorDg(reading.weightCg));
     out.zeros(8);  // ev, pr, si, wp
   });
 }

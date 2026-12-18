@@ -13,6 +13,7 @@
 #elif !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
 #include <OpenBrewByWeightClock.h>
 #include <esp_attr.h>
+#include <esp_private/panic_internal.h>
 #endif
 
 namespace openbrewbyweight {
@@ -159,7 +160,7 @@ void crashArchiveRecordPanic(const PanicInfo *info);
 #endif
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST) && !defined(OPEN_BREW_BY_WEIGHT_CRASH_HOST_TEST)
 // Walks the backtrace of the exception frame (Xtensa) into the panic record.
-void crashArchiveRecordPanicFrame(int core, const void *pc, const void *frame);
+void crashArchiveRecordPanicFrame(const panic_info_t &panic);
 #endif
 // Promotes a pending core dump of the previous boot; call it after
 // crashArchiveSetBootId has recorded the current boot. True when this call

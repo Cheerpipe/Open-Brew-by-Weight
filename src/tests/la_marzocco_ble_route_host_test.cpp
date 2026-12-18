@@ -1033,11 +1033,11 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
       t.network(true);  // The controller's own way to the cloud stays closed.
       t.service.companionLink(true, true);
       t.service.companionCredentials(t.service.companionOutbox().credentialsGeneration, true);
-      t.service.companionUpstream(true, 7, 3000);
+      t.service.companionUpstream({true, 7, 3000});
       for (int i = 0; i < 30 && t.service.companionRouteStatus().route != LaMarzoccoCompanionRoute::PENDING; ++i) t.run(1000);
       assert(t.service.companionRouteStatus().route == LaMarzoccoCompanionRoute::PENDING);
       cJSON *full = cJSON_Parse(machineDashboard(agrees, 930).c_str());
-      assert(t.service.companionState(LaMarzoccoCompanionStateKind::FULL, 7, 0, full, t.service.companionIngress()));
+      assert(t.service.companionState(LaMarzoccoCompanionStateKind::FULL, {7, 0}, full, t.service.companionIngress()));
       cJSON_Delete(full);
       t.run(10000);
       assert(t.service.companionRouteStatus().route == LaMarzoccoCompanionRoute::COMPANION);

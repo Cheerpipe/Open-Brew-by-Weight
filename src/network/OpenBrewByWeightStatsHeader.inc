@@ -118,15 +118,16 @@ bool appendStatsDensity(StatsHeaderWork &cache, size_t n, size_t *used) {
   for (size_t i = 0; i < n; ++i) {
     shared = shared && shots[i]->fastBeforeDs == shots[0]->fastBeforeDs &&
              shots[i]->slowAfterDs == shots[0]->slowAfterDs;
-    width += (shots[i]->slowAfterDs - shots[i]->fastBeforeDs) / 10.0f;
+    width += static_cast<float>(shots[i]->slowAfterDs - shots[i]->fastBeforeDs) / 10.0f;
     ++counts[statsResult(*shots[i])];
   }
-  const float a = shared ? shots[0]->fastBeforeDs / 10.0f : 0.0f,
-              b = shared ? shots[0]->slowAfterDs / 10.0f : roundf(width / n);
+  const float a = shared ? static_cast<float>(shots[0]->fastBeforeDs) / 10.0f : 0.0f,
+              b = shared ? static_cast<float>(shots[0]->slowAfterDs) / 10.0f : roundf(width / static_cast<float>(n));
   float low = a - 5, high = b + 5;
   for (size_t i = 0; i < n; ++i) {
-    const float t = statsArrivalDs(*shots[i]) / 10.0f, f = shots[i]->fastBeforeDs / 10.0f,
-                s = shots[i]->slowAfterDs / 10.0f;
+    const float t = static_cast<float>(statsArrivalDs(*shots[i])) / 10.0f,
+                f = static_cast<float>(shots[i]->fastBeforeDs) / 10.0f,
+                s = static_cast<float>(shots[i]->slowAfterDs) / 10.0f;
     const float x = t < f ? a + t - f : t > s ? b + t - s
                     : s > f ? a + (t - f) / (s - f) * (b - a) : a;
     cache.mapped[i] = x;
@@ -137,7 +138,7 @@ bool appendStatsDensity(StatsHeaderWork &cache, size_t n, size_t *used) {
   const float span = static_cast<float>(hi - lo), bandwidth = fmaxf(0.7f, span / 28);
   float peak = 0;
   for (size_t k = 0; k < 121; ++k) {
-    const float x = lo + span * k / 120;
+    const float x = static_cast<float>(lo) + span * static_cast<float>(k) / 120;
     float sum = 0;
     for (size_t i = 0; i < n; ++i) {
       const float z = (x - cache.mapped[i]) / bandwidth;
@@ -184,9 +185,9 @@ bool formatStatsHeader(StatsHeaderWork &cache, size_t scope, uint8_t presetId) {
   const ShotStatsRecordsSnapshot &snapshot = cache.snapshot;
   char *out = cache.header;
   const size_t capacity = sizeof(cache.header), window = shotLogStatsWindow(scope);
-  const ShotStatsView stats = shotLogStatsView(snapshot.count, scope,
-      [&](size_t n) -> const ShotLogRecord & { return snapshot.records[n]; });
-  if (!buildIntegrationStats(stats, out, capacity, window, false)) return false;
+  const ShotStatsView stats = shotLogStatsView(snapshot.count,
+      [&](size_t n) -> const ShotLogRecord & { return snapshot.records[n]; }, scope);
+  if (!buildIntegrationStats(stats, window, out, capacity, false)) return false;
   size_t used = strlen(out) - 1;  // Reopen the aggregate over its closing brace.
   size_t timed = 0, own = 0;
   for (size_t i = 0, found = 0; i < snapshot.count && found < window; ++i) {

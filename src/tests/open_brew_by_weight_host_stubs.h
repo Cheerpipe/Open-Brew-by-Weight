@@ -17,8 +17,7 @@
 
 constexpr uint8_t LOW = 0;
 constexpr uint8_t HIGH = 1;
-constexpr uint8_t INPUT_PULLUP = 2;
-constexpr uint8_t OUTPUT = 3;
+enum PinMode : uint8_t { INPUT_PULLUP = 2, OUTPUT = 3 };
 constexpr int pdTRUE = 1;
 constexpr int pdFALSE = 0;
 constexpr int pdPASS = 1;
@@ -104,7 +103,7 @@ inline uint32_t micros() {
   return hostMillis * 1000U;
 }
 
-inline void pinMode(uint8_t pin, uint8_t mode) {
+inline void pinMode(uint8_t pin, PinMode mode) {
   hostPinMode.at(pin) = mode;
 }
 

@@ -152,7 +152,7 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     ShotStatsView stats = {};
     if (self.callbacks_.copyShotStats != nullptr)
       stats = self.callbacks_.copyShotStats();
-    const bool statsOk = buildIntegrationStats(stats, work.integrationStats,
+    const bool statsOk = buildIntegrationStats(stats, SHOT_LOG_STATS_WINDOW, work.integrationStats,
                                                sizeof(work.integrationStats));
     const bool lastActivationOk = buildIntegrationLastActivation(
         control, work.integrationLastActivation,
@@ -615,8 +615,7 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
       return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
                        nullptr, "RESTART_REQUIRES_EMPTY_OBJECT");
     return self.enqueueAcceptedCommand(request, WebCommandType::RESTART, false,
-                                  nullptr,
-                                  "\"apiVersion\":1", "RESTART_QUEUE_BUSY");
+                                  "RESTART_QUEUE_BUSY", "\"apiVersion\":1");
   }
 
   if (apiUriMatches(uri, "/api/v1/integration/presets/active") &&

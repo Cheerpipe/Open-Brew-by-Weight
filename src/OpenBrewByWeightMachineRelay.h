@@ -168,14 +168,16 @@ bool panicHandlerArmed = false;
 // Linked with -Wl,--wrap=esp_panic_handler: runs before ESP-IDF's panic and
 // reboot path. Keep it allocation-free and flash-independent: de-energize K1
 // first through the same direct-register path as the independent safety timer.
-extern "C" void __real_esp_panic_handler(panic_info_t *info);
-extern "C" void IRAM_ATTR __wrap_esp_panic_handler(panic_info_t *info) {
+// The linker option fixes both symbol names.
+void espPanicHandler(panic_info_t *info) __asm__("__real_esp_panic_handler");
+void panicHandlerHook(panic_info_t *info) __asm__("__wrap_esp_panic_handler");
+void IRAM_ATTR panicHandlerHook(panic_info_t *info) {
   if (panicHandlerArmed) {
     openRelayElectricalFromIsr();
-    openbrewbyweight::crashArchiveRecordPanicFrame(info->core, info->addr, info->frame);
+    openbrewbyweight::crashArchiveRecordPanicFrame(*info);
     openbrewbyweight::shotTraceWriteBackForPanic();
   }
-  __real_esp_panic_handler(info);
+  espPanicHandler(info);
 }
 #endif
 
