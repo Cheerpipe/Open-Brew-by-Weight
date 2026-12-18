@@ -65,6 +65,7 @@ const network = readSources([
   'network/OpenBrewByWeightWebAccessHttp.inc',
   'network/OpenBrewByWeightStatus.inc',
   'network/OpenBrewByWeightUiStream.inc',
+  'network/OpenBrewByWeightUiStreamOps.h',
   'network/OpenBrewByWeightUiStreamTransport.inc',
   'network/OpenBrewByWeightHomeStream.inc',
   'network/OpenBrewByWeightRecordStreams.inc',

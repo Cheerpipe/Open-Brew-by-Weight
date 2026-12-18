@@ -13,6 +13,7 @@
 #include "machine/OpenBrewByWeightLaMarzoccoMachinePower.h"
 #include "machine/OpenBrewByWeightMachineIntegration.h"
 #include "machine/OpenBrewByWeightLaMarzoccoTiming.h"
+#include "network/OpenBrewByWeightUiStreamOps.h"
 #include "OpenBrewByWeightJsonArena.h"
 #include "OpenBrewByWeightShotPredictor.h"
 #include "OpenBrewByWeightOta.h"

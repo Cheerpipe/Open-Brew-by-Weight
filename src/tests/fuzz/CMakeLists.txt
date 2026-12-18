@@ -43,3 +43,6 @@ fuzz_target(fuzz_la_marzocco
 fuzz_target(fuzz_records)
 fuzz_target(fuzz_text)
 fuzz_target(fuzz_mahlkonig)
+fuzz_target(fuzz_routes)
+# Clang has no optimize("Os") attribute, which the firmware's GCC honours.
+target_compile_options(fuzz_routes PRIVATE $<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wno-unknown-attributes>)

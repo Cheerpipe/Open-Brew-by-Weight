@@ -402,4 +402,37 @@ class OtaImageTagScanner {
   OtaImageTag tag_ = {};
 };
 
+// Decimal header fields of a ranged upload: digits only, within 32 bits.
+inline bool parseOtaUint32(const char *text, uint32_t &value) {
+  if (text == nullptr || text[0] == '\0') return false;
+  uint64_t parsed = 0;
+  for (const char *cursor = text; *cursor != '\0'; ++cursor) {
+    if (*cursor < '0' || *cursor > '9') return false;
+    parsed = parsed * 10U + static_cast<uint64_t>(*cursor - '0');
+    if (parsed > UINT32_MAX) return false;
+  }
+  value = static_cast<uint32_t>(parsed);
+  return true;
+}
+
+// Content-Range: "bytes <first>-<last>/<total>", last never below first.
+inline bool parseContentRange(const char *value, uint32_t &offset, uint32_t &end, uint32_t &total) {
+  if (value == nullptr || strncmp(value, "bytes ", 6) != 0) return false;
+  const char *cursor = value + 6;
+  char first[16] = {};
+  char last[16] = {};
+  char size[16] = {};
+  size_t firstLength = 0, lastLength = 0, sizeLength = 0;
+  while (*cursor >= '0' && *cursor <= '9' && firstLength + 1 < sizeof(first))
+    first[firstLength++] = *cursor++;
+  if (*cursor++ != '-') return false;
+  while (*cursor >= '0' && *cursor <= '9' && lastLength + 1 < sizeof(last))
+    last[lastLength++] = *cursor++;
+  if (*cursor++ != '/') return false;
+  while (*cursor >= '0' && *cursor <= '9' && sizeLength + 1 < sizeof(size))
+    size[sizeLength++] = *cursor++;
+  return *cursor == '\0' && parseOtaUint32(first, offset) &&
+         parseOtaUint32(last, end) && parseOtaUint32(size, total) && end >= offset;
+}
+
 }   // namespace openbrewbyweight
