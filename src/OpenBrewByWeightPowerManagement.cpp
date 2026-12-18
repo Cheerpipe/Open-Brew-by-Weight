@@ -1,6 +1,6 @@
 #include "OpenBrewByWeightPowerManagement.h"
 #include <esp_pm.h>
-#include <esp32-hal-cpu.h>
+#include <soc/rtc.h>
 
 namespace openbrewbyweight {
 
@@ -15,12 +15,18 @@ bool applyPowerProfile(PowerProfile profile, bool boost) {
     config.light_sleep_enable = false;
     const esp_err_t error = esp_pm_configure(&config);
     if (error != ESP_OK) return int(error);
-    return minimum == maximum && getCpuFrequencyMhz() != uint32_t(maximum)
+    return minimum == maximum && cpuFrequencyMhz() != uint32_t(maximum)
                ? int(ESP_ERR_INVALID_STATE) : int(ESP_OK);
   });
   powerClockError.store(clock.error(), std::memory_order_relaxed);
   powerAppliedProfile.store(clock.applied(), std::memory_order_release);
   return safe;
+}
+
+uint32_t cpuFrequencyMhz() {
+  rtc_cpu_freq_config_t config;
+  rtc_clk_cpu_freq_get_config(&config);
+  return config.freq_mhz;
 }
 
 }  // namespace openbrewbyweight

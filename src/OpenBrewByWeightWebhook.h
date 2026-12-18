@@ -20,7 +20,7 @@
 #include OPEN_BREW_BY_WEIGHT_WEBHOOK_TEST_PLATFORM
 #elif !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && \
     !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
-#include <Arduino.h>
+#include <OpenBrewByWeightClock.h>
 #include <esp_http_client.h>
 #include <lwip/dns.h>
 #include <lwip/tcpip.h>

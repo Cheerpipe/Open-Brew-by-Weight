@@ -1174,9 +1174,10 @@ if (!codeIncludes(js, 'withPollGate(async()=>{if(scanBusy||!webUiPollingActive()
       'OTA must refuse to stage while the running image is still pending verification');
   }
 
-  // The Arduino core would confirm the image inside initArduino(), before this
-  // firmware has proven anything.
-  if (!/extern "C" bool verifyRollbackLater\(\) \{\s*return true;/.test(firmware)) {
+  // Only the OTA module confirms the image, once the network layer has served
+  // its Web UI; boot and app_main never confirm it early.
+  if (firmware.includes('esp_ota_mark_app_valid_cancel_rollback') ||
+      !ota.includes('esp_ota_mark_app_valid_cancel_rollback()')) {
     throw new Error('Firmware must defer OTA rollback verification to the network layer');
   }
   if (!firmware.includes('OpenBrewByWeightOta::instance().begin()')) {
@@ -1233,7 +1234,7 @@ if (!codeIncludes(js, 'withPollGate(async()=>{if(scanBusy||!webUiPollingActive()
       !firmwareCore.includes(
           '!session.active && !relayCircuitClosed()')) {
     throw new Error(
-        'Planned ESP.restart must wait for an open circuit; only fault restarts cut a shot');
+        'Planned esp_restart must wait for an open circuit; only fault restarts cut a shot');
   }
   {
     const rollback = network.slice(

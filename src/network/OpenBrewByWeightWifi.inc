@@ -97,17 +97,6 @@ void OpenBrewByWeightNetwork::loadControlStatus(ControlStatusSnapshot &control) 
 bool OpenBrewByWeightNetwork::startNetwork() {
   const NetworkSettingsSnapshot settings = networkSettingsSnapshot();
   const uint32_t now = millis();
-  [[maybe_unused]] static const auto staDisconnectHandler = WiFi.onEvent(
-      [this](arduino_event_id_t, arduino_event_info_t info) {
-        staDisconnectDetail_.store(packStaDisconnectDetail(
-            info.wifi_sta_disconnected.reason, info.wifi_sta_disconnected.rssi));
-      },
-      ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
-  WiFi.persistent(false);
-  WiFi.setAutoReconnect(false);
-  // STA link-local IPv6 lets mDNS answer AAAA queries instead of leaving
-  // getaddrinfo clients to time out; the SoftAP stays IPv4-only.
-  WiFi.enableIPv6();
   dataMux_.lock();
   status_.wifiConfigured = settings.staConfigured;
   copyCString(status_.iface.apIp, sizeof(status_.iface.apIp), AP_IP);
@@ -130,8 +119,8 @@ bool OpenBrewByWeightNetwork::startNetwork() {
   } else {
     startupComplete_ = ensureAccessPoint(now);
   }
-  // mdns_init() registers handlers on Arduino's default event loop, which
-  // only the first WiFi.mode() above creates; init fails without it.
+  // mdns_init() registers handlers on the default event loop, which the
+  // first wifidrv::setMode() above creates; init fails without it.
   ensureMdns();
   return startupComplete_;
 }
@@ -356,10 +345,8 @@ bool OpenBrewByWeightNetwork::revertPendingNetwork(const char *reason) {
   if (staEverConnected_ && !onboardingRevert) {
     stopHttpServer();
     stopCaptivePortalDns();
-    WiFi.softAPdisconnect(true);
-    if (WiFi.status() == WL_CONNECTED) {
-      WiFi.disconnect(false, false);
-    }
+    wifidrv::softApStop();
+    if (wifidrv::staConnected()) wifidrv::staDisconnect();
     dataMux_.lock();
     status_.networkActive = false;
     status_.apActive = false;
@@ -376,29 +363,6 @@ bool OpenBrewByWeightNetwork::revertPendingNetwork(const char *reason) {
   }
   startupComplete_ = false;
   return true;
-}
-
-void OpenBrewByWeightNetwork::applyStationAddressConfig(
-    const NetworkSettingsSnapshot &settings) {
-  if (settings.staIpMode == static_cast<uint8_t>(StaIpMode::STATIC)) {
-    const IPAddress ip(settings.staIp[0], settings.staIp[1], settings.staIp[2],
-                       settings.staIp[3]);
-    const IPAddress gateway(settings.staGateway[0], settings.staGateway[1],
-                            settings.staGateway[2], settings.staGateway[3]);
-    const IPAddress netmask(settings.staNetmask[0], settings.staNetmask[1],
-                            settings.staNetmask[2], settings.staNetmask[3]);
-    const IPAddress dns1(settings.staDns1[0], settings.staDns1[1],
-                         settings.staDns1[2], settings.staDns1[3]);
-    const IPAddress dns2(settings.staDns2[0], settings.staDns2[1],
-                         settings.staDns2[2], settings.staDns2[3]);
-    if (!ipv4IsZero(settings.staDns2)) {
-      WiFi.config(ip, gateway, netmask, dns1, dns2);
-    } else {
-      WiFi.config(ip, gateway, netmask, dns1);
-    }
-  }
-  // DHCP: do not WiFi.config(INADDR_NONE,...). That path calls STA.begin()
-  // with tryConnect=true and can disconnect while STA_START is in flight.
 }
 
 void OpenBrewByWeightNetwork::clearStaLinkMetrics() {
@@ -459,8 +423,8 @@ void OpenBrewByWeightNetwork::syncScaleHuntRf(bool huntActive) {
 }
 
 void OpenBrewByWeightNetwork::applyWifiPowerSave(bool apStarting) {
-  const wifi_mode_t mode = WiFi.getMode();
-  if (mode == WIFI_OFF) {
+  const wifi_mode_t mode = wifidrv::mode();
+  if (mode == WIFI_MODE_NULL) {
     powerNetworkBusy.store(OpenBrewByWeightOta::instance().busy(),
                            std::memory_order_release);
     lastAppliedWifiPsValid_ = false;
@@ -504,23 +468,13 @@ void OpenBrewByWeightNetwork::applyWifiPowerSave(bool apStarting) {
       tickBefore(now, wifiPsNextWriteAtMs_)) {
     return;
   }
-  if (!WiFi.setSleep(desiredPs)) {
+  const esp_err_t psError = esp_wifi_set_ps(desiredPs);
+  wifi_ps_type_t verified = WIFI_PS_NONE;
+  if (psError != ESP_OK || esp_wifi_get_ps(&verified) != ESP_OK || verified != desiredPs) {
     lastAppliedWifiPsValid_ = false;
     wifiPsNextWriteAtMs_ = now + WIFI_PS_RETRY_MS;
-    lifecycleLog("WiFi power save set failed");
+    lifecycleLogf("WiFi power save set failed (0x%x)", static_cast<unsigned>(psError));
     return;
-  }
-  wifi_ps_type_t verified = WIFI_PS_NONE;
-  if (esp_wifi_get_ps(&verified) != ESP_OK || verified != desiredPs) {
-    // Arduino 3.x setSleep is a no-op until STA starts. SoftAP needs the
-    // driver updated whenever setSleep reported success but get_ps missed.
-    if (esp_wifi_set_ps(desiredPs) != ESP_OK ||
-        esp_wifi_get_ps(&verified) != ESP_OK || verified != desiredPs) {
-      lastAppliedWifiPsValid_ = false;
-      wifiPsNextWriteAtMs_ = now + WIFI_PS_RETRY_MS;
-      lifecycleLog("WiFi power save verify mismatch");
-      return;
-    }
   }
   lastAppliedWifiPs_ = desiredPs;
   lastAppliedWifiPsValid_ = true;
@@ -567,7 +521,7 @@ void OpenBrewByWeightNetwork::applyMdnsName() {
     return;
   }
   // DHCP-side hostname; visible in routers once STA (re)associates.
-  WiFi.setHostname(host);
+  wifidrv::setHostname(host);
   if (!mdnsActive_) {
     return;  // ensureMdns() applies the name right after mdns_init().
   }
@@ -619,16 +573,12 @@ bool OpenBrewByWeightNetwork::beginStationConnect(const NetworkSettingsSnapshot 
   }
   beginOwnedHeapLifecycle(wifiHeap_, HeapLifecycleEvent::WIFI_CONNECT);
   const bool apActive = snapshot().apActive;
-  if (apActive) {
-    WiFi.mode(WIFI_AP_STA);
-  } else {
-    WiFi.mode(WIFI_STA);
-  }
+  (void)wifidrv::setMode(apActive ? WIFI_MODE_APSTA : WIFI_MODE_STA);
   // Drop any UI scan so association owns the radio.
   abortWifiScan(now, false);
   // Drop a stale STA association so 10 s retries do not accumulate IDF/DHCP
-  // state. wifioff=false, eraseap=false: driver and SoftAP stay up (BLE coex).
-  WiFi.disconnect(false, false);
+  // state; the driver and SoftAP stay up (BLE coex).
+  wifidrv::staDisconnect();
   dataMux_.lock();
   status_.staState = StaState::CONNECTING;
   status_.iface.staIp[0] = '\0';
@@ -644,10 +594,6 @@ bool OpenBrewByWeightNetwork::beginStationConnect(const NetworkSettingsSnapshot 
   } else {
     lifecycleLog("WiFi STA connecting; AP disabled");
   }
-  // No BSSID pre-scan lock: an incomplete scan (BLE coexistence) often sees only
-  // the weak BSS and forces sticky association; the IDF path sorts by RSSI.
-  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
-  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
   if (!feedCurrentTaskWatchdog()) {
     callbacks_.reportTaskWatchdogFault();
   }
@@ -656,11 +602,13 @@ bool OpenBrewByWeightNetwork::beginStationConnect(const NetworkSettingsSnapshot 
   staReconnectAttemptAtMs_ = staConnectStartedAtMs_;
   // A user action, link loss or settings change resets the backoff the retry path doubles.
   staReconnectIntervalMs_ = STA_RECONNECT_INTERVAL_MS;
+  // No BSSID pre-scan lock: an incomplete scan (BLE coexistence) often sees only
+  // the weak BSS and forces sticky association; the driver scans all channels
+  // and sorts by RSSI.
   lifecycleLog("WiFi STA associating with all-channel RSSI sort");
-  // begin(false): enable STA and wait for STA_START without connect().
-  // WiFi.begin() uses begin(true) then connect(ssid), and that extra connect()
-  // can disconnect while the start handler runs (ESP_ERR_WIFI_STOP_STATE 12308).
-  if (!WiFi.STA.begin(false)) {
+  // Enable STA and wait for STA_START before connecting: a connect while the
+  // start handler runs can fail with ESP_ERR_WIFI_STOP_STATE (12308).
+  if (!wifidrv::staBegin()) {
     finishOwnedHeapLifecycle(wifiHeap_, HeapLifecycleResult::FAILURE);
     lifecycleLog("WiFi STA enable failed");
     return false;
@@ -668,10 +616,17 @@ bool OpenBrewByWeightNetwork::beginStationConnect(const NetworkSettingsSnapshot 
   applyWifiPowerSave();
   // HT20: each burst leaves half the channel free for the BLE scale link.
   (void)esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW20);
-  applyStationAddressConfig(settings);
-  staDisconnectDetail_.store(0);
-  if (!WiFi.STA.connect(settings.staSsid,
-                        settings.staOpen ? nullptr : settings.staPassword)) {
+  wifidrv::StaticIpv4 address = {};
+  const bool staticIp = settings.staIpMode == static_cast<uint8_t>(StaIpMode::STATIC);
+  if (staticIp) {
+    memcpy(address.ip, settings.staIp, 4);
+    memcpy(address.gateway, settings.staGateway, 4);
+    memcpy(address.netmask, settings.staNetmask, 4);
+    memcpy(address.dns1, settings.staDns1, 4);
+    memcpy(address.dns2, settings.staDns2, 4);
+  }
+  if (!wifidrv::staConnect(settings.staSsid, settings.staOpen ? nullptr : settings.staPassword,
+                           staticIp ? &address : nullptr)) {
     setStaState(StaState::DISCONNECTED);
     finishOwnedHeapLifecycle(wifiHeap_, HeapLifecycleResult::FAILURE);
     lifecycleLog("WiFi STA connect request failed");
@@ -685,12 +640,8 @@ void OpenBrewByWeightNetwork::startStation(const NetworkSettingsSnapshot &settin
   stopHttpServer();
   stopCaptivePortalDns();
   abortWifiScan(now, false);
-  if (WiFi.getMode() != WIFI_OFF) {
-    WiFi.softAPdisconnect(true);
-  }
-  WiFi.mode(WIFI_STA);
   recordBootHeap(BootHeapStage::WIFI_INIT,
-                 WiFi.getMode() != WIFI_OFF ? BootHeapResult::OK : BootHeapResult::FAILED,
+                 wifidrv::setMode(WIFI_MODE_STA) ? BootHeapResult::OK : BootHeapResult::FAILED,
                  millis());
   // Do not clear staEverConnected_: once STA has joined this boot, SoftAP must
   // not auto-raise again (serial AP_START or reboot only).
@@ -733,9 +684,8 @@ void OpenBrewByWeightNetwork::stopSoftAp(bool stopHttp) {
   }
   stopCaptivePortalDns();
   beginOwnedHeapLifecycle(wifiHeap_, HeapLifecycleEvent::AP_STOP);
-  // Keep WIFI_AP_STA (or current mode) after SoftAP stop so the fresh STA
-  // association is not reset by a mode switch to WIFI_STA.
-  WiFi.softAPdisconnect(true);
+  // Only the AP interface goes: the fresh STA association is not reset.
+  wifidrv::softApStop();
   if (stopHttp) {
     stopHttpServer();
   }
@@ -825,7 +775,7 @@ void OpenBrewByWeightNetwork::serviceSoftApIdle(uint32_t now, bool apActive,
   dataMux_.lock();
   const bool staConnected = status_.staState == StaState::CONNECTED;
   dataMux_.unlock();
-  const bool staUp = staConnected && WiFi.status() == WL_CONNECTED;
+  const bool staUp = staConnected && wifidrv::staConnected();
   if (staUp) {
     stopSoftApLeaveHttp();
   } else {
@@ -858,7 +808,7 @@ void OpenBrewByWeightNetwork::abortWifiScan(uint32_t now, bool logTimeout) {
   dataMux_.unlock();
   if (wasRunning) {
     esp_wifi_scan_stop();
-    WiFi.scanDelete();
+    wifidrv::scanDelete();
   }
   if (!wasQueuedOrRequested) {
     return;
@@ -897,36 +847,29 @@ bool OpenBrewByWeightNetwork::ensureAccessPoint(uint32_t now, bool force) {
   // outlive the interface it answers on.
   stopCaptivePortalDns();
   const bool keepStation = settings.staConfigured;
-  const bool staLinkUp = keepStation && WiFi.status() == WL_CONNECTED;
+  const bool staLinkUp = keepStation && wifidrv::staConnected();
   const bool wantHttp = !httpStartHeld_;
   const bool keepHttp = wantHttp && staLinkUp && server_ != nullptr;
   if (wantHttp && !keepHttp) {
     stopHttpServer();
   }
   if (!keepStation) {
-    if (WiFi.getMode() != WIFI_OFF) {
-      WiFi.disconnect(false, false);
-    }
-    WiFi.mode(WIFI_AP);
+    wifidrv::staDisconnect();
   } else {
     // Preserve any in-flight STA association attempt while SoftAP is raised.
-    WiFi.softAPdisconnect(true);
-    WiFi.mode(WIFI_AP_STA);
+    wifidrv::softApStop();
   }
   recordBootHeap(BootHeapStage::WIFI_INIT,
-                 WiFi.getMode() != WIFI_OFF ? BootHeapResult::OK : BootHeapResult::FAILED,
+                 wifidrv::setMode(keepStation ? WIFI_MODE_APSTA : WIFI_MODE_AP)
+                     ? BootHeapResult::OK : BootHeapResult::FAILED,
                  millis());
   applyWifiPowerSave(true);
   syncScaleSoftApRadio(true);
-  const IPAddress ip(192, 168, 4, 1);
-  // dns=ip makes the DHCP lease offer the device as DNS server; without it
-  // Arduino leaves option 6 out and AP clients cannot resolve probe hosts.
-  const bool configured =
-      WiFi.softAPConfig(ip, ip, IPAddress(255, 255, 255, 0), (uint32_t)0, ip);
+  // The DHCP lease offers the device as DNS server so AP clients resolve the
+  // OS probe hosts through the captive DNS.
   char apSsid[WIFI_SSID_CAPACITY] = {};
   fillSoftApSsid(apSsid, sizeof(apSsid));
-  const bool apReady =
-      configured && WiFi.softAP(apSsid, settings.devicePassword);
+  const bool apReady = wifidrv::softApStart(apSsid, settings.devicePassword, SOFTAP_ADDRESS);
   if (apReady) (void)esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_BW20);  // HT20 like STA
   const bool httpReady =
       keepHttp || (wantHttp && apReady && startHttpServer());
@@ -960,8 +903,7 @@ bool OpenBrewByWeightNetwork::ensureAccessPoint(uint32_t now, bool force) {
     if (!keepHttp) {
       stopHttpServer();
     }
-    WiFi.softAPdisconnect(true);
-    // Keep the driver initialized: WIFI_OFF deinits and breaks BLE coexistence.
+    wifidrv::softApStop();
     dataMux_.lock();
     status_.apActive = false;
     status_.networkActive = false;
@@ -986,8 +928,7 @@ void OpenBrewByWeightNetwork::startCaptivePortalDns() {
   // A raised SoftAP is a fresh portal session: probes bounce to /setup again,
   // even if this DNS start attempt ends up failing.
   portalExitRequested_.store(false, std::memory_order_release);
-  const IPAddress ip(192, 168, 4, 1);
-  if (!captiveDns_.start(53, "*", ip)) {
+  if (!wifidrv::captiveDnsStart(SOFTAP_ADDRESS)) {
     lifecycleLog("Captive portal DNS start failed");
     return;
   }
@@ -999,7 +940,7 @@ void OpenBrewByWeightNetwork::stopCaptivePortalDns() {
   if (!captiveDnsActive_) {
     return;
   }
-  captiveDns_.stop();
+  wifidrv::captiveDnsStop();
   captiveDnsActive_ = false;
   lifecycleLog("Captive portal DNS down");
 }
@@ -1007,15 +948,11 @@ void OpenBrewByWeightNetwork::stopCaptivePortalDns() {
 void OpenBrewByWeightNetwork::stopNetwork() {
   beginOwnedHeapLifecycle(wifiHeap_, HeapLifecycleEvent::WIFI_DISCONNECT);
   esp_wifi_scan_stop();
-  WiFi.scanDelete();
+  wifidrv::scanDelete();
   stopHttpServer();
   stopCaptivePortalDns();
-  WiFi.softAPdisconnect(true);
-  if (WiFi.getMode() != WIFI_OFF && WiFi.status() == WL_CONNECTED) {
-    WiFi.disconnect(false, false);
-  }
-  // Do not WiFi.mode(WIFI_OFF): Arduino 3.x deinits the driver there
-  // (esp_wifi_deinit) and breaks BLE VHCI coexistence.
+  wifidrv::softApStop();
+  if (wifidrv::staConnected()) wifidrv::staDisconnect();
   dataMux_.lock();
   scanRequested_ = false;
   g_wifiScan = WifiScanSnapshot{};
@@ -1039,7 +976,7 @@ void OpenBrewByWeightNetwork::stopNetwork() {
 void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
   NetworkStatusSnapshot status = snapshot();
   // A configured STA stops only in esp_restart()'s shutdown: not a link failure.
-  if (!status.wifiConfigured || WiFi.status() == WL_STOPPED) return;
+  if (!status.wifiConfigured || wifidrv::staLink() == wifidrv::StaLink::STOPPED) return;
 
   const bool brewRf = brewRfActive();
   const bool scaleConnecting = scaleDefersStation(
@@ -1049,8 +986,8 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
   // Abort an in-flight scan/associate for a shot only (a scale connection lets
   // it finish); a STA with an IP promotes: its traffic coexists under PREFER_BT.
   if (brewRf && status.staState == StaState::CONNECTING &&
-      WiFi.status() != WL_CONNECTED) {
-    WiFi.disconnect(false, false);
+      !wifidrv::staConnected()) {
+    wifidrv::staDisconnect();
     setStaState(StaState::DISCONNECTED);
     if (status.setupPhase == SetupPhase::ATTEMPTING) {
       // Same hold as the aged-attempt path: an aborted onboarding attempt
@@ -1066,7 +1003,7 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
   }
 
   if (status.staState == StaState::CONNECTED) {
-    if (WiFi.status() != WL_CONNECTED) {
+    if (!wifidrv::staConnected()) {
       beginOwnedHeapLifecycle(wifiHeap_, HeapLifecycleEvent::WIFI_DISCONNECT);
       dataMux_.lock();
       status_.staState = StaState::DISCONNECTED;
@@ -1075,8 +1012,8 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
       clearStaLinkMetrics();
       dataMux_.unlock();
       log(DebugCategory::NETWORK, DebugCode::STA_FAILED,
-          static_cast<int32_t>(WiFi.status()),
-          staDisconnectDetail_.exchange(0));
+          static_cast<int32_t>(wifidrv::staLink()),
+          wifidrv::takeStaDisconnectDetail());
       stopNtp();
       staNtpEligibleAtMs_ = 0;
       g_wallClock.markDisabled();
@@ -1103,7 +1040,7 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
         static_cast<uint32_t>(now - staRssiSampledAtMs_) >=
             STA_RSSI_SAMPLE_INTERVAL_MS) {
       staRssiSampledAtMs_ = now;
-      const int32_t rssi = WiFi.RSSI();
+      const int32_t rssi = wifidrv::staRssi();
       dataMux_.lock();
       status_.staLinkMetricsValid = true;
       status_.staRssi = clampWifiRssi(rssi);
@@ -1126,7 +1063,7 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
         staJoinHints().staConfigState ==
             static_cast<uint8_t>(StaConfigState::PENDING) &&
         tickReached(now, staConfirmDeadlineMs_)) {
-      WiFi.disconnect(false, false);
+      wifidrv::staDisconnect();
       if (!revertPendingNetwork("confirm timeout")) {
         noteNetworkRetryBackoff(false);
       } else {
@@ -1139,9 +1076,9 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
   if ((status.staState == StaState::CONNECTING ||
        status.staState == StaState::DISCONNECTED ||
        status.staState == StaState::FAILED) &&
-      WiFi.status() == WL_CONNECTED) {
+      wifidrv::staConnected()) {
     char address[16] = {};
-    formatIp(WiFi.localIP(), address);
+    wifidrv::staIp(address);
     finishOwnedHeapLifecycle(wifiHeap_, HeapLifecycleResult::SUCCESS);
     serviceSoftApTeardown(status, now);
     const bool mayStartHttp = !httpStartHeld_ &&
@@ -1151,10 +1088,10 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
     staEverConnected_ = true;
     staDownSinceMs_ = 0;
     {
-      const int32_t rssi = WiFi.RSSI();
+      const int32_t rssi = wifidrv::staRssi();
       char bssidText[18] = {};
-      const uint8_t *bssid = WiFi.BSSID();
-      if (bssid != nullptr) {
+      uint8_t bssid[6] = {};
+      if (wifidrv::staBssid(bssid)) {
         formatWifiMac(bssid, bssidText, sizeof(bssidText));
       }
       char previousAddress[16] = {};
@@ -1214,7 +1151,7 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
       staConfirmArmed_ &&
       !wifiScanInProgress() &&
       tickReached(now, staConfirmDeadlineMs_)) {
-    WiFi.disconnect(false, false);
+    wifidrv::staDisconnect();
     if (!revertPendingNetwork("confirm timeout")) {
       // Durable-write gate closed: retry in a second without the startup
       // backoff (noteNetworkRetryBackoff would clear startupComplete_ and
@@ -1238,8 +1175,8 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
     }
     // Log before our own disconnect() reports a reason of its own.
     log(DebugCategory::NETWORK, DebugCode::STA_FAILED,
-        static_cast<int32_t>(WiFi.status()), staDisconnectDetail_.exchange(0));
-    WiFi.disconnect(false, false);
+        static_cast<int32_t>(wifidrv::staLink()), wifidrv::takeStaDisconnectDetail());
+    wifidrv::staDisconnect();
     finishOwnedHeapLifecycle(wifiHeap_, HeapLifecycleResult::FAILURE);
     setStaState(StaState::FAILED);
     const bool pending = staJoinHints().staConfigState ==
@@ -1293,10 +1230,10 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
 
   if (status.staState == StaState::CONNECTING && status.apActive &&
       !wifiScanInProgress()) {
-    const wl_status_t wifiStatus = WiFi.status();
-    const bool terminalFail = wifiStatus == WL_CONNECT_FAILED ||
-                              wifiStatus == WL_NO_SSID_AVAIL ||
-                              wifiStatus == WL_CONNECTION_LOST;
+    const wifidrv::StaLink link = wifidrv::staLink();
+    const bool terminalFail = link == wifidrv::StaLink::CONNECT_FAILED ||
+                              link == wifidrv::StaLink::NO_SSID ||
+                              link == wifidrv::StaLink::CONNECTION_LOST;
     const bool liveOnboarding = status.setupPhase == SetupPhase::ATTEMPTING;
     const bool attemptAged =
         static_cast<uint32_t>(millis() - staConnectStartedAtMs_) >=
@@ -1372,16 +1309,15 @@ void OpenBrewByWeightNetwork::serviceWifiScan(uint32_t now) {
   }
 
   if (requested && state == WifiScanState::QUEUED) {
-    const int16_t result =
-        WiFi.scanNetworks(true, false, false, 120);
+    const int16_t result = wifidrv::scanStart();
     dataMux_.lock();
     scanRequested_ = false;
-    if (result == WIFI_SCAN_RUNNING) {
+    if (result == wifidrv::SCAN_RUNNING) {
       g_wifiScan.state = WifiScanState::RUNNING;
       g_wifiScan.updatedAtMs = now;
     }
     dataMux_.unlock();
-    if (result == WIFI_SCAN_RUNNING) {
+    if (result == wifidrv::SCAN_RUNNING) {
       log(DebugCategory::NETWORK, DebugCode::WIFI_SCAN_STARTED);
       return;
     }
@@ -1400,8 +1336,8 @@ void OpenBrewByWeightNetwork::serviceWifiScan(uint32_t now) {
     abortWifiScan(now, true);
     return;
   }
-  const int16_t result = WiFi.scanComplete();
-  if (result == WIFI_SCAN_RUNNING) {
+  const int16_t result = wifidrv::scanComplete();
+  if (result == wifidrv::SCAN_RUNNING) {
     return;
   }
   finishWifiScan(result, now);
@@ -1413,7 +1349,7 @@ void OpenBrewByWeightNetwork::finishWifiScan(int16_t resultCount, uint32_t now) 
   completed.updatedAtMs = now;
   if (resultCount < 0) {
     completed.state = WifiScanState::FAILED;
-    WiFi.scanDelete();
+    wifidrv::scanDelete();
     dataMux_.lock();
     g_wifiScan = completed;
     dataMux_.unlock();
@@ -1431,17 +1367,11 @@ void OpenBrewByWeightNetwork::finishWifiScan(int16_t resultCount, uint32_t now) 
   }
 
   completed.state = WifiScanState::READY;
-  // Arduino's SCAN_DONE handler already copied the IDF AP list into
-  // WiFiScanClass::_scanResult. A second IDF fetch returns 0 APs.
+  // Records are popped one at a time; scanDelete frees any left over.
+  wifi_ap_record_t ap = {};
   for (int16_t index = 0;
-       index < resultCount && completed.count < MAX_WIFI_SCAN_RESULTS;
+       index < resultCount && completed.count < MAX_WIFI_SCAN_RESULTS && wifidrv::scanNext(ap);
        ++index) {
-    const wifi_ap_record_t *apPtr = static_cast<const wifi_ap_record_t *>(
-        WiFi.getScanInfoByIndex(index));
-    if (apPtr == nullptr) {
-      continue;
-    }
-    const wifi_ap_record_t &ap = *apPtr;
     const size_t length =
         strnlen(reinterpret_cast<const char *>(ap.ssid), sizeof(ap.ssid));
     if (length == 0 || length >= WIFI_SSID_CAPACITY) {
@@ -1481,7 +1411,7 @@ void OpenBrewByWeightNetwork::finishWifiScan(int16_t resultCount, uint32_t now) 
     }
     completed.networks[inner] = current;
   }
-  WiFi.scanDelete();
+  wifidrv::scanDelete();
   dataMux_.lock();
   g_wifiScan = completed;
   dataMux_.unlock();

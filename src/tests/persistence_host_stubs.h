@@ -52,19 +52,6 @@ inline void putRaw(const char *nameSpace, const char *key, const void *data,
 
 }  // namespace persistence_host
 
-class PersistenceHostEEPROM {
- public:
-  uint8_t read(size_t address) const { return bytes.at(address); }
-  void write(size_t address, uint8_t value) { bytes.at(address) = value; }
-  bool commit() { return true; }
-
-  std::array<uint8_t, 2> bytes = {0xFF, 0xFF};
-};
-
-#if !defined(OPEN_BREW_BY_WEIGHT_HOST_STUBS_H)
-inline PersistenceHostEEPROM EEPROM;
-#endif
-
 class Preferences {
  public:
   bool begin(const char *nameSpace, bool readOnly = false) {

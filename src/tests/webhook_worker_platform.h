@@ -76,8 +76,9 @@ inline void vTaskDelete(TaskHandle_t) {}
 inline uint32_t millis() { return workerNow; }
 constexpr int WL_CONNECTED = 1;
 inline int wifiStatus = WL_CONNECTED;
-struct TestWifi { int status() const { return wifiStatus; } };
-inline TestWifi WiFi;
+namespace openbrewbyweight::wifidrv {
+inline bool staConnected() { return wifiStatus == WL_CONNECTED; }
+}
 using esp_err_t = int;
 constexpr int ESP_OK = 0, ESP_FAIL = -1, ESP_ERR_INVALID_STATE = -2;
 constexpr int ESP_ERR_HTTP_EAGAIN = -3, ESP_ERR_TIMEOUT = -4;

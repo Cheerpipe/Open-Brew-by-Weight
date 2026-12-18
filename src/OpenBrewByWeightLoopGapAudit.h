@@ -12,7 +12,7 @@
 #include "OpenBrewByWeightResetHistory.h"
 #include "OpenBrewByWeightLoopPhase.h"
 
-#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
 #include <esp_attr.h>
 #endif
 
@@ -97,6 +97,8 @@ constexpr GapTaskName GAP_TASK_NAMES[] = {
     {GapTask::TIMER_SERVICE, "Tmr Svc"},
     {GapTask::TCPIP, "tiT"},
     {GapTask::WIFI, "wifi"},
+    // Arduino's event task, gone since ESP-IDF-only builds; kept so older
+    // persisted records still name it.
     {GapTask::ARDUINO_EVENTS, "arduino_events"},
     {GapTask::SYSTEM_EVENTS, "sys_evt"},
     {GapTask::NIMBLE_HOST, "nimble_host"},
@@ -168,7 +170,7 @@ struct TickOccupancyWindow {
   TickOccupancySlot slots[TICK_OCCUPANCY_SLOTS] = {};
 };
 
-#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
 #define OPEN_BREW_BY_WEIGHT_TICK_HOOK_ATTR IRAM_ATTR
 #else
 #define OPEN_BREW_BY_WEIGHT_TICK_HOOK_ATTR

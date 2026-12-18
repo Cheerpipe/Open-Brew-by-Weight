@@ -618,12 +618,6 @@ obbw_idf_verify_firmware() {
   fi
   echo "sdkconfig: CONFIG_LOG_MAXIMUM_LEVEL_DEBUG=y"
 
-  if ! grep -q '^CONFIG_AUTOSTART_ARDUINO=y$' "$IDF_SDKCONFIG"; then
-    echo "CONFIG_AUTOSTART_ARDUINO is not enabled in $IDF_SDKCONFIG." >&2
-    exit 1
-  fi
-  echo "sdkconfig: CONFIG_AUTOSTART_ARDUINO=y"
-
   # Default builds must keep the measured -O2 profile; explicit --o0/--og/--os
   # runs verify their requested level instead. Only one choice can be =y.
   local want_opt="${OBBW_IDF_OPT_LEVEL_KCONFIG-CONFIG_COMPILER_OPTIMIZATION_PERF}"
@@ -636,8 +630,7 @@ obbw_idf_verify_firmware() {
   echo "sdkconfig: ${want_opt}=y"
 
   local core0_key
-  for core0_key in CONFIG_ARDUINO_EVENT_RUNNING_CORE=0 \
-    CONFIG_FREERTOS_TIMER_TASK_AFFINITY_CPU0=y; do
+  for core0_key in CONFIG_FREERTOS_TIMER_TASK_AFFINITY_CPU0=y; do
     if ! grep -q "^${core0_key}$" "$IDF_SDKCONFIG"; then
       echo "Core 1 is reserved for control: $IDF_SDKCONFIG lacks ${core0_key}." >&2
       exit 1
@@ -671,11 +664,11 @@ obbw_idf_verify_firmware() {
     echo "NimBLE host stack must remain at the qualified size (4096 bytes)." >&2
     exit 1
   fi
-  if [[ -f "$IDF_MAP" ]] && grep -q 'libArduinoBLE.a(' "$IDF_MAP"; then
-    echo "ArduinoBLE objects leaked into the production firmware map." >&2
+  if [[ -f "$IDF_MAP" ]] && grep -qE 'lib(ArduinoBLE|espressif__arduino-esp32)\.a\(' "$IDF_MAP"; then
+    echo "Arduino objects leaked into the production firmware map." >&2
     exit 1
   fi
-  echo "BLE backend: native NimBLE host (external allocator); no ArduinoBLE objects in ELF map"
+  echo "BLE backend: native NimBLE host (external allocator); no Arduino objects in ELF map"
 
   if [[ ! -f "$IDF_ELF" ]]; then
     echo "$IDF_ELF does not exist." >&2
@@ -686,13 +679,13 @@ obbw_idf_verify_firmware() {
     exit 127
   }
 
-  local nm_line addr ble_in_use_line
-  ble_in_use_line="$(xtensa-esp32s3-elf-nm "$IDF_ELF" | grep -E '[[:space:]]T[[:space:]]+bleInUse$' || true)"
-  if [[ -z "$ble_in_use_line" ]]; then
-    echo "ELF does not contain the strong bleInUse override required to retain BLE controller memory." >&2
+  local nm_line addr panic_hook_line
+  panic_hook_line="$(xtensa-esp32s3-elf-nm "$IDF_ELF" | grep -E '[[:space:]]T[[:space:]]+__wrap_esp_panic_handler$' || true)"
+  if [[ -z "$panic_hook_line" ]]; then
+    echo "ELF does not contain the panic hook that opens the relay (__wrap_esp_panic_handler)." >&2
     exit 1
   fi
-  echo "BLE memory retention: $ble_in_use_line"
+  echo "Panic relay hook: $panic_hook_line"
 
   nm_line="$(xtensa-esp32s3-elf-nm "$IDF_ELF" | grep -E '[[:space:]]g_probe$|[[:space:]]_ZL[0-9]+g_probe$' || true)"
   if [[ -z "$nm_line" ]]; then

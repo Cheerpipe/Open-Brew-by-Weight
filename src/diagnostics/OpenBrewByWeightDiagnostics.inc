@@ -1216,8 +1216,7 @@ void dispatchSerialCliRequest(SerialCliRequest &request) {
 
 void serviceSerialCli() {
   size_t consumed = 0;
-  while (Serial.available() > 0 &&
-         consumed < SERIAL_CLI_MAX_BYTES_PER_LOOP) {
+  while (consumed < SERIAL_CLI_MAX_BYTES_PER_LOOP) {
     const int incoming = Serial.read();
     ++consumed;
     if (incoming < 0) {
@@ -1351,7 +1350,7 @@ void completeBootRecovery(RecoveryOperation operation) {
     return;
   }
   recordResetUptime(millis(), true);
-  ESP.restart();
+  esp_restart();
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(10));
   }

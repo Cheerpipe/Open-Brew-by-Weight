@@ -414,15 +414,14 @@ if (!logStreamRegion.includes('debugLogLatestSequence()') ||
 if (/AP_WINDOW_MS/.test(networkHeader) || /AP_WINDOW_MS/.test(network)) {
   throw new Error('Idle SoftAP shutdown window must remain removed');
 }
-if (!network.includes('WiFi.mode(WIFI_STA)') ||
-    !network.includes('WiFi.mode(WIFI_AP)') ||
-    !network.includes('WIFI_AP_STA') ||
+if (!network.includes('wifidrv::setMode(WIFI_MODE_STA)') ||
+    !network.includes('WIFI_MODE_AP') ||
+    !network.includes('WIFI_MODE_APSTA') ||
     !network.includes('ensureAccessPoint') ||
     !network.includes('beginStationConnect') ||
-    !network.includes('WIFI_ALL_CHANNEL_SCAN') ||
-    !network.includes('WIFI_CONNECT_AP_BY_SIGNAL') ||
-    !network.includes('setScanMethod') ||
-    !network.includes('setSortMethod') ||
+    !wifiDriver.includes('config.sta.scan_method = WIFI_ALL_CHANNEL_SCAN') ||
+    !wifiDriver.includes('config.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL') ||
+    /bssid_set|esp_wifi_set_storage\(WIFI_STORAGE_FLASH/.test(wifiDriver) ||
     !network.includes('all-channel RSSI sort') ||
     !network.includes('brewRfActive()') ||
     !network.includes('associate deferred; brew RF active') ||
@@ -449,10 +448,10 @@ if (!network.includes('WiFi.mode(WIFI_STA)') ||
   const beginSta = beginStaStart >= 0 && beginStaEnd > beginStaStart
       ? network.slice(beginStaStart, beginStaEnd)
       : '';
-  if (!beginSta.includes('WiFi.disconnect(false, false)') ||
+  if (!beginSta.includes('wifidrv::staDisconnect()') ||
       !beginSta.includes('brewRfActive()') ||
       !beginSta.includes('scaleConnecting_') ||
-      beginSta.includes('WIFI_OFF')) {
+      beginSta.includes('WIFI_MODE_NULL')) {
     throw new Error(
         'beginStationConnect must disconnect STA before reassociate without WIFI_OFF and defer while brew RF or scale connecting');
   }
@@ -461,7 +460,7 @@ if (!network.includes('WiFi.mode(WIFI_STA)') ||
   const abortAt = network.indexOf('associate aborted; brew RF active');
   const abortSlice = abortAt >= 0 ? network.slice(Math.max(0, abortAt - 900), abortAt) : '';
   if (!abortSlice.includes('staState == StaState::CONNECTING') ||
-      !abortSlice.includes('WiFi.status() != WL_CONNECTED')) {
+      !abortSlice.includes('!wifidrv::staConnected()')) {
     throw new Error(
         'STA associate abort during brew must skip a radio that already has an IP');
   }
@@ -522,14 +521,16 @@ if (!serialCli.includes('workBufExternal=') ||
   throw new Error(
       'Serial HEALTH must report WorkBuf/JSON arena placement');
 }
-if (!network.includes('WiFi.scanNetworks(true, false, false, 120)') ||
+if (!network.includes('wifidrv::scanStart()') ||
+    !wifiDriver.includes('esp_wifi_scan_start(&config, false)') ||
+    !wifiDriver.includes('config.scan_time.active.max = 120') ||
     !network.includes('esp_wifi_scan_stop()') ||
     !network.includes('abortWifiScan') ||
     !network.includes('WIFI_SCAN_TIMEOUT_MS') ||
-    !network.includes('WiFi.getScanInfoByIndex(') ||
-    network.includes('esp_wifi_scan_get_ap_records')) {
+    !network.includes('wifidrv::scanNext(ap)') ||
+    !wifiDriver.includes('esp_wifi_clear_ap_list()')) {
   throw new Error(
-      'WiFi scan must be asynchronous, cancelable, abortable on mode change, time-bounded, and read Arduino SCAN_DONE results (not a second IDF AP fetch)');
+      'WiFi scan must be asynchronous, cancelable, abortable on mode change, time-bounded, and pop records without a full AP-list copy');
 }
 if (network.includes('recycleHttpServer') ||
     network.includes('noteHttpServeResult') ||
@@ -558,7 +559,7 @@ if (stopSoftApStart < 0 || stopSoftApKeepStart < 0 || stopSoftApEnd < 0) {
   throw new Error('stopSoftAp / stopSoftApKeepStation implementation not found');
 }
 const stopSoftAp = network.slice(stopSoftApStart, stopSoftApEnd);
-if (stopSoftAp.includes('WiFi.mode(WIFI_STA)')) {
+if (stopSoftAp.includes('setMode(WIFI_MODE_STA)')) {
   throw new Error(
       'stopSoftApKeepStation must not force WIFI_STA and risk dropping the STA link');
 }

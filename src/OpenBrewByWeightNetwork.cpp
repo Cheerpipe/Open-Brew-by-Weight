@@ -36,7 +36,7 @@
 #include <OpenBrewByWeightWebAssetsGzip.h>
 #include "OpenBrewByWeightErrorReasonTexts.h"
 
-#include <Arduino.h>
+#include <OpenBrewByWeightClock.h>
 #include <cJSON.h>
 #include <esp_log.h>
 #include <esp_mac.h>
@@ -233,7 +233,7 @@ static_assert(sizeof(NetworkWorkBuf) <= NETWORK_WORK_BUF_BUDGET_BYTES,
               "Network workspace exceeds its external-memory budget");
 
 // Wi-Fi scan snapshots. Network task / httpd only; not BLE.
-// AP records come from Arduino's SCAN_DONE cache (getScanInfoByIndex).
+// AP records come from the driver's scan list (wifidrv::scanNext).
 static OPEN_BREW_BY_WEIGHT_PSRAM_BSS WifiScanSnapshot g_wifiScan;
 static OPEN_BREW_BY_WEIGHT_PSRAM_BSS WifiScanSnapshot g_wifiScanWorking;
 static OPEN_BREW_BY_WEIGHT_PSRAM_BSS PersistedSettings g_networkSettings;
@@ -313,6 +313,7 @@ ValidationFailure jsonParseFailure(const ValidationFailure &fallback) {
 }
 
 constexpr const char *AP_IP = "192.168.4.1";
+constexpr uint8_t SOFTAP_ADDRESS[4] = {192, 168, 4, 1};
 constexpr const char CAPTIVE_PORTAL_URL[] = "http://192.168.4.1/setup";
 constexpr const char *JSON_CONTENT_TYPE = "application/json";
 constexpr const char *STATUS_OK = "200 OK";
@@ -766,11 +767,6 @@ bool jsonExtendedPulseRate(const cJSON *object, const char *name, uint8_t &outpu
     return false;
   }
   return parseExtendedPulseRate(item->valuestring, output);
-}
-
-void formatIp(const IPAddress &ip, char output[16]) {
-  const uint8_t octets[4] = {ip[0], ip[1], ip[2], ip[3]};
-  formatIpv4(octets, output);
 }
 
 // Admin's webhook and network forms send back the `revision` they were

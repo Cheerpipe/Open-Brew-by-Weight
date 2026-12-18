@@ -10,6 +10,11 @@
 #include <esp_rom_crc.h>
 #include <psa/crypto.h>
 #include <string.h>
+#include <esp_cpu_utils.h>
+#include <esp_debug_helpers.h>
+#include <esp_memory_utils.h>
+#include <xtensa_context.h>
+#include <xtensa/corebits.h>
 #include <xtensa/xtruntime.h>
 #else
 #include <string.h>
@@ -174,7 +179,7 @@ void crashArchiveSetBootId(uint32_t bootId) {
   g_activeBootId = bootId;
 }
 
-void IRAM_ATTR crashArchiveRecordPanic(const arduino_panic_info_t *info) {
+void IRAM_ATTR crashArchiveRecordPanic(const PanicInfo *info) {
   if (!info) return;
   g_panicRecord.magic = 0;
   g_panicRecord.bootId = g_activeBootId;
@@ -193,6 +198,36 @@ void IRAM_ATTR crashArchiveRecordPanic(const arduino_panic_info_t *info) {
   g_panicRecord.checksum = recordChecksum(g_panicRecord);
   g_panicRecord.magic = kAddressMagic;
 }
+
+#ifndef OPEN_BREW_BY_WEIGHT_CRASH_HOST_TEST
+void IRAM_ATTR crashArchiveRecordPanicFrame(int core, const void *pc, const void *frame) {
+  PanicInfo info;
+  info.core = core;
+  info.pc = pc;
+  const XtExcFrame *exception = static_cast<const XtExcFrame *>(frame);
+  esp_backtrace_frame_t walk = {.pc = uint32_t(exception->pc), .sp = uint32_t(exception->a1),
+                                .next_pc = uint32_t(exception->a0),
+                                .exc_frame = const_cast<XtExcFrame *>(exception)};
+  uint32_t address = esp_cpu_process_stack_pc(walk.pc);
+  info.backtrace[info.backtrace_len++] = address;
+  // The first PC may be bad on an instruction fetch fault; that alone does
+  // not make the backtrace corrupt.
+  bool corrupt = !(esp_stack_ptr_is_sane(walk.sp) &&
+                   (esp_ptr_executable(reinterpret_cast<void *>(address)) ||
+                    exception->exccause == EXCCAUSE_INSTR_PROHIBITED));
+  for (uint32_t frames = 100; frames-- > 0 && walk.next_pc != 0 && !corrupt;) {
+    if (!esp_backtrace_get_next_frame(&walk)) corrupt = true;
+    address = esp_cpu_process_stack_pc(walk.pc);
+    if (esp_ptr_executable(reinterpret_cast<void *>(address))) {
+      info.backtrace[info.backtrace_len++] = address;
+      if (info.backtrace_len == CRASH_ADDRESS_CAPACITY) break;
+    }
+  }
+  info.backtrace_corrupt = corrupt;
+  info.backtrace_continues = !corrupt && walk.next_pc != 0;
+  crashArchiveRecordPanic(&info);
+}
+#endif
 
 bool crashArchivePromote(uint32_t resetReason) {
 #if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH

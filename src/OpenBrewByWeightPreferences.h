@@ -7,7 +7,6 @@
 #if defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
 #include "tests/persistence_host_stubs.h"
 #elif !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
-#include <Preferences.h>
 #include <esp_err.h>
 #include <esp_partition.h>
 #include <nvs.h>

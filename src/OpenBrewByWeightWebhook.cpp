@@ -11,8 +11,7 @@
      !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST))
 
 #if !defined(OPEN_BREW_BY_WEIGHT_WEBHOOK_TEST_PLATFORM)
-#include <Arduino.h>
-#include <WiFi.h>
+#include "platform/OpenBrewByWeightWifiDriver.h"
 #include <esp_http_client.h>
 #include <esp_mac.h>
 #endif
@@ -539,7 +538,7 @@ void WebhookDispatcher::task() {
     // the controller-started event also waits for Wi-Fi.
     const bool waitForWifi = haveQueued &&
                              queued.event.type == WebhookEventType::CONTROLLER_STARTED &&
-                             WiFi.status() != WL_CONNECTED;
+                             !wifidrv::staConnected();
     if (!waitForWifi && haveQueued && dispatchAllowed() && (failures == 0 ||
                millis() - failedAt >= kWebhookRetryDelaysMs[failures - 1])) {
       const SendOutcome outcome = send(queued, failures);
@@ -758,7 +757,7 @@ WebhookDispatcher::SendOutcome WebhookDispatcher::send(
   esp_err_t error = ESP_FAIL;
   const bool prepared = validWebhookUrl(live.url) &&
       buildPayload(event, payload_, kWebhookPayloadCapacity);
-  if (WiFi.status() == WL_CONNECTED && prepared) {
+  if (wifidrv::staConnected() && prepared) {
     phase = WebhookRequestPhase::CLIENT;
     const uint32_t started = millis();
     const bool resolved = resolveHost(live.url, started, admitted);

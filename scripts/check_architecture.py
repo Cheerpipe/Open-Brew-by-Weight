@@ -109,7 +109,7 @@ def main() -> int:
     machine = "src/machine/OpenBrewByWeightLaMarzocco"
     lease = "idf/components/OpenBrewByWeightBleRuntime/OpenBrewByWeightBleLease"
     link_only = r"[Cc]loud|[Rr]oute|[Ss]cale|[Cc]ompanion|outbound"
-    pure = r"freertos|FreeRTOS|Arduino\.h|esp_|http|millis\("
+    pure = r"freertos|FreeRTOS|OpenBrewByWeightClock\.h|esp_|http|millis\("
     neighbours = (
         (f"{machine}Ble.h", link_only, "more than its link"),
         (f"{machine}Ble.cpp", link_only, "more than its link"),

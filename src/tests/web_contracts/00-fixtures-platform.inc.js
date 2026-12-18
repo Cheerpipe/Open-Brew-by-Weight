@@ -106,6 +106,8 @@ const firmwareCore = readSources([
 ]);
 const idfMain = fs.readFileSync(
   path.resolve(sketchDir, '..', 'idf', 'main', 'main.cpp'), 'utf8');
+const wifiDriver = fs.readFileSync(
+  path.join(sketchDir, 'platform', 'OpenBrewByWeightWifiDriver.cpp'), 'utf8');
 const scaleWorker = fs.readFileSync(path.join(sketchDir, 'OpenBrewByWeightScaleWorker.cpp'), 'utf8');
 const firmware = [
   firmwareCore,
@@ -211,9 +213,12 @@ const bleRuntime = fs.readFileSync(
   'utf8');
 const flashIoScratch = fs.readFileSync(
   path.join(sketchDir, 'OpenBrewByWeightFlashIoScratch.h'), 'utf8');
-if (!idfMain.includes('bool bleInUse(void) { return true; }')) {
+if (/arduino|bleInUse/i.test(idfMain) ||
+    !firmwareCore.includes('extern "C" void app_main()') ||
+    !/xTaskCreatePinnedToCore\(loopTask,\s*"loopTask",\s*CONTROL_TASK_STACK_SIZE,\s*nullptr,\s*1,\s*nullptr,\s*CONTROL_TASK_CORE\)/
+        .test(firmwareCore)) {
   throw new Error(
-      'Native NimBLE must keep BLE controller memory from being released by initArduino');
+      'app_main must start the control loop task on its own core and stack, without Arduino');
 }
 if (firmware.includes('ble_gatts_add_svcs(') ||
     firmware.includes('companionAdvertisingShouldPause') ||
@@ -374,13 +379,10 @@ if (sdkconfigDefaults.includes('CONFIG_BT_LE_SLEEP_ENABLE=y') ||
       path.resolve(sketchDir, '..', 'libraries', 'EspressoScaleBLE', 'src',
                    'EspressoScaleBLE.h'),
       'utf8');
-  if (!cmakeLists.includes('ARDUINO_USB_CDC_ON_BOOT=${_obbw_cdc_on_boot}') ||
-      !cmakeLists.includes('set(_obbw_cdc_on_boot 0)') ||
-      !cmakeLists.includes('-DOPEN_BREW_BY_WEIGHT_ENABLE_JTAG=1') ||
-      cmakeLists.includes('COMPILE_DEFINITIONS "ARDUINO_USB_CDC_ON_BOOT=0"') ||
-      cmakeLists.includes('COMPILE_DEFINITIONS "ARDUINO_USB_CDC_ON_BOOT=1"')) {
+  if (cmakeLists.includes('ARDUINO_USB') ||
+      !cmakeLists.includes('-DOPEN_BREW_BY_WEIGHT_ENABLE_JTAG=1')) {
     throw new Error(
-        'IDF CMakeLists must default Arduino CDC off and turn it on only for ENABLE_JTAG=1');
+        'IDF CMakeLists must keep the USB console off unless ENABLE_JTAG=1, without Arduino CDC defines');
   }
   if (!bleHeader.includes('#define BLE_SCAN_RELAXED_INTERVAL         0x00B8') ||
       !bleHeader.includes('#define BLE_SCAN_RELAXED_WINDOW           0x002E') ||
@@ -396,7 +398,7 @@ if (sdkconfigDefaults.includes('CONFIG_BT_LE_SLEEP_ENABLE=y') ||
       !firmwareCore.includes('usbConsoleJumperPresent()') ||
       !firmwareCore.includes('UsbSerialEnableSource::COMPILE_FLAG') ||
       !firmwareCore.includes('UsbSerialEnableSource::JUMPER') ||
-      !firmwareCore.includes('Serial.begin(SERIAL_BAUD)') ||
+      !firmwareCore.includes('Serial.begin()') ||
       !firmwareCore.includes(
           'usbSerialEnableSource = UsbSerialEnableSource::COMPILE_FLAG') ||
       !firmwareCore.includes(
@@ -405,15 +407,12 @@ if (sdkconfigDefaults.includes('CONFIG_BT_LE_SLEEP_ENABLE=y') ||
         'USB CDC must start for ENABLE_JTAG=1 or when the GPIO4 jumper is held at boot');
   }
   const usbConsole = fs.readFileSync(
-      path.join(sketchDir, 'OpenBrewByWeightUsbConsole.h'), 'utf8');
-  const serialCli = fs.readFileSync(
-      path.join(sketchDir, 'OpenBrewByWeightSerialCli.h'), 'utf8');
-  if (!serialCli.includes('#include "OpenBrewByWeightUsbConsole.h"') ||
-      !usbConsole.includes('OPEN_BREW_BY_WEIGHT_USB_CONSOLE_OWN_HWCDC') ||
-      !usbConsole.includes('#define Serial ::openBrewByWeightUsbConsole') ||
-      !firmwareCore.includes('HWCDC openBrewByWeightUsbConsole')) {
+      path.join(sketchDir, 'platform', 'OpenBrewByWeightConsole.h'), 'utf8');
+  if (!usbConsole.includes('usb_serial_jtag_driver_install(') ||
+      !serialCli.includes('#include "platform/OpenBrewByWeightConsole.h"') ||
+      !firmwareCore.includes('#define Serial usbConsole')) {
     throw new Error(
-        'GPIO4 jumper must start USB Serial/JTAG HWCDC, not UART0 Serial0');
+        'GPIO4 jumper must start the native USB Serial/JTAG console, not UART0');
   }
   const buildIdf = fs.readFileSync(
       path.resolve(sketchDir, '..', 'scripts', 'internal', 'build-idf'), 'utf8');

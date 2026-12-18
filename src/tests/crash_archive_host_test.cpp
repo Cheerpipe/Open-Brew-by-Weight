@@ -30,7 +30,7 @@ void stageCrash(uint32_t bootId, uint8_t signature) {
   std::memcpy(fakeCapture.bytes.data(), &length, sizeof(length));
   crashArchivePrepareBoot();
   crashArchiveSetBootId(bootId);
-  arduino_panic_info_t info;
+  PanicInfo info;
   info.core = 1;
   info.pc = reinterpret_cast<void *>(0x42001234);
   info.backtrace_len = 2;
@@ -47,7 +47,7 @@ void boot(uint32_t bootId) {
 
 int main() {
   resetArchive();
-  arduino_panic_info_t oversized;
+  PanicInfo oversized;
   oversized.backtrace_len = 70;
   oversized.backtrace_corrupt = true;
   crashArchiveRecordPanic(&oversized);
@@ -171,7 +171,7 @@ int main() {
   resetArchive();
   stageCrash(22, 0x66);
   std::fill(fakeCapture.bytes.begin(), fakeCapture.bytes.end(), 0xFF);
-  arduino_panic_info_t deep;
+  PanicInfo deep;
   deep.core = 0;
   deep.pc = reinterpret_cast<void *>(0x40378000);
   deep.backtrace_len = 30;

@@ -308,7 +308,7 @@ inline void LocalBuzzer::startTone() {
   if (!ready || toneOn || toneHz == 0) {
     return;
   }
-  buzzerPassiveSetTone(pin, toneHz);
+  buzzerPassiveSetTone(toneHz);
   toneOn = true;
 }
 
@@ -317,7 +317,7 @@ inline void LocalBuzzer::stopTone() {
     toneOn = false;
     return;
   }
-  buzzerPassiveSetTone(pin, 0);
+  buzzerPassiveSetTone(0);
   toneOn = false;
 }
 
@@ -604,7 +604,7 @@ inline bool LocalBuzzer::configureBullseyeRtttl(const char *rtttl) {
   }
   // Validate before publishing a zero count. Parse directly into the inactive
   // custom-note storage so this setup-time path does not add a 1 KiB automatic
-  // buffer to the Arduino loop task.
+  // buffer to the control loop task.
   if (!validBullseyeRtttl(rtttl)) {
     return false;
   }

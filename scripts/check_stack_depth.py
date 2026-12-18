@@ -93,13 +93,6 @@ class Result:
     errors: list[str]
 
 
-def sdkconfig_value(build: Path, key: str) -> int:
-    found = re.search(rf"^{key}=(\d+)$", (build / "sdkconfig").read_text(), re.M)
-    if not found:
-        raise ValueError(f"{key} missing from {build / 'sdkconfig'}")
-    return int(found.group(1))
-
-
 def source_constant(path: str, name: str) -> int:
     found = re.search(rf"\b{name}\s*=\s*([\d']+)\s*;", (ROOT / path).read_text())
     if not found:
@@ -161,7 +154,7 @@ SHOT_TRACE_ROUTES = (r"::shotTraceDownloadHandler\(", r"::shotStorageHandler\(")
 
 GATES = (
     Gate("loopTask boot recovery",
-         lambda build: sdkconfig_value(build, "CONFIG_ARDUINO_LOOP_STACK_SIZE"),
+         lambda _: source_constant("src/openBrewByWeight.cpp", "CONTROL_TASK_STACK_SIZE"),
          r"\bloopTask\(void\*\)",
          (r"\bresumePendingBootRecovery\(", r"\bmaybeRunBootRecoveryGesture\(")),
     Gate("network_manager factory reset",

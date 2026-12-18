@@ -10,16 +10,6 @@
 #define IRAM_ATTR
 #define CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH 1
 
-struct arduino_panic_info_t {
-  int core = 0;
-  const char *reason = nullptr;
-  const void *pc = nullptr;
-  bool backtrace_corrupt = false;
-  bool backtrace_continues = false;
-  unsigned backtrace_len = 0;
-  unsigned backtrace[60] = {};
-};
-
 using esp_err_t = int;
 using esp_partition_subtype_t = int;
 constexpr int ESP_OK = 0;

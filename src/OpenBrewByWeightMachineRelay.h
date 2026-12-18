@@ -8,6 +8,7 @@
 
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
 #include "soc/gpio_struct.h"
+#include <esp_private/panic_internal.h>
 #endif
 
 // K1 electrical driver and independent deadline/feedback safety.
@@ -137,9 +138,9 @@ void IRAM_ATTR writeGpioFromIsr(uint8_t pin, bool high) {
 }
 
 void IRAM_ATTR openRelayElectricalFromIsr() {
-  // Arduino-ESP32 does not place digitalWrite()/gpio_set_level() in IRAM in
-  // the standard board configurations. Write the GPIO register directly so
-  // the GPTimer deadline can de-energize K1 while flash cache is disabled.
+  // gpio_set_level() is not in IRAM in this configuration. Write the GPIO
+  // register directly so the GPTimer deadline can de-energize K1 while flash
+  // cache is disabled.
   // Supports both active-HIGH and active-LOW relay modules: the correct
   // register (W1TS or W1TC) is selected at compile time via RELAY_OPEN_LEVEL.
   writeGpioFromIsr(RELAY_GPIO, RELAY_OPEN_LEVEL != LOW);
@@ -160,14 +161,21 @@ extern "C" void vApplicationStackOverflowHook(TaskHandle_t, char *) {
 }
 
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
-// cppcheck-suppress constParameterCallback ; the Arduino arduino_panic_handler_t type fixes this non-const signature
-void IRAM_ATTR openBrewByWeightPanicHandler(arduino_panic_info_t *info, void *) {
-  // The Arduino core invokes this before its normal panic/reboot path. Keep
-  // it allocation-free and flash-independent: only de-energize K1 through
-  // the same direct-register path used by the independent safety timer.
-  openRelayElectricalFromIsr();
-  openbrewbyweight::crashArchiveRecordPanic(info);
-  openbrewbyweight::shotTraceWriteBackForPanic();
+// Set once boot has prepared the crash archive; earlier panics go straight
+// to ESP-IDF's handler and leave the previous boot's record in place.
+bool panicHandlerArmed = false;
+
+// Linked with -Wl,--wrap=esp_panic_handler: runs before ESP-IDF's panic and
+// reboot path. Keep it allocation-free and flash-independent: de-energize K1
+// first through the same direct-register path as the independent safety timer.
+extern "C" void __real_esp_panic_handler(panic_info_t *info);
+extern "C" void IRAM_ATTR __wrap_esp_panic_handler(panic_info_t *info) {
+  if (panicHandlerArmed) {
+    openRelayElectricalFromIsr();
+    openbrewbyweight::crashArchiveRecordPanicFrame(info->core, info->addr, info->frame);
+    openbrewbyweight::shotTraceWriteBackForPanic();
+  }
+  __real_esp_panic_handler(info);
 }
 #endif
 

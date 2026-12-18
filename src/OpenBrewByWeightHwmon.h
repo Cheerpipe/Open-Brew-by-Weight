@@ -4,12 +4,14 @@
 #include <cstdint>
 #include <cstring>
 
-#ifdef ARDUINO
-#include <Arduino.h>
+#ifdef ESP_PLATFORM
+#include <driver/temperature_sensor.h>
 #include <esp_ipc.h>
+#include <esp_psram.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include "OpenBrewByWeightPowerManagement.h"
 #include "OpenBrewByWeightPsram.h"
 #include "soc/spi_mem_reg.h"
 #include "soc/spi_mem_struct.h"
@@ -23,7 +25,7 @@ namespace openbrewbyweight {
 // Same register mapping as bootloader_flash_get_spi_mode(), read directly so
 // the app does not link the whole bootloader_flash unit for one value.
 inline const char *flashReadModeName() {
-#ifdef ARDUINO
+#ifdef ESP_PLATFORM
   const uint32_t ctrl = SPIMEM0.ctrl.val;
   if (ctrl & SPI_MEM_FREAD_QIO) return "QIO";
   if (ctrl & SPI_MEM_FREAD_QUAD) return "QOUT";
@@ -59,7 +61,7 @@ inline bool flashReadModeDegraded() {
 // degradation to detect: wrong module wiring leaves PSRAM absent, which
 // the heap metrics already show.
 inline uint32_t mspiCoreClockMhz() {
-#ifdef ARDUINO
+#ifdef ESP_PLATFORM
   switch (SPIMEM0.core_clk_sel.val & SPI_MEM_CORE_CLK_SEL) {
     case 0: return 80;
     case 1: return 120;
@@ -72,7 +74,7 @@ inline uint32_t mspiCoreClockMhz() {
 }
 
 inline uint32_t flashClockMhz() {
-#ifdef ARDUINO
+#ifdef ESP_PLATFORM
   const uint32_t clock = SPIMEM0.clock.val;
   const uint32_t div = (clock & SPI_MEM_CLK_EQU_SYSCLK) ? 1U :
       ((clock >> SPI_MEM_CLKCNT_N_S) & SPI_MEM_CLKCNT_N_V) + 1U;
@@ -83,7 +85,7 @@ inline uint32_t flashClockMhz() {
 }
 
 inline uint32_t psramClockMhz() {
-#ifdef ARDUINO
+#ifdef ESP_PLATFORM
   const uint32_t clock = SPIMEM0.sram_clk.val;
   const uint32_t div = (clock & SPI_MEM_SCLK_EQU_SYSCLK) ? 1U :
       ((clock >> SPI_MEM_SCLKCNT_N_S) & SPI_MEM_SCLKCNT_N_V) + 1U;
@@ -149,7 +151,7 @@ struct HwmonSnapshot {
 class Hwmon {
  public:
   void begin() {
-#ifdef ARDUINO
+#ifdef ESP_PLATFORM
     sampleStartedUs_ = esp_timer_get_time();
     prevIdleCounter_[0] = idleRunTimeCounter_(0);
 #if portNUM_PROCESSORS > 1
@@ -161,7 +163,7 @@ class Hwmon {
 #if defined(CONFIG_SPIRAM_ECC_ENABLE)
     // Count-only: the ECC error interrupt stays disabled. The driver wrote this
     // register once during PSRAM init and nothing else writes it afterwards.
-    if (psramFound())
+    if (esp_psram_is_initialized())
       SET_PERI_REG_MASK(SPI_MEM_SPI_SMEM_AC_REG(0), SPI_MEM_SPI_SMEM_ECC_ERR_INT_EN_M);
 #endif
 #else
@@ -169,7 +171,7 @@ class Hwmon {
 #endif
   }
 
-#ifndef ARDUINO
+#ifndef ESP_PLATFORM
   // Host tests: set idle microseconds accumulated for the next sample().
   void hostSetIdleAccumUs(uint64_t idle0Us, uint64_t idle1Us,
                           bool countersFresh = true) {
@@ -193,7 +195,7 @@ class Hwmon {
     return true;
   }
 
-#ifdef ARDUINO
+#ifdef ESP_PLATFORM
   HwmonSnapshot sample(uint32_t intervalMs,
                        const HeapCapSnapshot *heap = nullptr) {
 #else
@@ -203,7 +205,7 @@ class Hwmon {
     sampleCpuLoad_(out, intervalMs);
     samplePsramEcc_(out, intervalMs);
 
-#ifndef ARDUINO
+#ifndef ESP_PLATFORM
     out.cpuMhz = 80U;
     out.tempValid = true;
     out.tempC = 42.0f;
@@ -216,7 +218,7 @@ class Hwmon {
     out.ramFreeBytes = 200000U;
     out.ramUsedBytes = out.ramTotalBytes - out.ramFreeBytes;
 #else
-    out.cpuMhz = getCpuFrequencyMhz();
+    out.cpuMhz = cpuFrequencyMhz();
     const HeapCapSnapshot used = heap != nullptr ? *heap : sampleHeapCaps();
     out.ramFreeBytes = used.internalFree;
     out.ramTotalBytes = used.internalTotal;
@@ -224,7 +226,7 @@ class Hwmon {
       out.ramUsedBytes = out.ramTotalBytes - out.ramFreeBytes;
     }
 
-    const float temp = temperatureRead();
+    const float temp = chipTemperatureC_();
     if (std::isfinite(temp) && temp >= -40.0f && temp <= 125.0f) {
       out.tempValid = true;
       out.tempC = temp;
@@ -241,6 +243,28 @@ class Hwmon {
   }
 
  private:
+#ifdef ESP_PLATFORM
+  // Installed on first use for the 10-50 °C range; a failed install retries on
+  // the next sample.
+  float chipTemperatureC_() {
+    if (tempSensor_ == nullptr) {
+      const temperature_sensor_config_t config = TEMPERATURE_SENSOR_CONFIG_DEFAULT(10, 50);
+      if (temperature_sensor_install(&config, &tempSensor_) != ESP_OK) {
+        tempSensor_ = nullptr;
+        return NAN;
+      }
+      if (temperature_sensor_enable(tempSensor_) != ESP_OK) {
+        temperature_sensor_uninstall(tempSensor_);
+        tempSensor_ = nullptr;
+        return NAN;
+      }
+    }
+    float celsius = NAN;
+    return temperature_sensor_get_celsius(tempSensor_, &celsius) == ESP_OK ? celsius : NAN;
+  }
+  temperature_sensor_handle_t tempSensor_ = nullptr;
+#endif
+
   static float clamp01_(float v) {
     if (v < 0.0f) {
       return 0.0f;
@@ -270,7 +294,7 @@ class Hwmon {
     return previous + alpha * (sample - previous);
   }
 
-#ifdef ARDUINO
+#ifdef ESP_PLATFORM
   // FreeRTOS idle run-time counters (µs via esp_timer, uint32 wrap ~71 min).
   // Runtime is committed when a task switches out. Refresh the remote core so
   // a continuously running IDLE task cannot make that core look fully busy.
@@ -297,14 +321,14 @@ class Hwmon {
 
   void samplePsramEcc_(HwmonSnapshot &out, uint32_t intervalMs) {
     PsramEccErrors read;
-#if defined(ARDUINO) && defined(CONFIG_SPIRAM_ECC_ENABLE)
+#if defined(ESP_PLATFORM) && defined(CONFIG_SPIRAM_ECC_ENABLE)
     read.count = REG_GET_FIELD(SPI_MEM_ECC_ERR_BIT_REG(0), SPI_MEM_ECC_ERR_CNT);
     if (read.count != 0) {
       read.firstAddress = READ_PERI_REG(SPI_MEM_ECC_ERR_ADDR_REG(0));
       read.saturated = read.count == SPI_MEM_ECC_ERR_CNT_V;
       WRITE_PERI_REG(SPI_MEM_INT_CLR_REG(0), SPI_MEM_ECC_ERR_INT_CLR_M);  // Clears count and address.
     }
-#elif !defined(ARDUINO)
+#elif !defined(ESP_PLATFORM)
     read = hostPsramEcc_;
     hostPsramEcc_ = {};
 #endif
@@ -332,7 +356,7 @@ class Hwmon {
     uint64_t idle0 = 0;
     uint64_t idle1 = 0;
     uint64_t wallUs = 0;
-#ifdef ARDUINO
+#ifdef ESP_PLATFORM
     const bool countersFresh = refreshRemoteIdleCounter_();
 #else
     const bool countersFresh = hostCountersFresh_;
@@ -341,7 +365,7 @@ class Hwmon {
       publishPreviousCpu_(out);
       return;
     }
-#ifdef ARDUINO
+#ifdef ESP_PLATFORM
     const uint32_t idle0Now = idleRunTimeCounter_(0);
 #if portNUM_PROCESSORS > 1
     const uint32_t idle1Now = idleRunTimeCounter_(1);
@@ -398,7 +422,7 @@ class Hwmon {
     const float wall = static_cast<float>(wallUs);
     float busy0 = clamp01_(1.0f - static_cast<float>(idle0) / wall);
     float busy1 = clamp01_(1.0f - static_cast<float>(idle1) / wall);
-#if defined(ARDUINO) && (portNUM_PROCESSORS < 2)
+#if defined(ESP_PLATFORM) && (portNUM_PROCESSORS < 2)
     busy1 = 0.0f;
 #endif
     const float load = clampLoad_(busy0 + busy1);
@@ -423,11 +447,11 @@ class Hwmon {
     out.cpuLoadValid = true;
   }
 
-#ifdef ARDUINO
+#ifdef ESP_PLATFORM
   uint32_t prevIdleCounter_[2] = {};
   bool countersPrimed_ = false;
 #endif
-#ifndef ARDUINO
+#ifndef ESP_PLATFORM
   bool hostIdleInjected_ = false;
   bool hostCountersFresh_ = true;
   uint64_t idleAccumUs_[2] = {};

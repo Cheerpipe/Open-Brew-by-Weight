@@ -1118,7 +1118,7 @@ bool dispatchSettingsPersist() {
 #endif
 
 // Durable flush of the staged BLE scan settings. Runs on the settings_persist
-// worker (never the Arduino control loop); the worker's 1 s idle cadence is
+// worker (never the control loop); the worker's 1 s idle cadence is
 // the retry backoff on failure.
 bool serviceBleScanPersist() {
 #if defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)

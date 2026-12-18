@@ -5,7 +5,17 @@
 #include "OpenBrewByWeightPsram.h"
 #include "OpenBrewByWeightBootHeap.h"
 #include "OpenBrewByWeightTime.h"
-#include "OpenBrewByWeightUsbConsole.h"
+
+// Firmware CLI replies go to the buffered CLI sink; host tests bring their own
+// Serial.
+#if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#include "platform/OpenBrewByWeightConsole.h"
+namespace openbrewbyweight {
+Print &serialCliOutput();
+}
+#pragma push_macro("Serial")
+#define Serial serialCliOutput()
+#endif
 
 namespace openbrewbyweight {
 
@@ -1126,3 +1136,7 @@ inline bool serialCliFeed(SerialCliParser &parser, char received,
 }
 
 }  // namespace openbrewbyweight
+
+#if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#pragma pop_macro("Serial")
+#endif

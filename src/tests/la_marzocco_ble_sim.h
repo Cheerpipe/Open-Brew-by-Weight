@@ -3,7 +3,7 @@
 // The Bluetooth side of the simulated controller: the radio runtime, the
 // NimBLE host and the machine at the other end. Events queue up with their
 // own delay and arrive in blesim::pump(), as from the host's task.
-#include <Arduino.h>
+#include <OpenBrewByWeightClock.h>
 #include <OpenBrewByWeightBleLease.h>
 #include <OpenBrewByWeightBleRuntime.h>
 #include <cassert>

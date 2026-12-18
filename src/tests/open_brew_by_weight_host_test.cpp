@@ -1,5 +1,4 @@
 #define OPEN_BREW_BY_WEIGHT_HOST_TEST
-#define ARDUINO_ESP32S3_DEV
 #define OPEN_BREW_BY_WEIGHT_ENABLE_REMOTE_MACHINE_CONTROL 1
 #ifndef OPEN_BREW_BY_WEIGHT_ENABLE_BUZZER
 #define OPEN_BREW_BY_WEIGHT_ENABLE_BUZZER 1
@@ -136,8 +135,8 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   hostTaskWatchdogFeeds = 0;
   hostTaskYieldCalls = 0;
   safetyEventFlags.clear(SAFETY_EVENT_ALL);
-  hostCpuFrequencySetSucceeds = true;
-  EEPROM.beginSucceeds = true;
+  hostPowerProfileSucceeds = true;
+  nvsReadyAtBoot = true;
   BLE.beginSucceeds = true;
   resetSafetyResetGuardForHost();
 
@@ -17727,7 +17726,7 @@ void f06_boot_capability_policy_is_fail_closed() {
   };
 
   resetHarness(false, false);
-  hostCpuFrequencySetSucceeds = false;
+  hostPowerProfileSucceeds = false;
   CHECK(bootRefusesRelayClose(BootState::FAULT_LATCHED));
 
   resetHarness(false, false);
@@ -17739,7 +17738,7 @@ void f06_boot_capability_policy_is_fail_closed() {
   CHECK(bootRefusesRelayClose(BootState::FAULT_LATCHED));
 
   resetHarness(false, false);
-  EEPROM.beginSucceeds = false;
+  nvsReadyAtBoot = false;
   CHECK(bootRefusesRelayClose(BootState::DEGRADED_SAFE));
 
   resetHarness(false, false);

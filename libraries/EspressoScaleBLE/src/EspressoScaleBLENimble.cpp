@@ -3284,8 +3284,8 @@ NimbleScaleClient &clientFromStorage(void *storage) {
 
 // Placement storage keeps the facade free of NimBLE types, fixed-size, and
 // allocation-free. EXT_RAM_BSS_ATTR parks it in PSRAM on IDF builds that
-// allow external BSS, reclaiming the DRAM block; arduino-cli and host-test
-// builds compile the attribute away and keep the storage in DRAM.
+// allow external BSS, reclaiming the DRAM block; host-test builds compile the
+// attribute away and keep the storage in DRAM.
 #if !defined(ESPRESSO_SCALE_BLE_HOST_TEST)
 alignas(8) EXT_RAM_BSS_ATTR uint8_t g_clientStorage[3328];
 #else

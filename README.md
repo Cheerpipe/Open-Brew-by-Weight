@@ -258,4 +258,3 @@ See the [library acknowledgement](libraries/EspressoScaleBLE/README.md#acknowled
 Runtime and tooling:
 
 - [Espressif ESP-IDF](https://github.com/espressif/esp-idf)
-- [Arduino-ESP32](https://github.com/espressif/arduino-esp32)

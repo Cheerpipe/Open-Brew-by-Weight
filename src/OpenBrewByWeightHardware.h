@@ -4,20 +4,21 @@
 
 #include "OpenBrewByWeightDomain.h"
 
+#if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#include <sdkconfig.h>
+#if !CONFIG_IDF_TARGET_ESP32S3
+#error "Unsupported board: Open Brew by Weight requires ESP32-S3"
+#endif
+#if !CONFIG_SPIRAM
+#error "Open Brew by Weight requires PSRAM. Compile n16r8 (OPI 8MB)"
+#endif
+#include "platform/OpenBrewByWeightGpio.h"
+#endif
+
 namespace openbrewbyweight {
 
 // Board hardware — ESP32-S3 only. Named profiles resolve assembled variants;
 // the generated profile header overrides the defaults below.
-#if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
-#if !defined(ARDUINO_ESP32S3_DEV)
-#error "Unsupported board: Open Brew by Weight requires ESP32-S3 (esp32:esp32:esp32s3)"
-#endif
-#if !defined(BOARD_HAS_PSRAM)
-#error "Open Brew by Weight requires PSRAM. Compile n16r8 (OPI 8MB)"
-#endif
-#endif
-
-#if defined(ARDUINO_ESP32S3_DEV)
 #ifndef OPEN_BREW_BY_WEIGHT_ACTIVATOR_GPIO
 #define OPEN_BREW_BY_WEIGHT_ACTIVATOR_GPIO 21
 #endif
@@ -69,9 +70,6 @@ namespace openbrewbyweight {
 #else
 #define OPEN_BREW_BY_WEIGHT_REED_PRESENT 0
 #endif
-#endif
-#else
-#error "Unsupported board: Open Brew by Weight requires ESP32-S3"
 #endif
 
 constexpr uint8_t ACTIVATOR_GPIO = OPEN_BREW_BY_WEIGHT_ACTIVATOR_GPIO;

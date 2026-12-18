@@ -14,7 +14,7 @@
 //       automatic restart, index build, persistence dispatch); the network
 //       task orders a live download's window outside the capture lock.
 //       Producers (scale worker
-//       task and the Arduino control loop) append fixed-size records through
+//       task and the control loop) append fixed-size records through
 //       the scaleProfileNote* functions after releasing their own locks; the
 //       capture mutex is a leaf lock and is never nested under scale, debug
 //       or relay locks. Disabled capture costs one atomic load per note call.

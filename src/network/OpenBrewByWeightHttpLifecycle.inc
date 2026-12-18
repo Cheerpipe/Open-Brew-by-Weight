@@ -586,8 +586,7 @@ bool OpenBrewByWeightNetwork::handleCliWifiAction(const WebCommand &command,
         return true;
       }
       const NetworkStatusSnapshot status = snapshot();
-      if (status.staState == StaState::CONNECTED &&
-          WiFi.status() == WL_CONNECTED) {
+      if (status.staState == StaState::CONNECTED && wifidrv::staConnected()) {
         actionLog("OK already connected");
         printActionSnapshot("WIFI_CONNECT", true);
         return true;
@@ -604,7 +603,7 @@ bool OpenBrewByWeightNetwork::handleCliWifiAction(const WebCommand &command,
     }
     case WebCommandType::WIFI_DISCONNECT: {
       staReconnectHeld_ = true;
-      WiFi.disconnect(false, false);
+      wifidrv::staDisconnect();
       stopNtp();
       staNtpEligibleAtMs_ = 0;
       g_wallClock.markDisabled();
@@ -666,7 +665,7 @@ bool OpenBrewByWeightNetwork::handleCliApAction(const WebCommand &command,
       apStartHeld_ = true;
       advanceSetupPhase(SetupEvent::KEEP_RELEASED);
       const bool staUp = snapshot().staState == StaState::CONNECTED &&
-                         WiFi.status() == WL_CONNECTED;
+                         wifidrv::staConnected();
       if (staUp) {
         stopSoftApLeaveHttp();
       } else {
@@ -701,7 +700,7 @@ bool OpenBrewByWeightNetwork::handleCliWebUiAction(const WebCommand &command,
       actionLog(ok ? "WEBUI_START httpd up" : "ERR WEBUI_START httpd_start failed");
       if (!ok) {
         actionLogf("WEBUI_START heap hint free=%u",
-                   static_cast<unsigned>(ESP.getFreeHeap()));
+                   static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
       }
       printActionSnapshot("WEBUI_START", ok);
       return true;
@@ -729,7 +728,7 @@ bool OpenBrewByWeightNetwork::handleCliWebUiAction(const WebCommand &command,
       actionLog(ok ? "WEBUI_RESTART httpd up" : "ERR WEBUI_RESTART failed");
       if (!ok) {
         actionLogf("WEBUI_RESTART heap hint free=%u",
-                   static_cast<unsigned>(ESP.getFreeHeap()));
+                   static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
       }
       printActionSnapshot("WEBUI_RESTART", ok);
       return true;
@@ -829,12 +828,12 @@ void OpenBrewByWeightNetwork::noteCliNetworkProgress() {
 
 void OpenBrewByWeightNetwork::refreshExtendedStatus(uint32_t now) {
   const TimeStatusSnapshot timeStatus = g_wallClock.snapshot(now);
-  const wl_status_t wifiStatus = WiFi.status();
-  const bool staConnected = wifiStatus == WL_CONNECTED;
-  const uint8_t wifiMode = static_cast<uint8_t>(WiFi.getMode());
-  const uint8_t channel = static_cast<uint8_t>(WiFi.channel());
+  const wifidrv::StaLink wifiStatus = wifidrv::staLink();
+  const bool staConnected = wifiStatus == wifidrv::StaLink::CONNECTED;
+  const uint8_t wifiMode = static_cast<uint8_t>(wifidrv::mode());
+  const uint8_t channel = wifidrv::channel();
   WifiPsLive wifiPs = WifiPsLive::UNKNOWN;
-  if (wifiMode != static_cast<uint8_t>(WIFI_OFF)) {
+  if (wifiMode != static_cast<uint8_t>(WIFI_MODE_NULL)) {
     wifi_ps_type_t ps = WIFI_PS_NONE;
     if (esp_wifi_get_ps(&ps) == ESP_OK) {
       switch (ps) {
@@ -860,12 +859,8 @@ void OpenBrewByWeightNetwork::refreshExtendedStatus(uint32_t now) {
   if (esp_wifi_get_mac(WIFI_IF_STA, mac) == ESP_OK) {
     formatWifiMac(mac, staMac, sizeof(staMac));
   }
-  if (staConnected) {
-    const uint8_t *bssid = WiFi.BSSID();
-    if (bssid != nullptr) {
-      formatWifiMac(bssid, staBssid, sizeof(staBssid));
-    }
-  }
+  uint8_t bssid[6] = {};
+  if (wifidrv::staBssid(bssid)) formatWifiMac(bssid, staBssid, sizeof(staBssid));
   if (esp_wifi_get_mac(WIFI_IF_AP, mac) == ESP_OK) {
     formatWifiMac(mac, apMac, sizeof(apMac));
   }
@@ -1016,14 +1011,14 @@ bool OpenBrewByWeightNetwork::armNtp(uint32_t now, bool staConnected,
     return false;
   }
 
+  esp_sntp_setservername(0, ntpServerBuffer_);
   if (esp_sntp_enabled()) {
-    esp_sntp_setservername(0, ntpServerBuffer_);
     sntp_restart();
-    ntpStarted_ = true;
   } else {
-    configTime(0, 0, ntpServerBuffer_);
-    ntpStarted_ = true;
+    esp_sntp_setoperatingmode(ESP_SNTP_OPMODE_POLL);
+    esp_sntp_init();
   }
+  ntpStarted_ = true;
 
   // Control/scale never waits for stopNtp. If it won the race with the actual
   // arm, detect its generation here and tear SNTP down on this network task.

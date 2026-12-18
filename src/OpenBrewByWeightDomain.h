@@ -66,7 +66,6 @@
 
 namespace openbrewbyweight {
 
-constexpr uint32_t SERIAL_BAUD = 115200;
 // Settings blob epoch. Schema 2 is the tagged encoding that grows by adding
 // fields; bump only for a change that encoding cannot express (see
 // ARCHITECTURE.md). Other epochs are rejected.
@@ -76,8 +75,8 @@ constexpr size_t NTP_SERVER_HOST_CAPACITY = 64;
 constexpr uint32_t NTP_RESYNC_INTERVAL_MS = 3600UL * 1000UL;
 constexpr uint32_t NTP_UNSYNCED_RETRY_MS = 15UL * 1000UL;
 constexpr uint32_t NTP_FIRST_SYNC_TIMEOUT_MS = 10UL * 1000UL;
-// Post-GOT_IP settle before SNTP may arm. IP is already assigned (WL_CONNECTED
-// only fires on ARDUINO_EVENT_WIFI_STA_GOT_IP), so this only covers brief
+// Post-GOT_IP settle before SNTP may arm. IP is already assigned (the link
+// reads connected only after IP_EVENT_STA_GOT_IP), so this only covers brief
 // DHCP/gateway warm-up; failures self-heal via retry plus server failover.
 constexpr uint32_t NTP_STA_SETTLE_MS = 1000;
 constexpr uint32_t NTP_STALE_AFTER_MS = 24UL * 3600UL * 1000UL;
@@ -272,9 +271,7 @@ static_assert(OPEN_BREW_BY_WEIGHT_DEVELOPMENT == 0 || OPEN_BREW_BY_WEIGHT_DEVELO
 static_assert(OPEN_BREW_BY_WEIGHT_ENABLE_JTAG == 0 || OPEN_BREW_BY_WEIGHT_ENABLE_JTAG == 1,
               "OPEN_BREW_BY_WEIGHT_ENABLE_JTAG must be 0 (off) or 1 (USB Serial/JTAG)");
 
-// Why USB CDC/Serial.begin ran at boot (latch). Live IO4 is separate.
-// Avoid JTAG/IO4/DISABLED: Arduino-ESP32 defines those as macros
-// (pins / esp32-hal-gpio.h), which would break this enum mid-parse.
+// Why the USB Serial/JTAG console started at boot (latch). Live IO4 is separate.
 enum class UsbSerialEnableSource : uint8_t {
   OFF = 0,
   COMPILE_FLAG = 1,
@@ -458,7 +455,6 @@ inline AlertOutputChannel effectiveAlertOutputChannel(uint8_t stored) {
 
 // Local-buzzer pulse rate while Fast/Slow extraction guards are extended.
 enum class ExtendedPulseRate : uint8_t {
-  // Named OFF (not DISABLED): ESP32 Arduino defines a DISABLED GPIO macro.
   OFF = 0,
   SLOW = 1,
   MEDIUM = 2,
@@ -2953,7 +2949,8 @@ inline const char *endReasonDebugName(EndReason reason) {
   return label != nullptr ? label->debugName : "unknown";
 }
 
-// Arduino wl_status_t values as carried by STA_FAILED diagnostics.
+// Station link codes carried by STA_FAILED diagnostics (wifidrv::StaLink,
+// numbered as Arduino's wl_status_t so older logs decode the same).
 inline const char *wifiStatusName(int32_t status) {
   switch (status) {
     case 0: return "idle";

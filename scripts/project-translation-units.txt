@@ -33,3 +33,4 @@ src/machine/OpenBrewByWeightLaMarzoccoService.cpp | integration=la_marzocco_clou
 src/machine/OpenBrewByWeightLaMarzoccoObservation.cpp | integration=la_marzocco_cloud
 src/machine/OpenBrewByWeightLaMarzoccoBle.cpp | integration=la_marzocco_cloud
 src/openBrewByWeight.cpp
+src/platform/OpenBrewByWeightWifiDriver.cpp

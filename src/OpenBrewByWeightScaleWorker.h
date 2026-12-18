@@ -47,7 +47,7 @@ void applyLiveBleEnabled(bool enabled);
 bool liveBleEnabled();
 // Machine-integration discovery override: AGGRESSIVE or RELAXED select that
 // discovery duty while applicable; BALANCED clears it so the saved intensity
-// decides. Atomic store only: safe from the Arduino control loop.
+// decides. Atomic store only: safe from the control loop.
 void applyLiveBleScanOverride(BleScanIntensity intensity);
 BleScanIntensity liveBleScanIntensity();
 BleScanIntensity discoveryScanIntensity();

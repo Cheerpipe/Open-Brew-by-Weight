@@ -934,8 +934,8 @@ build and install the firmware with the standard settings.
 
 ### Exact tool versions
 
-Supported firmware uses ESP-IDF **6.1.1** (release tag **v6.1.1**),
-Arduino-ESP32 **4.0.0** as an IDF component, and native NimBLE. The bundled
+Supported firmware uses ESP-IDF **6.1.1** (release tag **v6.1.1**) directly,
+with native NimBLE. The bundled
 EspressoScaleBLE library is not installed through Library Manager.
 
 | Dependency | Local version contract | Source of truth |
@@ -1007,7 +1007,7 @@ matches, the activation error names the missing directory so you can run the
 install script for it.
 
 `idf/main/idf_component.yml` and `idf/dependencies.lock` define the component
-graph, including Arduino-ESP32 4.0.0, mDNS 1.16.1 and ESP WebSocket client
+graph: cJSON, mDNS 1.16.1 and ESP WebSocket client
 1.9.0. The WebSocket component supplies selectable Micra WebSocket
 observation; authentication and commands remain HTTP. The build fails if
 dependency resolution changes the lockfile; review and commit such updates
@@ -1033,12 +1033,6 @@ tree:
 idf.py -C idf -B /tmp/obbw-lock -D SDKCONFIG=/tmp/obbw-lock/sdkconfig \
   -D IDF_TARGET=esp32s3 update-dependencies
 ```
-
-An Arduino-ESP32 upgrade also needs a review of the components its manifest
-adds. Dependencies the firmware never uses (Modbus, RainMaker, Insights,
-speech recognition) are replaced in `idf/main/idf_component.yml` with empty
-stubs in `idf/third_party/`; give a new unused dependency the same treatment
-before accepting the lock.
 
 ### Validate code changes
 

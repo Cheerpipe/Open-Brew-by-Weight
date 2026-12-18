@@ -6,7 +6,7 @@
 #include "OpenBrewByWeightPowerManagement.h"
 #include "OpenBrewByWeightPsram.h"
 
-#include <Arduino.h>
+#include <OpenBrewByWeightClock.h>
 #include <OpenBrewByWeightBleLease.h>
 #include <OpenBrewByWeightBleRuntime.h>
 #include <freertos/FreeRTOS.h>

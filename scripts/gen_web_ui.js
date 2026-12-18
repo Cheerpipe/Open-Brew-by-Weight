@@ -294,7 +294,7 @@ const ASSET_TAG_PLACEHOLDER = '__FW_ASSET_TAG__';
 
 function emitGzipConst(name, buffer) {
   return `constexpr size_t ${name}_LEN = ${buffer.length};
-const uint8_t ${name}[] PROGMEM = {
+const uint8_t ${name}[] = {
 ${formatByteArray(buffer)}
 };
 
@@ -591,9 +591,7 @@ extern const WebAsset WEB_ASSETS[${assets.length}];
 
 }  // namespace openbrewbyweight
 `;
-  const source = `#include <pgmspace.h>
-
-#include "OpenBrewByWeightWebAssetsGzip.h"
+  const source = `#include "OpenBrewByWeightWebAssetsGzip.h"
 
 namespace openbrewbyweight {
 

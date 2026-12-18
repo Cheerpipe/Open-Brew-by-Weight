@@ -125,43 +125,57 @@ inline void digitalWrite(uint8_t pin, uint8_t level) {
 
 inline size_t hostLedcAttachCalls = 0;
 inline uint32_t hostLedcLastFreq = 0;
-
-inline bool ledcAttach(uint8_t pin, double freq, uint8_t resolution) {
-  (void)freq;
-  (void)resolution;
-  ++hostLedcAttachCalls;
-  pinMode(pin, OUTPUT);
-  digitalWrite(pin, LOW);
-  return true;
-}
-
 inline bool hostLedcInverted = false;
+inline int hostLedcPin = -1;
+
+enum ledc_mode_t { LEDC_LOW_SPEED_MODE };
+enum ledc_timer_t { LEDC_TIMER_0 };
+enum ledc_channel_t { LEDC_CHANNEL_0 };
+enum ledc_timer_bit_t { LEDC_TIMER_10_BIT = 10 };
+enum ledc_clk_cfg_t { LEDC_AUTO_CLK };
+struct ledc_timer_config_t {
+  ledc_mode_t speed_mode;
+  ledc_timer_bit_t duty_resolution;
+  ledc_timer_t timer_num;
+  uint32_t freq_hz;
+  ledc_clk_cfg_t clk_cfg;
+};
+struct ledc_channel_config_t {
+  int gpio_num;
+  ledc_mode_t speed_mode;
+  ledc_channel_t channel;
+  ledc_timer_t timer_sel;
+  struct {
+    bool output_invert;
+  } flags;
+};
+
+inline int ledc_timer_config(const ledc_timer_config_t *) { return ESP_OK; }
 
 // Pin levels model the sounding state; inversion is tracked separately.
-inline bool ledcOutputInvert(uint8_t pin, bool invert) {
-  (void)pin;
-  hostLedcInverted = invert;
-  return true;
+inline int ledc_channel_config(const ledc_channel_config_t *channel) {
+  ++hostLedcAttachCalls;
+  hostLedcPin = channel->gpio_num;
+  hostLedcInverted = channel->flags.output_invert;
+  pinMode(static_cast<uint8_t>(hostLedcPin), OUTPUT);
+  digitalWrite(static_cast<uint8_t>(hostLedcPin), LOW);
+  return ESP_OK;
 }
 
-inline uint32_t ledcWriteTone(uint8_t pin, uint32_t freq) {
+inline int ledc_set_freq(ledc_mode_t, ledc_timer_t, uint32_t freq) {
   hostLedcLastFreq = freq;
-  digitalWrite(pin, freq > 0 ? HIGH : LOW);
-  return freq;
+  return ESP_OK;
 }
 
-inline bool hostCpuFrequencySetSucceeds = true;
-inline uint32_t hostCpuFrequencyMhz = 80;
-
-inline bool setCpuFrequencyMhz(uint32_t mhz) {
-  if (!hostCpuFrequencySetSucceeds) {
-    return false;
-  }
-  hostCpuFrequencyMhz = mhz;
-  return true;
+inline int ledc_set_duty(ledc_mode_t, ledc_channel_t, uint32_t duty) {
+  if (duty == 0) hostLedcLastFreq = 0;
+  digitalWrite(static_cast<uint8_t>(hostLedcPin), duty > 0 ? HIGH : LOW);
+  return ESP_OK;
 }
 
-inline uint32_t getCpuFrequencyMhz() { return hostCpuFrequencyMhz; }
+inline int ledc_update_duty(ledc_mode_t, ledc_channel_t) { return ESP_OK; }
+
+inline uint32_t cpuFrequencyMhz() { return 80; }
 
 inline int hostBtEnableError = ESP_OK, hostBtDisableError = ESP_OK;
 inline bool hostBtSleeping = false;
@@ -202,8 +216,7 @@ class HostSerial {
   size_t rxIndex = 0;
   size_t beginCalls = 0;
 
-  void begin(unsigned long baud) {
-    (void)baud;
+  void begin() {
     ++beginCalls;
   }
 
@@ -269,25 +282,6 @@ class HostSerial {
 };
 
 inline HostSerial Serial;
-
-class HostEEPROM {
- public:
-  HostEEPROM() { bytes.fill(0xFF); }
-
-  bool begin(size_t size) {
-    (void)size;
-    return beginSucceeds;
-  }
-
-  uint8_t read(size_t address) const { return bytes.at(address); }
-  void write(size_t address, uint8_t value) { bytes.at(address) = value; }
-  bool commit() { return true; }
-
-  bool beginSucceeds = true;
-  std::array<uint8_t, 64> bytes;
-};
-
-inline HostEEPROM EEPROM;
 
 class HostBLE {
  public:

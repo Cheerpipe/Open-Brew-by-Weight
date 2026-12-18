@@ -17,7 +17,7 @@
 #include "OpenBrewByWeightOutboundAdmission.h"
 
 #include <atomic>
-#include <Arduino.h>
+#include <OpenBrewByWeightClock.h>
 #include <esp_http_client.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>

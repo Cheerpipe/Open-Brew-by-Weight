@@ -2769,7 +2769,7 @@ void copyScaleWorkerPhaseProfilerSnapshot(
 }
 
 static uint32_t scaleSectionStartedAtUs = 0;
-#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
 static uint32_t scaleSectionCpuStartedUs = 0;
 
 static uint32_t scaleWorkerTaskCpuUs() {
@@ -2781,7 +2781,7 @@ static uint32_t scaleWorkerTaskCpuUs() {
 
 static void finishScaleSection(ScaleWorkerPhase section) {
   const uint32_t endedAtUs = micros();
-#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
   // Own-CPU reads take the SMP kernel lock: only during a profiler session
   // (as finishLoopPhase); otherwise the wall time stands in.
   if (scaleWorkerPhaseProfiler.active()) {
@@ -2872,7 +2872,7 @@ void scaleWorkerTask(void *) {
     scaleWorkerPhaseProfiler.beginIteration(sectionsEnabled,
                                             {executionStartedUs, millis()});
     scaleSectionStartedAtUs = executionStartedUs;
-#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
     if (scaleWorkerPhaseProfiler.active()) scaleSectionCpuStartedUs = scaleWorkerTaskCpuUs();
 #endif
     static uint32_t previousServiceAtMs = 0;
@@ -3086,7 +3086,7 @@ bool initializeScaleWorker() {
   while (!scaleWorkerStartupFinished.load(std::memory_order_acquire) &&
          elapsedMs(bleWaitStartMs) < BLE_STACK_READY_WAIT_MS) {
     feedOrTripCurrentTaskWatchdog();
-    delay(20);
+    vTaskDelay(pdMS_TO_TICKS(20));
   }
 #else
   // Host task stubs do not execute scaleWorkerTask(). Tests inject BLE startup

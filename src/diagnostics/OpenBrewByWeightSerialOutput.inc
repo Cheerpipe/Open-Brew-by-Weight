@@ -29,7 +29,14 @@ void releaseSerialLogStorage() {
 
 class SerialCliQueuePrint : public Print {
  public:
-  size_t write(uint8_t value) override {
+  size_t write(const uint8_t *buffer, size_t size) override {
+    if (buffer == nullptr) return 0;
+    for (size_t i = 0; i < size; ++i) write(buffer[i]);
+    return size;
+  }
+
+ private:
+  size_t write(uint8_t value) {
     if (serialCliOutputState.load(std::memory_order_relaxed) !=
             SerialCliOutputState::WRITING ||
         serialCliOutputBytes == nullptr) {
@@ -41,12 +48,6 @@ class SerialCliQueuePrint : public Print {
       serialCliOutputOverflow = true;
     }
     return 1;
-  }
-
-  size_t write(const uint8_t *buffer, size_t size) override {
-    if (buffer == nullptr) return 0;
-    for (size_t i = 0; i < size; ++i) write(buffer[i]);
-    return size;
   }
 };
 

@@ -635,10 +635,9 @@ void OpenBrewByWeightNetwork::service() {
 
   if (restartPending_) {
     // NVS is already committed. Do not touch the radio on the way to
-    // ESP.restart(): Arduino WiFi.mode(WIFI_OFF) deinits the driver
-    // (esp_wifi_deinit) and tears down BT coexistence while bleTask is
-    // still sending VHCI packets. The S3 restart path already resets
-    // Wi-Fi/BT MAC in esp_system_reset_modules_on_exit().
+    // esp_restart(): stopping Wi-Fi here would tear down BT coexistence while
+    // bleTask is still sending VHCI packets. The S3 restart path already
+    // resets Wi-Fi/BT MAC in esp_system_reset_modules_on_exit().
     if (controlAllowsNetworkMutation() &&
         static_cast<uint32_t>(now - restartRequestedAtMs_) >=
             RESTART_DELAY_MS) {
@@ -700,8 +699,8 @@ void OpenBrewByWeightNetwork::service() {
   serviceMahlkonig(now);
 
   const NetworkStatusSnapshot networkSnapshot = snapshot();
-  // serviceStaState already reconciled staState against the WiFi driver
-  // earlier in this pass; re-reading WiFi.status() here just repeats it.
+  // serviceStaState already reconciled staState against the Wi-Fi driver
+  // earlier in this pass; re-reading the link here just repeats it.
   const bool staConnected =
       networkSnapshot.staState == StaState::CONNECTED &&
       networkSnapshot.wifiConfigured && networkSnapshot.iface.staIp[0] != '\0';
@@ -711,10 +710,7 @@ void OpenBrewByWeightNetwork::service() {
       scaleConnecting_.load(std::memory_order_acquire));
   serviceNtp(now, staConnected);
 
-  const uint8_t apClients = networkSnapshot.apActive
-                                ? static_cast<uint8_t>(
-                                      WiFi.softAPgetStationNum())
-                                : 0;
+  const uint8_t apClients = networkSnapshot.apActive ? wifidrv::softApStationCount() : 0;
   dataMux_.lock();
   status_.apClients = apClients;
   dataMux_.unlock();

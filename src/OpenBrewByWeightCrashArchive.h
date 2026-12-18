@@ -11,13 +11,24 @@
 #ifdef OPEN_BREW_BY_WEIGHT_CRASH_HOST_TEST
 #include "tests/crash_archive_host_stubs.h"
 #elif !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
-#include <Arduino.h>
+#include <OpenBrewByWeightClock.h>
 #include <esp_attr.h>
 #endif
 
 namespace openbrewbyweight {
 
 constexpr size_t CRASH_ADDRESS_CAPACITY = 60;
+
+// One panic as the panic handler sees it: the faulting core and instruction
+// and the backtrace walked from the exception frame.
+struct PanicInfo {
+  int core = 0;
+  const void *pc = nullptr;
+  bool backtrace_corrupt = false;
+  bool backtrace_continues = false;
+  unsigned backtrace_len = 0;
+  unsigned backtrace[CRASH_ADDRESS_CAPACITY] = {};
+};
 constexpr size_t CRASH_HISTORY_SLOT_BYTES = 0xB0000;
 constexpr size_t CRASH_HISTORY_DATA_BYTES = CRASH_HISTORY_SLOT_BYTES - 4096;
 
@@ -144,7 +155,11 @@ inline CrashReport composeCrashReport(uint32_t resetReason, uint8_t romReason, b
 void crashArchivePrepareBoot();
 void crashArchiveSetBootId(uint32_t bootId);
 #if defined(OPEN_BREW_BY_WEIGHT_CRASH_HOST_TEST) || (!defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST))
-void crashArchiveRecordPanic(const arduino_panic_info_t *info);
+void crashArchiveRecordPanic(const PanicInfo *info);
+#endif
+#if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST) && !defined(OPEN_BREW_BY_WEIGHT_CRASH_HOST_TEST)
+// Walks the backtrace of the exception frame (Xtensa) into the panic record.
+void crashArchiveRecordPanicFrame(int core, const void *pc, const void *frame);
 #endif
 // Promotes a pending core dump of the previous boot; call it after
 // crashArchiveSetBootId has recorded the current boot. True when this call

@@ -2087,9 +2087,7 @@ assert bounded_result.depth == 32 + 100 + 2 * (64 + 80) + kernel, bounded_result
 assert not bounded_result.errors
 assert any("recursion x2 over 2 functions" in name for _, name in bounded_result.path)
 assert stack_eval(chain, budget=1000).depth > 1000
-with tempfile.TemporaryDirectory(prefix="openbrewbyweight-stack-") as temporary:
-    (Path(temporary) / "sdkconfig").write_text("CONFIG_ARDUINO_LOOP_STACK_SIZE=8192\n")
-    assert stack["sdkconfig_value"](Path(temporary), "CONFIG_ARDUINO_LOOP_STACK_SIZE") == 8192
+assert stack["source_constant"]("src/openBrewByWeight.cpp", "CONTROL_TASK_STACK_SIZE") == 8192
 assert stack["source_constant"]("src/OpenBrewByWeightNetwork.cpp",
                                 "NETWORK_MANAGER_TASK_STACK_SIZE") > 0
 assert '"scripts/check_stack_depth.py"' in DEV.read_text(), "R2/R3 must run the stack gate"

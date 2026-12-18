@@ -13,7 +13,7 @@
 #include "OpenBrewByWeightPersistedSettings.h"
 #include "OpenBrewByWeightLaMarzoccoBleStore.h"
 
-#include <Arduino.h>
+#include <OpenBrewByWeightClock.h>
 #include <cJSON.h>
 #include <esp_crt_bundle.h>
 #include <esp_log.h>

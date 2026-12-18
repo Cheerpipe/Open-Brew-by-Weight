@@ -153,7 +153,7 @@ esp_err_t OpenBrewByWeightNetwork::statusHandler(httpd_req_t *request) {
         control.config.idlePowerSavingEnabled ? "true" : "false",
         boost ? "true" : "false",
         powerProfileName(powerRequestedProfile.load(std::memory_order_acquire)),
-        powerProfileName(applied), static_cast<unsigned>(getCpuFrequencyMhz()),
+        powerProfileName(applied), static_cast<unsigned>(cpuFrequencyMhz()),
         powerMinMhz(applied, boost), powerMaxMhz(applied, boost), powerClockError.load(),
         powerBleError.load(), powerBleSleeping.load() ? "true" : "false",
         powerWebActive(millis()) ? "true" : "false",

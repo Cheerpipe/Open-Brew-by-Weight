@@ -4,6 +4,6 @@
 # (<stdio.h> -> <cstdio>, <stdint.h> -> <cstdint>, ...) and re-mapping them
 # aborts IWYU with a "same file seen with two different visibilities"
 # assertion. Add entries here only when IWYU repeatedly suggests something
-# wrong for ESP-IDF/Arduino headers in this codebase, and document each one.
+# wrong for ESP-IDF headers in this codebase, and document each one.
 # Mapping syntax: https://github.com/include-what-you-use/include-what-you-use/blob/master/docs/IWYUMappings.md
 []

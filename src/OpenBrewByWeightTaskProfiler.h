@@ -10,7 +10,7 @@
 #include "OpenBrewByWeightTaskMutex.h"
 #include "OpenBrewByWeightTimingTypes.h"
 
-#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
 #include "OpenBrewByWeightPsram.h"
 
 #include <esp_timer.h>
@@ -444,7 +444,7 @@ class TaskProfiler {
     if (report_.state == TaskProfilerState::RUNNING) {
       return false;
     }
-#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
     ActiveWorkspace *next = static_cast<ActiveWorkspace *>(
         allocExternal(sizeof(ActiveWorkspace)));
     if (next == nullptr) {
@@ -511,7 +511,7 @@ class TaskProfiler {
     if (report_.state != TaskProfilerState::RUNNING) {
       return false;
     }
-#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
     if (static_cast<uint32_t>(nowMs - lastCaptureAtMs_) >= 100U) {
       sample_(nowMs);
     }
@@ -526,7 +526,7 @@ class TaskProfiler {
   }
 
   void service(uint32_t nowMs) {
-#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
     if (report_.state != TaskProfilerState::RUNNING) {
       return;
     }
@@ -575,7 +575,7 @@ class TaskProfiler {
   void endSnapshotWrite_() {
     reportMutex_.unlock();
   }
-#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
   struct TrackedTask {
     char name[TASK_PROFILER_NAME_CAPACITY] = {};
     uint32_t taskNumber = 0;

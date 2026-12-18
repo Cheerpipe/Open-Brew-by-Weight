@@ -1,4 +1,5 @@
-// Arduino entry points
+// Entry points: app_main starts the control task, which runs setup() once
+// and then loop().
 // ---------------------------------------------------------------------------
 
 bool usbConsoleJumperPresent() {
@@ -364,8 +365,7 @@ void setup() {
   operationalLimitTimer = nullptr;
   independentSafetyTimer.resetForHost();
 #endif
-  // Safe OPEN before Serial, EEPROM or BLE. Arduino-ESP32 3.x rejects
-  // digitalWrite until the pad is a GPIO, so the OPEN level is latched by
+  // Safe OPEN before Serial, storage or BLE. The OPEN level is latched by
   // direct register write before the pin becomes an output.
   machineInitialize();
   configureCleaningProgram();
@@ -374,7 +374,7 @@ void setup() {
 #endif
   initializeScaleConnectedLed();
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
-  set_arduino_panic_handler(openBrewByWeightPanicHandler, nullptr);
+  panicHandlerArmed = true;
 #endif
   safetyResetStatus = beginSafetyResetGuard();
   restoreLastWords(safetyResetStatus.reasonCode);
@@ -383,8 +383,9 @@ void setup() {
     localBuzzer.begin(BUZZER_GPIO);
   }
 
-  platformClockReady = setCpuFrequencyMhz(80) &&
-                       applyPowerProfile(PowerProfile::OFF);
+  // The image boots at 80 MHz (CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80); power
+  // management holds it there.
+  platformClockReady = applyPowerProfile(PowerProfile::OFF);
   relaySafetyTimersReady = initializeRelaySafetyTimer();
   taskWatchdogReady =
       configureTaskWatchdog() && subscribeCurrentTaskToWatchdog();
@@ -433,9 +434,9 @@ void setup() {
 }
 
 void startAfterBootRecovery() {
-  // Default builds keep USB Serial/JTAG off until GPIO4 is jumpered to GND.
-  // Serial is HWCDC (native USB), not UART0 — see OpenBrewByWeightUsbConsole.h.
-  // -DOPEN_BREW_BY_WEIGHT_ENABLE_JTAG=1 starts CDC at boot (OpenOCD + CLI, no jumper).
+  // Default builds keep the USB Serial/JTAG console off until GPIO4 is
+  // jumpered to GND; Serial is the native USB console (OpenBrewByWeightConsole.h).
+  // -DOPEN_BREW_BY_WEIGHT_ENABLE_JTAG=1 starts it at boot (OpenOCD + CLI, no jumper).
   // Latch the enable source for Diagnostic; live IO4 is re-read each status.
   if (OPEN_BREW_BY_WEIGHT_ENABLE_JTAG == 1) {
     usbSerialEnableSource = UsbSerialEnableSource::COMPILE_FLAG;
@@ -445,10 +446,10 @@ void startAfterBootRecovery() {
   // cppcheck-suppress knownConditionTrueFalse ; --development builds set OPEN_BREW_BY_WEIGHT_ENABLE_JTAG=1; release builds read the GPIO4 jumper
   const bool usbSerial = usbSerialEnableSource != UsbSerialEnableSource::OFF;
   // cppcheck-suppress knownConditionTrueFalse ; --development builds set OPEN_BREW_BY_WEIGHT_ENABLE_JTAG=1; release builds read the GPIO4 jumper
-  if (usbSerial) Serial.begin(SERIAL_BAUD);
+  if (usbSerial) Serial.begin();
   installEspLogSink(usbSerial);
 
-  persistenceReady = EEPROM.begin(EEPROM_SIZE);
+  persistenceReady = nvsReadyAtBoot;
   bool flashIoReady = true;
   bool settingsLoaded = false;
   bool settingsDurable = false;
@@ -776,7 +777,7 @@ void startAfterBootRecovery() {
     logEmit(LogLevel::WARNING, DebugCategory::BOOT, DebugCode::BOOT_SUBSYSTEM,
             BOOT_SUBSYSTEM_NETWORK, 0);
   }
-  psramOk = psramFound() && (!settingsLoaded || workBufIsExternal());
+  psramOk = esp_psram_is_initialized() && (!settingsLoaded || workBufIsExternal());
   logEmit(psramOk ? LogLevel::INFO : LogLevel::CRITICAL, DebugCategory::BOOT,
           DebugCode::BOOT_SUBSYSTEM, BOOT_SUBSYSTEM_PSRAM, psramOk ? 1 : 0);
 #endif
@@ -955,7 +956,7 @@ void captureLoopGapAudit(const LoopGap &gap, uint32_t epoch) {
     out.core1MissedTicks4ms = saturate8(gap.ms > core1.ticks ? (gap.ms - core1.ticks) / 4U : 0U);
   }
   out.powerProfile = static_cast<uint8_t>(powerAppliedProfile.load(std::memory_order_relaxed));
-  out.cpuMhz = saturate8(getCpuFrequencyMhz());
+  out.cpuMhz = saturate8(cpuFrequencyMhz());
   uint32_t phaseUs[GAP_TOP_PHASES] = {};
   loopPhaseProfiler.topIterationPhases(out.phase, phaseUs, GAP_TOP_PHASES);
   for (uint8_t i = 0; i < GAP_TOP_PHASES; ++i) out.phase100us[i] = saturate16(phaseUs[i] / 100U);
@@ -1068,7 +1069,7 @@ void loop() {
   if (resetLoopMax) loopMaxGapMs = 0;
   const bool profileLoopPhases = taskProfiler.loopPhaseProfilingEnabled();
   loopPhaseStartedAtUs = loopStartedAtUs;
-#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
   static uint32_t lastLoopCpuUs = 0, lastLoopIdleUs = 0;
   loopPhaseCpuStartedUs = loopTaskCpuUs();
   const uint32_t loopIdleUs = loopCoreIdleUs();
@@ -1120,7 +1121,7 @@ void loop() {
       // An Admin crash test replaces a planned restart, never a fault one.
       const CrashTestMode crashTest = crashTestTake();
       if (!faultRestart) crashTestRun(crashTest);
-      ESP.restart();
+      esp_restart();
 #else
       (void)consumeSafeRestartRequest();
 #endif
@@ -1259,3 +1260,30 @@ void loop() {
   vTaskDelay(pdMS_TO_TICKS(requestedDelayMs));
   delayReturnedAtUs = micros();
 }
+
+#ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
+// The control task. It starts at priority 1; setup() raises it before any
+// worker exists.
+void loopTask(void *) {
+  setup();
+  for (;;) loop();
+}
+
+// The image never confirms itself here: the bootloader rollback stays pending
+// until OpenBrewByWeightNetwork has served its Web UI. A full or older-format
+// NVS partition is erased and formatted before the control task starts.
+extern "C" void app_main() {
+  esp_err_t error = nvs_flash_init();
+  if (error == ESP_ERR_NVS_NO_FREE_PAGES || error == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+    const esp_partition_t *partition = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, nullptr);
+    error = partition == nullptr ? ESP_ERR_NOT_FOUND
+                                 : esp_partition_erase_range(partition, 0, partition->size);
+    if (error == ESP_OK) error = nvs_flash_init();
+  }
+  nvsReadyAtBoot = error == ESP_OK;
+  if (!nvsReadyAtBoot) ESP_LOGE("obbw.boot", "NVS init failed: %s", esp_err_to_name(error));
+  xTaskCreatePinnedToCore(loopTask, "loopTask", CONTROL_TASK_STACK_SIZE, nullptr, 1, nullptr,
+                          CONTROL_TASK_CORE);
+}
+#endif

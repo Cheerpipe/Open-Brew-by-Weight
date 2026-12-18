@@ -21,9 +21,9 @@
   }
 }
 if (firmware.indexOf('publishLogLevels(runtimeConfig)',
-                     firmware.indexOf('persistenceReady = EEPROM.begin')) < 0 ||
+                     firmware.indexOf('persistenceReady = nvsReadyAtBoot')) < 0 ||
     firmware.indexOf('publishLogLevels(runtimeConfig)',
-                     firmware.indexOf('persistenceReady = EEPROM.begin')) >
+                     firmware.indexOf('persistenceReady = nvsReadyAtBoot')) >
         firmware.indexOf('BOOT_RESET_REASON') ||
     !codeIncludes(ui, "const LOG_LEVELS=['serialLogLevel','ringRetainLogLevel']") ||
     !codeIncludes(ui, "send:(patch)=>R.command('/api/v1/config',R.withBaseRev(patch))") ||
@@ -149,7 +149,7 @@ if (!codeIncludes(ui, 'id="staIpMode"') ||
     !html.includes('<strong>Coex</strong><div id="hWifiCoex">') ||
     !html.includes('<strong>SSID</strong><div id="hSsid">') ||
     !html.includes('<summary>AP</summary>') ||
-    !network.includes('WiFi.config(') ||
+    !network.includes('wifidrv::StaticIpv4 address') ||
     !network.includes('confirmPendingNetwork') ||
     !network.includes('revertPendingNetwork') ||
     !network.includes('\\"ipMode\\"') ||
@@ -159,14 +159,14 @@ if (!codeIncludes(ui, 'id="staIpMode"') ||
     !fs.readFileSync(path.join(sketchDir, 'OpenBrewByWeightPersistedNetwork.h'), 'utf8')
           .includes('formatSoftApSsid') ||
     !network.includes('fillSoftApSsid(apSsid') ||
-    !network.includes('WiFi.softAP(apSsid, settings.devicePassword)') ||
-    network.includes('WiFi.softAP(AP_SSID') ||
+    !network.includes('wifidrv::softApStart(apSsid, settings.devicePassword, SOFTAP_ADDRESS)') ||
+    network.includes('softApStart(AP_SSID') ||
     !network.includes('\\"rssi\\"') ||
     !network.includes('\\"signalQualityPct\\"') ||
     !network.includes('\\"channel\\"') ||
     !network.includes('wifiRssiToSignalQualityPct') ||
     !network.includes('staLinkMetricsValid') ||
-    !network.includes('WiFi.RSSI()') ||
+    !network.includes('wifidrv::staRssi()') ||
     !network.includes('shouldReuseSavedWifiCredentials') ||
     !network.includes('SETUP_PASSWORD_SAVED_OR_EMPTY') ||
     !network.includes('StaIpMode::STATIC') ||
@@ -196,7 +196,7 @@ if (!codeIncludes(ui, 'id="staIpMode"') ||
     !network.includes('void OpenBrewByWeightNetwork::serviceSoftApTeardown(') ||
     // Legacy Windows NCSI (www.msftncsi.com) expects its own probe body.
     !network.includes('"Microsoft NCSI"')) {
-  throw new Error('DHCP/static IP mode must be wired in UI, status, WiFi.config, and confirm/revert path');
+  throw new Error('DHCP/static IP mode must be wired in UI, status, the station address, and confirm/revert path');
 }
 if (!network.includes('restoreLkgToActive(next)') ||
     !network.includes('startStation(settings, now)')) {
@@ -231,7 +231,7 @@ if (!network.includes('restoreLkgToActive(next)') ||
       !network.includes('void OpenBrewByWeightNetwork::applyWifiPowerSave(bool apStarting)') ||
       !network.includes('WIFI_PS_NONE') ||
       !network.includes('WIFI_PS_MIN_MODEM') ||
-      /WiFi\.setSleep\(\s*WIFI_PS_MAX_MODEM\s*\)/.test(network) ||
+      /esp_wifi_set_ps\(\s*WIFI_PS_MAX_MODEM\s*\)/.test(network) ||
       !network.includes('syncScaleLinkRf') ||
       !network.includes('syncScaleConnectingRf') ||
       !network.includes('syncScaleHuntRf') ||
@@ -256,19 +256,16 @@ if (!network.includes('restoreLkgToActive(next)') ||
       !applyBody.includes('OpenBrewByWeightOta::instance().busy()') ||
       !applyBody.includes('WIFI_PS_NONE') ||
       !applyBody.includes('WIFI_PS_MIN_MODEM') ||
-      !applyBody.includes('WiFi.setSleep(desiredPs)') ||
       !applyBody.includes('esp_wifi_set_ps(desiredPs)') ||
       !applyBody.includes('apStarting') ||
       !applyBody.includes('WIFI_PS_RETRY_MS') ||
       !applyBody.includes('esp_wifi_get_ps') ||
-      !applyBody.includes('mode == WIFI_OFF') ||
+      !applyBody.includes('mode == WIFI_MODE_NULL') ||
       applyBody.includes('WIFI_PS_MAX_MODEM') ||
       applyBody.includes('scaleConnectingOrUp') ||
-      applyBody.includes('WiFi.STA.started()') ||
-      /WiFi\.setSleep\(desiredPs\)\s*\|\|\s*esp_wifi_set_ps/.test(applyBody) ||
-      /WiFi\.mode\(\s*WIFI_OFF\s*\)/.test(applyBody)) {
+      /setMode\(\s*WIFI_MODE_NULL\s*\)/.test(applyBody)) {
     throw new Error(
-        'applyWifiPowerSave must set NONE/MIN_MODEM via setSleep then fallback set_ps on get_ps miss, honor apStarting, rate-limit same-desired writes, skip if driver off, never WIFI_OFF/MAX_MODEM, and not follow scale link state');
+        'applyWifiPowerSave must set NONE/MIN_MODEM with set_ps verified by get_ps, honor apStarting, rate-limit same-desired writes, skip if driver off, never stop Wi-Fi or use MAX_MODEM, and not follow scale link state');
   }
   const saveStart = network.indexOf('case WebCommandType::SAVE_NETWORK:');
   const saveEnd = network.indexOf('case WebCommandType::FORGET_NETWORK', saveStart);
@@ -301,7 +298,7 @@ if (!network.includes('restoreLkgToActive(next)') ||
       !network.includes('mdns_free()') ||
       !network.includes('ensureMdns();') ||
       !network.includes('applyMdnsName();') ||
-      !network.includes('WiFi.setHostname(host)') ||
+      !network.includes('wifidrv::setHostname(host)') ||
       !network.includes('\\"deviceName\\":\\"%s\\",\\"mdnsHost\\":\\"%s\\"') ||
       !codeIncludes(ui, 'function networkPreferencesOnly(') ||
       !codeIncludes(ui, "name:$('deviceName')") ||

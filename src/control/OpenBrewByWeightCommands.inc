@@ -959,7 +959,7 @@ void persistBleScanIntensity(BleScanIntensity intensity) {
       clampBleScanIntensity(static_cast<uint8_t>(intensity));
   applyLiveBleScanIntensity(clamped);
   // Stage only: the settings_persist worker owns the durable NVS write, so
-  // the Arduino control loop never performs flash I/O for this command.
+  // the control loop never performs flash I/O for this command.
   bleScanPersistMux.lock();
   bleScanPersistIntensity = static_cast<uint8_t>(clamped);
   bleScanPersistPending = true;
@@ -970,7 +970,7 @@ void persistBleScanEnabled(bool enabled) {
   if (liveBleEnabled() != enabled)
     applyLiveBleEnabled(enabled);
   // Stage only: the settings_persist worker owns the durable NVS write, so
-  // the Arduino control loop never performs flash I/O for this command.
+  // the control loop never performs flash I/O for this command.
   bleScanPersistMux.lock();
   bleScanPersistEnabled = enabled ? 1 : 0;
   bleScanEnabledPersistPending = true;

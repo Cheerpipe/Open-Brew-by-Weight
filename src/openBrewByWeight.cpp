@@ -50,7 +50,7 @@
 #else
 #include <EspressoScaleBLE.h>
 #include "OpenBrewByWeightBleRuntime.h"
-#include <EEPROM.h>
+#include <freertos/FreeRTOS.h>
 #include <esp_freertos_hooks.h>
 #include <esp_timer.h>
 #include <soc/gpio_reg.h>
@@ -85,30 +85,9 @@
 #include "OpenBrewByWeightPresets.h"
 #include "OpenBrewByWeightBbwLearning.h"
 #include "OpenBrewByWeightBbwQuickStart.h"
-#if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
-namespace openbrewbyweight {
-Print &serialCliOutput();
-}
-#ifdef Serial
-#undef Serial
-#endif
-#define Serial serialCliOutput()
-#endif
 #include "OpenBrewByWeightSerialCli.h"
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
-#undef Serial
-#if ARDUINO_USB_CDC_ON_BOOT
-#if ARDUINO_USB_MODE
-#define Serial HWCDCSerial
-#else
-#define Serial USBSerial
-#endif
-#else
-#define Serial Serial0
-#endif
-#endif
-#if defined(OPEN_BREW_BY_WEIGHT_USB_CONSOLE_OWN_HWCDC)
-HWCDC openBrewByWeightUsbConsole;
+#define Serial usbConsole
 #endif
 #include <OpenBrewByWeightVersion.h>
 #include "OpenBrewByWeightHardwareTimer.h"
@@ -178,9 +157,10 @@ constexpr uint32_t PERSIST_IO_RETRY_MAX_MS = 30000;
 constexpr uint32_t RUNTIME_PERSIST_DEBOUNCE_MS = 300;
 constexpr uint32_t SETTINGS_PERSIST_IDLE_WAIT_MS = 1000;
 constexpr UBaseType_t PERSISTENCE_WORK_QUEUE_DEPTH = 4;
-// Pin control/BLE/LED work with Arduino loopTask on APP_CPU (core 1).
+// Pin control/BLE/LED work with the control task (loopTask) on APP_CPU (core 1).
 // network_manager is pinned to PRO_CPU (core 0) in OpenBrewByWeightNetwork.cpp.
 constexpr BaseType_t CONTROL_TASK_CORE = 1;
+constexpr uint32_t CONTROL_TASK_STACK_SIZE = 8192;
 constexpr BaseType_t PERSISTENCE_TASK_CORE = 0;
 static_assert(SCALE_WORKER_TASK_CORE == CONTROL_TASK_CORE,
               "Scale worker must stay pinned with the control/BLE task");
@@ -206,7 +186,6 @@ static_assert(CONTROL_STATUS_REFRESH_WAIT_MS >= 20U &&
 // Persistent storage and the weight-trend window
 // ---------------------------------------------------------------------------
 
-constexpr size_t EEPROM_SIZE = 2;
 static_assert(MAX_SHOT_DATAPOINTS * 0.1f >
                   ACCIDENTAL_TOUCH_REFERENCE_LAG_S + ACCIDENTAL_TOUCH_FLOW_WINDOW_S,
               "Shot trajectory must span the touch reference window at 10 Hz");
@@ -648,7 +627,7 @@ MaintenanceLease maintenanceLease;
 // written whole before any read, so they live in zeroed PSRAM BSS.
 OPEN_BREW_BY_WEIGHT_PSRAM_BSS WebCommand maintenanceCancellationCommand;
 bool maintenanceCancellationPending = false;
-// Planned ESP.restart (OTA flash, Admin, CLI) waits here while a shot is
+// Planned esp_restart (OTA flash, Admin, CLI) waits here while a shot is
 // running. The paddle is never blocked; the restart proceeds once idle.
 bool plannedRestartHeld = false;
 uint32_t plannedRestartHeldAtMs = 0;
@@ -891,7 +870,7 @@ LoopPhaseProfiler loopPhaseProfiler;
 // loop body uses. loopPhaseStartedAtUs == 0 means the loop has not run yet,
 // so boot-time publishes skip sub-phase recording.
 static uint32_t loopPhaseStartedAtUs = 0;
-#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
 static uint32_t loopPhaseCpuStartedUs = 0;
 
 // Own-CPU time per phase reads THIS task's kernel-accounted runtime counter
@@ -941,7 +920,7 @@ static uint32_t loopCoreIdleUs() {
 
 static void finishLoopPhase(LoopPhase phase) {
   const uint32_t endedAtUs = micros();
-#if defined(ARDUINO) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+#if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
   // Each own-CPU read takes the SMP kernel lock: ~20 per tick only while a
   // profiler session runs. Otherwise the wall time stands in (cpu = wall
   // keeps wall - cpu a valid, zero lower bound of preemption).
@@ -966,6 +945,8 @@ MutexWaitStat shotStoreWait;
 MutexWaitStat controlStatusWait;
 bool platformClockReady = false;
 bool persistenceReady = false;
+// NVS initialized before the control task starts (app_main).
+bool nvsReadyAtBoot = false;
 bool firmwareInitializationComplete = false;
 bool serialLogSinkInstalled = false;
 bool serialLogSinkEnabled = false;
@@ -1240,15 +1221,6 @@ bool consumeSafeRestartRequest() {
 }
 #endif
 
-#ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
-// The Arduino core would otherwise cancel the bootloader rollback inside
-// initArduino(), before this firmware has proven it can do anything. Deferring
-// hands that decision to OpenBrewByWeightNetwork, which confirms the image only
-// after it has served its Web UI.
-extern "C" bool verifyRollbackLater() {
-  return true;
-}
-#endif
 
 uint32_t currentBootId() { return activationStores.bootId(); }
 

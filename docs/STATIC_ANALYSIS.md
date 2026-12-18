@@ -34,8 +34,8 @@ Stylelint and html-validate, pinned in `package.json` and installed with
 
 Analysis scope (identical for every tool): `src/`,
 `libraries/EspressoScaleBLE/`, `idf/main/`, and `idf/components/` (the
-project-owned components). ESP-IDF internals, `idf/managed_components/`,
-`idf/third_party/` and Arduino cores are out of scope.
+project-owned components). ESP-IDF internals and `idf/managed_components/`
+are out of scope.
 
 Concurrent host coverage runs real `std::thread` producers/readers under TSAN
 for control snapshots, safety flags/timers, OTA state and JSON parsing.
@@ -260,7 +260,7 @@ Workflow for the suggestions:
 The mapping file `scripts/iwyu-openbrewbyweight.imp` is intentionally empty: stock
 IWYU already maps the C standard headers to their C++ wrappers, and
 re-mapping them aborts IWYU. Add entries there only when IWYU repeatedly
-suggests something wrong for ESP-IDF/Arduino headers in this codebase, and
+suggests something wrong for ESP-IDF headers in this codebase, and
 document each one — note that `<stdint.h>` must **not** be mapped to
 `<cstdint>` (libstdc++ ships both as mutual wrappers and IWYU aborts on the
 double visibility).

@@ -19,9 +19,9 @@
 #include "OpenBrewByWeightNetworkSetup.h"
 #include "OpenBrewByWeightWebAccess.h"
 
-#include <WiFi.h>
 #include <esp_http_server.h>
-#include <DNSServer.h>
+#include <esp_wifi.h>
+#include "platform/OpenBrewByWeightWifiDriver.h"
 #include "OpenBrewByWeightRfCoex.h"
 
 #include "OpenBrewByWeightTaskProfiler.h"
@@ -685,9 +685,6 @@ class OpenBrewByWeightNetwork {
   uint32_t staReconnectIntervalMs_ = STA_RECONNECT_INTERVAL_MS;
   uint32_t extendedStatusAtMs_ = 0;
   uint32_t staRssiSampledAtMs_ = 0;
-  // Last STA disconnect reason/RSSI (packStaDisconnectDetail): written by the
-  // Arduino event task, consumed by the network task's STA_FAILED log.
-  std::atomic<int32_t> staDisconnectDetail_{0};
   uint32_t staConfirmDeadlineMs_ = 0;
   uint32_t restartRequestedAtMs_ = 0;
   bool ntpStarted_ = false;
@@ -729,7 +726,6 @@ class OpenBrewByWeightNetwork {
   bool startNetwork();
   NetworkSettingsSnapshot networkSettingsSnapshot();
   void startStation(const NetworkSettingsSnapshot &settings, uint32_t now);
-  static void applyStationAddressConfig(const NetworkSettingsSnapshot &settings);
   bool beginStationConnect(const NetworkSettingsSnapshot &settings, uint32_t now);
   void applyWifiPowerSave(bool apStarting = false);
   // mDNS responder (network-task-only ownership). ensureMdns() starts the
@@ -750,11 +746,10 @@ class OpenBrewByWeightNetwork {
   SetupPhase setupPhase() const;
   void serviceSoftApTeardown(const NetworkStatusSnapshot &status, uint32_t now);
   // Captive-portal DNS (wildcard A -> SoftAP IP) on UDP/53 while the SoftAP
-  // is up. Network task owns the lifecycle; replies come from the AsyncUDP
-  // callback inside the vendored component (processNextRequest is a stub).
+  // is up. Network task owns the lifecycle; replies come from the lwIP task
+  // (wifidrv::captiveDnsStart).
   void startCaptivePortalDns();
   void stopCaptivePortalDns();
-  DNSServer captiveDns_;
   bool captiveDnsActive_ = false;
   // Captive-portal exit ("skip"/"finish"): while set, OS connectivity probes
   // get their platform success response instead of the 302 to /setup, so the

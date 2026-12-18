@@ -11,9 +11,8 @@
     !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
 #include <esp_heap_caps.h>
 #include <esp_memory_utils.h>
-#ifdef ARDUINO
-#include <Arduino.h>
-#endif
+#include <OpenBrewByWeightClock.h>
+#include <esp_psram.h>
 #include <esp_attr.h>
 #endif
 
@@ -88,8 +87,8 @@ inline void *allocExternal(size_t bytes) {
   return detail::hostAllocationFails() ? nullptr : malloc(bytes);
 #else
   void *block = nullptr;
-#if defined(BOARD_HAS_PSRAM)
-  if (psramFound()) {
+#if CONFIG_SPIRAM
+  if (esp_psram_is_initialized()) {
     block = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   }
 #endif
@@ -349,8 +348,8 @@ inline HeapCapSnapshot sampleHeapCaps() {
   snap.internalFreeBlocks = static_cast<uint32_t>(internalInfo.free_blocks);
   snap.internalFragmentationPermille =
       heapFragmentationPermille(snap.internalFree, snap.internalLargest);
-#if defined(BOARD_HAS_PSRAM)
-  if (psramFound()) {
+#if CONFIG_SPIRAM
+  if (esp_psram_is_initialized()) {
     const uint32_t psramCaps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
     snap.psramTotal =
         static_cast<uint32_t>(heap_caps_get_total_size(psramCaps));

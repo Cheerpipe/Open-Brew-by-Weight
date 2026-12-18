@@ -981,7 +981,7 @@ if (!domain.includes('BUZZER_SUPPORT_ENABLED = OPEN_BREW_BY_WEIGHT_ENABLE_BUZZER
         'BUZZER_SUPPORT_ENABLED ? AlertOutputChannel::BUZZER_ONLY') ||
     !domain.includes('static_cast<uint8_t>(DEFAULT_ALERT_OUTPUT_CHANNEL)') ||
     !buzzer.includes('requestTone') ||
-    !buzzerPassive.includes('ledcAttach') ||
+    !buzzerPassive.includes('ledc_channel_config(') ||
     !rtttlParser.includes('parseRtttlBounded') ||
     !buzzerPatterns.includes('BUZZER_ECHO_INVERTED_NOTES') ||
     buzzerPatterns.includes('buzzerActiveSetTone') ||

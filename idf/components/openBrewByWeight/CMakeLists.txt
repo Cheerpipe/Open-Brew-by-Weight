@@ -14,11 +14,11 @@ set(OPEN_BREW_BY_WEIGHT_SRCS
   "${OPEN_BREW_BY_WEIGHT_DIR}/OpenBrewByWeightNetwork.cpp"
   "${OPEN_BREW_BY_WEIGHT_DIR}/OpenBrewByWeightOta.cpp"
   "${OPEN_BREW_BY_WEIGHT_DIR}/OpenBrewByWeightWebhook.cpp"
+  "${OPEN_BREW_BY_WEIGHT_DIR}/platform/OpenBrewByWeightWifiDriver.cpp"
   "${CMAKE_BINARY_DIR}/generated/OpenBrewByWeightWebAssetsGzip.cpp"
   "${CMAKE_BINARY_DIR}/generated/OpenBrewByWeightVersion.cpp")
 
 set(OPEN_BREW_BY_WEIGHT_REQUIRES
-  arduino-esp32
   EspressoScaleBLE
   OpenBrewByWeightBleRuntime)
 if(OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION STREQUAL "la_marzocco_cloud")
@@ -37,11 +37,21 @@ idf_component_register(
   INCLUDE_DIRS
     "${CMAKE_BINARY_DIR}/generated"
     "${OPEN_BREW_BY_WEIGHT_DIR}"
+    "${OPEN_BREW_BY_WEIGHT_DIR}/platform"
   REQUIRES
     ${OPEN_BREW_BY_WEIGHT_REQUIRES}
   PRIV_REQUIRES
     espressif__esp_websocket_client
     espressif__cjson
+    espressif__mdns
+    esp_netif
+    esp_event
+    lwip
+    esp_driver_gpio
+    esp_driver_ledc
+    esp_driver_tsens
+    esp_driver_usb_serial_jtag
+    esp_psram
     mbedtls
     nvs_flash
     esp_wifi
@@ -63,8 +73,8 @@ idf_component_register(
     soc
 )
 
-# set_arduino_panic_handler (relay open, crash record) runs only through
-# Arduino's esp_panic_handler wrapper, which its component does not link.
+# The panic hook (relay open, crash record) wraps esp_panic_handler
+# (__wrap_esp_panic_handler in OpenBrewByWeightMachineRelay.h).
 idf_build_set_property(LINK_OPTIONS "-Wl,--wrap=esp_panic_handler" APPEND)
 
 

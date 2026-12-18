@@ -56,11 +56,9 @@
 
   // Captive portal: wildcard DNS owned by the AP lifecycle, DHCP offers the
   // device as DNS, probe hosts 302 to /setup only while the AP is up.
-  if (!sdkconfigDefaults.split('\n').includes('CONFIG_ARDUINO_SELECTIVE_DNSServer=y')) {
-    throw new Error('The Arduino DNSServer component must be enabled for the captive portal');
-  }
-  if (!codeIncludes(network, 'captiveDns_.start(53,"*",ip)') ||
-      !networkHeader.includes('DNSServer captiveDns_;') ||
+  if (!codeIncludes(network, 'wifidrv::captiveDnsStart(SOFTAP_ADDRESS)') ||
+      !codeIncludes(wifiDriver, 'udp_bind(pcb,IP4_ADDR_ANY,53)') ||
+      !codeIncludes(wifiDriver, 'constbooladdress=qtype==1||qtype==255;') ||
       !codeIncludes(ensureApBlock, 'stopCaptivePortalDns()') ||
       !codeIncludes(ensureApBlock, 'startCaptivePortalDns()') ||
       !stopSoftApBlock.includes('stopCaptivePortalDns()') ||
@@ -71,7 +69,9 @@
         'Captive DNS must be wildcard, network-task owned, and paired with every AP teardown/raise path');
   }
   if (!codeIncludes(ensureApBlock,
-                    'WiFi.softAPConfig(ip,ip,IPAddress(255,255,255,0),(uint32_t)0,ip)')) {
+                    'wifidrv::softApStart(apSsid,settings.devicePassword,SOFTAP_ADDRESS)') ||
+      !codeIncludes(wifiDriver,
+                    'esp_netif_dhcps_option(g_ap,ESP_NETIF_OP_SET,ESP_NETIF_DOMAIN_NAME_SERVER,&offerDns')) {
     throw new Error('SoftAP DHCP must offer the device IP as the DNS server (option 6)');
   }
   const probeHosts = [

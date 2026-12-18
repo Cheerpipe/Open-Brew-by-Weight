@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compile Open Brew by Weight with ESP-IDF (Arduino-ESP32 as a component) into
+# Compile Open Brew by Weight with ESP-IDF into
 # build-idf/<hardware>--<machine>. This is the official supported firmware build.
 set -euo pipefail
 

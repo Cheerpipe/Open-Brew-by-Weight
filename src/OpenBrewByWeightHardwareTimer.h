@@ -17,7 +17,7 @@
 namespace openbrewbyweight {
 
 // A one-shot deadline backed by an ESP32 general-purpose hardware timer.
-// Its callback runs in interrupt context, independently of the Arduino loop,
+// Its callback runs in interrupt context, independently of the control loop,
 // the BLE worker, Wi-Fi, and the esp_timer service task.
 class IndependentSafetyTimer {
  public:
