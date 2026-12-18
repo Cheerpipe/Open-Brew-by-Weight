@@ -569,10 +569,10 @@ class TaskProfiler {
 #endif
 
  private:
-  void beginSnapshotWrite_() {
+  void beginSnapshotWrite_() OBBW_ACQUIRE(reportMutex_) {
     reportMutex_.lock();
   }
-  void endSnapshotWrite_() {
+  void endSnapshotWrite_() OBBW_RELEASE(reportMutex_) {
     reportMutex_.unlock();
   }
 #if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)

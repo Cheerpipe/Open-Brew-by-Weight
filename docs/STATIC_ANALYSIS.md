@@ -27,6 +27,7 @@ reduce coverage.
 | GCC `-fanalyzer` | `./scripts/gcc_analyzer` | `reports/gcc-analyzer/` | Fails on diagnostics in versioned code (builds with the analyzer enabled) |
 | Dead functions | `./scripts/dead-code-idf` | `reports/dead-code/` | Fails on any project function that no validated build uses (builds every validated variant without inlining) |
 | clang-tidy | `./scripts/static-tidy-idf` | `reports/static-tidy/` | Fails on in-scope diagnostics, parse errors, or a tool error |
+| Thread safety | `OPENBREWBYWEIGHT_TIDY_THREAD_SAFETY=1 ./scripts/static-tidy-idf` | `reports/static-tidy/`, or `--output-dir` | Fails on any broken locking rule; R2/R3 run it for every pair |
 | Include-What-You-Use | `./scripts/iwyu-idf` | `reports/iwyu/` | Advisory on suggestions: fails only when tooling is missing, the translation-unit audit fails, or nothing parses |
 
 The Web UI has its own opt-in lint, `./scripts/dev test lint`: ESLint,
@@ -199,7 +200,9 @@ What the script does:
 1. Rewrites the GCC compilation database into a clang-friendly one
    (`reports/static-tidy/compile_commands.json`): splices CMake `@response`
    files, drops GCC-only flags (`-fno-tree-*`, `-mdisable-hardware-atomics`,
-   `-fanalyzer`, `-mno-target-align`, `-freorder-blocks`, `-mlongcalls`, …),
+   `-fanalyzer`, `-fcallgraph-info`, `-mno-target-align`, `-freorder-blocks`,
+   `-mlongcalls`, …), ignores GCC-only warning names, force-includes
+   `scripts/esp_clang_picolibc_compat.h` for a picolibc attribute clang rejects,
    adds the explicit `-target xtensa-esp32s3-elf`, and uses the selected
    picolibc headers with the GCC sysroot and libstdc++ include paths.
 2. Runs esp-clang clang-tidy per translation unit, using the check set from
@@ -217,8 +220,7 @@ diagnostics follow the `HeaderFilterRegex` in `.clang-tidy`, mirrored by the scr
 
 `.clang-tidy` enables `bugprone-*`, `performance-*`,
 `clang-analyzer-core.*`/`cplusplus.*` and a few `modernize-*` checks with no
-check disabled, and the codebase is clean against all of them. Findings are
-fixed in the code, never silenced: the project uses no `// NOLINT` and no
+check disabled. Findings are fixed in the code, never silenced: the project uses no `// NOLINT` and no
 `#pragma GCC diagnostic` to hide warnings. To grow the set:
 
 1. Add the check to `Checks` in `.clang-tidy`.
@@ -232,7 +234,46 @@ ESP-IDF checkout itself). If you use `-fix`, review `git status` in **both**
 this repository and `$HOME/esp/esp-idf-v6.1.1` afterwards and revert any changes
 under `esp-idf/`.
 
-## 7. Running Include-What-You-Use
+## 7. Thread-safety analysis
+
+Clang can check the firmware's locking rules at compile time: which mutex
+guards which data, and which functions expect their caller to hold it. Breaking
+a rule is a build error in this analysis and costs nothing on the controller,
+because the annotations are empty for GCC.
+
+```sh
+OPENBREWBYWEIGHT_TIDY_THREAD_SAFETY=1 ./scripts/static-tidy-idf --arch n16r8 \
+  --build-dir build-idf/esp32-s3-relay-x1-speaker--la-marzocco-linea-micra \
+  --output-dir reports/thread-safety
+```
+
+It reads the same database as clang-tidy, so build the firmware first. A run
+takes seconds; the full output is in `thread-safety.txt` inside the output
+directory. R2 and R3 run it after each development build.
+
+The annotations live in `src/OpenBrewByWeightTaskMutex.h`:
+
+| Annotation | Use it for |
+|------------|------------|
+| `OBBW_GUARDED_BY(mutex)` | Data that may be read or written only while holding `mutex`. Declare the mutex before global data it guards. |
+| `OBBW_REQUIRES(mutex)` | A function its caller runs with `mutex` held: every `*Locked` helper. |
+| `OBBW_ACQUIRE(mutex)` / `OBBW_RELEASE(mutex)` | A function that takes or releases `mutex` for its caller. |
+
+```cpp
+TaskMutex mux_;
+LaMarzoccoRefusals refusals_ OBBW_GUARDED_BY(mux_);
+uint8_t refusedLocked(uint8_t commands) const OBBW_REQUIRES(mux_);
+```
+
+Annotate new data shared between tasks, and replace a "Protected by" comment
+with the annotation. Keep a comment for data that only one task touches: the
+analysis cannot check which task runs a function. It also does not cover
+`portMUX` critical sections, atomics or ISR code. Pass guarded data to a helper
+after taking the lock, not together with its mutex: the analysis cannot match a
+mutex received as a parameter with the data it guards. Host tests are not
+analyzed, since they set internal state directly on one thread.
+
+## 8. Running Include-What-You-Use
 
 ```sh
 ./scripts/dev build --hardware esp32-s3-relay-x1-speaker \
@@ -267,7 +308,7 @@ document each one — note that `<stdint.h>` must **not** be mapped to
 `<cstdint>` (libstdc++ ships both as mutual wrappers and IWYU aborts on the
 double visibility).
 
-## 8. Running Cppcheck and the GCC analyzer
+## 9. Running Cppcheck and the GCC analyzer
 
 ```sh
 cppcheck --version          # current release from PATH; see sections 2 or 3
@@ -350,14 +391,14 @@ next to the report. `--hardware` and `--machine` restrict a quick run to one
 pair; that run also reports functions only the other pairs use. A full run
 takes about ten minutes.
 
-## 9. Recommended order for a release check
+## 10. Recommended order for a release check
 
 ```sh
 ./scripts/dev validate --risk R3
 ./scripts/dev quality
 ```
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 - **`unknown argument '-mlongcalls'` / `unknown target`** — you are using a
   stock clang-tidy (Homebrew/apt) against the Xtensa database. Install

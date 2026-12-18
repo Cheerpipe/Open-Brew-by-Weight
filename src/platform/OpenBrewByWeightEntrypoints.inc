@@ -615,7 +615,10 @@ void startAfterBootRecovery() {
   // can emit; a missing partition degrades to latch-only auditing.
   {
     uint32_t auditPendingAfter = 0;
-    auditStoreBootOpen(auditLog, auditPendingAfter);
+    auditStoreBootOpen([](const AuditRecord &record) {
+      TaskLockGuard lock(debugLogMutex);
+      auditLog.adopt(record);
+    }, auditPendingAfter);
     if (auditStoreStatus().state == AuditStoreState::UNSUPPORTED) {
       logEmit(LogLevel::INFO, DebugCategory::SYSTEM,
               DebugCode::BOOT_SUBSYSTEM, BOOT_SUBSYSTEM_PERSISTENCE, 2);

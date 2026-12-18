@@ -573,8 +573,8 @@ class OpenBrewByWeightNetwork {
   };
   RecordIndexWork *recordIndexWork_ = nullptr;
   RecordIndexWork *recordIndexWork();
-  uint32_t recordsKeyNext_ = 0;  // under dataMux_
-  uint32_t nextRecordsKey() {
+  uint32_t recordsKeyNext_ OBBW_GUARDED_BY(dataMux_) = 0;
+  uint32_t nextRecordsKey() OBBW_REQUIRES(dataMux_) {
     recordsKeyNext_ = recordsKeyNext_ == UINT32_MAX ? 1 : recordsKeyNext_ + 1;
     return recordsKeyNext_;
   }
@@ -1125,7 +1125,7 @@ class OpenBrewByWeightNetwork {
   uint8_t beanconquerorEndpoint() const;
   bool companionLinkLogSub(CompanionLinkSlot &slot, const cJSON *frame) const;
   void companionLogService();
-  void companionLogApplyLocked(CompanionLinkSlot &link);
+  void companionLogApplyLocked(CompanionLinkSlot &link) OBBW_REQUIRES(dataMux_);
   bool companionLogBody(uint8_t &count, const CompanionLinkSlot &sent, bool logSwitch,
                         uint32_t &logLast, bool &logMore, uint32_t &logMiss);
   static bool companionCredentialsBody(uint8_t &count, uint32_t generation,

@@ -205,7 +205,7 @@ GATES = (
          r"\bsettingsPersistTask\(void\*\)",
          # serviceShotTracePool is partly inlined as a $part clone.
          (r"serviceShotTracePool", r"\bpersistShotStoreImage\(",
-          r"\bserviceStagedRecord\(")),
+          r"\bsaveStagedRecord\(")),
     Gate("ota_worker OTA transfer and commit", http_stack, r"::otaWorkerTask\(",
          OTA_WORK, {r"::(?:otaWorkerTask|drainOtaJobs|runOtaJob)\(": OTA_WORK}),
     # Queue full or no memory: the same work runs inline on the httpd task.

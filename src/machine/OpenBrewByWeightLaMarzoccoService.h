@@ -190,18 +190,18 @@ class OpenBrewByWeightLaMarzoccoService {
         outboundScaleInhibited();
   }
   bool sendSubscription(bool on = true);
-  void applyPushLocked(const LaMarzoccoObservation &update, uint32_t ingressAttempt);
-  bool mergeReadLocked(const LaMarzoccoObservation &update);
+  void applyPushLocked(const LaMarzoccoObservation &update, uint32_t ingressAttempt) OBBW_REQUIRES(mux_);
+  bool mergeReadLocked(const LaMarzoccoObservation &update) OBBW_REQUIRES(mux_);
   void serviceWebSocket();
   void stopWebSocket(bool release = false);
   bool serviceCompanion();
   bool companionCommand(LaMarzoccoCompanionCommandOp op, uint16_t value);
-  void leaveCompanionLocked(const char *reason, bool loss);
-  void dropCompanionFeedLocked();
-  bool companionFeedLiveLocked() const;
-  uint32_t companionIntentLocked(uint32_t afterCommand) const;
-  void recordCompanionIntentLocked(uint32_t command);
-  void refreshCompanionConfigLocked();
+  void leaveCompanionLocked(const char *reason, bool loss) OBBW_REQUIRES(mux_);
+  void dropCompanionFeedLocked() OBBW_REQUIRES(mux_);
+  bool companionFeedLiveLocked() const OBBW_REQUIRES(mux_);
+  uint32_t companionIntentLocked(uint32_t afterCommand) const OBBW_REQUIRES(mux_);
+  void recordCompanionIntentLocked(uint32_t command) OBBW_REQUIRES(mux_);
+  void refreshCompanionConfigLocked() OBBW_REQUIRES(mux_);
   void notifyCompanion() const {
     if (auto notify = companionNotify_.load()) notify();
   }
@@ -211,7 +211,7 @@ class OpenBrewByWeightLaMarzoccoService {
   void serviceBluetooth();
   void loadBleRecord();
   void saveBleRecord();
-  bool cloudDeliversLocked() const;
+  bool cloudDeliversLocked() const OBBW_REQUIRES(mux_);
   bool bleTokenDue();
   void requestBleToken();
   void storeBleToken(const cJSON *things, const char *serial);
@@ -246,7 +246,7 @@ class OpenBrewByWeightLaMarzoccoService {
   bool handOverToBle(const LaMarzoccoRequest &request);
   void logBleStay(uint32_t now);
   // Nothing of the cloud's may hold the worker while Bluetooth has a command due.
-  bool bleBusyWithCommandLocked() const {
+  bool bleBusyWithCommandLocked() const OBBW_REQUIRES(mux_) {
     const uint32_t now = millis();
     return bleCommands_ && ble_.state() != LaMarzoccoBleState::IDLE &&
         ((desiredPower_.present && tickReached(now, desiredPower_.retryAtMs)) ||
@@ -260,11 +260,11 @@ class OpenBrewByWeightLaMarzoccoService {
   }
   void serviceBleTest();                   // Temporary, with the members below.
   void finishBleTest(const char *result);
-  LaMarzoccoBleTestStatus bleTestStatus_;  // Protected by mux_, with the request.
+  LaMarzoccoBleTestStatus bleTestStatus_ OBBW_GUARDED_BY(mux_);
   bool bleTestRequested_ = false, bleTestLink_ = false;
   uint32_t bleTestStartedAtMs_ = 0, bleTestHoldAtMs_ = 0;
   BleOrder bleTestOrder_;
-  void adoptBleMachineLocked(const LaMarzoccoPersistedSettings &settings);
+  void adoptBleMachineLocked(const LaMarzoccoPersistedSettings &settings) OBBW_REQUIRES(mux_);
   void waitRetry(uint32_t delayMs);
   void execute(PendingRequest &pending);
   bool executeConnect(PendingRequest &pending);
@@ -307,23 +307,23 @@ class OpenBrewByWeightLaMarzoccoService {
   bool mayActNow(LaMarzoccoError &error, bool observation = false) const;
   bool cloudReachable(LaMarzoccoError &error) const;
   bool networkEligible(LaMarzoccoError &error, bool observation = false) const;  // Both.
-  LaMarzoccoStatus statusLocked() const;
-  bool liveSubscriptionLocked() const;
+  LaMarzoccoStatus statusLocked() const OBBW_REQUIRES(mux_);
+  bool liveSubscriptionLocked() const OBBW_REQUIRES(mux_);
   // Settings (`pending` non-zero) or power, as a live subscription pushes them.
   bool pushConfirms(uint8_t pending, const LaMarzoccoRequest &request, uint16_t targetDeciC,
                     LaMarzoccoPowerState power);
   // Which of these commands (preset setting bits, or kPowerCommand) the machine
   // refused after the cloud accepted them.
-  uint8_t refusedLocked(uint8_t commands) const;
+  uint8_t refusedLocked(uint8_t commands) const OBBW_REQUIRES(mux_);
   // Logs and forgets them; `before` holds the ones already refused once.
   uint8_t takeRefusals(uint8_t commands, uint8_t before);
-  bool queueLocked(const LaMarzoccoRequest &request);
-  void qualifyBackflushLocked();
-  bool backflushReadyLocked() const;
-  bool backflushAbandonedLocked() const;
-  bool cleaningBlocksLocked(const LaMarzoccoRequest &request) const;
+  bool queueLocked(const LaMarzoccoRequest &request) OBBW_REQUIRES(mux_);
+  void qualifyBackflushLocked() OBBW_REQUIRES(mux_);
+  bool backflushReadyLocked() const OBBW_REQUIRES(mux_);
+  bool backflushAbandonedLocked() const OBBW_REQUIRES(mux_);
+  bool cleaningBlocksLocked(const LaMarzoccoRequest &request) const OBBW_REQUIRES(mux_);
   MachinePhysicalStartDisposition physicalStartLocked(
-      MachineBackflushPermit *permit);
+      MachineBackflushPermit *permit) OBBW_REQUIRES(mux_);
   // Anomaly gating runs while the caller holds mux_ (which serializes the
   // latch); reportMuxWaitAnomaly must run after unlock so logging never
   // nests inside mux_, with the holder attribution gathered under the lock.
@@ -354,22 +354,22 @@ class OpenBrewByWeightLaMarzoccoService {
   void deferPower(const LaMarzoccoRequest &request,
                   LaMarzoccoError error, uint32_t delayMs,
                   bool retryable = true, bool exhausted = false);
-  void dropPowerLocked(const char *reason);
+  void dropPowerLocked(const char *reason) OBBW_REQUIRES(mux_);
   mutable TaskMutex mux_;
-  LaMarzoccoPersistedSettings config_ = {};
-  bool manualPower_ = false;  // Protected by mux_; see publishManualPower().
-  LaMarzoccoPersistedSettings candidate_ = {};
-  PendingRequest pending_ = {};
-  DesiredTemperature desiredTemperature_ = {};
-  DesiredPower desiredPower_ = {};
-  PowerLog powerLog_ = {};
-  LaMarzoccoStatus published_ = {};
+  LaMarzoccoPersistedSettings config_ OBBW_GUARDED_BY(mux_) = {};
+  bool manualPower_ OBBW_GUARDED_BY(mux_) = false;  // see publishManualPower()
+  LaMarzoccoPersistedSettings candidate_ OBBW_GUARDED_BY(mux_) = {};
+  PendingRequest pending_ OBBW_GUARDED_BY(mux_) = {};
+  DesiredTemperature desiredTemperature_ OBBW_GUARDED_BY(mux_) = {};
+  DesiredPower desiredPower_ OBBW_GUARDED_BY(mux_) = {};
+  PowerLog powerLog_ OBBW_GUARDED_BY(mux_) = {};
+  LaMarzoccoStatus published_ OBBW_GUARDED_BY(mux_) = {};
   LaMarzoccoCloudCall pendingCloudCall_ = {};  // Cloud worker only.
   static constexpr uint8_t kPowerCommand = 1U << 3;  // Beside the LA_MARZOCCO_SET_* bits.
   // Cloud worker only: the key of the command last accepted, and of each kind.
   uint32_t acceptedCommand_ = 0, commandKeys_[4] = {};
-  LaMarzoccoRefusals refusals_ = {};  // Protected by mux_.
-  LaMarzoccoCloudCall publishedCloudCall_ = {};  // Protected by mux_.
+  LaMarzoccoRefusals refusals_ OBBW_GUARDED_BY(mux_) = {};
+  LaMarzoccoCloudCall publishedCloudCall_ OBBW_GUARDED_BY(mux_) = {};
   HeapLifecycleTracker tlsHeap_ = {};
   LaMarzoccoDiscoverySnapshot discovery_ = {};
   uint32_t configGeneration_ = 0;
@@ -380,11 +380,11 @@ class OpenBrewByWeightLaMarzoccoService {
   LaMarzoccoObservationFence observationFence_;
   MachineBackflushObservations backflush_;
   MachineBackflushSnapshot idleBackflush_;  // Control task only; see backflush().
-  uint32_t backflushUnsupervisedAtMs_ = 0;  // Under mux_; see qualifyBackflushLocked().
-  // Under mux_: when the cloud first reported a cleaning waiting for the
+  uint32_t backflushUnsupervisedAtMs_ OBBW_GUARDED_BY(mux_) = 0;  // see qualifyBackflushLocked()
+  // When the cloud first reported a cleaning waiting for the
   // paddle, or the last paddle use since; 0 once it runs or ends. Outlives a
   // lost connection.
-  uint32_t cleaningAwaitingAtMs_ = 0;
+  uint32_t cleaningAwaitingAtMs_ OBBW_GUARDED_BY(mux_) = 0;
   // Control task only, like idleBackflush_: backflush()'s slow path stores
   // its last locked snapshot here and the same task reads it on tryLock
   // misses, with count zeroed so no stale edges are re-served.
@@ -404,24 +404,24 @@ class OpenBrewByWeightLaMarzoccoService {
     return postedTemperaturePresent_ || postedPowerPresent_ ||
            postedFinishAttempt_ != 0;
   }
-  void applyPostedLocked();
+  void applyPostedLocked() OBBW_REQUIRES(mux_);
   // Control task only, like idleBackflush_: statusPoll() writes both under
   // mux_ and the same task reads them, so nothing else guards them.
   mutable LaMarzoccoStatus statusCache_ = {};
   mutable uint32_t statusCacheWrittenAtMs_ = 0;
-  // Under mux_: statusLocked() advances it on every read (see
+  // statusLocked() advances it on every read (see
   // laMarzoccoWarmingSince()).
-  mutable uint32_t warmingSinceUtcSec_ = 0;
+  mutable uint32_t warmingSinceUtcSec_ OBBW_GUARDED_BY(mux_) = 0;
   // Mirrors published_.powerState == OFF for the lock-free poll; written
   // under mux_ wherever published_.powerState changes.
   std::atomic<bool> powerOff_{false};
-  void mirrorPowerLocked() {
+  void mirrorPowerLocked() OBBW_REQUIRES(mux_) {
     powerOff_.store(published_.powerState == LaMarzoccoPowerState::OFF,
                     std::memory_order_release);
   }
   std::atomic<uint32_t> tokenIssuedAtMs_{0};
   std::atomic<bool> tokenAvailable_{false};
-  LaMarzoccoObservationStamp snapshotStamp_;  // Protected by mux_, captured at subscription.
+  LaMarzoccoObservationStamp snapshotStamp_ OBBW_GUARDED_BY(mux_);  // captured at subscription
   bool snapshotPending_ = false;
   bool active_ = false;
   TaskHandle_t task_ = nullptr;
@@ -429,7 +429,7 @@ class OpenBrewByWeightLaMarzoccoService {
   WorkBuffer *work_ = nullptr;
   WebSocketBuffer *websocket_ = nullptr;
   LaMarzoccoWebSocketStatus websocketStatus_;
-  bool websocketUnexpectedReconnect_ = false;  // Protected by mux_; survives pauses.
+  bool websocketUnexpectedReconnect_ OBBW_GUARDED_BY(mux_) = false;  // survives pauses
   uint8_t websocketAuthRecoveries_ = 0;  // Cloud owner; survives workspace parking.
   // laMarzoccoAccountKey of the account the cloud refused (NVS; 0 = none).
   // Read by begin(), then cloud owner. While it names the saved account a
@@ -450,7 +450,7 @@ class OpenBrewByWeightLaMarzoccoService {
   std::atomic<uint32_t> activityGeneration_{0};
   std::atomic<bool> clearSessionRequested_{false};
   bool wasNetworkReady_ = false;
-  // Companion route. Protected by mux_; the cloud task alone moves DIRECT to
+  // Companion route. The cloud task alone moves DIRECT to
   // PENDING, the full frame moves PENDING to COMPANION, and any side returns
   // to DIRECT. Without a link the route stays DIRECT and nothing here runs.
   struct CompanionFeed {
@@ -467,10 +467,10 @@ class OpenBrewByWeightLaMarzoccoService {
     bool lmSwitch = false, up = false, resultAccepted = false, flapping = false;
     bool syncHold = false;  // the companion is silent: no ping to miss
     bool release = false;  // the cloud worker frees the direct session once per switch
-  } companion_;
-  LaMarzoccoBleStatus bleStatus_;  // Protected by mux_; the cloud task writes it.
-  LaMarzoccoBleRecord bleRecord_;  // Protected by mux_, like the three below.
-  uint32_t bleRecordRetryAtMs_ = 0;
+  } companion_ OBBW_GUARDED_BY(mux_);
+  LaMarzoccoBleStatus bleStatus_ OBBW_GUARDED_BY(mux_);  // the cloud task writes it
+  LaMarzoccoBleRecord bleRecord_ OBBW_GUARDED_BY(mux_);
+  uint32_t bleRecordRetryAtMs_ OBBW_GUARDED_BY(mux_) = 0;
   // Cloud task only: since when the cloud has been steady, and the next time
   // the token may be requested again (0: not requested since the start).
   uint32_t cloudSteadySinceMs_ = 0, bleTokenRetryAtMs_ = 0;

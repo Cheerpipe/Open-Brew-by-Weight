@@ -30,6 +30,10 @@ The clang-tidy binary comes from Espressif's LLVM fork (esp-clang), which
 understands the xtensa-esp32s3 target. Override it with the ESP_CLANG_TIDY
 environment variable (full path to a clang-tidy executable).
 
+With OPENBREWBYWEIGHT_TIDY_THREAD_SAFETY=1 the script runs esp-clang's
+clang++ (next to clang-tidy) instead, with only -Wthread-safety enabled, and
+fails on any finding. R2/R3 validation runs this mode for every pair.
+
 $(obbw_flag_help)
 
 Examples:
@@ -96,6 +100,7 @@ python3 - "$compile_commands" "$output_path" "$ROOT" << 'PY'
 import json, os, shlex, subprocess, sys
 
 cc_path, out_dir, repo_root = sys.argv[1], sys.argv[2], sys.argv[3]
+compat = os.path.join(repo_root, "scripts", "esp_clang_picolibc_compat.h")
 patterns = [
     "src/*.cpp",
     "libraries/EspressoScaleBLE/src/*.cpp",
@@ -106,7 +111,8 @@ patterns = [
 ]
 drop_prefixes = ("-fno-tree-", "-fstrict-volatile-bitfields", "-fuse-ld=",
                  "-Wl,", "--param=", "-mdisable-hardware-", "-fanalyzer",
-                 "-specs=", "-mno-target-align", "-freorder-blocks", "-mlongcalls")
+                 "-specs=", "-mno-target-align", "-freorder-blocks", "-mlongcalls",
+                 "-fcallgraph-info")
 drop_two_token = ("--param", "-specs")
 
 def fnmatch_any(path):
@@ -217,6 +223,8 @@ for entry in db:
     # this project does not own; tidy would otherwise treat it as a parse
     # error for the whole translation unit.
     cleaned.append("-Wno-extern-c-compat")
+    # GCC-only warnings (for example -Wduplicated-cond) are unknown to clang.
+    cleaned += ["-Wno-unknown-warning-option", "-include", compat]
     out_entries.append({"directory": entry.get("directory"),
                         "file": src, "arguments": [args[0]] + cleaned})
 
@@ -236,6 +244,44 @@ sanitize_status=$?
 if [[ $sanitize_status -ne 0 ]]; then
   echo "Failed to sanitize $compile_commands." >&2
   exit 1
+fi
+
+if [[ "${OPENBREWBYWEIGHT_TIDY_THREAD_SAFETY:-0}" == "1" ]]; then
+  clang_bin="$(dirname -- "$tidy_bin")/clang++"
+  [[ -x "$clang_bin" ]] || {
+    echo "esp-clang clang++ not found next to $tidy_bin." >&2
+    exit 127
+  }
+  echo "Running the thread-safety analysis on in-scope sources..."
+  python3 - "$clang_bin" "$output_path" << 'PY'
+import json, os, subprocess, sys
+
+clang, out_dir = sys.argv[1], sys.argv[2]
+failed = 0
+db = json.load(open(os.path.join(out_dir, "compile_commands.json")))
+with open(os.path.join(out_dir, "thread-safety.txt"), "w") as log:
+    for entry in db:
+        args, kept, skip = entry["arguments"][1:], [], False
+        for tok in args:
+            if skip or tok == "-o":
+                skip = not skip
+                continue
+            kept.append(tok)
+        result = subprocess.run([clang, *kept, "-fsyntax-only", "-Wno-everything",
+                                 "-Werror=thread-safety", "-ferror-limit=0",
+                                 "-fno-color-diagnostics"], cwd=entry["directory"],
+                                capture_output=True, text=True)
+        output = result.stdout + result.stderr
+        log.write(f"== {entry['file']}\n{output}")
+        if result.returncode != 0:
+            failed += 1
+            print(f"FAILED: {entry['file']}\n{output}", end="")
+print(f"Thread-safety analysis: {len(db)} translation units, {failed} failed")
+sys.exit(1 if failed else 0)
+PY
+  status=$?
+  obbw_cli_save
+  exit $status
 fi
 
 echo "Running clang-tidy on in-scope sources..."

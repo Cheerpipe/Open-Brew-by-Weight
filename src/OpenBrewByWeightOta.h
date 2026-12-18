@@ -292,8 +292,8 @@ class OpenBrewByWeightOta {
 #endif
   OpenBrewByWeightOta() = default;
 
-  OtaResult finishFailure(OtaResult result);
-  bool sessionExpiredLocked(uint32_t now) const;
+  OtaResult finishFailure(OtaResult result) OBBW_REQUIRES(mutex_);
+  bool sessionExpiredLocked(uint32_t now) const OBBW_REQUIRES(mutex_);
   bool reconfirmStagedTag();
   bool verifySessionSha256() const;
   bool startSessionSha256();
@@ -303,12 +303,12 @@ class OpenBrewByWeightOta {
   bool persistSession();
   bool removeSessionJournal();
   void restoreSessionJournal();
-  void publishState() const;
-  void publishSnapshotLocked() const;
+  void publishState() const OBBW_REQUIRES(mutex_);
+  void publishSnapshotLocked() const OBBW_REQUIRES(mutex_);
   bool readBootState();
-  bool confirmRunningImageLocked();
+  bool confirmRunningImageLocked() OBBW_REQUIRES(mutex_);
   enum class RejectResult : uint8_t { REJECTED, NO_ALTERNATIVE, FAILED };
-  RejectResult rejectRunningImageLocked();
+  RejectResult rejectRunningImageLocked() OBBW_REQUIRES(mutex_);
 
   bool started_ = false;
   bool available_ = false;
@@ -350,7 +350,7 @@ class OpenBrewByWeightOta {
   // not force every consumer to include PSA Crypto internals.
   UniqueResource<void *, OtaSha256Deleter> sessionSha256_;
   uint32_t journaledBytes_ = 0;
-  mutable OtaStatusSnapshot publishedSnapshot_ = {};
+  mutable OtaStatusSnapshot publishedSnapshot_ OBBW_GUARDED_BY(publishedSnapshotMutex_) = {};
   // Kernel/atomic state stays in internal DRAM while the singleton's bulk
   // state (identity, tags, journal, scanner) lives in PSRAM BSS.
   static std::atomic<uint32_t> publishedFlags_;

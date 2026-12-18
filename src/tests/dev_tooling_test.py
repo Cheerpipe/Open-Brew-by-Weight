@@ -1181,7 +1181,7 @@ assert all(argv[:2] == ["env", f"OPENBREWBYWEIGHT_IDF_BUILD_ROOT={ROOT}/build-ga
 for risk_steps in (r2_steps, validate_language_steps(["src/web/app.js"]),
                    validate_language_steps([], verb="quality")):
     for name, argv in risk_steps:
-        if name.startswith(("idf-", "release-", "stack-", "cppcheck-")):
+        if name.startswith(("idf-", "release-", "stack-", "cppcheck-", "thread-safety-")):
             assert not any("build-idf/" in arg for arg in argv if "scripts/" not in arg), argv
 # The shipped (flag-free release) image of every pair builds in its own tree
 # and compares its own versioned baseline.
@@ -1208,7 +1208,14 @@ assert [name for name, _ in web_lane] == ["http-route-capacity", "web-budgets",
 assert [[name for name, _ in lane] for lane in pair_lanes] == [
     [f"{kind}-{hardware}--{machine}" for kind in kinds]
     for hardware, machine in dev_module["BUILD_PROFILES"]
-    for kinds in (("idf", "stack", "cppcheck"), ("release", "stack-release"))], pair_lanes
+    for kinds in (("idf", "stack", "thread-safety", "cppcheck"),
+                  ("release", "stack-release"))], pair_lanes
+# Every development tree also gets the esp-clang thread-safety pass.
+assert all(argv[:3] == ["env", "OPENBREWBYWEIGHT_TIDY_THREAD_SAFETY=1",
+                        "./scripts/static-tidy-idf"] and
+           argv[argv.index("--build-dir") + 1] == f"build-gate/{name[14:]}"
+           for lane in pair_lanes for name, argv in lane
+           if name.startswith("thread-safety-")), pair_lanes
 assert all("OPENBREWBYWEIGHT_CPPCHECK_RISK=1" in argv and
            "OPENBREWBYWEIGHT_CPPCHECK_CHANGED=src/web/app.js" in argv
            for lane in pair_lanes for name, argv in lane if name.startswith("cppcheck-"))

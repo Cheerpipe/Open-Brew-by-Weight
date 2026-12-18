@@ -468,29 +468,32 @@ ShotPresetBank presetBank;
 // All-zero defaults; touched at shot start/finalize and once per publish.
 OPEN_BREW_BY_WEIGHT_PSRAM_BSS BbwLearningBank bbwLearningBank;
 // Control-owned drip quick start; the settings_persist worker writes the
-// staged copy, guarded by bbwQuickStartMux.
-QuickStartRecord bbwQuickStart;
-QuickStartRecord bbwQuickStartStaged;
-bool bbwQuickStartPersistPending = false;
-bool bbwQuickStartPersistFailLatched = false;  // persist worker only
+// staged copy.
 TaskMutex bbwQuickStartMux;
+QuickStartRecord bbwQuickStart;
+QuickStartRecord bbwQuickStartStaged OBBW_GUARDED_BY(bbwQuickStartMux);
+bool bbwQuickStartPersistPending OBBW_GUARDED_BY(bbwQuickStartMux) = false;
+bool bbwQuickStartPersistFailLatched = false;  // persist worker only
 void stageBbwQuickStart();
 bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
                      bool postDripWeightValid);
-// Staged copy of bbwLearningBank for the settings_persist worker, guarded by
-// bbwLearningMux; saveBbwLearning sets its header.
-OPEN_BREW_BY_WEIGHT_PSRAM_BSS BbwLearningRecord bbwLearningStaged;
-bool bbwLearningPersistPending = false;
-bool bbwLearningPersistFailLatched = false;  // persist worker only
+// Staged copy of bbwLearningBank for the settings_persist worker;
+// saveBbwLearning sets its header.
 TaskMutex bbwLearningMux;
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS BbwLearningRecord bbwLearningStaged OBBW_GUARDED_BY(bbwLearningMux);
+bool bbwLearningPersistPending OBBW_GUARDED_BY(bbwLearningMux) = false;
+bool bbwLearningPersistFailLatched = false;  // persist worker only
 void stageBbwLearning();
 uint32_t shotStatisticsEpochNow();
 LastCycleSummary lastCycle;
+// The retained ring is task-only. A priority-inheriting mutex avoids disabling
+// interrupts while HTTP/CLI readers copy records from PSRAM.
+TaskMutex debugLogMutex;
 // Debug events are not a flash DMA source and are not added from an ISR.
-OPEN_BREW_BY_WEIGHT_PSRAM_BSS DebugRingBuffer debugLog;
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS DebugRingBuffer debugLog OBBW_GUARDED_BY(debugLogMutex);
 // Curated audit latch: classified rare events only, guarded by the same mutex
 // as the common ring so logEmitDetail captures both in one critical section.
-OPEN_BREW_BY_WEIGHT_PSRAM_BSS AuditLogLatch auditLog;
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS AuditLogLatch auditLog OBBW_GUARDED_BY(debugLogMutex);
 // Every warning and error, whatever the ring keeps, for the next boot
 // (OpenBrewByWeightLastWords.h); noted under debugLogMutex once armed.
 OPEN_BREW_BY_WEIGHT_PSRAM_NOINIT LastWords lastWords;
@@ -501,9 +504,6 @@ bool lastWordsArmed = false;
 // record so short bursts coalesce into one header commit.
 uint32_t auditFlushPendingSinceMs = 0;
 bool auditFlushBusy = false;
-// The retained ring is task-only. A priority-inheriting mutex avoids disabling
-// interrupts while HTTP/CLI readers copy records from PSRAM.
-TaskMutex debugLogMutex;
 LogLevel serialLogLevel = LogLevel::NONE;
 LogLevel ringRetainLogLevel = LogLevel::NONE;
 // Working copies: NVS/partition I/O copies through internal flash scratch
@@ -763,22 +763,21 @@ uint32_t shotStorePersistResultGeneration = 0;
 // leaves it behind, so retries keep flowing through the locked path.
 uint32_t shotStorePersistCleanGeneration = 0;
 // Staged BLE scan settings: the control loop publishes, the settings_persist
-// worker owns the durable NVS write. pending/intensity/result flags are
-// guarded by bleScanPersistMux. Every request id accepted since the last
+// worker owns the durable NVS write. Every request id accepted since the last
 // flush is covered by that combined save and reports PERSISTED in FIFO order;
 // a full ring drops the oldest id. Factory reset clears all staged state.
 constexpr uint8_t PENDING_BLE_SCAN_REQUEST_CAPACITY = 4;
 TaskMutex bleScanPersistMux;
-bool bleScanPersistPending = false;
-uint8_t bleScanPersistIntensity = 0;
-bool bleScanEnabledPersistPending = false;
-uint8_t bleScanPersistEnabled = 1;
-bool bleScanAutoScaleRecordPersistPending = false;
-bool bleScanPersistAutoScaleRecord = false;
-bool bleScanPersistResultReady = false;
-bool bleScanPersistResultOk = false;
-uint32_t pendingBleScanRequestIds[PENDING_BLE_SCAN_REQUEST_CAPACITY] = {};
-uint8_t pendingBleScanRequestIdCount = 0;
+bool bleScanPersistPending OBBW_GUARDED_BY(bleScanPersistMux) = false;
+uint8_t bleScanPersistIntensity OBBW_GUARDED_BY(bleScanPersistMux) = 0;
+bool bleScanEnabledPersistPending OBBW_GUARDED_BY(bleScanPersistMux) = false;
+uint8_t bleScanPersistEnabled OBBW_GUARDED_BY(bleScanPersistMux) = 1;
+bool bleScanAutoScaleRecordPersistPending OBBW_GUARDED_BY(bleScanPersistMux) = false;
+bool bleScanPersistAutoScaleRecord OBBW_GUARDED_BY(bleScanPersistMux) = false;
+bool bleScanPersistResultReady OBBW_GUARDED_BY(bleScanPersistMux) = false;
+bool bleScanPersistResultOk OBBW_GUARDED_BY(bleScanPersistMux) = false;
+uint32_t pendingBleScanRequestIds[PENDING_BLE_SCAN_REQUEST_CAPACITY] OBBW_GUARDED_BY(bleScanPersistMux) = {};
+uint8_t pendingBleScanRequestIdCount OBBW_GUARDED_BY(bleScanPersistMux) = 0;
 bool bleScanPersistFailLatched = false;
 uint32_t lastLoopAtMs = 0;
 uint32_t lastControlHousekeepingAtMs = UINT32_MAX;

@@ -20,7 +20,7 @@ subset of the applicable gates does not validate the change.
 | --- | --- | --- | --- |
 | R0 | Non-critical docs/meta | contract, link, and path checks | none |
 | R1 | Web UI, tests, tooling, pure logic | R0 + focused tests and generated assets | as identified |
-| R2 | BLE, network, persistence, OTA, build | full host + ASan/UBSan + TSAN + architecture + development and release images of every official validation profile pair | subsystem-dependent |
+| R2 | BLE, network, persistence, OTA, build | full host + ASan/UBSan + TSAN + architecture + development and release images of every official validation profile pair + the thread-safety analysis of each pair | subsystem-dependent |
 | R3 | Relay, machine, ISR, watchdog, boot, GPIO, partitions, remote control, unknown | R2 + Cppcheck `warning` check of the changed code + a no-inlining compile of the reference pair + build variants | HIL/manual required |
 | Release | Candidate firmware image | R3 + the quality gate, applicable soak, HIL and manual plan | required |
 
@@ -100,6 +100,12 @@ nesting limit) times the frames of the cycle; undeclared recursion or an
 unbounded dynamic frame on a gated path fails. A path over budget fails with its full call chain; shrink the
 deepest frames (for example a `PersistedSettings` copy on the stack) instead
 of raising a task stack.
+
+After each development build, R2/R3 also run the thread-safety analysis
+(`thread-safety-<pair>`): esp-clang compiles every firmware unit with
+`-Wthread-safety` and fails on any access to mutex-guarded data, or any call to
+a `*Locked` helper, without the mutex it declares. It needs Espressif's
+`esp-clang`. See [Thread-safety analysis](docs/STATIC_ANALYSIS.md#7-thread-safety-analysis).
 
 ## Size budgets and parallel work
 

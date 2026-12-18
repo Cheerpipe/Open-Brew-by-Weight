@@ -1172,43 +1172,46 @@ bool serviceBleScanPersist() {
 }
 
 // Worker side of a staged control record, on the idle cadence that is also
-// the retry backoff: saves a copy and reports a failing run once. The copy is
-// the worker's own, in internal RAM: flash I/O must not read PSRAM, and the
-// learning record does not fit this task's stack. Not inlined: it is a
-// root of the stack-depth gate.
+// the retry backoff: saves the worker's own copy and reports a failing run
+// once; false leaves the record staged again. The copy is in internal RAM:
+// flash I/O must not read PSRAM, and the learning record does not fit this
+// task's stack. Not inlined: it is a root of the stack-depth gate.
 template <typename Record, typename Save>
-__attribute__((noinline)) void serviceStagedRecord(TaskMutex &mux, bool &pending,
-                                                   const Record &staged, bool &failLatched,
-                                                   int32_t reason, Save save) {
-  static Record record;
-  mux.lock();
-  const bool due = pending;
-  record = staged;
-  pending = false;
-  mux.unlock();
-  if (!due) return;
-  if (save(record)) {
-    failLatched = false;
-    return;
-  }
-  if (!failLatched)
+__attribute__((noinline)) bool saveStagedRecord(Record &record, bool &failLatched,
+                                                int32_t reason, Save save) {
+  const bool saved = save(record);
+  if (!saved && !failLatched)
     addDebugEvent(DebugCategory::CONFIG, DebugCode::RUNTIME_PERSIST_FAILED, 0, reason);
-  failLatched = true;
-  mux.lock();
-  pending = true;
-  mux.unlock();
+  failLatched = !saved;
+  return saved;
 }
 
 void serviceBbwQuickStartPersist() {
-  serviceStagedRecord(bbwQuickStartMux, bbwQuickStartPersistPending, bbwQuickStartStaged,
-                      bbwQuickStartPersistFailLatched, RUNTIME_PERSIST_REASON_BBW_QUICK_START,
-                      saveQuickStart);
+  static QuickStartRecord record;
+  TaskLockGuard lock(bbwQuickStartMux);
+  if (!bbwQuickStartPersistPending) return;
+  record = bbwQuickStartStaged;
+  bbwQuickStartPersistPending = false;
+  lock.unlock();
+  if (saveStagedRecord(record, bbwQuickStartPersistFailLatched,
+                       RUNTIME_PERSIST_REASON_BBW_QUICK_START, saveQuickStart))
+    return;
+  TaskLockGuard retry(bbwQuickStartMux);
+  bbwQuickStartPersistPending = true;
 }
 
 void serviceBbwLearningPersist() {
-  serviceStagedRecord(bbwLearningMux, bbwLearningPersistPending, bbwLearningStaged,
-                      bbwLearningPersistFailLatched, RUNTIME_PERSIST_REASON_BBW_LEARNING,
-                      saveBbwLearning);
+  static BbwLearningRecord record;
+  TaskLockGuard lock(bbwLearningMux);
+  if (!bbwLearningPersistPending) return;
+  record = bbwLearningStaged;
+  bbwLearningPersistPending = false;
+  lock.unlock();
+  if (saveStagedRecord(record, bbwLearningPersistFailLatched,
+                       RUNTIME_PERSIST_REASON_BBW_LEARNING, saveBbwLearning))
+    return;
+  TaskLockGuard retry(bbwLearningMux);
+  bbwLearningPersistPending = true;
 }
 
 // Control-loop side: consume the worker's flush result, report the held

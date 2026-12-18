@@ -231,7 +231,9 @@ a `--development` budget build and the flag-free release image that ships,
 each checked against its own size baseline and, right after it, against the
 stack-depth gate of the destructive recovery paths, the settings_persist
 shot pool worker and the deepest httpd requests (see
-[Validation](../VALIDATION.md)). `--risk R3` also runs Cppcheck's
+[Validation](../VALIDATION.md)). Each development build also gets the
+[thread-safety analysis](STATIC_ANALYSIS.md#7-thread-safety-analysis), which
+needs esp-clang. `--risk R3` also runs Cppcheck's
 `warning` category on each pair, over only the translation units the change
 reaches: the changed sources and every unit whose build dependencies include
 a changed header. A change to `idf/`, the hardware or machine profiles, the
@@ -252,7 +254,7 @@ fails on an overrun.
 R2 and R3 run parallel lanes: one per host test preset (normal with the
 architecture check, ASan/UBSan, TSAN); the Web checks (route capacity, Web UI
 budgets, Web contracts); and, for each profile pair, a
-development lane (build, stack depth, Cppcheck on R3) and a release lane
+development lane (build, stack depth, thread-safety analysis, Cppcheck on R3) and a release lane
 (build, stack depth); R3 adds the `dead-code-compile` lane. The quality gate runs the Web UI budgets with the design
 preview, the dead-code check, and the same two lanes per pair (build and
 Cppcheck, release build). All six builds run in parallel, each with its share

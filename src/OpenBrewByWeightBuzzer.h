@@ -142,7 +142,7 @@ struct LocalBuzzer {
   }
 
  private:
-  bool canStartNowLocked() const {
+  bool canStartNowLocked() const OBBW_REQUIRES(mutex) {
     return (active == BuzzerPattern::NONE && activeCue == BuzzerCue::NONE) ||
            buzzerPatternIsPulseTrain(active) || (looping && rtttlPlayback);
   }
@@ -152,15 +152,15 @@ struct LocalBuzzer {
   bool deadlineReached(uint32_t nowMs) const;
   bool cancelPhaseTimer();
   bool armPhaseTimer(uint32_t delayMs);
-  void finish(uint32_t nowMs);
+  void finish(uint32_t nowMs) OBBW_REQUIRES(mutex);
   bool startPattern(BuzzerPattern pattern, uint32_t nowMs);
   bool startRtttl(const BuzzerToneCommand &cmd, uint32_t nowMs);
   void applySequenceNote(uint8_t index);
   void applyRtttlNote(uint8_t index);
   void clearPlayback();
   bool acceptLocked(BuzzerPattern pattern, BuzzerCue cue, uint32_t durationMs,
-                    bool rtttl, const BuzzerToneCommand *cmd);
-  void startPendingDrainedLocked(uint32_t nowMs);
+                    bool rtttl, const BuzzerToneCommand *cmd) OBBW_REQUIRES(mutex);
+  void startPendingDrainedLocked(uint32_t nowMs) OBBW_REQUIRES(mutex);
   static void phaseTimerCallback(void *arg);
 };
 

@@ -22,5 +22,5 @@ Checks: >
   modernize-loop-convert
 WarningsAsErrors: ''
 HeaderFilterRegex: >-
-  (^|/)src/(OpenBrewByWeight|openBrewByWeight|tests/)|libraries/EspressoScaleBLE/|idf/main/|idf/components/
+  (^|/)src/(([a-z]+/)?OpenBrewByWeight|openBrewByWeight|tests/)|libraries/EspressoScaleBLE/|idf/main/|idf/components/
 FormatStyle: none

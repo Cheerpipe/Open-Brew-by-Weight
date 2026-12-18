@@ -15,9 +15,25 @@
 #include <freertos/task.h>
 #endif
 
+// Clang thread-safety annotations: the compiler rejects an access that breaks
+// them (see docs/STATIC_ANALYSIS.md). Other compilers see nothing.
+#if defined(__clang__)
+#define OBBW_THREAD_ANNOTATION(x) __attribute__((x))
+#else
+#define OBBW_THREAD_ANNOTATION(x)
+#endif
+// Data that may be touched only while holding the mutex.
+#define OBBW_GUARDED_BY(mutex) OBBW_THREAD_ANNOTATION(guarded_by(mutex))
+// A function its caller runs with the mutex held, like every *Locked helper.
+#define OBBW_REQUIRES(...) OBBW_THREAD_ANNOTATION(requires_capability(__VA_ARGS__))
+// A function that takes or releases the mutex for its caller.
+#define OBBW_ACQUIRE(...) OBBW_THREAD_ANNOTATION(acquire_capability(__VA_ARGS__))
+#define OBBW_RELEASE(...) OBBW_THREAD_ANNOTATION(release_capability(__VA_ARGS__))
+#define OBBW_TRY_ACQUIRE(...) OBBW_THREAD_ANNOTATION(try_acquire_capability(__VA_ARGS__))
+
 namespace openbrewbyweight {
 
-class TaskMutex {
+class OBBW_THREAD_ANNOTATION(capability("mutex")) TaskMutex {
  public:
 #if defined(OPEN_BREW_BY_WEIGHT_TASK_MUTEX_HOST)
   // Per-thread observer for production-path lock-order/count assertions.
@@ -33,7 +49,7 @@ class TaskMutex {
   TaskMutex(const TaskMutex &) = delete;
   TaskMutex &operator=(const TaskMutex &) = delete;
 
-  void lock() {
+  void lock() OBBW_ACQUIRE() {
 #if defined(OPEN_BREW_BY_WEIGHT_TASK_MUTEX_HOST)
     mutex_.lock();
     if (hostObserver != nullptr) hostObserver(this, true);
@@ -43,7 +59,7 @@ class TaskMutex {
   }
 
   // Non-blocking acquire for owners that must never wait behind the holder.
-  bool tryLock() {
+  bool tryLock() OBBW_TRY_ACQUIRE(true) {
 #if defined(OPEN_BREW_BY_WEIGHT_TASK_MUTEX_HOST)
     if (!mutex_.try_lock()) return false;
     if (hostObserver != nullptr) hostObserver(this, true);
@@ -53,7 +69,7 @@ class TaskMutex {
 #endif
   }
 
-  void unlock() {
+  void unlock() OBBW_RELEASE() {
 #if defined(OPEN_BREW_BY_WEIGHT_TASK_MUTEX_HOST)
     if (hostObserver != nullptr) hostObserver(this, false);
     mutex_.unlock();
@@ -102,16 +118,18 @@ class TaskMutex {
 #endif
 };
 
-class TaskLockGuard {
+class OBBW_THREAD_ANNOTATION(scoped_lockable) TaskLockGuard {
  public:
-  explicit TaskLockGuard(TaskMutex &mutex) : mutex_(mutex) { mutex_.lock(); }
-  ~TaskLockGuard() {
+  explicit TaskLockGuard(TaskMutex &mutex) OBBW_ACQUIRE(mutex) : mutex_(mutex) {
+    mutex_.lock();
+  }
+  ~TaskLockGuard() OBBW_RELEASE() {
     if (locked_) {
       mutex_.unlock();
     }
   }
 
-  void unlock() {
+  void unlock() OBBW_RELEASE() {
     if (locked_) {
       mutex_.unlock();
       locked_ = false;

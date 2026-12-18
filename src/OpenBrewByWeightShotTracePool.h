@@ -989,10 +989,10 @@ class ShotTracePool {
 
   ShotTracePoolIndex &index_;
   mutable TaskMutex mux_;  // Leaf: index ring, dropped_, ready_.
-  uint32_t firstSerial_ = 0;
-  size_t count_ = 0;
-  uint32_t dropped_ = 0;
-  bool ready_ = false;
+  uint32_t firstSerial_ OBBW_GUARDED_BY(mux_) = 0;
+  size_t count_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t dropped_ OBBW_GUARDED_BY(mux_) = 0;
+  bool ready_ OBBW_GUARDED_BY(mux_) = false;
   std::atomic<size_t> end_;
   // Writer state, settings_persist worker only.
   uint32_t nextSequence_ = 1, floor_ = 1;
