@@ -824,8 +824,9 @@ LoopGapEpisodeTracker healthLoopGapEpisode;
 std::atomic<uint32_t> controlIterationStartedAtMs{0};
 TaskHandle_t controlTaskHandle = nullptr;
 TaskMutex loopStackMutex;
-LoopStackCapture loopStackCapture;    // health writes, under loopStackMutex
-LoopStackCapture healthIntervalStack;  // loop only
+// PSRAM: only tasks touch them, and only around a long block.
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS LoopStackCapture loopStackCapture;  // health, under the mutex
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS LoopStackCapture healthIntervalStack;  // loop only
 // Per-core tick occupancy of the open loop gap (TickOccupancyCore). Internal
 // DRAM: the tick hook reads it from IRAM, also while flash is busy.
 TickOccupancyCore tickOccupancy[2];
