@@ -772,6 +772,7 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
     value.replaceChildren(); delete value._key; build(!!busy)(status); return value.children;
   };
   const links = children => children.filter(n => n.tag === 'a').map(n => n.textContent);
+  const dimmed = children => children.filter(n => n.tag === 'a').map(n => !!n.inert);
   const admin = {crashCount: 2, crashState: 0, adminUnlocked: true};
   let children = render(admin);
   // A repeated paint of the same state keeps the links (and their focus) in place.
@@ -779,13 +780,13 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
   if (value.children !== children) throw new Error('An unchanged coredump row must not be rebuilt');
   if (children[0].textContent !== '2' || children[0].className !== 'stateFault' ||
       children.filter(n => n === ' - ').length !== 2 ||
-      links(children).join('|') !== 'download|empty') {
+      links(children).join('|') !== 'download|empty' || dimmed(children).some(Boolean)) {
     throw new Error('An admin session with crashes must show the red count plus both actions');
   }
   children = render({...admin, adminUnlocked: undefined});
   if (children[0].textContent !== '2' || children[0].className !== 'stateFault' ||
-      links(children).length) {
-    throw new Error('Without an admin session only the coredump counter may show');
+      links(children).join('|') !== 'download|empty' || !dimmed(children).every(Boolean)) {
+    throw new Error('Without an admin session the coredump actions must show dimmed');
   }
   children = render({crashCount: 2, crashState: 0, development: true});
   if (links(children).join('|') !== 'download|empty') {
@@ -809,8 +810,8 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
     throw new Error('Unsupported coredump storage must show neither count tone nor actions');
   }
   children = render(admin, true);
-  if (links(children).length) {
-    throw new Error('Coredump actions must hide while a download or empty run is busy');
+  if (links(children).join('|') !== 'download|empty' || !dimmed(children).every(Boolean)) {
+    throw new Error('Coredump actions must dim while a download or empty run is busy');
   }
   children = render({...admin, crashState: 2});
   if (children.at(-1).text !== ' (capture needs attention)' ||

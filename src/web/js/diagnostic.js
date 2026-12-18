@@ -1002,8 +1002,9 @@ function applyDiagnosticStatus(s) {
   R.syncAdminSessionUi(u);
   // Reads stay public; actions follow the firmware gate: Admin or the public
   // page for .diagGate, Admin alone for .adminGate.
-  for (const e of document.querySelectorAll(".diagGate,.adminGate"))
-    e.inert = !u && !s.development && (e.classList.contains("adminGate") || !R.diagnosticVisible);
+  const locked = !u && !s.development;
+  for (const e of document.querySelectorAll(".diagGate")) e.inert = locked && !R.diagnosticVisible;
+  for (const e of document.querySelectorAll(".adminGate")) e.inert = locked;
   const t = (i, v) => ($(i).textContent = v || "—");
   t("hFirmware", s.firmwareVersion);
   t("hFirmwareBuilt", R.firmwareBuilt(s));
