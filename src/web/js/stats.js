@@ -957,6 +957,7 @@ function statsBandLegend() {
       : ["spread", R.sub(__WEBUI_TEXT__("runtime.stats_legend_range"), [SPREAD_SHOTS])],
     ["guard g1", __WEBUI_TEXT__("runtime.stats_legend_guard_fast")],
     ["guard g2", __WEBUI_TEXT__("runtime.stats_legend_guard_slow")],
+    ["guard g3", __WEBUI_TEXT__("runtime.stats_legend_time_limit")],
   ];
 }
 // Consistency and Cut accuracy share one legend: the three sizes, then the
@@ -1233,8 +1234,11 @@ function missChart(root, c) {
   plot.setAttribute("aria-valuemax", n);
   seek(at, false);
 }
-// A guard-stopped shot: neutral under a dashed border in the guard's colour.
-const guardColor = (g) => (g === 1 ? "var(--gFast)" : "var(--gSlow)");
+// A guard-stopped shot: neutral under a dashed border in the guard's colour;
+// guard 3 is a time limit, whose shot would have reached its target, if ever,
+// after the time shown.
+const guardColor = (g) => ["", "var(--gFast)", "var(--gSlow)", "var(--mu)"][g],
+  arrivalLabel = (r, s) => (r.guard === 3 ? "≥ " : "") + R.axisLabel(r.arrivalS, s);
 function renderStatsConsistency(shots) {
   const root = $("statsConsistency");
   if (!root) return;
@@ -1285,7 +1289,7 @@ function renderStatsConsistency(shots) {
       R.sub(__WEBUI_TEXT__("runtime.consistency_pill"), [
         rows[i].number ?? i + 1,
         sec ? "" : " · " + shotPresetName(rows[i]),
-        R.axisLabel(rows[i].arrivalS, __WEBUI_TEXT__("runtime.s")),
+        arrivalLabel(rows[i], __WEBUI_TEXT__("runtime.s")),
         signed(rel[i]),
       ]),
     aria: __WEBUI_TEXT__("runtime.consistency_cursor"),
@@ -1389,7 +1393,7 @@ function renderStatsRecipeTiming(shots) {
       R.sub(__WEBUI_TEXT__("runtime.consistency_pill"), [
         rows[i].number ?? i + 1,
         several ? " · " + shotPresetName(rows[i]) : "",
-        R.axisLabel(rows[i].arrivalS, s),
+        arrivalLabel(rows[i], s),
         signed(vals[i]),
       ]),
     aria: __WEBUI_TEXT__("runtime.recipe_cursor"),
@@ -1399,8 +1403,8 @@ function renderStatsRecipeTiming(shots) {
 // Cut accuracy: how far each automatic stop of the chosen preset, or of
 // every preset with All, settled from its own shot's target, from the
 // header's "cut" series (oldest first). A bullseye settles exactly on the
-// target, as the Bullseye melody counts it; shots a guard stopped on purpose
-// are drawn but not scored. Past CUT_CLOSE_G a miss is amber, past CUT_FAR_G
+// target, as the Bullseye melody counts it; shots a guard or a time limit
+// stopped are drawn but not scored. Past CUT_CLOSE_G a miss is amber, past CUT_FAR_G
 // red.
 const CUT_CLOSE_G = 0.2,
   CUT_FAR_G = 0.5;

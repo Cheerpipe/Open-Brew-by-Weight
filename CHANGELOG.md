@@ -6,6 +6,14 @@ Web UI footer.
 
 ## Unreleased
 
+- **Slow shots stay on the Stats charts:** a shot that Max shot time stopped
+  before it reached its target now shows on the Stats charts instead of
+  quietly dropping out, drawn in gray with a dashed outline and labelled
+  **Max shot time**. Like a shot a guard stopped, it counts on the timing
+  charts, as a slow shot at the time it was stopped, and Cut accuracy shows
+  how far it fell short without counting it as a missed cut. With a companion or
+  the Home Assistant cards, update them too. See
+  [Shot history](docs/features/shot-history.md).
 - **Standby that doesn't give up:** when an automatic standby gets lost, the
   controller asks again every 30 minutes while the machine stays on. Losing the
   internet no longer restarts the idle count, and a cleaning left waiting for

@@ -200,6 +200,9 @@ ${deltaTypes}
   }
 };
 ${body(headerSource, 'uint8_t statsGuardStop(')}
+${body(headerSource, 'bool statsTimeLimit(')}
+${body(headerSource, 'uint8_t statsResult(')}
+${body(headerSource, 'uint16_t statsArrivalDs(')}
 ${body(headerSource, 'template <typename Value>')}
 ${body(headerSource, 'template <typename Value>\nbool appendStatsShared(')}
 ${body(headerSource, 'bool appendStatsDensity(')}

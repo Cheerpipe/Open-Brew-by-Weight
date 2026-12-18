@@ -73,6 +73,15 @@ against its own window instead: the axis shows **Window start** and
 **Window end**, and how many seconds before or after the window a shot reached
 its target. The chart appears once a shot has a measured arrival time.
 
+A shot that **Max shot time** stopped before it reached its target weight has
+no arrival time, but it still shows on the charts, because a shot that slow
+is exactly what the charts should reveal. When it ran past the window, the
+timing charts count it as **Slow** at the moment it was stopped, since it
+would have reached its target later still; the cursor's label reads, for
+example, **≥ 50 s**. One stopped before the window ended can't be judged on
+time, so only Cut accuracy shows it. On the column charts it is drawn in grey
+with a grey dashed outline, and the legend calls it **Max shot time**.
+
 A dot starts on the curve's highest point. Drag it along the curve, or focus
 the chart and use the arrow keys, to read a time and the share of your shots
 that reached their target within half a second of it; the dot and its label
@@ -84,8 +93,8 @@ shots landed on recipe, but how alike they are. It measures time, not weight:
 every shot already stops at its target weight, so what changes from shot to
 shot is how long it took to get there. A barista whose shots all run a little
 slow can still be very consistent. The chart looks at the same shots as the
-averages above, keeps those with an arrival time, and follows the same
-preset choice.
+averages above, keeps those with an arrival time or stopped by Max shot
+time, and follows the same preset choice.
 
 Each shot is a column, with the newest on the right; as new shots arrive, the
 older ones move left. The chart always has room for at least 10 columns; with
@@ -117,7 +126,8 @@ scale as the columns. It appears once three shots have been counted.
 A shot that a [fast or slow shot guard](fast-and-slow-shots.md) stopped is
 drawn in grey with a dashed outline, red when the guard let a fast shot run
 longer and blue when it ended a slow one early. It still counts: how long it
-took is part of how much your shots vary.
+took is part of how much your shots vary. A shot Max shot time stopped counts
+too, at the time it was stopped.
 
 The limits scale with your recipe, because one second matters more on a
 20-second ristretto than on a 45-second lungo. When the shots shown come from a
@@ -180,7 +190,7 @@ one, an up-to-date companion; with older versions it stays hidden.
 
 The **Cut accuracy** chart shows how close each automatic stop brought the
 cup to the target weight that shot was aiming for. It looks at the newest
-shots stopped by weight, of the chosen preset or of every preset with **All**,
+shots stopped by weight or by Max shot time, of the chosen preset or of every preset with **All**,
 as many as **Last 10**, **50** or **100** asks for. Each shot is measured
 against its own target, so a 36 g double and an 18 g single that each settled
 0.1 g heavy stand side by side at the same height, and changing a preset's
@@ -198,7 +208,9 @@ color how far they typically miss, with the newest stops counting the most.
 
 A shot that a fast or slow shot guard stopped on purpose, heavier or lighter
 than the target by design, is drawn in grey with a dashed outline and left out
-of the numbers, so it never counts as a missed cut. The numbers above the
+of the numbers, so it never counts as a missed cut. So is a shot Max shot time
+stopped short of its target: you see how far it fell short, but a slow shot
+is not a cutting error. The numbers above the
 chart sum up the rest: **Bullseyes**, how many of those shots landed exactly
 on the target; **Within ±0.2 g**, the share that landed that close; **Avg
 miss**, how far a cup typically settled from the target either way; and
