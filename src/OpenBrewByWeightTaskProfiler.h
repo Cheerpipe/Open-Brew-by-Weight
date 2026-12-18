@@ -350,7 +350,7 @@ class PhaseProfiler {
   std::atomic<bool> resetRequested_{false};
   const char *(*nameFor_)(uint8_t);
   mutable TaskMutex snapshotMutex_;
-  PhaseProfilerSnapshot<PHASE_COUNT> snapshot_ = {};
+  PhaseProfilerSnapshot<PHASE_COUNT> snapshot_ OBBW_GUARDED_BY(snapshotMutex_) = {};
 };
 
 using LoopPhaseProfiler = PhaseProfiler<LOOP_PHASE_COUNT>;
@@ -441,7 +441,7 @@ class TaskProfiler {
   ~TaskProfiler() { releaseWorkspace_(); }
 
   bool start(uint32_t nowMs) {
-    if (report_.state == TaskProfilerState::RUNNING) {
+    if (running_()) {
       return false;
     }
 #if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
@@ -508,14 +508,14 @@ class TaskProfiler {
   }
 
   bool stop(uint32_t nowMs) {
-    if (report_.state != TaskProfilerState::RUNNING) {
+    if (!running_()) {
       return false;
     }
 #if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
     if (static_cast<uint32_t>(nowMs - lastCaptureAtMs_) >= 100U) {
       sample_(nowMs);
     }
-    if (report_.state == TaskProfilerState::RUNNING) {
+    if (running_()) {
       finish_(TaskProfilerState::STOPPED, TaskProfilerStopReason::MANUAL,
               nowMs);
     }
@@ -527,13 +527,13 @@ class TaskProfiler {
 
   void service(uint32_t nowMs) {
 #if defined(ESP_PLATFORM) && !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
-    if (report_.state != TaskProfilerState::RUNNING) {
+    if (!running_()) {
       return;
     }
     if (static_cast<uint32_t>(nowMs - startedAtMs_) >=
         TASK_PROFILER_MAX_DURATION_MS) {
       sample_(nowMs);
-      if (report_.state == TaskProfilerState::RUNNING) {
+      if (running_()) {
         finish_(TaskProfilerState::STOPPED, TaskProfilerStopReason::TIMEOUT,
                 nowMs);
       }
@@ -569,6 +569,11 @@ class TaskProfiler {
 #endif
 
  private:
+  // Health task only: it alone writes the report.
+  bool running_() const {
+    reportMutex_.assertSoleWriter();
+    return report_.state == TaskProfilerState::RUNNING;
+  }
   void beginSnapshotWrite_() OBBW_ACQUIRE(reportMutex_) {
     reportMutex_.lock();
   }
@@ -722,7 +727,7 @@ class TaskProfiler {
     endSnapshotWrite_();
   }
 
-  void refreshReport_(uint32_t nowMs) {
+  void refreshReport_(uint32_t nowMs) OBBW_REQUIRES(reportMutex_) {
     if (workspace_ == nullptr) {
       return;
     }
@@ -844,7 +849,7 @@ class TaskProfiler {
   void releaseWorkspace_() {}
 #endif
 
-  TaskProfilerSnapshot &report_;
+  TaskProfilerSnapshot &report_ OBBW_GUARDED_BY(reportMutex_);
   std::atomic<bool> loopPhaseEnabled_{false};
   mutable TaskMutex reportMutex_;
 };

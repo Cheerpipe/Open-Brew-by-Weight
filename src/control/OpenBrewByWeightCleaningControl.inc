@@ -9,7 +9,7 @@ void configureCleaningProgram() {
 // The newest Full clean record says when the group was last cleaned and
 // whether cleaner may still be in it; none after a clear. Caller holds the
 // store mutex.
-void loadCleaningMemory() {
+void loadCleaningMemory() OBBW_REQUIRES(shotStoreMutex) {
   HistoryRecord record;
   const bool found =
       historyLog.copyNewest(record, 1U << static_cast<uint8_t>(HistoryType::CLEANING));

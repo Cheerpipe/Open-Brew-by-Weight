@@ -389,7 +389,7 @@ class ShotTrace {
   }
 
  private:
-  ShotTraceHeader &attachLocked_(const ShotTraceSnapshot &snapshot, uint32_t bootId) {
+  ShotTraceHeader &attachLocked_(const ShotTraceSnapshot &snapshot, uint32_t bootId) OBBW_REQUIRES(mux_) {
     ShotTraceBuffer &buffer = *capture_;
     ShotTraceHeader &header = buffer.header;
     header.formatVersion = SHOT_TRACE_FORMAT_VERSION;
@@ -420,7 +420,7 @@ class ShotTrace {
     return header;
   }
 
-  ShotTraceHeader &completeLocked_(const ShotKey &key, uint8_t endReason) {
+  ShotTraceHeader &completeLocked_(const ShotKey &key, uint8_t endReason) OBBW_REQUIRES(mux_) {
     ShotTraceBuffer &buffer = *capture_;
     ShotTraceHeader &header = buffer.header;
     header.magic = SHOT_TRACE_MAGIC;  // Completed: never recovered.
@@ -447,18 +447,20 @@ class ShotTrace {
   // other in-flight marker is cleared so it is never trusted later.
   bool recoverAtBoot(uint32_t resetReason, uint32_t &crashedBootId) {
     bool changed[2] = {};
+    bool recovered = false;
     {
       const TaskLockGuard lock(mux_);
       recoverLocked_(resetReason, crashedBootId, changed);
+      recovered = generation_ != 0;
     }
     for (size_t i = 0; i < 2; ++i)  // Without this a crash loop would recover it again.
       if (changed[i])
         shotTraceWriteBack(&shotTraceStore.buffers[i].header, sizeof(ShotTraceHeader));
-    return generation_ != 0;
+    return recovered;
   }
 
  private:
-  void recoverLocked_(uint32_t resetReason, uint32_t &crashedBootId, bool (&changed)[2]) {
+  void recoverLocked_(uint32_t resetReason, uint32_t &crashedBootId, bool (&changed)[2]) OBBW_REQUIRES(mux_) {
     const bool kept = shotTraceResetKeepsPsram(resetReason);
     for (size_t i = 0; i < 2; ++i) {
       ShotTraceBuffer &buffer = shotTraceStore.buffers[i];
@@ -805,7 +807,7 @@ class ShotTrace {
     }
   }
 
-  uint32_t timeOfLocked_(uint32_t nowMs) const {
+  uint32_t timeOfLocked_(uint32_t nowMs) const OBBW_REQUIRES(mux_) {
     const int32_t ms = ticksSince(nowMs, capture_->header.anchorMs);
     return ms <= 0 ? 0 : static_cast<uint32_t>(ms) > SHOT_TRACE_MS_MAX
                              ? SHOT_TRACE_MS_MAX : static_cast<uint32_t>(ms);
@@ -813,7 +815,7 @@ class ShotTrace {
 
   // Constant time. Verbose records stop at 75 %; decisions use the rest.
   void appendLocked_(uint32_t head, int16_t a, uint16_t b, bool more,
-                     int16_t moreA, uint16_t moreB, bool verbose, uint16_t moreHead = 0) {
+                     int16_t moreA, uint16_t moreB, bool verbose, uint16_t moreHead = 0) OBBW_REQUIRES(mux_) {
     ShotTraceBuffer &buffer = *capture_;
     uint16_t &count = buffer.header.eventCount;
     const size_t limit = verbose ? SHOT_TRACE_VERBOSE_LIMIT : SHOT_TRACE_EVENT_CAPACITY;
@@ -841,7 +843,7 @@ class ShotTrace {
   }
 
   // The lock-free counters, as complete() or the last append saw them.
-  void mirrorCountersLocked_() {
+  void mirrorCountersLocked_() OBBW_REQUIRES(mux_) {
     ShotTraceCounters &counters = capture_->counters;
     counters.readingsReceived = received_.load(std::memory_order_relaxed);
     counters.readingsAccepted = accepted_.load(std::memory_order_relaxed);
@@ -886,7 +888,7 @@ class ShotTrace {
   // First use of a recovered trace: the start check and the event checks
   // decide what is kept. A torn last append is dropped; anything else
   // inconsistent drops the whole trace.
-  bool verifyRecoveredLocked_() {
+  bool verifyRecoveredLocked_() OBBW_REQUIRES(mux_) {
     ShotTraceBuffer &buffer = *unverified_;
     unverified_ = nullptr;
     ShotTraceHeader &header = buffer.header;
@@ -915,7 +917,7 @@ class ShotTrace {
   // Latest occurrence per kind (per signal for states) with a repeat count,
   // which is counted here. The keys (preShotKind() plus the pre-shot states)
   // fit the capacity.
-  void notePreShotLocked_(ShotTracePreShot entry, uint32_t nowMs) {
+  void notePreShotLocked_(ShotTracePreShot entry, uint32_t nowMs) OBBW_REQUIRES(mux_) {
     const uint32_t code = entry.event.head;
     const bool state =
         code == static_cast<uint32_t>(ScaleProfileEvent::STATE_CHANGED) << 24;
@@ -945,11 +947,11 @@ class ShotTrace {
     return &buffer == &shotTraceStore.buffers[0] ? 0 : 1;
   }
   // begin()'s choice: an unsaved interrupted trace outranks an unsaved one.
-  int keepRank_(const ShotTraceBuffer &buffer) const {
+  int keepRank_(const ShotTraceBuffer &buffer) const OBBW_REQUIRES(mux_) {
     const size_t slot = slotOf_(buffer);
     return !unsaved_[slot] ? 0 : (buffer.header.flags & SHOT_TRACE_INTERRUPTED) ? 2 : 1;
   }
-  const ShotTraceBuffer *bufferOf_(uint32_t generation) const {
+  const ShotTraceBuffer *bufferOf_(uint32_t generation) const OBBW_REQUIRES(mux_) {
     for (size_t i = 0; i < 2; ++i)
       if (generation != 0 && generationOf_[i] == generation) return &shotTraceStore.buffers[i];
     return nullptr;
@@ -1016,16 +1018,16 @@ class ShotTrace {
   mutable TaskMutex mux_;
   std::atomic<bool> capturing_{false};
   std::atomic<bool> laMarzoccoSubscribed_{false};
-  ShotTraceBuffer *capture_ = &shotTraceStore.buffers[0];
-  ShotTraceBuffer *completed_ = &shotTraceStore.buffers[1];
-  uint32_t generation_ = 0;  // The last completion's; 0: none since boot.
+  ShotTraceBuffer *capture_ OBBW_GUARDED_BY(mux_) = &shotTraceStore.buffers[0];
+  ShotTraceBuffer *completed_ OBBW_GUARDED_BY(mux_) = &shotTraceStore.buffers[1];
+  uint32_t generation_ OBBW_GUARDED_BY(mux_) = 0;  // The last completion's; 0: none since boot.
   // Per buffer: its completion's generation (0: none, or a capture opened
   // over it) and whether the flash pool still has to take it.
-  uint32_t generationOf_[2] = {};
-  bool unsaved_[2] = {};
-  uint32_t tracesDropped_ = 0;
-  ShotTraceBuffer *unverified_ = nullptr;  // A recovered trace not yet checked.
-  size_t ringCount_ = 0;
+  uint32_t generationOf_[2] OBBW_GUARDED_BY(mux_) = {};
+  bool unsaved_[2] OBBW_GUARDED_BY(mux_) = {};
+  uint32_t tracesDropped_ OBBW_GUARDED_BY(mux_) = 0;
+  ShotTraceBuffer *unverified_ OBBW_GUARDED_BY(mux_) = nullptr;  // A recovered trace not yet checked.
+  size_t ringCount_ OBBW_GUARDED_BY(mux_) = 0;
   // Control-loop-owned (noteState, noteReading).
   bool stateKnown_[SHOT_TRACE_STATE_COUNT] = {};
   uint32_t stateValue_[SHOT_TRACE_STATE_COUNT] = {};

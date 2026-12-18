@@ -725,8 +725,8 @@ class ScaleProfiler {
     captureMux_.lock();
     partitionAvailable_ = available;
     if (loaded) adoptSavedHeaderLocked_(header);
-    captureMux_.unlock();
     stateAtomic_.store(state_, std::memory_order_release);
+    captureMux_.unlock();
 #endif
   }
 
@@ -777,9 +777,8 @@ class ScaleProfiler {
         pendingWork_ != ScaleProfilerWork::NONE && !workDispatched_) {
       work = pendingWork_;  // Re-dispatch after a failed enqueue.
     }
-    const ScaleProfilerState published = state_;
+    stateAtomic_.store(state_, std::memory_order_release);
     captureMux_.unlock();
-    stateAtomic_.store(published, std::memory_order_release);
     if (work != ScaleProfilerWork::NONE) {
       captureMux_.lock();
       if (pendingWork_ == work) workDispatched_ = true;
@@ -871,7 +870,10 @@ class ScaleProfiler {
       }
       case FlashPhase::SAVE_COMMIT: {
         ScaleProfileHeader header;
-        buildSaveHeader_(header);
+        {
+          const TaskLockGuard lock(captureMux_);
+          buildSaveHeader_(header);
+        }
         const void *staged = copyToFlashIoScratch(&header, sizeof(header));
         ok = staged != nullptr &&
              esp_partition_write(part, 0, staged, sizeof(header)) == ESP_OK;
@@ -957,8 +959,8 @@ class ScaleProfiler {
     flashInFlight_ = false;
     releaseWorkspaceLocked_();
     state_ = ScaleProfilerState::EMPTY;
-    captureMux_.unlock();
     stateAtomic_.store(state_, std::memory_order_release);
+    captureMux_.unlock();
     return true;
   }
 
@@ -998,6 +1000,8 @@ class ScaleProfiler {
     const bool live = stillUsable && state_ == ScaleProfilerState::RECORDING;
     downloadLive_ = live;
     if (live) freezeLiveWindowLocked_();
+    uint64_t *const index = index_;
+    const uint32_t count = indexCount_;
     captureMux_.unlock();
     if (!stillUsable) {
       downloadLease_.store(0, std::memory_order_release);
@@ -1007,12 +1011,12 @@ class ScaleProfiler {
       // Records stay put in the ring, so keys are copied in short lock
       // holds and only the copies are sorted; the health worker never
       // rebuilds the index while the lease is held.
-      for (uint32_t offset = 0; offset < indexCount_;) {
+      for (uint32_t offset = 0; offset < count;) {
         const TaskLockGuard lock(captureMux_);
-        const uint32_t end = std::min<uint32_t>(offset + 32U, indexCount_);
-        for (; offset < end; ++offset) index_[offset] = indexKeyLocked_(offset);
+        const uint32_t end = std::min<uint32_t>(offset + 32U, count);
+        for (; offset < end; ++offset) index[offset] = indexKeyLocked_(offset);
       }
-      std::sort(index_, index_ + indexCount_);
+      std::sort(index, index + count);
     }
     return true;
   }
@@ -1147,8 +1151,8 @@ class ScaleProfiler {
     flashPhase_ = FlashPhase::IDLE;
     pendingWork_ = ScaleProfilerWork::NONE;
     workDispatched_ = false;
-    captureMux_.unlock();
     stateAtomic_.store(state_, std::memory_order_release);
+    captureMux_.unlock();
     downloadLease_.store(0, std::memory_order_release);
   }
   bool hostStartNoFlash(uint32_t nowMs) {
@@ -1157,15 +1161,15 @@ class ScaleProfiler {
     savedRecordCount_ = 0;
     const bool ok = allocateWorkspaceLocked_();
     if (ok) beginRecordingLocked_(nowMs);
-    captureMux_.unlock();
     stateAtomic_.store(state_, std::memory_order_release);
+    captureMux_.unlock();
     return ok;
   }
   void hostStop(ScaleProfilerStopReason reason, uint32_t nowMs) {
     captureMux_.lock();
     stopLocked_(reason, nowMs);
-    captureMux_.unlock();
     stateAtomic_.store(state_, std::memory_order_release);
+    captureMux_.unlock();
   }
   void hostServiceIdle(uint32_t nowMs) {
     (void)service(ScaleProfilerRequest::NONE, nowMs);
@@ -1283,30 +1287,31 @@ class ScaleProfiler {
 
 #endif
 
-  bool downloadTargetLocked() const {
+  bool downloadTargetLocked() const OBBW_REQUIRES(captureMux_) {
     return (state_ == ScaleProfilerState::STOPPED && workspace_ != nullptr &&
             indexReady_) ||
            (state_ == ScaleProfilerState::RECORDING && index_ != nullptr) ||
            (state_ == ScaleProfilerState::SAVED && savedRecordCount_ != 0);
   }
 
-  bool ramDownloadLocked_() const {
+  bool ramDownloadLocked_() const OBBW_REQUIRES(captureMux_) {
     return workspace_ != nullptr && index_ != nullptr && (indexReady_ || downloadLive_) &&
            downloadLease_.load(std::memory_order_relaxed) == generation_;
   }
 
   // The record at absolute append position `at` (counted from 0).
-  const ScaleProfileRecord &recordAtLocked_(uint32_t at) const {
+  const ScaleProfileRecord &recordAtLocked_(uint32_t at) const OBBW_REQUIRES(captureMux_) {
     return records_[at % SCALE_PROFILE_RECORD_CAPACITY];
   }
-  uint32_t indexedAtLocked_(uint32_t index) const {
+  uint32_t indexedAtLocked_(uint32_t index) const OBBW_REQUIRES(captureMux_) {
     return indexStart_ +
            static_cast<uint32_t>(index_[index] & (SCALE_PROFILE_RECORD_CAPACITY - 1U));
   }
-  const ScaleProfileRecord &indexedRecordLocked_(uint32_t index) const {
+  const ScaleProfileRecord &indexedRecordLocked_(uint32_t index) const
+      OBBW_REQUIRES(captureMux_) {
     return recordAtLocked_(indexedAtLocked_(index));
   }
-  uint64_t indexKeyLocked_(uint32_t offset) const {
+  uint64_t indexKeyLocked_(uint32_t offset) const OBBW_REQUIRES(captureMux_) {
     return scaleProfileRecordTimeMs(recordAtLocked_(indexStart_ + offset))
                << SCALE_PROFILE_INDEX_OFFSET_BITS |
            offset;
@@ -1314,7 +1319,7 @@ class ScaleProfiler {
 
   // The live window leaves the oldest slots to the writer and freezes the
   // counters the export header reports.
-  void freezeLiveWindowLocked_() {
+  void freezeLiveWindowLocked_() OBBW_REQUIRES(captureMux_) {
     indexCount_ = std::min<uint32_t>(
         recordCount_, SCALE_PROFILE_RECORD_CAPACITY - SCALE_PROFILE_LIVE_HEADROOM);
     indexStart_ = written_ - indexCount_;
@@ -1329,7 +1334,7 @@ class ScaleProfiler {
   // Caller holds captureMux_ and has already verified state/preamble fields.
   // The ring never refuses a record: once full, the oldest is overwritten.
   void appendLocked_(const ScaleProfileRecord &record, uint32_t nowMs,
-                     uint32_t ageMs = 0) {
+                     uint32_t ageMs = 0) OBBW_REQUIRES(captureMux_) {
     ScaleProfileRecord stamped = record;
     const uint64_t atMs = elapsedAt_(nowMs) - ageMs;
     stamped.ordinal = (++written_ & ((1UL << SCALE_PROFILE_ORDINAL_BITS) - 1U)) |
@@ -1400,12 +1405,11 @@ class ScaleProfiler {
         }
       }
     }
-    const ScaleProfilerState published = state_;
+    stateAtomic_.store(state_, std::memory_order_release);
     captureMux_.unlock();
-    stateAtomic_.store(published, std::memory_order_release);
   }
 
-  ScaleProfilerWork beginStartLocked_(uint32_t nowMs) {
+  ScaleProfilerWork beginStartLocked_(uint32_t nowMs) OBBW_REQUIRES(captureMux_) {
     if (state_ == ScaleProfilerState::RECORDING ||
         state_ == ScaleProfilerState::PREPARING) {
       return ScaleProfilerWork::NONE;  // Retry never restarts an active session.
@@ -1445,7 +1449,7 @@ class ScaleProfiler {
     return ScaleProfilerWork::NONE;
   }
 
-  ScaleProfilerWork beginDeleteLocked_() {
+  ScaleProfilerWork beginDeleteLocked_() OBBW_REQUIRES(captureMux_) {
     if (state_ != ScaleProfilerState::STOPPED && state_ != ScaleProfilerState::SAVED) {
       return ScaleProfilerWork::NONE;
     }
@@ -1479,7 +1483,7 @@ class ScaleProfiler {
     return ScaleProfilerWork::NONE;
   }
 
-  void beginRecordingLocked_(uint32_t nowMs) {
+  void beginRecordingLocked_(uint32_t nowMs) OBBW_REQUIRES(captureMux_) {
     // Records past the append count are never read, so only the header and
     // the observation cache are reset: the ring is not rewritten under the
     // capture lock, and no 1 KiB header temporary reaches the stack.
@@ -1517,7 +1521,7 @@ class ScaleProfiler {
     header.startWallUtcSec = utcStartSec;
   }
 
-  void stopLocked_(ScaleProfilerStopReason reason, uint32_t nowMs) {
+  void stopLocked_(ScaleProfilerStopReason reason, uint32_t nowMs) OBBW_REQUIRES(captureMux_) {
     if (state_ != ScaleProfilerState::RECORDING) return;
     ScaleProfileRecord terminal;
     terminal.kind = static_cast<uint16_t>(ScaleProfileEvent::PROFILE_STOP);
@@ -1544,14 +1548,14 @@ class ScaleProfiler {
     workspace_->header.eventCount = eventCount_;
   }
 
-  int64_t elapsedAt_(uint32_t nowMs) const {
+  int64_t elapsedAt_(uint32_t nowMs) const OBBW_REQUIRES(captureMux_) {
     // Readers/producers may have sampled millis just before the owner tick.
     return static_cast<int64_t>(elapsedMs_) +
            ticksSince(nowMs, clockAtMs_);
   }
 
   ScaleProfilerWork servicePersistenceLocked_(uint32_t nowMs,
-                                              ScaleProfilerWork work) {
+                                              ScaleProfilerWork work) OBBW_REQUIRES(captureMux_) {
     if (state_ == ScaleProfilerState::SAVED &&
         persistence_ == ScaleProfilerPersistence::SAVED &&
         downloadLease_.load(std::memory_order_relaxed) == 0 &&
@@ -1603,7 +1607,7 @@ class ScaleProfiler {
   }
 
   // Stopped trace: time order, append order between equal times.
-  void buildIndexLocked_() {
+  void buildIndexLocked_() OBBW_REQUIRES(captureMux_) {
     indexCount_ = recordCount_;
     indexStart_ = written_ - recordCount_;
     for (uint32_t offset = 0; offset < indexCount_; ++offset)
@@ -1611,10 +1615,10 @@ class ScaleProfiler {
     std::sort(index_, index_ + indexCount_);
   }
 
-  // Reads are safe without the capture mutex: save work only runs while the
-  // frozen STOPPED generation is pinned, and Start/Delete cannot replace it
-  // while the save is in flight.
+  // Save work only runs while the frozen STOPPED generation is pinned, and
+  // Start/Delete cannot replace it while the save is in flight.
   size_t gatherChunk_(uint8_t *out, size_t startIndex) const {
+    const TaskLockGuard lock(captureMux_);
     if (startIndex >= flashSave_.recordCount) return 0;
     const size_t count =
         std::min(FLASH_IO_CHUNK_BYTES / SCALE_PROFILE_RECORD_BYTES,
@@ -1627,7 +1631,7 @@ class ScaleProfiler {
     return count;
   }
 
-  void buildSaveHeader_(ScaleProfileHeader &header) const {
+  void buildSaveHeader_(ScaleProfileHeader &header) const OBBW_REQUIRES(captureMux_) {
     header = workspace_->header;
     header.recordCount = flashSave_.recordCount;
     header.payloadBytes = flashSave_.payloadBytes;
@@ -1641,7 +1645,7 @@ class ScaleProfiler {
     header.checksum = flashSave_.checksum;
   }
 
-  void adoptSavedHeaderLocked_(const ScaleProfileHeader &header) {
+  void adoptSavedHeaderLocked_(const ScaleProfileHeader &header) OBBW_REQUIRES(captureMux_) {
     state_ = ScaleProfilerState::SAVED;
     persistence_ = ScaleProfilerPersistence::SAVED;
     savedRecordCount_ = header.recordCount;
@@ -1655,7 +1659,7 @@ class ScaleProfiler {
     ++generation_;
   }
 
-  bool allocateWorkspaceLocked_() {
+  bool allocateWorkspaceLocked_() OBBW_REQUIRES(captureMux_) {
     if (workspace_ != nullptr) return true;
     void *block = allocExternal(sizeof(Workspace));
     if (block == nullptr) return false;
@@ -1665,7 +1669,7 @@ class ScaleProfiler {
     return true;
   }
 
-  void releaseWorkspaceLocked_() {
+  void releaseWorkspaceLocked_() OBBW_REQUIRES(captureMux_) {
     if (workspace_ != nullptr) {
       heapCapsFree(workspace_);
       workspace_ = nullptr;
@@ -1690,44 +1694,44 @@ class ScaleProfiler {
   mutable TaskMutex resultMux_;
   std::atomic<ScaleProfilerState> stateAtomic_{ScaleProfilerState::EMPTY};
   std::atomic<uint32_t> downloadLease_{0};
-  ScaleProfileContextProvider contextProvider_ = nullptr;
-  Workspace *workspace_ = nullptr;
-  ScaleProfileRecord *records_ = nullptr;
-  uint64_t *index_ = nullptr;
-  ScaleProfilerState state_ = ScaleProfilerState::EMPTY;
-  ScaleProfilerPersistence persistence_ = ScaleProfilerPersistence::NONE;
-  ScaleProfilerStopReason stopReason_ = ScaleProfilerStopReason::NONE;
-  ScaleProfilerError lastError_ = ScaleProfilerError::NONE;
-  FlashPhase flashPhase_ = FlashPhase::IDLE;
-  FlashSaveState flashSave_;
-  uint32_t flashGeneration_ = 0;
-  bool flashInFlight_ = false;
-  bool pendingStartAfterInvalidate_ = false;
-  bool indexReady_ = false;
-  bool downloadLive_ = false;
-  bool partitionAvailable_ = false;
-  ScaleProfilerWork pendingWork_ = ScaleProfilerWork::NONE;
-  bool workDispatched_ = false;
+  ScaleProfileContextProvider contextProvider_ OBBW_GUARDED_BY(captureMux_) = nullptr;
+  Workspace *workspace_ OBBW_GUARDED_BY(captureMux_) = nullptr;
+  ScaleProfileRecord *records_ OBBW_GUARDED_BY(captureMux_) = nullptr;
+  uint64_t *index_ OBBW_GUARDED_BY(captureMux_) = nullptr;
+  ScaleProfilerState state_ OBBW_GUARDED_BY(captureMux_) = ScaleProfilerState::EMPTY;
+  ScaleProfilerPersistence persistence_ OBBW_GUARDED_BY(captureMux_) = ScaleProfilerPersistence::NONE;
+  ScaleProfilerStopReason stopReason_ OBBW_GUARDED_BY(captureMux_) = ScaleProfilerStopReason::NONE;
+  ScaleProfilerError lastError_ OBBW_GUARDED_BY(captureMux_) = ScaleProfilerError::NONE;
+  FlashPhase flashPhase_ OBBW_GUARDED_BY(captureMux_) = FlashPhase::IDLE;
+  FlashSaveState flashSave_;  // the persistence worker's while flashInFlight_
+  uint32_t flashGeneration_ OBBW_GUARDED_BY(captureMux_) = 0;
+  bool flashInFlight_ OBBW_GUARDED_BY(captureMux_) = false;
+  bool pendingStartAfterInvalidate_ OBBW_GUARDED_BY(captureMux_) = false;
+  bool indexReady_ OBBW_GUARDED_BY(captureMux_) = false;
+  bool downloadLive_ OBBW_GUARDED_BY(captureMux_) = false;
+  bool partitionAvailable_ OBBW_GUARDED_BY(captureMux_) = false;
+  ScaleProfilerWork pendingWork_ OBBW_GUARDED_BY(captureMux_) = ScaleProfilerWork::NONE;
+  bool workDispatched_ OBBW_GUARDED_BY(captureMux_) = false;
   std::atomic<bool> autoStart_{false};
-  uint32_t generation_ = 0;
-  uint32_t sessionId_ = 0;
-  uint32_t written_ = 0;      // Appends this session; wraps with the ring.
-  uint32_t recordCount_ = 0;  // Records held: min(written_, capacity).
-  uint32_t indexStart_ = 0;   // Append position the index offsets count from.
-  uint32_t indexCount_ = 0;
-  uint32_t savedRecordCount_ = 0;
-  uint32_t omittedCount_ = 0;
-  uint32_t weightCount_ = 0;
-  uint32_t eventCount_ = 0;
-  uint32_t lostCount_ = 0;
-  uint64_t durationMs_ = 0;
-  uint64_t elapsedMs_ = 0;
-  uint32_t clockAtMs_ = 0;
-  uint32_t saveRetryAtMs_ = 0;
-  uint8_t saveRetries_ = 0;
-  bool resultReady_ = false;
-  bool resultOk_ = false;
-  uint32_t resultGeneration_ = 0;
+  uint32_t generation_ OBBW_GUARDED_BY(captureMux_) = 0;
+  uint32_t sessionId_ OBBW_GUARDED_BY(captureMux_) = 0;
+  uint32_t written_ OBBW_GUARDED_BY(captureMux_) = 0;      // Appends this session; wraps with the ring.
+  uint32_t recordCount_ OBBW_GUARDED_BY(captureMux_) = 0;  // Records held: min(written_, capacity).
+  uint32_t indexStart_ OBBW_GUARDED_BY(captureMux_) = 0;   // Append position the index offsets count from.
+  uint32_t indexCount_ OBBW_GUARDED_BY(captureMux_) = 0;
+  uint32_t savedRecordCount_ OBBW_GUARDED_BY(captureMux_) = 0;
+  uint32_t omittedCount_ OBBW_GUARDED_BY(captureMux_) = 0;
+  uint32_t weightCount_ OBBW_GUARDED_BY(captureMux_) = 0;
+  uint32_t eventCount_ OBBW_GUARDED_BY(captureMux_) = 0;
+  uint32_t lostCount_ OBBW_GUARDED_BY(captureMux_) = 0;
+  uint64_t durationMs_ OBBW_GUARDED_BY(captureMux_) = 0;
+  uint64_t elapsedMs_ OBBW_GUARDED_BY(captureMux_) = 0;
+  uint32_t clockAtMs_ OBBW_GUARDED_BY(captureMux_) = 0;
+  uint32_t saveRetryAtMs_ OBBW_GUARDED_BY(captureMux_) = 0;
+  uint8_t saveRetries_ OBBW_GUARDED_BY(captureMux_) = 0;
+  bool resultReady_ OBBW_GUARDED_BY(resultMux_) = false;
+  bool resultOk_ OBBW_GUARDED_BY(resultMux_) = false;
+  uint32_t resultGeneration_ OBBW_GUARDED_BY(resultMux_) = 0;
 };
 
 // Shared instance: an inline function-local static has one object across the

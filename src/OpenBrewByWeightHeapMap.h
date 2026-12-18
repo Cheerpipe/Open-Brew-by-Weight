@@ -46,7 +46,7 @@ struct HeapMapSnapshot {
 };
 
 inline TaskMutex heapMapMutex;
-inline HeapMapSnapshot *heapMaps = nullptr;
+inline HeapMapSnapshot *heapMaps OBBW_GUARDED_BY(heapMapMutex) = nullptr;
 
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
 inline bool heapMapWalk(walker_heap_into_t heap, walker_block_info_t info, void *user) {

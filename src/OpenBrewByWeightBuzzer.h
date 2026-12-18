@@ -57,47 +57,47 @@ struct RtttlCatalog {
 struct LocalBuzzer {
   uint8_t pin = 0;
   bool ready = false;
-  BuzzerPattern active = BuzzerPattern::NONE;
-  BuzzerPattern pending = BuzzerPattern::NONE;
-  BuzzerCue activeCue = BuzzerCue::NONE;
-  BuzzerCue pendingCue = BuzzerCue::NONE;
-  bool pendingScaleTone = false;  // Written whenever pendingCue is set.
-  uint8_t activePulseRate = 0;
-  uint8_t pendingPulseRate = 0;
-  uint8_t beepIndex = 0;
-  uint8_t beepCount = 0;
-  bool toneOn = false;
-  bool looping = false;
-  uint32_t phaseStartedAtMs = 0;
-  uint32_t onMs = 0;
-  uint32_t gapMs = 0;
-  uint32_t deadlineAtMs = 0;
-  uint32_t pendingDurationMs = 0;
-  uint32_t acceptedRequests = 0;
+  BuzzerPattern active OBBW_GUARDED_BY(mutex) = BuzzerPattern::NONE;
+  BuzzerPattern pending OBBW_GUARDED_BY(mutex) = BuzzerPattern::NONE;
+  BuzzerCue activeCue OBBW_GUARDED_BY(mutex) = BuzzerCue::NONE;
+  BuzzerCue pendingCue OBBW_GUARDED_BY(mutex) = BuzzerCue::NONE;
+  bool pendingScaleTone OBBW_GUARDED_BY(mutex) = false;  // Written whenever pendingCue is set.
+  uint8_t activePulseRate OBBW_GUARDED_BY(mutex) = 0;
+  uint8_t pendingPulseRate OBBW_GUARDED_BY(mutex) = 0;
+  uint8_t beepIndex OBBW_GUARDED_BY(mutex) = 0;
+  uint8_t beepCount OBBW_GUARDED_BY(mutex) = 0;
+  bool toneOn OBBW_GUARDED_BY(mutex) = false;
+  bool looping OBBW_GUARDED_BY(mutex) = false;
+  uint32_t phaseStartedAtMs OBBW_GUARDED_BY(mutex) = 0;
+  uint32_t onMs OBBW_GUARDED_BY(mutex) = 0;
+  uint32_t gapMs OBBW_GUARDED_BY(mutex) = 0;
+  uint32_t deadlineAtMs OBBW_GUARDED_BY(mutex) = 0;
+  uint32_t pendingDurationMs OBBW_GUARDED_BY(mutex) = 0;
+  uint32_t acceptedRequests OBBW_GUARDED_BY(mutex) = 0;
   // These remain observable in the control diagnostic snapshot through the
   // buzzer owner; an audio scheduling fault must not be silently mistaken for
   // an ordinary completed cue.
-  uint32_t phaseTimerFailures = 0;
-  int32_t lastPhaseTimerError = ESP_OK;
-  uint32_t toneHz = BUZZER_TONE_HZ;
-  const BuzzerNote *sequenceNotes = nullptr;
+  uint32_t phaseTimerFailures OBBW_GUARDED_BY(mutex) = 0;
+  int32_t lastPhaseTimerError OBBW_GUARDED_BY(mutex) = ESP_OK;
+  uint32_t toneHz OBBW_GUARDED_BY(mutex) = BUZZER_TONE_HZ;
+  const BuzzerNote *sequenceNotes OBBW_GUARDED_BY(mutex) = nullptr;
   // The catalog and the active playback buffer both stay in internal RAM:
   // playback starts (and pending slots resolve) from the esp_timer task, with
   // task-context access serialized by the buzzer mutex. Reading PSRAM there
   // during a flash path that disables cache can panic despite XIP. The
   // catalog is only ~2 KiB and written once at begin().
-  RtttlNote rtttlBuf[BULLSEYE_RTTTL_MAX_NOTES] = {};
-  uint8_t rtttlCount = 0;
-  uint8_t bullseyeNoteCount = 0;
-  bool rtttlPlayback = false;
+  RtttlNote rtttlBuf[BULLSEYE_RTTTL_MAX_NOTES] OBBW_GUARDED_BY(mutex) = {};
+  uint8_t rtttlCount OBBW_GUARDED_BY(mutex) = 0;
+  uint8_t bullseyeNoteCount OBBW_GUARDED_BY(mutex) = 0;
+  bool rtttlPlayback OBBW_GUARDED_BY(mutex) = false;
 #if OPEN_BREW_BY_WEIGHT_ENABLE_BUZZER == 1
   static constexpr uint8_t kRtttlCueCount = RtttlCatalog::kCueCount;
   static constexpr uint8_t kPulseRateCount = RtttlCatalog::kPulseRateCount;
-  RtttlCatalog *rtttlCatalog = nullptr;
-  uint8_t cueNoteCount[kRtttlCueCount] = {};
-  uint8_t pulseNoteCount[kPulseRateCount] = {};
+  RtttlCatalog *rtttlCatalog = nullptr;  // begin() sets it once
+  uint8_t cueNoteCount[kRtttlCueCount] OBBW_GUARDED_BY(mutex) = {};
+  uint8_t pulseNoteCount[kPulseRateCount] OBBW_GUARDED_BY(mutex) = {};
   // Replaced on each scale connect, kept after link down for the lost tone.
-  uint8_t scaleNoteCount[2] = {};
+  uint8_t scaleNoteCount[2] OBBW_GUARDED_BY(mutex) = {};
 #endif
   esp_timer_handle_t phaseTimer = nullptr;
   mutable TaskMutex mutex;
@@ -146,18 +146,18 @@ struct LocalBuzzer {
     return (active == BuzzerPattern::NONE && activeCue == BuzzerCue::NONE) ||
            buzzerPatternIsPulseTrain(active) || (looping && rtttlPlayback);
   }
-  void startTone();
-  void stopTone();
-  void applyDeadline(uint32_t durationMs, uint32_t nowMs);
-  bool deadlineReached(uint32_t nowMs) const;
-  bool cancelPhaseTimer();
-  bool armPhaseTimer(uint32_t delayMs);
+  void startTone() OBBW_REQUIRES(mutex);
+  void stopTone() OBBW_REQUIRES(mutex);
+  void applyDeadline(uint32_t durationMs, uint32_t nowMs) OBBW_REQUIRES(mutex);
+  bool deadlineReached(uint32_t nowMs) const OBBW_REQUIRES(mutex);
+  bool cancelPhaseTimer() OBBW_REQUIRES(mutex);
+  bool armPhaseTimer(uint32_t delayMs) OBBW_REQUIRES(mutex);
   void finish(uint32_t nowMs) OBBW_REQUIRES(mutex);
-  bool startPattern(BuzzerPattern pattern, uint32_t nowMs);
-  bool startRtttl(const BuzzerToneCommand &cmd, uint32_t nowMs);
-  void applySequenceNote(uint8_t index);
-  void applyRtttlNote(uint8_t index);
-  void clearPlayback();
+  bool startPattern(BuzzerPattern pattern, uint32_t nowMs) OBBW_REQUIRES(mutex);
+  bool startRtttl(const BuzzerToneCommand &cmd, uint32_t nowMs) OBBW_REQUIRES(mutex);
+  void applySequenceNote(uint8_t index) OBBW_REQUIRES(mutex);
+  void applyRtttlNote(uint8_t index) OBBW_REQUIRES(mutex);
+  void clearPlayback() OBBW_REQUIRES(mutex);
   bool acceptLocked(BuzzerPattern pattern, BuzzerCue cue, uint32_t durationMs,
                     bool rtttl, const BuzzerToneCommand *cmd) OBBW_REQUIRES(mutex);
   void startPendingDrainedLocked(uint32_t nowMs) OBBW_REQUIRES(mutex);
@@ -232,6 +232,7 @@ inline void LocalBuzzer::clearPlayback() {
 }
 
 inline void LocalBuzzer::begin(uint8_t gpioPin) {
+  TaskLockGuard lock(mutex);
   pin = gpioPin;
   ready = false;
   pending = BuzzerPattern::NONE;

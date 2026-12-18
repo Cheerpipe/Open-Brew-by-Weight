@@ -158,7 +158,7 @@ void landShotTracePoolClearForShotStores() {
 // may already restart its ids; the pool is cleared and verified by a fresh
 // recovery, or the clear stays requested for the worker. An unusable pool
 // never fails the reset.
-void resetShotRecordsForFactoryReset() {
+void resetShotRecordsForFactoryReset() OBBW_REQUIRES(shotStoreMutex) {
   shotCurves.clear();
   shotTrace().consumeCompleted();
   ShotTracePool &pool = shotTracePool();
@@ -172,7 +172,7 @@ void resetShotRecordsForFactoryReset() {
 
 // Curves the pool can still take (caller holds the store lock): a pool that
 // failed to recover holds nothing back, such as a planned restart.
-bool shotCurvesSavePending() {
+bool shotCurvesSavePending() OBBW_REQUIRES(shotStoreMutex) {
   const ShotTracePool &pool = shotTracePool();
   return shotCurves.pending() != 0 &&
          (pool.ready() || pool.lastError() == ShotTracePoolError::NONE);

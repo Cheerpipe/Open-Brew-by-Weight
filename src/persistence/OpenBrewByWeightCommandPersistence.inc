@@ -180,7 +180,7 @@ bool clearShotLog() {
   return true;
 }
 
-void clearLastShotRuntimeState() {
+void clearLastShotRuntimeState() OBBW_REQUIRES(shotStoreMutex) {
   lastShotNvsDirty = false;
 }
 
