@@ -322,9 +322,9 @@ struct ShotCurveSampler : ShotCurveRecord {
     active = false;
   }
 
-  void snapshot(ShotCurveRecord &record, uint32_t shotId = 0) const {
+  void snapshot(ShotCurveRecord &record, uint32_t id = 0) const {
     copyShotCurve(record, *this);
-    record.shotId = shotId;
+    record.shotId = id;
   }
 };
 

@@ -11,7 +11,9 @@ Cppcheck, clang-tidy and IWYU read the ESP-IDF compilation database
 GCC `-fanalyzer` and the dead-code check are different: their scripts build
 with analysis enabled. Compiler warnings need no separate tool: every build
 compiles the project-owned components with `-Wall -Wextra -Wunused-parameter`
-and fails on any warning they emit. Each tool deletes and recreates its own
+plus `-Wdouble-promotion`, `-Wshadow`, `-Wnull-dereference`,
+`-Wduplicated-cond`, and `-Wduplicated-branches`, and fails on any warning
+they emit. Each tool deletes and recreates its own
 reports directory on every run.
 
 Before Cppcheck or clang-tidy starts, `audit_compile_commands.py` compares the

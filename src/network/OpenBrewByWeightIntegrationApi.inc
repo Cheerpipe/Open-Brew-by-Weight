@@ -88,10 +88,10 @@ bool buildIntegrationLastShot(const PersistedLastShot &shot, const char *detail,
     return false;
   if (shot.weightValid &&
       !jsonScratchAppend(output, capacity, &used, ",\"weightG\":%.2f",
-                         shot.currentWeightG)) return false;
+                         static_cast<double>(shot.currentWeightG))) return false;
   if (shot.averageFlowValid &&
       !jsonScratchAppend(output, capacity, &used, ",\"averageFlowGps\":%.2f",
-                         shot.averageFlowGps)) return false;
+                         static_cast<double>(shot.averageFlowGps))) return false;
   return jsonScratchAppend(output, capacity, &used, "}");
 }
 

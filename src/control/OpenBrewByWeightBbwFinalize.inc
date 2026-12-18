@@ -40,7 +40,8 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
   const int32_t neededCg = lroundf(observation * 100.0f);
   serialTracef(LogLevel::INFO,
                "Final weight: %.2fg; cut line: %.2fg; cycle offset: %.2fg",
-               finalWeightG, cutLineG, snapshot.weightOffsetG);
+               static_cast<double>(finalWeightG), static_cast<double>(cutLineG),
+               static_cast<double>(snapshot.weightOffsetG));
 
   // A tail that settled is the yield even when the cup left before the hold
   // ended: the live reading may be refused or stale by then.
@@ -88,7 +89,7 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
       stepConfirmed = true;
       serialTracef(LogLevel::INFO,
                    "Drip step: two shots agree on %.2fg; evidence restarted",
-                   updatedOffset);
+                   static_cast<double>(updatedOffset));
     } else {
       learning.pendingOutlier = true;
       learning.pendingCg = static_cast<int16_t>(neededCg);
@@ -116,7 +117,7 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
       serialTraceCategoryf(LogLevel::INFO, DebugCategory::CONFIG,
                            jumpCg >= 0 ? "Quick start: three shots agree; drip correction %.2f g"
                                        : "Quick start: shots disagree; learning goes on from %.2f g",
-                           updatedOffset);
+                           static_cast<double>(updatedOffset));
     stageBbwQuickStart();
   }
   preset->bbwEwmaOffsetG = updatedOffset;
@@ -137,7 +138,7 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
   }
   commitLiveRuntimeConfig(candidate, RUNTIME_PERSIST_REASON_OFFSET);
   serialTracef(LogLevel::INFO, "New offset pending durable commit: %.2f",
-               updatedOffset);
+               static_cast<double>(updatedOffset));
   return true;
 }
 

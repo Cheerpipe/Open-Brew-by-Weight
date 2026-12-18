@@ -122,6 +122,9 @@ endforeach()
 # ESP-IDF relaxes several warnings for every component (tools/cmake/build.cmake:
 # -Wno-unused-parameter and -Wno-error=...). Project-owned components restore
 # them as errors; component options follow the global ones, so they win.
+# Stricter checks follow: implicit float-to-double promotion (the S3 FPU is
+# single precision), shadowing, null dereferences the optimizer can see, and
+# duplicated conditions or branches.
 foreach(_obbw_component IN LISTS _obbw_project_components)
   idf_component_get_property(_obbw_component_lib ${_obbw_component} COMPONENT_LIB)
   target_compile_options(${_obbw_component_lib} PRIVATE ${_obbw_project_only_options})
@@ -129,5 +132,7 @@ foreach(_obbw_component IN LISTS _obbw_project_components)
   target_compile_options(${_obbw_component_lib} PRIVATE
     -Wunused-parameter -Werror=unused-parameter -Werror=unused-function
     -Werror=unused-variable -Werror=unused-but-set-variable
-    -Werror=deprecated-declarations -Werror=extra)
+    -Werror=deprecated-declarations -Werror=extra -Werror=double-promotion
+    -Werror=shadow -Werror=null-dereference -Werror=duplicated-cond
+    -Werror=duplicated-branches)
 endforeach()

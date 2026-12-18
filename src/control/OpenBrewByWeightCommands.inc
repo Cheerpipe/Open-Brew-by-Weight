@@ -72,7 +72,7 @@ void logDripChange(const char *change, const ShotPreset &preset, bool quickStart
                    const WebCommand &command) {
   serialTraceCategoryf(LogLevel::INFO, DebugCategory::CONFIG,
                        "%s for \"%s\": drip %.2f g, speed %.2f%s (%s)", change, preset.name,
-                       preset.bbwEwmaOffsetG, preset.bbwEwmaAlpha / 100.0,
+                       static_cast<double>(preset.bbwEwmaOffsetG), preset.bbwEwmaAlpha / 100.0,
                        quickStart ? ", quick start armed" : "",
                        command.viaCompanion ? "companion" : "Web UI");
 }

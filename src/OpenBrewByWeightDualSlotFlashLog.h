@@ -67,7 +67,6 @@ class DualSlotFlashLog {
 #endif
 
   bool load() {
-    using Traits = DualSlotFlashLogTraits<StoreT>;
 #if defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) || defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
     uint8_t bestSlot = 0;
     bool haveBest = false;

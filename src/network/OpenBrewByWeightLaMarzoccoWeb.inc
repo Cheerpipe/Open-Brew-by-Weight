@@ -7,7 +7,8 @@ ValidationFailure parseLaMarzoccoPresetSettings(const cJSON *root, WebCommand &c
   if (target == nullptr && !steamSent && !levelSent) return {};
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION == OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
   const double scaled = target == nullptr ? 0.0
-                        : cJSON_IsNumber(target) ? target->valuedouble * 10.0 : NAN;
+                        : cJSON_IsNumber(target) ? target->valuedouble * 10.0
+                                                   : static_cast<double>(NAN);
   const long rounded = lround(scaled);
   bool steamEnabled = true;
   uint8_t steamLevel = 0;

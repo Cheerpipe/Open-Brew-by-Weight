@@ -32,8 +32,10 @@ add_custom_target(generate_error_reason_texts
   DEPENDS "${ERROR_REASON_TEXTS_HEADER}")
 
 set(OPENBREWBYWEIGHT_SANITIZER "" CACHE STRING "Host sanitizer")
-# Host tests rely on assert(); keep it active in every build type.
-set(common_options -Wall -Wextra -Werror -pedantic -UNDEBUG)
+# Host tests rely on assert(); keep it active in every build type. The
+# standard library also checks bounds and preconditions (libstdc++ and libc++).
+set(common_options -Wall -Wextra -Werror -pedantic -UNDEBUG -D_GLIBCXX_ASSERTIONS
+  -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE)
 if(OPENBREWBYWEIGHT_SANITIZER)
   list(APPEND common_options -fno-omit-frame-pointer -fsanitize=${OPENBREWBYWEIGHT_SANITIZER})
   add_link_options(-fno-omit-frame-pointer -fsanitize=${OPENBREWBYWEIGHT_SANITIZER})

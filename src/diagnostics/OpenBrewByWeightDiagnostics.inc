@@ -843,7 +843,8 @@ void serialCliTaskProfile(const char *modeArg) {
   for (uint8_t i = 0; i < cliProfile.rowCount && i < TASK_PROFILER_MAX_ROWS; ++i) {
     const TaskProfilerRow &row = cliProfile.rows[i];
     snprintf(line, sizeof(line), "%s,%d,%lu,%.2f,%.2f", row.name, static_cast<int>(row.core),
-             static_cast<unsigned long>(row.stackMinBytes), row.currentCpuPct, row.averageCpuPct);
+             static_cast<unsigned long>(row.stackMinBytes), static_cast<double>(row.currentCpuPct),
+             static_cast<double>(row.averageCpuPct));
     Serial.println(line);
   }
   snprintf(line, sizeof(line), "loopPeakGapUs=%lu peakDelayUs=%lu peakDispatchUs=%lu peakGapCpuUs=%lu",
