@@ -895,6 +895,8 @@ inline uint32_t uxTaskGetStackHighWaterMark(TaskHandle_t task) {
   return 4096;
 }
 
+inline TaskHandle_t xTaskGetCurrentTaskHandle() { return reinterpret_cast<TaskHandle_t>(2); }
+
 inline int xTaskCreate(void (*task)(void *), const char *name,
                        uint32_t stackDepth, void *parameter, int priority,
                        TaskHandle_t *handle) {

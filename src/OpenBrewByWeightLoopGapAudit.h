@@ -32,6 +32,7 @@ constexpr uint8_t AUDIT_LAYOUT_CRASH = 4;
 // Layout 3 bytes; arg2 holds the uptime the reset ended (s) instead of the
 // packed firmware version, which the version text already carries.
 constexpr uint8_t AUDIT_LAYOUT_BOOT_UPTIME = 5;
+constexpr uint8_t AUDIT_LAYOUT_LOOP_STACK = 6;
 // Room for the longest readable rendering of any layout.
 constexpr size_t AUDIT_DETAIL_BYTES = 448;
 
@@ -399,6 +400,23 @@ struct CrashAudit {
   char task[CRASH_AUDIT_TASK_BYTES + 1] = {};  // summary of a saved dump
 };
 
+// Layout 6: HEALTH_LOOP_GAP_STACK, right after the detailed record of the gap
+// it explains. arg1 = that gap, ms; arg2 = how long the iteration had run when
+// the health task read the blocked loop's stack, ms. Frames newest first.
+constexpr uint8_t LOOP_STACK_AUDIT_FRAMES = 8;
+struct LoopStackAudit {
+  uint8_t flags = 0;  // CRASH_FLAG_CORRUPT | CRASH_FLAG_TRUNCATED
+  uint8_t count = 0;
+  uint32_t frames[LOOP_STACK_AUDIT_FRAMES] = {};
+};
+
+// One health-task read of the blocked control loop's stack.
+struct LoopStackCapture {
+  uint32_t iterationStartedAtMs = 0;  // the loop iteration it belongs to; 0: none
+  uint32_t elapsedMs = 0;             // how long that iteration had run
+  LoopStackAudit stack;
+};
+
 namespace loop_gap_audit_detail {
 
 inline void put16(uint8_t *&cursor, uint16_t value) {
@@ -585,6 +603,35 @@ inline void encodeCrashAudit(const CrashAudit &in, uint8_t *out) {
   }
 }
 
+inline void encodeLoopStackAudit(const LoopStackAudit &in, uint8_t *out) {
+  using namespace loop_gap_audit_detail;
+  uint8_t *cursor = out;
+  *cursor++ = AUDIT_LAYOUT_LOOP_STACK;
+  *cursor++ = static_cast<uint8_t>(in.flags | std::min(in.count, LOOP_STACK_AUDIT_FRAMES));
+  for (uint8_t i = 0; i < LOOP_STACK_AUDIT_FRAMES; ++i) {
+    put16(cursor, static_cast<uint16_t>(in.frames[i]));
+    put16(cursor, static_cast<uint16_t>(in.frames[i] >> 16));
+  }
+}
+
+inline bool decodeLoopStackAudit(const uint8_t *in, LoopStackAudit &out) {
+  using namespace loop_gap_audit_detail;
+  out = LoopStackAudit{};
+  if (in[0] != AUDIT_LAYOUT_LOOP_STACK) return false;
+  const uint8_t *cursor = in + 1;
+  out.flags = static_cast<uint8_t>(*cursor & (CRASH_FLAG_CORRUPT | CRASH_FLAG_TRUNCATED));
+  out.count = std::min(static_cast<uint8_t>(*cursor++ & 0x0F), LOOP_STACK_AUDIT_FRAMES);
+  for (uint8_t i = 0; i < LOOP_STACK_AUDIT_FRAMES; ++i) {
+    out.frames[i] = get16(cursor);
+    out.frames[i] |= static_cast<uint32_t>(get16(cursor)) << 16;
+  }
+  return true;
+}
+
+static_assert(2 + LOOP_STACK_AUDIT_FRAMES * 4 <= AUDIT_EXTENSION_BYTES &&
+                  LOOP_STACK_AUDIT_FRAMES <= 0x0F,
+              "loop-stack layout outgrew the audit extension");
+
 inline bool decodeCrashAudit(const uint8_t *in, CrashAudit &out) {
   using namespace loop_gap_audit_detail;
   out = CrashAudit{};
@@ -643,6 +690,7 @@ inline void formatLoopGapAudit(const LoopGapAudit &gap, char *output, size_t cap
         {GAP_ACTIVITY_AUDIT_APPEND, "audit write"},
         {GAP_ACTIVITY_HEAP_WALK, "heap walk"},
         {GAP_ACTIVITY_TASK_SNAPSHOT, "task snapshot"},
+        {GAP_ACTIVITY_OTA_VERIFY, "OTA verify"},
         {GAP_ACTIVITY_PROFILER_SESSION, "profiler"},
         {GAP_ACTIVITY_HUNT_SESSION, "hunt"},
     };
@@ -731,6 +779,16 @@ inline void formatCrashAudit(const CrashAudit &crash, char *output, size_t capac
     append(output, capacity, used, ", the watchdog reset the chip before the panic handler finished");
 }
 
+inline void formatLoopStackAudit(const LoopStackAudit &stack, char *output, size_t capacity,
+                                 size_t &used) {
+  using loop_gap_audit_detail::append;
+  append(output, capacity, used, "; backtrace");
+  for (uint8_t i = 0; i < stack.count; ++i)
+    append(output, capacity, used, " 0x%08lx", static_cast<unsigned long>(stack.frames[i]));
+  if (stack.flags & CRASH_FLAG_TRUNCATED) append(output, capacity, used, " (more not kept)");
+  if (stack.flags & CRASH_FLAG_CORRUPT) append(output, capacity, used, ", backtrace corrupt");
+}
+
 // Latched loop-gap episodes (one health window per call). The first window at
 // or above the limit opens an episode and gets a detailed record; later
 // windows get one only when they beat the largest recorded gap by 25 % and
@@ -812,6 +870,7 @@ inline bool formatAuditExtension(const uint8_t *extension, int32_t argument2, ch
   LoopGapEpisodeAudit episode;
   BootAudit boot;
   CrashAudit crash;
+  LoopStackAudit stack;
   if (decodeLoopGapAudit(extension, gap)) {
     formatLoopGapAudit(gap, output, capacity, used);
   } else if (decodeLoopGapEpisodeAudit(extension, episode)) {
@@ -820,6 +879,8 @@ inline bool formatAuditExtension(const uint8_t *extension, int32_t argument2, ch
     formatBootAudit(boot, argument2, output, capacity, used);
   } else if (decodeCrashAudit(extension, crash)) {
     formatCrashAudit(crash, output, capacity, used);
+  } else if (decodeLoopStackAudit(extension, stack)) {
+    formatLoopStackAudit(stack, output, capacity, used);
   } else {
     return false;
   }

@@ -2239,11 +2239,12 @@ enum class DebugCode : uint8_t {
   // clears. argument1: episode max gap (ms); argument2: duration (s).
   HEALTH_LOOP_GAP_EPISODE,
   CRASH_CAPTURE,  // OpenBrewByWeightLoopGapAudit.h layout 4; arg1: crashed bootId, arg2: PC
-  CRASH_TEST     // Admin armed a deliberate crash; arg1: CrashTestMode
+  CRASH_TEST,    // Admin armed a deliberate crash; arg1: CrashTestMode
+  HEALTH_LOOP_GAP_STACK  // Layout 6, after HEALTH_LOOP_GAP; arg1: gap ms, arg2: blocked ms
 };
 // Codes in use; a code appended above must move this (asserted after
 // debugCodeName).
-constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::CRASH_TEST) + 1U;
+constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::HEALTH_LOOP_GAP_STACK) + 1U;
 
 enum class ScheduledRestartCause : uint8_t {
   NONE = 0,
@@ -2549,6 +2550,7 @@ inline LogLevel debugCodeDefaultLevel(DebugCode code) {
     case DebugCode::HEALTH_STACK_LOW:
     case DebugCode::HEALTH_LOOP_GAP:
     case DebugCode::HEALTH_LOOP_GAP_EPISODE:
+    case DebugCode::HEALTH_LOOP_GAP_STACK:
     case DebugCode::OTA_UPLOAD_REJECTED:
     case DebugCode::RELAY_GPIO_DESYNC:
     case DebugCode::SCALE_CONNECT_ATTEMPT_FAILED:
@@ -2813,6 +2815,7 @@ constexpr const char *debugCodeName(DebugCode code) {
     case DebugCode::HEALTH_STACK_LOW: return "health stack low";
     case DebugCode::HEALTH_LOOP_GAP: return "health loop gap high";
     case DebugCode::HEALTH_LOOP_GAP_EPISODE: return "health loop gap episode";
+    case DebugCode::HEALTH_LOOP_GAP_STACK: return "health loop gap stack";
     case DebugCode::OTA_UPLOAD_STARTED: return "OTA upload started";
     case DebugCode::OTA_IMAGE_STAGED: return "OTA image staged";
     case DebugCode::OTA_UPLOAD_REJECTED: return "OTA upload rejected";
@@ -3107,16 +3110,12 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
                static_cast<unsigned long>(HEALTH_HEAP_LARGEST_ALERT_BYTES));
       return true;
     case DebugCode::HEALTH_HEAP_RESTART:
-      snprintf(message, capacity,
-               "health heap restart free=%ld largest=%ld",
-               static_cast<long>(event.argument1),
-               static_cast<long>(event.argument2));
+      snprintf(message, capacity, "health heap restart free=%ld largest=%ld",
+               static_cast<long>(event.argument1), static_cast<long>(event.argument2));
       return true;
     case DebugCode::HEALTH_STACK_LOW:
-      snprintf(message, capacity,
-               "health stack low loop=%ld scale=%ld bytes",
-               static_cast<long>(event.argument1),
-               static_cast<long>(event.argument2));
+      snprintf(message, capacity, "health stack low loop=%ld scale=%ld bytes",
+               static_cast<long>(event.argument1), static_cast<long>(event.argument2));
       return true;
     case DebugCode::HEALTH_LOOP_GAP: {
       // argument2 is the loop's own CPU inside the gap; older records hold 0.
@@ -3131,14 +3130,15 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
     }
     case DebugCode::HEALTH_LOOP_GAP_EPISODE:
       snprintf(message, capacity, "health loop gap episode max=%ld ms over %ld s",
-               static_cast<long>(event.argument1),
-               static_cast<long>(event.argument2));
+               static_cast<long>(event.argument1), static_cast<long>(event.argument2));
+      return true;
+    case DebugCode::HEALTH_LOOP_GAP_STACK:
+      snprintf(message, capacity, "loop blocked %ld ms into a %ld ms gap",
+               static_cast<long>(event.argument2), static_cast<long>(event.argument1));
       return true;
     case DebugCode::MACHINE_MUX_WAIT:
-      snprintf(message, capacity,
-               "machine service mux wait=%ld us hold=%ld us",
-               static_cast<long>(event.argument1),
-               static_cast<long>(event.argument2));
+      snprintf(message, capacity, "machine service mux wait=%ld us hold=%ld us",
+               static_cast<long>(event.argument1), static_cast<long>(event.argument2));
       return true;
     case DebugCode::STA_FAILED: {
       const int used = snprintf(message, capacity,

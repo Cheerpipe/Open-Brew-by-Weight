@@ -23,6 +23,7 @@ constexpr DebugCode AUDIT_WARNING_ALLOWLIST[] = {
     DebugCode::SCALE_LATE_TARE_UNDONE,
     DebugCode::HEALTH_LOOP_GAP,
     DebugCode::HEALTH_LOOP_GAP_EPISODE,
+    DebugCode::HEALTH_LOOP_GAP_STACK,
     DebugCode::SYSTEM_LOG_OVERRUN,
     DebugCode::RELAY_GPIO_DESYNC,
     DebugCode::CRASH_TEST,

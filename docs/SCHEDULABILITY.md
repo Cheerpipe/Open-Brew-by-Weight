@@ -305,7 +305,7 @@ rendered as one line in the audit table, the downloads and `AUDIT_DUMP`:
 | `CPU`, `profile` | CPU frequency and power profile at capture |
 | `phases` | The three longest phases of the iteration that closed the gap, 0.1 ms resolution |
 | `core 0 ran`, `core 1 ran` | The task other than idle and the control loop that held each core for the most ticks inside the gap, and for how long |
-| `during` | Work that overlapped the gap: flash I/O, an audit write, a heap walk, a task snapshot, an active profiler or hunt session |
+| `during` | Work that overlapped the gap: flash I/O, an audit write, a heap walk, a task snapshot, an OTA image verification, an active profiler or hunt session |
 | `last wait` | The longest of the loop's last mutex waits, when one was recorded |
 | `machine`, `relay`, `scale` | Machine, relay, shot, backflush, scale link, open web clients, idle saving and boost at capture |
 | `Wi-Fi`, `power save`, `gaps this window` | Station link, RSSI, Wi-Fi power-save mode, and the window's gaps at or above the limit |
@@ -319,11 +319,28 @@ the firmware creates must be listed in the loop-gap task table
 or it shows as `other task`. If the hooks cannot be registered at boot, the
 attribution fields stay empty and the rest of the record is still written.
 
+A detailed record can be followed by a `health loop gap stack` record that
+names the call the loop was waiting in. The health task checks the loop every
+100 ms; once an iteration has run 100 ms and the loop is blocked, it reads the
+loop's saved stack, up to eight return addresses, the way the panic handler
+reads other tasks, without stopping the loop. It keeps the read only if the
+loop is still blocked in the same iteration, at the same stack position, after
+the walk, and takes one read per iteration. When that iteration turns out to
+close the window's largest gap, the stack record follows the gap's detailed
+record: `argument1` is the gap, `argument2` how long the iteration had run at
+the read, and the text lists the addresses newest first, marking a walk cut at
+eight frames or stopped at an implausible frame. Decode the addresses with
+`xtensa-esp32s3-elf-addr2line -pfiaC -e <elf>` against the ELF of the build
+that wrote the record. A gap spent running rather than blocked, a long phase with little `idle`, gets
+no stack record.
+
 Reading a record: a named task with most of the gap on the loop core means it
 preempted the loop; `idle` close to the gap with a long `delay` means the loop
 slept past its wake-up, which `missed ticks` on core 0 ties to a tick held off
 there; a long phase with little idle means the loop's own work; `during` and
-`last wait` name a lock or flash contender. Every boot also writes one
+`last wait` name a lock or flash contender, and `OTA verify` in `during`
+means ESP-IDF held every flash write in the system while it verified the new
+image. Every boot also writes one
 `firmware boot` audit record with the firmware version, machine build, reset
 reason and the chip's raw reset cause (`esp_rom_get_reset_reason`, which tells
 a software restart after a finished panic from a watchdog that reset the chip

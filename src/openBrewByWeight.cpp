@@ -132,6 +132,11 @@ HWCDC openBrewByWeightUsbConsole;
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
 #include <esp32s3/rom/cache.h>
 #include <esp_cache.h>
+#include <esp_cpu_utils.h>
+#include <esp_debug_helpers.h>
+#include <esp_memory_utils.h>
+#include <freertos/freertos_debug.h>
+#include <xtensa_context.h>
 #endif
 #include "OpenBrewByWeightTaskMutex.h"
 #include "OpenBrewByWeightScheduling.h"
@@ -812,6 +817,15 @@ uint32_t healthIntervalGapCpuUs = 0;
 uint8_t healthIntervalHighGaps = 0;
 uint32_t healthLoopGapLimitMs = HEALTH_LOOP_GAP_ALERT_MS;
 LoopGapEpisodeTracker healthLoopGapEpisode;
+// Loop-gap stacks: the loop publishes when its iteration began (0 while it
+// sleeps between iterations); the health task reads the stack of a loop still
+// blocked LOOP_STACK_CAPTURE_MS into one; the window maximum's read joins its
+// detailed record.
+std::atomic<uint32_t> controlIterationStartedAtMs{0};
+TaskHandle_t controlTaskHandle = nullptr;
+TaskMutex loopStackMutex;
+LoopStackCapture loopStackCapture;    // health writes, under loopStackMutex
+LoopStackCapture healthIntervalStack;  // loop only
 // Per-core tick occupancy of the open loop gap (TickOccupancyCore). Internal
 // DRAM: the tick hook reads it from IRAM, also while flash is busy.
 TickOccupancyCore tickOccupancy[2];

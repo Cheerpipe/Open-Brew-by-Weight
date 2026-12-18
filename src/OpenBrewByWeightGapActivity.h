@@ -13,10 +13,14 @@ constexpr uint16_t GAP_ACTIVITY_FLASH_IO = 1U << 0;
 constexpr uint16_t GAP_ACTIVITY_AUDIT_APPEND = 1U << 1;
 constexpr uint16_t GAP_ACTIVITY_HEAP_WALK = 1U << 2;
 constexpr uint16_t GAP_ACTIVITY_TASK_SNAPSHOT = 1U << 3;
+// A full OTA image verification: ESP-IDF blocks every flash write meanwhile.
+constexpr uint16_t GAP_ACTIVITY_OTA_VERIFY = 1U << 4;
 constexpr uint16_t GAP_ACTIVITY_PROFILER_SESSION = 1U << 8;
 constexpr uint16_t GAP_ACTIVITY_HUNT_SESSION = 1U << 9;
 
-enum class GapActivity : uint8_t { FLASH_IO, AUDIT_APPEND, HEAP_WALK, TASK_SNAPSHOT, COUNT };
+enum class GapActivity : uint8_t {
+  FLASH_IO, AUDIT_APPEND, HEAP_WALK, TASK_SNAPSHOT, OTA_VERIFY, COUNT
+};
 
 // heldSinceMs is nonzero while held and releasedAtMs is the last release;
 // depth lets the flash lock nest. One writer per activity.

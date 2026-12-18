@@ -403,6 +403,44 @@ void testBootAndCrashRecordDetail() {
   assert(auditWorthy(debugCodeDefaultLevel(DebugCode::CRASH_CAPTURE),
                      DebugCode::CRASH_CAPTURE));
 
+  // A blocked control loop's stack, read by the health task (layout 6).
+  record = AuditRecord{};
+  record.code = static_cast<uint8_t>(DebugCode::HEALTH_LOOP_GAP_STACK);
+  record.argument1 = 412;
+  record.argument2 = 120;
+  LoopStackAudit stack;
+  stack.flags = CRASH_FLAG_TRUNCATED;
+  stack.count = LOOP_STACK_AUDIT_FRAMES;
+  for (uint8_t i = 0; i < LOOP_STACK_AUDIT_FRAMES; ++i) stack.frames[i] = 0x42000000U + i;
+  encodeLoopStackAudit(stack, record.extension);
+  LoopStackAudit stackBack;
+  assert(decodeLoopStackAudit(record.extension, stackBack) &&
+         stackBack.count == LOOP_STACK_AUDIT_FRAMES &&
+         stackBack.flags == CRASH_FLAG_TRUNCATED && stackBack.frames[7] == 0x42000007U);
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  assert(strcmp(detail, "loop blocked 120 ms into a 412 ms gap; backtrace 0x42000000 "
+                        "0x42000001 0x42000002 0x42000003 0x42000004 0x42000005 "
+                        "0x42000006 0x42000007 (more not kept)") == 0);
+  stack = LoopStackAudit{};
+  stack.flags = CRASH_FLAG_CORRUPT;
+  stack.count = 1;
+  stack.frames[0] = 0x40378000;
+  encodeLoopStackAudit(stack, record.extension);
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  assert(strstr(detail, "; backtrace 0x40378000, backtrace corrupt") != nullptr);
+  assert(auditWorthy(debugCodeDefaultLevel(DebugCode::HEALTH_LOOP_GAP_STACK),
+                     DebugCode::HEALTH_LOOP_GAP_STACK));
+
+  // An OTA image verification inside the gap is named among its activities.
+  record = AuditRecord{};
+  record.code = static_cast<uint8_t>(DebugCode::HEALTH_LOOP_GAP);
+  record.argument1 = 412;
+  LoopGapAudit gap;
+  gap.activity = GAP_ACTIVITY_OTA_VERIFY;
+  encodeLoopGapAudit(gap, record.extension);
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  assert(strstr(detail, "during OTA verify") != nullptr);
+
   AuditRecord test{};
   test.code = static_cast<uint8_t>(DebugCode::CRASH_TEST);
   test.argument1 = static_cast<int32_t>(crashTestModeFromName("hardware_watchdog"));

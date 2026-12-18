@@ -379,6 +379,7 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   healthIntervalMaxGapMs = 0;
   healthIntervalGapCpuUs = 0;
   healthIntervalGap = LoopGapAudit{};
+  healthIntervalStack = loopStackCapture = LoopStackCapture{};
   healthIntervalHighGaps = 0;
   healthLoopGapLimitMs = HEALTH_LOOP_GAP_ALERT_MS;
   healthLoopGapEpisode = LoopGapEpisodeTracker{};
@@ -18762,6 +18763,35 @@ void h01_health_threshold_alerts_fire_once_per_crossing() {
           strstr(detail, "core 1 ran ipc1 180 ms") != nullptr &&
           strstr(detail, "flash, audit write") != nullptr);
   }
+  // A stack the health task read in the gap's own iteration follows its
+  // detailed record; one from another iteration is ignored.
+  const LoopGapAudit detailedGap = healthIntervalGap;
+  lastLoopAtMs = 7000;
+  loopStackCapture.iterationStartedAtMs = 6999;
+  captureLoopGapAudit(LoopGap{}, 0);
+  CHECK(healthIntervalStack.iterationStartedAtMs == 0);
+  loopStackCapture = {7000, 150, {0, 2, {0x4037a1b0, 0x4201c0de}}};
+  captureLoopGapAudit(LoopGap{}, 0);
+  CHECK(healthIntervalStack.iterationStartedAtMs == 7000 &&
+        healthIntervalStack.stack.frames[1] == 0x4201c0de);
+  {
+    TaskLockGuard lock(debugLogMutex);
+    auditLog.clear();
+  }
+  healthLoopGapAlertLatched = false;
+  serviceHealthThresholdAlerts(HEALTH_LOOP_GAP_ALERT_MS + 90);
+  {
+    AuditRecord records[4] = {};
+    const size_t audited = copyAuditEvents(0, records, 4);
+    char detail[AUDIT_DETAIL_BYTES] = {};
+    if (audited == 2) formatAuditRecordDetail(records[1], detail, sizeof(detail));
+    CHECK(audited == 2 &&
+          records[1].code == static_cast<uint8_t>(DebugCode::HEALTH_LOOP_GAP_STACK) &&
+          strcmp(detail, "loop blocked 150 ms into a 290 ms gap; backtrace 0x4037a1b0 "
+                         "0x4201c0de") == 0);
+  }
+  healthIntervalStack = loopStackCapture = LoopStackCapture{};
+  healthIntervalGap = detailedGap;
   // Values cap at 9999 ms, so the widest ring detail still fits an excerpt.
   debugLog.clear();
   healthLoopGapAlertLatched = false;

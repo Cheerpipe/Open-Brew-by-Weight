@@ -157,6 +157,61 @@ void serviceScaleProfiler(uint32_t now) {
   autoSession.served(connection);
 }
 
+// Reads the stack a blocked control loop saved at its last switch-out, the
+// way esp_backtrace_print_all_tasks() reads other tasks, but without stalling
+// core 1: memory reads only, each frame checked before use, and the read
+// counts only if the loop is still blocked, in the iteration that began at
+// `started`, with the same saved stack pointer afterwards.
+#ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
+bool readBlockedLoopStack(uint32_t started, LoopStackAudit &out) {
+  const auto blockedTop = []() -> uint32_t {
+    TaskSnapshot_t snapshot = {};
+    return eTaskGetState(controlTaskHandle) == eBlocked &&
+                   vTaskGetSnapshot(controlTaskHandle, &snapshot) == pdTRUE
+               ? reinterpret_cast<uint32_t>(snapshot.pxTopOfStack) : 0U;
+  };
+  out = LoopStackAudit{};
+  const uint32_t top = controlTaskHandle != nullptr ? blockedTop() : 0U;
+  if (!esp_stack_ptr_is_sane(top)) return false;
+  const XtExcFrame *saved = reinterpret_cast<const XtExcFrame *>(top);
+  esp_backtrace_frame_t frame = {static_cast<uint32_t>(saved->pc),
+                                 static_cast<uint32_t>(saved->a1),
+                                 static_cast<uint32_t>(saved->a0), nullptr};
+  bool sane = esp_stack_ptr_is_sane(frame.sp) &&
+              esp_ptr_executable(reinterpret_cast<void *>(esp_cpu_process_stack_pc(frame.pc)));
+  while (sane && out.count < LOOP_STACK_AUDIT_FRAMES) {
+    out.frames[out.count++] = esp_cpu_process_stack_pc(frame.pc);
+    if (frame.next_pc == 0) break;
+    if (out.count == LOOP_STACK_AUDIT_FRAMES) out.flags |= CRASH_FLAG_TRUNCATED;
+    else sane = esp_backtrace_get_next_frame(&frame);
+  }
+  if (!sane) out.flags |= CRASH_FLAG_CORRUPT;
+  return out.count > 0 && blockedTop() == top &&
+         controlIterationStartedAtMs.load(std::memory_order_acquire) == started;
+}
+#else
+bool readBlockedLoopStack(uint32_t, LoopStackAudit &) { return false; }
+#endif
+
+// Health task: one read per blocked iteration, LOOP_STACK_CAPTURE_MS into it,
+// so the 100 ms task period still catches a loop that blocks past the
+// 200 ms limit.
+constexpr uint32_t LOOP_STACK_CAPTURE_MS = 100;
+void serviceLoopStackCapture() {
+  const uint32_t started = controlIterationStartedAtMs.load(std::memory_order_acquire);
+  if (started == 0 || elapsedMs(started) < LOOP_STACK_CAPTURE_MS) return;
+  {
+    TaskLockGuard lock(loopStackMutex);
+    if (loopStackCapture.iterationStartedAtMs == started) return;
+  }
+  LoopStackCapture capture;
+  if (!readBlockedLoopStack(started, capture.stack)) return;
+  capture.iterationStartedAtMs = started;
+  capture.elapsedMs = elapsedMs(started);
+  TaskLockGuard lock(loopStackMutex);
+  loopStackCapture = capture;
+}
+
 void healthWorkerTask(void *) {
   hwmon.begin();
   uint32_t version = 0;
@@ -165,6 +220,7 @@ void healthWorkerTask(void *) {
   for (;;) {
     const uint32_t now = millis();
     serviceBootHeap(now);
+    serviceLoopStackCapture();
     serviceHealthProfiler(now);
     serviceScaleProfiler(now);
     if (sampledAtMs == 0 || elapsedMs(sampledAtMs) >= HEALTH_TELEMETRY_INTERVAL_MS) {
@@ -223,6 +279,7 @@ void healthWorkerTask(void *) {
 
 bool initializeHealthWorker() {
   if (healthSampleQueue != nullptr && healthTaskHandle != nullptr) return true;
+  controlTaskHandle = xTaskGetCurrentTaskHandle();  // setup() runs on the control task
   healthSampleQueue = xQueueCreate(1, sizeof(HealthWorkerSample));
   if (healthSampleQueue == nullptr) return false;
   if (xTaskCreatePinnedToCore(healthWorkerTask, "health", 4096, nullptr,
@@ -848,6 +905,13 @@ void serviceHealthThresholdAlerts(uint32_t intervalMaxGapMs) {
     addDebugEventAudit(DebugCategory::SYSTEM, DebugCode::HEALTH_LOOP_GAP,
                        static_cast<int32_t>(intervalMaxGapMs),
                        static_cast<int32_t>(healthIntervalGapCpuUs), detail, extension);
+    if (healthIntervalStack.iterationStartedAtMs != 0) {
+      uint8_t stack[AUDIT_EXTENSION_BYTES] = {};
+      encodeLoopStackAudit(healthIntervalStack.stack, stack);
+      addDebugEventAudit(DebugCategory::SYSTEM, DebugCode::HEALTH_LOOP_GAP_STACK,
+                         static_cast<int32_t>(intervalMaxGapMs),
+                         static_cast<int32_t>(healthIntervalStack.elapsedMs), nullptr, stack);
+    }
   }
   if (gap.summary) {
     uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
@@ -866,6 +930,12 @@ void serviceHealthThresholdAlerts(uint32_t intervalMaxGapMs) {
 // start just closed), and the state around it. Runs only when the maximum
 // rises, never on an ordinary iteration.
 void captureLoopGapAudit(const LoopGap &gap, uint32_t epoch) {
+  healthIntervalStack = LoopStackCapture{};
+  if (loopStackMutex.tryLock()) {  // never waits behind the health task
+    if (loopStackCapture.iterationStartedAtMs == lastLoopAtMs)
+      healthIntervalStack = loopStackCapture;
+    loopStackMutex.unlock();
+  }
   LoopGapAudit &out = healthIntervalGap;
   out = LoopGapAudit{};
   out.idleMs = saturate16(gap.idleUs / 1000U);
@@ -983,6 +1053,8 @@ void loop() {
   static uint32_t lastLoopStartedAtUs = 0, requestedDelayMs = 0;
   const uint32_t loopStartedAtMs = millis();
   const uint32_t loopStartedAtUs = micros();
+  controlIterationStartedAtMs.store(loopStartedAtMs != 0 ? loopStartedAtMs : 1U,
+                                    std::memory_order_release);
   // Closes the tick-occupancy window of the gap that just ended.
   const uint32_t closedTickEpoch =
       tickOccupancyEpoch.fetch_add(1U, std::memory_order_relaxed);
@@ -1182,6 +1254,7 @@ void loop() {
     loopMaxExecutionUs = executionUs;
   }
   delayStartedAtUs = micros();
+  controlIterationStartedAtMs.store(0, std::memory_order_release);
   requestedDelayMs = controlLoopTickDelayMs(loopScaleLink);
   vTaskDelay(pdMS_TO_TICKS(requestedDelayMs));
   delayReturnedAtUs = micros();
