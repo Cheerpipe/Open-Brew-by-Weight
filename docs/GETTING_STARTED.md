@@ -195,9 +195,11 @@ indicators and the menu remain visible and the page's content passes
 underneath them.
 Diagnostics appears only when **Show diagnostic page** is enabled in
 **Admin → Frontend**; hiding it gives the other buttons more room. While it is
-hidden, its actions (profilers, resets, tare, heap map, audit log download)
-also need Admin unlocked and stay dimmed until you unlock it. While it is shown,
-anyone using the controller can download what the page displays.
+hidden, its actions (profilers, resets, tare, heap map, diagnostic data
+download) also need Admin unlocked and stay dimmed until you unlock it. The
+scale recording, the log and the audit log download for whoever is using the
+controller. Deleting the audit log and the crash records always needs Admin,
+so those actions stay dimmed while it is locked.
 The phone header keeps its compact size at all times, with the logo and
 connection icons always visible.
 

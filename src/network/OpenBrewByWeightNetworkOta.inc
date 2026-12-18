@@ -745,8 +745,8 @@ esp_err_t OpenBrewByWeightNetwork::scaleProfileDownloadHandler(
 
 // Full audit-log export: the merged durable window + latch, oldest first,
 // one record per line with the composed detail rebuilt from the stored
-// whole-gram arguments and excerpt. Public with the Diagnostic page, which
-// already shows these records.
+// whole-gram arguments and excerpt. Open to whoever uses the controller:
+// the records hold no secrets.
 esp_err_t OpenBrewByWeightNetwork::auditLogExportHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (self.callbacks_.copyAuditEvents == nullptr) {

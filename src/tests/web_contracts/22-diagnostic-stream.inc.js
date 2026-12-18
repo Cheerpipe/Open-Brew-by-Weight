@@ -147,9 +147,12 @@
       'the audit export must download the full text log');
   const routes = fs.readFileSync(
       path.join(sketchDir, 'network/OpenBrewByWeightHttpAuthAssets.inc'), 'utf8');
-  assert(routes.includes('{"/api/v1/diagnostic/audit", HTTP_GET, auditLogExportHandler, false, false,'
-                         + ' true},'),
-      'the audit export route must follow the Diagnostic page gate');
+  const ota = fs.readFileSync(path.join(sketchDir, 'network/OpenBrewByWeightNetworkOta.inc'), 'utf8'),
+    auditStart = ota.indexOf('esp_err_t OpenBrewByWeightNetwork::auditLogExportHandler(');
+  assert(routes.includes('{"/api/v1/diagnostic/audit", HTTP_GET, auditLogExportHandler}') &&
+         auditStart >= 0 &&
+         !ota.slice(auditStart, ota.indexOf('\n}\n', auditStart)).includes('requireAdminUnlock'),
+      'the audit export must stay open to whoever uses the controller');
   const localeStrings = JSON.parse(fs.readFileSync(
       path.join(sketchDir, 'web', 'locales', 'en.json'), 'utf8')).strings;
   for (const key of ['diagnostic.download_trace', 'diagnostic.audit_export_failed',

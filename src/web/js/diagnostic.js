@@ -1000,9 +1000,10 @@ function applyDiagnosticStatus(s) {
   if (!s) return;
   const u = R.adminUnlockedFor(s);
   R.syncAdminSessionUi(u);
-  // Reads stay public; actions follow the firmware gate.
-  for (const e of document.querySelectorAll(".diagGate"))
-    e.inert = !u && !s.development && !R.diagnosticVisible;
+  // Reads stay public; actions follow the firmware gate: Admin or the public
+  // page for .diagGate, Admin alone for .adminGate.
+  for (const e of document.querySelectorAll(".diagGate,.adminGate"))
+    e.inert = !u && !s.development && (e.classList.contains("adminGate") || !R.diagnosticVisible);
   const t = (i, v) => ($(i).textContent = v || "—");
   t("hFirmware", s.firmwareVersion);
   t("hFirmwareBuilt", R.firmwareBuilt(s));
@@ -2700,11 +2701,12 @@ function updateCrashRow(s) {
   const value = $("crashArchiveValue");
   const count = s.crashCount || 0,
     supported = s.crashState !== 1,
-    admin = !!R.webUiOwner && (R.adminUnlockedFor(s) || !!s.development) && supported && !crashBusy,
-    usable = admin && count > 0,
+    // The actions stay listed and dim while the firmware would refuse them.
+    allowed = !!R.webUiOwner && (R.adminUnlockedFor(s) || !!s.development) && !crashBusy,
+    usable = supported && count > 0,
     // A crash test needs a healthy archive with room: it never evicts a real crash.
-    testable = admin && s.crashState === 0 && count < 2;
-  if (unchanged(value, [count, supported, usable, testable, s.crashState > 1])) return;
+    testable = s.crashState === 0 && count < 2;
+  if (unchanged(value, [count, supported, allowed, usable, testable, s.crashState > 1])) return;
   value.replaceChildren();
   const n = document.createElement("span");
   n.textContent = supported ? count : __WEBUI_TEXT__("diagnostic.unavailable");
@@ -2722,6 +2724,7 @@ function updateCrashRow(s) {
     const l = document.createElement("a");
     l.href = "#";
     l.textContent = label;
+    l.inert = !allowed;
     l.onclick = () => {
       if (!crashBusy) action();
       return false;

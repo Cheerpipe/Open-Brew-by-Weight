@@ -438,7 +438,9 @@ comes back after your next shot, or when the recording stops. Download works for
 while Stop and Delete need the same access as the Diagnostic page's buttons.
 
 On a 16 MB controller, **Diagnostic → Misc → Coredump** shows how many complete
-crash records are saved, up to two. Unlock Admin to download them. The browser
+crash records are saved, up to two. Their **Download**, **Empty** and
+**Crash test** links stay dimmed until you unlock Admin, because a core dump
+can hold private data such as passwords. The browser
 saves a `.tar.gz` file when gzip is supported, or a `.tar` file otherwise.
 Extract it with `tar -xzf <archive.tar.gz>` or `tar -xf <archive.tar>`.
 Each crash folder contains the raw core dump, a short address list, and a

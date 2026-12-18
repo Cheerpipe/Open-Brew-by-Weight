@@ -1110,7 +1110,7 @@
       </div>
     </details>
     <div class="btnBar glassBar">
-      <button id="exportDebugDataButton" class="btnGlyph diagCtl" type="button" data-p="1">
+      <button id="exportDebugDataButton" class="btnGlyph diagCtl diagGate" type="button" data-p="1">
         <span class="g" aria-hidden="true">↓</span
         ><span class="t">{{webui:diagnostic.export_debug}}</span>
       </button>
@@ -1125,9 +1125,9 @@
     <div class="btnBar glassBar">
       <button id="auditVerboseButton" class="btnGlyph diagGate" type="button" disabled>
         {{webui:diagnostic.audit_hunt_30m}}</button
-      ><button id="auditClearButton" class="btnGlyph" type="button" disabled>
+      ><button id="auditClearButton" class="btnGlyph adminGate" type="button" disabled>
         {{webui:diagnostic.delete}}</button
-      ><button id="auditExportButton" class="btnGlyph btnInvert diagGate" type="button" disabled>
+      ><button id="auditExportButton" class="btnGlyph btnInvert" type="button" disabled>
         {{webui:diagnostic.download_trace}}
       </button>
     </div>

@@ -56,7 +56,7 @@
       hostGate.includes('"HOST_NOT_ALLOWED"'), 'Foreign Hosts are refused and logged');
   // NET-04: diagnostic mutations need Admin or the public Diagnostic page.
   const owned = body(network, 'esp_err_t OpenBrewByWeightNetwork::ownedApiHandler(');
-  for (const handler of ['heapMapDownloadHandler', 'auditLogExportHandler', 'auditVerboseHandler', 'clearResetHistoryHandler',
+  for (const handler of ['heapMapDownloadHandler', 'auditVerboseHandler', 'clearResetHistoryHandler',
                          'taskProfilerHandler', 'scaleProfileHandler', 'loopMaxResetHandler',
                          'scaleGapMaxResetHandler', 'scaleTareHandler']) {
     assert.match(owned, new RegExp(`${handler},\\s*false, false,\\s*true\\}`), handler);
