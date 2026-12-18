@@ -10,7 +10,8 @@ diagnostic and must never execute on a safety path.
 The network stack is pinned to core 0 by build configuration
 (`idf/sdkconfig.defaults`): the Wi-Fi driver task, the lwIP `tcpip` task,
 `esp_timer`, the FreeRTOS timer service task and the default event loop task
-(`sys_evt`, which delivers Wi-Fi and IP events) all run on core 0, and the
+(`sys_evt`, which delivers Wi-Fi and IP events and runs the Wi-Fi driver's
+event handler on a 4096-byte stack) all run on core 0, and the
 firmware build fails if the effective configuration moves the timer service
 task elsewhere, so an RF-storm burst cannot preempt the
 control and scale loops on core 1. Core 0 therefore concentrates

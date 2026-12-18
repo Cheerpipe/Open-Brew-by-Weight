@@ -180,6 +180,10 @@ CONFIG_BT_CTRL_LPCLK_SEL_MAIN_XTAL=y
 # FreeRTOS creates its timer service task without affinity; pin it to core 0
 # so deferred timer callbacks never run on the control core.
 CONFIG_FREERTOS_TIMER_TASK_AFFINITY_CPU0=y
+# The default event loop task (sys_evt, core 0) runs the Wi-Fi driver's event
+# handler, whose errors pass through the Web UI log hook; the stack gate bounds
+# that path against this size.
+CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=4096
 
 # The native NimBLE host configuration is supplied by
 # sdkconfig.defaults.nimble. It is the only BLE backend.

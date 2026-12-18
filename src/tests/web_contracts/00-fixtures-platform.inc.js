@@ -220,6 +220,12 @@ if (/arduino|bleInUse/i.test(idfMain) ||
   throw new Error(
       'app_main must start the control loop task on its own core and stack, without Arduino');
 }
+// Releasing BLE controller memory is irreversible: NimBLE would later start on
+// freed storage.
+if (/esp_bt_(?:controller_)?mem_release|btMemRelease/.test(
+        [firmware, idfMain, bleRuntime].join('\n'))) {
+  throw new Error('Firmware must never release the BLE controller memory');
+}
 if (firmware.includes('ble_gatts_add_svcs(') ||
     firmware.includes('companionAdvertisingShouldPause') ||
     firmware.includes('syncCompanionAdvertisingForScaleLink') ||

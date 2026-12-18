@@ -17,7 +17,7 @@ or explicit callback tables; each service owns its mutable state.
 | ScaleService | BLE central link, scale queues and radio policy | `ScaleCommand`, immutable worker policy | `ScaleEvent`, `ScaleLinkSnapshot`, RF state callback |
 | SelectedMachineIntegration | concrete machine integration state; absent integrations use a no-op adapter | common lifecycle/config, physical-start disposition and optional backflush contract | normalized bounded backflush observations plus private feature status; no universal feature model |
 | NetworkService | Wi-Fi/httpd/mDNS, request parsing and webhook transport | `NetworkBridgeCallbacks`, control snapshots | `WebCommand`, transport diagnostics |
-| PersistenceService | NVS/EEPROM/partition serialization and write schedule | fixed-size records | success/failure result messages |
+| PersistenceService | NVS/partition serialization and write schedule | fixed-size records | success/failure result messages |
 | DiagnosticsService | logs, counters, task/heap snapshots and exports | observational snapshots | JSON/serial evidence only |
 
 ## Dependency rules

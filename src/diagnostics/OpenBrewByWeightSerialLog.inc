@@ -67,9 +67,11 @@ void retainLogText(LogLevel level, DebugCategory category, const char *message) 
                    __ATOMIC_RELAXED);
 }
 
-// Bluetooth stack tags go to ble; every other ESP-IDF component stays system.
-// body is the retained "TAG: text"; the colon keeps prefixes from colliding.
+// Bluetooth stack tags go to ble and the Wi-Fi driver's to network; every
+// other ESP-IDF component stays system. body is the retained "TAG: text"; the
+// colon keeps prefixes from colliding.
 DebugCategory espLogCategory(const char *body) {
+  if (strncmp(body, "wifidrv:", 8) == 0) return DebugCategory::NETWORK;
   static const char *const bleTags[] = {
       "NimBLE", "BLE_INIT", "BT_INIT", "BLE_LOG", "ble_log", "bt_hci_log",
       "HCI_UTIL", "hci_uart", "bt_osi_config", "ble_svc_gap", "scale.nimble"};

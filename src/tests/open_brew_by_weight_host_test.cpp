@@ -9026,6 +9026,9 @@ void w25d_ble_and_scale_lines_use_their_categories() {
   CHECK(espLogCategory("NimBLEx: same prefix") == DebugCategory::SYSTEM);
   CHECK(espLogCategory("phy_init: phy_version 700") == DebugCategory::SYSTEM);
   CHECK(espLogCategory("wifi:connected") == DebugCategory::SYSTEM);
+  CHECK(espLogCategory("wifidrv: esp_wifi_connect failed: 0x3002") ==
+        DebugCategory::NETWORK);
+  CHECK(espLogCategory("wifidrvx: same prefix") == DebugCategory::SYSTEM);
   openBrewByWeightScaleLog(4, true, "ble teardown complete raw=0 at_ms=1");
   openBrewByWeightScaleLog(0, false, "ready: acaia @ AA:BB");
   selectPreferredScale("AA:BB:CC:DD:EE:FF", "LUNAR");
@@ -17849,7 +17852,7 @@ void f13_schedule_contract_and_snapshot_evidence_are_explicit() {
   CHECK(TASK_SCHEDULE_CONTRACTS[0].core == CONTROL_TASK_CORE);
   CHECK(TASK_SCHEDULE_CONTRACTS[0].serviceDeadlineMs ==
         CONTROL_SERVICE_DEADLINE_MS);
-  CHECK(TASK_SCHEDULE_CONTRACTS[0].configuredStackBytes == 8192);
+  CHECK(TASK_SCHEDULE_CONTRACTS[0].configuredStackBytes == CONTROL_TASK_STACK_SIZE);
   CHECK(TASK_SCHEDULE_CONTRACTS[0].executionBudgetUs ==
         CONTROL_EXECUTION_BUDGET_US);
   CHECK(TASK_SCHEDULE_CONTRACTS[1].core == SCALE_WORKER_TASK_CORE);

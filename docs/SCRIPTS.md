@@ -105,6 +105,7 @@ parsers that read input the firmware does not control. Each target runs for
 | `la_marzocco` | The cloud STOMP stream and the dashboard, account, token and refusal answers |
 | `mahlkonig` | The grinder's answers |
 | `routes` | The Web UI stream's subscription filters and Origin check, the OTA upload's range headers |
+| `dns` | Queries to the captive-portal DNS responder while the setup network is up |
 | `records` | Settings blobs, shot curve sections and audit records read back from flash |
 | `text` | RTTTL melodies, UTF-8 text and time zone ids |
 

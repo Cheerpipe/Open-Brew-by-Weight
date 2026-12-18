@@ -411,6 +411,26 @@ if (!logStreamRegion.includes('debugLogLatestSequence()') ||
   throw new Error('Log frames must be watermark-gated with cursor paging');
 }
 
+{
+  // The panic hook opens K1 before recording anything and always chains to
+  // ESP-IDF's handler, which records the dump and reboots.
+  const hookAt = firmware.indexOf('void IRAM_ATTR __wrap_esp_panic_handler(');
+  const hook = hookAt >= 0 ? firmware.slice(hookAt, firmware.indexOf('\n}\n', hookAt)) : '';
+  const openAt = hook.indexOf('openRelayElectricalFromIsr();');
+  if (openAt < 0 || openAt > hook.indexOf('crashArchiveRecordPanicFrame(') ||
+      !/\}\s*__real_esp_panic_handler\(info\);\s*$/.test(hook) ||
+      !firmwareCore.includes('panicHandlerArmed = true;')) {
+    throw new Error('The panic hook must open the relay first and always chain to the ESP-IDF handler');
+  }
+  // The ESP-IDF log hook keeps obbw.* lines out of the Web UI log (they are
+  // there already), so the Wi-Fi driver's errors need a tag of their own.
+  const wifiTag = (wifiDriver.match(/constexpr const char \*TAG = "([^"]+)";/) || [])[1] || '';
+  if (!wifiTag || wifiTag.startsWith('obbw.') ||
+      !firmwareCore.includes('strncmp(body + 2, "obbw.", 5) == 0') ||
+      !firmwareCore.includes(`"${wifiTag}:"`)) {
+    throw new Error('Wi-Fi driver errors must reach the Web UI log as network lines');
+  }
+}
 if (/AP_WINDOW_MS/.test(networkHeader) || /AP_WINDOW_MS/.test(network)) {
   throw new Error('Idle SoftAP shutdown window must remain removed');
 }

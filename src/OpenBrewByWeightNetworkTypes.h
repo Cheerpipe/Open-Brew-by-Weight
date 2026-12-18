@@ -135,4 +135,65 @@ inline uint8_t connectionSignalLevel(uint8_t previous, bool valid, int8_t rssi) 
   return up > previous ? up : down < previous ? down : previous;
 }
 
+// Station link, numbered as the status codes the Web UI log has always shown
+// (wifiStatusName).
+enum class StaLink : uint8_t {
+  IDLE = 0,
+  NO_SSID = 1,
+  CONNECTED = 3,
+  CONNECT_FAILED = 4,
+  CONNECTION_LOST = 5,
+  DISCONNECTED = 6,
+  STOPPED = 254,
+};
+
+// The link after a station disconnect with this 802.11 reason (non-zero), and
+// whether the driver associates again: only after the boot's first failure,
+// never after its own disconnect (8). An expired authentication (2) keeps the
+// link; a later association failure (203) is final.
+struct StaDisconnectStep {
+  StaLink link;
+  bool retry;
+};
+inline StaDisconnectStep staDisconnectStep(uint8_t reason, bool firstDisconnect, StaLink link) {
+  if (reason == 201) link = StaLink::NO_SSID;
+  else if (reason == 202 && !firstDisconnect) link = StaLink::CONNECT_FAILED;
+  else if (reason == 200 || reason == 204) link = StaLink::CONNECTION_LOST;
+  else if (reason != 2) link = StaLink::DISCONNECTED;
+  if (reason == 8) return {link, false};
+  if (!firstDisconnect && reason == 203) link = StaLink::CONNECT_FAILED;
+  return {link, firstDisconnect};
+}
+
+// Captive-portal DNS reply to a UDP query of `length` bytes, written to
+// `reply`, which has room for length + 16 bytes; 0 drops the query. One
+// standard question comes back with an A record for `address` (TTL 60 s) when
+// it asks for A or ANY and with no answer otherwise; any other query gets a
+// bare NXDOMAIN header. Responses, short packets and a question name without
+// its terminator are dropped.
+inline uint16_t captiveDnsReply(const uint8_t *query, uint16_t length,
+                                const uint8_t address[4], uint8_t *reply) {
+  constexpr uint16_t HEADER = 12;
+  if (length < HEADER + 5 || (query[2] & 0x80) != 0) return 0;
+  const auto read16 = [query](uint16_t at) { return uint16_t(query[at] << 8 | query[at + 1]); };
+  const bool single = read16(4) == 1 && read16(6) == 0 && read16(8) == 0;
+  uint16_t nameEnd = HEADER;
+  while (nameEnd < length - 4 && query[nameEnd] != 0) ++nameEnd;
+  if (single && nameEnd >= length - 4) return 0;
+  const bool answer = single && ((query[2] >> 3) & 0x0F) == 0;
+  const uint16_t questionEnd = answer ? nameEnd + 5 : HEADER;
+  const uint16_t type = answer ? read16(nameEnd + 1) : 0;
+  const bool withAddress = type == 1 || type == 255;
+  memcpy(reply, query, questionEnd);
+  reply[2] |= 0x80;
+  if (!answer) reply[3] = static_cast<uint8_t>((reply[3] & 0xF0) | 3);
+  const uint8_t counts[8] = {0, answer, 0, withAddress, 0, 0, 0, 0};
+  memcpy(reply + 4, counts, sizeof(counts));
+  if (!withAddress) return questionEnd;
+  const uint8_t record[12] = {0xC0, 0x0C, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4};
+  memcpy(reply + questionEnd, record, sizeof(record));
+  memcpy(reply + questionEnd + sizeof(record), address, 4);
+  return static_cast<uint16_t>(questionEnd + sizeof(record) + 4);
+}
+
 }  // namespace openbrewbyweight

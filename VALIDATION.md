@@ -84,7 +84,8 @@ Every firmware build compiles each C/C++ unit with GCC `-fcallgraph-info=su`,
 which writes a call-graph file beside its object and leaves the generated code
 unchanged; the gate reads those files and bounds the worst-case stack of the destructive
 recovery paths and the deepest httpd requests against their task stacks: boot
-recovery on loopTask (`CONTROL_TASK_STACK_SIZE`), the Web
+recovery on loopTask (`CONTROL_TASK_STACK_SIZE`), the Wi-Fi driver's event
+handler on `sys_evt` (`CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE`), the Web
 UI factory reset and the Mahlkönig grinder's TLS request on `network_manager`
 (`NETWORK_MANAGER_TASK_STACK_SIZE`), the
 shot trace pool and shot-store image on `settings_persist`

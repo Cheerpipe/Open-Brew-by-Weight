@@ -93,6 +93,13 @@ class Result:
     errors: list[str]
 
 
+def sdkconfig_value(build: Path, key: str) -> int:
+    found = re.search(rf"^{key}=(\d+)$", (build / "sdkconfig").read_text(), re.M)
+    if not found:
+        raise ValueError(f"{key} missing from {build / 'sdkconfig'}")
+    return int(found.group(1))
+
+
 def source_constant(path: str, name: str) -> int:
     found = re.search(rf"\b{name}\s*=\s*([\d']+)\s*;", (ROOT / path).read_text())
     if not found:
@@ -157,6 +164,14 @@ GATES = (
          lambda _: source_constant("src/openBrewByWeight.cpp", "CONTROL_TASK_STACK_SIZE"),
          r"\bloopTask\(void\*\)",
          (r"\bresumePendingBootRecovery\(", r"\bmaybeRunBootRecoveryGesture\(")),
+    # The Wi-Fi driver's event handler retries the boot's first association
+    # on the default event loop task; its errors reach the Web UI log hook.
+    Gate("sys_evt Wi-Fi event handler",
+         lambda build: sdkconfig_value(build, "CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE"),
+         r"^esp_event_loop_run_task$",
+         (r"wifidrv::.*\bonEvent\(",),
+         {r"^handler_execute$": (r"wifidrv::.*\bonEvent\(",),
+          r"^esp_log_va$": (r"\bopenBrewByWeightEspLogVprintf\(",)}),
     Gate("network_manager factory reset",
          lambda _: source_constant("src/OpenBrewByWeightNetwork.cpp",
                                    "NETWORK_MANAGER_TASK_STACK_SIZE"),

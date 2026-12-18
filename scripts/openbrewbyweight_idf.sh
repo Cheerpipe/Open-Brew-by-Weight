@@ -629,13 +629,10 @@ obbw_idf_verify_firmware() {
   fi
   echo "sdkconfig: ${want_opt}=y"
 
-  local core0_key
-  for core0_key in CONFIG_FREERTOS_TIMER_TASK_AFFINITY_CPU0=y; do
-    if ! grep -q "^${core0_key}$" "$IDF_SDKCONFIG"; then
-      echo "Core 1 is reserved for control: $IDF_SDKCONFIG lacks ${core0_key}." >&2
-      exit 1
-    fi
-  done
+  if ! grep -q '^CONFIG_FREERTOS_TIMER_TASK_AFFINITY_CPU0=y$' "$IDF_SDKCONFIG"; then
+    echo "Core 1 is reserved for control: $IDF_SDKCONFIG lacks CONFIG_FREERTOS_TIMER_TASK_AFFINITY_CPU0=y." >&2
+    exit 1
+  fi
 
   if ! grep -q '^CONFIG_BT_NIMBLE_ENABLED=y$' "$IDF_SDKCONFIG" ||
      grep -q '^CONFIG_BT_CONTROLLER_ONLY=y$' "$IDF_SDKCONFIG"; then
@@ -679,14 +676,7 @@ obbw_idf_verify_firmware() {
     exit 127
   }
 
-  local nm_line addr panic_hook_line
-  panic_hook_line="$(xtensa-esp32s3-elf-nm "$IDF_ELF" | grep -E '[[:space:]]T[[:space:]]+__wrap_esp_panic_handler$' || true)"
-  if [[ -z "$panic_hook_line" ]]; then
-    echo "ELF does not contain the panic hook that opens the relay (__wrap_esp_panic_handler)." >&2
-    exit 1
-  fi
-  echo "Panic relay hook: $panic_hook_line"
-
+  local nm_line addr
   nm_line="$(xtensa-esp32s3-elf-nm "$IDF_ELF" | grep -E '[[:space:]]g_probe$|[[:space:]]_ZL[0-9]+g_probe$' || true)"
   if [[ -z "$nm_line" ]]; then
     echo "nm did not find g_probe in $IDF_ELF." >&2

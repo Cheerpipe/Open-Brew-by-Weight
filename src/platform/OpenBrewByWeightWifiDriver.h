@@ -7,22 +7,14 @@
 // never deinitialized: an empty mode stops the radio and keeps BLE
 // coexistence intact. Failures reach the Web UI log with their esp_err_t.
 
+#include "OpenBrewByWeightNetworkTypes.h"
+
 #include <esp_wifi_types.h>
 #include <stdint.h>
 
 namespace openbrewbyweight::wifidrv {
 
-// Station link, numbered as the status codes the Web UI log has always shown
-// (wifiStatusName).
-enum class StaLink : uint8_t {
-  IDLE = 0,
-  NO_SSID = 1,
-  CONNECTED = 3,
-  CONNECT_FAILED = 4,
-  CONNECTION_LOST = 5,
-  DISCONNECTED = 6,
-  STOPPED = 254,
-};
+using StaLink = openbrewbyweight::StaLink;
 
 struct StaticIpv4 {
   uint8_t ip[4];

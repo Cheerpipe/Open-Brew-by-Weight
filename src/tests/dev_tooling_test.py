@@ -2087,6 +2087,12 @@ assert bounded_result.depth == 32 + 100 + 2 * (64 + 80) + kernel, bounded_result
 assert not bounded_result.errors
 assert any("recursion x2 over 2 functions" in name for _, name in bounded_result.path)
 assert stack_eval(chain, budget=1000).depth > 1000
+with tempfile.TemporaryDirectory(prefix="openbrewbyweight-stack-") as temporary:
+    (Path(temporary) / "sdkconfig").write_text("CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=4096\n")
+    assert stack["sdkconfig_value"](Path(temporary),
+                                    "CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE") == 4096
+assert "CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=4096" in (
+    ROOT / "idf/sdkconfig.defaults").read_text().splitlines()
 assert stack["source_constant"]("src/openBrewByWeight.cpp", "CONTROL_TASK_STACK_SIZE") == 8192
 assert stack["source_constant"]("src/OpenBrewByWeightNetwork.cpp",
                                 "NETWORK_MANAGER_TASK_STACK_SIZE") > 0

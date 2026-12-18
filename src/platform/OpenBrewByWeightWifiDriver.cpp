@@ -20,7 +20,9 @@
 namespace openbrewbyweight::wifidrv {
 namespace {
 
-constexpr const char *TAG = "obbw.wifi";
+// Not obbw.*: those lines already sit in the Web UI log, so its ESP-IDF log
+// hook retains only other tags, and this one as network lines.
+constexpr const char *TAG = "wifidrv";
 constexpr EventBits_t STA_STARTED = BIT0;
 constexpr EventBits_t AP_STARTED = BIT1;
 constexpr EventBits_t SCANNING = BIT2;
@@ -50,25 +52,20 @@ uint32_t addr(const uint8_t bytes[4]) {
   return value;
 }
 
+static_assert(WIFI_REASON_AUTH_EXPIRE == 2 && WIFI_REASON_ASSOC_LEAVE == 8 &&
+                  WIFI_REASON_BEACON_TIMEOUT == 200 && WIFI_REASON_NO_AP_FOUND == 201 &&
+                  WIFI_REASON_AUTH_FAIL == 202 && WIFI_REASON_ASSOC_FAIL == 203 &&
+                  WIFI_REASON_HANDSHAKE_TIMEOUT == 204,
+              "staDisconnectStep uses the ESP-IDF disconnect reason codes");
+
 void onStaDisconnected(const wifi_event_sta_disconnected_t &event) {
   const uint8_t reason = event.reason == 0 ? uint8_t(WIFI_REASON_UNSPECIFIED) : event.reason;
   g_disconnectDetail.store(packStaDisconnectDetail(reason, event.rssi), std::memory_order_release);
-  if (reason == WIFI_REASON_NO_AP_FOUND) {
-    setLink(StaLink::NO_SSID);
-  } else if (reason == WIFI_REASON_AUTH_FAIL && !g_firstDisconnect) {
-    setLink(StaLink::CONNECT_FAILED);
-  } else if (reason == WIFI_REASON_BEACON_TIMEOUT || reason == WIFI_REASON_HANDSHAKE_TIMEOUT) {
-    setLink(StaLink::CONNECTION_LOST);
-  } else if (reason != WIFI_REASON_AUTH_EXPIRE) {
-    setLink(StaLink::DISCONNECTED);
-  }
-  if (reason == WIFI_REASON_ASSOC_LEAVE) return;  // Our own disconnect.
-  if (g_firstDisconnect) {
-    g_firstDisconnect = false;
-    (void)ok(esp_wifi_connect(), "esp_wifi_connect (first retry)");
-  } else if (reason == WIFI_REASON_ASSOC_FAIL) {
-    setLink(StaLink::CONNECT_FAILED);
-  }
+  const StaDisconnectStep step = staDisconnectStep(reason, g_firstDisconnect, staLink());
+  setLink(step.link);
+  if (!step.retry) return;
+  g_firstDisconnect = false;
+  (void)ok(esp_wifi_connect(), "esp_wifi_connect (first retry)");
 }
 
 void onEvent(void *, esp_event_base_t base, int32_t id, void *data) {
@@ -370,59 +367,25 @@ void scanDelete() {
 
 namespace {
 
-constexpr uint16_t DNS_HEADER_BYTES = 12;
-constexpr uint16_t DNS_ANSWER_BYTES = 16;
+// A plain DNS query fits one 512-byte UDP payload; larger or chained ones
+// are dropped.
+constexpr uint16_t DNS_QUERY_MAX_BYTES = 512;
 udp_pcb *g_dnsPcb = nullptr;
-uint32_t g_dnsAddress = 0;
+uint8_t g_dnsAddress[4] = {};
 
-uint16_t read16(const pbuf *packet, uint16_t offset) {
-  return static_cast<uint16_t>(pbuf_get_at(packet, offset) << 8 | pbuf_get_at(packet, offset + 1));
-}
-
-void put16(uint8_t *at, uint16_t value) {
-  at[0] = static_cast<uint8_t>(value >> 8);
-  at[1] = static_cast<uint8_t>(value);
-}
-
-// lwIP task. One standard query gets its question back with an A answer for
-// A/ANY or none for other types; anything else gets a bare NXDOMAIN header.
+// lwIP task: the reply comes from captiveDnsReply.
 void dnsReceive(void *, udp_pcb *pcb, pbuf *query, const ip_addr_t *from, u16_t port) {
   const uint16_t length = query->tot_len;
-  uint8_t header[DNS_HEADER_BYTES];
-  if (length < DNS_HEADER_BYTES + 5 || pbuf_copy_partial(query, header, DNS_HEADER_BYTES, 0) != DNS_HEADER_BYTES ||
-      (header[2] & 0x80) != 0) {
-    pbuf_free(query);
-    return;
-  }
-  const bool single = read16(query, 4) == 1 && read16(query, 6) == 0 && read16(query, 8) == 0;
-  uint16_t nameEnd = DNS_HEADER_BYTES;
-  while (nameEnd < length - 4 && pbuf_get_at(query, nameEnd) != 0) ++nameEnd;
-  if (single && nameEnd >= length - 4) {
-    pbuf_free(query);
-    return;
-  }
-  const bool answer = single && ((header[2] >> 3) & 0x0F) == 0;
-  const uint16_t questionEnd = answer ? nameEnd + 5 : DNS_HEADER_BYTES;
-  const uint16_t qtype = answer ? read16(query, nameEnd + 1) : 0;
-  const bool address = qtype == 1 || qtype == 255;
-  pbuf *reply = pbuf_alloc(PBUF_TRANSPORT, questionEnd + (address ? DNS_ANSWER_BYTES : 0), PBUF_RAM);
-  if (reply != nullptr) {
-    uint8_t *out = static_cast<uint8_t *>(reply->payload);
-    pbuf_copy_partial(query, out, questionEnd, 0);
-    out[2] |= 0x80;
-    if (!answer) out[3] = static_cast<uint8_t>((out[3] & 0xF0) | 3);
-    put16(out + 4, answer ? 1 : 0);
-    put16(out + 6, address ? 1 : 0);
-    put16(out + 8, 0);
-    put16(out + 10, 0);
-    if (address) {
-      static const uint8_t record[12] = {0xC0, 0x0C, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4};
-      memcpy(out + questionEnd, record, sizeof(record));
-      memcpy(out + questionEnd + sizeof(record), &g_dnsAddress, 4);
-    }
+  pbuf *reply = query->len == length && length <= DNS_QUERY_MAX_BYTES
+                    ? pbuf_alloc(PBUF_TRANSPORT, length + 16, PBUF_RAM) : nullptr;
+  const uint16_t replyLength = reply == nullptr ? 0 : captiveDnsReply(
+      static_cast<const uint8_t *>(query->payload), length, g_dnsAddress,
+      static_cast<uint8_t *>(reply->payload));
+  if (replyLength > 0) {
+    pbuf_realloc(reply, replyLength);
     (void)udp_sendto(pcb, reply, from, port);
-    pbuf_free(reply);
   }
+  if (reply != nullptr) pbuf_free(reply);
   pbuf_free(query);
 }
 
@@ -452,7 +415,7 @@ err_t dnsApply(tcpip_api_call_data *data) {
 }  // namespace
 
 bool captiveDnsStart(const uint8_t address[4]) {
-  g_dnsAddress = addr(address);
+  memcpy(g_dnsAddress, address, sizeof(g_dnsAddress));
   DnsCall call = {};
   call.start = true;
   const err_t error = tcpip_api_call(dnsApply, &call.base);

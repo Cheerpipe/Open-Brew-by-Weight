@@ -56,9 +56,11 @@
 
   // Captive portal: wildcard DNS owned by the AP lifecycle, DHCP offers the
   // device as DNS, probe hosts 302 to /setup only while the AP is up.
+  const networkTypes = fs.readFileSync(path.join(sketchDir, 'OpenBrewByWeightNetworkTypes.h'), 'utf8');
   if (!codeIncludes(network, 'wifidrv::captiveDnsStart(SOFTAP_ADDRESS)') ||
       !codeIncludes(wifiDriver, 'udp_bind(pcb,IP4_ADDR_ANY,53)') ||
-      !codeIncludes(wifiDriver, 'constbooladdress=qtype==1||qtype==255;') ||
+      !codeIncludes(wifiDriver, 'captiveDnsReply(') ||
+      !codeIncludes(networkTypes, 'constboolwithAddress=type==1||type==255;') ||
       !codeIncludes(ensureApBlock, 'stopCaptivePortalDns()') ||
       !codeIncludes(ensureApBlock, 'startCaptivePortalDns()') ||
       !stopSoftApBlock.includes('stopCaptivePortalDns()') ||
