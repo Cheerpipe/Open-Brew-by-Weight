@@ -226,6 +226,7 @@ const NETWORK_RECONNECT_WAIT_MS = 180000;
 // A new image that never serves HTTP is rolled back 180 s into its boot, and the
 // previous one still has to start and rejoin Wi-Fi.
 const FIRMWARE_RESTART_WAIT_MS = 240000;
+const ASSET_TAG = "__FW_ASSET_TAG__";
 const SHELL_FW_VERSION = document.documentElement.dataset.fw || "dev";
 function randomHex(bytes) {
   const b = new Uint8Array(bytes);
@@ -4326,11 +4327,19 @@ function formNumber(id) {
 }
 // Figures, dates and plurals in the page's language: docs/LOCALIZATION.md.
 // Exports, form values, SVG and CSS keep plain toFixed and ISO dates.
+// Two tags for one written language: es-MX and es, but not zh-TW and zh-Hans.
+function sameLanguage(...tags) {
+  try {
+    const [a, b] = tags.map((tag) => new Intl.Locale(tag).maximize());
+    return a.language === b.language && a.script === b.script;
+  } catch {
+    return false; // A browser may list tags that Intl does not accept.
+  }
+}
 const locale = __WEBUI_LOCALE__,
   localeTag = locale.intl || locale.locale,
   // The reader's own regional variant of the language orders dates their way.
-  dateTag =
-    navigator.languages?.find((l) => l.split("-")[0] === localeTag.split("-")[0]) || localeTag,
+  dateTag = navigator.languages?.find((tag) => sameLanguage(tag, localeTag)) || localeTag,
   numberingSystem = locale.numbering || "latn",
   numberFormat = (options) =>
     new Intl.NumberFormat(localeTag, { numberingSystem, useGrouping: false, ...options }),
@@ -4383,6 +4392,80 @@ function roundTo(v, places = 1) {
 }
 function fixed(v, places = 1) {
   return num(roundTo(v, places), places);
+}
+// The page takes on the language it speaks. The worker cannot read this page's
+// storage, so it finds the language in "push-state"; a file that failed to load
+// is asked for once more, and only then does the page load again.
+function applyLanguage() {
+  const root = document.documentElement;
+  root.lang = locale.locale;
+  root.dir = locale.direction;
+  if (locale.letterSpacing === false) root.dataset.tracking = "none";
+  if (locale.uppercase === false) root.dataset.caps = "none";
+  const { tag } = globalThis.obbwLanguages || {};
+  try {
+    if (tag === locale.locale) sessionStorage.removeItem("obbwLanguageRetry");
+    else if (tag && !sessionStorage.getItem("obbwLanguageRetry")) {
+      sessionStorage.setItem("obbwLanguageRetry", "1");
+      fetchLanguage(tag, "reload").then((ok) => ok && !hasUnsavedEdits() && location.reload());
+    }
+  } catch {
+    // Storage blocked: the page stays in the built-in language.
+  }
+}
+async function noteLanguage() {
+  const state = await caches.open("push-state"),
+    noted = await (await state.match("/language"))?.json();
+  if (noted !== locale.locale)
+    await state.put("/language", new Response(JSON.stringify(locale.locale)));
+}
+function languageUrl(tag, part) {
+  return `/i18n/${tag}.${part}.js?v=${ASSET_TAG}`;
+}
+// Whether a language's files are all in this browser's cache, loading the
+// missing ones; a cut or failed answer counts as missing.
+async function fetchLanguage(tag, cache = "default") {
+  const whole = async (part) => {
+    const response = await fetch(languageUrl(tag, part), { cache });
+    return response.ok && (await response.text()).endsWith("})");
+  };
+  return Promise.all([whole("core"), whole("views")]).then(
+    (parts) => parts.every(Boolean),
+    () => false,
+  );
+}
+// The texts of every view but Home, once, before the first of them loads. After
+// two failures those views are the built-in language's.
+let viewTexts = null;
+function loadViewTexts(again = true) {
+  if (!globalThis.obbwTexts) return Promise.resolve();
+  return (viewTexts ??= new Promise((done) => {
+    const script = document.createElement("script");
+    script.src = languageUrl(locale.locale, "views") + (again ? "" : "&again");
+    script.onload = done;
+    script.onerror = () => {
+      script.remove();
+      viewTexts = null;
+      done(again ? loadViewTexts(false) : undefined);
+    };
+    document.head.append(script);
+  }));
+}
+// A language other than the built-in one: its texts are here before this module
+// runs (js/launch.js), so the shell changes while the loading screen covers it.
+// The list follows gen_web_ui.js moveShellTexts: one entry per attribute that
+// holds a text and per text node with more than spaces, 0 to leave one alone.
+function localizeShell(texts) {
+  const places = [],
+    walker = document.createTreeWalker(document, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let node; (node = walker.nextNode());)
+    if (node.nodeType === Node.ELEMENT_NODE)
+      for (const a of node.attributes) {
+        if (/^(?:title|placeholder|aria-label|alt|data-label)$/.test(a.name)) places.push(a);
+      }
+    else if (/\S/.test(node.data)) places.push(node);
+  if (places.length === texts.length)
+    places.forEach((place, i) => texts[i] && (place.nodeValue = texts[i]));
 }
 // The ratio a linked recipe holds, read from its 0.1 g fields: the simplest,
 // to three decimals, that explains them in either direction (35.9 g from
@@ -6477,6 +6560,16 @@ const APP_SETTING_KEYS = {
   // Stored as an opt-in so Home's preset list starts locked.
   presetUnlocked: "obbwAppPresetUnlocked",
 };
+// The saved language, or "" to follow the browser; false when it was not saved.
+function saveLanguage(tag) {
+  try {
+    if (tag) localStorage.setItem("obbwLanguage", tag);
+    else localStorage.removeItem("obbwLanguage");
+    return true;
+  } catch {
+    return false;
+  }
+}
 function appSetting(k) {
   try {
     return localStorage.getItem(APP_SETTING_KEYS[k]) === "1";
@@ -9445,6 +9538,15 @@ async function command(path, value = {}, soft, okMsg, failMsg, busyId) {
     }
   });
 }
+// What app.js and Settings do with the language; an image with one has none.
+const languages = __LANGUAGE_CHOICE__
+  ? { fetch: fetchLanguage, loadViews: loadViewTexts, note: noteLanguage, save: saveLanguage }
+  : null;
+if (__LANGUAGE_CHOICE__) {
+  applyLanguage();
+  if (globalThis.obbwTexts) localizeShell(globalThis.obbwTexts.shell);
+  document.documentElement.classList.remove("languageLoading");
+}
 export {
   SHELL_FW_VERSION,
   openCleaning,
@@ -9558,6 +9660,7 @@ export {
   formatHumanTime,
   presetLabel,
   formatDate,
+  languages,
   num,
   percent,
   plural,

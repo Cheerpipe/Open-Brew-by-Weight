@@ -1,3 +1,44 @@
+// The language this page speaks, decided before anything else loads: the one
+// saved in Settings → This device, else the first of the browser's languages
+// that this image carries, else the one built into the assets. A language other
+// than that one adds its texts as a deferred script, which browsers run ahead of
+// the app's modules; when it fails to load, the page is simply the built-in one.
+if (__LANGUAGE_CHOICE__) {
+  const all = __WEBUI_LANGUAGES__,
+    find = (tag) => {
+      try {
+        const { language, script } = new Intl.Locale(tag).maximize();
+        return (
+          all.find((l) => l.match.includes(tag.toLowerCase())) ||
+          all.find((l) => l.match.includes(language + "-" + script))
+        );
+      } catch {
+        return null;
+      }
+    },
+    choose = (saved) =>
+      [saved, ...(navigator.languages || [])].reduce((found, tag) => found || find(tag), null) ||
+      all[0];
+  let saved = "";
+  try {
+    saved = localStorage.getItem("obbwLanguage") || "";
+  } catch {
+    // Storage blocked: the browser's languages decide.
+  }
+  const { tag } = choose(saved);
+  // Each language file calls this; one from another build is dropped.
+  globalThis.obbwLanguage = (build, texts) => {
+    if (build === "__FW_ASSET_TAG__")
+      globalThis.obbwTexts = Object.assign(globalThis.obbwTexts || {}, texts);
+  };
+  globalThis.obbwLanguages = { all, saved, choose, tag };
+  if (tag !== all[0].tag) {
+    document.documentElement.classList.add("languageLoading");
+    document.querySelector('link[rel="manifest"]').href =
+      `/i18n/${tag}.webmanifest?v=__FW_ASSET_TAG__`;
+    document.write(`<script defer src="/i18n/${tag}.core.js?v=__FW_ASSET_TAG__"></` + "script>");
+  }
+}
 // Launch intro gate. Loaded blocking in <head> (precached by sw.js) so the
 // decision lands before the first paint: the installed app plays the intro
 // once per fresh launch when Settings → This device turns it on. Browser tabs,

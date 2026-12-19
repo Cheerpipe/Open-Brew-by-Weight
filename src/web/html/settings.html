@@ -812,12 +812,11 @@
           ><label id="laMarzoccoStandbyAfterShotMinutesWrap"
             >{{webui:settings.standby_rule_delay}}<span class="selBox"
               ><select id="laMarzoccoStandbyAfterShotMinutes">
-                <option value="5">5 min</option>
-                <option value="10">10 min</option>
-                <option value="15" selected>15 min</option>
-                <option value="20">20 min</option>
-                <option value="30">30 min</option>
-              </select></span
+                <option value="5"></option>
+                <option value="10"></option>
+                <option value="15" selected></option>
+                <option value="20"></option>
+                <option value="30"></option></select></span
             ><small class="fieldHint"
               >{{webui:settings.standby_after_shot_delay_hint}}</small
             ></label
@@ -829,14 +828,13 @@
           ><label id="laMarzoccoStandbyIdleMinutesWrap"
             >{{webui:settings.standby_rule_delay}}<span class="selBox"
               ><select id="laMarzoccoStandbyIdleMinutes">
-                <option value="30">30 min</option>
-                <option value="45">45 min</option>
-                <option value="60" selected>1 h</option>
-                <option value="90">1 h 30 min</option>
-                <option value="120">2 h</option>
-                <option value="180">3 h</option>
-                <option value="240">4 h</option>
-              </select></span
+                <option value="30"></option>
+                <option value="45"></option>
+                <option value="60" selected></option>
+                <option value="90"></option>
+                <option value="120"></option>
+                <option value="180"></option>
+                <option value="240"></option></select></span
             ><small class="fieldHint">{{webui:settings.standby_idle_delay_hint}}</small></label
           >
         </div>
@@ -1773,11 +1771,10 @@
           >{{webui:settings.paddle_off_reminder}}<span class="selBox"
             ><select id="paddleReturnReminder">
               <option value="0">{{webui:settings.paddle_off_reminder_off}}</option>
-              <option value="15">15 s</option>
-              <option value="30" selected>30 s</option>
-              <option value="60">60 s</option>
-              <option value="120">120 s</option>
-            </select></span
+              <option value="15"></option>
+              <option value="30" selected></option>
+              <option value="60"></option>
+              <option value="120"></option></select></span
           ><small class="fieldHint"
             >{{webui:settings.reminds_you_to_return_the_paddle_after}}</small
           ></label
@@ -1805,6 +1802,14 @@
     <details data-g="app" class="cfgGroup">
       <summary>{{webui:settings.app}}</summary>
       <p class="scopeNote">{{webui:settings.app_scope_note}}</p>
+      <label class="languageChoice"
+        >{{webui:settings.app_language}}
+        <span class="selBox"
+          ><select id="appLanguage">
+            <option value="" selected>{{webui:settings.app_language_automatic}}</option>
+          </select></span
+        ><small class="fieldHint">{{webui:settings.app_language_hint}}</small></label
+      >
       <label class="pwaOnly"
         ><input id="appSplash" type="checkbox" /> {{webui:settings.app_splash}}<small
           class="fieldHint"

@@ -4,7 +4,10 @@ R.paintTheme(R.themeMode());
 // Browsers expose service workers only over HTTPS (e.g. a reverse proxy); the
 // fixed URL is served no-cache with an ETag, so each update check revalidates
 // it and an unchanged worker answers 304.
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+if ("serviceWorker" in navigator)
+  (__LANGUAGE_CHOICE__ ? R.languages.note().catch(() => {}) : Promise.resolve())
+    .then(() => navigator.serviceWorker.register("/sw.js"))
+    .catch(() => {});
 if (R.webUiStandalone())
   R.companionHere()
     .then(R.pushReconcile)
@@ -47,8 +50,9 @@ function viewToPath(view) {
 // A view module carries its own markup, so a view loads in one request. A
 // failed import stays failed for its URL, so a retry asks for a fresh one.
 function fetchView(name) {
-  const file = BUNDLES[name] || name;
-  return import("/js/" + file + ".js" + assetQuery + (viewFails[file] || "")).then(
+  const file = BUNDLES[name] || name,
+    load = () => import("/js/" + file + ".js" + assetQuery + (viewFails[file] || ""));
+  return (__LANGUAGE_CHOICE__ ? R.languages.loadViews().then(load) : load()).then(
     (m) => (m.views ? m.views[name] : m),
     (e) => {
       viewFails[file] = "&retry=" + Math.random();

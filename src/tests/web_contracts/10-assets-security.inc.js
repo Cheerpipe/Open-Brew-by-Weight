@@ -16,10 +16,11 @@ const errorCatalog = JSON.parse(
     assert.equal(views[name].markup, generated.partials[name], name + ': lazy view must carry its markup');
   }
   for (const [file, [name]] of Object.entries(webUi.VIEW_MODULES).filter(([, n]) => n.length === 1)) {
-    assert(/\bexport function init\(/.test(generated.modules[file]) &&
-        /\bexport const markup=/.test(generated.modules[file]), file + '.js must export init and markup');
-    assert(generated.modules[file].includes(generated.partials[name].slice(0, 40)),
-        file + '.js must carry its view markup');
+    const module = generated.modules[file],
+      markup = module.match(/\bexport const markup=(\$M\(.*,\d+\));?$/)?.[1];
+    assert(/\bexport function init\(/.test(module) && markup, file + '.js must export init and markup');
+    assert.equal(new Function(`${module.slice(0, module.search(/;import\b/))};return ${markup}`)(),
+        generated.partials[name], file + '.js must carry its view markup');
   }
 })().catch(error => {console.error(error); process.exitCode = 1;});
 const {partialHtml: rawPartialHtml, appJs: rawAppJsSource, runtimeJs: rawRuntimeJs,
@@ -106,7 +107,7 @@ const uiStateDecl = blockAt(runtimeJs, 'const uiState = {') + ';\n';
 const formattingNames = ['num', 'sub', 'plural', 'percent', 'withUnit', 'smallUnit', 'unitSpace', 'UNIT',
   'formatDate', 'roundTo', 'fixed', 'linkedRatio', 'presetLabel', 'escHtml'];
 const formattingIn = (source) =>
-  source.slice(source.indexOf('const locale = '), source.indexOf('// The ratio a linked recipe holds'))
+  source.slice(source.indexOf('function sameLanguage('), source.indexOf('// The ratio a linked recipe holds'))
       .replace('navigator.languages', '["en-US"]') +
   blockAt(source, 'function linkedRatio(') + '\n' + blockAt(source, 'function escHtml(') + '\n' +
   source.slice(source.indexOf('const FACTORY_PRESETS = '), source.indexOf('function presetSummary('));
@@ -425,7 +426,7 @@ if (!shellHtml.includes('<div id="homeBoot" class="bootOverlay" role="status">')
     const assetContext = vm.createContext({jsMods: new Map(), viewLoads: new Map(),
       BUNDLES: {stats: 'records', history: 'records'}, bootFetch: null,
       assetQuery: '?v=test', document: {getElementById: id => sections[id]},
-      __WEBUI_TEXT__: key => key,
+      __WEBUI_TEXT__: key => key, __LANGUAGE_CHOICE__: false,
       R: {controlsMutable: true, setMutable: (on, mounted) => swept.push(on + '/' + mounted)},
       importModule: url => {
         if (!modules.has(url)) {assetEvents.push('js ' + url); modules.set(url, records.promise);}

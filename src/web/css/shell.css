@@ -951,6 +951,10 @@ body.webUiInactive {
   transition: opacity 0.25s;
 }
 
+/* js/launch.js: another language's texts are on their way. */
+.languageLoading .bootText {
+  visibility: hidden;
+}
 .bootOverlay:not(.isDone) {
   transition: none;
 }

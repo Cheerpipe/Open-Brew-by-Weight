@@ -149,7 +149,7 @@ Named parameters (long and short):
   -i, --image <path>       OTA (-ota) .bin to flash or upload (not persisted)
   -b, --build-dir <path>   Build directory (static analysis only; not persisted)
   -o, --output-dir <path>  Reports directory (static analysis only; not persisted)
-      --webui-language <code>
+      --webui-language <codes>
                            Compile-time WebUI language (default: en; not persisted)
       --hardware <id|json> Exact hardware profile ID or JSON path (not persisted)
       --machine <id|json>  Exact machine profile ID or JSON path (not persisted)
@@ -186,8 +186,8 @@ Named parameters (long and short):
 
 Each parameter comes from the flag, its environment variable, the .openbrewbyweight
 file at the repository root, or a prompt. The WebUI language is the exception:
-it uses --webui-language, OPENBREWBYWEIGHT_WEBUI_LANGUAGE, then en, without prompting
-or persistence. At other prompts, Enter accepts the suggested value in brackets.
+it uses --webui-language, OPENBREWBYWEIGHT_WEBUI_LANGUAGE, then every language with a
+usable catalog, without prompting or persistence. At other prompts, Enter accepts the suggested value in brackets.
 A missing or non-existent --port is prompted like the device password, with the
 first detected USB-CDC device suggested.
 After resolving parameters, the values used are saved to .openbrewbyweight
@@ -762,8 +762,8 @@ obbw_validate_key() {
       fi
       ;;
     webui_language)
-      value="$(printf '%s' "$value" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr '_' '-' | tr '[:upper:]' '[:lower:]')"
-      if [[ ! "$value" =~ ^[a-z]{2,3}(-[a-z0-9]{2,8})*$ ]]; then
+      value="$(printf '%s' "$value" | tr -d '[:space:]' | tr '_' '-' | tr '[:upper:]' '[:lower:]')"
+      if [[ ! "$value" =~ ^(every|[a-z]{2,3}(-[a-z0-9]{2,8})*(,[a-z]{2,3}(-[a-z0-9]{2,8})*)*)$ ]]; then
         obbw_cli_die "Invalid WebUI language: '$(obbw_get webui_language)'."
         return 1
       fi
@@ -789,7 +789,7 @@ obbw_cli_resolve() {
   obbw_cli_apply_env
   obbw_cli_load_store
   if [[ " $wanted " == *" webui_language "* ]] && ! obbw_is_set webui_language; then
-    obbw_put webui_language "en" "default"
+    obbw_put webui_language "every" "default"
   fi
 
   # Drop unusable ports before the missing-key scan so flash/monitor prompt

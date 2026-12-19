@@ -79,12 +79,17 @@ async function authoringSources() {
 
 async function measure() {
   const {allHtml, allJs} = await authoringSources();
-  const generated = await webUi.generate({write: false, profile: profile()});
+  // Every limit but the last two holds for English, whichever languages the
+  // folder has, so a new translation never needs another limit raised.
+  const generated = await webUi.generate({write: false, profile: profile(), webUiLanguage: 'en'});
+  const {languageFiles} = await webUi.generate({write: false, profile: profile(), webUiLanguage: 'every'});
+  const largest = async (part) => Math.max(...(await Promise.all(languageFiles.map((file) =>
+    webUi.gzipBuffer(Buffer.from(file[part]))))).map((body) => body.length));
   // The runtime bakes the build id (VERSION + short commit SHA), which moves its
   // compressed size on every commit; a fixed sentinel id keeps that noise out of
   // the runtime budget, while the combined budget measures the real assets.
   const sentinel = await webUi.generate({write: false, versionOverride: '00000000',
-    profile: profile()});
+    profile: profile(), webUiLanguage: 'en'});
   if (sentinel.version !== '00000000') throw new Error('Sentinel generation ignored the fixed build id');
   const html = Buffer.byteLength(allHtml, 'utf8');
   const js = Buffer.byteLength(allJs, 'utf8');
@@ -109,6 +114,10 @@ async function measure() {
     'gzip.coldHome': generated.gzip.length + generated.cssGzip.length +
         generated.jsGzip.length + generated.runtimeGzip.length,
     'gzip.combined': generated.combined,
+    // What one more language adds to an image: the largest of them, English
+    // measured as if it were an added one.
+    'gzip.language.core': await largest('core'),
+    'gzip.language.views': await largest('views'),
   };
 }
 

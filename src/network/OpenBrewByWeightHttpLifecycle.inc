@@ -1232,6 +1232,8 @@ bool OpenBrewByWeightNetwork::startHttpServer() {
       registerHandler(server_, "/icons/icon-192.png", HTTP_GET, assetHandler) &&
       registerHandler(server_, "/favicon.ico", HTTP_GET, assetHandler) &&
       registerHandler(server_, "/apple-touch-icon*", HTTP_GET, assetHandler) &&
+      // Every language besides the built-in one, however many an image carries.
+      registerHandler(server_, "/i18n/*", HTTP_GET, assetHandler) &&
       registerHandler(server_, "/api/v1/ui/claim", HTTP_POST, claimHandler) &&
       registerHandler(server_, "/api/v1/ui/ui-stream", HTTP_GET,
                       uiStreamHandler, true, uiStreamHandshake) &&

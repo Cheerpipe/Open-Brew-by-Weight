@@ -2762,6 +2762,40 @@ const GROUP_SUMMARIES = {
       : picked("alertOutputChannel");
   },
 };
+function minutesText(minutes) {
+  const h = Math.floor(minutes / 60),
+    m = minutes % 60;
+  return [
+    h && R.withUnit(R.num(h), __WEBUI_TEXT__("diagnostic.unit_hour")),
+    m && R.withUnit(R.num(m), R.UNIT.min),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+// The language of this device. A change loads the new texts first, so the page
+// never reloads into a language it cannot show, then starts over in it; the
+// browser asks before that drops an unsaved edit.
+function initLanguage() {
+  const select = $("appLanguage"),
+    { all, saved, choose, tag } = globalThis.obbwLanguages;
+  select.append(
+    ...all.map((l) => Object.assign(new Option(l.name, l.tag), { lang: l.tag, dir: "auto" })),
+  );
+  // A saved language that this firmware lacks stays saved for the next update.
+  let shown = (select.value = all.some((l) => l.tag === saved) ? saved : "");
+  select.onchange = async () => {
+    const next = choose(select.value).tag;
+    select.disabled = true;
+    const ready = next === all[0].tag || (await R.languages.fetch(next));
+    select.disabled = false;
+    if (!ready || !R.languages.save(select.value)) {
+      select.value = shown;
+      return R.message(__WEBUI_TEXT__("settings.app_language_failed"), "error");
+    }
+    shown = select.value;
+    if (next !== tag) location.reload();
+  };
+}
 // Off until this device turns it on. A toggle is this device's choice and says
 // so whether or not notifications can work; a choice they cannot meet has the
 // reason below it, and starts working once the reason is gone.
@@ -3021,6 +3055,14 @@ export function init() {
     $(id).checked = R.appSetting(key);
     $(id).onchange = () => R.setAppSetting(key, $(id).checked);
   }
+  if (__LANGUAGE_CHOICE__) initLanguage();
+  for (const option of document.querySelectorAll(
+    "#laMarzoccoStandbyRules option,#paddleReturnReminder option",
+  ))
+    if (!option.text)
+      option.text = option.closest("#paddleReturnReminder")
+        ? R.withUnit(R.num(+option.value), R.UNIT.s)
+        : minutesText(+option.value);
   if ($("appPush")) initAppPush();
   if ($("appSplash")) {
     $("appSplash").checked = R.appSetting("splash");

@@ -667,7 +667,7 @@ legend + .scopeNote {
 }
 
 .scopeNote::before {
-  content: "{{webui:css.i}}";
+  content: "i";
   display: grid;
   place-items: center;
   flex: none;

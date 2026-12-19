@@ -64,6 +64,8 @@ AREAS = {
 SECRET = re.compile(r"(?i)(password|token)(\s*[=:]\s*|\s+)\S+")
 HTTP_ROUTE_CAPACITY_STEP = (
     "http-route-capacity", ["node", "src/tests/check_http_route_capacity.js"])
+# A translation that cannot be used fails here; one that is missing never does.
+WEB_LOCALES_STEP = ("web-locales", ["node", "scripts/web_ui_locales.js", "--check"])
 WEB_BUDGETS_STEP = ("web-budgets", ["node", "src/tests/check_web_budgets.js"])
 # The contracts rewrite the Web UI header under src/, so one checkout runs
 # them one at a time; IDF builds generate their own copy in each tree.
@@ -632,8 +634,8 @@ commands:
   test [normal|asan|tsan|web|budgets|ble|ota|tooling|lint|fuzz]
   test fuzz [--seconds N] [TARGET ...]
                              run the libFuzzer targets, 60 s each by default
-  validate [--risk R0..R3] [--webui-language CODE] [--experimental-pairs] [PATH ...]
-  quality [--webui-language CODE] [--experimental-pairs]
+  validate [--risk R0..R3] [--webui-language CODES] [--experimental-pairs] [PATH ...]
+  quality [--webui-language CODES] [--experimental-pairs]
                              full Cppcheck, dead code, preview, and budget evidence;
                              --experimental-pairs also builds the pairs not yet
                              validated on a machine
@@ -643,7 +645,10 @@ commands:
   release --machine ID [--machine ID ...] [--confirm]
                              build and package VERSION for each machine; --confirm
                              tags it and publishes the GitHub release
-  preview [--port N]         serve the Web UI design preview on localhost
+  locales [--detail [LANGUAGE] | --check | --sync LANGUAGE [--reviewed]]
+                             what each Web UI translation still lacks
+  preview [--port N] [--language CODE]
+                             serve the Web UI design preview on localhost
   build [flash|ota] [monitor] [ARGS]
   flash|ota [monitor] [ARGS] run one or more ordered firmware stages
   monitor [ARGS]             open only the serial monitor
@@ -666,7 +671,7 @@ flash monitor; ota monitor; build flash monitor; build ota monitor.
 Profiles: --hardware ID --machine ID
 Standalone flash/OTA: --image PATH (its identity must match the profiles)
 Build:  --flags STRING --development | --release (default)
-        --no-auth-admin --jtag --webui-language CODE
+        --no-auth-admin --jtag --webui-language CODES
         --o0 --og --o2 --os (exclusive firmware optimization level)
         --force-sdkconfig-regenerate (discard local menuconfig choices)
 Flash:  --port PATH --no-check --erase-all
@@ -770,10 +775,20 @@ def main() -> int:
             return execute(command, "R0", [("profiles", [
                 "python3", "scripts/resolve_build_profiles.py", "--list"])], verbosity)
 
+        if verb == "locales":
+            missing = require(["node"])
+            if missing:
+                return record(command, "R0", verbosity,
+                              ["missing: " + ", ".join(missing)], 127, "web-locales")
+            # A translator's command: its answer is the output, not a run record.
+            return subprocess.run(["node", "scripts/web_ui_locales.js", *args],
+                                  cwd=ROOT).returncode
+
         if verb == "preview":
             port, args = extract_option(args, "--port")
+            language, args = extract_option(args, "--language")
             if args:
-                raise ValueError("preview takes only --port")
+                raise ValueError("preview takes only --port and --language")
             if port is not None and (not re.fullmatch(r"[0-9]+", port)
                                      or not 1 <= int(port) <= 65535):
                 raise ValueError("--port must be an integer from 1 to 65535")
@@ -785,7 +800,8 @@ def main() -> int:
             return execute(command, "R1",
                            [("webui-preview", ["node", "scripts/webui-preview/server.js"])],
                            verbosity, interactive=sys.stdin.isatty(),
-                           env_extra={"PORT": port} if port else None)
+                           env_extra={key: value for key, value in
+                                      (("PORT", port), ("PREVIEW_LANGUAGE", language)) if value})
 
         if verb == "test":
             profile = args[0] if args else "normal"
@@ -818,7 +834,8 @@ def main() -> int:
                 steps = [WEB_BUDGETS_STEP] if profile == "budgets" else [
                     ("web-format", ["node_modules/.bin/prettier", "--check", "src/web/html",
                                     "src/web/css", "src/web/app.js", "src/web/js"]),
-                    HTTP_ROUTE_CAPACITY_STEP, WEB_BUDGETS_STEP, WEB_CONTRACTS_STEP,
+                    HTTP_ROUTE_CAPACITY_STEP, WEB_LOCALES_STEP, WEB_BUDGETS_STEP,
+                    WEB_CONTRACTS_STEP,
                     WEB_PREVIEW_STEP]
                 return execute(command, "R1", steps, verbosity,
                                **budget_gate(evidence=False, firmware=False))
@@ -876,9 +893,10 @@ def main() -> int:
                     "; pass each path as its own argument")
             pairs = validation_pairs(experimental)
             webui_language = (webui_language or
-                              os.getenv("OPENBREWBYWEIGHT_WEBUI_LANGUAGE") or "en")
-            webui_language = webui_language.strip().replace("_", "-").lower()
-            if not re.fullmatch(r"[a-z]{2,3}(?:-[a-z0-9]{2,8})*", webui_language):
+                              os.getenv("OPENBREWBYWEIGHT_WEBUI_LANGUAGE") or "every")
+            webui_language = re.sub(r"\s", "", webui_language).replace("_", "-").lower()
+            code = r"[a-z]{2,3}(?:-[a-z0-9]{2,8})*"
+            if not re.fullmatch(f"every|{code}(?:,{code})*", webui_language):
                 raise ValueError("invalid WebUI language code")
 
             def pair_steps(hardware: str, machine: str) -> tuple[str, list[tuple[str, list[str]]]]:
@@ -944,7 +962,8 @@ def main() -> int:
             if risk in {"R2", "R3"}:
                 lanes[0].append(("architecture", ["python3", "scripts/check_architecture.py"]))
                 lanes += [cmake_steps("asan-ubsan"), cmake_steps("tsan"),
-                          [HTTP_ROUTE_CAPACITY_STEP, WEB_BUDGETS_STEP, WEB_CONTRACTS_STEP]]
+                          [HTTP_ROUTE_CAPACITY_STEP, WEB_LOCALES_STEP, WEB_BUDGETS_STEP,
+                           WEB_CONTRACTS_STEP]]
                 # R3 checks only Cppcheck's warning category, over the units the
                 # change reaches; the quality gate runs the full analysis.
                 changed = ":".join(paths or changed_paths())

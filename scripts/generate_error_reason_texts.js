@@ -14,7 +14,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const {loadCatalog} = require('./localize_web_ui.js');
+const {loadEnglish} = require('./localize_web_ui.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const catalogPath = path.join(repoRoot, 'src', 'web', 'locales', 'en.json');
@@ -148,12 +148,12 @@ function reasonPositions(file, name) {
 }
 
 function loadCatalogCodes() {
-  const loaded = loadCatalog('en');
+  const {strings} = loadEnglish();
   const codes = new Map();
   const arities = new Map();
-  for (const key of loaded.referenceKeys) {
+  for (const key of Object.keys(strings)) {
     if (!key.startsWith('err.')) continue;
-    const prose = loaded.catalog.strings[key];
+    const prose = strings[key];
     // The table lands verbatim in a C++ string literal: keep the English
     // canonical sentences single-line printable text. Multi-byte UTF-8 (the
     // en dash in "8–63 characters") is fine; control bytes and surrogates
@@ -239,7 +239,7 @@ function errorParamLabels() {
   const source = fs.readFileSync(runtimeJsPath, 'utf8');
   const start = source.indexOf('const errorParamLabels = {');
   if (start < 0) fail(`${runtimeJsPath}: errorParamLabels map not found`);
-  const {strings} = loadCatalog('en').catalog;
+  const {strings} = loadEnglish();
   const labels = new Set();
   for (const [, name, word, key] of source.slice(start, source.indexOf('\n};', start))
       .matchAll(/(?:"([^"]+)"|(\w+)):\s*__WEBUI_TEXT__\(\s*"([a-z0-9_.]+)"/g)) {

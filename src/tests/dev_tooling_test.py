@@ -160,6 +160,8 @@ preview_captured = captured_firmware("preview", "--port", "4174")
 assert preview_captured["steps"][0][1] == ["node", "scripts/webui-preview/server.js"]
 assert preview_captured["env_extra"] == {"PORT": "4174"}, preview_captured
 assert captured_firmware("preview")["env_extra"] == {}
+assert captured_firmware("preview", "--language", "en-xa")["env_extra"] == {
+    "PREVIEW_LANGUAGE": "en-xa"}
 assert (ROOT / "scripts/webui-preview/server.js").is_file()
 # Its reference pages and preview scripts must render from the current sources.
 preview_scripts = subprocess.run(["node", str(ROOT / "src/tests/webui_preview_test.js")],
@@ -1119,7 +1121,7 @@ def language_cli(*args: str, environment: str | None = None):
 
 default_language, default_store = language_cli()
 assert default_language.returncode == 0 and \
-    "RESULT:en|default|--webui-language en" in default_language.stdout
+    "RESULT:every|default|--webui-language every" in default_language.stdout
 assert "Defaults:" in default_language.stdout and "webui_language=" not in default_store
 env_language, env_store = language_cli(environment="EN_us")
 assert "RESULT:en-us|env|--webui-language en-us" in env_language.stdout
@@ -1127,8 +1129,11 @@ assert "webui_language=" not in env_store
 flag_language, flag_store = language_cli("--webui-language=En_GB", environment="fr")
 assert "RESULT:en-gb|cli|--webui-language en-gb" in flag_language.stdout
 assert "webui_language=" not in flag_store
-invalid_language, _ = language_cli("--webui-language", "../en")
-assert invalid_language.returncode == 2 and "Invalid WebUI language" in invalid_language.stderr
+several_languages, _ = language_cli("--webui-language", "EN, es_CL")
+assert "RESULT:en,es-cl|cli|--webui-language en,es-cl" in several_languages.stdout
+for invalid in ("../en", "en,", "en;es", "english"):
+    invalid_language, _ = language_cli("--webui-language", invalid)
+    assert invalid_language.returncode == 2 and "Invalid WebUI language" in invalid_language.stderr
 
 
 def validate_language_steps(args: list[str], environment: str | None = None,
@@ -1157,9 +1162,9 @@ def validate_language_steps(args: list[str], environment: str | None = None,
 
 
 for validate_args, environment, expected in (
-        (["src/web/app.js"], None, "en"),
+        (["src/web/app.js"], None, "every"),
         (["src/web/app.js"], "EN_us", "en-us"),
-        (["--webui-language=FR_ca", "src/web/app.js"], "en", "fr-ca")):
+        (["--webui-language=FR_ca,EN", "src/web/app.js"], "en", "fr-ca,en")):
     validate_steps = validate_language_steps(validate_args, environment)
     build_steps = [argv for name, argv in validate_steps if name.startswith("idf-")]
     assert len(build_steps) == len(dev_module["BUILD_PROFILES"])
@@ -1203,7 +1208,7 @@ for preset, lane in (("asan-ubsan", asan_lane), ("tsan", tsan_lane)):
         f"{stage}-{preset}" for stage in ("configure", "build", "test")], lane
 # A label that selects no test must fail the profile, not pass it.
 assert "--no-tests=error" in dev_module["cmake_steps"]("normal", "ota")[-1][1]
-assert [name for name, _ in web_lane] == ["http-route-capacity", "web-budgets",
+assert [name for name, _ in web_lane] == ["http-route-capacity", "web-locales", "web-budgets",
                                           "web-contracts"], web_lane
 assert [[name for name, _ in lane] for lane in pair_lanes] == [
     [f"{kind}-{hardware}--{machine}" for kind in kinds]
@@ -1227,7 +1232,7 @@ assert all(argv[-2:] == ["-j", str(os.cpu_count() or 1)]
 assert dead_code_lane == [("dead-code-compile", [
     "env", "OPENBREWBYWEIGHT_DEAD_CODE_COMPILE_ONLY=1", "./scripts/dead-code-idf",
     "--hardware", dev_module["BUILD_PROFILES"][0][0], "--machine",
-    dev_module["BUILD_PROFILES"][0][1], "--webui-language", "en"])], dead_code_lane
+    dev_module["BUILD_PROFILES"][0][1], "--webui-language", "every"])], dead_code_lane
 assert not any(name == "dead-code-compile" for name, _ in r2_steps), r2_steps
 assert validate_language_steps(["src/web/app.js"], risk="R1", lanes=True) is None
 

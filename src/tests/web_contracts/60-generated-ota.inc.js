@@ -229,7 +229,7 @@ const noLaMarzocco = await webUi.generate({webUiLanguage: 'EN', profile: profile
 // The Diagnostic module ships the Micra markup in every build; its renderer folds away.
 if (!codeIncludes(generated.modules.diagnostic, 'freshnessPolicy') ||
     codeIncludes(noLaMarzocco.modules.diagnostic, 'freshnessPolicy') ||
-    /__LA_MARZOCCO__|__REMOTE_CONTROL__/.test(noLaMarzocco.runtimeJs + generated.runtimeJs +
+    /__LA_MARZOCCO__|__REMOTE_CONTROL__|__LANGUAGE_CHOICE__|__WEBUI_/.test(noLaMarzocco.runtimeJs + generated.runtimeJs +
         noLaMarzocco.modules.diagnostic + generated.modules.diagnostic)) {
   throw new Error('Linea Micra code must fold away in builds without the integration');
 }
@@ -253,9 +253,8 @@ if (!codeIncludes(generated.modules.diagnostic, 'freshnessPolicy') ||
     throw new Error(`Non-Micra builds must strip Micra UI (leaked ${leaked}, missing ${missing})`);
   }
 }
-localeAssert.equal(normalizedEnglish.resolvedLanguage, 'en');
-localeAssert.equal(regionalEnglish.requestedLanguage, 'en-en');
-localeAssert.equal(regionalEnglish.resolvedLanguage, 'en');
+for (const {languageFiles} of [normalizedEnglish, regionalEnglish])
+  localeAssert.deepEqual(languageFiles.map(({tag}) => tag), ['en']);
 localeAssert.equal(normalizedEnglish.assetTag, generated.assetTag);
 localeAssert.equal(regionalEnglish.assetTag, generated.assetTag);
 localeAssert.deepEqual(normalizedEnglish.gzip, generated.gzip);
@@ -273,8 +272,7 @@ try {
 }
 
 const changedFixture = makeTestLocales((catalogs) => {
-  const key = Object.keys(catalogs.en.strings)[0];
-  catalogs.en.strings[key] += ' changed';
+  catalogs.en.strings[localeKey] += ' changed';
 });
 try {
   const changed = await webUi.generate({
@@ -292,7 +290,7 @@ for (const forbidden of ['__WEBUI_', '{{webui:', 'schemaVersion', 'shell.open_br
       `Generated firmware assets must not embed localization token ${forbidden}`);
 }
 await localeAssert.rejects(
-    webUi.generate({webUiLanguage: 'es-CL', profile: profiles.micra}), /no catalog for es-cl/);
+    webUi.generate({webUiLanguage: 'es-CL', profile: profiles.micra}), /no catalog for es-cl; there is en/);
 localeAssert.equal(fs.readFileSync(generatedHeaderPath, 'utf8'), generatedHeader,
     'Rejected locale must not replace the generated header');
 const escapedLocaleValue = `quote " apostrophe ' slash \\ newline\nUnicode café`;
@@ -301,8 +299,6 @@ const escapedLocaleJs = await webUi.minifyJs(
 new Function(escapedLocaleJs)();
 localeAssert.equal(globalThis.__webUiLocaleTest, escapedLocaleValue);
 delete globalThis.__webUiLocaleTest;
-localeAssert.doesNotThrow(() => webUi.minifyCss(
-    `x{content:${webUiLocale.cssLiteral(escapedLocaleValue)}}`));
 const roundTrip = zlib.gunzipSync(generated.gzip).toString('utf8');
 if (roundTrip !== generated.html) {
   throw new Error('Generated gzip Web UI does not round-trip to the minified HTML');
@@ -699,7 +695,8 @@ if (assetRows.map((row) => row[1]).join() !== webUi.ASSET_PATHS.join() ||
     assetRows.some((row) => (row[4] === 'true') === (row[2] === 'image/png')) ||
     webUi.ASSET_PATHS.some((assetPath) =>
       !network.includes(`registerHandler(server_, "${assetPath}", HTTP_GET, assetHandler)`)) ||
-    (network.match(/HTTP_GET, assetHandler\)/g) || []).length !== webUi.ASSET_PATHS.length ||
+    !network.includes('registerHandler(server_, "/i18n/*", HTTP_GET, assetHandler)') ||
+    (network.match(/HTTP_GET, assetHandler\)/g) || []).length !== webUi.ASSET_PATHS.length + 1 ||
     // The shell routes come from app.js ROUTES, as the service worker's list does.
     webUi.SHELL_PATHS.join() !== Object.keys(new Function(
         rawAppJsSource.match(/^const ROUTES = \{[\s\S]*?^\};/m)[0] + 'return ROUTES;')()).join() ||

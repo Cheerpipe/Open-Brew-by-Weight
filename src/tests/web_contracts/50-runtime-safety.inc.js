@@ -66,11 +66,12 @@ const maxUriHandlers = Number(maxHandlersMatch[1]);
 const registeredRouteCount = (network.match(/registerHandler\(server_/g) || []).length;
 // /setup onboarding adds three registrations (shell route, partial, view JS);
 // the ceiling moves with it so the SoftAP captive portal keeps its dedicated
-// view without hiding any other route behind wildcards.
-if (registeredRouteCount > 43 || maxUriHandlers <= registeredRouteCount ||
+// view without hiding any other route behind wildcards. /i18n/* adds one for
+// every language's files, however many an image carries.
+if (registeredRouteCount > 44 || maxUriHandlers <= registeredRouteCount ||
     maxUriHandlers - registeredRouteCount < 8) {
   throw new Error(
-    `HTTP wildcard routing must retain at least 8 spare slots and at most 43 registrations ` +
+    `HTTP wildcard routing must retain at least 8 spare slots and at most 44 registrations ` +
     `(routes=${registeredRouteCount}, limit=${maxUriHandlers})`
   );
 }

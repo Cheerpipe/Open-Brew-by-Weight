@@ -423,14 +423,14 @@
   </div>
   <div class="qwBody">
     <div class="qwValRow">
-      <p class="qwVal"><span id="qwNum"></span><small>g</small></p>
+      <p class="qwVal"><span id="qwNum"></span><small>{{webui:runtime.g}}</small></p>
       <p id="qwRatio" class="qwRatio"><b></b><b></b></p>
       <p class="qwLimit" id="qwLimitMin" hidden>{{webui:home.target_minimum}}</p>
       <p class="qwLimit" id="qwLimitMax" hidden>{{webui:home.target_maximum}}</p>
       <button type="button" class="qwReset" id="qwReset">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 12a9 9 0 1 0 2.6-7.4M3 4v5h5" /></svg
-        ><span>{{webui:home.reset}} · <b id="qwDef"></b> g</span>
+        ><span>{{webui:home.reset}} · <b id="qwDef"></b> {{webui:runtime.g}}</span>
       </button>
     </div>
     <div class="qwDial">
