@@ -800,6 +800,8 @@ bool baseRevisionCurrent(const cJSON *root, uint32_t revision) {
 // network, locks, or preemption.
 constexpr uint32_t SLOW_HTTP_HANDLER_MS = 500;
 
+#include "network/OpenBrewByWeightHttpBatch.inc"
+
 uint32_t httpdCpuUs() {
   TaskStatus_t status;
   vTaskGetInfo(nullptr, &status, pdFALSE, eRunning);
@@ -812,11 +814,14 @@ esp_err_t timedHandler(httpd_req_t *request) {
   // httpd hands a WebSocket frame to its handler unparsed: no method, URI or
   // headers. Its handshake already passed both gates.
   const bool frame = request->uri[0] == '\0';
-  const esp_err_t result =
+  const int fd = httpd_req_to_sockfd(request);
+  if (!frame) httpBatchBegin(request->handle, fd);
+  esp_err_t result =
       !frame && (OpenBrewByWeightNetwork::rejectForeignHost(request) ||
                  !OpenBrewByWeightNetwork::relayAdmit(request))
           ? ESP_OK
           : reinterpret_cast<esp_err_t (*)(httpd_req_t *)>(request->user_ctx)(request);
+  if (!frame && !httpBatchEnd(fd)) result = ESP_FAIL;
   const uint32_t elapsedMs = millis() - startedAtMs;
   if (elapsedMs >= SLOW_HTTP_HANDLER_MS) {
     serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,

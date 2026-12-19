@@ -155,11 +155,17 @@ CONFIG_BT_CTRL_BLE_ADV_REPORT_DISCARD_THRSHOLD=10
 CONFIG_HTTPD_MAX_URI_LEN=128
 CONFIG_HTTPD_WS_SUPPORT=y
 CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT=y
+# Nothing subscribes to the server's events, yet every request posted about
+# five of them to the default loop, each waiting up to 2 s on a full queue.
+# CONFIG_HTTPD_ENABLE_EVENTS is not set
 # Less console IRQ time on the control cores.
 CONFIG_LOG_DEFAULT_LEVEL_WARN=y
 CONFIG_LOG_DEFAULT_LEVEL=2
-CONFIG_LOG_MAXIMUM_LEVEL_DEBUG=y
-CONFIG_LOG_MAXIMUM_LEVEL=4
+# No component tag is ever raised above INFO, so ESP-IDF DEBUG lines would only
+# cost flash and PSRAM. The application's own lines, DEBUG included, use
+# ESP_LOG_LEVEL, which this compile-time maximum does not gate.
+CONFIG_LOG_MAXIMUM_LEVEL_INFO=y
+CONFIG_LOG_MAXIMUM_LEVEL=3
 
 # USB Serial/JTAG console stays off so the PHY is not started before setup().
 # App CDC starts only when GPIO4 is jumpered to GND at boot (HWCDC begin),

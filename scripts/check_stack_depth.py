@@ -170,7 +170,8 @@ GATES = (
          lambda build: sdkconfig_value(build, "CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE"),
          r"^esp_event_loop_run_task$",
          (r"wifidrv::.*\bonEvent\(",),
-         {r"^handler_execute$": (r"wifidrv::.*\bonEvent\(",),
+         # GCC may inline the caller of the handlers into the loop.
+         {r"^(?:handler_execute|esp_event_loop_run)$": (r"wifidrv::.*\bonEvent\(",),
           r"^esp_log_va$": (r"\bopenBrewByWeightEspLogVprintf\(",)}),
     Gate("network_manager factory reset",
          lambda _: source_constant("src/OpenBrewByWeightNetwork.cpp",

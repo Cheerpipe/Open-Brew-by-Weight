@@ -536,6 +536,7 @@ obbw_idf_verify_production_profile() {
     "# CONFIG_SPI_SLAVE_ISR_IN_IRAM is not set"
     "# CONFIG_GDMA_CTRL_FUNC_IN_IRAM is not set"
     "# CONFIG_GDMA_ISR_HANDLER_IN_IRAM is not set"
+    "# CONFIG_HTTPD_ENABLE_EVENTS is not set"
     "CONFIG_LWIP_IPV6=y"
     "CONFIG_LWIP_MAX_SOCKETS=18"
     "CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=8"
@@ -610,13 +611,13 @@ obbw_idf_verify_firmware() {
   fi
   echo "sdkconfig: CONFIG_SPIRAM_USE_MALLOC=y"
 
-  if ! grep -q '^CONFIG_LOG_MAXIMUM_LEVEL_DEBUG=y$' "$IDF_SDKCONFIG" ||
-     ! grep -q '^CONFIG_LOG_MAXIMUM_LEVEL=4$' "$IDF_SDKCONFIG"; then
-    echo "ESP-IDF log maximum must be DEBUG so the runtime selector can emit INFO/DEBUG." >&2
+  if ! grep -q '^CONFIG_LOG_MAXIMUM_LEVEL_INFO=y$' "$IDF_SDKCONFIG" ||
+     ! grep -q '^CONFIG_LOG_MAXIMUM_LEVEL=3$' "$IDF_SDKCONFIG"; then
+    echo "ESP-IDF log maximum must be INFO: component tags reach INFO at most, and application lines do not depend on it." >&2
     grep 'CONFIG_LOG_MAXIMUM' "$IDF_SDKCONFIG" >&2 || true
     exit 1
   fi
-  echo "sdkconfig: CONFIG_LOG_MAXIMUM_LEVEL_DEBUG=y"
+  echo "sdkconfig: CONFIG_LOG_MAXIMUM_LEVEL_INFO=y"
 
   # Default builds must keep the measured -O2 profile; explicit --o0/--og/--os
   # runs verify their requested level instead. Only one choice can be =y.

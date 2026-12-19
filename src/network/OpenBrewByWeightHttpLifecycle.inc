@@ -1270,7 +1270,12 @@ bool OpenBrewByWeightNetwork::startHttpServer() {
       registerHandler(server_, "/api/v1/*", HTTP_PUT, ownedApiHandler);
   if (!registered ||
       httpd_register_err_handler(server_, HTTPD_404_NOT_FOUND,
-                                 notFoundHandler) != ESP_OK) {
+                                 [](httpd_req_t *request, httpd_err_code_t error) {
+                                   const int fd = httpd_req_to_sockfd(request);
+                                   httpBatchBegin(request->handle, fd);
+                                   const esp_err_t sent = notFoundHandler(request, error);
+                                   return httpBatchEnd(fd) ? sent : ESP_FAIL;
+                                 }) != ESP_OK) {
     (void)httpd_stop(server_);
     server_ = nullptr;
     uiStreamWorkPending_.store(false, std::memory_order_release);
@@ -1307,6 +1312,7 @@ esp_err_t OpenBrewByWeightNetwork::runOnOtaWorker(httpd_req_t *request,
     otaJobsPending_.fetch_sub(1);
     return result;
   }
+  httpBatchRelease(httpd_req_to_sockfd(request));
   if (xQueueSend(otaJobs_, &job, 0) != pdTRUE) {
     actionLog("ota: worker queue full; request ran on httpd");
     runOtaJob(job);
@@ -1375,8 +1381,9 @@ esp_err_t OpenBrewByWeightNetwork::sendJson(httpd_req_t *request,
   httpd_resp_set_hdr(request, "X-Content-Type-Options", "nosniff");
   // Close after each API response so keep-alive does not pin sockets on the
   // ESP while BLE/Wi-Fi coex delays responses. httpd ignores this header, so
-  // the session is closed here too: its FIN also releases the tail Nagle holds
-  // until the status line's ACK, which modem sleep delays.
+  // the session is closed here too, once the handler's batch has left. For a
+  // reply sent by ota_worker, which is not batched, the FIN also releases the
+  // tail Nagle holds until the status line's ACK, which modem sleep delays.
   httpd_resp_set_hdr(request, "Connection", "close");
   const size_t length = json == nullptr ? 0 : strlen(json);
   // A relayed request gets its JSON sealed (relay protocol 2); assets and

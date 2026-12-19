@@ -633,6 +633,13 @@ if (!network.includes('sendBody(request, OPEN_BREW_BY_WEIGHT_WEB_UI_GZIP') ||
   throw new Error(
       'Complete HTTP bodies must use HTTPD Content-Length responses; streamed bodies retain chunks and large work buffers live in PSRAM heap');
 }
+// ESP-IDF sends each header in four pieces: every plain handler and the 404
+// handler batch them, and a request leaves the batch before ota_worker sends.
+if (!/if \(!frame\) httpBatchBegin\(request->handle, fd\);[\s\S]{0,500}if \(!frame && !httpBatchEnd\(fd\)\) result = ESP_FAIL;/.test(network) ||
+    !/httpBatchBegin\(request->handle, fd\);\s*const esp_err_t sent = notFoundHandler\(request, error\);\s*return httpBatchEnd\(fd\) \? sent : ESP_FAIL;/.test(network) ||
+    !/httpBatchRelease\(httpd_req_to_sockfd\(request\)\);\s*if \(xQueueSend\(otaJobs_, &job, 0\)/.test(network)) {
+  throw new Error('HTTP responses must leave in whole segments, and ota_worker must never send through the httpd batch');
+}
 if (!network.includes('If-None-Match')) {
   throw new Error('GET / must honor If-None-Match for cached Web UI revalidation');
 }

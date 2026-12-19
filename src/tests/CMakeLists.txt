@@ -108,6 +108,7 @@ target_include_directories(la_marzocco_admission_host_test PRIVATE
 host_test(la_marzocco_stomp_host_test LABEL "host;network;concurrency")
 host_test(boot_heap_host_test LABEL "host;resources;network;concurrency")
 host_test(ui_stream_transport_host_test LABEL "host;network")
+host_test(http_batch_host_test LABEL "host;network")
 
 if(OPENBREWBYWEIGHT_SANITIZER STREQUAL "thread")
   host_test(open_brew_by_weight_tsan SOURCE open_brew_by_weight_host_test.cpp
