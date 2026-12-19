@@ -63,7 +63,8 @@ lock. Each preset statistic is likewise its own acquisition. Long readers sleep
 one tick between holds, so a control-task waiter on the other core takes the
 store first. A shot start takes it for none of this: its recent arrivals and
 reference flow come from a control-owned cache that the status publication
-refreshes while idle, whenever the store changed (`presetShotHistory`). Its retained
+refreshes while idle, whenever the store changed (`presetShotHistory`); a change
+made during a shot waits for its end. Its retained
 external capture is protected by the Network workspace mutex. Continuations
 reuse the capture; epoch changes reload it and window/order changes rebuild
 only the page projection. Debug export invalidates this cache before overwriting

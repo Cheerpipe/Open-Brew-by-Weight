@@ -611,8 +611,10 @@ void serviceControlStatusPublish() {
       publishedControlStatus.configPersistPending !=
           liveConfigPersistPending() ||
       publishedControlStatus.configPersistFailed != runtimePersistFailed ||
-      // Also refreshes what a shot start reads from the log (presetShotHistory).
-      statusStoreCacheGeneration != shotStoreDirtyGeneration.load(std::memory_order_acquire);
+      // Also refreshes what a shot start reads from the log (presetShotHistory),
+      // which waits for the end of a running shot.
+      (!session.active &&
+       statusStoreCacheGeneration != shotStoreDirtyGeneration.load(std::memory_order_acquire));
   if (requested || forcePublish) {
     publishControlStatus();
   }

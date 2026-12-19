@@ -18705,6 +18705,26 @@ void s18d_shot_start_reads_cached_history() {
   CHECK(presetShotHistory(preset).arrivals.total == 20);
   startCycle();
   CHECK(session.cut.history.total == 20 && session.predictorQpX100 == 2000);
+
+  // A log changed from a page during the shot waits for its end: the loop that
+  // serves the weights neither scans the log nor takes its lock.
+  advanceToBrew();
+  const uint32_t projected = publishedControlStatus.autoToManualGuardTrendMs;
+  CHECK(deleteShotRecord(1));
+  shotStoreHolds = 0;
+  TaskMutex::hostObserver = countShotStoreHolds;
+  for (int i = 0; i < 20; ++i) {
+    publishWeight(0.0f, hostMillis + 100);
+    loop();
+    CHECK(session.active);
+  }
+  CHECK(idleScaleLossDeadline(preset).deadlineMs == static_cast<int32_t>(projected));
+  TaskMutex::hostObserver = nullptr;
+  CHECK(shotStoreHolds == 0);
+  // The next idle publication picks it up.
+  session = CycleSession{};
+  publishControlStatus();
+  CHECK(presetShotHistory(preset).arrivals.total == 19);
 }
 
 // The Stats copy holds the store a slice at a time and starts over when a

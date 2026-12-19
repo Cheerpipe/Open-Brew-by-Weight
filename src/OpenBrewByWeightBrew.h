@@ -820,8 +820,9 @@ const PresetShotHistory &presetShotHistory(const ShotPreset &preset) {
   return cache.history;
 }
 
-// "If the scale drops now" for an idle preset: its fixed time, recent shots
-// or the window midpoint.
+// "If the scale drops now": the preset's fixed time, recent shots or the
+// window midpoint. A running shot keeps the history it started with: the
+// control loop never scans the log while weights arrive.
 corridor::LossDeadline idleScaleLossDeadline(const ShotPreset &preset) {
   corridor::Params p;
   p.goalDg = preset.goalWeightDg;
@@ -832,7 +833,7 @@ corridor::LossDeadline idleScaleLossDeadline(const ShotPreset &preset) {
   corridor::LossInputs in;
   in.fixedMs = preset.scaleLossFixedMs;
   in.beforeFirstDrops = true;
-  in.history = presetShotHistory(preset).arrivals;
+  in.history = session.active ? session.cut.history : presetShotHistory(preset).arrivals;
   return corridor::lossDeadline(p, in);
 }
 
