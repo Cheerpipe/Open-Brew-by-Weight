@@ -181,8 +181,9 @@ afterwards shows the normal Home.
    On a phone the name opens in a panel from the bottom of the screen: tap
    **Save**, or swipe the panel down to keep the old name. An empty name,
    one another preset already uses, or one that is too long stays open with the
-   reason. A name holds 23 plain Latin letters; accents, emoji, and other
-   scripts take up more room, so about 7 Chinese characters fit.
+   reason. A name holds up to 23 Latin letters without accents. Each accented
+   letter takes the room of two, so fewer fit, and so do emoji and other
+   scripts: about 11 letters in Cyrillic or 7 characters in Chinese.
    Values that conflict with another field are flagged in yellow and saved
    once the conflict is fixed. Shot statistics only count shots made with the
    preset's current window and a target within 1 g, so if you change the

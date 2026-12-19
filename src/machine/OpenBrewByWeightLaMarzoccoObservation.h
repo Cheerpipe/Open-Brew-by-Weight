@@ -6,6 +6,7 @@
 
 #include "OpenBrewByWeightLaMarzoccoPowerState.h"
 #include "OpenBrewByWeightTimingTypes.h"
+#include "OpenBrewByWeightUtf8.h"
 
 struct cJSON;
 
@@ -70,11 +71,7 @@ void decodeLaMarzoccoBleToken(const cJSON *things, const char *serial, char *tok
 // Copies vendor text, truncating an over-long value at a UTF-8 character
 // boundary instead of rejecting it.
 inline void copyLaMarzoccoText(char *destination, size_t capacity, const char *source) {
-  size_t length = std::strlen(source);
-  if (length >= capacity) {
-    length = capacity - 1;
-    while (length && (static_cast<unsigned char>(source[length]) & 0xc0) == 0x80) --length;
-  }
+  const size_t length = utf8FittingBytes(source, capacity);
   std::memcpy(destination, source, length);
   destination[length] = '\0';
 }

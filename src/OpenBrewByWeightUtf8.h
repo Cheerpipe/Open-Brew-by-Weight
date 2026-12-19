@@ -1,7 +1,8 @@
 #pragma once
 
-// UTF-8 validity for text that leaves as a WebSocket text frame, which a client
-// must drop whole on one invalid sequence.
+// UTF-8 text in fixed buffers: its validity, since a client must drop a whole
+// WebSocket text frame on one invalid sequence, and where an over-long text
+// may be cut.
 
 #include <cstddef>
 
@@ -24,6 +25,16 @@ inline size_t utf8SequenceBytes(const char *text) {
     if ((static_cast<unsigned char>(text[index]) & 0xC0) != 0x80) return 0;
   }
   return width;
+}
+
+// How many bytes of `text` fit in `capacity` with a terminator, never ending
+// inside a character.
+inline size_t utf8FittingBytes(const char *text, size_t capacity) {
+  size_t length = 0;
+  while (length + 1 < capacity && text[length] != '\0') ++length;
+  if (text[length] != '\0')
+    while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80) --length;
+  return length;
 }
 
 }  // namespace openbrewbyweight

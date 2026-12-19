@@ -5,6 +5,7 @@
 // docs/schemas/beanconqueror-v1.vectors.json, which the companion reproduces.
 
 #include "OpenBrewByWeightShotCurveTypes.h"
+#include "OpenBrewByWeightUtf8.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -238,11 +239,7 @@ inline void beanconquerorGaggiuinoShot(const BeanconquerorShot &s, const ShotCur
 // A C string into a fixed, zero-padded field with at least one closing zero,
 // never splitting a UTF-8 character.
 inline void beanconquerorCString(BeanconquerorOut &out, const char *text, size_t field) {
-  size_t n = strlen(text);  // always terminated: the record and a local id
-  if (n >= field) {
-    n = field - 1;
-    while (n > 0 && (static_cast<uint8_t>(text[n]) & 0xC0) == 0x80) n--;
-  }
+  const size_t n = utf8FittingBytes(text, field);  // always terminated: the record and a local id
   out.bytes(text, n);
   out.zeros(field - n);
 }
