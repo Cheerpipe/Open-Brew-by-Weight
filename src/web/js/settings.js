@@ -20,9 +20,7 @@ function updatePreferredScaleSelect(s) {
   if (hint)
     hint.textContent =
       pauseMs > 0
-        ? __WEBUI_TEXT__("runtime.waiting") +
-          Math.ceil(pauseMs / 1000) +
-          __WEBUI_TEXT__("runtime.s_before_looking_for_a_scale")
+        ? R.sub(__WEBUI_TEXT__("runtime.waiting_to_look_for_a_scale"), [Math.ceil(pauseMs / 1000)])
         : "";
   sel.disabled = !R.controlsMutable;
   const history = s.scale && Array.isArray(s.scale.history) ? s.scale.history : [],
@@ -114,12 +112,9 @@ function refreshBrewWarnings() {
   const chip = $("brewConflictChip");
   if (chip) {
     chip.classList.toggle("hidden", !warnings.length);
-    chip.textContent =
-      warnings.length === 1
-        ? __WEBUI_TEXT__("settings.conflict_will_block_saving").replace("{0}", 1)
-        : warnings.length > 1
-          ? __WEBUI_TEXT__("settings.conflicts_will_block_saving").replace("{0}", warnings.length)
-          : "";
+    chip.textContent = warnings.length
+      ? R.plural(__WEBUI_TEXT__("settings.conflicts_will_block_saving"), warnings.length)
+      : "";
   }
 }
 // After a failed save, red brew errors hand over to the live yellow state on
@@ -240,20 +235,20 @@ function validateMachineClient() {
       if (!(rg < wall))
         return {
           id: "rinseGestureS",
-          msg:
-            __WEBUI_TEXT__("runtime.rinse_gesture_must_be_machine_circuit_limit") + wall + " s).",
+          msg: R.sub(__WEBUI_TEXT__("runtime.rinse_gesture_must_be_machine_circuit_limit"), [wall]),
         };
       if (rd > wall)
         return {
           id: "rinseDurationS",
-          msg:
-            __WEBUI_TEXT__("runtime.rinse_duration_must_be_machine_circuit_limit") + wall + " s).",
+          msg: R.sub(__WEBUI_TEXT__("runtime.rinse_duration_must_be_machine_circuit_limit"), [
+            wall,
+          ]),
         };
     }
     if (rw > wall)
       return {
         id: "retareWindowS",
-        msg: __WEBUI_TEXT__("runtime.retare_window_must_be_machine_circuit_limit") + wall + " s).",
+        msg: R.sub(__WEBUI_TEXT__("runtime.retare_window_must_be_machine_circuit_limit"), [wall]),
       };
   }
   if (minStab > rw)
@@ -279,7 +274,7 @@ function validateMachineClient() {
     if (lim * 60 < iv)
       return {
         id: "paddleReturnReminderMaxDurationMin",
-        msg: __WEBUI_TEXT__("runtime.paddle_limit_must_be_reminder_interval") + iv + " s).",
+        msg: R.sub(__WEBUI_TEXT__("runtime.paddle_limit_must_be_reminder_interval"), [iv]),
       };
   }
   return null;
@@ -430,7 +425,7 @@ function renderDefaultPresetSelect() {
     R.uiState.configDirty && R.uiState.editedFields.has(sel.id) ? sel.value : String(current);
   sel.replaceChildren(
     new Option(__WEBUI_TEXT__("settings.default_preset_off"), "0"),
-    ...R.presetState.items.map((p) => new Option(p.name, p.id)),
+    ...R.presetState.items.map((p) => new Option(R.presetLabel(p.name), p.id)),
   );
   sel.value = shown;
   sel.disabled = !R.controlsMutable;
@@ -609,7 +604,7 @@ function applyLaMarzoccoStatus(s) {
                           }[readiness] || [__WEBUI_TEXT__("runtime.la_marzocco_power_on"), "on", 1];
   pill.textContent = [
     label,
-    warm && target ? __WEBUI_TEXT__("runtime.target") + " " + (target / 10).toFixed(1) + " °C" : "",
+    warm && target ? R.sub(__WEBUI_TEXT__("settings.set_to_celsius"), [R.num(target / 10, 1)]) : "",
     local ? __WEBUI_TEXT__("runtime.over_bluetooth") : "",
     m.shotPaused ? __WEBUI_TEXT__("runtime.shot_paused") : "",
   ]
@@ -773,7 +768,7 @@ function applySettingsStatus(s) {
     active = R.presetState.items.find((x) => x.id === R.presetState.activeId);
   if (sl && active)
     $("scaleLossProjection").textContent = R.sub(__WEBUI_TEXT__("runtime.scale_loss_projection"), [
-      active.name,
+      R.presetLabel(active.name),
       +sl.projectedS.toFixed(1),
       {
         history: __WEBUI_TEXT__("runtime.scale_loss_from_history"),
@@ -888,36 +883,27 @@ let ready = false;
 function rangeCheck(id, min, max, label, opts) {
   const raw = $(id).value.trim(),
     v = Number(raw),
-    unit = opts && opts.unit ? " " + opts.unit : "";
+    top = opts && opts.unit ? R.withUnit(R.num(max), opts.unit) : max;
   if (raw === "" || !Number.isFinite(v))
     return {
       id,
       required: true,
-      msg: label + __WEBUI_TEXT__("runtime.is_required") + min + "–" + max + unit + ").",
+      msg: R.sub(__WEBUI_TEXT__("runtime.is_required"), [label, min, top]),
     };
   if (opts && opts.int && !Number.isInteger(v))
     return {
       id,
-      msg:
-        label + __WEBUI_TEXT__("runtime.must_be_an_integer_from") + min + " to " + max + unit + ".",
+      msg: R.sub(__WEBUI_TEXT__("runtime.must_be_an_integer_from"), [label, min, top]),
     };
   if (opts && opts.step && Math.abs(v / opts.step - Math.round(v / opts.step)) > 1e-6)
     return {
       id,
-      msg:
-        label +
-        __WEBUI_TEXT__("runtime.must_be_from") +
-        min +
-        " to " +
-        max +
-        unit +
-        __WEBUI_TEXT__("runtime.in_steps_of").replace("%1", opts.step) +
-        ".",
+      msg: R.sub(__WEBUI_TEXT__("runtime.must_be_in_steps_of"), [label, min, top, opts.step]),
     };
   if (v < min || v > max)
     return {
       id,
-      msg: label + __WEBUI_TEXT__("runtime.must_be_from") + min + " to " + max + unit + ".",
+      msg: R.sub(__WEBUI_TEXT__("runtime.must_be_from"), [label, min, top]),
     };
   return null;
 }
@@ -946,7 +932,11 @@ const BREW_FIELD_TEXT = {
       __WEBUI_TEXT__("runtime.s"),
       "limits",
     ],
-    laMarzoccoBrewTargetC: [__WEBUI_TEXT__("runtime.brew_temperature"), "°C", "presetMachine"],
+    laMarzoccoBrewTargetC: [
+      __WEBUI_TEXT__("runtime.brew_temperature"),
+      __WEBUI_TEXT__("runtime.c"),
+      "presetMachine",
+    ],
     fastBeforeS: [__WEBUI_TEXT__("runtime.window_start"), __WEBUI_TEXT__("runtime.s"), "recipe"],
     fastMarginG: [__WEBUI_TEXT__("runtime.fast_margin"), __WEBUI_TEXT__("runtime.g"), "fast"],
     slowAfterS: [__WEBUI_TEXT__("runtime.window_end"), __WEBUI_TEXT__("runtime.s"), "recipe"],
@@ -997,11 +987,11 @@ const brewFieldLabel = (id) => {
 };
 function brewCrossErr(kind, id, other, off = 0) {
   const [ref, refUnit, refSection] = BREW_FIELD_TEXT[other],
-    limit = (off ? (R.number(other) + off).toFixed(1) : brewFieldValue(other)) + " " + refUnit,
-    named = off ? ref + (off > 0 ? " + " : " − ") + Math.abs(off) + " " + refUnit : ref;
+    limit = off ? R.num(R.number(other) + off, 1) : R.num(brewFieldValue(other)),
+    named = off ? ref + (off > 0 ? " + " : " − ") + R.withUnit(R.num(Math.abs(off)), refUnit) : ref;
   return R.sub(BREW_CROSS_TEXT[kind], [
     brewFieldLabel(id),
-    limit,
+    R.withUnit(limit, refUnit),
     named,
     BREW_SECTION_TEXT[refSection],
   ]);
@@ -1045,11 +1035,12 @@ function validateBrewClient() {
       add({
         id: "laMarzoccoBrewTargetC",
         advice: true,
-        msg: __WEBUI_TEXT__("settings.brew_temperature_adjusted")
-          .replace("{min}", min.toFixed(1))
-          .replace("{max}", max.toFixed(1))
-          .replace("{sent}", (value < min ? min : max).toFixed(1))
-          .replace("{value}", value.toFixed(1)),
+        msg: R.sub(__WEBUI_TEXT__("settings.brew_temperature_adjusted"), {
+          min: R.num(min, 1),
+          max: R.num(max, 1),
+          sent: R.num(value < min ? min : max, 1),
+          value: R.num(value, 1),
+        }),
       });
   }
   add(brewRange("doseG", 5, 30, { step: 0.1 }));
@@ -1083,14 +1074,16 @@ function validateBrewClient() {
     if (retareRule) {
       const unit = BREW_FIELD_TEXT[a][1],
         fixed = floor.toFixed(1),
-        bound = (Number(fixed) === floor ? fixed : String(floor)) + " " + unit;
+        bound = R.withUnit(R.num(Number(fixed) === floor ? fixed : floor), unit);
       errors.push({
         id: a,
         msg: withRetare
           ? R.sub(BREW_CROSS_TEXT.ge, [
               brewFieldLabel(a),
               bound,
-              R.sub(__WEBUI_TEXT__("settings.err_retare_sum"), [brewFieldValue("retareWindowS")]),
+              R.sub(__WEBUI_TEXT__("settings.err_retare_sum"), [
+                R.num(brewFieldValue("retareWindowS")),
+              ]),
               __WEBUI_TEXT__("settings.tare"),
             ])
           : R.sub(__WEBUI_TEXT__("settings.err_at_least_plain"), [brewFieldLabel(a), bound]),
@@ -1124,7 +1117,7 @@ function validateBrewClient() {
       id: "fastMarginG",
       msg: R.sub(BREW_CROSS_TEXT.le, [
         brewFieldLabel("fastMarginG"),
-        (goal / 2).toFixed(1) + __WEBUI_TEXT__("runtime.g_2"),
+        R.withUnit(R.num(goal / 2, 1), R.UNIT.g),
         __WEBUI_TEXT__("runtime.half_of_target"),
         recipe,
       ]),
@@ -1134,8 +1127,8 @@ function validateBrewClient() {
       id: "slowMarginG",
       msg: R.sub(BREW_CROSS_TEXT.le, [
         brewFieldLabel("slowMarginG"),
-        (goal - 5).toFixed(1) + __WEBUI_TEXT__("runtime.g_2"),
-        BREW_FIELD_TEXT.goalWeightG[0] + " − 5 g",
+        R.withUnit(R.num(goal - 5, 1), R.UNIT.g),
+        BREW_FIELD_TEXT.goalWeightG[0] + " − " + R.withUnit(R.num(5), R.UNIT.g),
         recipe,
       ]),
     });
@@ -1207,7 +1200,7 @@ function paintHardnessSlider(side, value) {
     pct = $(side + "CurveHardnessPct");
   if (!range) return;
   range.style.setProperty("--p", value + "%");
-  if (pct) pct.textContent = (value % 1 ? value.toFixed(1) : value.toFixed(0)) + "%";
+  if (pct) pct.textContent = R.percent(R.num(value, value % 1 ? 1 : 0));
 }
 function syncRampChoice(side) {
   const type = $(side + "Curve"),
@@ -1285,7 +1278,7 @@ function linkRecipe(id) {
     goal = $("goalWeightG"),
     src = $(id),
     follow = (el, v) => {
-      const text = R.fixed(v);
+      const text = R.roundTo(v).toFixed(1);
       if (!(v > 0) || el.value === text) return;
       el.value = text;
       R.uiState.editedFields.add(el.id);
@@ -1323,12 +1316,13 @@ function paintRecipeRatio() {
     linkRatio = R.linkedRatio(d, g);
   const ok = linkRatio > 0 && Number.isFinite(linkRatio),
     r = R.roundTo(linkRatio),
-    shown = ok ? r.toFixed(1) : "?",
+    shown = ok ? R.num(r, 1) : "?",
     zone = ok ? RATIO_ZONES.find(([max]) => r <= max)[1] : "";
   if (ok) range.value = String(Math.min(4, Math.max(1, r)));
   range.style.setProperty("--p", ((Math.min(4, Math.max(1, +range.value)) - 1) / 3) * 100 + "%");
   range.setAttribute("aria-valuetext", "1:" + shown + (zone ? ", " + zone : ""));
-  $("recipeRatioOut").textContent = "1:" + shown + (g > 0 ? " · " + g.toFixed(1) + " g" : "");
+  $("recipeRatioOut").textContent =
+    "1:" + shown + (g > 0 ? " · " + R.withUnit(R.num(g, 1), R.UNIT.g) : "");
   $("recipeRatioMax").textContent = r > 4 ? "1:4+" : "1:4";
   $("recipeRatioMax").classList.toggle("ratioOver", r > 4);
   $("recipeRatioZone").textContent = zone;
@@ -1393,6 +1387,8 @@ function renderRampPreviews(m) {
       B = H - 22,
       f = (v) => v.toFixed(1),
       n = (v) => +(+v).toFixed(1),
+      secs = (v) => R.withUnit(R.num(n(v)), R.UNIT.s),
+      grams = (v) => R.withUnit(R.num(n(v)), R.UNIT.g),
       edge = fast ? m.t1 : m.t2,
       t0 = fast ? edge - 11 : edge - 1.5,
       span = 12.5,
@@ -1450,7 +1446,7 @@ function renderRampPreviews(m) {
         .map(([c, k, top, base]) => R.fadeFill(side + "Ramp" + c, `var(--${k})`, top, base))
         .join(""),
       label = (x, y, text, cls = "", anchor = "middle") =>
-        `<text class="rvLbl ${cls}" x="${f(x)}" y="${f(y)}" text-anchor="${anchor}">${text}</text>`,
+        `<text class="rvLbl ${cls}" x="${f(x)}" y="${f(y)}" text-anchor="${anchor}">${R.escHtml(text)}</text>`,
       apart = Math.abs(hy - gy) >= 12,
       length = b - a,
       // No weight cut before the earliest weight stop or after the max shot time.
@@ -1476,13 +1472,13 @@ function renderRampPreviews(m) {
       label(
         (X(a) + X(b)) / 2,
         T - 17,
-        length > 0 ? n(length) + " s" : __WEBUI_TEXT__("settings.ramp_step"),
+        length > 0 ? secs(length) : __WEBUI_TEXT__("settings.ramp_step"),
         "strong",
       ) +
-      label(L - 6, gy + 4, n(m.goal) + " g", "strong", "end") +
-      (apart ? label(L - 6, hy + 4, n(held) + " g", "", "end") : "") +
-      label(X(fast ? a : edge), H - 4, n(fast ? a : edge) + " s") +
-      (X(b) - X(a) >= 34 ? label(X(fast ? edge : b), H - 4, n(fast ? edge : b) + " s") : "") +
+      label(L - 6, gy + 4, grams(m.goal), "strong", "end") +
+      (apart ? label(L - 6, hy + 4, grams(held), "", "end") : "") +
+      label(X(fast ? a : edge), H - 4, secs(fast ? a : edge)) +
+      (X(b) - X(a) >= 34 ? label(X(fast ? edge : b), H - 4, secs(fast ? edge : b)) : "") +
       (noCut >= 84
         ? label(
             fast ? L + noCut / 2 : X(m.wall) + noCut / 2,
@@ -1496,8 +1492,8 @@ function renderRampPreviews(m) {
       (limited
         ? `<small class="fieldHint">${R.sub(
             fast
-              ? __WEBUI_TEXT__("settings.ramp_limited_fast")
-              : __WEBUI_TEXT__("settings.ramp_limited_slow"),
+              ? __WEBUI_HTML__("settings.ramp_limited_fast")
+              : __WEBUI_HTML__("settings.ramp_limited_slow"),
             [n(length), n(fast ? m.prot : m.wall)],
           )}</small>`
         : "");
@@ -1531,17 +1527,11 @@ function positionRampScrub(host) {
     w = R.cutLine(stop, v.m),
     [guide, handle, pill] = g.children,
     hx = v.X(stop),
-    text = R.sub(__WEBUI_TEXT__("runtime.graph_cut_pill"), [
-      0,
-      0,
-      "",
-      w.toFixed(1),
-      stop.toFixed(1),
-    ]);
+    text = R.sub(__WEBUI_TEXT__("runtime.graph_cut_pill"), [0, 0, "", R.num(w, 1), R.num(stop, 1)]);
   guide.setAttribute("d", `M${hx.toFixed(1)} ${v.T - 4}V${v.B + 4}`);
   handle.setAttribute("cx", hx.toFixed(2));
   handle.setAttribute("cy", v.Y(w).toFixed(2));
-  R.placePill(pill, text, hx, v.Y(w));
+  R.placePill(pill, R.escHtml(text), hx, v.Y(w));
   g.setAttribute("aria-valuenow", stop.toFixed(1));
   g.setAttribute("aria-valuetext", text);
 }
@@ -1553,7 +1543,7 @@ function renderPresetReview() {
   // Settings redraws it on entry; hidden, it would redraw on every Home frame.
   if (!host || R.activeView !== "settings") return;
   const goalNow = R.formNumber("goalWeightG"),
-    grams = (v) => (Number.isFinite(v) ? v.toFixed(1) : "\u2014");
+    grams = (v) => (Number.isFinite(v) ? R.num(v, 1) : "\u2014");
   for (const [id, key, w] of [
     [
       "fastMarginResult",
@@ -1591,31 +1581,31 @@ function renderPresetReview() {
   if (!legend.childElementCount)
     legend.innerHTML =
       '<span class="rvLeg rvLegCut"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_cut") +
+      __WEBUI_HTML__("runtime.graph_legend_cut") +
       "</span>" +
       '<span class="rvLeg rvLegPace"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_pace") +
+      __WEBUI_HTML__("runtime.graph_legend_pace") +
       "</span>" +
       '<span class="rvLeg rvLegExample"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_example") +
+      __WEBUI_HTML__("runtime.graph_legend_example") +
       "</span>" +
       '<span class="rvLeg rvLegArrivals"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_arrivals") +
+      __WEBUI_HTML__("runtime.graph_legend_arrivals") +
       "</span>" +
       '<span class="rvLeg rvLegWindow"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_corridor") +
+      __WEBUI_HTML__("runtime.graph_legend_corridor") +
       "</span>" +
       '<span class="rvLeg rvLegFast"><i></i><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_fast") +
+      __WEBUI_HTML__("runtime.graph_legend_fast") +
       "</span>" +
       '<span class="rvLeg rvLegSlow"><i></i><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_slow") +
+      __WEBUI_HTML__("runtime.graph_legend_slow") +
       "</span>" +
       '<span class="rvLeg rvLegNoCut"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_no_cut") +
+      __WEBUI_HTML__("runtime.graph_legend_no_cut") +
       "</span>" +
       '<span class="rvLeg rvLegSaved"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_saved") +
+      __WEBUI_HTML__("runtime.graph_legend_saved") +
       "</span>" +
       '<small class="rvNote"></small>';
   legend.lastChild.textContent =
@@ -1719,9 +1709,10 @@ function updateCupMinGuidance(s) {
   const show = observed !== null && Number.isFinite(min) && observed > 0.5 && observed < min;
   hint.hidden = !show;
   if (show)
-    hint.textContent = __WEBUI_TEXT__("settings.cup_min_guidance")
-      .replaceAll("{x}", R.fixed(observed))
-      .replace("{n}", min.toFixed(1));
+    hint.textContent = R.sub(__WEBUI_TEXT__("settings.cup_min_guidance"), {
+      x: R.fixed(observed),
+      n: R.num(min, 1),
+    });
 }
 // Shot card colors drive only the Colorful hero; Technical tints its own
 // graph zones, so the selector is read-only while Technical is resolved.
@@ -1761,9 +1752,8 @@ function renderDripChart(c) {
     __WEBUI_TEXT__("runtime.drip_note_cup_lifted"),
     __WEBUI_TEXT__("runtime.drip_note_scale_lost"),
   ];
-  const unit = __WEBUI_TEXT__("runtime.g_2"),
-    dripNum = (g) => (g > 0 ? g.toFixed(2) : "0"),
-    dripText = (g) => dripNum(g) + unit,
+  const dripNum = (g) => (g > 0 ? R.num(g, 2) : R.num(0)),
+    dripText = (g) => R.withUnit(dripNum(g), R.UNIT.g),
     dripRange = (v) => dripNum(Math.min(...v)) + "–" + dripText(Math.max(...v));
   const recent = c?.bbwRecentG || [],
     skip = (i) => (c?.bbwRecentSkipped >> i) & 1,
@@ -1805,11 +1795,15 @@ function renderDripChart(c) {
     at = (after) => pad + shots.length - Math.min(after, shots.length),
     marks = [];
   if (marked && afterSet >= 0)
-    marks.push([at(afterSet), __WEBUI_TEXT__("runtime.drip_quick_from") + dripText(q.setG), ""]);
+    marks.push([
+      at(afterSet),
+      R.sub(__WEBUI_TEXT__("runtime.drip_quick_from"), [dripText(q.setG)]),
+      "",
+    ]);
   if (mode === "applied")
     marks.push([
       at(afterQuick),
-      __WEBUI_TEXT__("runtime.drip_quick_set") + dripText(q.quickG),
+      R.sub(__WEBUI_TEXT__("runtime.drip_quick_set"), [dripText(q.quickG)]),
       " end",
     ]);
   // Built with element.style: the firmware CSP drops style attributes in markup.
@@ -1863,13 +1857,13 @@ function renderDripChart(c) {
       (s, k) =>
         `<span class="${old(s) ? "old" : ""}">` +
         (s.g != null
-          ? `<b>${dripNum(s.g)}<span class="u">${unit}</span></b>`
+          ? `<b>${dripNum(s.g)}<span class="u">${R.escHtml(R.withUnit("", R.UNIT.g))}</span></b>`
           : "i" in s
-            ? __WEBUI_TEXT__("runtime.drip_skipped")
+            ? __WEBUI_HTML__("runtime.drip_skipped")
             : s.next
-              ? __WEBUI_TEXT__("runtime.drip_next")
+              ? __WEBUI_HTML__("runtime.drip_next")
               : "") +
-        (k === last && "i" in s ? __WEBUI_TEXT__("runtime.drip_last_shot") : "") +
+        (k === last && "i" in s ? __WEBUI_HTML__("runtime.drip_last_shot") : "") +
         "</span>",
     )
     .join("");
@@ -1877,7 +1871,7 @@ function renderDripChart(c) {
   const KINDS = {
       "": __WEBUI_TEXT__("runtime.drip_legend_current"),
       qs: __WEBUI_TEXT__("runtime.drip_legend_quick"),
-      old: __WEBUI_TEXT__("runtime.drip_legend_before") + dripText(q.setG),
+      old: R.sub(__WEBUI_TEXT__("runtime.drip_legend_before"), [dripText(q.setG)]),
       skip: __WEBUI_TEXT__("runtime.drip_legend_unused"),
     },
     kind = (s) => (skip(s.i) ? "skip" : old(s) ? "old" : counted(s) ? "qs" : ""),
@@ -1892,7 +1886,6 @@ function renderDripChart(c) {
     (g, i) => g != null && !skip(i) && (mode === "learning" || counted({ g, i })),
   );
   const sorted = [...needed].sort((a, b) => a - b);
-  const lead = __WEBUI_TEXT__("runtime.drip_last_needed");
   // Quick start speaks only once its shots no longer agree within the 0.40 g
   // its third shot needs (firmware QUICK_START_SPREAD_CG); the status and
   // the bars already show the shots that still agree.
@@ -1903,14 +1896,15 @@ function renderDripChart(c) {
     needed.length < (mode === "quick" ? 2 : 1) || mode === "applied"
       ? ""
       : disagree
-        ? __WEBUI_TEXT__("runtime.drip_varied") +
-          dripRange(needed) +
-          __WEBUI_TEXT__("runtime.drip_varied_end")
+        ? R.sub(__WEBUI_TEXT__("runtime.drip_varied"), [dripRange(needed)])
         : mode === "quick"
           ? ""
-          : use >= sorted[0] - 0.15 && use <= sorted[sorted.length - 1] + 0.15
-            ? __WEBUI_TEXT__("runtime.drip_on_track") + lead + dripRange(needed)
-            : lead.charAt(0).toUpperCase() + lead.slice(1) + dripRange(needed);
+          : R.sub(
+              use >= sorted[0] - 0.15 && use <= sorted[sorted.length - 1] + 0.15
+                ? __WEBUI_TEXT__("runtime.drip_on_track")
+                : __WEBUI_TEXT__("runtime.drip_last_needed"),
+              [dripRange(needed)],
+            );
   // Always laid out, so the chart keeps its place when there is nothing to say.
   $("dripVerdict").textContent = verdict;
   $("dripHint").textContent = !n
@@ -1932,16 +1926,13 @@ function renderDripChart(c) {
         [
           num > 0 && "#" + num,
           t > 0 && R.formatHumanTime(t),
-          ds > 0 && (ds / 10).toFixed(1) + " " + __WEBUI_TEXT__("runtime.s"),
+          ds > 0 && R.withUnit(R.num(ds / 10, 1), R.UNIT.s),
         ]
           .filter(Boolean)
           .join(" · "),
         y != null &&
           goal > 0 &&
-          R.sub(__WEBUI_TEXT__("runtime.drip_pill_yield"), [
-            R.fixed(y / 100),
-            (goal / 10).toFixed(1),
-          ]),
+          R.sub(__WEBUI_TEXT__("runtime.drip_pill_yield"), [R.fixed(y / 100), R.num(goal / 10, 1)]),
         R.sub(__WEBUI_TEXT__("runtime.drip_pill_drip"), [
           s.g != null ? dripText(s.g) : "—",
           dripText((used ?? 0) / 100),
@@ -1956,9 +1947,7 @@ function renderDripChart(c) {
   $("dripQuickStart").hidden = !c || armed;
   $("dripStatus").className = "dcStatus" + (armed || mode === "applied" ? " quick" : "");
   $("dripStatus").lastElementChild.textContent = armed
-    ? __WEBUI_TEXT__("runtime.drip_status_quick") +
-      (q.count || 0) +
-      __WEBUI_TEXT__("runtime.drip_status_quick_of")
+    ? R.sub(__WEBUI_TEXT__("runtime.drip_status_quick"), [q.count || 0])
     : mode === "applied"
       ? __WEBUI_TEXT__("runtime.drip_status_applied")
       : __WEBUI_TEXT__("runtime.drip_status_learning");
@@ -2145,13 +2134,13 @@ async function gaggimatePreview(get) {
   };
 }
 function renderBeanconquerorPreview(box, format, s, importLabel) {
-  const g = (v) => R.fixed(v) + " g",
+  const g = (v) => R.withUnit(R.fixed(v), R.UNIT.g),
     gaggimate = format === "gaggimate",
     rows = [
       [
         "sent",
         __WEBUI_TEXT__("settings.beanconqueror_brew_time"),
-        s.timeS.toFixed(1) + " s",
+        R.withUnit(R.num(s.timeS, 1), R.UNIT.s),
         gaggimate
           ? __WEBUI_TEXT__("settings.beanconqueror_brew_time_exact")
           : __WEBUI_TEXT__("settings.beanconqueror_brew_time_drip"),
@@ -2185,7 +2174,7 @@ function renderBeanconquerorPreview(box, format, s, importLabel) {
       [
         s.tempC ? "sent" : "none",
         __WEBUI_TEXT__("settings.beanconqueror_temperature"),
-        s.tempC ? s.tempC.toFixed(1) + " °C" : "—",
+        s.tempC ? R.withUnit(R.num(s.tempC, 1), __WEBUI_TEXT__("runtime.c")) : "—",
         gaggimate
           ? __WEBUI_TEXT__("settings.beanconqueror_temperature_target")
           : __WEBUI_TEXT__("settings.beanconqueror_temperature_note"),
@@ -2200,10 +2189,7 @@ function renderBeanconquerorPreview(box, format, s, importLabel) {
         s.timestamp ? "sent" : "none",
         __WEBUI_TEXT__("settings.beanconqueror_date"),
         s.timestamp
-          ? new Date(s.timestamp * 1000).toLocaleString([], {
-              dateStyle: "medium",
-              timeStyle: "short",
-            })
+          ? R.formatDate(s.timestamp * 1000, { dateStyle: "medium", timeStyle: "short" })
           : "—",
         __WEBUI_TEXT__("settings.beanconqueror_date_note"),
       ],
@@ -2256,7 +2242,7 @@ function renderBeanconquerorPreview(box, format, s, importLabel) {
       "",
       R.sub(__WEBUI_TEXT__("settings.beanconqueror_preview_shot"), [
         s.timestamp
-          ? new Date(s.timestamp * 1000).toLocaleDateString([], { day: "numeric", month: "short" })
+          ? R.formatDate(s.timestamp * 1000, { day: "numeric", month: "short" })
           : "#" + s.id,
         s.profile || "—",
       ]),
@@ -2522,7 +2508,7 @@ async function renderMahlkonig(s = R.settingsStatus() || {}) {
         unpaired: __WEBUI_TEXT__("settings.gbs_unpaired_note"),
         identity: __WEBUI_TEXT__("settings.gbs_identity_note"),
       }[phase] ||
-      (!pull && !via ? R.sub(__WEBUI_TEXT__("settings.gbs_direct_note"), [cadence]) : "");
+      (!pull && !via ? R.plural(__WEBUI_TEXT__("settings.gbs_direct_note"), +cadence) : "");
     gbsText("gbsStatusNote", note);
     gbsShow("gbsStatusNote", !!note);
     $("gbsStatusNote").classList.toggle("isErr", phase === "unpaired" || phase === "identity");
@@ -2551,12 +2537,12 @@ async function renderMahlkonig(s = R.settingsStatus() || {}) {
         ? __WEBUI_TEXT__("settings.gbs_last_none")
         : last.success
           ? R.sub(__WEBUI_TEXT__("settings.gbs_last_value"), [
-              (+last.timeS).toFixed(1),
+              R.num(+last.timeS, 1),
               R.fixed(+last.g),
               gbsSpan(Math.max(0, lastAge)),
             ])
           : R.sub(__WEBUI_TEXT__("settings.gbs_last_cancelled"), [
-              (+last.timeS).toFixed(1),
+              R.num(+last.timeS, 1),
               gbsSpan(Math.max(0, lastAge)),
             ]),
     );
@@ -2571,7 +2557,7 @@ async function renderMahlkonig(s = R.settingsStatus() || {}) {
       p && t2 > t1
         ? R.sub(__WEBUI_TEXT__("settings.gbs_brew_time"), [
             Math.round((t1 + t2) / 2),
-            p.name,
+            R.presetLabel(p.name),
             +t1,
             +t2,
           ])
@@ -2655,7 +2641,7 @@ function initMahlkonig() {
 // Each group row summarizes its current values and follows the form while it
 // is edited; keys are the groups' data-g names.
 const on = (id) => !!$(id)?.checked,
-  val = (id) => ($(id)?.value.trim() ? String(+$(id).value) : "?"),
+  val = (id) => ($(id)?.value.trim() ? R.num(+$(id).value) : "?"),
   picked = (id) => $(id)?.selectedOptions[0]?.textContent.trim() || "",
   OFF = __WEBUI_TEXT__("settings.disabled"),
   ON = __WEBUI_TEXT__("runtime.on_2");
@@ -2690,7 +2676,7 @@ const GROUP_SUMMARIES = {
   drip: () => {
     const g = $("learnedOffsetG").textContent;
     if (!on("brewByWeight")) return __WEBUI_TEXT__("settings.sum_not_used");
-    return Number.isFinite(parseFloat(g)) ? g + __WEBUI_TEXT__("runtime.g_2") : "";
+    return g && g !== "—" ? R.withUnit(g, R.UNIT.g) : "";
   },
   account: () => __WEBUI_TEXT__("settings.sum_signed_in"),
   power: () => {
@@ -2718,7 +2704,7 @@ const GROUP_SUMMARIES = {
   presetMachine: () =>
     [
       document.documentElement.classList.contains("laMarzoccoTemperatureEnabled") &&
-        val("laMarzoccoBrewTargetC") + " °C",
+        R.withUnit(val("laMarzoccoBrewTargetC"), __WEBUI_TEXT__("runtime.c")),
       !on("laMarzoccoSteamEnabled")
         ? __WEBUI_TEXT__("settings.sum_steam_off")
         : document.documentElement.classList.contains("laMarzoccoSteamByLevel")
@@ -2776,6 +2762,40 @@ const GROUP_SUMMARIES = {
       : picked("alertOutputChannel");
   },
 };
+function minutesText(minutes) {
+  const h = Math.floor(minutes / 60),
+    m = minutes % 60;
+  return [
+    h && R.withUnit(R.num(h), __WEBUI_TEXT__("diagnostic.unit_hour")),
+    m && R.withUnit(R.num(m), R.UNIT.min),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+// The language of this device. A change loads the new texts first, so the page
+// never reloads into a language it cannot show, then starts over in it; the
+// browser asks before that drops an unsaved edit.
+function initLanguage() {
+  const select = $("appLanguage"),
+    { all, saved, choose, tag } = globalThis.obbwLanguages;
+  select.append(
+    ...all.map((l) => Object.assign(new Option(l.name, l.tag), { lang: l.tag, dir: "auto" })),
+  );
+  // A saved language that this firmware lacks stays saved for the next update.
+  let shown = (select.value = all.some((l) => l.tag === saved) ? saved : "");
+  select.onchange = async () => {
+    const next = choose(select.value).tag;
+    select.disabled = true;
+    const ready = next === all[0].tag || (await R.languages.fetch(next));
+    select.disabled = false;
+    if (!ready || !R.languages.save(select.value)) {
+      select.value = shown;
+      return R.message(__WEBUI_TEXT__("settings.app_language_failed"), "error");
+    }
+    shown = select.value;
+    if (next !== tag) location.reload();
+  };
+}
 // Off until this device turns it on. A toggle is this device's choice and says
 // so whether or not notifications can work; a choice they cannot meet has the
 // reason below it, and starts working once the reason is gone.
@@ -2863,7 +2883,7 @@ export function init() {
       if (!p || !p.isFactory) return;
       // Recipe only is the default answer; the learning reset is the lighter one.
       const answer = await R.askConfirm(
-        R.sub(__WEBUI_TEXT__("settings.restore_confirm"), [p.name]),
+        R.sub(__WEBUI_TEXT__("settings.restore_confirm"), [R.presetLabel(p.name)]),
         __WEBUI_TEXT__("settings.restore_recipe"),
         false,
         __WEBUI_TEXT__("settings.restore_learning"),
@@ -2884,7 +2904,7 @@ export function init() {
       if (!p || p.isFactory) return;
       if (
         await R.askConfirm(
-          R.sub(__WEBUI_TEXT__("settings.delete_confirm"), [p.name]),
+          R.sub(__WEBUI_TEXT__("settings.delete_confirm"), [R.presetLabel(p.name)]),
           __WEBUI_TEXT__("settings.delete"),
           true,
         )
@@ -3035,6 +3055,14 @@ export function init() {
     $(id).checked = R.appSetting(key);
     $(id).onchange = () => R.setAppSetting(key, $(id).checked);
   }
+  if (__LANGUAGE_CHOICE__) initLanguage();
+  for (const option of document.querySelectorAll(
+    "#laMarzoccoStandbyRules option,#paddleReturnReminder option",
+  ))
+    if (!option.text)
+      option.text = option.closest("#paddleReturnReminder")
+        ? R.withUnit(R.num(+option.value), R.UNIT.s)
+        : minutesText(+option.value);
   if ($("appPush")) initAppPush();
   if ($("appSplash")) {
     $("appSplash").checked = R.appSetting("splash");

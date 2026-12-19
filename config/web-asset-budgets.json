@@ -23,6 +23,8 @@
     "raw.icon192": 31500,
     "raw.icon48": 3500,
     "gzip.coldHome": 118745,
-    "gzip.combined": 272160
+    "gzip.combined": 272160,
+    "gzip.language.core": 24000,
+    "gzip.language.views": 48000
   }
 }

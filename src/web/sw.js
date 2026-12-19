@@ -9,6 +9,17 @@ const CACHE = "obbw-__FW_RELEASE__.__FW_ASSET_TAG__";
 // Every path rootHandler answers with the same shell (app.js ROUTES).
 const SHELL_PATHS = __SHELL_PATHS__;
 const ASSETS = __SW_ASSETS__.map((path) => path + "?v=__FW_ASSET_TAG__");
+// The languages besides the built-in one. Only the one in use is kept for
+// offline, from the install or from the page that asks for it.
+const LANGUAGES = __LANGUAGE_CHOICE__ ? __WEBUI_LANGUAGES__.slice(1).map((l) => l.tag) : [];
+const languageFiles = (tag) =>
+  ["core.js", "views.js", "webmanifest"].map((file) => `/i18n/${tag}.${file}?v=__FW_ASSET_TAG__`);
+// The page's language when it has files of its own (runtime.js noteLanguage).
+async function pageLanguage() {
+  const noted = await (await caches.open(PUSH_STATE)).match("/language"),
+    tag = await noted?.json();
+  return LANGUAGES.includes(tag) ? tag : null;
+}
 
 self.addEventListener("install", (event) => {
   // One request at a time spares the controller's few sockets; the HTTP cache
@@ -19,6 +30,8 @@ self.addEventListener("install", (event) => {
       .then(async (cache) => {
         await cache.add(new Request("/", { cache: "no-cache" }));
         for (const url of ASSETS) await cache.add(url);
+        const tag = __LANGUAGE_CHOICE__ && (await pageLanguage());
+        if (tag) for (const url of languageFiles(tag)) await cache.add(url);
       })
       .then(() => self.skipWaiting()),
   );
@@ -48,21 +61,67 @@ self.addEventListener("fetch", (event) => {
     request.mode === "navigate" &&
     SHELL_PATHS.includes(url.pathname) &&
     !url.searchParams.has("fw");
-  if (!shell && !ASSETS.includes(url.pathname + url.search)) return;
-  event.respondWith(caches.match(shell ? "/" : request).then((hit) => hit || fetch(request)));
+  const path = url.pathname + url.search,
+    language = __LANGUAGE_CHOICE__ && LANGUAGES.some((tag) => languageFiles(tag).includes(path));
+  if (!shell && !language && !ASSETS.includes(path)) return;
+  event.respondWith(
+    caches.match(shell ? "/" : request).then(
+      (hit) =>
+        hit ||
+        fetch(request).then((response) => {
+          // Immutable is the controller saying that these are this build's bytes;
+          // another build's, or its redirect, must not stay under this name.
+          if (
+            language &&
+            response.ok &&
+            response.headers.get("Cache-Control")?.includes("immutable")
+          ) {
+            const copy = response.clone();
+            event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
+          }
+          return response;
+        }),
+    ),
+  );
 });
 
 // Notifications: the companion delivers an event unread, so its wording and its
 // tap target are this firmware's. A push always shows something, since Safari
 // can revoke the permission of one that shows nothing.
 const PUSH_STATE = "push-state"; // Not "obbw-": it outlives a release's cache.
+// One-decimal figures as a language writes them, like runtime.js num().
+const figuresOf = ({ intl, locale, numbering = "latn" }) =>
+  new Intl.NumberFormat(intl || locale, {
+    numberingSystem: numbering,
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+    useGrouping: false,
+  });
+const builtInLocale = __WEBUI_LOCALE__;
+let figures = figuresOf(builtInLocale);
+// Notifications speak the page's language; the built-in one is the last resort.
+async function loadTexts() {
+  const tag = await pageLanguage();
+  let file = null;
+  if (tag) {
+    const [url] = languageFiles(tag),
+      response =
+        (await caches.match(url)) || (await fetch(url, { signal: AbortSignal.timeout(4000) })),
+      body = await response.text(),
+      head = 'obbwLanguage("__FW_ASSET_TAG__",';
+    if (!body.startsWith(head)) return; // Another build's: its list does not fit.
+    file = JSON.parse(body.slice(head.length, -1));
+  }
+  figures = figuresOf(file?.locale || builtInLocale);
+  __WEBUI_USE_TEXTS__(file?.sw);
+}
 function pushNotification(message) {
   // Home's card says what to do about the machine, so a tap opens Home.
   const terms = message?.topic === "la_marzocco_policy";
   if ((terms || message?.topic === "la_marzocco_standby") && message.d?.v === 1) {
     const title = terms ? __WEBUI_TEXT__("push.terms_title") : __WEBUI_TEXT__("push.standby_title");
     return {
-      title: message.d.test ? __WEBUI_TEXT__("push.title_test").replace("{0}", title) : title,
+      title: message.d.test ? __WEBUI_TEXT__("push.title_test").replace("{0}", () => title) : title,
       options: {
         body: terms ? __WEBUI_TEXT__("push.terms_body") : __WEBUI_TEXT__("push.standby_body"),
         data: { url: "/" },
@@ -83,15 +142,15 @@ function pushNotification(message) {
     },
     title = (
       Object.hasOwn(titles, shot.r) ? titles[shot.r] : __WEBUI_TEXT__("push.title_shot")
-    ).replace("{0}", shot.s.toFixed(1)),
-    grams = Number.isFinite(shot.g) ? shot.g.toFixed(1) : null,
+    ).replace("{0}", () => figures.format(shot.s)),
+    grams = Number.isFinite(shot.g) ? figures.format(shot.g) : null,
     body =
       grams === null
         ? __WEBUI_TEXT__("push.no_yield")
         : (shot.w === "e"
             ? __WEBUI_TEXT__("push.estimated_yield")
             : __WEBUI_TEXT__("push.yield")
-          ).replace("{0}", grams),
+          ).replace("{0}", () => grams),
     target =
       shot.id > 0 &&
       Number.isInteger(shot.id) &&
@@ -100,7 +159,7 @@ function pushNotification(message) {
         ? `/stats?shot=${shot.id}&boot=${shot.b}&end=${shot.e}`
         : "/stats";
   return {
-    title: shot.test ? __WEBUI_TEXT__("push.title_test").replace("{0}", title) : title,
+    title: shot.test ? __WEBUI_TEXT__("push.title_test").replace("{0}", () => title) : title,
     options: {
       body,
       data: { url: target },
@@ -130,11 +189,17 @@ self.addEventListener("push", (event) => {
   } catch {
     // An unreadable message still shows the generic notification.
   }
-  const { title, options } = pushNotification(message);
+  const show = () => {
+    const { title, options } = pushNotification(message);
+    return self.registration.showNotification(title, options);
+  };
   event.waitUntil(
-    self.registration
-      .showNotification(title, options)
-      .then(() => pushReceipt(message).catch(() => {})),
+    (__LANGUAGE_CHOICE__
+      ? loadTexts()
+          .catch(() => {})
+          .then(show)
+      : show()
+    ).then(() => pushReceipt(message).catch(() => {})),
   );
 });
 self.addEventListener("notificationclick", (event) => {

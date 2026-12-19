@@ -36,6 +36,54 @@ html.themeDark {
   color-scheme: dark;
 }
 
+/* What a language's catalog states about itself (docs/LOCALIZATION.md). The
+   layout mirrors through logical properties; --dir turns the few moves and
+   arrows that have none. */
+[dir="rtl"] {
+  --dir: -1;
+}
+
+[dir="rtl"] select {
+  background-position-x: 2.75rem;
+}
+
+/* Charts, sliders, the log and the launch animation read from left to right in every language. Not
+   a whole svg: an icon takes its place in the mirrored layout. */
+:is(
+  svg text,
+  input[type="range"],
+  #launchIntro,
+  #log,
+  .consPlot,
+  .dcBars,
+  .dcBarX,
+  .densPlot,
+  .ghAxis,
+  .ghBar,
+  .heroChart,
+  .lsGraph,
+  .lsLane > div,
+  .qwScale,
+  .ratioZones,
+  .ruleChartTicks,
+  .shotSparkHost,
+  .statsDensZones
+) {
+  direction: ltr;
+}
+
+[data-tracking="none"] *,
+[data-tracking="none"] *::before,
+[data-tracking="none"] *::after {
+  letter-spacing: 0 !important;
+}
+
+[data-caps="none"] *,
+[data-caps="none"] *::before,
+[data-caps="none"] *::after {
+  text-transform: none !important;
+}
+
 @media (width <= 480px) {
   :root {
     --bandFull: 0.18;
@@ -80,7 +128,7 @@ html.themeDark {
 
 #diagnosticsPanel details th,
 #diagnosticsPanel details td {
-  text-align: left;
+  text-align: start;
   padding: 0.45rem;
   border-bottom: 1px solid var(--ln);
   overflow-wrap: anywhere;
@@ -188,7 +236,7 @@ textarea,
   }
 
   .headerSignals {
-    padding-left: 0.25rem;
+    padding-inline-start: 0.25rem;
   }
 }
 

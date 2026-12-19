@@ -8,6 +8,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const {renderSources, resolvedProfile, CSS_SOURCES} = require('../localize_web_ui.js');
+const {PSEUDO, writePseudoLocales} = require('../web_ui_locales.js');
 
 const root = path.resolve(__dirname, '..', '..');
 const mockupsDir = path.join(root, 'webui-mockups');
@@ -15,6 +16,12 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 // The preview stands in for the reference build: the canonical development
 // pair's resolved profiles name the machine and bake its glyph.
 const profile = () => resolvedProfile('esp32-s3-relay-x1-speaker', 'la-marzocco-linea-micra');
+// --language shows any catalog of src/web/locales, finished or not, or one of
+// the stand-in languages that reveal fixed texts and tight layouts.
+const language = process.env.PREVIEW_LANGUAGE || 'en';
+const localesDir = Object.hasOwn(PSEUDO, language)
+  ? writePseudoLocales(path.join(root, 'temp', 'webui-preview-locales')) : undefined;
+const renderOptions = () => ({language, localesDir, allowUnused: true, profile: profile()});
 // The firmware stylesheet, assembled from the same ordered layer list the
 // generator concatenates, so the preview serves identical /app.css bytes.
 const appCssBody = () => CSS_SOURCES.map((name) => read(`src/web/css/${name}`)).join('');
@@ -51,7 +58,7 @@ function renderHome() {
   const [shell, home] = renderSources(['shell', 'home'].map(name => ({
     file: `src/web/html/${name}.html`, type: 'html',
     content: read(`src/web/html/${name}.html`),
-  })), {language: 'en', allowUnused: true, profile: profile()}).sources;
+  })), renderOptions()).sources;
   return fillView(shell.content, 'home', home.content)
       .replace('</head>', '<link rel="stylesheet" href="/header.css"></head>')
       .replace(/<script\s+type="module"\s+src="\/app\.js\?v=__FW_ASSET_TAG__"\s*><\/script\s*>/,
@@ -95,6 +102,13 @@ function functionSource(source, name) {
   return source.slice(start, source.indexOf('\n}\n', start) + 3).replace(/^export /, '');
 }
 
+// The numbers, units, plurals and dates that every view writes with.
+function formattingSource(runtime) {
+  const start = runtime.indexOf('function sameLanguage('), end = runtime.indexOf('// The page takes on the language');
+  if (start < 0 || end < start) throw new Error('runtime.js formatting block not found');
+  return runtime.slice(start, end);
+}
+
 function renderSignals() {
   const runtime = read('src/web/js/runtime.js');
   const start = runtime.indexOf('function updateHeaderSignals('), end = runtime.search(/^let homeBootDone\b/m);
@@ -104,9 +118,9 @@ function renderSignals() {
   if (sheetStart < 0 || sheetEnd < sheetStart) throw new Error('runtime.js page sheet block not found');
   const content = ['laMarzoccoNoCloud', 'escHtml', 'pointerDrag', 'showSheet', 'sheetGrip']
       .map(name => functionSource(runtime, name)).join('') + runtime.slice(sheetStart, sheetEnd) +
-      runtime.match(/^const sub = .*$/m)[0] + '\n' + runtime.slice(start, end).replace(/^export /gm, '');
+      formattingSource(runtime) + runtime.slice(start, end).replace(/^export /gm, '');
   return PREVIEW_HEADER_PRELUDE + renderSources([{file: 'src/web/js/runtime.js', type: 'js', content}],
-      {language: 'en', allowUnused: true, profile: profile()}).sources[0].content;
+      renderOptions()).sources[0].content;
 }
 
 function renderMobileMenu() {
@@ -114,7 +128,7 @@ function renderMobileMenu() {
   const {sources} = renderSources(views.map(name => ({
     file: `src/web/html/${name}.html`, type: 'html',
     content: read(`src/web/html/${name}.html`),
-  })), {language: 'en', allowUnused: true, profile: profile()});
+  })), renderOptions());
   let html = renderHome();
   views.forEach((name, index) => {
     html = fillView(html, name, sources[index].content, ' hidden');
@@ -140,14 +154,16 @@ function renderLaMarzoccoScript() {
   const switchesEnd = settings.indexOf('function loadBullseyeConfig(');
   if (switches < 0 || switchesEnd < switches) throw new Error('settings.js Micra block not found');
   const pick = (source, names) => names.map(name => functionSource(source, name)).join('');
-  const content = (pick(runtime, ['laMarzoccoNoCloud', 'laMarzoccoReadiness', 'formatLaMarzoccoCleaning', 'formatWallTimeLocal', 'pad2']) +
+  const content = (pick(runtime, ['laMarzoccoNoCloud', 'laMarzoccoReadiness', 'formatLaMarzoccoCleaning', 'formatWallTimeLocal', 'pad2', 'escHtml']) +
+      formattingSource(runtime) +
       settings.slice(switches, switchesEnd) +
+      diagnostic.slice(diagnostic.indexOf('const utcTime ='), diagnostic.indexOf('\nfunction ', diagnostic.indexOf('const utcTime ='))) + '\n' +
       pick(diagnostic, ['renderLaMarzoccoCloudDiagnostic', 'renderLaMarzoccoWebSocket', 'ensureLaMarzoccoRows']))
       .replace(/\bR\.(?:uiState\.)?/g, '');
   const extra = mockup('micra.js');
   return 'const __LA_MARZOCCO__ = true, deviceUtcSec = () => Math.floor(Date.now() / 1000);\n' +
       renderSources([{file: 'src/web/js/settings.js', type: 'js', content}],
-      {language: 'en', allowUnused: true, profile: profile()}).sources[0].content + (extra ? '\n' + extra : '');
+      renderOptions()).sources[0].content + (extra ? '\n' + extra : '');
 }
 
 function createServer() {

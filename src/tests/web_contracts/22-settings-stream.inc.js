@@ -125,7 +125,7 @@
     close(code = 1006) { this.readyState = 3; this.onclose?.({code}); }
   }
   const context = {
-    WebSocket: Socket, location: {protocol: 'http:', host: 'device.local'},
+    __LANGUAGE_CHOICE__: false, WebSocket: Socket, location: {protocol: 'http:', host: 'device.local'},
     document: {hidden: false, addEventListener() {}}, window: {addEventListener() {}},
     setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame: (fn) => { fn(); return 0; },
     webUiPollingActive: () => true, webUiClientId: '0123456789abcdef', webUiPowerSeconds: () => 30,

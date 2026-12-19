@@ -13,9 +13,8 @@
   // number helpers through R; the live-warning twin follows it.
   const svValidatorSrc =
     svCut('function number(', 'function sToMs(') +
-    svCut('function formNumber(', 'const sub = (t, vals)') +
-    svCut('const sub = (t, vals)', 'function updateStaticIpFieldsState(') +
-    ';const R={number,formNumber,sub,uiState,settingsSectionEls};' +
+    blockAt(runtimeJs, 'function formNumber(') + formattingJs +
+    `;const R={number,formNumber,uiState,settingsSectionEls,${formattingNames}};` +
     viewJs.settings.slice(viewJs.settings.indexOf('function rangeCheck('),
         viewJs.settings.indexOf('\n}', viewJs.settings.indexOf('function validateBrewClient(')) + 2) +
     ';R.validateBrewClient=validateBrewClient;' + blockAt(viewJs.settings, 'function brewWarningList(');
@@ -47,7 +46,7 @@
   const svEngineSrc = runtimeStateDecl +
     ['refreshFieldAria', 'clearBrewWarningsDom', 'clearBrewWarnings']
         .map((n) => blockAt(runtimeJs, `function ${n}(`)).join('\n') +
-    ';const R={uiState,validateBrewClient,settingsSectionEls,refreshFieldAria,clearBrewWarningsDom};' +
+    formattingJs + `const R={uiState,validateBrewClient,settingsSectionEls,refreshFieldAria,clearBrewWarningsDom,${formattingNames}};` +
     ['brewWarningList', 'refreshBrewWarnings', 'clearBrewFieldErrors']
         .map((n) => blockAt(viewJs.settings, `function ${n}(`)).join('\n');
   const svValidate = (edit, setup, temperature = false) => {
@@ -380,9 +379,6 @@
     svAssert.equal(harness.chip.hidden, true, 'The chip must hide at zero conflicts');
     svAssert.ok(!engineSrc.match(/\bmessage\(/),
       'The live-warning path must stay inline-only (no banner)');
-    svAssert.ok(strings['settings.conflict_will_block_saving'] &&
-                strings['settings.conflicts_will_block_saving'],
-      'Chip locale keys must exist');
   }
 
   // (w6) The aria rebuild branch: a red small that survives the brew-scoped

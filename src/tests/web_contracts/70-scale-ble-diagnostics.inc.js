@@ -36,9 +36,8 @@
   const last = source.indexOf('function formatScaleTimer(', first);
   const elements = {cupWeight: {textContent: 'old'}, dCupWeight: {textContent: 'old'}, idleTareStatus: {textContent: 'old'},
     cupAccessory: {textContent: 'old'}};
-  const helpers = new Function('$', 'sub', roundingJs + source.slice(first, last) +
-    ';return {formatCupWeight,clearCupWeights,formatIdleTare,formatCupAccessory};')(id => elements[id],
-    (t, vals) => t.replace(/\{(\d)\}/g, (_, i) => vals[+i]));
+  const helpers = new Function('$', formattingJs + source.slice(first, last) +
+    ';return {formatCupWeight,clearCupWeights,formatIdleTare,formatCupAccessory};')(id => elements[id]);
   const good = {scale: {available: true, streamState: 'FRESH'},
     cupPresence: {present: true, weightValid: true, weightG: 80, placementId: 1}};
   if (helpers.formatCupWeight(good) !== '≈ 80.0 g') throw new Error('Cup weight format');
@@ -155,7 +154,7 @@
     runtimeSource.slice(first, last) + ';return applyDiagnosticLive;')(
     id => elements[id] || (elements[id] = {textContent: ''}),
     key => ({'diagnostic.none_2': 'NONE', 'diagnostic.none_3': 'none'}[key] || key),
-    {formatBackflushState: () => '', formatCupWeight: () => '', formatScaleWeight: () => '',
+    {...formatting, formatBackflushState: () => '', formatCupWeight: () => '', formatScaleWeight: () => '',
       formatScaleTimer: () => '', updateScaleRenameUi() {},
       scaleBatteryText: pct => (Number.isInteger(pct) ? pct + '%' : '')}, () => {});
   const record = lastDisconnect => live({laMarzocco: null, safety: {}, scale: {

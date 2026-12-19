@@ -11,7 +11,7 @@ const {minify: htmlMinify} = require('html-minifier-terser');
 const CleanCSS = require('clean-css');
 const {transform: cssTransform} = require('lightningcss');
 const zopfli = require('@gfx/zopfli');
-const {renderSources, readJson, CSS_SOURCES} = require('./localize_web_ui.js');
+const {renderSources, readJson, localeFacts, jsLiteral, CSS_SOURCES} = require('./localize_web_ui.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const jsDir = path.join(repoRoot, 'src', 'web', 'js');
@@ -71,6 +71,11 @@ const JS_TYPE = 'application/javascript; charset=utf-8';
 const ASSET_PATHS = ['/app.js', '/app.css', '/js/runtime.js', '/js/ota-image.js', '/js/launch.js',
   ...Object.keys(VIEW_MODULES).map((file) => `/js/${file}.js`), '/sw.js',
   '/manifest.webmanifest', '/icons/icon-192.png', '/favicon.ico', '/apple-touch-icon*'];
+// What a language other than the built-in one adds, all behind the firmware's
+// single /i18n/* route: the texts of the shell, Home and the service worker,
+// those of the other views, and the installed app's manifest.
+const languagePaths = (tag) => ({core: `/i18n/${tag}.core.js`, views: `/i18n/${tag}.views.js`,
+  manifest: `/i18n/${tag}.webmanifest`});
 const WEB_UI_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; " +
     "connect-src 'self'; media-src data:; frame-ancestors 'none'; " +
     "form-action 'self'; base-uri 'none'";
@@ -92,10 +97,12 @@ const MACHINE_TYPE_EXCLUSIONS = {
 // the JS that drives it folds away with __LA_MARZOCCO__.
 const LA_MARZOCCO_EXCLUSIONS = ['laMarzoccoOnly', 'laMarzoccoTempOpt'];
 
-// Classes whose markup and CSS a build strips, for its machine profile.
-function excludedClasses(profile) {
+// Classes whose markup and CSS a build strips, for its machine profile and
+// for an image that carries one language.
+function excludedClasses(profile, languages) {
   return [...MACHINE_TYPE_EXCLUSIONS[profile.machine_type],
-    ...(profile.machine_integration === 'la_marzocco_cloud' ? [] : LA_MARZOCCO_EXCLUSIONS)];
+    ...(profile.machine_integration === 'la_marzocco_cloud' ? [] : LA_MARZOCCO_EXCLUSIONS),
+    ...(languages.length > 1 ? [] : ['languageChoice'])];
 }
 
 function stripClassMarkup(html, excluded) {
@@ -222,8 +229,10 @@ async function minifyJs(js, flags = {}) {
     compress: {passes: 2, global_defs: {
       __REMOTE_CONTROL__: flags.remoteControl !== false,
       __LA_MARZOCCO__: flags.laMarzocco !== false,
+      __LANGUAGE_CHOICE__: !!flags.languageChoice,
     }},
-    mangle: true,
+    // The names that moveTexts puts ahead of the minified code.
+    mangle: {reserved: ['$T', '$M', '$B', '$U']},
     format: {comments: false},
     ecma: 2018,
   });
@@ -351,30 +360,88 @@ function inlineHomeModule(appSrc, homeSrc) {
 }
 
 // A single-view module exports its markup next to init; the records bundle
-// exposes each of its views under `views`, after their shared prelude.
-function buildViewModule(file, views, viewJsRaw, partials) {
+// exposes each of its views under `views`, after their shared prelude. The
+// markup itself joins after minification (moveTexts).
+function buildViewModule(file, views, viewJsRaw) {
   if (views.length === 1) {
-    return `${viewJsRaw[views[0]]}\nexport const markup=${JSON.stringify(partials[views[0]])};`;
+    return `${viewJsRaw[views[0]]}\nexport const markup=$MARKUP_${views[0]}_;`;
   }
   return [
     `import * as R from '/js/runtime.js?v=${ASSET_TAG_PLACEHOLDER}';`,
     stripModuleHeader(file, viewJsRaw[file]).replace(/^export\s+/gm, ''),
     ...views.map((name) => scopedView(`__${name}`,
-        `${viewJsRaw[name]}\nconst markup=${JSON.stringify(partials[name])};`,
+        `${viewJsRaw[name]}\nconst markup=$MARKUP_${name}_;`,
         ['markup'])),
     `export const views={${views.map((name) => `${name}:__${name}`).join(',')}};`,
   ].join('\n');
 }
 
+// Stands for one text in a view's markup; the texts follow each other in $T.
+const TEXT_MARK = '¤';
+
+// Moves a minified script's texts out of its code into one list at its top:
+// `$T`, the loaded language's when there is one, else the built-in one. The
+// code and the view markup keep only references, so every language shares them.
+// Returns the script and its list in each language. `marks` holds what the
+// other marks stand for; one pass puts everything in, so text from a catalog that
+// looks like a mark is never read as one.
+function moveTexts(code, name, {slots, languages}, partials, marks) {
+  const texts = [], known = new Map();
+  let fills = '';
+  let body = code.replace(/\$T(\d+)_|\$MARKUP_(\w+)_|\$LOCALE_|__WEBUI_LANGUAGES__/g, (mark, slot, view) => {
+    if (slot) {
+      const key = JSON.stringify(slots[slot]);
+      if (!known.has(key)) known.set(key, texts.push(slots[slot]) - 1);
+      return `$T[${known.get(key)}]`;
+    }
+    if (!view) return marks[mark];
+    if (partials[view].includes(TEXT_MARK)) throw new Error(`${view}.html must not contain ${TEXT_MARK}`);
+    fills = `const $M=(m,i)=>m.replace(/${TEXT_MARK}/g,()=>$T[i++]);`;
+    const start = texts.length;
+    const markup = partials[view].replace(/%T(\d+)%/g, (__, slot) => (texts.push(slots[slot]), TEXT_MARK));
+    return `$M(${jsLiteral(markup)},${start})`;
+  });
+  const lists = languages.map((_, i) => texts.map((values) => values[i]));
+  // The service worker has no page: it changes its list when a notification
+  // finds that the page speaks another language.
+  const builtIn = jsLiteral(lists[0]);
+  if (body.includes('__WEBUI_USE_TEXTS__(')) {
+    body = `const $B=${builtIn};let $T=$B;const $U=(texts)=>{$T=texts||$B};` +
+        body.replaceAll('__WEBUI_USE_TEXTS__', '$U');
+  } else if (texts.length) {
+    const loaded = name === 'sw' || languages.length === 1 ? '' : `(globalThis.obbwTexts||{})[${JSON.stringify(name)}]||`;
+    body = `const $T=${loaded}${builtIn};${fills}${body}`;
+  }
+  return {code: body, lists};
+}
+
+// The shell ships in the built-in language. For the others, its texts as the
+// page finds them walking the document: one entry per attribute that holds a
+// text and per text node with more than spaces, 0 for one to leave alone.
+// runtime.js localizeShell() walks the same way.
+const SHELL_TEXT_RE = /<(?:[^>"]|"[^"]*")*>|[^<]+/g;
+const SHELL_ATTRIBUTE_RE = /\s(?:title|placeholder|aria-label|alt|data-label)="([^"]*)"/g;
+const decodeHtml = (text) => text.replace(/&#(\d+);/g, (_, code) => String.fromCharCode(code))
+    .replace(/&(lt|gt|quot|amp);/g, (_, name) => ({lt: '<', gt: '>', quot: '"', amp: '&'})[name]);
+const fillSlots = (text, slots, i) => text.replace(/%T(\d+)%/g, (_, slot) => slots[slot][i]);
+function moveShellTexts(html, {slots, languages}) {
+  const lists = languages.map(() => []);
+  const note = (text) => lists.forEach((list, i) =>
+    list.push(/%T\d+%/.test(text) ? decodeHtml(fillSlots(text, slots, i)) : 0));
+  for (const [token] of html.matchAll(SHELL_TEXT_RE)) {
+    if (token[0] !== '<') {
+      if (token.trim()) note(token);
+    } else for (const [, value] of token.matchAll(SHELL_ATTRIBUTE_RE)) note(value);
+  }
+  return {code: fillSlots(html, slots, 0), lists};
+}
+
 async function generate(options = {}) {
-  const webUiLanguage = options.webUiLanguage ||
-      process.env.OPENBREWBYWEIGHT_WEBUI_LANGUAGE || 'en';
   // Contracts pass readSource to generate from reformatted HTML and CSS.
   const read = options.readSource || ((file) => fs.readFileSync(file, 'utf8'));
   assertCssSourcesComplete();
   const source = read(sourcePath).replace(/\r?\n$/, '');
   const cssSource = cssSourcePaths.map((file) => read(file)).join('');
-  const manifestObject = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const icon192Raw = fs.readFileSync(icon192Path);
   const icon48Raw = fs.readFileSync(icon48Path);
   const version = options.versionOverride || readFirmwareVersion();
@@ -383,8 +450,6 @@ async function generate(options = {}) {
   if (!Object.hasOwn(MACHINE_TYPE_EXCLUSIONS, profile?.machine_type)) {
     throw new Error('generate() requires a resolved build profile (--build-profile)');
   }
-  const flags = {remoteControl: options.remoteControl,
-    laMarzocco: profile.machine_integration === 'la_marzocco_cloud'};
 
   let shellHtmlRaw = source;
   const partialsRaw = {};
@@ -419,8 +484,13 @@ async function generate(options = {}) {
     ...JS_FILES.map((name) => ({file: path.join(jsDir, `${name}.js`),
       type: 'js', content: viewJsRaw[name]})),
     {file: 'app.css', type: 'css', content: cssSource},
-  ], {language: webUiLanguage, localesDir: options.localesDir,
-    developmentMode: options.developmentMode === true, profile});
+    {file: manifestPath, type: 'json', content: fs.readFileSync(manifestPath, 'utf8')},
+  ], {language: options.webUiLanguage || process.env.OPENBREWBYWEIGHT_WEBUI_LANGUAGE, slots: true,
+    localesDir: options.localesDir, developmentMode: options.developmentMode === true, profile});
+  const {languages} = localized;
+  const flags = {remoteControl: options.remoteControl,
+    laMarzocco: profile.machine_integration === 'la_marzocco_cloud',
+    languageChoice: languages.length > 1};
   let at = 0;
   shellHtmlRaw = localized.sources[at++].content;
   for (const name of VIEW_NAMES) partialsRaw[name] = localized.sources[at++].content;
@@ -429,8 +499,9 @@ async function generate(options = {}) {
   const localizedOtaImage = localized.sources[at++].content;
   const localizedSw = localized.sources[at++].content;
   for (const name of JS_FILES) viewJsRaw[name] = localized.sources[at++].content;
-  const localizedCss = localized.sources[at].content;
-  const excluded = excludedClasses(profile);
+  const localizedCss = localized.sources[at++].content;
+  const manifests = localized.sources[at].content.map((text) => JSON.stringify(JSON.parse(text)));
+  const excluded = excludedClasses(profile, languages);
   // The shell may carry build-gated markup too (the header's La Marzocco
   // cloud indicator); typed builds strip it exactly like the view partials.
   shellHtmlRaw = stripClassMarkup(shellHtmlRaw, excluded);
@@ -447,28 +518,61 @@ async function generate(options = {}) {
   for (const name of VIEW_NAMES) {
     partials[name] = await minifyHtml(partialsRaw[name]);
   }
-  const out = {
-    shellHtml: injectHomePartial(await minifyHtml(shellHtmlRaw
+  // What launch.js and sw.js choose from: each language's tag, its own name and
+  // the language and script of every tag it answers to, so zh-TW never gets
+  // Simplified Chinese. A language with its own file answers for itself, also
+  // when the settings of another one name it.
+  const answersTo = (tag) => {
+    const {language, script} = new Intl.Locale(tag).maximize();
+    return [tag.toLowerCase(), `${language}-${script}`];
+  };
+  const taken = new Set(languages.flatMap(({locale}) => answersTo(locale)));
+  const choices = jsLiteral(languages.map(({locale, language, settings}) => ({tag: locale, name: language.trim(),
+    match: [...answersTo(locale), ...(settings?.match || []).flatMap(answersTo).filter((tag) => !taken.has(tag))]})));
+  const marks = {__WEBUI_LANGUAGES__: choices,
+    $LOCALE_: `(${languages.length > 1 ? '(globalThis.obbwTexts||{}).locale||' : ''}${jsLiteral(localeFacts(languages[0]))})`};
+  const script = async (name, source, views) =>
+    moveTexts(await minifyJs(source, flags), name, localized, views, marks);
+  const shell = moveShellTexts(injectHomePartial(await minifyHtml(shellHtmlRaw
         .split('{{webui-meta:development-class}}')
-        .join(options.developmentMode === true ? 'devBuild' : '')), partials.home),
-    appJs: await minifyJs(inlineHomeModule(localizedAppJs, viewJsRaw.home), flags),
-    runtimeJs: await minifyJs(localizedRuntime, flags),
-    otaImageJs: await minifyJs(localizedOtaImage, flags),
+        .join(options.developmentMode === true ? 'devBuild' : '')), partials.home), localized);
+  const scripts = {
+    app: await script('app', inlineHomeModule(localizedAppJs, viewJsRaw.home)),
+    runtime: await script('runtime', localizedRuntime),
     // The launch gate carries no strings, so it skips localization.
-    launchJs: await minifyJs(fs.readFileSync(launchJsPath, 'utf8'), flags),
-    css: minifyCss(stripClassCss(options.remoteControl === false
-        ? stripRemoteControlCss(localizedCss) : localizedCss, excluded)),
-    manifest: JSON.stringify(manifestObject),
+    launch: await script('launch', fs.readFileSync(launchJsPath, 'utf8')),
     // The worker precaches every ?v= row; probe paths and itself stay out.
-    swJs: await minifyJs(localizedSw
+    sw: await script('sw', localizedSw
         .split('__SHELL_PATHS__').join(JSON.stringify(SHELL_PATHS))
         .split('__SW_ASSETS__').join(
-            JSON.stringify(ASSET_PATHS.filter((p) => !p.endsWith('*') && p !== '/sw.js'))), flags),
+            JSON.stringify(ASSET_PATHS.filter((p) => !p.endsWith('*') && p !== '/sw.js')))),
+    'ota-image': await script('ota-image', localizedOtaImage),
   };
-  const modules = {};
   for (const [file, views] of Object.entries(VIEW_MODULES)) {
-    modules[file] = await minifyJs(buildViewModule(file, views, viewJsRaw, partials), flags);
+    scripts[file] = await script(file, buildViewModule(file, views, viewJsRaw), partials);
   }
+  const out = {
+    shellHtml: shell.code,
+    appJs: scripts.app.code,
+    runtimeJs: scripts.runtime.code,
+    otaImageJs: scripts['ota-image'].code,
+    launchJs: scripts.launch.code,
+    css: minifyCss(stripClassCss(options.remoteControl === false
+        ? stripRemoteControlCss(localizedCss) : localizedCss, excluded)),
+    manifest: manifests[0],
+    swJs: scripts.sw.code,
+  };
+  const modules = Object.fromEntries(Object.keys(VIEW_MODULES).map((file) => [file, scripts[file].code]));
+  // One file pair per language, the built-in one included so that size limits
+  // always have something to measure; only the others ship. launch.js defines
+  // obbwLanguage, which drops a file from another build.
+  const languageFiles = languages.map((language, i) => {
+    const file = (texts) => `obbwLanguage("${ASSET_TAG_PLACEHOLDER}",${jsLiteral(texts)})`;
+    const lists = (names) => Object.fromEntries(names.map((name) => [name, scripts[name].lists[i]]));
+    return {tag: language.locale, name: language.language,
+      core: file({locale: localeFacts(language), shell: shell.lists[i], ...lists(['app', 'runtime', 'sw'])}),
+      views: file(lists(['ota-image', ...Object.keys(VIEW_MODULES)])), manifest: manifests[i]};
+  });
 
   // The tag fingerprints the exact bytes served (with the placeholder still
   // in place), so every ?v= URL names one immutable body. The firmware
@@ -477,6 +581,7 @@ async function generate(options = {}) {
   const hash = crypto.createHash('sha256');
   for (const text of Object.values(out)) hash.update(text);
   for (const text of Object.values(modules)) hash.update(text);
+  for (const {core, views, manifest} of languageFiles.slice(1)) hash.update(core).update(views).update(manifest);
   hash.update(icon192Raw);
   hash.update(icon48Raw);
   const assetTag = hash.digest('hex').slice(0, 8);
@@ -486,20 +591,25 @@ async function generate(options = {}) {
   for (const key of Object.keys(modules)) {
     modules[key] = modules[key].split(ASSET_TAG_PLACEHOLDER).join(assetTag);
   }
+  for (const file of languageFiles) {
+    for (const key of ['core', 'views', 'manifest']) {
+      file[key] = file[key].split(ASSET_TAG_PLACEHOLDER).join(assetTag);
+    }
+  }
   out.shellHtml = out.shellHtml.split('__FW_RELEASE__').join(version);
   out.swJs = out.swJs.split('__FW_RELEASE__').join(version);
 
   return finish({
     ...out,
     modules,
-    partials,
+    partials: Object.fromEntries(Object.entries(partials).map(([name, html]) =>
+      [name, fillSlots(html, localized.slots, 0)])),
     icon192Raw,
     icon48Raw,
     assetTag,
     version,
-    requestedLanguage: localized.requestedLanguage,
-    inputLanguage: localized.inputLanguage,
-    resolvedLanguage: localized.resolvedLanguage,
+    languageFiles,
+    warnings: localized.warnings,
     write: options.write !== false,
     output: options.output || outputPath,
   });
@@ -509,8 +619,7 @@ async function generate(options = {}) {
 // firmware serves from. PNG artwork is already compressed, so it ships raw.
 async function finish({shellHtml, partials, appJs, runtimeJs, otaImageJs, launchJs, modules, swJs,
                        css, manifest, icon192Raw, icon48Raw, assetTag,
-                       version, inputLanguage, requestedLanguage,
-                       resolvedLanguage, write, output}) {
+                       version, languageFiles, warnings, write, output}) {
   const text = (path, contentType, value) =>
     ({path, contentType, text: value, raw: Buffer.from(value, 'utf8'), gzip: true});
   const assets = [
@@ -527,8 +636,13 @@ async function finish({shellHtml, partials, appJs, runtimeJs, otaImageJs, launch
     // iOS probes size-specific /apple-touch-icon* paths that ignore the
     // shell's <link>; the trailing '*' row prefix-matches every variant.
     {path: '/apple-touch-icon*', contentType: 'image/png', raw: icon192Raw, gzip: false},
+    ...languageFiles.slice(1).flatMap(({tag, core, views, manifest: ownManifest}) => {
+      const paths = languagePaths(tag);
+      return [text(paths.core, JS_TYPE, core), text(paths.views, JS_TYPE, views),
+        text(paths.manifest, 'application/manifest+json', ownManifest)];
+    }),
   ];
-  if (assets.map((asset) => asset.path).join() !== ASSET_PATHS.join()) {
+  if (assets.slice(0, ASSET_PATHS.length).map((asset) => asset.path).join() !== ASSET_PATHS.join()) {
     throw new Error('WEB_ASSETS rows must follow ASSET_PATHS');
   }
   const symbols = new Map();
@@ -663,9 +777,8 @@ ${rows}
     appJsPath,
     cssSourcePaths,
     version,
-    requestedLanguage,
-    inputLanguage,
-    resolvedLanguage,
+    languageFiles,
+    warnings,
     VIEW_NAMES,
     VIEW_MODULES,
   };
@@ -684,6 +797,8 @@ module.exports = {
   JS_FILES,
   ASSET_PATHS,
   SHELL_PATHS,
+  languagePaths,
+  gzipBuffer,
   htmlDir,
   jsDir,
 };
@@ -727,13 +842,13 @@ if (require.main === module) {
       output});
   })
       .then((result) => {
+        for (const warning of result.warnings) console.error(`warning: Web UI language ${warning}`);
         const parts = [`shell ${result.gzip.length} B`,
           ...result.assets.map((asset) => `${asset.path} ${asset.body.length} B`)];
         console.log(
             `Generated ${result.outputPath} ` +
                 `(${parts.join(', ')}, combined ${result.combined} B gzip, ` +
-                `v=${result.cacheVersion}, locale=${result.inputLanguage}` +
-                `->${result.resolvedLanguage})`);
+                `v=${result.cacheVersion}, languages ${result.languageFiles.map(({tag}) => tag).join(', ')})`);
       })
       .catch((error) => {
         console.error(error.message);

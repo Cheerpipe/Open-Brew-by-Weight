@@ -117,10 +117,10 @@ body {
   position: relative;
   display: flex;
   align-items: center;
-  padding-left: 0.5rem;
+  padding-inline-start: 0.5rem;
   flex-shrink: 0;
   z-index: 22;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .signalIndicator {
@@ -154,12 +154,12 @@ body {
 
 .battPct {
   min-width: 4ch;
-  margin-left: 0.15rem;
+  margin-inline-start: 0.15rem;
   font-size: 0.72rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  text-align: left;
+  text-align: start;
 }
 
 .showBattPct #bluetoothSignal[data-batt] .battPct {
@@ -271,7 +271,7 @@ body {
 
 .signalDetails {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   top: calc(100% + 0.5rem);
   width: 17rem;
   max-width: calc(100vw - 6rem);
@@ -311,7 +311,7 @@ body {
 
 .signalDetails b {
   font-weight: 550;
-  text-align: right;
+  text-align: end;
   overflow-wrap: anywhere;
   min-width: 0;
 }
@@ -447,7 +447,7 @@ body {
     place-items: center;
     width: 1.85rem;
     height: 1.85rem;
-    margin-left: -0.6rem;
+    margin-inline-start: -0.6rem;
     border: 2.5px solid var(--bg);
     border-radius: 50%;
     background: color-mix(in srgb, var(--c, var(--ok)) 18%, var(--sf));
@@ -461,7 +461,8 @@ body {
     flex: none;
     width: 2.775rem;
     height: 2.775rem;
-    margin: 0 -0.15rem 0 0;
+    margin-block: 0;
+    margin-inline: 0 -0.15rem;
   }
 
   .qsSig .qsI {
@@ -612,7 +613,7 @@ body {
   font: inherit;
   font-size: 0.9rem;
   font-weight: 600;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -650,12 +651,12 @@ body {
   content: "";
   position: absolute;
   top: 0.2rem;
-  left: 0.2rem;
+  inset-inline-start: 0.2rem;
   width: 1rem;
   height: 1rem;
   border-radius: 50%;
   background: #fff;
-  transform: translateX(1rem);
+  transform: translateX(calc(1rem * var(--dir)));
   transition: transform 0.2s;
 }
 
@@ -1016,6 +1017,11 @@ body.pageLoading :is(.view, .view *)::after {
   font-weight: 600;
 }
 
+/* js/launch.js: another language's texts are on their way. */
+.languageLoading .bootText {
+  visibility: hidden;
+}
+
 /* Launch intro: js/launch.js sets html.launchIntro on a fresh launch of the
    installed app. The logo lands, its relay closes and droplets fall at 0.15 g
    into a small pool that fills over three droplets and sloshes while the page
@@ -1148,7 +1154,7 @@ html.themeDark #launchIntro {
 
 .launchPool svg {
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   bottom: calc(100% - 2px);
   width: 200%;
   height: 14px;
@@ -1530,7 +1536,7 @@ body.homeAdminActions .view[data-view="home"]:not(.hidden) ~ .pageFooter {
 .inactiveOverlay.isLogin #webUiLogin {
   display: block;
   margin: 0;
-  text-align: left;
+  text-align: start;
 }
 
 .loginDevice {
@@ -1706,7 +1712,7 @@ button {
   background: var(--bg);
   color: var(--fg);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 

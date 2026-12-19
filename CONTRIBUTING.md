@@ -37,6 +37,10 @@ changing a dependency.
    changes the matching card in
    [ha-open-brew-by-weight](https://github.com/Cheerpipe/ha-open-brew-by-weight)
    in the same piece of work; see `src/web/AGENTS.md`.
+   Every text the Web UI shows comes from `src/web/locales/en.json`, and dates,
+   numbers, units and layout follow the page's language: read
+   [Localization for developers](docs/LOCALIZATION.md) before adding or changing
+   one. To contribute a language, see [Translate the Web UI](docs/TRANSLATING.md).
 6. Run `./scripts/dev validate` on the final changed paths. Consult
    [VALIDATION.md](VALIDATION.md) for required gates and evidence.
    R2/R3 validation builds every profile with transient development and USB

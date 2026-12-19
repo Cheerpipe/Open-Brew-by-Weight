@@ -178,7 +178,7 @@
     qwEls.qwRatio.lastChild = qwNode();
     let qwNow = 0;
     const qwRuntime = {
-      ...rounding,
+      ...formatting,
       presetState: {activeId: 2, items: [{id: 2, name: 'Espresso', goalWeightG: 36, doseG: 18}]},
       cleanBrewForm: async () => { qwRuntime.hydrated++; return true; },
       saveBrewPreset: async (patch) => { qwRuntime.saved++; qwRuntime.patch = patch; return true; },

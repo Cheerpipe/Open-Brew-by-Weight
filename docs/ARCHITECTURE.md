@@ -107,6 +107,44 @@ waits on the Home stream; the slow poll only catches device-side changes the
 Admin forms show that have no stream projection (network, OTA, webhooks),
 which would otherwise need a stream of their own.
 
+## Web UI files and caching
+
+`scripts/gen_web_ui.js` compresses every Web UI file at build time, and the
+controller serves them as constant bytes from flash: one `WEB_ASSETS` row per
+file, no decompression, no templates. Translations are ordinary rows behind the
+single `/i18n/*` route, so a language adds flash but no code path, route, socket,
+setting or parsing. The controller never reads a catalog: no control or safety
+decision can depend on a translated text.
+
+| File | URL | Kept by the browser |
+| --- | --- | --- |
+| The page itself | `/`, `/settings`… | One day, checked against its ETag on reload |
+| Scripts, styles, icons, languages | `/…?v=<asset tag>` | A year, as immutable; never asked for again |
+| The same files under any other `?v=` | | Not kept (`no-store`) |
+| Service worker | `/sw.js` | Checked on each update (`no-cache`, ETag, 304) |
+
+The asset tag is a hash of every file's bytes, languages included. An update that
+changes none of them keeps everything cached, and one that changes any gives all of
+them new URLs. A language's URL names the language, so nothing depends on
+`Accept-Language` or a cookie. A failed or partial answer is never kept.
+
+What a page asks for, beyond what it would ask for in English:
+
+| Visit | English | Another language |
+| --- | --- | --- |
+| First, on Home | nothing | its core file |
+| First view other than Home | nothing | its views file |
+| Any later visit | nothing | nothing |
+| Change of language | nothing | the new language's two files, once |
+| First after a Web UI update | nothing | its core file, then its views file |
+
+The installed app keeps the language in use for offline opening, about 3 more
+requests when a new version installs, and drops the old version's files with their
+cache. The [companion](COMPANION_LINK.md) learns every file and its hash from the
+controller's list, checks each one and keeps it under the same rules: the
+controller sends each file once per version, whatever the number of screens, and
+only for languages somebody uses.
+
 ## PSRAM cache before flash
 
 Everything a person can change from the Settings and Home pages, and the shot

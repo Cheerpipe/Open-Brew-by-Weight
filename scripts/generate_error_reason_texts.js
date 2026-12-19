@@ -14,7 +14,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const {loadCatalog} = require('./localize_web_ui.js');
+const {loadEnglish} = require('./localize_web_ui.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const catalogPath = path.join(repoRoot, 'src', 'web', 'locales', 'en.json');
@@ -148,12 +148,12 @@ function reasonPositions(file, name) {
 }
 
 function loadCatalogCodes() {
-  const loaded = loadCatalog('en');
+  const {strings} = loadEnglish();
   const codes = new Map();
   const arities = new Map();
-  for (const key of loaded.referenceKeys) {
+  for (const key of Object.keys(strings)) {
     if (!key.startsWith('err.')) continue;
-    const prose = loaded.catalog.strings[key];
+    const prose = strings[key];
     // The table lands verbatim in a C++ string literal: keep the English
     // canonical sentences single-line printable text. Multi-byte UTF-8 (the
     // en dash in "8–63 characters") is fine; control bytes and surrogates
@@ -204,6 +204,7 @@ function printfForm(template) {
 // declaration) are skipped.
 function checkValidationRuleSites(codes, arities) {
   let sites = 0;
+  const labels = errorParamLabels();
   for (const file of scannedSources()) {
     const source = fs.readFileSync(file, 'utf8');
     for (const call of callsOf(source, file, 'validationFailure')) {
@@ -219,10 +220,36 @@ function checkValidationRuleSites(codes, arities) {
         fail(`${file}:${call.line}: rule ${reason[1]} expects ${arity} ` +
             `params, found ${params.length}`);
       }
+      // A first param in words names a setting, which the Web UI translates;
+      // identifiers such as "goalWeightG" are shown as sent.
+      const label = params[0] && JSON.parse(params[0]);
+      if (/^[A-Z]/.test(label) && !labels.has(label)) {
+        fail(`${file}:${call.line}: setting name "${label}" is missing from errorParamLabels ` +
+            `in ${runtimeJsPath}; add it there with a catalog entry that reads the same`);
+      }
       sites++;
     }
   }
   return sites;
+}
+
+// The setting names the Web UI can translate: the English name on the wire must
+// be the catalog's English text of its entry.
+function errorParamLabels() {
+  const source = fs.readFileSync(runtimeJsPath, 'utf8');
+  const start = source.indexOf('const errorParamLabels = {');
+  if (start < 0) fail(`${runtimeJsPath}: errorParamLabels map not found`);
+  const {strings} = loadEnglish();
+  const labels = new Set();
+  for (const [, name, word, key] of source.slice(start, source.indexOf('\n};', start))
+      .matchAll(/(?:"([^"]+)"|(\w+)):\s*__WEBUI_TEXT__\(\s*"([a-z0-9_.]+)"/g)) {
+    if (strings[key] !== (name || word)) {
+      fail(`${runtimeJsPath}: errorParamLabels "${name || word}" must map to the same English ` +
+          `text, but ${key} reads "${strings[key]}"`);
+    }
+    labels.add(name || word);
+  }
+  return labels;
 }
 
 // The Web UI map must reference every catalog key exactly once, keyed by the

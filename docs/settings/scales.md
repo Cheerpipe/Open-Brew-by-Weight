@@ -58,8 +58,8 @@ The proposed name appears when the scale is first detected and added to the
 list, and keeps working after a restart. A name you choose always takes
 precedence.
 
-Use up to 30 letters, numbers, spaces, or hyphens. Saving with an empty text
-field returns to the proposed model name, or to the broadcast name when the
+Use up to 30 plain letters (A–Z, without accents), numbers, spaces, or
+hyphens. Saving with an empty text field returns to the proposed model name, or to the broadcast name when the
 model is unknown. Renaming is unavailable while a shot is
 running.
 

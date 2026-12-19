@@ -976,7 +976,11 @@ esp_err_t OpenBrewByWeightNetwork::presetsHandler(httpd_req_t *request) {
       parseError = validationFailure("FIELD_NONZERO_INTEGER", "id");
     } else if (!jsonString(root, "name", presetName, sizeof(presetName),
                            false)) {
-      parseError = validationFailure("FIELD_REQUIRED", "name");
+      const char *const sent =
+          cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "name"));
+      parseError = sent != nullptr && sent[0] != '\0'
+                       ? validationFailure("PRESET_NAME_TOO_LONG")
+                       : validationFailure("FIELD_REQUIRED", "name");
     }
   } else if (strcmp(action, "restore_factory_values") == 0 ||
              strcmp(action, "restore_factory_recipe") == 0) {

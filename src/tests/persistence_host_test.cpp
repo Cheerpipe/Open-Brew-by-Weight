@@ -1421,6 +1421,26 @@ void p24_preset_bank_size_and_crud_budgets() {
   CHECK(renameShotPreset(bank, copyId, "Double light"));
   CHECK(strcmp(findShotPreset(bank, copyId)->name, "Double light") == 0);
   CHECK(!renameShotPreset(bank, copy2, "Double light"));
+  // Seven three-byte characters fit in a name, eight do not; a copy cuts its
+  // base between characters.
+  CHECK(renameShotPreset(bank, copy2, "\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D\u4E03"));
+  CHECK(!renameShotPreset(bank, copy2, "\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D\u4E03\u516B"));
+  static const char *const copies[][2] = {
+      {"Caf\u00E9 de la ma\u00F1ana", "Caf\u00E9 de la ma copy"},
+      {"\u044D\u0441\u043F\u0440\u0435\u0441\u0441\u043E \u0434\u0432",
+       "\u044D\u0441\u043F\u0440\u0435\u0441\u0441 copy"},
+      {"a\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D", "a\u4E00\u4E8C\u4E09\u56DB copy"},
+      {"\u2615 \U0001F468\U0001F680\U0001F331\U0001F331", "\u2615 \U0001F468\U0001F680 copy"},
+      {"\u00D1and\u00FA copy 2", "\u00D1and\u00FA copy"}};
+  CHECK(deleteShotPreset(bank, copyId));
+  for (const auto &[name, copyName] : copies) {
+    uint8_t copy3 = 0;
+    CHECK(renameShotPreset(bank, copy2, name));
+    CHECK(duplicateShotPreset(bank, copy2, copy3));
+    CHECK(strcmp(findShotPreset(bank, copy3)->name, copyName) == 0);
+    CHECK(deleteShotPreset(bank, copy3));
+  }
+  CHECK(renameShotPreset(bank, copy2, "Other") && createUntitledShotPreset(bank, copyId));
 
   RuntimeConfig machine = {};
   machine.retareWindowMs = DEFAULT_RETARE_WINDOW_MS;

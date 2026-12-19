@@ -112,7 +112,7 @@ while read -r pair_hardware pair_machine; do
     OPENBREWBYWEIGHT_IDF_BUILD_ROOT="$BUILD_ROOT/$profile" OPENBREWBYWEIGHT_IDF_LINK_INPUTS_ONLY=1 \
       OPENBREWBYWEIGHT_NONINTERACTIVE=1 ./scripts/internal/build-idf \
       --hardware "$pair_hardware" --machine "$pair_machine" \
-      --webui-language "${webui_language:-en}" ${profile_switch[@]+"${profile_switch[@]}"} \
+      --webui-language "${webui_language:-every}" ${profile_switch[@]+"${profile_switch[@]}"} \
       --flags "$profile_flags" </dev/null >"$log" 2>&1
     build_status=$?
     if [[ $build_status -ne 0 ]]; then

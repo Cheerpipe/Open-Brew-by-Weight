@@ -327,17 +327,18 @@ const DEVICE_ICONS = {
 // sessions are tracked to the second.
 function deviceAgo(s, daily) {
   if (s < 0) return "";
-  if (daily)
-    return s < 86400
-      ? " · " + __WEBUI_TEXT__("admin.ago_today")
+  const ago = daily
+    ? s < 86400
+      ? __WEBUI_TEXT__("admin.ago_today")
       : s < 172800
-        ? " · " + __WEBUI_TEXT__("admin.ago_yesterday")
-        : " · " + Math.floor(s / 86400) + __WEBUI_TEXT__("admin.ago_days");
-  return s < 90
-    ? " · " + __WEBUI_TEXT__("admin.ago_just_now")
-    : s < 3600
-      ? " · " + Math.round(s / 60) + __WEBUI_TEXT__("admin.ago_minutes")
-      : " · " + Math.round(s / 3600) + __WEBUI_TEXT__("admin.ago_hours");
+        ? __WEBUI_TEXT__("admin.ago_yesterday")
+        : R.plural(__WEBUI_TEXT__("runtime.clean_days_ago"), Math.floor(s / 86400))
+    : s < 90
+      ? __WEBUI_TEXT__("admin.ago_just_now")
+      : s < 3600
+        ? R.sub(__WEBUI_TEXT__("admin.ago_minutes"), [Math.round(s / 60)])
+        : R.sub(__WEBUI_TEXT__("admin.ago_hours"), [Math.round(s / 3600)]);
+  return " · " + ago;
 }
 // The row asks in place; `done` runs the sign out once confirmed.
 // Tapping a device name edits it in place: Enter or leaving saves, Escape cancels.
@@ -448,10 +449,7 @@ function renderAccessDevices(a) {
       ),
     );
   const since = a.homeAssistantSinceUtcSec
-    ? new Date(a.homeAssistantSinceUtcSec * 1000).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-      })
+    ? R.formatDate(a.homeAssistantSinceUtcSec * 1000, { day: "numeric", month: "short" })
     : "";
   rows.push(
     deviceRow(
@@ -459,7 +457,7 @@ function renderAccessDevices(a) {
       __WEBUI_TEXT__("admin.home_assistant"),
       a.homeAssistantConnected
         ? since
-          ? __WEBUI_TEXT__("admin.connected_since") + since
+          ? R.sub(__WEBUI_TEXT__("admin.connected_since"), [since])
           : __WEBUI_TEXT__("admin.home_assistant_connected")
         : __WEBUI_TEXT__("admin.home_assistant_not_connected"),
       false,
@@ -629,10 +627,10 @@ function companionPairUrl(text) {
 }
 // "since 14:32" today, "since 3 Nov" before that.
 function companionSince(ageS) {
-  const at = new Date(Date.now() - ageS * 1000);
-  return ageS < 86400
-    ? at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
-    : at.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return R.formatDate(
+    Date.now() - ageS * 1000,
+    ageS < 86400 ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short" },
+  );
 }
 function companionRouteText(c) {
   const [through, moving, direct] = __WEBUI_TEXT__("admin.companion_routes").split("|"),
@@ -917,14 +915,10 @@ function showScanResults(d) {
     const o = document.createElement("option");
     o.value = n.ssid;
     o.dataset.open = String(n.open);
-    o.textContent =
-      n.ssid +
-      " (" +
-      n.rssi +
-      __WEBUI_TEXT__("runtime.dbm_channel") +
-      n.channel +
-      (n.open ? __WEBUI_TEXT__("runtime.open") : __WEBUI_TEXT__("runtime.secured")) +
-      ")";
+    o.textContent = R.sub(
+      n.open ? __WEBUI_TEXT__("admin.network_open") : __WEBUI_TEXT__("admin.network_secured"),
+      [n.ssid, n.rssi, n.channel],
+    );
     select.appendChild(o);
   }
 }
@@ -939,9 +933,7 @@ async function refreshWifiScan() {
           (d.state === "QUEUED" || d.state === "RUNNING") && Date.now() - scanStartedAt < 3e4;
       $("scanStatus").textContent =
         d.state === "READY"
-          ? __WEBUI_TEXT__("runtime.ready") +
-            d.networks.length +
-            __WEBUI_TEXT__("runtime.network_s")
+          ? R.plural(__WEBUI_TEXT__("admin.networks_found"), d.networks.length)
           : waiting
             ? __WEBUI_TEXT__("setup.searching_networks")
             : __WEBUI_TEXT__("setup.scan_failed");
@@ -1045,26 +1037,30 @@ async function setWifiSleep() {
   return ok;
 }
 function formatNetworkStatus(n) {
-  let t = __WEBUI_TEXT__("admin.net_sta") + n.staState;
-  if (n.ssid) t += " — " + n.ssid;
-  if (n.staState === "CONNECTED" && typeof n.channel === "number" && n.channel > 0)
-    t += __WEBUI_TEXT__("admin.net_channel") + n.channel;
-  if (n.staIp) t += " — " + n.staIp;
-  if (n.mdnsHost) t += " — " + n.mdnsHost + ".local";
-  if (typeof n.signalQualityPct === "number" && typeof n.rssi === "number")
-    t += R.sub(__WEBUI_TEXT__("admin.net_signal"), [n.signalQualityPct, n.rssi]);
-  t +=
-    (n.wifiConfigured ? __WEBUI_TEXT__("runtime.credentials_saved") : "") +
-    " — " +
-    (n.ipMode === "static" ? __WEBUI_TEXT__("runtime.static_ip") : __WEBUI_TEXT__("admin.dhcp"));
-  if (n.wifiSleep) t += __WEBUI_TEXT__("runtime.sleep_on");
-  if (n.configState === "PENDING")
-    t +=
-      __WEBUI_TEXT__("runtime.pending_confirm") +
+  return [
+    R.sub(__WEBUI_TEXT__("admin.net_sta"), [n.staState]),
+    n.ssid,
+    n.staState === "CONNECTED" &&
+      typeof n.channel === "number" &&
+      n.channel > 0 &&
+      R.sub(__WEBUI_TEXT__("admin.net_channel"), [n.channel]),
+    n.staIp,
+    n.mdnsHost && n.mdnsHost + ".local",
+    typeof n.signalQualityPct === "number" &&
+      typeof n.rssi === "number" &&
+      R.sub(__WEBUI_TEXT__("admin.net_signal"), [n.signalQualityPct, n.rssi]),
+    n.wifiConfigured && __WEBUI_TEXT__("admin.credentials_saved"),
+    n.ipMode === "static" ? __WEBUI_TEXT__("runtime.static_ip") : __WEBUI_TEXT__("admin.dhcp"),
+    n.wifiSleep && __WEBUI_TEXT__("admin.sleep_on"),
+    n.configState === "PENDING" &&
       (n.confirmRemainingMs
-        ? " " + Math.ceil(n.confirmRemainingMs / 1000) + __WEBUI_TEXT__("runtime.s")
-        : "");
-  return t;
+        ? R.sub(__WEBUI_TEXT__("admin.pending_confirm_in"), [
+            Math.ceil(n.confirmRemainingMs / 1000),
+          ])
+        : __WEBUI_TEXT__("admin.pending_confirm")),
+  ]
+    .filter(Boolean)
+    .join(" — ");
 }
 async function saveDateTimeConfig() {
   const fail = __WEBUI_TEXT__("runtime.could_not_save_date_and_time_settings");
@@ -1116,7 +1112,7 @@ function loadAdminConfig(c) {
       : c.persistPending
         ? __WEBUI_TEXT__("runtime.timezone_saving")
         : c.timezoneId
-          ? __WEBUI_TEXT__("runtime.timezone_saved") + c.timezoneId
+          ? R.sub(__WEBUI_TEXT__("runtime.timezone_saved"), [c.timezoneId])
           : __WEBUI_TEXT__("runtime.timezone_pending");
   if (previous !== select.value || (!R.timezonePreviewAnchor && !R.timezonePreviewPending))
     R.refreshTimezonePreview();
@@ -1131,9 +1127,9 @@ function applyAdminStatus(s) {
     hint.classList.toggle("hidden", unlocked || !pending);
     if (pending && !unlocked) {
       const sec = s.network.confirmRemainingMs ? Math.ceil(s.network.confirmRemainingMs / 1000) : 0;
-      hint.textContent =
-        __WEBUI_TEXT__("runtime.pending_wi_fi_confirm_this_window_will") +
-        (sec ? ". " + sec + __WEBUI_TEXT__("runtime.s_remaining") : ".");
+      hint.textContent = sec
+        ? R.sub(__WEBUI_TEXT__("admin.pending_wi_fi_confirm_remaining"), [sec])
+        : __WEBUI_TEXT__("runtime.pending_wi_fi_confirm_this_window_will");
     }
   }
   if (!unlocked) return;
@@ -1148,13 +1144,10 @@ function applyAdminStatus(s) {
         a = R.webUiOverrideFor(s) && r > 0,
         n = a ? Math.ceil(r / 1e3) : 0,
         t = ob.querySelector(".t");
-      if (t)
-        t.textContent = a
-          ? n + __WEBUI_TEXT__("runtime.s")
-          : __WEBUI_TEXT__("runtime.unlock_1_min");
+      if (t) t.textContent = a ? R.num(n) + R.UNIT.s : __WEBUI_TEXT__("runtime.unlock_1_min");
       if (oh)
         oh.textContent = a
-          ? n + __WEBUI_TEXT__("runtime.s_restart")
+          ? R.sub(__WEBUI_TEXT__("admin.override_restart"), [n])
           : __WEBUI_TEXT__("runtime.config_lock_override_for_1_min");
     }
   }
@@ -1170,16 +1163,12 @@ function applyAdminStatus(s) {
     section.open = true;
     section.scrollIntoView({ block: "start" });
   }
-  $("apStatus").textContent =
-    __WEBUI_TEXT__("runtime.ap") +
-    (s.network.apActive ? __WEBUI_TEXT__("runtime.active_2") : __WEBUI_TEXT__("runtime.inactive")) +
-    " — " +
-    (s.network.apSsid || __WEBUI_TEXT__("runtime.ap_ssid")) +
-    " — " +
-    s.network.apIp +
-    " — " +
-    s.network.apClients +
-    __WEBUI_TEXT__("runtime.client_s");
+  $("apStatus").textContent = [
+    s.network.apActive ? __WEBUI_TEXT__("admin.ap_active") : __WEBUI_TEXT__("admin.ap_inactive"),
+    s.network.apSsid || __WEBUI_TEXT__("runtime.ap_ssid"),
+    s.network.apIp,
+    R.plural(__WEBUI_TEXT__("admin.ap_clients"), s.network.apClients),
+  ].join(" — ");
   if (!R.uiState.powerDirty) {
     if ($("bleScanIntensity"))
       $("bleScanIntensity").value = (s.bleScan && s.bleScan.scanIntensity) || "balanced";
@@ -1259,24 +1248,29 @@ function otaTagText(t) {
 }
 function otaKib(n) {
   return typeof n === "number" && isFinite(n)
-    ? Math.round(n / 1024) + " KiB"
+    ? R.withUnit(R.num(Math.round(n / 1024)), R.UNIT.kib)
     : __WEBUI_TEXT__("runtime.unknown_size");
 }
+// Why the image is not confirmed yet, and the last ESP-IDF error when there is one.
+const otaUnconfirmed = (text, o, reason) =>
+  R.sub(text, [o.confirmBlockReason || reason]) +
+  (o.confirmLastError
+    ? " " + R.sub(__WEBUI_TEXT__("admin.esp_idf_error"), [o.confirmLastError])
+    : "");
 function otaStatusText(o) {
   const pending = otaCommitStored();
   if (pending) return otaCheckBoot(pending, o);
   if (!o.available) return __WEBUI_TEXT__("runtime.this_controller_has_no_spare_firmware_slot");
   if (o.restartPending) return __WEBUI_TEXT__("runtime.flashed_restart_waits_until_the_shot_ends");
   if (!o.confirmed)
-    return (
-      __WEBUI_TEXT__("runtime.firmware_confirmation_pending") +
-      (o.confirmBlockReason || __WEBUI_TEXT__("runtime.waiting_for_startup")) +
-      ")." +
-      (o.confirmLastError ? __WEBUI_TEXT__("runtime.esp_idf_error") + o.confirmLastError + "." : "")
+    return otaUnconfirmed(
+      __WEBUI_TEXT__("runtime.firmware_confirmation_pending"),
+      o,
+      __WEBUI_TEXT__("runtime.waiting_for_startup"),
     );
   if (o.state === "receiving") return __WEBUI_TEXT__("runtime.receiving_a_firmware_image");
   if (o.state === "staged") return __WEBUI_TEXT__("runtime.verified_and_waiting_for_you_to_flash");
-  if (!o.safe) return __WEBUI_TEXT__("runtime.waiting_for_idle") + o.lockReason + ").";
+  if (!o.safe) return R.sub(__WEBUI_TEXT__("runtime.waiting_for_idle"), [o.lockReason]);
   return __WEBUI_TEXT__("runtime.ready_for_a_firmware_image");
 }
 function applyOtaStatus(o) {
@@ -1294,27 +1288,23 @@ function applyOtaStatus(o) {
   $("otaStatus").textContent =
     otaStatusText(o) +
     (active
-      ? __WEBUI_TEXT__("runtime.resumable_transfer") +
-        otaKib(o.nextOffset || 0) +
-        " / " +
-        otaKib(o.expectedBytes || 0)
+      ? " · " +
+        R.sub(__WEBUI_TEXT__("admin.resumable_transfer"), [
+          otaKib(o.nextOffset || 0),
+          otaKib(o.expectedBytes || 0),
+        ])
       : "");
-  $("otaRunning").textContent =
-    __WEBUI_TEXT__("runtime.running") +
-    otaTagText(o.running) +
-    __WEBUI_TEXT__("runtime.update_slot") +
-    otaKib(o.slotBytes);
+  $("otaRunning").textContent = R.sub(__WEBUI_TEXT__("admin.running_image"), [
+    otaTagText(o.running),
+    otaKib(o.slotBytes),
+  ]);
   $("otaStaged").textContent = staged
-    ? __WEBUI_TEXT__("runtime.verified_image") +
-      otaTagText(staged) +
-      " — " +
-      otaKib(o.receivedBytes)
+    ? R.sub(__WEBUI_TEXT__("runtime.verified_image"), [otaTagText(staged), otaKib(o.receivedBytes)])
     : active
-      ? __WEBUI_TEXT__("runtime.transfer") +
-        (o.transferId || "") +
-        __WEBUI_TEXT__("runtime.expires_in") +
-        Math.ceil((o.sessionExpiresInMs || 0) / 6e4) +
-        __WEBUI_TEXT__("runtime.min_3")
+      ? R.sub(__WEBUI_TEXT__("admin.transfer_expires"), [
+          o.transferId || "",
+          Math.ceil((o.sessionExpiresInMs || 0) / 6e4),
+        ])
       : __WEBUI_TEXT__("runtime.no_verified_image");
   const ready =
     R.controlsMutable &&
@@ -1466,11 +1456,7 @@ async function otaUpload() {
   if (typeof slot === "number" && file.size > slot) {
     R.showFieldError(
       "otaFile",
-      __WEBUI_TEXT__("runtime.that_file_is") +
-        otaKib(file.size) +
-        __WEBUI_TEXT__("runtime.larger_than_the") +
-        otaKib(slot) +
-        __WEBUI_TEXT__("runtime.update_slot_2"),
+      R.sub(__WEBUI_TEXT__("admin.file_too_large"), [otaKib(file.size), otaKib(slot)]),
     );
     return;
   }
@@ -1560,9 +1546,7 @@ async function otaUpload() {
       throw new Error(__WEBUI_TEXT__("runtime.the_controller_did_not_report_the_expected"));
     otaEndBusy(
       status,
-      __WEBUI_TEXT__("runtime.firmware_verified") +
-        otaTagText(status.staged) +
-        __WEBUI_TEXT__("runtime.firmware_verified_review"),
+      R.sub(__WEBUI_TEXT__("runtime.firmware_verified"), [otaTagText(status.staged)]),
       "ok",
     );
   } catch (e) {
@@ -1613,13 +1597,10 @@ function otaCheckBoot(expected, status) {
     return __WEBUI_TEXT__("runtime.the_controller_restarted_into_another_image_the");
   }
   if (!status.confirmed)
-    return (
-      __WEBUI_TEXT__("runtime.expected_firmware_booted_confirmation_pending") +
-      (status.confirmBlockReason || __WEBUI_TEXT__("runtime.startup_reason")) +
-      ")." +
-      (status.confirmLastError
-        ? __WEBUI_TEXT__("runtime.esp_idf_error") + status.confirmLastError + "."
-        : "")
+    return otaUnconfirmed(
+      __WEBUI_TEXT__("runtime.expected_firmware_booted_confirmation_pending"),
+      status,
+      __WEBUI_TEXT__("runtime.startup_reason"),
     );
   otaCommitStore(null);
   otaStore();
@@ -1633,13 +1614,7 @@ async function otaFlash() {
     R.message(__WEBUI_TEXT__("runtime.upload_and_verify_a_firmware_image_first"), "warn");
     return;
   }
-  if (
-    !confirm(
-      __WEBUI_TEXT__("runtime.flash") +
-        otaTagText(staged) +
-        __WEBUI_TEXT__("runtime.and_restart_the_controller"),
-    )
-  )
+  if (!confirm(R.sub(__WEBUI_TEXT__("admin.flash_and_restart_confirm"), [otaTagText(staged)])))
     return;
   const saved = otaStored(),
     session = {
@@ -1788,11 +1763,11 @@ function ensureUiOverridePanel() {
   p.className = "cfgGroup";
   p.innerHTML =
     '<summary><svg class="cfgIcon" aria-hidden="true"><use href="#g-override"/></svg>' +
-    __WEBUI_TEXT__("runtime.ui_override") +
+    __WEBUI_HTML__("runtime.ui_override") +
     '</summary><div class="btnBar"><button id="uiOverrideButton" class="btnGlyph btnWarn" type="button"><span class="g" aria-hidden="true">' +
     "⏱" +
     '</span><span class="t">' +
-    __WEBUI_TEXT__("runtime.unlock_1_min") +
+    __WEBUI_HTML__("runtime.unlock_1_min") +
     '</span></button></div><small id="uiOverrideHint"></small>';
   const s = document.querySelector("#adminControls .adminSession");
   if (s) s.after(p);
@@ -1858,7 +1833,7 @@ function renderHiddenNotes() {
   notesRestored &&= !notes;
   $("restoreNotesButton").disabled = !notes;
   $("hiddenNotesState").textContent = notes
-    ? R.sub(__WEBUI_TEXT__("admin.hidden_notes_count"), [notes]) +
+    ? R.plural(__WEBUI_TEXT__("admin.hidden_notes_count"), notes) +
       (off.length ? " · " + R.sub(__WEBUI_TEXT__("admin.hidden_notes_off"), [off.join(", ")]) : "")
     : notesRestored
       ? __WEBUI_TEXT__("admin.hidden_notes_restored")
@@ -1900,18 +1875,14 @@ export function applyStatus(s) {
   }
   const p = s.power;
   if (p && $("powerStatus"))
-    $("powerStatus").textContent =
-      p.profile +
-      " · " +
-      p.cpuMhz +
-      __WEBUI_TEXT__("admin.mhz_range") +
-      p.minMhz +
-      "–" +
-      p.maxMhz +
-      ")" +
-      (p.clockError || p.bleError
-        ? __WEBUI_TEXT__("admin.apply_error") + p.clockError + "/" + p.bleError
-        : "");
+    $("powerStatus").textContent = [
+      p.profile,
+      R.sub(__WEBUI_TEXT__("admin.mhz_range"), [p.cpuMhz, p.minMhz, p.maxMhz]),
+      (p.clockError || p.bleError) &&
+        R.sub(__WEBUI_TEXT__("admin.apply_error"), [p.clockError + "/" + p.bleError]),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   const w = s && s.webhooks;
   if (!w) return;
   if (!webhookDirty) {
@@ -1933,20 +1904,23 @@ export function applyStatus(s) {
           (w.lastHttpStatus ? " (HTTP " + w.lastHttpStatus + ")" : "")
         : __WEBUI_TEXT__("admin.delivery_failed") +
           (w.lastHttpStatus ? " (HTTP " + w.lastHttpStatus + ")" : "") +
-          (w.lastError ? " · error " + w.lastError : "")
+          (w.lastError ? " · " + R.sub(__WEBUI_TEXT__("admin.webhook_error"), [w.lastError]) : "")
       : __WEBUI_TEXT__("admin.no_deliveries_yet");
   $("webhookStatus").textContent =
     result +
-    __WEBUI_TEXT__("admin.sent") +
-    (w.sent || 0) +
-    __WEBUI_TEXT__("admin.dropped") +
-    (w.dropped || 0) +
-    (w.staleConfigDropped
-      ? " (" + w.staleConfigDropped + __WEBUI_TEXT__("admin.after_configuration_changes")
-      : "") +
-    (w.workerStartFailures
-      ? __WEBUI_TEXT__("admin.worker_start_failures") + w.workerStartFailures
-      : "") +
+    " " +
+    [
+      R.sub(
+        w.staleConfigDropped
+          ? __WEBUI_TEXT__("admin.sent_dropped_stale")
+          : __WEBUI_TEXT__("admin.sent_dropped"),
+        [w.sent || 0, w.dropped || 0, w.staleConfigDropped],
+      ),
+      w.workerStartFailures &&
+        R.sub(__WEBUI_TEXT__("admin.worker_start_failures"), [w.workerStartFailures]),
+    ]
+      .filter(Boolean)
+      .join(" · ") +
     ".";
 }
 function validWebhookUrl(url) {
@@ -1978,7 +1952,7 @@ async function waitSaved(requestId, label = __WEBUI_TEXT__("admin.webhook_settin
       )
         return;
       if (c.state === "FAILED" || c.state === "CANCELED" || (applied && p.persistFailed))
-        throw new Error(__WEBUI_TEXT__("admin.could_not_save") + label);
+        throw new Error(R.sub(__WEBUI_TEXT__("admin.could_not_save"), [label]));
     } else if (
       c &&
       c.requestId > requestId &&
@@ -1987,7 +1961,7 @@ async function waitSaved(requestId, label = __WEBUI_TEXT__("admin.webhook_settin
       throw new Error(__WEBUI_TEXT__("admin.save_superseded"));
     }
   }
-  throw new Error(__WEBUI_TEXT__("admin.timeout_saving") + label);
+  throw new Error(R.sub(__WEBUI_TEXT__("admin.timeout_saving"), [label]));
 }
 function controlChanged(id, base) {
   const el = $(id);

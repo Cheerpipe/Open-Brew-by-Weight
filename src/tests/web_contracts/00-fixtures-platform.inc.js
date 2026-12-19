@@ -9,7 +9,10 @@ const crypto = require('crypto');
 const webUi = {...require('../../scripts/gen_web_ui.js')};
 const generateUncached = webUi.generate;
 const generatedVariants = new Map();
-webUi.generate = (options = {}) => {
+webUi.generate = ({...options} = {}) => {
+  // The contracts read the shipped English; what another catalog beside it
+  // changes is 88-languages' subject, whichever languages the folder holds.
+  options.webUiLanguage ??= 'en';
   if (options.readSource) return generateUncached(options);
   const key = JSON.stringify(options);
   if (!generatedVariants.has(key)) {
@@ -20,6 +23,8 @@ webUi.generate = (options = {}) => {
   }
   return generatedVariants.get(key);
 };
+// Slices of the sources run as an image with one language.
+globalThis.__LANGUAGE_CHOICE__ = false;
 const webUiLocale = require('../../scripts/localize_web_ui.js');
 // Every render is one real build's: the resolved profiles of a compatible
 // pair. micra is the canonical development pair and the default for checks

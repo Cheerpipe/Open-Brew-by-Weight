@@ -54,27 +54,26 @@ const histIcon = (type) => {
 // and read aloud as words.
 const dayTally = (n) => {
   const tally = Object.assign(document.createElement("span"), { className: "histTally" });
-  for (const [type, one, many] of [
-    ["shot", __WEBUI_TEXT__("history.day_shots_one"), __WEBUI_TEXT__("history.day_shots")],
-    ["rinse", __WEBUI_TEXT__("history.day_rinses_one"), __WEBUI_TEXT__("history.day_rinses")],
+  for (const [type, forms] of [
+    ["shot", __WEBUI_TEXT__("history.day_shots")],
+    ["rinse", __WEBUI_TEXT__("history.day_rinses")],
   ]) {
     if (!n[type]) continue;
     const shown = Object.assign(document.createElement("span"), { ariaHidden: "true" });
-    shown.append(histIcon(type), String(n[type]));
-    const said = n[type] === 1 ? one : R.sub(many, [n[type]]);
+    shown.append(histIcon(type), R.num(n[type]));
     tally.append(
       shown,
       Object.assign(document.createElement("span"), {
         className: "srText",
-        textContent: ", " + said,
+        textContent: ", " + R.plural(forms, n[type]),
       }),
     );
   }
   return tally;
 };
-const formatHistoryTime = (r) =>
+const formatHistoryTime = (r, format = R.formatHumanTime) =>
   r.hasWallTime && r.endedAtLocalSec
-    ? R.formatHumanTime(r.endedAtLocalSec)
+    ? format(r.endedAtLocalSec)
     : __WEBUI_TEXT__("history.no_time");
 const syncHistoryDirButton = () => {
   const i = $("historyDirButton");
@@ -113,8 +112,8 @@ function renderHistory() {
     const time = document.createElement("td");
     time.className = "histTime";
     time.textContent = formatHistoryTime(r);
-    // Entries sharing the label's day part share one header row.
-    if (day !== (day = time.textContent.split(__WEBUI_TEXT__("runtime.at"))[0])) {
+    // Entries whose day reads the same share one header row.
+    if (day !== (day = formatHistoryTime(r, R.formatHumanDay))) {
       const head = body.insertRow();
       head.className = "histDay histDate";
       const th = Object.assign(document.createElement("th"), { colSpan: 5, textContent: day });
@@ -133,12 +132,12 @@ function renderHistory() {
     dur.innerHTML =
       r.type === "cleaning"
         ? [
-            m && `${m}<small>${__WEBUI_TEXT__("runtime.m")}</small>`,
-            (sec % 60 || !m) && `${sec % 60}<small>${__WEBUI_TEXT__("runtime.s")}</small>`,
+            m && `${R.num(m)}<small>${__WEBUI_HTML__("runtime.m")}</small>`,
+            (sec % 60 || !m) && `${R.num(sec % 60)}<small>${__WEBUI_HTML__("runtime.s")}</small>`,
           ]
             .filter(Boolean)
             .join(" ")
-        : (r.durationS || 0).toFixed(1) + `<small>${__WEBUI_TEXT__("runtime.s")}</small>`;
+        : R.num(r.durationS || 0, 1) + `<small>${__WEBUI_HTML__("runtime.s")}</small>`;
     const type = document.createElement("td");
     type.className = "histType";
     const badge = document.createElement("span");
@@ -535,12 +534,7 @@ export function init() {
       R.uiState.historyTypes = sel.type || [];
       historySendSubscribe();
     },
-    () =>
-      recordCount(
-        R.uiState.historyData.total,
-        __WEBUI_TEXT__("history.filter_count_one"),
-        __WEBUI_TEXT__("history.filter_count"),
-      ),
+    () => recordCount(R.uiState.historyData.total, __WEBUI_TEXT__("history.filter_count")),
   );
   $("exportHistoryButton").onclick = exportActivationHistory;
   const h = $("historySort");

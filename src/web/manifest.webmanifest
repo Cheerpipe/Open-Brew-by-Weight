@@ -1,4 +1,6 @@
 {
+  "lang": "{{webui-meta:locale}}",
+  "dir": "{{webui-meta:direction}}",
   "name": "Open Brew by Weight",
   "short_name": "Open Brew by Weight",
   "id": "/",
@@ -23,8 +25,8 @@
     }
   ],
   "shortcuts": [
-    { "name": "Shots", "url": "/stats" },
-    { "name": "History", "url": "/history" },
-    { "name": "Settings", "url": "/settings" }
+    { "name": "{{webui:shell.stats}}", "url": "/stats" },
+    { "name": "{{webui:shell.history}}", "url": "/history" },
+    { "name": "{{webui:shell.settings}}", "url": "/settings" }
   ]
 }

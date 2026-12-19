@@ -995,10 +995,6 @@ void updateWorkerLinkState() {
         });
     if (named != std::end(scaleHistory)) name = named->friendlyName;
     copyCString(shotName, sizeof(shotName), name);
-    // Truncate at a UTF-8 boundary, never in the middle of a BLE name character.
-    size_t length = strlen(shotName);
-    while (length && (static_cast<unsigned char>(name[length]) & 0xc0U) == 0x80U)
-      shotName[--length] = '\0';
   }
   const bool timerValid = scale.hasTimer();
   const uint32_t timerMs = timerValid ? scale.getTimerMs() : 0;

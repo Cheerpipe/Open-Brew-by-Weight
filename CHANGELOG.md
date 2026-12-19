@@ -6,6 +6,17 @@ Web UI footer.
 
 ## Unreleased
 
+- **Ready for other languages:** the Web UI can now be translated with a single
+  file, and one firmware can carry several languages. Each phone or computer
+  follows its own, or the one you pick in **Settings → This device → Language**,
+  which appears once a firmware includes more than one. This version still comes
+  in English only; see how to [add yours](docs/TRANSLATING.md). Dates and numbers
+  now follow the language of the page instead of the browser's.
+- **Preset names in any script:** a name that is too long to store is now
+  refused with that reason while you are still typing it, instead of a message
+  about a missing name. Accents, emoji and non-Latin letters take up more room.
+  Duplicating such a preset no longer leaves a broken last character. See
+  [Create or change a recipe](docs/features/presets.md#create-or-change-a-recipe).
 - **Longer default Max shot time:** new and factory-reset presets now start at
   60 s instead of 50 s. Presets you already have keep their value.
   A weighted shot stopped at 60 s is recorded as reaching **Max shot time**,

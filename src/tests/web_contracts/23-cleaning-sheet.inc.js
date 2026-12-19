@@ -24,7 +24,7 @@
   const context = {
     document: {createElement: () => new El(), body: new El(), addEventListener() {}, hidden: false}, navigator: {},
     homeStatusCache: () => status, activeView: 'home', viewStatusHandlers: {}, showSheet() {}, sheetGrip() {},
-    requestAnimationFrame() {}, cancelAnimationFrame() {}, sub: (text, values) => text + values.join(),
+    requestAnimationFrame() {}, cancelAnimationFrame() {}, localeTag: 'en', escHtml: formatting.escHtml, sub: (text, values) => text + values.join(),
     message: text => messages.push(text), formatCommandError: (fail, e) => fail + ' ' + e.message,
     command: (path, body, soft) => new Promise((resolve, reject) => {
       assert.equal(soft, true, 'the sheet handles its own failures');

@@ -173,7 +173,7 @@
         'statsMerged', 'archiveStatsReady',
         `${blockAt(rawViewJs.stats, 'function renderShotStats(')};renderShotStats();`)(
         (id) => (filled.push(id), nodes[id] ??= {classList: {toggle() {}}, querySelectorAll: () => []}),
-        {uiState: {shotStats: header, statsWindow: 10}, sub: (t, v) => t + v, offlineView},
+        {uiState: {shotStats: header, statsWindow: 10}, ...formatting, offlineView},
         (key) => 'translated ' + key, () => {}, () => header, () => {}, statsMerged, () => ready);
   render(null, false);
   assert.deepEqual(filled, ['statsAvgDur', 'statsAvgWeight', 'statsAvgDaily', 'statsAvgErr',

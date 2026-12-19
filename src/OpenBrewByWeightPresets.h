@@ -498,12 +498,8 @@ inline bool makeDuplicatePresetName(const ShotPresetBank &bank,
   if (outCap <= kSuffixRoom) {
     return false;
   }
-  const size_t maxBase = outCap - kSuffixRoom;
-  if (strnlen(base, sizeof(base)) > maxBase) {
-    base[maxBase] = '\0';
-  }
   for (uint8_t n = 1; n < 100; ++n) {
-    copyCString(outName, outCap, base);
+    copyCString(outName, outCap - kSuffixRoom + 1, base);
     const size_t baseUsed = strnlen(outName, outCap);
     if (baseUsed >= outCap) {
       continue;

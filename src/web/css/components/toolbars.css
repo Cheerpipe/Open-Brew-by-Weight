@@ -187,7 +187,7 @@ and a sort group its buttons; the label stays as the accessible name. */
   position: absolute;
   inset: 0;
   border: 2px solid currentcolor;
-  border-right-color: transparent;
+  border-inline-end-color: transparent;
   border-radius: 50%;
   animation: busySpin 0.8s linear infinite;
 }
@@ -251,7 +251,8 @@ and a sort group its buttons; the label stays as the accessible name. */
 .dcBars {
   position: relative;
   height: 5.5rem;
-  margin: 1.5rem 4.6rem 0.2rem 0;
+  margin-block: 1.5rem 0.2rem;
+  margin-inline: 0 4.6rem;
   display: flex;
   align-items: flex-end;
   border-bottom: 1px solid var(--ln);

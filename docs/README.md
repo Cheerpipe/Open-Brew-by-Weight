@@ -29,6 +29,7 @@ needed rather than reading the entire directory.
 - [Open Brew by Weight Companion](features/companion.md) ([companion repository](https://github.com/Cheerpipe/open-brew-by-weight-companion))
 - [Mahlkönig grinder](settings/mahlkonig.md): the grinder learns from your shots (untested with a real grinder yet)
 - [Notifications](features/notifications.md)
+- [Translate the Web UI](TRANSLATING.md) into your language
 
 ## Settings
 
@@ -87,6 +88,7 @@ risk gate in [VALIDATION.md](../VALIDATION.md).
 | Firmware OTA | `features/ota.md`, `features/ota-image-identity.md`, `EMERGENCY_RECOVERY.md` | `scripts/internal/ota-idf`, `src/OpenBrewByWeightOta*` | OTA host, CLI, and Web resilience tests | `./scripts/dev test ota` |
 | Persistence | `ARCHITECTURE.md`, settings docs | `src/OpenBrewByWeightPersist*`, durable stores/logs | `persistence_host_test.cpp` | `./scripts/dev test normal` |
 | Web UI | `SCREENSHOTS.md`, feature/settings docs | `src/web/` | Web asset/contract tests | `./scripts/dev test web` |
+| Web UI texts, languages and formats | [`LOCALIZATION.md`](LOCALIZATION.md), [`TRANSLATING.md`](TRANSLATING.md) | `src/web/locales/`, `scripts/localize_web_ui.js`, `scripts/web_ui_locales.js` | `05-localization.inc.js`, `87-i18n.inc.js`, `88-languages.inc.js` | `./scripts/dev test web` |
 | Build and partitions | `BUILD.md`, `SCRIPTS.md`, `STATIC_ANALYSIS.md` | `idf/`, build scripts | profile, architecture, and size checks | `./scripts/dev profiles` |
 | Hardware/machine build profiles | [`BUILD_PROFILES.md`](BUILD_PROFILES.md) | `config/hardware/`, `config/machines/`, profile resolver | profile contract tests | `./scripts/dev test tooling` |
 | Scheduling/resources | `SCHEDULABILITY.md`, `P2_RESOURCE_BUDGETS.md`, `P2_TARGET_TRACE.md` | task/owner/watchdog headers | TSAN and resource-owner tests | `./scripts/dev test tsan` |

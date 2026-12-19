@@ -226,6 +226,7 @@ const NETWORK_RECONNECT_WAIT_MS = 180000;
 // A new image that never serves HTTP is rolled back 180 s into its boot, and the
 // previous one still has to start and rejoin Wi-Fi.
 const FIRMWARE_RESTART_WAIT_MS = 240000;
+const ASSET_TAG = "__FW_ASSET_TAG__";
 const SHELL_FW_VERSION = document.documentElement.dataset.fw || "dev";
 function randomHex(bytes) {
   const b = new Uint8Array(bytes);
@@ -433,7 +434,7 @@ function updateHeaderSignals(s = {}) {
     battery.dataset.tone = batt;
     battery.style.setProperty("--pct", pct + "%");
   }
-  if (batt && $("bluetoothBatteryPct")) $("bluetoothBatteryPct").textContent = pct + "%";
+  if (batt && $("bluetoothBatteryPct")) $("bluetoothBatteryPct").textContent = percent(pct);
   // The paired companion: an open link lights both racks, a closed link
   // grays them, and a page the companion itself serves keeps one rack lit
   // (its Web UI relay works without the link). A stale snapshot reads as
@@ -679,20 +680,20 @@ function buildQuickSettings() {
   panel.hidden = true;
   panel.setAttribute("aria-labelledby", "quickTitle");
   panel.innerHTML =
-    `<header><span class="qsIc">${modes}</span><span><strong id="quickTitle"><span class="qsW">${__WEBUI_TEXT__("runtime.quick_shots_stop_by_weight")}</span><span class="qsM">${__WEBUI_TEXT__("runtime.quick_shots_stop_manually")}</span></strong><small id="quickStatus"></small></span></header>` +
-    `<div class="qsModes" role="radiogroup" aria-label="${escHtml($("modeSignal").dataset.label)}">${mode(true, "weight", __WEBUI_TEXT__("runtime.quick_by_weight_mode"), __WEBUI_TEXT__("runtime.quick_by_weight_mode_hint"))}${mode(false, "hand", __WEBUI_TEXT__("runtime.quick_manual_mode"), __WEBUI_TEXT__("runtime.quick_manual_mode_hint"))}</div>` +
-    `<p class="qsSub">${$("guardSignal").dataset.label}</p><div class="qsGuards">` +
+    `<header><span class="qsIc">${modes}</span><span><strong id="quickTitle"><span class="qsW">${__WEBUI_HTML__("runtime.quick_shots_stop_by_weight")}</span><span class="qsM">${__WEBUI_HTML__("runtime.quick_shots_stop_manually")}</span></strong><small id="quickStatus"></small></span></header>` +
+    `<div class="qsModes" role="radiogroup" aria-label="${escHtml($("modeSignal").dataset.label)}">${mode(true, "weight", __WEBUI_HTML__("runtime.quick_by_weight_mode"), __WEBUI_HTML__("runtime.quick_by_weight_mode_hint"))}${mode(false, "hand", __WEBUI_HTML__("runtime.quick_manual_mode"), __WEBUI_HTML__("runtime.quick_manual_mode_hint"))}</div>` +
+    `<p class="qsSub">${escHtml($("guardSignal").dataset.label)}</p><div class="qsGuards">` +
     QUICK_GUARDS.map(
       (k) =>
-        `<button type="button" class="qsRow" role="switch" data-quick="${k}"><span class="qsGi">${quickIcon(k)}</span><span>${names[k]}</span><i class="qsSw" aria-hidden="true"></i></button>`,
+        `<button type="button" class="qsRow" role="switch" data-quick="${k}"><span class="qsGi">${quickIcon(k)}</span><span>${escHtml(names[k])}</span><i class="qsSw" aria-hidden="true"></i></button>`,
     ).join("") +
-    `</div><p class="qsSub">${__WEBUI_TEXT__("runtime.quick_duration")}</p>` +
+    `</div><p class="qsSub">${__WEBUI_HTML__("runtime.quick_duration")}</p>` +
     `<div class="qsRev" role="radiogroup" aria-label="${escHtml(__WEBUI_TEXT__("runtime.quick_duration"))}">` +
     QUICK_REVERT.map(
       (k, i) =>
-        `<button type="button" role="radio" data-revert="${k}">${__WEBUI_TEXT__("runtime.quick_duration_options").split("|")[i]}</button>`,
+        `<button type="button" role="radio" data-revert="${k}">${__WEBUI_HTML__("runtime.quick_duration_options").split("|")[i]}</button>`,
     ).join("") +
-    `</div><p class="qsNote"><span id="quickRevertNote"></span> <button type="button" class="qsReset" id="quickRevertNow" hidden>${__WEBUI_TEXT__("runtime.quick_reset_now")}</button></p>`;
+    `</div><p class="qsNote"><span id="quickRevertNote"></span> <button type="button" class="qsReset" id="quickRevertNow" hidden>${__WEBUI_HTML__("runtime.quick_reset_now")}</button></p>`;
   $("headerSignals").append(panel);
   panel.addEventListener("click", (e) => {
     const button = e.target.closest("button");
@@ -704,18 +705,14 @@ function buildQuickSettings() {
 }
 const QUICK_REVERT = ["next_shot", "15m", "30m", "60m", "keep"];
 function quickRevertNote(r, i) {
-  const when =
-    r.overrides && i && i < 4
-      ? __WEBUI_TEXT__("runtime.quick_revert_in").replace(
-          "{n}",
-          Math.max(1, Math.ceil((r.remainingS || 0) / 60)),
-        )
-      : __WEBUI_TEXT__("runtime.quick_revert_when").split("|")[i];
-  return (
-    r.overrides
-      ? __WEBUI_TEXT__("runtime.quick_revert_pending")
-      : __WEBUI_TEXT__("runtime.quick_revert_hint")
-  ).replace("{when}", when);
+  return r.overrides && i && i < 4
+    ? sub(__WEBUI_TEXT__("runtime.quick_revert_in"), [
+        Math.max(1, Math.ceil((r.remainingS || 0) / 60)),
+      ])
+    : (r.overrides
+        ? __WEBUI_TEXT__("runtime.quick_revert_pending")
+        : __WEBUI_TEXT__("runtime.quick_revert_hint")
+      ).split("|")[i];
 }
 let quickNoScaleMode = "warn_once",
   quickStatus = {},
@@ -755,7 +752,7 @@ function updateQuickSettings(s = quickStatus) {
       : on === QUICK_GUARDS.length
         ? __WEBUI_TEXT__("runtime.quick_all_guards_on")
         : on
-          ? __WEBUI_TEXT__("runtime.quick_some_guards_on").replace("{n}", on)
+          ? sub(__WEBUI_TEXT__("runtime.quick_some_guards_on"), [on])
           : __WEBUI_TEXT__("runtime.quick_no_guards_on");
   root.dataset.mode = manual ? "manual" : "weight";
   $("quickSignal").hidden = false;
@@ -864,7 +861,7 @@ function scaleBatteryText(pct) {
       critical: __WEBUI_TEXT__("runtime.battery_critical"),
       empty: __WEBUI_TEXT__("runtime.battery_empty"),
     };
-  return level ? pct + "%" + (words[level] ? " · " + words[level] : "") : "";
+  return level ? percent(pct) + (words[level] ? " · " + words[level] : "") : "";
 }
 // The page sheet's head for a header panel: Quick settings name the stop mode
 // in a pill and the guards' status; the others their title and first value.
@@ -1154,8 +1151,6 @@ function formatWallTimeLocal(unixLocalSec) {
     pad2(d.getUTCSeconds())
   );
 }
-const HUMAN_WD = __WEBUI_TEXT__("runtime.weekdays").split(","),
-  HUMAN_MON = __WEBUI_TEXT__("runtime.months_short").split(",");
 // The controller's UTC now, from its last status (the phone's clock may be
 // wrong); the phone's clock only until a status arrives.
 function deviceUtcSec() {
@@ -1166,33 +1161,43 @@ function deviceUtcSec() {
 // The controller's local now, in its own zone; 0 until a status arrives.
 const deviceLocalSec = () =>
   statusUtcAnchorSec ? deviceUtcSec() + statusTimezoneOffsetMinutes * 60 : 0;
-function formatHumanTime(l) {
-  const dt = new Date(l * 1e3),
-    now = deviceLocalSec(),
-    n = new Date(now * 1e3),
-    d = Math.floor(now / 86400) - Math.floor(l / 86400),
-    c = dt.toISOString().slice(11, 16),
-    AT = __WEBUI_TEXT__("runtime.at");
+// Whole local days from l to the controller's now.
+const daysSince = (l) => Math.floor(deviceLocalSec() / 86400) - Math.floor(l / 86400);
+// The day alone, as History's headings name it.
+function formatHumanDay(l) {
+  const now = deviceLocalSec(),
+    d = daysSince(l),
+    part = (options) => formatDate(l * 1e3, { ...options, timeZone: "UTC" });
   if (now && d >= 0 && d < 7)
-    return (
-      (d === 0
-        ? __WEBUI_TEXT__("runtime.today")
-        : d === 1
-          ? __WEBUI_TEXT__("runtime.yesterday")
-          : HUMAN_WD[dt.getUTCDay()]) +
-      AT +
-      c
-    );
-  if (now && d >= 7 && d < 28) {
-    const w = (d / 7) | 0;
-    return w + (w > 1 ? __WEBUI_TEXT__("runtime.weeks_ago") : __WEBUI_TEXT__("runtime.week_ago"));
-  }
-  return (
-    HUMAN_MON[dt.getUTCMonth()] +
-    " " +
-    dt.getUTCDate() +
-    (now && dt.getUTCFullYear() === n.getUTCFullYear() ? "" : " " + dt.getUTCFullYear())
-  );
+    return d === 0
+      ? __WEBUI_TEXT__("runtime.today")
+      : d === 1
+        ? __WEBUI_TEXT__("runtime.yesterday")
+        : part({ weekday: "short" });
+  if (now && d >= 7 && d < 28) return plural(__WEBUI_TEXT__("runtime.weeks_ago"), (d / 7) | 0);
+  const monthDay = { month: "short", day: "numeric" },
+    year = (sec) => new Date(sec * 1e3).getUTCFullYear();
+  return now && year(l) === year(now)
+    ? part(monthDay)
+    : locale.yearPattern
+      ? sub(locale.yearPattern, [part(monthDay), year(l)])
+      : part({ ...monthDay, year: "numeric" });
+}
+// The last week also says the time.
+function formatHumanTime(l) {
+  const day = formatHumanDay(l),
+    d = daysSince(l);
+  return deviceLocalSec() && d >= 0 && d < 7
+    ? sub(__WEBUI_TEXT__("runtime.day_at"), [
+        day,
+        formatDate(l * 1e3, {
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: locale.hourCycle,
+          timeZone: "UTC",
+        }),
+      ])
+    : day;
 }
 function wrapTimeEl(td, r) {
   if (!(r.hasWallTime && r.endedAtLocalSec)) return;
@@ -1213,35 +1218,54 @@ function verdictLabel(v) {
     ] || __WEBUI_TEXT__("runtime.verdict_on_recipe")
   );
 }
-function formatShotEnded(d, verdict) {
+// Why a shot ended, as a key of formatShotEnded's labels; undefined when unknown.
+function shotEndedKind(d, verdict) {
   const k = String(d || "")
     .toLowerCase()
     .replace(/_(failure|timeout)$/, "");
-  if (/^(ext|fast_|slow_)/.test(k)) return verdictLabel(k[0] === "s" ? "slow" : "fast");
+  if (/^(ext|fast_|slow_)/.test(k)) return k[0] === "s" ? "slow" : "fast";
+  if (/^(normal_target|scale_threshold)$/.test(k))
+    return ["fast", "slow"].includes(verdict) ? verdict : "on_recipe";
+  return {
+    paddle: "manual",
+    activator: "manual",
+    physical_override: "manual",
+    auto_to_manual: "scale_lost",
+    cup_removed: "cup_removed",
+    web_stop: "web_stop",
+    web_heartbeat: "web_heartbeat",
+    hard_limit: "hard_limit",
+    global_limit: "hard_limit",
+    wall_limit: "max_time",
+    configured_wall_limit: "max_time",
+    relay_safety: "relay_safety",
+    weight_anomaly: "weight_anomaly",
+    touch_weight_fallback: "sustained_weight",
+  }[k];
+}
+function formatShotEnded(d, verdict) {
+  const kind = shotEndedKind(d, verdict);
   return (
     {
-      paddle: __WEBUI_TEXT__("runtime.manual"),
-      activator: __WEBUI_TEXT__("runtime.manual"),
-      physical_override: __WEBUI_TEXT__("runtime.manual"),
-      normal_target: verdictLabel(verdict),
-      scale_threshold: verdictLabel(verdict),
-      auto_to_manual: __WEBUI_TEXT__("settings.scale_loss_backup"),
+      fast: verdictLabel("fast"),
+      slow: verdictLabel("slow"),
+      on_recipe: verdictLabel(),
+      manual: __WEBUI_TEXT__("runtime.manual"),
+      scale_lost: __WEBUI_TEXT__("settings.scale_loss_backup"),
       cup_removed: __WEBUI_TEXT__("runtime.cup_removed"),
       web_stop: __WEBUI_TEXT__("runtime.web_stop"),
       web_heartbeat: __WEBUI_TEXT__("runtime.web_connection_lost"),
       hard_limit: __WEBUI_TEXT__("runtime.hard_limit"),
-      global_limit: __WEBUI_TEXT__("runtime.hard_limit"),
-      wall_limit: __WEBUI_TEXT__("runtime.max_time"),
-      configured_wall_limit: __WEBUI_TEXT__("runtime.max_time"),
+      max_time: __WEBUI_TEXT__("runtime.max_time"),
       relay_safety: __WEBUI_TEXT__("runtime.relay_safety"),
       weight_anomaly: __WEBUI_TEXT__("runtime.weight_anomaly"),
-      touch_weight_fallback: __WEBUI_TEXT__("runtime.sustained_weight"),
-    }[k] || "—"
+      sustained_weight: __WEBUI_TEXT__("runtime.sustained_weight"),
+    }[kind] || "—"
   );
 }
 function axisLabel(v, u) {
   v = Math.round(+v * 10) / 10;
-  return isFinite(v) ? v + " " + u : "—";
+  return isFinite(v) ? withUnit(num(v), u) : "—";
 }
 // Derive one estimate per distinct accepted endpoint, without resampling weights.
 // Held readings (a hand on the cup) are what the scale showed, not coffee: they
@@ -1517,13 +1541,12 @@ function renderTimezonePreview() {
     refreshTimezonePreview();
     return;
   }
-  preview.textContent =
-    __WEBUI_TEXT__("runtime.timezone_preview_prefix") +
-    formatWallTimeLocal(a.localSec + elapsed) +
-    " (" +
-    formatTzLabel(a.offsetMinutes) +
-    ")" +
-    (a.clockSource === "browser" ? __WEBUI_TEXT__("runtime.timezone_preview_browser") : "");
+  preview.textContent = sub(
+    a.clockSource === "browser"
+      ? __WEBUI_TEXT__("runtime.timezone_preview_browser")
+      : __WEBUI_TEXT__("runtime.timezone_preview"),
+    [formatWallTimeLocal(a.localSec + elapsed), formatTzLabel(a.offsetMinutes)],
+  );
 }
 
 async function refreshTimezonePreview() {
@@ -1669,7 +1692,7 @@ function updateFirmwareFooter() {
   const fw = firmwareVersion || "—";
   const boot =
     bootId || uiState.shotHistory.bootId ? "#" + (bootId || uiState.shotHistory.bootId) : "—";
-  const text = __WEBUI_TEXT__("runtime.firmware") + fw + " · Boot " + boot;
+  const text = sub(__WEBUI_TEXT__("runtime.firmware_boot"), [fw, boot]);
   const el = $("firmwareFooter");
   if (el) el.textContent = text;
   const inactive = $("inactiveFirmware");
@@ -1944,11 +1967,7 @@ async function renameScale() {
 function formatPreferredScale(s) {
   const pauseMs = (s.scale && s.scale.macCachePauseRemainingMs) || 0;
   if (pauseMs > 0)
-    return (
-      __WEBUI_TEXT__("runtime.waiting") +
-      Math.ceil(pauseMs / 1000) +
-      __WEBUI_TEXT__("runtime.s_before_looking_for_a_scale")
-    );
+    return sub(__WEBUI_TEXT__("runtime.waiting_to_look_for_a_scale"), [Math.ceil(pauseMs / 1000)]);
   const name = scaleDisplayName(s.scale);
   if (name) return name;
   if (s.scale?.preferredMac) return __WEBUI_TEXT__("runtime.unknown_2");
@@ -1965,7 +1984,7 @@ function formatScaleWeight(s) {
       : typeof s.scale.currentWeightG === "number"
         ? s.scale.currentWeightG
         : null;
-  return w === null ? "—" : fixed(w) + __WEBUI_TEXT__("runtime.g_2");
+  return w === null ? "—" : withUnit(fixed(w), UNIT.g);
 }
 function formatScaleStatus(s) {
   const sc = s.scale || {};
@@ -2003,14 +2022,14 @@ function formatCupWeight(s) {
     : c.present === false
       ? __WEBUI_TEXT__("runtime.absent")
       : c.present && c.weightValid === true && Number.isFinite(c.weightG)
-        ? "≈ " + fixed(c.weightG) + __WEBUI_TEXT__("runtime.g_2")
+        ? "≈ " + withUnit(fixed(c.weightG), UNIT.g)
         : "—";
 }
 function formatCupAccessory(s) {
   const c = s.cupPresence || {};
   return s.scale?.available && s.scale.streamState === "FRESH"
     ? c.accessory === "present" && typeof c.accessoryG === "number"
-      ? fixed(c.accessoryG) + __WEBUI_TEXT__("runtime.g_2")
+      ? withUnit(fixed(c.accessoryG), UNIT.g)
       : {
           off: __WEBUI_TEXT__("runtime.off_2"),
           absent: __WEBUI_TEXT__("runtime.absent"),
@@ -2453,6 +2472,7 @@ const errorReasonTexts = {
   PRESET_CHANGE_BUSY: __WEBUI_TEXT__("err.preset_change_busy"),
   PRESET_ID_INVALID: __WEBUI_TEXT__("err.preset_id_invalid"),
   PRESET_NOT_FOUND: __WEBUI_TEXT__("err.preset_not_found"),
+  PRESET_NAME_TOO_LONG: __WEBUI_TEXT__("err.preset_name_too_long"),
   PRESET_SAVE_FIELDS_REQUIRED: __WEBUI_TEXT__("err.preset_save_fields_required"),
   PRESET_SAVE_FIELD_INVALID: __WEBUI_TEXT__("err.preset_save_field_invalid"),
   PRESET_SNAPSHOT_OVERFLOW: __WEBUI_TEXT__("err.preset_snapshot_overflow"),
@@ -2584,13 +2604,61 @@ const errorReasonTexts = {
   WRITE_FAILED: __WEBUI_TEXT__("err.write_failed"),
   ZONE_DETECTION_REQUIRES_TIMEZONE_ID: __WEBUI_TEXT__("err.zone_detection_requires_timezone_id"),
 };
+// The setting names that a rule's params carry in English, as validationFailure
+// sends them; generate_error_reason_texts.js keeps this list complete.
+const errorParamLabels = {
+  "Alert output channel": __WEBUI_TEXT__("runtime.param_alert_output_channel"),
+  "Auto-stop pulse": __WEBUI_TEXT__("runtime.auto_stop_pulse"),
+  "Cup-removed threshold": __WEBUI_TEXT__("runtime.param_cup_removed_threshold"),
+  "Drip settle time": __WEBUI_TEXT__("runtime.param_drip_settle_time"),
+  "Earliest weight stop": __WEBUI_TEXT__("runtime.bbw_protection"),
+  "Fast transition curve": __WEBUI_TEXT__("runtime.param_fast_transition_curve"),
+  "Fast-shot pulse": __WEBUI_TEXT__("runtime.param_fast_shot_pulse"),
+  "Last shot cooldown": __WEBUI_TEXT__("runtime.last_shot_cooldown"),
+  "Max shot time": __WEBUI_TEXT__("runtime.max_bbw_time"),
+  "Minimum cup weight": __WEBUI_TEXT__("runtime.param_minimum_cup_weight"),
+  "Minimum drip wait": __WEBUI_TEXT__("runtime.drip_delay"),
+  "NTP server preset": __WEBUI_TEXT__("runtime.param_ntp_server_preset"),
+  "No-scale BBW mode": __WEBUI_TEXT__("runtime.param_no_scale_bbw_mode"),
+  "Offset baseline": __WEBUI_TEXT__("runtime.param_offset_baseline"),
+  "Paddle mode": __WEBUI_TEXT__("settings.paddle_mode"),
+  "Paddle reminder interval": __WEBUI_TEXT__("runtime.param_paddle_reminder_interval"),
+  "Post-tare grace": __WEBUI_TEXT__("runtime.post_tare_grace"),
+  "Reed confirm timeout": __WEBUI_TEXT__("runtime.param_reed_confirm_timeout"),
+  "Retare min stable time": __WEBUI_TEXT__("runtime.retare_min_stable_time"),
+  "Retare sample gap": __WEBUI_TEXT__("runtime.retare_sample_gap"),
+  "Retare stability tolerance": __WEBUI_TEXT__("runtime.param_retare_stability_tolerance"),
+  "Retare stable samples": __WEBUI_TEXT__("runtime.param_retare_stable_samples"),
+  "Retare window": __WEBUI_TEXT__("runtime.param_retare_window"),
+  "Ring log level": __WEBUI_TEXT__("runtime.param_ring_log_level"),
+  "Rinse duration": __WEBUI_TEXT__("runtime.rinse_duration"),
+  "Rinse gesture": __WEBUI_TEXT__("runtime.rinse_gesture"),
+  "Scale preference": __WEBUI_TEXT__("runtime.param_scale_preference"),
+  "Scale timer stop extra delay": __WEBUI_TEXT__("runtime.param_scale_timer_stop_extra_delay"),
+  "Scheduled restart time": __WEBUI_TEXT__("runtime.param_scheduled_restart_time"),
+  "Serial log level": __WEBUI_TEXT__("runtime.param_serial_log_level"),
+  "Single-press limit": __WEBUI_TEXT__("runtime.param_single_press_limit"),
+  "Slow transition curve": __WEBUI_TEXT__("runtime.param_slow_transition_curve"),
+  "Slow-shot pulse": __WEBUI_TEXT__("runtime.param_slow_shot_pulse"),
+  Target: __WEBUI_TEXT__("runtime.param_target"),
+};
+// A param in the page's language: a setting's name, or a limit such as "60 s".
+// Field identifiers and accepted values stay as sent.
+function errorParam(param) {
+  const limit = /^(-?\d+(?:\.\d+)?)(?: (g|s|ms|min))?$/.exec(param);
+  return limit
+    ? limit[2]
+      ? withUnit(num(limit[1]), UNIT[limit[2]])
+      : num(limit[1])
+    : (errorParamLabels[param] ?? param);
+}
 // API error render chain: the locale text for the reason code (with the
 // wire params substituted into its {0}.. placeholders), else the one for the
 // legacy error code, else the server message, else the fallback.
 function errorText(data, fallback = "") {
   if (!data) return fallback;
   const reasonText = data.reason && errorReasonTexts[data.reason];
-  if (reasonText) return data.params ? sub(reasonText, data.params) : reasonText;
+  if (reasonText) return data.params ? sub(reasonText, data.params.map(errorParam)) : reasonText;
   return (
     ((data.error || data.code) && errorReasonTexts[data.error || data.code]) ||
     data.message ||
@@ -2605,9 +2673,6 @@ function formatCommandError(fail, e) {
   if (!detail || fail.indexOf(detail) >= 0) return fail;
   return fail + " " + detail;
 }
-function cn(s) {
-  return __WEBUI_TEXT__("runtime.could_not") + s + ".";
-}
 function commandOkMessage(path, v) {
   return commandMessages(path, v)[0];
 }
@@ -2619,71 +2684,80 @@ function commandMessages(path, v) {
   const hit = {
     "control/rinse": [
       __WEBUI_TEXT__("runtime.rinse_started"),
-      __WEBUI_TEXT__("runtime.start_rinse"),
+      __WEBUI_TEXT__("runtime.could_not_start_rinse"),
     ],
-    "control/stop": [__WEBUI_TEXT__("runtime.shot_stopped"), __WEBUI_TEXT__("runtime.stop_shot")],
+    "control/stop": [
+      __WEBUI_TEXT__("runtime.shot_stopped"),
+      __WEBUI_TEXT__("runtime.could_not_stop_shot"),
+    ],
     "control/paddle": [
       __WEBUI_TEXT__("runtime.shot_started"),
-      __WEBUI_TEXT__("runtime.start_shot"),
+      __WEBUI_TEXT__("runtime.could_not_start_shot"),
     ],
     "control/force-pulse": [
       __WEBUI_TEXT__("runtime.switch_pulse_sent"),
-      __WEBUI_TEXT__("runtime.send_switch_pulse"),
+      __WEBUI_TEXT__("runtime.could_not_send_switch_pulse"),
     ],
     "control/restart": [
       __WEBUI_TEXT__("runtime.restart_after_the_shot"),
-      __WEBUI_TEXT__("runtime.restart_the_controller"),
+      __WEBUI_TEXT__("runtime.could_not_restart_the_controller"),
     ],
-    "time/sync": [__WEBUI_TEXT__("runtime.time_sync_started"), __WEBUI_TEXT__("runtime.sync_time")],
+    "time/sync": [
+      __WEBUI_TEXT__("runtime.time_sync_started"),
+      __WEBUI_TEXT__("runtime.could_not_sync_time"),
+    ],
     "scale/preferred/clear": [
       __WEBUI_TEXT__("runtime.preferred_scale_cleared"),
-      __WEBUI_TEXT__("runtime.clear_preferred_scale"),
+      __WEBUI_TEXT__("runtime.could_not_clear_preferred_scale"),
     ],
     "calibration/reset": [
       __WEBUI_TEXT__("runtime.learned_stop_offset_reset"),
-      __WEBUI_TEXT__("runtime.reset_learned_stop_offset"),
+      __WEBUI_TEXT__("runtime.could_not_reset_learned_stop_offset"),
     ],
     "diagnostic/reset-history": [
       __WEBUI_TEXT__("runtime.reset_history_cleared"),
-      __WEBUI_TEXT__("runtime.clear_reset_history"),
+      __WEBUI_TEXT__("runtime.could_not_clear_reset_history"),
     ],
     "factory-reset": [
       __WEBUI_TEXT__("runtime.factory_reset_started"),
-      __WEBUI_TEXT__("runtime.restore_factory_settings_check_diagnostic"),
+      __WEBUI_TEXT__("runtime.could_not_restore_factory_settings_check_diagnostic"),
     ],
     "device/password": [
       __WEBUI_TEXT__("runtime.device_password_changed"),
-      __WEBUI_TEXT__("runtime.change_device_password"),
+      __WEBUI_TEXT__("runtime.could_not_change_device_password"),
     ],
   }[path.slice(8)];
   if (path.slice(8) === "control/state-override")
     return v.state === "on"
-      ? [__WEBUI_TEXT__("runtime.inferred_brewing"), cn(__WEBUI_TEXT__("runtime.set_brewing"))]
-      : [__WEBUI_TEXT__("runtime.inferred_idle"), cn(__WEBUI_TEXT__("runtime.set_idle"))];
-  if (hit) return [hit[0], cn(hit[1])];
+      ? [
+          __WEBUI_TEXT__("runtime.inferred_brewing"),
+          __WEBUI_TEXT__("runtime.could_not_set_brewing"),
+        ]
+      : [__WEBUI_TEXT__("runtime.inferred_idle"), __WEBUI_TEXT__("runtime.could_not_set_idle")];
+  if (hit) return hit;
   if (path.endsWith("/diagnostic/profiler"))
     return v.enabled
       ? [
           __WEBUI_TEXT__("runtime.task_profiler_started"),
-          cn(__WEBUI_TEXT__("runtime.start_the_task_profiler")),
+          __WEBUI_TEXT__("runtime.could_not_start_the_task_profiler"),
         ]
       : [
           __WEBUI_TEXT__("runtime.task_profiler_stopped"),
-          cn(__WEBUI_TEXT__("runtime.stop_the_task_profiler")),
+          __WEBUI_TEXT__("runtime.could_not_stop_the_task_profiler"),
         ];
   if (path.endsWith("/diagnostic/scale-profile")) {
     const m = {
       start: [
         __WEBUI_TEXT__("runtime.scale_profile_started"),
-        cn(__WEBUI_TEXT__("runtime.start_the_scale_profile")),
+        __WEBUI_TEXT__("runtime.could_not_start_the_scale_profile"),
       ],
       stop: [
         __WEBUI_TEXT__("runtime.scale_profile_stopped"),
-        cn(__WEBUI_TEXT__("runtime.stop_the_scale_profile")),
+        __WEBUI_TEXT__("runtime.could_not_stop_the_scale_profile"),
       ],
       delete: [
         __WEBUI_TEXT__("runtime.scale_profile_deleted"),
-        cn(__WEBUI_TEXT__("runtime.delete_the_scale_profile")),
+        __WEBUI_TEXT__("runtime.could_not_delete_the_scale_profile"),
       ],
     };
     const x = m[v.action];
@@ -2693,57 +2767,72 @@ function commandMessages(path, v) {
     return v.action === "forget"
       ? [
           __WEBUI_TEXT__("runtime.wi_fi_forgotten_restarting"),
-          cn(__WEBUI_TEXT__("runtime.forget_wi_fi")),
+          __WEBUI_TEXT__("runtime.could_not_forget_wi_fi"),
         ]
       : [
           __WEBUI_TEXT__("runtime.wi_fi_settings_saved_restarting"),
-          cn(__WEBUI_TEXT__("runtime.save_wi_fi_settings")),
+          __WEBUI_TEXT__("runtime.could_not_save_wi_fi_settings"),
         ];
   if (path.endsWith("/presets")) {
     const x = {
-      save: [__WEBUI_TEXT__("runtime.preset_saved"), __WEBUI_TEXT__("runtime.save_preset")],
-      apply: [__WEBUI_TEXT__("runtime.preset_applied"), __WEBUI_TEXT__("runtime.apply_preset")],
-      new: [__WEBUI_TEXT__("runtime.preset_created"), __WEBUI_TEXT__("runtime.create_preset")],
+      save: [
+        __WEBUI_TEXT__("runtime.preset_saved"),
+        __WEBUI_TEXT__("runtime.could_not_save_preset"),
+      ],
+      apply: [
+        __WEBUI_TEXT__("runtime.preset_applied"),
+        __WEBUI_TEXT__("runtime.could_not_apply_preset"),
+      ],
+      new: [
+        __WEBUI_TEXT__("runtime.preset_created"),
+        __WEBUI_TEXT__("runtime.could_not_create_preset"),
+      ],
       duplicate: [
         __WEBUI_TEXT__("runtime.preset_duplicated"),
-        __WEBUI_TEXT__("runtime.duplicate_preset"),
+        __WEBUI_TEXT__("runtime.could_not_duplicate_preset"),
       ],
-      rename: [__WEBUI_TEXT__("runtime.preset_renamed"), __WEBUI_TEXT__("runtime.rename_preset")],
-      delete: [__WEBUI_TEXT__("runtime.preset_deleted"), __WEBUI_TEXT__("runtime.delete_preset")],
+      rename: [
+        __WEBUI_TEXT__("runtime.preset_renamed"),
+        __WEBUI_TEXT__("runtime.could_not_rename_preset"),
+      ],
+      delete: [
+        __WEBUI_TEXT__("runtime.preset_deleted"),
+        __WEBUI_TEXT__("runtime.could_not_delete_preset"),
+      ],
       restore_factory_recipe: [
         __WEBUI_TEXT__("runtime.factory_recipe_restored"),
-        __WEBUI_TEXT__("runtime.restore_factory_recipe"),
+        __WEBUI_TEXT__("runtime.could_not_restore_factory_recipe"),
       ],
       restore_factory_values: [
         __WEBUI_TEXT__("runtime.factory_values_restored"),
-        __WEBUI_TEXT__("runtime.restore_factory_values"),
+        __WEBUI_TEXT__("runtime.could_not_restore_factory_values"),
       ],
       new_coffee: [
         __WEBUI_TEXT__("runtime.shot_stats_restarted"),
-        __WEBUI_TEXT__("runtime.restart_shot_stats"),
+        __WEBUI_TEXT__("runtime.could_not_restart_shot_stats"),
       ],
     }[v.action];
-    if (x) return [x[0], cn(x[1])];
+    if (x) return x;
   }
   if (path.endsWith("/config")) {
     const keys = Object.keys(v).filter((k) => k !== "baseRevision");
     const level = {
       ringRetainLogLevel: [
         __WEBUI_TEXT__("runtime.log_retain_level_saved"),
-        __WEBUI_TEXT__("runtime.save_log_retain_level"),
+        __WEBUI_TEXT__("runtime.could_not_save_log_retain_level"),
       ],
       serialLogLevel: [
         __WEBUI_TEXT__("runtime.serial_log_level_saved"),
-        __WEBUI_TEXT__("runtime.save_serial_log_level"),
+        __WEBUI_TEXT__("runtime.could_not_save_serial_log_level"),
       ],
     }[keys.length === 1 && keys[0]];
-    if (level) return [level[0], cn(level[1])];
+    if (level) return level;
     return [
       __WEBUI_TEXT__("runtime.shared_settings_saved"),
-      cn(__WEBUI_TEXT__("runtime.save_shared_settings")),
+      __WEBUI_TEXT__("runtime.could_not_save_shared_settings"),
     ];
   }
-  return [__WEBUI_TEXT__("runtime.done"), cn(__WEBUI_TEXT__("runtime.complete_the_request"))];
+  return [__WEBUI_TEXT__("runtime.done"), __WEBUI_TEXT__("runtime.could_not_complete_the_request")];
 }
 {
   const b = $("messageClose");
@@ -2905,13 +2994,10 @@ function beginFirmwareRestartWait(bootId, version) {
   firmwareRestart = { bootId, version, shot: false };
   beginNetworkReconnectWait();
 }
-// When this firmware was built, in this browser's own time and language.
+// When this firmware was built, in this browser's own time.
 const firmwareBuilt = (s) =>
   s.firmwareBuiltAt > 0
-    ? new Date(s.firmwareBuiltAt * 1e3).toLocaleString(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      })
+    ? formatDate(s.firmwareBuiltAt * 1e3, { dateStyle: "medium", timeStyle: "short" })
     : "";
 const FW_RESULT_KEY = "obbwFwResult";
 // What this browser flashed, for the result card; null when nothing was. It
@@ -3258,15 +3344,12 @@ async function apiBinary(path, onProgress, cache = "no-store") {
       } catch {
         // A non-JSON error body still reports the HTTP status below.
       }
-      throw Object.assign(
-        new Error(errorText(data, __WEBUI_TEXT__("runtime.http") + response.status)),
-        {
-          status: response.status,
-          code: data.error,
-          reason: data.reason || "",
-          params: data.params || null,
-        },
-      );
+      throw Object.assign(new Error(errorText(data, "HTTP " + response.status)), {
+        status: response.status,
+        code: data.error,
+        reason: data.reason || "",
+        params: data.params || null,
+      });
     }
     if (!onProgress || !response.body) return await response.blob();
     const reader = response.body.getReader(),
@@ -3351,7 +3434,7 @@ async function api(path, options = {}) {
     if (data.error === "UI_TAKEN_OVER") deactivateWebUi("takeover");
     if (data.error === "AUTH_REQUIRED") showSignIn(true);
     if (data.error === "COMPANION_NOT_PAIRED") openCompanionPairing();
-    const err = new Error(errorText(data, __WEBUI_TEXT__("runtime.http") + response.status));
+    const err = new Error(errorText(data, "HTTP " + response.status));
     err.code = data.error || "";
     err.reason = data.reason || "";
     err.params = data.params || null;
@@ -3831,8 +3914,9 @@ let pairShownId = 0,
   pairTimer = 0;
 function paintPairExpiry() {
   const left = Math.max(0, Math.ceil((pairUntil - Date.now()) / 1000));
-  $("pairExpires").textContent =
-    __WEBUI_TEXT__("runtime.pairing_expires_in") + Math.floor(left / 60) + ":" + pad2(left % 60);
+  $("pairExpires").textContent = sub(__WEBUI_TEXT__("runtime.pairing_expires_in"), [
+    Math.floor(left / 60) + ":" + pad2(left % 60),
+  ]);
 }
 function applyPairingPrompt(access) {
   const dialog = $("pairDialog");
@@ -4126,7 +4210,7 @@ function updateBbwControls() {
       ? uiState.bbwReadback
       : null;
   const use = c && c.bbwEwmaOffsetG;
-  $("learnedOffsetG").textContent = typeof use === "number" ? use.toFixed(2) : "—";
+  $("learnedOffsetG").textContent = typeof use === "number" ? num(use, 2) : "—";
   renderSettings(c);
   if (c && c.bbwPresetId !== dripFieldsPresetId) {
     dripFieldsPresetId = c.bbwPresetId;
@@ -4241,7 +4325,66 @@ function formNumber(id) {
   const v = Number(el.value);
   return Number.isFinite(v) ? v : NaN;
 }
-const sub = (t, vals) => t.replace(/\{(\d)\}/g, (_, i) => vals[+i]);
+// Figures, dates and plurals in the page's language: docs/LOCALIZATION.md.
+// Exports, form values, SVG and CSS keep plain toFixed and ISO dates.
+// Two tags for one written language: es-MX and es, but not zh-TW and zh-Hans.
+function sameLanguage(...tags) {
+  try {
+    const [a, b] = tags.map((tag) => new Intl.Locale(tag).maximize());
+    return a.language === b.language && a.script === b.script;
+  } catch {
+    return false; // A browser may list tags that Intl does not accept.
+  }
+}
+const locale = __WEBUI_LOCALE__,
+  localeTag = locale.intl || locale.locale,
+  // The reader's own regional variant of the language orders dates their way.
+  dateTag = navigator.languages?.find((tag) => sameLanguage(tag, localeTag)) || localeTag,
+  numberingSystem = locale.numbering || "latn",
+  numberFormat = (options) =>
+    new Intl.NumberFormat(localeTag, { numberingSystem, useGrouping: false, ...options }),
+  // What each character of a plain figure is written as: digits, then "." and "-",
+  // which a right-to-left language needs marked to stay before its number.
+  figures = Array.from({ length: 10 }, (_, i) => numberFormat().format(i)).concat(
+    numberFormat()
+      .formatToParts(0.5)
+      .find((p) => p.type === "decimal").value,
+    numberFormat().format(-1).replace(numberFormat().format(1), ""),
+  ),
+  percentText = numberFormat({ style: "percent" }).format(0).replace(figures[0], "{0}"),
+  pluralRules = new Intl.PluralRules(localeTag),
+  dateFormats = {},
+  UNIT = {
+    g: __WEBUI_TEXT__("runtime.g"),
+    s: __WEBUI_TEXT__("runtime.s"),
+    gPerS: __WEBUI_TEXT__("runtime.g_per_s"),
+    ms: __WEBUI_TEXT__("runtime.ms"),
+    min: __WEBUI_TEXT__("runtime.min"),
+    kib: __WEBUI_TEXT__("runtime.kib"),
+  };
+// Rounds exactly as toFixed, so a figure reads the same in every language.
+const num = (v, places) =>
+  (places === undefined ? String(v) : v.toFixed(places)).replace(
+    /[\d.-]/g,
+    (c) => figures["0123456789.-".indexOf(c)],
+  );
+// Fills a text's {0}, {1}… from a list, or its {name}s from an object; numbers
+// are written as figures.
+const sub = (t, vals) =>
+  t.replace(/\{(\w+)\}/g, (_, i) => (typeof vals[i] === "number" ? num(vals[i]) : vals[i]));
+// The form of a counted text for n, which is its {0}; later values follow.
+const plural = (forms, n, ...vals) =>
+  sub(forms[pluralRules.select(n)] || forms.other, [n, ...vals]);
+const percent = (v) => sub(percentText, [v]);
+const unitSpace = locale.unitSpace ?? " ";
+const withUnit = (v, unit) => v + unitSpace + unit;
+// The same as HTML, with the unit set small.
+const smallUnit = (v, unit) => `${v}<small>${escHtml(unitSpace + unit)}</small>`;
+function formatDate(at, options) {
+  const key = JSON.stringify(options);
+  dateFormats[key] ??= new Intl.DateTimeFormat(dateTag, { numberingSystem, ...options });
+  return dateFormats[key].format(at);
+}
 // Rounds as the decimal reads: 36.05 g is the double 36.0499…, which toFixed(1)
 // and Math.round(v * 10) push down to 36.0 while the firmware rounds it up.
 // The nudge absorbs only that representation error.
@@ -4250,7 +4393,85 @@ function roundTo(v, places = 1) {
   return (Math.sign(v) * Math.round(Math.abs(v) * p + 1e-7)) / p;
 }
 function fixed(v, places = 1) {
-  return roundTo(v, places).toFixed(places);
+  return num(roundTo(v, places), places);
+}
+// The page takes on the language it speaks. The worker cannot read this page's
+// storage, so it finds the language in "push-state"; a file that failed to load
+// is asked for once more, and only then does the page load again.
+function applyLanguage() {
+  const root = document.documentElement;
+  root.lang = locale.locale;
+  root.dir = locale.direction;
+  if (locale.letterSpacing === false) root.dataset.tracking = "none";
+  if (locale.uppercase === false) root.dataset.caps = "none";
+  const { tag } = globalThis.obbwLanguages || {};
+  try {
+    // Set only while a second load follows, so a page never reloads twice.
+    const again = sessionStorage.getItem("obbwLanguageRetry");
+    sessionStorage.removeItem("obbwLanguageRetry");
+    if (tag && tag !== locale.locale && !again)
+      fetchLanguage(tag, ["core"], "reload").then((ok) => {
+        if (!ok || hasUnsavedEdits()) return;
+        sessionStorage.setItem("obbwLanguageRetry", "1");
+        location.reload();
+      });
+  } catch {
+    // Storage blocked: the page stays in the built-in language.
+  }
+}
+async function noteLanguage() {
+  const state = await caches.open("push-state"),
+    noted = await (await state.match("/language"))?.json();
+  if (noted !== locale.locale)
+    await state.put("/language", new Response(JSON.stringify(locale.locale)));
+}
+function languageUrl(tag, part) {
+  return `/i18n/${tag}.${part}.js?v=${ASSET_TAG}`;
+}
+// Whether a language's files are in this browser's cache, loading the missing
+// ones; a cut or failed answer counts as missing.
+async function fetchLanguage(tag, files = ["core", "views"], cache = "default") {
+  const whole = async (part) => {
+    const response = await fetch(languageUrl(tag, part), { cache });
+    return response.ok && (await response.text()).endsWith("})");
+  };
+  return Promise.all(files.map(whole)).then(
+    (parts) => parts.every(Boolean),
+    () => false,
+  );
+}
+// The texts of every view but Home, once, before the first of them loads. After
+// two failures those views are the built-in language's.
+let viewTexts = null;
+function loadViewTexts(again = true) {
+  if (!globalThis.obbwTexts) return Promise.resolve();
+  return (viewTexts ??= new Promise((done) => {
+    const script = document.createElement("script");
+    script.src = languageUrl(locale.locale, "views") + (again ? "" : "&again");
+    script.onload = done;
+    script.onerror = () => {
+      script.remove();
+      viewTexts = null;
+      done(again ? loadViewTexts(false) : undefined);
+    };
+    document.head.append(script);
+  }));
+}
+// A language other than the built-in one: its texts are here before this module
+// runs (js/launch.js), so the shell changes while the loading screen covers it.
+// The list follows gen_web_ui.js moveShellTexts: one entry per attribute that
+// holds a text and per text node with more than spaces, 0 to leave one alone.
+function localizeShell(texts) {
+  const places = [],
+    walker = document.createTreeWalker(document, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let node; (node = walker.nextNode());)
+    if (node.nodeType === Node.ELEMENT_NODE)
+      for (const a of node.attributes) {
+        if (/^(?:title|placeholder|aria-label|alt|data-label)$/.test(a.name)) places.push(a);
+      }
+    else if (/\S/.test(node.data)) places.push(node);
+  if (places.length === texts.length)
+    places.forEach((place, i) => texts[i] && (place.nodeValue = texts[i]));
 }
 // The ratio a linked recipe holds, read from its 0.1 g fields: the simplest,
 // to three decimals, that explains them in either direction (35.9 g from
@@ -4310,6 +4531,17 @@ let presetState = { activeId: 0, items: [], selectedId: 0, rev: 0 },
   presetsSeen = null,
   presetsJson = "",
   presetCardsSig = "";
+// A factory preset still under its factory name reads in the page's language;
+// what is stored, sent and exported keeps the name fillFactoryShotPreset wrote.
+const FACTORY_PRESETS = new Map([
+  ["Double · Adaptive", __WEBUI_TEXT__("runtime.preset_double_adaptive")],
+  ["Double · Fixed", __WEBUI_TEXT__("runtime.preset_double_fixed")],
+  ["Single · Adaptive", __WEBUI_TEXT__("runtime.preset_single_adaptive")],
+  ["Single · Fixed", __WEBUI_TEXT__("runtime.preset_single_fixed")],
+  ["Ristretto", __WEBUI_TEXT__("runtime.preset_ristretto")],
+  ["Manual", __WEBUI_TEXT__("runtime.preset_manual")],
+]);
+const presetLabel = (name) => FACTORY_PRESETS.get(name) ?? name ?? "";
 function presetSummary(p) {
   const n = (v) => (Number.isFinite(+v) ? +(+v).toFixed(1) : "?");
   return sub(__WEBUI_TEXT__("runtime.preset_meta"), [
@@ -4357,7 +4589,7 @@ function renderPresetCards(targetId) {
     const title = document.createElement("button");
     title.type = "button";
     title.className = "presetCardTitle";
-    title.textContent = p.name;
+    title.textContent = presetLabel(p.name);
     title.title = __WEBUI_TEXT__("runtime.rename");
     title.onclick = (e) => {
       e.stopPropagation();
@@ -4398,8 +4630,8 @@ function renderPresetCards(targetId) {
 // and Manual (timer only) none.
 function guardRuleRows(m) {
   if (!m || m.mode === "empty") return [];
-  const g = (v) => (Number.isFinite(v) ? axisLabel(v, "g") : "—"),
-    b = (v) => `<b>${g(v)}</b>`,
+  const g = (v) => (Number.isFinite(v) ? axisLabel(v, UNIT.g) : "—"),
+    b = (v) => `<b>${escHtml(g(v))}</b>`,
     also = (text) => `<span class="guardAlso">${text}</span>`,
     row = (c, icon, n, r) => {
       const el = document.createElement("div"),
@@ -4425,7 +4657,7 @@ function guardRuleRows(m) {
         "guardManual",
         "g-manual",
         __WEBUI_TEXT__("home.rule_manual"),
-        __WEBUI_TEXT__("home.rule_manual_hint"),
+        __WEBUI_HTML__("home.rule_manual_hint"),
       ),
     ];
   if (!m.fast && !m.slow)
@@ -4434,7 +4666,7 @@ function guardRuleRows(m) {
         "guardBbw guardFixed",
         "",
         g(m.goal),
-        sub(__WEBUI_TEXT__("home.rule_every_shot"), [g(m.goal)]),
+        sub(__WEBUI_HTML__("home.rule_every_shot"), [escHtml(g(m.goal))]),
       ),
     ];
   const both = m.fast && m.slow;
@@ -4444,7 +4676,7 @@ function guardRuleRows(m) {
         "guardFast",
         "g-fast",
         sub(__WEBUI_TEXT__("home.rule_before"), [m.t1]),
-        sub(__WEBUI_TEXT__("home.rule_fast"), [b(m.ceil)]),
+        sub(__WEBUI_HTML__("home.rule_fast"), [b(m.ceil)]),
       ),
     row(
       "guardBbw",
@@ -4454,19 +4686,19 @@ function guardRuleRows(m) {
         : m.slow
           ? sub(__WEBUI_TEXT__("home.rule_until"), [m.t2])
           : sub(__WEBUI_TEXT__("home.rule_from"), [m.t1]),
-      sub(__WEBUI_TEXT__("home.rule_stops_at"), [b(m.goal)]) +
+      sub(__WEBUI_HTML__("home.rule_stops_at"), [b(m.goal)]) +
         (both
           ? ""
           : m.slow
-            ? also(sub(__WEBUI_TEXT__("home.rule_also_fast"), [m.t1]))
-            : also(sub(__WEBUI_TEXT__("home.rule_also_slow"), [m.t2]))),
+            ? also(sub(__WEBUI_HTML__("home.rule_also_fast"), [m.t1]))
+            : also(sub(__WEBUI_HTML__("home.rule_also_slow"), [m.t2]))),
     ),
     m.slow &&
       row(
         "guardSlow",
         "g-slow",
         sub(__WEBUI_TEXT__("home.rule_after"), [m.t2]),
-        sub(__WEBUI_TEXT__("home.rule_slow"), [b(m.floor)]),
+        sub(__WEBUI_HTML__("home.rule_slow"), [b(m.floor)]),
       ),
   ].filter(Boolean);
 }
@@ -4549,7 +4781,7 @@ function renderHomePresetAccordion() {
     head.setAttribute("aria-expanded", active);
     head.disabled = !active && !canSelect;
     head.classList.toggle("locked", head.disabled);
-    head.children[1].textContent = p.name;
+    head.children[1].textContent = presetLabel(p.name);
     head.children[2].textContent = presetBadge(p);
     head.onclick = () => {
       if (p.id === openId || performance.now() < holdClickGuard) return;
@@ -4726,19 +4958,29 @@ async function saveBrewPreset(patch, okMsg, failMsg) {
     return false;
   }
 }
-// Why a preset name cannot be saved, or "" when it can.
+// Why a preset name cannot be saved, or "" when it can. The controller stores
+// it in 23 bytes of UTF-8, which is fewer characters outside plain Latin.
+// An accented letter typed as two characters is one letter: names are stored,
+// counted and compared composed.
+const typedName = (name) => (name || "").trim().normalize();
 function renameError(p, name) {
-  const t = (name || "").trim();
+  const t = typedName(name);
   return !t
     ? __WEBUI_TEXT__("runtime.name_is_required")
-    : presetState.items.some((x) => x.id !== p.id && x.name === t)
-      ? __WEBUI_TEXT__("runtime.name_already_in_use")
-      : "";
+    : new TextEncoder().encode(t).length > 23
+      ? errorReasonTexts.PRESET_NAME_TOO_LONG
+      : presetState.items.some(
+            (x) => x.id !== p.id && [x.name.normalize(), presetLabel(x.name)].includes(t),
+          )
+        ? __WEBUI_TEXT__("runtime.name_already_in_use")
+        : "";
 }
 function commitRenamePreset(p, name) {
+  // Left as shown, a factory name is not replaced by its translation.
+  if (typedName(name) === presetLabel(p.name)) return;
   const why = renameError(p, name);
   if (why) return message(why, "error");
-  command("/api/v1/presets", { action: "rename", id: p.id, name: name.trim() });
+  command("/api/v1/presets", { action: "rename", id: p.id, name: typedName(name) });
 }
 // On a phone the name is edited in a sheet that keeps a refused name open
 // with its reason; wider screens edit it in place on the card.
@@ -4747,8 +4989,7 @@ function startRenamePreset(p, titleEl) {
   if (d && narrowSheet()) {
     const input = $("presetRenameInput"),
       error = $("presetRenameError");
-    $("presetRenameHead").textContent = p.name;
-    input.value = p.name;
+    $("presetRenameHead").textContent = input.value = presetLabel(p.name);
     error.hidden = true;
     $("presetRenameForm").onsubmit = (ev) => {
       ev.preventDefault();
@@ -4762,7 +5003,7 @@ function startRenamePreset(p, titleEl) {
     return;
   }
   if (!titleEl) {
-    const name = prompt(__WEBUI_TEXT__("runtime.rename_preset_2"), p.name);
+    const name = prompt(__WEBUI_TEXT__("runtime.rename_preset_2"), presetLabel(p.name));
     if (name === null) return;
     commitRenamePreset(p, name);
     return;
@@ -4772,7 +5013,7 @@ function startRenamePreset(p, titleEl) {
   input.className = "presetRenameInline";
   input.setAttribute("aria-label", __WEBUI_TEXT__("runtime.preset_name"));
   input.maxLength = 23;
-  input.value = p.name;
+  input.value = presetLabel(p.name);
   // Removing the input blurs it, so Enter or Escape must not also commit on blur.
   let done = false;
   const finish = async (ok) => {
@@ -5002,7 +5243,7 @@ function paceStartNote(m) {
       : m.firstDrop > 0
         ? __WEBUI_TEXT__("runtime.graph_start_others")
         : __WEBUI_TEXT__("runtime.graph_start_none"),
-    [m.firstDrop.toFixed(1)],
+    [num(m.firstDrop, 1)],
   );
 }
 // Reference pace (illustrative shape): a shot that reaches the target at tArr
@@ -5062,7 +5303,7 @@ function presetGraph(host, m, x = {}) {
     // decigram-rounded samples (the displayed numbers keep the integer law).
     P = (t, g) => X(t).toFixed(2) + " " + Y(g).toFixed(2),
     label = (x, y, s, cls = "", anchor = "middle") =>
-      `<text class="rvLbl ${cls}" x="${f(x)}" y="${f(y)}" text-anchor="${anchor}">${s}</text>`,
+      `<text class="rvLbl ${cls}" x="${f(x)}" y="${f(y)}" text-anchor="${anchor}">${escHtml(s)}</text>`,
     a = Math.max(m.prot, m.t1 - m.dFast),
     b = Math.min(m.wall, m.t2 + m.dSlow),
     // Holds and the window are straight. Smoothstep is one cubic Bézier with
@@ -5126,7 +5367,7 @@ function presetGraph(host, m, x = {}) {
     lastR = -99;
   for (let v = 0; v <= top; v += step) {
     grid += `<path class="rvGrid" d="M${L} ${f(Y(v))}H${R}"/>`;
-    marks += label(L - 4, Y(v) + 3, v + __WEBUI_TEXT__("runtime.g_2"), "", "end");
+    marks += label(L - 4, Y(v) + 3, withUnit(num(v), UNIT.g), "", "end");
   }
   (tens
     ? Array.from({ length: Math.floor(tMax / 10) + 1 }, (_, i) => i * 10)
@@ -5136,7 +5377,7 @@ function presetGraph(host, m, x = {}) {
     // of "0 g"), like the shot charts; a tick that would spill past the SVG
     // ends at its edge; a tick that would overlap the previous one is dropped
     // (never the last). Widths are estimated at ~6.5 px per 11 px glyph.
-    const s = n(t) + " s",
+    const s = withUnit(num(n(t)), UNIT.s),
       w = s.length * 6.5,
       edge = X(t) + w / 2 > W - 1,
       x0 = edge ? W - 1 - w : i ? X(t) - w / 2 : X(t);
@@ -5173,7 +5414,7 @@ function presetGraph(host, m, x = {}) {
     ) +
     band("rvSlowPart", O + paceTo(m.t2) + corner + `L${endOf(tB)}` + paceBack(tB) + "Z", m.slow) +
     band("rvSlowFull", O + paceTo(tB) + corner + `L${P(tMax, 0)}Z`, m.slow) +
-    `<path class="rvPace" d="${[tA, m.t1, m.t2, tB].map((ta) => S + paceTo(ta)).join("")}"><title>${__WEBUI_TEXT__("runtime.graph_pace_title")}</title></path>` +
+    `<path class="rvPace" d="${[tA, m.t1, m.t2, tB].map((ta) => S + paceTo(ta)).join("")}"><title>${__WEBUI_HTML__("runtime.graph_pace_title")}</title></path>` +
     "</g>" +
     marks +
     (compact && !hatch
@@ -5277,7 +5518,7 @@ function flowLayer(flow, X, L, R, top, bottom) {
     [max / 2, max]
       .map(
         (v) =>
-          `<path class="rvGrid rvFlowGrid" d="M${L} ${Y(v)}H${R}"/><text class="rvLbl rvHalo" x="${R - 2}" y="${Y(v) - 3}" text-anchor="end">${v + __WEBUI_TEXT__("runtime.g_s")}</text>`,
+          `<path class="rvGrid rvFlowGrid" d="M${L} ${Y(v)}H${R}"/><text class="rvLbl rvHalo" x="${R - 2}" y="${Y(v) - 3}" text-anchor="end">${escHtml(withUnit(num(v), UNIT.gPerS))}</text>`,
       )
       .join("")
   );
@@ -5293,7 +5534,7 @@ function escHtml(text) {
 // it. Too wide for either side of a narrow chart, it moves its last two parts
 // (the reading) to a second line, and if still too wide it sits above or
 // below the handle, on the roomier side, kept within the chart's width (in
-// the units of the chart's own coordinates).
+// the units of the chart's own coordinates). The text is escaped markup.
 function placePill(pill, text, x, y) {
   const [rect, label] = pill.children,
     svg = pill.ownerSVGElement,
@@ -5424,7 +5665,7 @@ function positionPresetScrub(host) {
       stop >= m.wall
         ? __WEBUI_TEXT__("runtime.max_time")
         : verdictLabel(tArr < m.t1 - 0.5 ? "fast" : tArr > m.t2 + 0.5 ? "slow" : "on_recipe"),
-    values = [+m.goal.toFixed(1), tArr.toFixed(1), verdict, w.toFixed(1), stop.toFixed(1)],
+    values = [+m.goal.toFixed(1), num(tArr, 1), verdict, num(w, 1), num(stop, 1)],
     text = sub(
       Math.abs(w - m.goal) < 0.05
         ? __WEBUI_TEXT__("runtime.graph_readout_target")
@@ -5437,7 +5678,7 @@ function positionPresetScrub(host) {
   shot.setAttribute("d", v.pace(tArr, stop));
   handle.setAttribute("cx", hx.toFixed(2));
   handle.setAttribute("cy", v.Y(w).toFixed(2));
-  placePill(pill, sub(__WEBUI_TEXT__("runtime.graph_cut_pill"), values), hx, v.Y(w));
+  placePill(pill, escHtml(sub(__WEBUI_TEXT__("runtime.graph_cut_pill"), values)), hx, v.Y(w));
   g.setAttribute("aria-valuenow", stop.toFixed(1));
   g.setAttribute("aria-valuetext", text);
   if (host._readout) host._readout.textContent = text;
@@ -5553,7 +5794,7 @@ function updateRuleChartFromStatus(s) {
 }
 
 function ms(m, n) {
-  return m != null ? (m / 1000).toFixed(n) : "—";
+  return m != null ? num(m / 1000, n) : "—";
 }
 let homeFrame = null,
   homeStale = true,
@@ -6224,7 +6465,7 @@ function revealShotClockFinish() {
     );
   };
   if (!f.animation)
-    return Math.abs(ms(f.elapsed, 1) - ms(shotFrame.card.elapsedMs, 1)) < 0.15
+    return Math.abs(f.elapsed - shotFrame.card.elapsedMs) < 150
       ? void (shotClockFinish = null)
       : fade(1, revealShotClockFinish);
   if (f.animation.playState !== "finished") return;
@@ -6259,7 +6500,7 @@ function scheduleShotClock() {
       paintUiStream();
       return;
     }
-    heroNum(shotClock.id, ms(elapsed, 1) + __WEBUI_TEXT__("runtime.s_2"));
+    heroNum(shotClock.id, ms(elapsed, 1), UNIT.s);
     if (shotFsActive) liveShotNums(true);
     scheduleShotClock();
   });
@@ -6325,6 +6566,16 @@ const APP_SETTING_KEYS = {
   // Stored as an opt-in so Home's preset list starts locked.
   presetUnlocked: "obbwAppPresetUnlocked",
 };
+// The saved language, or "" to follow the browser; false when it was not saved.
+function saveLanguage(tag) {
+  try {
+    if (tag) localStorage.setItem("obbwLanguage", tag);
+    else localStorage.removeItem("obbwLanguage");
+    return true;
+  } catch {
+    return false;
+  }
+}
 function appSetting(k) {
   try {
     return localStorage.getItem(APP_SETTING_KEYS[k]) === "1";
@@ -6755,8 +7006,8 @@ function heroSlide(r, mode) {
         : r.cutLineG > 0 && r.cutLineG < r.goalG
           ? __WEBUI_TEXT__("runtime.cut_stopped_early")
           : "",
-    num = (v, u, c = "") =>
-      Number.isFinite(v) ? `<b class="${c}">${fixed(Math.max(0, v))}<small>${u}</small></b>` : "";
+    figure = (v, u, c = "") =>
+      Number.isFinite(v) ? `<b class="${c}">${smallUnit(fixed(Math.max(0, v)), u)}</b>` : "";
   s.className = "shotHero heroSlide";
   // The deck's cards take the hero's own look and colour rules.
   s.dataset.hero = mode;
@@ -6772,17 +7023,13 @@ function heroSlide(r, mode) {
   s.setAttribute("aria-roledescription", __WEBUI_TEXT__("home.deck_slide"));
   s.innerHTML = `<div class="heroBody"><p class="heroLabel"><span class="heroDot" aria-hidden="true"></span><span>${
     kind === "max_time"
-      ? __WEBUI_TEXT__("runtime.max_time")
+      ? __WEBUI_HTML__("runtime.max_time")
       : kind
-        ? verdictLabel(kind)
-        : __WEBUI_TEXT__("home.hero_last_shot")
-  }</span><span>${r.presetName ? " · " + escHtml(r.presetName) : ""}</span>${
-    cut ? `<span class="heroPills"><span class="heroPill">${cut}</span></span>` : ""
-  }</p><div class="heroNums">${num(r.durationS, __WEBUI_TEXT__("runtime.s_2"), "heroTime")}${num(
-    r.avgFlowGS,
-    __WEBUI_TEXT__("runtime.g_s"),
-    "heroFlow",
-  )}<p class="heroNum">${num(r.actualG, __WEBUI_TEXT__("runtime.g_2"))}</p></div><div class="heroChart${mode === "technical" ? " shotPresetChart" : ""}" role="img"></div></div>`;
+        ? escHtml(verdictLabel(kind))
+        : __WEBUI_HTML__("home.hero_last_shot")
+  }</span><span>${r.presetName ? " · " + escHtml(presetLabel(r.presetName)) : ""}</span>${
+    cut ? `<span class="heroPills"><span class="heroPill">${escHtml(cut)}</span></span>` : ""
+  }</p><div class="heroNums">${figure(r.durationS, UNIT.s, "heroTime")}${figure(r.avgFlowGS, UNIT.gPerS, "heroFlow")}<p class="heroNum">${figure(r.actualG, UNIT.g)}</p></div><div class="heroChart${mode === "technical" ? " shotPresetChart" : ""}" role="img"></div></div>`;
   return s;
 }
 function renderHeroDeck() {
@@ -7050,7 +7297,7 @@ function offlineViewNote() {
   const at = offlineCopy()?.at;
   message(
     sub(__WEBUI_TEXT__("runtime.offline_view_note"), [
-      at ? new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—",
+      at ? formatDate(at, { dateStyle: "medium", timeStyle: "short" }) : "—",
     ]),
   );
 }
@@ -7236,29 +7483,26 @@ function renderShotHero(d) {
     });
   hero.hidden = false;
   hero.classList.toggle("live", !!d.live);
-  t("Preset", d.presetName && d.presetName !== "—" ? " · " + d.presetName : "");
+  t("Preset", d.presetName && d.presetName !== "—" ? " · " + presetLabel(d.presetName) : "");
   const noScale = d.scaleAvailable === false;
   const label = heroNum(
     "Weight",
-    est !== null
-      ? "~" + est + __WEBUI_TEXT__("runtime.g_2")
+    ...(est !== null
+      ? ["~" + num(est), UNIT.g]
       : sl && sl.state === "finished"
-        ? __WEBUI_TEXT__("runtime.weight_unknown")
+        ? [__WEBUI_TEXT__("runtime.weight_unknown")]
         : noScale
-          ? ms(d.clockMs, 1) + __WEBUI_TEXT__("runtime.s_2")
+          ? [ms(d.clockMs, 1), UNIT.s]
           : wt === null
-            ? "—"
-            : fixed(wt) + __WEBUI_TEXT__("runtime.g_2"),
+            ? ["—"]
+            : [fixed(wt), UNIT.g]),
   );
   const chip = (id, v) => {
     const e = $("shotHero" + id);
     e.hidden = !v;
     e.textContent = v || "";
   };
-  heroNum(
-    "Elapsed",
-    (!noScale || est !== null) && ms(d.clockMs, 1) + __WEBUI_TEXT__("runtime.s_2"),
-  );
+  heroNum("Elapsed", (!noScale || est !== null) && ms(d.clockMs, 1), UNIT.s);
   // Live flow: the chart's own, averaged over its last second; none during a
   // touch hold or once stale. A finished shot shows its average.
   const fi = model ? model.flowCurve.findLastIndex(Number.isFinite) : -1,
@@ -7275,13 +7519,13 @@ function renderShotHero(d) {
   // A finished card fades the live flow into its average; the finalize window,
   // with no average yet, keeps the last live flow on the card.
   const fe = $("shotHeroFlow"),
-    ft = Number.isFinite(flow) && Math.max(0, flow).toFixed(1) + __WEBUI_TEXT__("runtime.g_s");
+    ft = Number.isFinite(flow) && num(Math.max(0, flow), 1);
   if (d.live && ft) heroLive.flow = ft;
   const ftHold = ft || (d.holdLive && heroLive.flow) || "";
   heroFadeSwap(
     fe,
-    () => heroNum("Flow", ftHold),
-    !d.live && ftHold !== (!fe.hidden && fe.textContent),
+    () => heroNum("Flow", ftHold, UNIT.gPerS),
+    !d.live && (ftHold && withUnit(ftHold, UNIT.gPerS)) !== (!fe.hidden && fe.textContent),
   );
   chip("Touch", !noScale && d.live && d.touchHold && __WEBUI_TEXT__("home.hero_touch_hold"));
   // Pills say how the cut line ended the shot when not at the target.
@@ -7306,13 +7550,12 @@ function renderShotHero(d) {
         ? __WEBUI_TEXT__("home.hero_no_scale")
         : d.live
           ? {
-              auto: __WEBUI_TEXT__("runtime.bbw"),
               timer_only: __WEBUI_TEXT__("runtime.timer_only"),
               manual: __WEBUI_TEXT__("runtime.manual"),
               rinse: __WEBUI_TEXT__("runtime.rinse"),
             }[(d.shotType || "").toLowerCase()] || ""
           : formatShotEnded(d.endReason, d.verdict);
-  chip("Mode", !kind && !cut && mode !== "—" && mode !== __WEBUI_TEXT__("runtime.bbw") && mode);
+  chip("Mode", !kind && !cut && mode !== "—" && mode);
   $("shotHeroPills").hidden = ["Cut", "Touch", "Mode"].every((id) => $("shotHero" + id).hidden);
   const m = d.live
       ? liveRuleModel
@@ -7383,18 +7626,19 @@ function renderShotHero(d) {
   if (shotFsActive) renderLiveShot(d, model, noScale ? null : m, tint);
 }
 // Hero numbers swap with a quick fade; a value arriving mid-fade replaces the pending one.
-// Numbers keep their full text; a trailing unit is set smaller. Unchanged
-// values (the per-frame clock) leave the DOM alone.
-function heroNum(id, v) {
+// Numbers keep their full text; a unit is set smaller. Unchanged values (the
+// per-frame clock) leave the DOM alone.
+function heroNum(id, v, unit) {
   const e = $("shotHero" + id),
-    [, n, u = ""] = /^(.*\d)(\s?(?:g\/s|[gs]))$/.exec(v || "") || [0, v || ""];
+    text = v ? (unit ? withUnit(v, unit) : v) : "";
   e.hidden = !v;
-  if (e.textContent === n + u) return v;
+  if (e.textContent === text) return text;
   const pill = id === "Elapsed" && $("heroDeckDots")?.firstChild;
-  if (pill) pill.textContent = n + u;
-  e.replaceChildren(n);
-  if (u) e.append(Object.assign(document.createElement("small"), { textContent: u }));
-  return v;
+  if (pill) pill.textContent = text;
+  e.replaceChildren(v || "");
+  if (v && unit)
+    e.append(Object.assign(document.createElement("small"), { textContent: unitSpace + unit }));
+  return text;
 }
 function heroFadeSwap(e, set, fade) {
   if (e.fade) return void (e.fade.set = set);
@@ -7499,7 +7743,7 @@ function heroStateText(d, tint, m, el, mode) {
   const suffix = note ? " · " + note : "";
   if (tint !== "slow") {
     if (tint === "on_recipe" && mode === "forecast" && d.tintPct >= 50 && d.fcEndMs > 0)
-      return "~" + ms(d.fcEndMs, 0) + __WEBUI_TEXT__("runtime.s_2") + suffix;
+      return "~" + withUnit(ms(d.fcEndMs, 0), UNIT.s) + suffix;
     return null; // caller falls back to the stock labels
   }
   const q = d.averageFlowGps,
@@ -7685,7 +7929,7 @@ function placeHeroCursor(host) {
   g.children[1].setAttribute("cy", v.Y(w).toFixed(2));
   placePill(
     g.children[2],
-    sub(__WEBUI_TEXT__("runtime.shot_cursor_pill"), [t.toFixed(1), w.toFixed(1)]),
+    sub(__WEBUI_HTML__("runtime.shot_cursor_pill"), [num(t, 1), num(w, 1)]),
     v.X(t),
     v.Y(w),
   );
@@ -7760,10 +8004,7 @@ function renderHeroChart(host, model, m, goal, label, d) {
       `</g><path d="${path(line)}" fill="none" ${stroke} stroke-opacity=".7" stroke-width="1.5" stroke-dasharray="4 3"/>`;
     // A faint hatch over the no-cut delay.
     hatch.style.width = X(m.prot).toFixed(2) + "%";
-    over.push(
-      put("xl", String(m.t1), X(m.t1)),
-      put("xl", m.t2 + __WEBUI_TEXT__("runtime.s_2"), X(m.t2)),
-    );
+    over.push(put("xl", num(m.t1), X(m.t1)), put("xl", withUnit(num(m.t2), UNIT.s), X(m.t2)));
     // The upper and lower holds are named where the cut line holds them.
     if (m.mode === "active" && m.ceil > m.goal)
       over.push(
@@ -7864,10 +8105,10 @@ function renderHeroChart(host, model, m, goal, label, d) {
 // Without a shot it shows the active preset, ready for the next one.
 function renderLiveShot(d, model, m = liveRuleModel, tint = "neutral") {
   const host = $("liveShotGraph"),
-    name =
+    name = presetLabel(
       (d && d.presetName !== "—" && d.presetName) ||
-      presetState.items.find((p) => p.id === presetState.activeId)?.name ||
-      "";
+        presetState.items.find((p) => p.id === presetState.activeId)?.name,
+    );
   $("liveShot").dataset.tint = tint;
   $("liveShot").classList.toggle("live", !!d?.live);
   liveShotNums(!!d);
@@ -7944,10 +8185,10 @@ function liveShotNums(on) {
 // chart's flows, and the previous shots of the hero deck. A finished shot
 // lists its facts in place of the tiles.
 function liveShotDash(d, model, m) {
-  const num = (v, u) => (Number.isFinite(v) ? fixed(v) + `<small>${u}</small>` : "—"),
+  const figure = (v, u) => (Number.isFinite(v) ? smallUnit(fixed(v), u) : "—"),
     strong = (v, signed) => `<strong>${(signed && v >= 0 ? "+" : "") + fixed(v)}</strong>`,
     tile = (label, v, s = "") =>
-      `<p class="lsCard"><small>${label}</small><b>${v}</b><span>${s}</span></p>`,
+      `<p class="lsCard"><small>${escHtml(label)}</small><b>${v}</b><span>${s}</span></p>`,
     p = presetState.items.find((x) => x.id === presetState.activeId),
     goal = (d && d.goal) || m?.goal,
     w = typeof d?.weight === "number" ? d.weight : null,
@@ -7968,18 +8209,18 @@ function liveShotDash(d, model, m) {
   $("liveShotToGo").innerHTML = !goal
     ? ""
     : d?.live && w !== null
-      ? sub(__WEBUI_TEXT__("shell.live_to_go"), [strong(Math.max(0, goal - w))])
-      : sub(__WEBUI_TEXT__("runtime.graph_target"), [goal.toFixed(1)]) +
+      ? sub(__WEBUI_HTML__("shell.live_to_go"), [strong(Math.max(0, goal - w))])
+      : sub(__WEBUI_HTML__("runtime.graph_target"), [num(goal, 1)]) +
         (done && w !== null ? " " + strong(w - goal, true) : "");
   $("liveShotRatioNow").textContent = ratio;
   $("liveShotEnds").innerHTML =
     d?.live && end
-      ? sub(__WEBUI_TEXT__("shell.live_ends"), [`<strong>${Math.round(end)}</strong>`])
+      ? sub(__WEBUI_HTML__("shell.live_ends"), [`<strong>${Math.round(end)}</strong>`])
       : !prev
         ? ""
         : done
-          ? sub(__WEBUI_TEXT__("shell.live_vs_last"), [strong(end - prev.durationS, true)])
-          : sub(__WEBUI_TEXT__("shell.live_last"), [strong(prev.durationS)]);
+          ? sub(__WEBUI_HTML__("shell.live_vs_last"), [strong(end - prev.durationS, true)])
+          : sub(__WEBUI_HTML__("shell.live_last"), [strong(prev.durationS)]);
   // The bar spans 6 s on each side of the window: 12% / 76% / 12%.
   dot.hidden = !end || !m?.t1;
   if (!dot.hidden)
@@ -7996,15 +8237,21 @@ function liveShotDash(d, model, m) {
         ),
       ) + "%";
   $("liveShotWindow").innerHTML = m?.t1
-    ? `<span>${m.t1} s</span><span>${__WEBUI_TEXT__("shell.live_window")}</span><span>${m.t2} s</span>`
+    ? [
+        withUnit(num(m.t1), UNIT.s),
+        __WEBUI_TEXT__("shell.live_window"),
+        withUnit(num(m.t2), UNIT.s),
+      ]
+        .map((text) => `<span>${escHtml(text)}</span>`)
+        .join("")
     : "";
   tiles.classList.toggle("done", done);
   tiles.innerHTML = done
-    ? tile(__WEBUI_TEXT__("runtime.avg_flow"), num(d.averageFlowGps, " g/s")) +
-      tile(__WEBUI_TEXT__("runtime.max_flow"), num(peak, " g/s")) +
+    ? tile(__WEBUI_TEXT__("runtime.avg_flow"), figure(d.averageFlowGps, UNIT.gPerS)) +
+      tile(__WEBUI_TEXT__("runtime.max_flow"), figure(peak, UNIT.gPerS)) +
       tile(__WEBUI_TEXT__("runtime.ratio"), ratio || "—") +
-      tile(__WEBUI_TEXT__("runtime.drip"), num(w === null ? NaN : w - cutCg / 100, " g")) +
-      tile(__WEBUI_TEXT__("admin.first_drop"), num(drop, " s")) +
+      tile(__WEBUI_TEXT__("runtime.drip"), figure(w === null ? NaN : w - cutCg / 100, UNIT.g)) +
+      tile(__WEBUI_TEXT__("admin.first_drop"), figure(drop, UNIT.s)) +
       tile(
         __WEBUI_TEXT__("shell.live_last_shots"),
         heroDeck.older?.map((r) => Math.round(r.durationS)).join(" · ") || "—",
@@ -8012,9 +8259,9 @@ function liveShotDash(d, model, m) {
     : tile(__WEBUI_TEXT__("shell.flow"), heroCopy(!!d, "Flow")) +
       tile(
         __WEBUI_TEXT__("runtime.max_flow"),
-        num(peak, " g/s"),
+        figure(peak, UNIT.gPerS),
         peak
-          ? sub(__WEBUI_TEXT__("shell.live_at"), [
+          ? sub(__WEBUI_HTML__("shell.live_at"), [
               strong(d.wAtMs[model.flowCurve.indexOf(peak)] / 1e3 - 0.5),
             ])
           : "",
@@ -8023,13 +8270,13 @@ function liveShotDash(d, model, m) {
         __WEBUI_TEXT__("runtime.ratio"),
         Number.isFinite(drop) && ratio ? ratio : "—",
         p?.doseG > 0 && goal
-          ? sub(__WEBUI_TEXT__("shell.live_target_ratio"), [fixed(goal / p.doseG)])
+          ? sub(__WEBUI_HTML__("shell.live_target_ratio"), [fixed(goal / p.doseG)])
           : "",
       ) +
       tile(
         __WEBUI_TEXT__("admin.first_drop"),
-        num(drop, " s"),
-        prev?.firstDropS ? sub(__WEBUI_TEXT__("shell.live_last"), [strong(prev.firstDropS)]) : "",
+        figure(drop, UNIT.s),
+        prev?.firstDropS ? sub(__WEBUI_HTML__("shell.live_last"), [strong(prev.firstDropS)]) : "",
       );
 }
 // Grind hint card: the firmware decides (state, direction, tier, size,
@@ -8050,11 +8297,8 @@ function grindHintView(p) {
       cls: { checking: "isCheck", vary: "isSpread" }[h.state] || (fine ? "isFast" : "isSlow"),
       level: at(level),
       band: [at(c - h.bandS), 100 - at(c + h.bandS)],
-      axis: [n(t1) + " s", n(c), n(t2) + " s"],
-      shots:
-        h.shots === 1
-          ? __WEBUI_TEXT__("runtime.grind_shots_one")
-          : sub(__WEBUI_TEXT__("runtime.grind_shots"), [h.shots]),
+      axis: [withUnit(num(n(t1)), UNIT.s), num(n(c)), withUnit(num(n(t2)), UNIT.s)],
+      shots: plural(__WEBUI_TEXT__("runtime.grind_shots"), h.shots),
       relearn: h.state !== "checking",
     };
   if (h.state === "vary")
@@ -8112,7 +8356,7 @@ function grindHintView(p) {
     text:
       h.shots === 1
         ? sub(__WEBUI_TEXT__("runtime.grind_text_one"), [n(p.goalWeightG), n(level), n(t1), n(t2)])
-        : sub(__WEBUI_TEXT__("runtime.grind_text"), [h.shots, n(level), n(t1), n(t2), n(c)]),
+        : plural(__WEBUI_TEXT__("runtime.grind_text"), h.shots, n(level), n(t1), n(t2), n(c)),
   });
 }
 function renderHomeCards() {
@@ -8154,7 +8398,12 @@ function renderHomeCards() {
 async function startNewCoffee(id = presetState.activeId) {
   const p = presetState.items.find((x) => x.id === id),
     text =
-      p && sub(__WEBUI_TEXT__("settings.new_coffee_confirm"), [p.name, p.shotStats?.total || 0]);
+      p &&
+      plural(
+        __WEBUI_TEXT__("settings.new_coffee_confirm"),
+        p.shotStats?.total || 0,
+        presetLabel(p.name),
+      );
   if (p && (await askConfirm(text, __WEBUI_TEXT__("settings.new_coffee"))))
     command("/api/v1/presets", { action: "new_coffee", id });
 }
@@ -8185,7 +8434,7 @@ function shotStatsLine(p) {
   const st = p && p.shotStats,
     n = (v) => +(+v).toFixed(1);
   return st && st.n >= 3
-    ? sub(__WEBUI_TEXT__("runtime.shot_stats_line"), [st.n, n(st.minS), n(st.maxS), n(st.medianS)])
+    ? plural(__WEBUI_TEXT__("runtime.shot_stats_line"), st.n, n(st.minS), n(st.maxS), n(st.medianS))
     : "";
 }
 function clearShotHero() {
@@ -8481,34 +8730,34 @@ const CLEAN_STAGE = {
 // and its result when the barista changes it ([instruction, detail]).
 const CLEAN_GROUP = {
   blind_cleaner: [
-    __WEBUI_TEXT__("runtime.clean_group_cleaner"),
-    __WEBUI_TEXT__("runtime.clean_group_cleaner_sub"),
-    __WEBUI_TEXT__("runtime.clean_arm_cleaner"),
-    __WEBUI_TEXT__("runtime.clean_arm_cleaner_lead"),
-    __WEBUI_TEXT__("runtime.clean_arm_cleaner_item"),
-    __WEBUI_TEXT__("runtime.clean_locked_in"),
+    __WEBUI_HTML__("runtime.clean_group_cleaner"),
+    __WEBUI_HTML__("runtime.clean_group_cleaner_sub"),
+    __WEBUI_HTML__("runtime.clean_arm_cleaner"),
+    __WEBUI_HTML__("runtime.clean_arm_cleaner_lead"),
+    __WEBUI_HTML__("runtime.clean_arm_cleaner_item"),
+    __WEBUI_HTML__("runtime.clean_locked_in"),
   ],
   none: [
-    __WEBUI_TEXT__("runtime.clean_group_none"),
-    __WEBUI_TEXT__("runtime.clean_group_none_sub"),
-    __WEBUI_TEXT__("runtime.clean_arm_none"),
-    __WEBUI_TEXT__("runtime.clean_arm_none_lead"),
-    __WEBUI_TEXT__("runtime.clean_arm_none_item"),
-    __WEBUI_TEXT__("runtime.clean_portafilter_out"),
+    __WEBUI_HTML__("runtime.clean_group_none"),
+    __WEBUI_HTML__("runtime.clean_group_none_sub"),
+    __WEBUI_HTML__("runtime.clean_arm_none"),
+    __WEBUI_HTML__("runtime.clean_arm_none_lead"),
+    __WEBUI_HTML__("runtime.clean_arm_none_item"),
+    __WEBUI_HTML__("runtime.clean_portafilter_out"),
   ],
   blind_clean: [
-    __WEBUI_TEXT__("runtime.clean_group_clean"),
-    __WEBUI_TEXT__("runtime.clean_group_clean_sub"),
-    __WEBUI_TEXT__("runtime.clean_arm_clean"),
-    __WEBUI_TEXT__("runtime.clean_arm_clean_lead"),
-    __WEBUI_TEXT__("runtime.clean_arm_clean_item"),
-    __WEBUI_TEXT__("runtime.clean_locked_in"),
+    __WEBUI_HTML__("runtime.clean_group_clean"),
+    __WEBUI_HTML__("runtime.clean_group_clean_sub"),
+    __WEBUI_HTML__("runtime.clean_arm_clean"),
+    __WEBUI_HTML__("runtime.clean_arm_clean_lead"),
+    __WEBUI_HTML__("runtime.clean_arm_clean_item"),
+    __WEBUI_HTML__("runtime.clean_locked_in"),
   ],
   regular: [
     null,
     null,
-    __WEBUI_TEXT__("runtime.clean_arm_regular"),
-    __WEBUI_TEXT__("runtime.clean_arm_regular_lead"),
+    __WEBUI_HTML__("runtime.clean_arm_regular"),
+    __WEBUI_HTML__("runtime.clean_arm_regular_lead"),
   ],
 };
 let cleanBox = null,
@@ -8542,15 +8791,15 @@ function cleanGroupSvg(kind) {
   }
   return `<svg viewBox="0 0 64 54" aria-hidden="true">${g}</svg>`;
 }
-const cleanSecs = (s) => sub(__WEBUI_TEXT__("runtime.clean_secs"), [s]);
+const cleanSecs = (s) => sub(__WEBUI_HTML__("runtime.clean_secs"), [s]);
 function cleanAgo(utc) {
   if (!utc) return "";
   const days = Math.floor((Date.now() / 1000 - utc) / 86400);
   return days < 1
-    ? __WEBUI_TEXT__("runtime.clean_today")
+    ? __WEBUI_HTML__("runtime.clean_today")
     : days < 2
-      ? __WEBUI_TEXT__("runtime.clean_yesterday")
-      : sub(__WEBUI_TEXT__("runtime.clean_days_ago"), [days]);
+      ? __WEBUI_HTML__("runtime.clean_yesterday")
+      : plural(__WEBUI_HTML__("runtime.clean_days_ago"), days);
 }
 // One frame of the sheet: head and body for the firmware's status, or for a
 // client page (intro, stop question, end).
@@ -8566,17 +8815,19 @@ function cleanRender(c, paddleOn) {
         ? Math.max(0, cleanClock.end - Date.now())
         : c.leftS * 1e3,
     leftS = Math.ceil(leftMs / 1e3),
-    [name, title] = CLEAN_STAGE[S.name],
+    stageText = (x) => CLEAN_STAGE[x.name].map(escHtml),
+    [name, title] = stageText(S),
     multi = S.cycles > 1,
     cyc = multi ? `${st.cycle + 1}<i> / ${S.cycles}</i>` : "",
     idle = latch ? st.armedOff : !st.water,
-    head = sub(__WEBUI_TEXT__("runtime.clean_head_stage"), [st.stage + 1, stages.length]);
+    heading = (b) => `${__WEBUI_HTML__("runtime.clean_head")} · <b>${b}</b>`,
+    head = heading(sub(__WEBUI_HTML__("runtime.clean_step_of"), [st.stage + 1, stages.length]));
   const steps = (done) =>
     '<ol class="cleanSteps">' +
     stages
       .map(
         (x, i) =>
-          `<li class="${done || i < st.stage ? "done" : i === st.stage ? "now" : ""}">${i + 1} · ${CLEAN_STAGE[x.name][0]}</li>`,
+          `<li class="${done || i < st.stage ? "done" : i === st.stage ? "now" : ""}">${i + 1} · ${stageText(x)[0]}</li>`,
       )
       .join("") +
     "</ol>";
@@ -8584,21 +8835,21 @@ function cleanRender(c, paddleOn) {
   const group = (kind, change) => {
     const G = CLEAN_GROUP[kind];
     return `<div class="cleanGroup${change ? " change" : ""}">${cleanGroupSvg(kind)}<div>${
-      change ? "" : `<small>${__WEBUI_TEXT__("runtime.clean_in_group")}</small>`
+      change ? "" : `<small>${__WEBUI_HTML__("runtime.clean_in_group")}</small>`
     }<strong>${G[change ? 2 : 0]}</strong><span>${sub(G[change ? 3 : 1], [P.doseG])}</span></div></div>`;
   };
   const ctrl = (text, wait) => {
     const [on, label] = latch
       ? [
           paddleOn,
-          paddleOn ? __WEBUI_TEXT__("runtime.clean_on") : __WEBUI_TEXT__("runtime.clean_off"),
+          paddleOn ? __WEBUI_HTML__("runtime.clean_on") : __WEBUI_HTML__("runtime.clean_off"),
         ]
       : reed
         ? [
             st.water,
-            st.water ? __WEBUI_TEXT__("runtime.clean_water") : __WEBUI_TEXT__("runtime.clean_idle"),
+            st.water ? __WEBUI_HTML__("runtime.clean_water") : __WEBUI_HTML__("runtime.clean_idle"),
           ]
-        : [false, __WEBUI_TEXT__("runtime.clean_button")];
+        : [false, __WEBUI_HTML__("runtime.clean_button")];
     return `<div class="cleanPaddle${wait ? " wait" : ""}" role="status"><span class="pdl${on ? " on" : ""}">${label}</span><span>${text}</span></div>`;
   };
   const list = (items) =>
@@ -8614,7 +8865,7 @@ function cleanRender(c, paddleOn) {
       )
       .join("") +
     "</div>";
-  const stop = acts([["stop", "ask", __WEBUI_TEXT__("runtime.clean_stop")]]);
+  const stop = acts([["stop", "ask", __WEBUI_HTML__("runtime.clean_stop")]]);
   const count = (big, right, bar, rest, total) =>
     `<div class="cleanCount"><b>${big}</b>${right}</div><div class="cleanBar${rest ? " rest" : ""}" data-w="${bar}"${
       total ? ` data-total="${total}" data-s="${leftS}"` : ""
@@ -8628,48 +8879,49 @@ function cleanRender(c, paddleOn) {
         "</ol>"
       : "");
   const cycleText = multi
-    ? sub(__WEBUI_TEXT__("runtime.clean_cycle_of"), [st.cycle + 1, S.cycles])
-    : name.toLowerCase();
+    ? sub(__WEBUI_HTML__("runtime.clean_cycle_of"), [st.cycle + 1, S.cycles])
+    : name.toLocaleLowerCase(localeTag);
   const titled = (t) => `<h2 class="cleanTitle">${t}</h2>`;
   if (cleanPage === "intro") {
     const total = stages.reduce((n, x) => n + x.cycles * (x.pumpMs + x.restMs), 0) / 1000,
       presses = stages.reduce((n, x) => n + x.cycles, 0);
     return [
-      __WEBUI_TEXT__("runtime.clean_head"),
-      titled(__WEBUI_TEXT__("runtime.clean_intro_title")) +
-        `<p class="cleanLead">${sub(
+      __WEBUI_HTML__("runtime.clean_head"),
+      titled(__WEBUI_HTML__("runtime.clean_intro_title")) +
+        `<p class="cleanLead">${plural(
           latch
-            ? __WEBUI_TEXT__("runtime.clean_intro_latch")
+            ? __WEBUI_HTML__("runtime.clean_intro_latch")
             : reed
-              ? __WEBUI_TEXT__("runtime.clean_intro_reed")
-              : __WEBUI_TEXT__("runtime.clean_intro_guide"),
-          [Math.ceil(total / 60) + 1, presses],
+              ? __WEBUI_HTML__("runtime.clean_intro_reed")
+              : __WEBUI_HTML__("runtime.clean_intro_guide"),
+          Math.ceil(total / 60) + 1,
+          presses,
         )}</p>` +
         '<ol class="cleanPlan">' +
         stages
           .map((x, i) => {
             const t =
               x.cycles > 1
-                ? sub(__WEBUI_TEXT__("runtime.clean_plan_cycles"), [x.cycles, x.pumpMs / 1000])
+                ? sub(__WEBUI_HTML__("runtime.clean_plan_cycles"), [x.cycles, x.pumpMs / 1000])
                 : x.group === "none"
-                  ? sub(__WEBUI_TEXT__("runtime.clean_plan_no_pf"), [x.pumpMs / 1000])
+                  ? sub(__WEBUI_HTML__("runtime.clean_plan_no_pf"), [x.pumpMs / 1000])
                   : x.restMs
-                    ? sub(__WEBUI_TEXT__("runtime.clean_plan_soak"), [
+                    ? sub(__WEBUI_HTML__("runtime.clean_plan_soak"), [
                         x.pumpMs / 1000,
                         x.restMs / 1000,
                       ])
                     : cleanSecs(x.pumpMs / 1000);
-            return `<li><b>${i + 1}</b>${CLEAN_STAGE[x.name][0]}<span>${t}</span></li>`;
+            return `<li><b>${i + 1}</b>${stageText(x)[0]}<span>${t}</span></li>`;
           })
           .join("") +
         "</ol>" +
-        `<p class="cleanNote">${sub(__WEBUI_TEXT__("runtime.clean_intro_need"), [P.doseG])}</p>` +
+        `<p class="cleanNote">${sub(__WEBUI_HTML__("runtime.clean_intro_need"), [P.doseG])}</p>` +
         (c.lastUtc
-          ? `<p class="cleanNote">${sub(__WEBUI_TEXT__("runtime.clean_last"), [cleanAgo(c.lastUtc)])}</p>`
+          ? `<p class="cleanNote">${sub(__WEBUI_HTML__("runtime.clean_last"), [cleanAgo(c.lastUtc)])}</p>`
           : "") +
         acts([
-          ["pri", "start", __WEBUI_TEXT__("runtime.clean_start")],
-          ["", "close", __WEBUI_TEXT__("runtime.clean_not_now")],
+          ["pri", "start", __WEBUI_HTML__("runtime.clean_start")],
+          ["", "close", __WEBUI_HTML__("runtime.clean_not_now")],
         ]),
     ];
   }
@@ -8679,84 +8931,84 @@ function cleanRender(c, paddleOn) {
     return [
       head,
       '<div class="cleanCenter">' +
-        titled(__WEBUI_TEXT__("runtime.clean_stop_q")) +
+        titled(__WEBUI_HTML__("runtime.clean_stop_q")) +
         `<p class="cleanLead">${
           cleaner
-            ? __WEBUI_TEXT__("runtime.clean_stop_cleaner")
-            : __WEBUI_TEXT__("runtime.clean_stop_rinse")
+            ? __WEBUI_HTML__("runtime.clean_stop_cleaner")
+            : __WEBUI_HTML__("runtime.clean_stop_rinse")
         }</p></div>` +
         acts([
           [
             "yes",
             "stop",
             cleanBusy === "stop"
-              ? __WEBUI_TEXT__("runtime.clean_stopping")
-              : __WEBUI_TEXT__("runtime.clean_stop"),
+              ? __WEBUI_HTML__("runtime.clean_stopping")
+              : __WEBUI_HTML__("runtime.clean_stop"),
           ],
-          ...(can ? [["", "rinse", __WEBUI_TEXT__("runtime.clean_skip_rinse")]] : []),
-          ["", "keep", __WEBUI_TEXT__("runtime.clean_keep")],
+          ...(can ? [["", "rinse", __WEBUI_HTML__("runtime.clean_skip_rinse")]] : []),
+          ["", "keep", __WEBUI_HTML__("runtime.clean_keep")],
         ]),
     ];
   }
   if (cleanPage === "ended") {
     if (st.end === "done")
       return [
-        __WEBUI_TEXT__("runtime.clean_head_done"),
+        heading(__WEBUI_HTML__("runtime.clean_head_done")),
         steps(true) +
           '<div class="cleanDone" aria-hidden="true">✓</div><div class="cleanCenter">' +
-          titled(__WEBUI_TEXT__("runtime.clean_done_title")) +
+          titled(__WEBUI_HTML__("runtime.clean_done_title")) +
           "</div>" +
           group("regular", true) +
           list([
-            ...(latch ? [[!paddleOn, __WEBUI_TEXT__("runtime.clean_paddle_off")]] : []),
-            [false, __WEBUI_TEXT__("runtime.clean_done_shot")],
+            ...(latch ? [[!paddleOn, __WEBUI_HTML__("runtime.clean_paddle_off")]] : []),
+            [false, __WEBUI_HTML__("runtime.clean_done_shot")],
           ]) +
-          acts([["pri", "close", __WEBUI_TEXT__("runtime.clean_finish")]]),
+          acts([["pri", "close", __WEBUI_HTML__("runtime.clean_finish")]]),
       ];
     return [
-      __WEBUI_TEXT__("runtime.clean_head"),
+      __WEBUI_HTML__("runtime.clean_head"),
       '<div class="cleanCenter">' +
-        titled(__WEBUI_TEXT__("runtime.clean_stopped_title")) +
+        titled(__WEBUI_HTML__("runtime.clean_stopped_title")) +
         `<p class="cleanLead">${
           st.end === "stop_unconfirmed"
-            ? __WEBUI_TEXT__("runtime.clean_end_unconfirmed")
+            ? __WEBUI_HTML__("runtime.clean_end_unconfirmed")
             : st.end === "timeout"
-              ? __WEBUI_TEXT__("runtime.clean_end_timeout")
+              ? __WEBUI_HTML__("runtime.clean_end_timeout")
               : st.end === "safety" || st.end === "unexpected_water"
-                ? __WEBUI_TEXT__("runtime.clean_end_safety")
-                : __WEBUI_TEXT__("runtime.clean_end_stopped")
+                ? __WEBUI_HTML__("runtime.clean_end_safety")
+                : __WEBUI_HTML__("runtime.clean_end_stopped")
         }</p></div>` +
-        (latch && paddleOn ? ctrl(__WEBUI_TEXT__("runtime.clean_move_off"), true) : "") +
+        (latch && paddleOn ? ctrl(__WEBUI_HTML__("runtime.clean_move_off"), true) : "") +
         (c.rinseNeeded
-          ? `<p class="cleanNote warn">${__WEBUI_TEXT__("runtime.clean_rinse_needed")}</p>`
+          ? `<p class="cleanNote warn"><b>${__WEBUI_HTML__("runtime.clean_rinse_first")}</b> ${__WEBUI_HTML__("runtime.clean_rinse_why")}</p>`
           : "") +
         acts([
-          ...(c.rinseNeeded ? [["pri", "rinse", __WEBUI_TEXT__("runtime.clean_rinse_now")]] : []),
-          ["", "close", __WEBUI_TEXT__("runtime.clean_close")],
+          ...(c.rinseNeeded ? [["pri", "rinse", __WEBUI_HTML__("runtime.clean_rinse_now")]] : []),
+          ["", "close", __WEBUI_HTML__("runtime.clean_close")],
         ]),
     ];
   }
   const press = latch
     ? ""
     : reed
-      ? __WEBUI_TEXT__("runtime.clean_reed_stops")
-      : __WEBUI_TEXT__("runtime.clean_guide_press_again");
+      ? __WEBUI_HTML__("runtime.clean_reed_stops")
+      : __WEBUI_HTML__("runtime.clean_guide_press_again");
   switch (st.view) {
     case "arm": {
       const G = CLEAN_GROUP[S.group];
       const text = latch
         ? !st.armedOff
-          ? __WEBUI_TEXT__("runtime.clean_arm_off_first")
+          ? __WEBUI_HTML__("runtime.clean_arm_off_first")
           : !st.confirmed
-            ? __WEBUI_TEXT__("runtime.clean_arm_leave_off")
-            : sub(__WEBUI_TEXT__("runtime.clean_arm_go_latch"), [S.pumpMs / 1000])
+            ? __WEBUI_HTML__("runtime.clean_arm_leave_off")
+            : sub(__WEBUI_HTML__("runtime.clean_arm_go_latch"), [S.pumpMs / 1000])
         : st.water
-          ? __WEBUI_TEXT__("runtime.clean_arm_water")
+          ? __WEBUI_HTML__("runtime.clean_arm_water")
           : !st.confirmed
-            ? __WEBUI_TEXT__("runtime.clean_arm_no_press")
+            ? __WEBUI_HTML__("runtime.clean_arm_no_press")
             : reed
-              ? sub(__WEBUI_TEXT__("runtime.clean_arm_go_reed"), [S.pumpMs / 1000])
-              : __WEBUI_TEXT__("runtime.clean_arm_go_guide");
+              ? sub(__WEBUI_HTML__("runtime.clean_arm_go_reed"), [S.pumpMs / 1000])
+              : __WEBUI_HTML__("runtime.clean_arm_go_guide");
       return [
         head,
         steps() +
@@ -8768,8 +9020,8 @@ function cleanRender(c, paddleOn) {
                   [
                     idle,
                     latch
-                      ? __WEBUI_TEXT__("runtime.clean_paddle_off")
-                      : __WEBUI_TEXT__("runtime.clean_group_idle"),
+                      ? __WEBUI_HTML__("runtime.clean_paddle_off")
+                      : __WEBUI_HTML__("runtime.clean_group_idle"),
                   ],
                 ]),
             [st.confirmed, G[4]],
@@ -8777,7 +9029,7 @@ function cleanRender(c, paddleOn) {
           ctrl(text, (st.confirmed && idle) || !idle) +
           acts([
             ...(st.confirmed ? [] : [["pri", "confirm", G[5]]]),
-            ["stop", "ask", __WEBUI_TEXT__("runtime.clean_stop")],
+            ["stop", "ask", __WEBUI_HTML__("runtime.clean_stop")],
           ]),
       ];
     }
@@ -8790,27 +9042,27 @@ function cleanRender(c, paddleOn) {
         total = (st.rest ? S.restMs : S.pumpMs) || 1e3,
         timed = !paused && st.view !== "starting",
         label = paused
-          ? __WEBUI_TEXT__("runtime.clean_paused")
+          ? __WEBUI_HTML__("runtime.clean_paused")
           : st.view === "starting"
-            ? __WEBUI_TEXT__("runtime.clean_starting")
+            ? __WEBUI_HTML__("runtime.clean_starting")
             : pump
-              ? __WEBUI_TEXT__("runtime.clean_pump_on")
+              ? __WEBUI_HTML__("runtime.clean_pump_on")
               : S.name === "dissolve"
-                ? __WEBUI_TEXT__("runtime.clean_soaking")
-                : __WEBUI_TEXT__("runtime.clean_pause");
+                ? __WEBUI_HTML__("runtime.clean_soaking")
+                : __WEBUI_HTML__("runtime.clean_pause");
       const text = paused
         ? latch
           ? st.armedOff
-            ? sub(__WEBUI_TEXT__("runtime.clean_resume_latch"), [cycleText])
-            : __WEBUI_TEXT__("runtime.clean_resume_latch_off")
-          : sub(__WEBUI_TEXT__("runtime.clean_resume_press"), [cycleText, cleanSecs(leftS)])
+            ? sub(__WEBUI_HTML__("runtime.clean_resume_latch"), [cycleText])
+            : __WEBUI_HTML__("runtime.clean_resume_latch_off")
+          : sub(__WEBUI_HTML__("runtime.clean_resume_press"), [cycleText, cleanSecs(leftS)])
         : latch
-          ? __WEBUI_TEXT__("runtime.clean_keep_on")
+          ? __WEBUI_HTML__("runtime.clean_keep_on")
           : !pump
-            ? __WEBUI_TEXT__("runtime.clean_wait_call")
+            ? __WEBUI_HTML__("runtime.clean_wait_call")
             : reed
-              ? __WEBUI_TEXT__("runtime.clean_leave_button")
-              : __WEBUI_TEXT__("runtime.clean_press_at_zero");
+              ? __WEBUI_HTML__("runtime.clean_leave_button")
+              : __WEBUI_HTML__("runtime.clean_press_at_zero");
       return [
         head,
         steps() +
@@ -8837,11 +9089,11 @@ function cleanRender(c, paddleOn) {
           titled(title) +
           count(
             cyc,
-            `<span class="cleanPhase">${__WEBUI_TEXT__("runtime.clean_your_turn")}</span>`,
+            `<span class="cleanPhase">${__WEBUI_HTML__("runtime.clean_your_turn")}</span>`,
             0,
             true,
           ) +
-          ctrl(sub(__WEBUI_TEXT__("runtime.clean_press_start"), [cycleText]), true) +
+          ctrl(sub(__WEBUI_HTML__("runtime.clean_press_start"), [cycleText]), true) +
           (press ? `<p class="cleanNote">${sub(press, [S.pumpMs / 1000])}</p>` : "") +
           stop,
       ];
@@ -8856,15 +9108,15 @@ function cleanRender(c, paddleOn) {
             multi ? cyc : cleanSecs(0),
             `<span class="cleanPhase pump">${
               reed
-                ? __WEBUI_TEXT__("runtime.clean_stopping")
-                : __WEBUI_TEXT__("runtime.clean_press_now")
+                ? __WEBUI_HTML__("runtime.clean_stopping")
+                : __WEBUI_HTML__("runtime.clean_press_now")
             }</span>`,
             100,
           ) +
           ctrl(
             reed
-              ? __WEBUI_TEXT__("runtime.clean_stopping_wait")
-              : __WEBUI_TEXT__("runtime.clean_press_stop"),
+              ? __WEBUI_HTML__("runtime.clean_stopping_wait")
+              : __WEBUI_HTML__("runtime.clean_press_stop"),
             !reed,
           ) +
           stop,
@@ -8874,9 +9126,9 @@ function cleanRender(c, paddleOn) {
         head,
         steps() +
           group(S.group) +
-          titled(__WEBUI_TEXT__("runtime.clean_stuck_title")) +
-          `<p class="cleanNote warn">${__WEBUI_TEXT__("runtime.clean_stuck")}</p>` +
-          ctrl(__WEBUI_TEXT__("runtime.clean_press_stop"), true),
+          titled(__WEBUI_HTML__("runtime.clean_stuck_title")) +
+          `<p class="cleanNote warn"><b>${__WEBUI_HTML__("runtime.clean_press_stop")}</b> ${__WEBUI_HTML__("runtime.clean_stuck_why")}</p>` +
+          ctrl(__WEBUI_HTML__("runtime.clean_press_stop"), true),
       ];
   }
 }
@@ -9292,6 +9544,15 @@ async function command(path, value = {}, soft, okMsg, failMsg, busyId) {
     }
   });
 }
+// What app.js and Settings do with the language; an image with one has none.
+const languages = __LANGUAGE_CHOICE__
+  ? { fetch: fetchLanguage, loadViews: loadViewTexts, note: noteLanguage, save: saveLanguage }
+  : null;
+if (__LANGUAGE_CHOICE__) {
+  applyLanguage();
+  if (globalThis.obbwTexts) localizeShell(globalThis.obbwTexts.shell);
+  document.documentElement.classList.remove("languageLoading");
+}
 export {
   SHELL_FW_VERSION,
   openCleaning,
@@ -9401,7 +9662,16 @@ export {
   settingsStatus,
   initGroupRows,
   renderGroupRows,
+  formatHumanDay,
   formatHumanTime,
+  presetLabel,
+  formatDate,
+  languages,
+  num,
+  percent,
+  plural,
+  withUnit,
+  UNIT,
   deviceLocalSec,
   deviceUtcSec,
   resetNetworkAddressLoaded,
@@ -9460,6 +9730,7 @@ export {
   fadeFill,
   axisLabel,
   formatShotEnded,
+  shotEndedKind,
   wrapTimeEl,
   verdictLabel,
   setEmptyState,

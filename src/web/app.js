@@ -4,7 +4,10 @@ R.paintTheme(R.themeMode());
 // Browsers expose service workers only over HTTPS (e.g. a reverse proxy); the
 // fixed URL is served no-cache with an ETag, so each update check revalidates
 // it and an unchanged worker answers 304.
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+if ("serviceWorker" in navigator)
+  (__LANGUAGE_CHOICE__ ? R.languages.note().catch(() => {}) : Promise.resolve())
+    .then(() => navigator.serviceWorker.register("/sw.js"))
+    .catch(() => {});
 if (R.webUiStandalone())
   R.companionHere()
     .then(R.pushReconcile)
@@ -47,8 +50,9 @@ function viewToPath(view) {
 // A view module carries its own markup, so a view loads in one request. A
 // failed import stays failed for its URL, so a retry asks for a fresh one.
 function fetchView(name) {
-  const file = BUNDLES[name] || name;
-  return import("/js/" + file + ".js" + assetQuery + (viewFails[file] || "")).then(
+  const file = BUNDLES[name] || name,
+    load = () => import("/js/" + file + ".js" + assetQuery + (viewFails[file] || ""));
+  return (__LANGUAGE_CHOICE__ ? R.languages.loadViews().then(load) : load()).then(
     (m) => (m.views ? m.views[name] : m),
     (e) => {
       viewFails[file] = "&retry=" + Math.random();
@@ -152,13 +156,13 @@ async function ensureView(name) {
   if (viewLoads.has(name)) return viewLoads.get(name);
   const load = (async () => {
     const section = document.getElementById("view-" + name);
-    if (!section) throw new Error(__WEBUI_TEXT__("shell.missing_view_section") + name);
+    if (!section) throw new Error("No section for view " + name);
     let mod = name === "home" && __homeModule;
     if (!mod) {
       const boot = bootFetch?.[0] === name && bootFetch[1];
       if (boot) bootFetch = null;
       mod = await (boot || fetchView(name));
-      if (!mod) throw new Error(__WEBUI_TEXT__("shell.missing_secondary_view") + name);
+      if (!mod) throw new Error("No module for view " + name);
       section.innerHTML = mod.markup;
       addNumberKeys(section);
       fitBars(section);

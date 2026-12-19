@@ -10,6 +10,7 @@
 #include "../libraries/EspressoScaleBLE/src/ScaleBleTypes.h"
 #include "../libraries/EspressoScaleBLE/src/ScaleProtocol.h"
 #include "OpenBrewByWeightTimingTypes.h"
+#include "OpenBrewByWeightUtf8.h"
 
 namespace openbrewbyweight {
 
@@ -136,10 +137,10 @@ inline void copyCString(char *destination, size_t capacity, const char *source) 
     destination[0] = '\0';
     return;
   }
-  // Bound the copy and always NUL-terminate. Prefer memcpy over strncpy so
-  // GCC -O2 does not treat intentional truncation as -Wstringop-truncation.
-  size_t n = 0;
-  while (n < capacity - 1 && source[n] != '\0') ++n;
+  // Bound the copy between characters and always NUL-terminate. Prefer memcpy
+  // over strncpy so GCC -O2 does not treat intentional truncation as
+  // -Wstringop-truncation.
+  const size_t n = utf8FittingBytes(source, capacity);
   memcpy(destination, source, n);
   destination[n] = '\0';
 }

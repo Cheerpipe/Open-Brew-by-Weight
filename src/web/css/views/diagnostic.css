@@ -87,7 +87,7 @@ small {
 /* Over the log's corner, clear of its scrollbars; the log is the box's last row. */
 #logEndButton {
   position: absolute;
-  right: 1.1rem;
+  inset-inline-end: 1.1rem;
   bottom: 1.1rem;
   z-index: 2;
   justify-content: center;
@@ -145,7 +145,7 @@ small {
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .logNav[hidden] {
@@ -191,7 +191,7 @@ small {
   }
 
   .logBar > .logChip > :is(.cv, .x) {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   .logNav {
@@ -265,7 +265,8 @@ small {
   place-items: center;
   width: 1.35rem;
   height: 1.35rem;
-  margin: 0 -0.4rem 0 0;
+  margin-block: 0;
+  margin-inline: 0 -0.4rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -370,7 +371,7 @@ small {
    stay centred in what is on screen however far the lines scroll sideways. */
 #log :is(.logMk, .logMark) {
   position: sticky;
-  left: 0;
+  inset-inline-start: 0;
   width: 100cqw;
 }
 
@@ -384,7 +385,7 @@ small {
    it, so the reader always sees which boot they are in. */
 #log .logBoot {
   top: -0.55rem;
-  left: -0.65rem;
+  inset-inline-start: -0.65rem;
   z-index: 1;
   width: calc(100cqw + 1.3rem);
   margin: 0 -0.65rem;

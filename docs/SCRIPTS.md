@@ -15,6 +15,7 @@ flash over USB.
 | Monitor USB serial | `./scripts/dev monitor --port <port> --speed 115200` |
 | Run host tests | `./scripts/dev test normal` |
 | Preview Web UI designs | `./scripts/dev preview` |
+| See what each translation lacks | `./scripts/dev locales` |
 | Lint the Web UI sources | `./scripts/dev test lint` |
 | Fuzz the input parsers | `./scripts/dev test fuzz [--seconds N] [TARGET ...]` |
 | Validate changes | `./scripts/dev validate` |
@@ -123,6 +124,23 @@ compiler. After fixing a finding, add its minimized input there
 (`build-host/fuzz/src/tests/fuzz/fuzz_<target> -minimize_crash=1 <input>`) so
 the fix stays covered.
 
+## Web UI languages
+
+`./scripts/dev locales` reads the files of `src/web/locales/` and needs `node` and
+`python3`, but no `npm ci`. It changes a file only with `--sync`.
+
+| Command | What it does |
+| --- | --- |
+| `./scripts/dev locales` | One line per language: texts translated, missing, outdated, rejected and obsolete |
+| `./scripts/dev locales --detail [LANGUAGE]` | The texts behind those counts, by section, with the English text and what to fix |
+| `./scripts/dev locales --sync LANGUAGE` | Creates `LANGUAGE.json`, or adds new texts to it, empty, and removes the ones English no longer has |
+| `./scripts/dev locales --sync LANGUAGE --reviewed` | Also records that every translation matches today's English |
+| `./scripts/dev locales --check` | Fails if a file or a translation can't be used, never because something is missing or outdated |
+
+`./scripts/dev test web` and the R2 and R3 gates run the same check.
+[Translate the Web UI](TRANSLATING.md) explains the counts, and
+[Localization for developers](LOCALIZATION.md) how to write texts.
+
 ## Web UI design preview
 
 The design preview server renders the embedded Web UI in a desktop browser
@@ -131,7 +149,8 @@ design asset it serves is a local file that never enters Git:
 
 - **Project tooling:** `scripts/webui-preview/server.js`, started with
   `./scripts/dev preview` (use `--port 4174` when the default port 4173 is
-  busy). It listens only on this computer, reads the current firmware
+  busy, and `--language es` to see it in any language of `src/web/locales/`,
+  finished or not). It listens only on this computer, reads the current firmware
   markup, styles, and scripts on every page load, and stops with Ctrl-C.
 - **Local design assets:** the `webui-mockups/` folder at the repository
   root. The folder is Git-ignored, so a fresh clone starts without it and
@@ -252,7 +271,7 @@ that the design preview renders, and ends with the only budget verdict that
 fails on an overrun.
 
 R2 and R3 run parallel lanes: one per host test preset (normal with the
-architecture check, ASan/UBSan, TSAN); the Web checks (route capacity, Web UI
+architecture check, ASan/UBSan, TSAN); the Web checks (route capacity, translations, Web UI
 budgets, Web contracts); and, for each profile pair, a
 development lane (build, stack depth, thread-safety analysis, Cppcheck on R3) and a release lane
 (build, stack depth); R3 adds the `dead-code-compile` lane. The quality gate runs the Web UI budgets with the design
@@ -268,7 +287,8 @@ in their own trees, `build-gate/<hardware>--<machine>/` and
 you build by hand, and never rewrite an image in `build-idf/` that a flash or
 OTA is using. Host tests and Cppcheck use one job per CPU.
 
-The supported transient options are `--webui-language`, `--flags`, `--o0`,
+The supported transient options are `--webui-language` (one or more languages,
+separated by commas; [every one](BUILD.md#web-ui-language) by default), `--flags`, `--o0`,
 `--og`, `--o2`, and `--os`. The build also accepts
 `--force-sdkconfig-regenerate` to recreate its selected variant's configuration
 from repository defaults without cleaning the build tree. Builds do this

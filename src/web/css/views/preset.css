@@ -360,16 +360,16 @@
 }
 
 .ratioZones span:first-child {
-  left: 0;
+  inset-inline-start: 0;
   translate: none;
 }
 
 .ratioZones span:nth-child(2) {
-  left: calc(0.75rem + (100% - 1.5rem) / 3);
+  inset-inline-start: calc(0.75rem + (100% - 1.5rem) / 3);
 }
 
 .ratioZones span:nth-child(3) {
-  left: calc(0.75rem + (100% - 1.5rem) * 2 / 3);
+  inset-inline-start: calc(0.75rem + (100% - 1.5rem) * 2 / 3);
 }
 
 .ratioZones .near,
@@ -713,7 +713,7 @@
   font: inherit;
   color: var(--fg);
   cursor: pointer;
-  text-align: left;
+  text-align: start;
 }
 
 .presetAccDot {
@@ -743,7 +743,7 @@
 
 .presetAccBadge {
   flex: none;
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 0.68rem;
   color: var(--mu);
   text-transform: uppercase;
@@ -769,7 +769,8 @@
   gap: 0.15rem;
   min-height: var(--tap);
   margin: calc((var(--tap) - 1.6rem) / -2) 0;
-  padding: 0 0.3rem 0 0.1rem;
+  padding-block: 0;
+  padding-inline: 0.1rem 0.3rem;
   border: 0;
   background: none;
   color: var(--mu);
@@ -831,7 +832,8 @@
 .presetAccHead::before {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0;
+  inset-inline: 0 auto;
   z-index: -1;
   width: calc(var(--hold, 0) * 100%);
   background: var(--pa);
@@ -864,7 +866,7 @@
 .lockSay svg {
   width: 0.8rem;
   height: 0.8rem;
-  margin-right: 0.25rem;
+  margin-inline-end: 0.25rem;
   vertical-align: -0.1rem;
 }
 
@@ -1041,7 +1043,7 @@
 }
 
 .guardManual .guardRule {
-  padding-left: 2.05rem;
+  padding-inline-start: 2.05rem;
   font-size: 0.76rem;
   color: var(--mu);
 }
@@ -1175,14 +1177,14 @@
   font-weight: 700;
   color: var(--mu);
   letter-spacing: 0;
-  margin-left: 0.15rem;
+  margin-inline-start: 0.15rem;
 }
 
 .qwReset {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  margin-left: auto;
+  margin-inline-start: auto;
   min-height: 2.1rem;
   padding: 0 0.85rem;
   border: 1.5px solid var(--ln);
@@ -1194,7 +1196,7 @@
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  transform: translateX(-0.4rem);
+  transform: translateX(calc(-0.4rem * var(--dir)));
   transition:
     opacity 0.2s,
     transform 0.2s,

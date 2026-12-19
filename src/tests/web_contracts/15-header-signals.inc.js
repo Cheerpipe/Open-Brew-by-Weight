@@ -22,7 +22,7 @@
   const start = runtimeJs.indexOf('function updateHeaderSignals('), rootClasses = {};
   assert(start >= 0, 'Shared header must render cached signal status');
   // Wide screen: the panels stay popovers (phones move them into the page sheet).
-  const context = vm.createContext({$: id => elements[id], __LA_MARZOCCO__: true, narrowSheet: () => false, controlsMutable: true,
+  const context = vm.createContext({...formatting, $: id => elements[id], __LA_MARZOCCO__: true, narrowSheet: () => false, controlsMutable: true,
     ...laMarzoccoClaims(() => 0),
     document: {querySelectorAll: () => buttons, querySelector: () => null,
       documentElement: {classList: {toggle: (name, on) => { rootClasses[name] = on; }}},
@@ -30,7 +30,7 @@
     window: {addEventListener: (name, fn) => {events[name] = fn;}},
   });
   const regionEnd = runtimeJs.slice(start).search(/\nlet\s+homeBootDone\s*=/);
-  vm.runInContext(runtimeStateDecl + runtimeJs.match(/const sub\s*=[^;]+;/)[0] + runtimeJs.slice(start, regionEnd < 0 ? undefined : regionEnd + start).replace(/^export /gm, ''), context);
+  vm.runInContext(runtimeStateDecl + runtimeJs.slice(start, regionEnd < 0 ? undefined : regionEnd + start).replace(/^export /gm, ''), context);
   for (const [signal, level] of [[1, '1'], [2, '2'], [3, '3'], [null, 'unknown'], [NaN, 'unknown'], [Infinity, 'unknown'], [-1, 'unknown'], [0, 'unknown'], [4, 'unknown'], [1.5, 'unknown'], ['3', 'unknown']]) {
     context.updateHeaderSignals({connections: {wifiConnected: true, wifiLevel: signal, bluetoothConnected: true, bluetoothLevel: signal}});
     for (const kind of ['wifi', 'bluetooth']) assert.equal(elements[kind + 'Signal'].dataset.level, level, String(signal));

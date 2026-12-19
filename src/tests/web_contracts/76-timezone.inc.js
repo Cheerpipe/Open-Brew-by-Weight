@@ -73,7 +73,7 @@
     const els = {timezoneId: select, timezoneAutomatic: {checked: true}, timezonePreview: {}, timezoneSaveState: {},
       ntpSyncEnabled: {checked: true}, ntpServerPreset: {value: 'pool'}, ntpServerCustom: {value: ''}};
     const calls = [], state = {zone: 'America/Santiago', commands: 0, detections: 0, payloads: []};
-    const c = vm.createContext({$: id => els[id], Date, performance: {now: () => 1000},
+    const c = vm.createContext({...formatting, $: id => els[id], Date, performance: {now: () => 1000},
       document: {hidden: false, createDocumentFragment: () => ({children: [], appendChild(o) { this.children.push(o); }})},
       Option: function(label, value) { this.value = value; },
       Intl: {DateTimeFormat: () => { ++state.detections; return {resolvedOptions: () => ({timeZone: state.zone})}; }},
