@@ -10,8 +10,8 @@
 //    HTTP queries and mutations, deferred flush, delete/clear) runs under the
 //    caller's TaskLockGuard(shotStoreMutex). This component takes no hidden
 //    internal locks, so it can never recurse into that mutex.
-// 2. Control captures an immutable image under that mutex; the worker owns
-//    its stepped flash transaction after the mutex is released.
+// 2. The worker captures its image in slices, each under that mutex, and owns
+//    the stepped flash transaction after the last one.
 // 3. No FreeRTOS task or ISR is created here. Live stores are touched only
 //    from control and network through the mutex; the worker touches its image.
 // 4. Flash reads/writes copy through the internal-SRAM FlashIoScratch while
@@ -150,12 +150,23 @@ class ActivationStores {
   }
 #endif
 
-  void capturePersistenceImage(ActivationStores &image) const {
-    shotLog.capturePersistenceImage(image.shotLog);
-    historyLog.capturePersistenceImage(image.historyLog);
+  // Where a sliced capture stands: the store (0 shots, 1 history) and its byte.
+  struct CaptureCursor {
+    uint8_t store = 0;
+    size_t offset = 0;
+  };
+
+  // One bounded copy into the worker's image; true once it holds both stores.
+  bool captureSlice(ActivationStores &image, CaptureCursor &cursor) const {
+    if (cursor.store == 0) {
+      if (shotLog.captureSlice(image.shotLog, cursor.offset)) cursor = {1, 0};
+      return false;
+    }
+    if (!historyLog.captureSlice(image.historyLog, cursor.offset)) return false;
     image.shotLogPersistFailLatched_ = shotLogPersistFailLatched_;
     image.historyPersistFailLatched_ = historyPersistFailLatched_;
     image.persistCursor_ = 0;
+    return true;
   }
 
   void acknowledgePersisted(const ActivationStores &image, bool clearDirty) {

@@ -52,12 +52,12 @@ class ShotLog
   uint32_t nextRecordId() const { return store_.header.nextRecordId; }
 
   // Change epoch for stream gating, mirroring HistoryLog::epoch(): one CRC
-  // over the header words every mutation moves (rating bumps generation —
-  // see updateRating; a full-ring append only advances nextRecordId). Curve
+  // over the header words; every mutation moves the generation. Curve
   // stores mutate only alongside these words. Caller holds the store mutex.
   uint32_t epoch() const { return dualSlotHeaderEpoch(store_.header); }
-  // The write counter: it only grows, Clear keeps it (nextRecordId restarts).
-  uint32_t generation() const { return store_.header.generation; }
+  // The write counter of the saved store: it only grows, also across a power
+  // cut that loses an unsaved change; Clear keeps it (nextRecordId restarts).
+  uint32_t generation() const { return savedGeneration_; }
 
   // The stored shots as corridor statistics rows, oldest first; a bad shot, or
   // one of another preset than `presetId` (0 = any), reads as an empty row that
@@ -190,10 +190,6 @@ class ShotLog
     }
     found->sideFlags =
         shotLogPackRating(found->sideFlags, change.rating);
-    // The record bytes changed without moving count or nextRecordId, so bump
-    // generation: the modified slot content must win dual-slot selection and
-    // stream epochs hash these header words.
-    ++store_.header.generation;
     return persistMutation(persistNow);
   }
 

@@ -400,10 +400,13 @@ Available flow is counted separately within the general window.
 The stats shot log and the independent activation history are owned by one
 RAM data layer (`ActivationStores`) whose every access runs under the single
 `shotStoreMutex`, as does the PSRAM curve cache beside it. Control and HTTP
-mutate only RAM and advance a generation. Control housekeeping captures an
-immutable image of the two logs under that mutex (clean stores skip their
-record payloads); curves never ride it: each reaches flash in its shot's pool
-record. The image is dispatched to the core-0 persistence worker. The worker performs
+mutate only RAM and advance a generation; each change also moves the store's
+own generation once, so the epoch a client follows moves with the change and
+not again when it is saved. Control housekeeping dispatches the core-0
+persistence worker, which copies the two logs into its image a slice per hold
+of that mutex, starting over when a change comes in between (clean stores are
+skipped); curves never ride it: each reaches flash in its shot's pool
+record. The worker performs
 flash I/O without the store mutex. Control acknowledges completion and clears
 live dirtiness only when the completion generation still matches.
 Acknowledgement carries the image's
@@ -440,12 +443,16 @@ log, and factory reset clears and verifies it. The Web UI reads a shot's
 trace from its record on demand (its view and the diagnostics export) and the
 Diagnostic Shot storage section on demand; both answer busy while a shot
 runs, and nothing reads them on a timer.
-Only the sectors the store occupies in the
-inactive slot (32 of the shot log's 126, all four of the history slot) are
-erased, one 4 KiB sector at a time; each is programmed
-one 1 KiB staged chunk at a time and receives its validity-bearing header last; the worker rechecks the current
-machine and scale gates between steps. The shot log's whole 128,024-byte store of 1,000 records and the
-16,024-byte activation-history store live in PSRAM and move to and from their
+A save erases the inactive slot's
+first sector, so from then on only the active slot is valid, then compares each
+later sector the store occupies and rewrites the ones that differ, one 4 KiB
+erase or one 1 KiB staged chunk at a time, and writes the validity-bearing
+header last; a power cut at any step leaves the active slot in charge. A stored
+shot rewrites about 4 of the shot log's 33 sectors until the log is full; from
+then on the oldest-first layout moves every record and rewrites them all. The
+worker rechecks the current
+machine and scale gates between steps. The shot log's whole 132,104-byte store of 1,000 records and the
+16,104-byte activation-history store live in PSRAM and move to and from their
 slots in 1 KiB chunks staged through the small internal flash-I/O scratch only
 while that owner holds the flash lock. Each keeps two slots in its own data
 partition — 2×504 KiB for `shotlog` (room for 1,000 records of up to 516 bytes), 2×16 KiB for `history` — with generation

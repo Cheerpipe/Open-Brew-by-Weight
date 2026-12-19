@@ -13,8 +13,8 @@ PSRAM; flash transfers use the shared internal scratch. Curves reach flash
 only as their shots' records in the shot trace flash pool (below), never
 through the shot-store image.
 Every read, append, page query, mutation, and immutable image capture runs under
-that mutex. Control skips clean record payloads. The generalized persistence worker
-writes the captured image without the mutex; control clears dirtiness only when
+that mutex. The generalized persistence worker copies only dirty logs, a slice
+per hold, and writes the captured image without the mutex; control clears dirtiness only when
 the completed generation is still current. Control never acquires the flash lock. See
 [BBW policy and storage](ARCHITECTURE.md#bbw-policy-and-storage).
 

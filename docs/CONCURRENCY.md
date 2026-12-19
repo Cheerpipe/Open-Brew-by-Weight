@@ -9,8 +9,9 @@ formatting, a PSRAM walk, or an unbounded copy while holding a `portMUX`.
 This also applies to kernel copies: FreeRTOS queue storage, queue source and
 destination buffers, and the `uxTaskGetSystemState` capture array must be in
 internal RAM. The persistence queue carries a small work discriminator. Its
-settings mailbox and PSRAM-backed shot-store image are immutable from enqueue
-until control consumes the worker's generation-tagged completion. A failed
+settings mailbox is immutable from enqueue, and the PSRAM-backed shot-store
+image belongs to the worker, which fills it, until control consumes the
+worker's generation-tagged completion. A failed
 enqueue releases that ownership immediately; the dirty generation remains
 pending.
 

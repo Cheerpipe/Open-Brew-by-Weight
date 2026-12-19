@@ -434,9 +434,28 @@ bool waitForShotStoreWriteGate(bool abandonOnMaintenance = false) {
 }
 #endif
 
+// Copies the dirty stores into the worker's image, a slice per hold so the
+// control task never waits for the whole copy, starting over when a change
+// came in between: the image is always one generation.
+void captureShotStoreImage() {
+  ActivationStores::CaptureCursor cursor;
+  shotStorePersistImageGeneration = shotStoreDirtyGeneration.load(std::memory_order_acquire);
+  for (bool captured = false; !captured; yieldShotStore()) {
+    TaskLockGuard lock(shotStoreMutex);
+    const uint32_t generation = shotStoreDirtyGeneration.load(std::memory_order_acquire);
+    if (generation != shotStorePersistImageGeneration) cursor = {};
+    shotStorePersistImageGeneration = generation;
+    captured = activationStores.captureSlice(*shotStorePersistImage, cursor);
+    if (!captured) continue;
+    if (lastShotNvsDirty) *lastShotPersistImage = lastShotStore;
+    shotStorePersistImageLastShotDirty = lastShotNvsDirty;
+  }
+}
+
 void persistShotStoreImage() {
   const uint32_t lockTimeoutsBefore = flashIoLockTimeouts();
   ActivationStoresFlushReport report;
+  bool captured = false;
   do {
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
     if (!waitForShotStoreWriteGate(true)) {
@@ -444,6 +463,10 @@ void persistShotStoreImage() {
       break;
     }
 #endif
+    if (!captured) {
+      captureShotStoreImage();
+      captured = true;
+    }
     // A clear all lands in the shot trace pool before the shot log's; a
     // pool that cannot be cleared never holds the shot log back.
     landShotTracePoolClearForShotStores();
@@ -1071,11 +1094,8 @@ void serviceShotStorePersistence() {
     if (!shotLog.dirty() && !historyLog.dirty() && !lastShotNvsDirty) {
       return;
     }
-    activationStores.capturePersistenceImage(*shotStorePersistImage);
-    if (lastShotNvsDirty) *lastShotPersistImage = lastShotStore;
-    shotStorePersistImageLastShotDirty = lastShotNvsDirty;
-    shotStorePersistImageGeneration = dirtyGeneration;
   }
+  // The worker copies the stores itself (captureShotStoreImage).
   shotStorePersistMux.lock();
   shotStorePersistInFlight = true;
   shotStorePersistMux.unlock();

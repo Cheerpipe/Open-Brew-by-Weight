@@ -219,9 +219,10 @@ its 1,000-entry order and a 2,048-entry curve-hash table). Static and heap
 together take about 123 KiB more PSRAM; the runtime heap had about 2.2 MB
 free before the change.
 The immutable persistence image is separately allocated in external heap and
-mirrors the shot and activation logs; curves never ride it. Capturing it
-copies the whole 128,024-byte shot log under `shotStoreMutex` when the log is
-dirty (about once per stored shot, edit or deletion).
+mirrors the shot and activation logs; curves never ride it. The persistence
+worker copies the whole 132,104-byte shot log into it when the log is dirty
+(about once per stored shot, edit or deletion), 8 KiB per hold of
+`shotStoreMutex`, and the control task copies nothing.
 
 ## Home shot stream target measurements
 

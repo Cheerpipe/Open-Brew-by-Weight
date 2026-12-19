@@ -18485,8 +18485,6 @@ void s12g_worker_acknowledgement_rechecks_generation_under_lock() {
     curve.shotId = 1;
     CHECK(appendShotCurvePoint(curve, 0, 0, false));
     CHECK(shotCurves.append(curve));
-    activationStores.capturePersistenceImage(*shotStorePersistImage);
-    shotStorePersistImageGeneration = shotStoreDirtyGeneration.load();
     persistShotStoreImage();
     CHECK(shotStorePersistResultReady && shotStorePersistResultOk);
     session.active = true; // Hold the next flush while checking acknowledgement.
@@ -18775,6 +18773,42 @@ void s19_shot_store_persist_failure_logs_once_until_success() {
   serviceShotStorePersistence();
   CHECK(!shotLog.dirty());
   CHECK(!activationStores.anyPersistFailLatched());
+}
+
+// The worker copies the stores a slice per hold. A shot stored in the middle
+// makes it start over, so what reaches flash is one consistent log.
+void s19c_shot_store_image_is_sliced_and_consistent() {
+  resetHarness(false, true);
+  CHECK(initializeSettingsPersistenceWorker());
+  ShotLogRecord record{};
+  record.actualWeightCg = 3600;
+  HistoryRecord activation{};
+  for (uint16_t i = 0; i < 300; ++i) {
+    record.durationDs = static_cast<uint16_t>(100 + i);
+    CHECK(shotLog.append(record, false) && historyLog.append(activation, false));
+  }
+  shotStoreDirtyGeneration.fetch_add(1);
+  static unsigned holds;
+  holds = 0;
+  TaskMutex::hostObserver = [](const TaskMutex *mutex, bool acquired) {
+    if (mutex != &shotStoreMutex || acquired || ++holds != 5) return;
+    ShotLogRecord late{};
+    late.durationDs = 999;
+    CHECK(shotLog.append(late, false) && historyLog.append({}, false));
+    shotStoreDirtyGeneration.fetch_add(1);
+  };
+  persistShotStoreImage();
+  TaskMutex::hostObserver = nullptr;
+  // Five slices, then the whole copy again: 17 of the shots, 2 of the history.
+  CHECK(holds == 5 + 17 + 2);
+  CHECK(shotStorePersistResultOk &&
+        shotStorePersistResultGeneration == shotStoreDirtyGeneration.load());
+  const uint32_t epoch = shotLog.epoch();
+  shotLog.load();
+  historyLog.load();
+  CHECK(shotLog.epoch() == epoch && shotLog.count() == 301 && historyLog.count() == 301);
+  ShotLogRecord newest{};
+  CHECK(shotLog.copyNewestFirst(&newest, 1) == 1 && newest.durationDs == 999 && newest.id == 301);
 }
 
 void s19b_shot_store_io_backoff_resets_for_new_dirty_data() {
@@ -26972,8 +27006,6 @@ void tpw06_clear_all_clears_the_pool_before_the_shot_log() {
   CHECK(initializeSettingsPersistenceWorker());
   CHECK(clearShotLog());
   PoolFlash::setFailAfter(0, 0, false);  // The erase fault stays.
-  activationStores.capturePersistenceImage(*shotStorePersistImage);
-  shotStorePersistImageGeneration = shotStoreDirtyGeneration.load();
   persistShotStoreImage();
   CHECK(shotStorePersistResultReady && shotStorePersistResultOk);
   CHECK(shotTracePoolClearRequested.load() && debugLogTextCount("Shot trace pool not cleared") == 1);
@@ -27000,8 +27032,6 @@ void tpw06_clear_all_clears_the_pool_before_the_shot_log() {
   CHECK(clearShotLog());
   shotTrace().begin(hostMillis);
   const size_t dripOps = PoolFlash::operations();
-  activationStores.capturePersistenceImage(*shotStorePersistImage);
-  shotStorePersistImageGeneration = shotStoreDirtyGeneration.load();
   persistShotStoreImage();
   CHECK(shotStorePersistResultOk && PoolFlash::operations() == dripOps &&
         shotTracePoolClearRequested.load() && shotTracePool().count() == 1);
@@ -28586,6 +28616,7 @@ const TestCase testCases[] = {
     {"SH02", sh02_stats_snapshot_captures_one_store_generation},
     {"S19", s19_shot_store_persist_failure_logs_once_until_success},
     {"S19b", s19b_shot_store_io_backoff_resets_for_new_dirty_data},
+    {"S19c", s19c_shot_store_image_is_sliced_and_consistent},
     {"H01", h01_health_threshold_alerts_fire_once_per_crossing},
     {"H01b", h01b_health_heap_low_restarts_only_when_ready_and_sustained},
     {"H01c", h01c_health_zero_is_exhaustion_not_missing_telemetry},

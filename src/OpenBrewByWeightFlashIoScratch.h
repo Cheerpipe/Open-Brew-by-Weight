@@ -222,18 +222,15 @@ struct ByteRange {
 
 enum class FlashStoreStepResult : uint8_t { MORE, COMPLETE, FAILED };
 
-// A store's slot in its partition. eraseBytes is the sector-aligned span
-// erased before the body is written; it may be shorter than the slot when the
-// store does not fill it.
+// A store's slot in its partition.
 struct FlashStoreLayout {
   size_t targetOffset = 0;
-  size_t eraseBytes = 0;
   size_t headerBytes = 0;
   size_t totalBytes = 0;
 };
 
 struct FlashStoreTransaction {
-  enum class Phase : uint8_t { IDLE, ERASE, BODY, COMMIT };
+  enum class Phase : uint8_t { IDLE, INVALIDATE, SECTOR, BODY, COMMIT };
   Phase phase = Phase::IDLE;
   FlashStoreLayout layout;
   size_t offset = 0;
@@ -241,9 +238,61 @@ struct FlashStoreTransaction {
 
 inline void beginFlashStoreTransaction(FlashStoreTransaction &tx,
                                        const FlashStoreLayout &layout) {
-  tx.phase = FlashStoreTransaction::Phase::ERASE;
+  tx.phase = FlashStoreTransaction::Phase::INVALIDATE;
   tx.layout = layout;
   tx.offset = 0;
+}
+
+// One erase or one program operation of a slot's save, over `io`'s
+// erase(offset), write(offset, bytes, length) and same(offset, bytes, length).
+// The header's sector is erased first, so from then on the slot is invalid and
+// a power cut leaves the other one in charge; a later sector that already
+// holds its bytes is kept, which is most of them after one change; the header
+// is written last, over a complete body.
+template <typename Io>
+inline FlashStoreStepResult flashStoreStep(Io &io, const uint8_t *source,
+                                           FlashStoreTransaction &tx) {
+  using Phase = FlashStoreTransaction::Phase;
+  const FlashStoreLayout &slot = tx.layout;
+  bool ok = false;
+  switch (tx.phase) {
+    case Phase::IDLE: return FlashStoreStepResult::FAILED;
+    case Phase::INVALIDATE:
+      ok = io.erase(slot.targetOffset);
+      tx.phase = Phase::BODY;
+      tx.offset = slot.headerBytes;
+      break;
+    case Phase::SECTOR: {
+      const size_t length = std::min(FLASH_IO_SECTOR_BYTES, slot.totalBytes - tx.offset);
+      if (io.same(slot.targetOffset + tx.offset, source + tx.offset, length)) {
+        ok = true;
+        tx.offset += length;
+      } else {
+        ok = io.erase(slot.targetOffset + tx.offset);
+        tx.phase = Phase::BODY;
+      }
+      break;
+    }
+    case Phase::BODY: {
+      const size_t sectorLeft = FLASH_IO_SECTOR_BYTES - tx.offset % FLASH_IO_SECTOR_BYTES;
+      const size_t length =
+          std::min({FLASH_IO_CHUNK_BYTES, sectorLeft, slot.totalBytes - tx.offset});
+      ok = io.write(slot.targetOffset + tx.offset, source + tx.offset, length);
+      tx.offset += length;
+      if (tx.offset % FLASH_IO_SECTOR_BYTES == 0) tx.phase = Phase::SECTOR;
+      break;
+    }
+    case Phase::COMMIT:
+      ok = io.write(slot.targetOffset, source, slot.headerBytes);
+      tx.phase = Phase::IDLE;
+      return ok ? FlashStoreStepResult::COMPLETE : FlashStoreStepResult::FAILED;
+  }
+  if (!ok) {
+    tx.phase = Phase::IDLE;
+    return FlashStoreStepResult::FAILED;
+  }
+  if (tx.offset == slot.totalBytes) tx.phase = Phase::COMMIT;
+  return FlashStoreStepResult::MORE;
 }
 
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) &&                                        \
@@ -297,67 +346,44 @@ inline bool flashIoWriteChunked(const esp_partition_t *part, size_t offset,
   return true;
 }
 
-// Perform exactly one cache-off erase/program operation. The body is written
-// first and the validity-bearing header last, so an interrupted replacement
-// never supersedes the previous valid slot.
+// flashStoreStep's operations on a partition. Bytes go through the internal
+// scratch in both directions; the caller holds the flash I/O lock.
+struct FlashStorePartition {
+  const esp_partition_t *part;
+
+  bool erase(size_t offset) const {
+    return esp_partition_erase_range(part, offset, FLASH_IO_SECTOR_BYTES) == ESP_OK;
+  }
+  bool write(size_t offset, const uint8_t *bytes, size_t length) const {
+    const void *scratch = copyToFlashIoScratch(bytes, length);
+    return scratch != nullptr && esp_partition_write(part, offset, scratch, length) == ESP_OK;
+  }
+  bool same(size_t offset, const uint8_t *bytes, size_t length) const {
+    uint8_t *scratch = flashIoScratchBytes();
+    for (size_t done = 0; done < length;) {
+      const size_t chunk = std::min(FLASH_IO_CHUNK_BYTES, length - done);
+      if (scratch == nullptr || esp_partition_read(part, offset + done, scratch, chunk) != ESP_OK ||
+          memcmp(scratch, bytes + done, chunk) != 0)
+        return false;
+      done += chunk;
+    }
+    return true;
+  }
+};
+
 inline FlashStoreStepResult flashIoStoreStep(
     const esp_partition_t *part, const void *source,
     FlashStoreTransaction &tx,
     uint32_t lockTimeoutMs = FLASH_IO_LOCK_TIMEOUT_MS) {
-  if (part == nullptr || source == nullptr ||
-      tx.phase == FlashStoreTransaction::Phase::IDLE ||
-      !tryLockFlashIo(lockTimeoutMs)) {
+  if (part == nullptr || source == nullptr || !tryLockFlashIo(lockTimeoutMs)) {
     return FlashStoreStepResult::FAILED;
   }
-  bool ok = false;
-  if (tx.phase == FlashStoreTransaction::Phase::ERASE) {
-    ok = esp_partition_erase_range(part, tx.layout.targetOffset + tx.offset,
-                                   FLASH_IO_SECTOR_BYTES) == ESP_OK;
-    if (ok) {
-      tx.offset += FLASH_IO_SECTOR_BYTES;
-      if (tx.offset == tx.layout.eraseBytes) {
-        tx.phase = FlashStoreTransaction::Phase::BODY;
-        tx.offset = tx.layout.headerBytes;
-      }
-    }
-  } else {
-    const uint8_t *bytes = static_cast<const uint8_t *>(source);
-    const size_t remaining = tx.phase == FlashStoreTransaction::Phase::COMMIT
-                                 ? tx.layout.headerBytes
-                                 : tx.layout.totalBytes - tx.offset;
-    const size_t chunk = remaining < FLASH_IO_CHUNK_BYTES
-                             ? remaining
-                             : FLASH_IO_CHUNK_BYTES;
-    const void *scratch = copyToFlashIoScratch(
-        bytes + (tx.phase == FlashStoreTransaction::Phase::COMMIT ? 0
-                                                                  : tx.offset),
-        chunk);
-    ok = scratch != nullptr &&
-         esp_partition_write(
-             part,
-             tx.layout.targetOffset +
-                 (tx.phase == FlashStoreTransaction::Phase::COMMIT ? 0
-                                                                    : tx.offset),
-             scratch, chunk) == ESP_OK;
-    if (ok && tx.phase == FlashStoreTransaction::Phase::COMMIT) {
-      tx.phase = FlashStoreTransaction::Phase::IDLE;
-    } else if (ok) {
-      tx.offset += chunk;
-      if (tx.offset == tx.layout.totalBytes) {
-        tx.phase = FlashStoreTransaction::Phase::COMMIT;
-        tx.offset = 0;
-      }
-    }
-  }
+  FlashStorePartition io{part};
+  const FlashStoreStepResult result =
+      flashStoreStep(io, static_cast<const uint8_t *>(source), tx);
   unlockFlashIo();
   feedFlashIoWatchdog();
-  if (!ok) {
-    tx.phase = FlashStoreTransaction::Phase::IDLE;
-    return FlashStoreStepResult::FAILED;
-  }
-  return tx.phase == FlashStoreTransaction::Phase::IDLE
-             ? FlashStoreStepResult::COMPLETE
-             : FlashStoreStepResult::MORE;
+  return result;
 }
 #endif
 

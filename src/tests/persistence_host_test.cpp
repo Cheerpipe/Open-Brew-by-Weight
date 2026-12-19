@@ -631,9 +631,12 @@ void p66_shot_log_dual_slot_generation_flip() {
 // must still beat the stale slot left at UINT32_MAX, instead of tying with it.
 void p66d_shot_log_generation_wraps_without_tie() {
   resetHostPersistence();
-  struct Probe : ShotLog { using ShotLog::store_; } log;
+  struct Probe : ShotLog {
+    using ShotLog::savedGeneration_;
+    using ShotLog::store_;
+  } log;
   CHECK(log.load());
-  log.store_.header.generation = UINT32_MAX - 2;
+  log.store_.header.generation = log.savedGeneration_ = UINT32_MAX - 2;
   ShotLogRecord record = {};
   record.goalWeightDg = 360;
   for (uint16_t duration = 1; duration <= 3; ++duration) {
@@ -648,6 +651,17 @@ void p66d_shot_log_generation_wraps_without_tie() {
   CHECK(reloaded.copyNewestFirst(&out, 1) == 1 && out.durationDs == 3);
 }
 
+template <typename Log>
+void captureImage(const Log &live, Log &image) {
+  size_t offset = 0;
+  while (!live.captureSlice(image, offset)) {}
+}
+
+void captureImage(const ActivationStores &live, ActivationStores &image) {
+  ActivationStores::CaptureCursor cursor;
+  while (!live.captureSlice(image, cursor)) {}
+}
+
 template <typename Log, typename Record>
 void check_snapshot_persistence(Record record) {
   Log::resetHostStorage();
@@ -657,7 +671,7 @@ void check_snapshot_persistence(Record record) {
   for (size_t count = 1; count <= 4; ++count) {
     CHECK(live.append(record, false));
     Log image;
-    live.capturePersistenceImage(image);
+    captureImage(live, image);
     CHECK(image.flushStep() == FlashStoreStepResult::COMPLETE);
     live.acknowledgePersisted(image, true);
     CHECK(!live.dirty());
@@ -668,7 +682,7 @@ void check_snapshot_persistence(Record record) {
   // A newer RAM edit must survive acknowledgement of an older snapshot.
   CHECK(live.append(record, false));
   Log image;
-  live.capturePersistenceImage(image);
+  captureImage(live, image);
   CHECK(live.append(record, false));
   CHECK(image.flushStep() == FlashStoreStepResult::COMPLETE);
   live.acknowledgePersisted(image, false);
@@ -676,14 +690,14 @@ void check_snapshot_persistence(Record record) {
   CHECK(live.count() == 6);
   CHECK(reloaded.load());
   CHECK(reloaded.count() == 5);
-  live.capturePersistenceImage(image);
+  captureImage(live, image);
   CHECK(image.flushStep() == FlashStoreStepResult::COMPLETE);
   live.acknowledgePersisted(image, true);
   CHECK(reloaded.load());
   CHECK(reloaded.count() == 6);
 
   CHECK(live.append(record, false));
-  live.capturePersistenceImage(image);
+  captureImage(live, image);
   Log::setHostSaveSucceeds(false);
   CHECK(image.flushStep() == FlashStoreStepResult::FAILED);
   live.acknowledgePersisted(image, false);
@@ -691,25 +705,95 @@ void check_snapshot_persistence(Record record) {
   CHECK(reloaded.load());
   CHECK(reloaded.count() == 6);
   Log::setHostSaveSucceeds(true);
-  live.capturePersistenceImage(image);
+  captureImage(live, image);
   CHECK(image.flushStep() == FlashStoreStepResult::COMPLETE);
   live.acknowledgePersisted(image, true);
   CHECK(reloaded.load());
   CHECK(reloaded.count() == 7);
 
   CHECK(live.clear(false));
-  live.capturePersistenceImage(image);
+  captureImage(live, image);
   CHECK(image.flushStep() == FlashStoreStepResult::COMPLETE);
   live.acknowledgePersisted(image, true);
   CHECK(reloaded.load());
   CHECK(reloaded.count() == 0);
   Log cleanImage = image;
   CHECK(live.append(record));
-  live.capturePersistenceImage(cleanImage);
+  captureImage(live, cleanImage);
   CHECK(!cleanImage.dirty() && cleanImage.count() == 0);
   CHECK(live.clear());
   CHECK(reloaded.load());
   CHECK(reloaded.count() == 0);
+}
+
+// One change moves a store's epoch once: its save, the acknowledgement and the
+// next boot all keep it, and the write counter never runs ahead of the flash.
+template <typename Log, typename Record>
+void check_epoch_moves_once(Record record) {
+  Log::resetHostStorage();
+  Log live, image, reloaded;
+  CHECK(live.load());
+  const auto saved = [&] {
+    captureImage(live, image);
+    const bool ok = image.flushStep() == FlashStoreStepResult::COMPLETE;
+    live.acknowledgePersisted(image, ok);
+    return ok;
+  };
+  uint32_t last = live.epoch(), counter = live.generation();
+  const auto change = [&](bool done) {
+    CHECK(done);
+    const uint32_t epoch = live.epoch();
+    CHECK(epoch != last && live.generation() == counter);
+    CHECK(saved() && live.epoch() == epoch && live.generation() > counter);
+    CHECK(reloaded.load() && reloaded.epoch() == epoch);
+    CHECK(reloaded.generation() == live.generation());
+    last = epoch;
+    counter = live.generation();
+  };
+  for (int i = 0; i < 3; ++i) change(live.append(record, false));
+  change(live.removeById(2, false));
+  change(live.clear(false, true));
+  change(live.append(record, false));
+
+  // A change during a save keeps its own epoch through the older
+  // acknowledgement and wins the next one.
+  CHECK(live.append(record, false));
+  captureImage(live, image);
+  CHECK(live.append(record, false));
+  const uint32_t newest = live.epoch();
+  CHECK(image.flushStep() == FlashStoreStepResult::COMPLETE);
+  live.acknowledgePersisted(image, false);
+  CHECK(live.dirty() && live.epoch() == newest && saved() && live.epoch() == newest);
+  CHECK(reloaded.load() && reloaded.epoch() == newest);
+
+  // A save that failed leaves the counters alone.
+  CHECK(live.append(record, false));
+  const uint32_t failed = live.epoch();
+  counter = live.generation();
+  Log::setHostSaveSucceeds(false);
+  CHECK(!saved() && live.epoch() == failed && live.generation() == counter);
+  Log::setHostSaveSucceeds(true);
+  CHECK(saved() && live.epoch() == failed);
+
+  // A direct save meanwhile (a factory reset) overtakes the older image, whose
+  // late acknowledgement must not point back at the slot it replaced.
+  CHECK(live.append(record, false));
+  captureImage(live, image);
+  CHECK(live.clear(true));
+  live.acknowledgePersisted(image, false);
+  CHECK(live.append(record, true));
+  CHECK(reloaded.load() && reloaded.count() == 1 && reloaded.epoch() == live.epoch());
+}
+
+void p66e_epoch_moves_once_per_change() {
+  resetHostPersistence();
+  ShotLogRecord shot = {};
+  shot.durationDs = 280;
+  shot.actualWeightCg = 3690;
+  check_epoch_moves_once<ShotLog>(shot);
+  HistoryRecord activation = {};
+  activation.durationDs = 280;
+  check_epoch_moves_once<HistoryLog>(activation);
 }
 
 void p66b_snapshot_acknowledgement_preserves_newest_generation() {
@@ -3188,7 +3272,7 @@ void p66c_activation_capture_skips_clean_payloads() {
   activation.type = static_cast<uint8_t>(HistoryType::POWER_ON);
   CHECK(live.historyLog.append(activation, false));
   const size_t erasesBefore = ShotLog::hostEraseBytes();
-  live.capturePersistenceImage(image);
+  captureImage(live, image);
   CHECK(!image.shotLog.dirty() && image.shotLog.count() == 1);
   CHECK(image.historyLog.dirty());
   ActivationStoresFlushReport report;
@@ -4021,6 +4105,7 @@ const TestCase tests[] = {
     {"P65", p65_factory_settings_survives_second_slot_write_fail},
     {"P66", p66_shot_log_dual_slot_generation_flip},
     {"P66B", p66b_snapshot_acknowledgement_preserves_newest_generation},
+    {"P66E", p66e_epoch_moves_once_per_change},
     {"P66D", p66d_shot_log_generation_wraps_without_tie},
     {"P09", p09_fast_extraction_guard_validation},
     {"P10", p10_auto_to_manual_guard_trend_and_validation},

@@ -88,6 +88,7 @@ class DualSlotFlashLog {
       activeSlot_ = 0;
     }
     if constexpr (Traits::widen != nullptr) Traits::widen(store_);
+    savedGeneration_ = store_.header.generation;
     dirty_ = false;
     return true;
 #else
@@ -132,6 +133,7 @@ class DualSlotFlashLog {
       activeSlot_ = 0;
     }
     if constexpr (Traits::widen != nullptr) Traits::widen(store_);
+    savedGeneration_ = store_.header.generation;
     dirty_ = false;
     unlockFlashIo();
     return true;
@@ -142,9 +144,7 @@ class DualSlotFlashLog {
     if (!tryLockFlashIo(lockTimeoutMs)) {
       return false;
     }
-    CompactFn(store_);
-    bumpGeneration();
-    FinalizeFn(store_);
+    prepareSave();
     const uint8_t targetSlot = static_cast<uint8_t>(1U - (activeSlot_ & 1U));
 #if defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) || defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
     if (!hostSaveSucceeds_) {
@@ -155,6 +155,7 @@ class DualSlotFlashLog {
     memcpy(&hostSlots_[targetSlot], &store_, sizeof(store_));
     hostSlotValid_[targetSlot] = true;
     activeSlot_ = targetSlot;
+    savedGeneration_ = store_.header.generation;
     dirty_ = false;
     unlockFlashIo();
     return true;
@@ -188,6 +189,7 @@ class DualSlotFlashLog {
       return false;
     }
     activeSlot_ = targetSlot;
+    savedGeneration_ = store_.header.generation;
     dirty_ = false;
     unlockFlashIo();
     return true;
@@ -214,13 +216,10 @@ class DualSlotFlashLog {
       return FlashStoreStepResult::FAILED;
     }
     if (persistProgress_.phase == FlashStoreTransaction::Phase::IDLE) {
-      CompactFn(store_);
-      bumpGeneration();
-      FinalizeFn(store_);
+      prepareSave();
       beginFlashStoreTransaction(
           persistProgress_,
           {.targetOffset = static_cast<size_t>(1U - (activeSlot_ & 1U)) * Traits::kSlotBytes,
-           .eraseBytes = kEraseBytes,
            .headerBytes = Traits::kHeaderBytes,
            .totalBytes = sizeof(store_)});
     }
@@ -228,6 +227,7 @@ class DualSlotFlashLog {
         part, &store_, persistProgress_, lockTimeoutMs);
     if (result == FlashStoreStepResult::COMPLETE) {
       activeSlot_ = static_cast<uint8_t>(1U - (activeSlot_ & 1U));
+      savedGeneration_ = store_.header.generation;
       dirty_ = false;
     }
     return result;
@@ -236,18 +236,35 @@ class DualSlotFlashLog {
 
   bool dirty() const { return dirty_; }
 
-  void capturePersistenceImage(DualSlotFlashLog &image) const {
-    if (dirty_) image = *this;
+  // Copies the next bytes of a dirty store into the worker's image; true once
+  // the image is complete. The caller starts over at offset 0 when the live
+  // store changed between two slices.
+  bool captureSlice(DualSlotFlashLog &image, size_t &offset) const {
+    constexpr size_t SLICE_BYTES = 8192;
+    if (dirty_ && offset < sizeof(store_)) {
+      const size_t length = std::min(SLICE_BYTES, sizeof(store_) - offset);
+      memcpy(reinterpret_cast<uint8_t *>(&image.store_) + offset,
+             reinterpret_cast<const uint8_t *>(&store_) + offset, length);
+      offset += length;
+      if (offset < sizeof(store_)) return false;
+    }
     image.activeSlot_ = activeSlot_;
-    image.store_.header.generation = store_.header.generation;
+    image.savedGeneration_ = savedGeneration_;
     image.dirty_ = dirty_;
     image.persistProgress_ = {};
+    return true;
   }
 
   void acknowledgePersisted(const DualSlotFlashLog &image, bool clearDirty) {
     // Carry flash progress forward without replacing newer live RAM records.
-    activeSlot_ = image.activeSlot_;
-    store_.header.generation = image.store_.header.generation;
+    // Only an image that saved this store since: one that did not, or that a
+    // factory reset overtook, still names an older slot.
+    if (secondRevisionIsNewer(savedGeneration_, image.savedGeneration_)) {
+      activeSlot_ = image.activeSlot_;
+      savedGeneration_ = image.savedGeneration_;
+      if (secondRevisionIsNewer(store_.header.generation, savedGeneration_))
+        store_.header.generation = savedGeneration_;
+    }
     if (clearDirty) dirty_ = false;
   }
 
@@ -307,6 +324,7 @@ class DualSlotFlashLog {
     const uint16_t previousWriteIndex = store_.header.writeIndex;
     const uint16_t previousCount = store_.header.count;
     const uint32_t previousNextRecordId = store_.header.nextRecordId;
+    const uint32_t previousGeneration = store_.header.generation;
     const Record overwritten = store_.records[previousWriteIndex];
 
     Record stored = record;
@@ -321,6 +339,7 @@ class DualSlotFlashLog {
     if (store_.header.count < Traits::kCapacity) {
       ++store_.header.count;
     }
+    bumpGeneration();
     if (!persistNow) {
       dirty_ = true;
       return true;
@@ -336,6 +355,7 @@ class DualSlotFlashLog {
     store_.header.writeIndex = previousWriteIndex;
     store_.header.count = previousCount;
     store_.header.nextRecordId = previousNextRecordId;
+    store_.header.generation = previousGeneration;
     return false;
   }
 
@@ -372,6 +392,7 @@ class DualSlotFlashLog {
     store_.header.writeIndex =
         static_cast<uint16_t>(store_.header.count % Traits::kCapacity);
     memset(&store_.records[store_.header.count], 0, sizeof(Record));
+    bumpGeneration();
     if (!persistNow) {
       dirty_ = true;
       return true;
@@ -386,15 +407,29 @@ class DualSlotFlashLog {
   }
 
  protected:
-  // Generations wrap like the settings revision (secondRevisionIsNewer picks
-  // the newer slot across the wrap); 0 is reserved for a never-saved store.
+  // Every change moves the generation once; a save keeps it, so the epochs
+  // built on it survive the save and the next boot. Generations wrap like the
+  // settings revision (secondRevisionIsNewer picks the newer slot across the
+  // wrap); 0 is reserved for a never-saved store.
   void bumpGeneration() {
     if (++store_.header.generation == 0) store_.header.generation = 1;
+  }
+
+  // The slot about to be written must beat the active one even when nothing
+  // changed since it was saved.
+  void prepareSave() {
+    CompactFn(store_);
+    if (!secondRevisionIsNewer(savedGeneration_, store_.header.generation)) {
+      store_.header.generation = savedGeneration_;
+      bumpGeneration();
+    }
+    FinalizeFn(store_);
   }
 
   // Persists after a mutation: defer when allowed, otherwise save now and
   // reload the last-good slot when the immediate save fails.
   bool persistMutation(bool persistNow) {
+    bumpGeneration();
     if (!persistNow) {
       dirty_ = true;
       return true;
@@ -428,6 +463,7 @@ class DualSlotFlashLog {
 
   StoreT store_{};
   FlashStoreTransaction persistProgress_{};
+  uint32_t savedGeneration_ = 0;  // the active slot's
   uint8_t activeSlot_ = 0;
   bool dirty_ = false;
 
