@@ -145,9 +145,9 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
   if (self.callbacks_.copyBullseyeConfig != nullptr) {
     self.callbacks_.copyBullseyeConfig(&candidateBullseye);
   } else {
-    self.dataMux_.lock();
+    dataMux_.lock();
     candidateBullseye = self.settings_.bullseyeMelody;
-    self.dataMux_.unlock();
+    dataMux_.unlock();
   }
   const bool bullseyeEnabledPresent =
       jsonFieldPresent(root, "bullseyeMelodyEnabled");
@@ -607,9 +607,9 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
   if (self.callbacks_.copyPresetBank != nullptr) {
     self.callbacks_.copyPresetBank(&livePresets);
   } else {
-    self.dataMux_.lock();
+    dataMux_.lock();
     livePresets = self.settings_.presets;
-    self.dataMux_.unlock();
+    dataMux_.unlock();
   }
   const RuntimeConfig effective =
       composeEffectiveConfig(candidate, livePresets);
@@ -713,13 +713,13 @@ esp_err_t OpenBrewByWeightNetwork::webhookHandler(httpd_req_t *request) {
   command.requestId = self.allocateRequestId();
   command.unsafeWebUiOverride = self.webUiOverrideAllowed(request);
   command.stagedConfigRequestId = command.requestId;
-  self.dataMux_.lock();
+  dataMux_.lock();
   const bool stageAvailable = self.stagedWebhookRequestId_ == 0;
   if (stageAvailable) {
     self.stagedWebhook_ = candidate;
     self.stagedWebhookRequestId_ = command.requestId;
   }
-  self.dataMux_.unlock();
+  dataMux_.unlock();
   if (!stageAvailable) {
     return sendError(request, STATUS_UNAVAILABLE, "CONTROL_BUSY",
                      nullptr, "WEBHOOK_CONFIG_SAVE_PENDING");

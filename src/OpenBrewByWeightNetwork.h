@@ -580,7 +580,10 @@ class OpenBrewByWeightNetwork {
   // Guards what several tasks share, as annotated. An unannotated plain member
   // below belongs to the network task, and to begin() and stop() while that
   // task does not run; the exceptions say so.
-  mutable TaskMutex dataMux_;
+ public:
+  static TaskMutex dataMux_;
+
+ private:
   // One claim per channel: a browser at the controller's own address, and the
   // companion for all its screens. Neither ever displaces the other.
   struct WebUiClaim {

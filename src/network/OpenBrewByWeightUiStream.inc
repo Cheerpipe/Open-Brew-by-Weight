@@ -114,7 +114,7 @@ esp_err_t OpenBrewByWeightNetwork::uiStreamHandshake(httpd_req_t *request) {
   if (!relayAdmit(request)) return ESP_FAIL;
   char screen[COMPANION_RELAY_SCREEN_TEXT], address[COMPANION_RELAY_ADDR_TEXT];
   const bool relayed = self.relayIdentity(request, screen, address);
-  TaskLockGuard lock(self.dataMux_);
+  TaskLockGuard lock(dataMux_);
   if (UiStreamSession *free = uiStreamFreeSlot(self.uiStreams_, relayed)) {
     UiStreamSession &session = *free;
     session = UiStreamSession{};
@@ -145,7 +145,7 @@ esp_err_t OpenBrewByWeightNetwork::uiStreamHandshake(httpd_req_t *request) {
 
 void OpenBrewByWeightNetwork::uiStreamFree(void *context) {
   if (!instance_ || !context) return;
-  TaskLockGuard lock(instance_->dataMux_);
+  TaskLockGuard lock(dataMux_);
   new (&instance_->workBuf_->uiFingerprints[
       static_cast<UiStreamSession *>(context) - instance_->uiStreams_]) UiStreamFingerprints{};
   *static_cast<UiStreamSession *>(context) = UiStreamSession{};
@@ -182,7 +182,7 @@ esp_err_t OpenBrewByWeightNetwork::uiStreamHandler(httpd_req_t *request) {
   bool activity = false, resumed = false;
   int superseded = -1;
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     for (const cJSON *message = document; message != nullptr;
          message = !accepted ? nullptr
                    : message != document ? message->next
@@ -594,7 +594,7 @@ void OpenBrewByWeightNetwork::uiStreamDispatch(void *context) {
   const uint32_t claimNowMs = millis();
   bool directLive, companionLive;
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     const Instant now = webAccessNow(claimNowMs);
     directLive = webAccessClaimSessionLive(g_webAccess, self.directClaim_.token,
                                            self.directClaim_.tokenValid, now);
@@ -609,7 +609,7 @@ void OpenBrewByWeightNetwork::uiStreamDispatch(void *context) {
     if (session.fd < 0) continue;
     bool allowed, silent;
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       allowed = session.bound
           ? (session.relayed ? companionLive : directLive) &&
                 strcmp(session.clientId, self.webUiClaim(session.relayed).clientId) == 0

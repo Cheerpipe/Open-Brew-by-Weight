@@ -227,7 +227,7 @@ esp_err_t OpenBrewByWeightNetwork::statusHandler(httpd_req_t *request) {
     // (that password is public). Unlocked: Wi-Fi/AP + BLE + OTA.
     bool factoryPassword = false;
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       factoryPassword = passwordIsFactoryDefault(self.settings_);
     }
     ok = statusJsonAppend(&used,

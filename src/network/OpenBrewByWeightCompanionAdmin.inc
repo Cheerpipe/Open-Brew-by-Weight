@@ -29,7 +29,7 @@ esp_err_t OpenBrewByWeightNetwork::companionPairHandler(httpd_req_t *request) {
         httpd_query_key_value(query, "id", id, sizeof(id)) != ESP_OK || !companionIdValid(id))
       return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST", nullptr, "COMPANION_ID_INVALID");
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       const char *state = companionPairPoll(g_companion.pairing, id, now);
       CompanionRequest &pending = g_companion.pairing.request;
       used = static_cast<size_t>(snprintf(json, sizeof(json), "{\"state\":\"%s\"", state));
@@ -77,7 +77,7 @@ esp_err_t OpenBrewByWeightNetwork::companionPairHandler(httpd_req_t *request) {
   bool accepted = true, denied = false;
   char label[COMPANION_NAME_TEXT] = {};
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     CompanionRequest &pending = g_companion.pairing.request;
     if (reveal) {
       const bool open = pending.state == CompanionPairState::PENDING;
@@ -165,7 +165,7 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
     uint32_t serial = 0, expected = UINT32_MAX;
     bool ready = false;
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       const CompanionRequest &pending = g_companion.pairing.request;
       ready = companionCodeReady(pending);
       serial = pending.serial;
@@ -175,7 +175,7 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
     if (ready && !companionSas(companionKey, controllerKey, expected)) expected = UINT32_MAX;
     CompanionApproveResult result = CompanionApproveResult::NOT_PENDING;
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       const CompanionRequest &pending = g_companion.pairing.request;
       // A code that became checkable after the first look is not counted wrong.
       if (pending.serial == serial)
@@ -210,7 +210,7 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
   if (!strcmp(action, "ignore")) {
     bool ignored;
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       ignored = companionPairIgnore(g_companion.pairing, now);
       g_companion.ignoredDirty |= ignored;
       memcpy(name, g_companion.pairing.request.name, sizeof(name));
@@ -221,7 +221,7 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
     self.lifecycleLogf("Companion pairing request from '%s' ignored", name);
   } else if (!strcmp(action, "unignore")) {
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       companionUnignore(g_companion.pairing);
       g_companion.ignoredDirty = true;
     }
@@ -232,7 +232,7 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
     int fds[2] = {-1, -1};
     bool forgotten;
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       memcpy(name, g_companion.stored.name, sizeof(name));
       forgotten = companionForget(g_companion.stored);
       g_companion.dirty |= forgotten;
@@ -260,7 +260,7 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
     bool paired, lmChanged = false, uiChanged = false, logChanged = false, archiveChanged = false,
          bcChanged = false, gbsChanged = false, linkUp = false;
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       CompanionStored &stored = g_companion.stored;
       paired = stored.paired != 0;
       if (paired) {

@@ -35,7 +35,7 @@ esp_err_t OpenBrewByWeightNetwork::networkHandler(httpd_req_t *request) {
   // The factory password is public: setup (save or skip) needs the owner's own.
   if (parsed && (strcmp(action, "save") == 0 || strcmp(action, "skip") == 0) &&
       socketServedBySoftAp(httpd_req_to_sockfd(request)) &&
-      [&self] { TaskLockGuard lock(self.dataMux_); return passwordIsFactoryDefault(self.settings_); }()) {
+      [&self] { TaskLockGuard lock(dataMux_); return passwordIsFactoryDefault(self.settings_); }()) {
     cJSON_Delete(root);
     self.unlockJsonBody();
     return sendError(request, STATUS_CONFLICT, "DEVICE_PASSWORD_REQUIRED",
@@ -93,22 +93,22 @@ esp_err_t OpenBrewByWeightNetwork::networkHandler(httpd_req_t *request) {
       networkError = validationFailure("SETUP_NO_NETWORK_FINISH");
     } else {
       const uint32_t now = millis();
-      self.dataMux_.lock();
+      dataMux_.lock();
       const bool grace =
           setupFinishAllowed(self.status_.setupPhase, self.status_.apActive,
                              self.status_.apTeardownAtMs, now);
       // After "Continue without Wi-Fi" the onboarding still ends here.
       const bool skipped = firmwareCompatibilityMode() && self.status_.apActive &&
                            self.status_.setupPhase == SetupPhase::NONE;
-      self.dataMux_.unlock();
+      dataMux_.unlock();
       if (!grace && !skipped) {
         parsed = false;
         networkError = validationFailure("SETUP_NO_NETWORK_FINISH");
       } else {
         if (grace) {
-          self.dataMux_.lock();
+          dataMux_.lock();
           self.status_.apTeardownAtMs = now + SOFTAP_FINISH_LINGER_MS;
-          self.dataMux_.unlock();
+          dataMux_.unlock();
         } else if (self.setupRestartPending_.load(std::memory_order_acquire)) {
           self.requestSetupRestart();
         }
@@ -330,9 +330,9 @@ esp_err_t OpenBrewByWeightNetwork::wifiScanStartHandler(httpd_req_t *request) {
                      nullptr, "WIFI_SCAN_BUSY");
   }
 
-  self.dataMux_.lock();
+  dataMux_.lock();
   g_wifiScan.state = WifiScanState::QUEUED;
-  self.dataMux_.unlock();
+  dataMux_.unlock();
 
   return self.sendAccepted(request, command.requestId,
                            "\"state\":\"QUEUED\"");
@@ -347,9 +347,9 @@ esp_err_t OpenBrewByWeightNetwork::wifiScanStatusHandler(httpd_req_t *request) {
     return self.workBufBusy(request);
   }
   WifiScanSnapshot &scan = self.workBuf_->wifiScan;
-  self.dataMux_.lock();
+  dataMux_.lock();
   scan = g_wifiScan;
-  self.dataMux_.unlock();
+  dataMux_.unlock();
 
   httpd_resp_set_type(request, JSON_CONTENT_TYPE);
   httpd_resp_set_hdr(request, "Cache-Control", "no-store");

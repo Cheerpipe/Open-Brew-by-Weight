@@ -212,7 +212,7 @@ esp_err_t OpenBrewByWeightNetwork::authStatusHandler(httpd_req_t *request) {
   // Device names hold only letters, digits, spaces and hyphens: no escaping.
   char name[DEVICE_NAME_CAPACITY] = {};
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     copyCString(name, sizeof(name), self.settings_.deviceName);
   }
   char json[DEVICE_NAME_CAPACITY + 80] = {};
@@ -239,7 +239,7 @@ esp_err_t OpenBrewByWeightNetwork::authLoginHandler(httpd_req_t *request) {
   esp_fill_random(token, sizeof(token));
   const uint32_t now = millis();
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     webAccessIssueSession(g_webAccess, token, body.remember, webAccessNow(now), body.device);
   }
   // Signing in also claims control for this window, and the password typed
@@ -251,7 +251,7 @@ esp_err_t OpenBrewByWeightNetwork::authLoginHandler(httpd_req_t *request) {
                        self.webUiPrincipal(request, holder);
   if (claimed) {
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       WebUiClaim &claim = self.webUiClaim(holder.relayed);
       if (!holder.relayed || strcmp(claim.clientId, clientId) != 0) {
         memcpy(claim.clientId, clientId, sizeof(clientId));
@@ -297,7 +297,7 @@ esp_err_t OpenBrewByWeightNetwork::authLogoutHandler(httpd_req_t *request) {
   const bool hasClient = readWebUiClientId(request, clientId, sizeof(clientId)) &&
                          self.webUiPrincipal(request, caller);
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     if (hasToken) webAccessRevokeSessions(g_webAccess, token, true);
     if (hasClient && !caller.relayed && strcmp(self.directClaim_.clientId, clientId) == 0)
       self.directClaim_ = WebUiClaim{};
@@ -323,7 +323,7 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
   if (enable || disable) {
     bool factory = false;
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       factory = passwordIsFactoryDefault(self.settings_);
     }
     if (enable && factory) {
@@ -343,7 +343,7 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
     esp_fill_random(token, sizeof(token));
     const uint32_t now = millis();
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       g_webAccess.stored.enabled = 1;
       g_webAccess.dirty = true;
       webAccessIssueSession(g_webAccess, token, true, webAccessNow(now), body.device);
@@ -367,7 +367,7 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
   if (strcmp(body.action, "rename") == 0) {
     bool renamed = false;
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       renamed = webAccessRenameId(g_webAccess, body.id, body.device);
     }
     return renamed ? sendJson(request, STATUS_OK, "{\"ok\":true}")
@@ -377,7 +377,7 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
   if (strcmp(body.action, "signOut") == 0) {
     bool revoked = false;
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       revoked = webAccessRevokeId(g_webAccess, body.id);
     }
     if (!revoked) {
@@ -391,7 +391,7 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
     uint8_t token[WEB_ACCESS_TOKEN_BYTES] = {};
     const bool own = readWebAccessToken(request, WEB_UI_SESSION_HEADER, "", token);
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       webAccessRevokeSessions(g_webAccess, own ? token : nullptr);
     }
     memset(token, 0, sizeof(token));
@@ -400,7 +400,7 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
   }
   if (strcmp(body.action, "forgetHomeAssistant") == 0) {
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       webAccessForgetHomeAssistant(g_webAccess);
     }
     self.lifecycleLog("Home Assistant disconnected");
@@ -420,7 +420,7 @@ esp_err_t OpenBrewByWeightNetwork::authPairingHandler(httpd_req_t *request) {
   const uint32_t now = millis();
   bool decided = false;
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     decided = webAccessDecidePairing(g_webAccess, body.id, body.allow, token,
                                      webAccessNow(now));
   }

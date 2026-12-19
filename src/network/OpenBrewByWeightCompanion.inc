@@ -203,11 +203,13 @@ const char *companionRouteName(LaMarzoccoCompanionRoute route) {
   }
 }
 
-const CompanionLinkSlot *companionActiveLink() {
+const CompanionLinkSlot *companionActiveLink()
+    OBBW_REQUIRES(OpenBrewByWeightNetwork::dataMux_) {
+  const uint32_t active = g_companion.active;
   const auto *const end = std::cend(g_companion.links);
-  const auto *const slot = std::find_if(std::cbegin(g_companion.links), end, [](const auto &link) {
+  const auto *const slot = std::find_if(std::cbegin(g_companion.links), end, [active](const auto &link) {
     return link.fd >= 0 && link.phase == CompanionLinkPhase::READY &&
-           link.generation == g_companion.active;
+           link.generation == active;
   });
   return slot != end ? slot : nullptr;
 }
@@ -300,11 +302,14 @@ void OpenBrewByWeightNetwork::beginCompanion() {
   if (loadSettingsBlob(NvsSubsystem::COMPANION, COMPANION_IGNORED_KEY, ignored,
                        validCompanionIgnored) == SettingsBlobLoad::INVALID)
     lifecycleLog("Ignored companions unreadable; they may ask to pair again");
-  g_companion = CompanionState{};
-  g_companion.stored = stored;
-  g_companion.pairing.ignored = ignored;
-  // A version 1 pairing keeps working; its next switch change writes v2.
-  g_companion.dirty = loaded == CompanionLoad::PROMOTED;
+  {
+    TaskLockGuard lock(dataMux_);
+    g_companion = CompanionState{};
+    g_companion.stored = stored;
+    g_companion.pairing.ignored = ignored;
+    // A version 1 pairing keeps working; its next switch change writes v2.
+    g_companion.dirty = loaded == CompanionLoad::PROMOTED;
+  }
   companionAwake_.store(stored.paired != 0 || stored.forgotten != 0, std::memory_order_release);
   memset(&stored, 0, sizeof(stored));
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION == OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
@@ -365,7 +370,7 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkHandshake(httpd_req_t *request) 
   CompanionLinkSlot *slot = nullptr;
   bool known;
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     known = g_companion.stored.paired != 0 || g_companion.stored.forgotten != 0;
     for (auto &candidate : g_companion.links) {
       if (!known || candidate.fd >= 0) continue;
@@ -402,7 +407,7 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkHandshake(httpd_req_t *request) 
         allocExternal(sizeof(CompanionWorkspace)));
     if (workspace == nullptr) {
       {
-        TaskLockGuard lock(self.dataMux_);
+        TaskLockGuard lock(dataMux_);
         *slot = CompanionLinkSlot{};
       }
       static RefusalLog memory;
@@ -421,7 +426,7 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkHandshake(httpd_req_t *request) 
   // archive waits (said once in the Web UI log) and a later handshake retries.
   if (self.companionRecords_ == nullptr) {
     if (void *memory = allocExternal(sizeof(CompanionRecords))) {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       self.companionRecords_ = new (memory) CompanionRecords{};
     } else {
       static RefusalLog noArchive;
@@ -445,7 +450,7 @@ void OpenBrewByWeightNetwork::companionLinkFree(void *context) {
   bool down, lm;
   const char *reason;
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     auto &slot = *static_cast<CompanionLinkSlot *>(context);
     down = slot.phase == CompanionLinkPhase::READY && slot.generation == g_companion.active;
     if (down) {
@@ -1032,6 +1037,7 @@ void OpenBrewByWeightNetwork::companionPrepareSends() {
   uint32_t generation = 0;
   [[maybe_unused]] uint32_t lastCommand = 0;
   bool snapshotDue = false, ui = true, logSwitch = true, archive = true, pingReply = false;
+  bool logHeard = false;
   const bool syncHold = companionSyncHold();
   const uint8_t format = beanconquerorEndpoint();
   uint8_t beanconqueror;  // set under the lock before any use
@@ -1057,6 +1063,7 @@ void OpenBrewByWeightNetwork::companionPrepareSends() {
     lastCommand = g_companion.lastCommandSent;
     ui = g_companion.stored.uiOff == 0;
     logSwitch = g_companion.stored.logSwitch != 0;
+    logHeard = g_companion.logHeard;
     archive = g_companion.stored.archiveSwitch != 0;
     beanconqueror = companionBeanconquerorFormat(g_companion.stored, format);
     gbs = companionGbsConfigHash(g_companion.stored, gbsConfig, gbsLength);
@@ -1146,7 +1153,7 @@ void OpenBrewByWeightNetwork::companionPrepareSends() {
     job.replyBody = static_cast<uint8_t>(count - 1);
   // The diagnostic log stream (2B): one `log` body per pass; the rest pages
   // on the next pass.
-  CompanionLogPage logPage{.last = sent.logSent};
+  CompanionLogPage logPage{.last = sent.logSent, .heard = logHeard};
   const bool logBuilt = companionLogBody(count, sent, logSwitch, logPage);
   if (logBuilt) {
     job.logBody = static_cast<uint8_t>(count - 1);
@@ -1251,7 +1258,7 @@ void OpenBrewByWeightNetwork::companionSendWork(void *context) {
   uint8_t key[32] = {};
   uint32_t sequence = 0;
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     for (const auto &slot : g_companion.links) {
       if (slot.fd < 0 || slot.closing || slot.phase != CompanionLinkPhase::READY ||
           slot.generation != companionWs().job.generation)
@@ -1297,7 +1304,7 @@ void OpenBrewByWeightNetwork::companionSendWork(void *context) {
   const bool sent = fd >= 0 && done == job.count;
   if (fd >= 0) {
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       for (auto &slot : g_companion.links) {
         if (slot.fd != fd) continue;
         if (sent || deferred) slot.outSequence = sequence;
@@ -1321,7 +1328,7 @@ void OpenBrewByWeightNetwork::companionSendWork(void *context) {
   // Dropped for a hold or lost with its link: the shot or the state is looked
   // at again after it.
   if (eventDropped || (!sent && !deferred && job.eventBody != 0xFF && job.eventBody >= done)) {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     CompanionShotEvents &events = g_companion.shotEvents;
     if (job.stateEvent == CompanionStateEvent::POLICY) {
       events.policySent = false;
@@ -1354,7 +1361,7 @@ void OpenBrewByWeightNetwork::companionLruWork(void *context) {
   auto &self = *static_cast<OpenBrewByWeightNetwork *>(context);
   int fds[2] = {-1, -1};
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     for (size_t index = 0; index < 2; ++index)
       if (!g_companion.links[index].closing) fds[index] = g_companion.links[index].fd;
   }
@@ -1371,7 +1378,7 @@ void OpenBrewByWeightNetwork::companionSocketClose(httpd_handle_t, int fd) {
   if (self != nullptr) self->relayIdentityClear(fd);
   bool unexplained = false;
   if (self != nullptr && self->companionLinkUp_.load(std::memory_order_acquire)) {
-    TaskLockGuard lock(self->dataMux_);
+    TaskLockGuard lock(dataMux_);
     for (const auto &slot : g_companion.links)
       unexplained |= slot.fd == fd && slot.closeReason == nullptr;
   }
@@ -1382,7 +1389,7 @@ void OpenBrewByWeightNetwork::companionSocketClose(httpd_handle_t, int fd) {
     const char *reason = got == 0 ? "the companion closed the connection"
                          : open   ? "evicted to make room for another connection"
                                   : "the connection was lost";
-    TaskLockGuard lock(self->dataMux_);
+    TaskLockGuard lock(dataMux_);
     for (auto &slot : g_companion.links)
       if (slot.fd == fd && slot.closeReason == nullptr) slot.closeReason = reason;
   }
