@@ -59,15 +59,16 @@ class ShotLog
   // The write counter: it only grows, Clear keeps it (nextRecordId restarts).
   uint32_t generation() const { return store_.header.generation; }
 
-  // The stored shots as corridor statistics rows, oldest first; a bad shot
-  // reads as an empty row that no statistic admits.
-  auto arrivalRows() const {
+  // The stored shots as corridor statistics rows, oldest first; a bad shot, or
+  // one of another preset than `presetId` (0 = any), reads as an empty row that
+  // no statistic admits.
+  auto arrivalRows(uint8_t presetId) const {
     const size_t first = (store_.header.writeIndex + SHOT_LOG_CAPACITY -
                           store_.header.count) % SHOT_LOG_CAPACITY;
-    return [this, first](size_t i) {
+    return [this, first, presetId](size_t i) {
       const ShotLogRecord &record = store_.records[(first + i) % SHOT_LOG_CAPACITY];
-      return shotLogRecordEligible(record) ? shotLogArrivalRecord(record)
-                                           : corridor::ArrivalRecord{};
+      return (presetId == 0 || shotLogPresetId(record) == presetId) && shotLogRecordEligible(record)
+                 ? shotLogArrivalRecord(record) : corridor::ArrivalRecord{};
     };
   }
 
@@ -85,29 +86,30 @@ class ShotLog
   // current window and target (plan §4.8). Caller holds the store mutex.
   corridor::ArrivalStats arrivalStats(const ShotPreset &preset,
                                       int32_t *arrivalsOut = nullptr) const {
-    return corridor::arrivalStatsOf(store_.header.count, arrivalRows(), statsScope(preset),
+    return corridor::arrivalStatsOf(store_.header.count, arrivalRows(preset.id), statsScope(preset),
                                     arrivalsOut);
   }
 
   // The preset's reference plateau flow (rateX100) for the shot predictor's
   // stalled-shot physics gate. Caller holds the store mutex.
   int32_t plateauFlowX100(const ShotPreset &preset) const {
-    return corridor::plateauFlowX100(store_.header.count, arrivalRows(),
+    return corridor::plateauFlowX100(store_.header.count, arrivalRows(preset.id),
                                      statsScope(preset));
   }
 
   // The preset's grind hint, replayed from the stored shots (nothing is
   // persisted). Caller holds the store mutex.
   corridor::GrindHintV2 grindHint(const ShotPreset &preset) const {
-    return corridor::grindHintOf(store_.header.count, arrivalRows(), statsScope(preset));
+    return corridor::grindHintOf(store_.header.count, arrivalRows(preset.id), statsScope(preset));
   }
 
   // Median first drop of one preset since its epoch, or of the other presets.
   // Caller holds the store mutex.
   corridor::FirstDropStats firstDropStats(const ShotPreset &preset,
                                           bool otherPresets = false) const {
-    return corridor::firstDropStatsOf(store_.header.count, arrivalRows(), statsScope(preset),
-                                      otherPresets);
+    return corridor::firstDropStatsOf(store_.header.count,
+                                      arrivalRows(otherPresets ? uint8_t{0} : preset.id),
+                                      statsScope(preset), otherPresets);
   }
 
   // The integration's ten-shot aggregate. Caller holds the store mutex.

@@ -103,6 +103,7 @@ const firmwareCore = readSources([
   'control/OpenBrewByWeightBbwFinalize.inc',
   'scale/OpenBrewByWeightScaleEvents.inc',
   'control/OpenBrewByWeightControlStateMachine.inc',
+  'persistence/OpenBrewByWeightShotStoreAccess.inc',
   'persistence/OpenBrewByWeightCommandPersistence.inc',
   'control/OpenBrewByWeightCommands.inc',
   'diagnostics/OpenBrewByWeightSerialOutput.inc',

@@ -39,13 +39,9 @@ void resetSessionForNewCycle(ControlSource source) {
       preset.id, presetBank).generation;
   armSmoothCut(getScaleLinkSnapshot().features.sensorLagMs);
   predictor::armShotPredictor(session.predictor);
-  {
-    // Recent arrivals of this preset, for the scale-loss history regime and
-    // the shot predictor's reference plateau flow.
-    TaskLockGuard lock(shotStoreMutex);
-    session.cut.history = shotLog.arrivalStats(preset);
-    session.predictorQpX100 = shotLog.plateauFlowX100(preset);
-  }
+  const PresetShotHistory &history = presetShotHistory(preset);
+  session.cut.history = history.arrivals;
+  session.predictorQpX100 = history.plateauFlowX100;
   session.endReason = EndReason::NONE;
 }
 

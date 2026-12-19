@@ -55,8 +55,14 @@ mutex covers both writes and the full reader copy, so their snapshot version,
 cycle identity and observations cannot tear. The control gate remains a
 separate internal snapshot with its existing owner and lock.
 
-Stats obtains records, aggregate and epoch in one acquisition of
-`shotStoreMutex`, then releases it before sorting or transmission. Its retained
+Stats copies the records in slices of 64, each in its own short acquisition of
+`shotStoreMutex`, and starts over when the epoch moved between two of them, so
+records and epoch always belong together; it sorts and transmits without the
+lock. Each preset statistic is likewise its own acquisition. Long readers sleep
+one tick between holds, so a control-task waiter on the other core takes the
+store first. A shot start takes it for none of this: its recent arrivals and
+reference flow come from a control-owned cache that the status publication
+refreshes while idle, whenever the store changed (`presetShotHistory`). Its retained
 external capture is protected by the Network workspace mutex. Continuations
 reuse the capture; epoch changes reload it and window/order changes rebuild
 only the page projection. Debug export invalidates this cache before overwriting

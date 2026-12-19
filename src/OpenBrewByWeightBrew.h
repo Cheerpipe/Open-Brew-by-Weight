@@ -792,23 +792,37 @@ void serviceCupStartGuard(const GuardInputs &inputs) {
     emitAlert(AlertEvent::CUP_START_BLOCKED);
   }
 }
-// "If the scale drops now" for an idle preset: its fixed time, recent shots
-// or the window midpoint. Cached until the preset, its epoch, window, target
-// or the shot log changes, so status publication never rescans the log.
-corridor::LossDeadline idleScaleLossDeadline(const ShotPreset &preset) {
+// What a shot start needs from the preset's stored shots: its recent arrivals
+// (the scale-loss history regime) and the predictor's reference plateau flow.
+// Both read the whole log, so they are cached until the preset, its epoch,
+// window, target or the shot log changes. A change republishes the control
+// status, which refreshes this while idle: a start closes the relay without
+// scanning the log or waiting for its lock.
+struct PresetShotHistory {
+  corridor::ArrivalStats arrivals;
+  int32_t plateauFlowX100 = 0;
+};
+const PresetShotHistory &presetShotHistory(const ShotPreset &preset) {
   static struct {
     uint8_t id = 0;
-    uint32_t epoch = 0, generation = 0, fixedMs = 0, t1 = 0, t2 = 0, delay = 0, wall = 0;
+    uint32_t epoch = 0, generation = 0, t1 = 0, t2 = 0;
     uint16_t goal = 0;
-    corridor::LossDeadline deadline;
+    PresetShotHistory history;
   } cache;
   const uint32_t generation = shotStoreDirtyGeneration.load(std::memory_order_acquire);
   if (cache.id == preset.id && cache.epoch == preset.learningEpoch &&
-      cache.generation == generation && cache.fixedMs == preset.scaleLossFixedMs &&
-      cache.t1 == preset.fastBeforeMs && cache.t2 == preset.slowAfterMs &&
-      cache.delay == preset.bbwProtectionMs && cache.wall == preset.operationalWallMs &&
-      cache.goal == preset.goalWeightDg)
-    return cache.deadline;
+      cache.generation == generation && cache.t1 == preset.fastBeforeMs &&
+      cache.t2 == preset.slowAfterMs && cache.goal == preset.goalWeightDg)
+    return cache.history;
+  TaskLockGuard lock(shotStoreMutex);
+  cache = {preset.id, preset.learningEpoch, generation, preset.fastBeforeMs, preset.slowAfterMs,
+           preset.goalWeightDg, {shotLog.arrivalStats(preset), shotLog.plateauFlowX100(preset)}};
+  return cache.history;
+}
+
+// "If the scale drops now" for an idle preset: its fixed time, recent shots
+// or the window midpoint.
+corridor::LossDeadline idleScaleLossDeadline(const ShotPreset &preset) {
   corridor::Params p;
   p.goalDg = preset.goalWeightDg;
   p.delayMs = static_cast<int32_t>(preset.bbwProtectionMs);
@@ -818,14 +832,8 @@ corridor::LossDeadline idleScaleLossDeadline(const ShotPreset &preset) {
   corridor::LossInputs in;
   in.fixedMs = preset.scaleLossFixedMs;
   in.beforeFirstDrops = true;
-  {
-    TaskLockGuard lock(shotStoreMutex);
-    in.history = shotLog.arrivalStats(preset);
-  }
-  cache = {preset.id, preset.learningEpoch, generation, preset.scaleLossFixedMs,
-           preset.fastBeforeMs, preset.slowAfterMs, preset.bbwProtectionMs,
-           preset.operationalWallMs, preset.goalWeightDg, corridor::lossDeadline(p, in)};
-  return cache.deadline;
+  in.history = presetShotHistory(preset).arrivals;
+  return corridor::lossDeadline(p, in);
 }
 
 // Scale-loss backup v2 (plan §4.9): armed on every automatic BBW shot while

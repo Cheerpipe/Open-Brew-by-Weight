@@ -280,13 +280,14 @@ class DualSlotFlashLog {
         static_cast<const DualSlotFlashLog *>(this)->findNewestById(id));
   }
 
-  size_t copyNewestFirst(Record *output, size_t capacity) const {
-    if (output == nullptr || capacity == 0 || store_.header.count == 0) {
+  // `skip` leaves out that many of the newest, to copy the log in slices.
+  size_t copyNewestFirst(Record *output, size_t capacity, size_t skip = 0) const {
+    if (output == nullptr || capacity == 0 || store_.header.count <= skip) {
       return 0;
     }
-    const size_t toCopy =
-        store_.header.count < capacity ? store_.header.count : capacity;
-    size_t index = store_.header.writeIndex;
+    const size_t left = store_.header.count - skip;
+    const size_t toCopy = left < capacity ? left : capacity;
+    size_t index = (store_.header.writeIndex + Traits::kCapacity - skip) % Traits::kCapacity;
     for (size_t copied = 0; copied < toCopy; ++copied) {
       if (index == 0) {
         index = Traits::kCapacity;

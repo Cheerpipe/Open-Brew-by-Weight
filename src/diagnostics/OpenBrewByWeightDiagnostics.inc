@@ -610,7 +610,9 @@ void serviceControlStatusPublish() {
       publishedControlStatus.safetyFault != relaySnap.fault ||
       publishedControlStatus.configPersistPending !=
           liveConfigPersistPending() ||
-      publishedControlStatus.configPersistFailed != runtimePersistFailed;
+      publishedControlStatus.configPersistFailed != runtimePersistFailed ||
+      // Also refreshes what a shot start reads from the log (presetShotHistory).
+      statusStoreCacheGeneration != shotStoreDirtyGeneration.load(std::memory_order_acquire);
   if (requested || forcePublish) {
     publishControlStatus();
   }

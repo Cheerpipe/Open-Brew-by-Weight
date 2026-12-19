@@ -1598,6 +1598,7 @@ void appendHistoryRecord(HistoryType type, uint32_t durationMs,
 #include "control/OpenBrewByWeightControlStateMachine.inc"
 #include "control/OpenBrewByWeightSettingsCallbacks.inc"
 #include "persistence/OpenBrewByWeightShotTracePersistence.inc"
+#include "persistence/OpenBrewByWeightShotStoreAccess.inc"
 #include "persistence/OpenBrewByWeightCommandPersistence.inc"
 #include "control/OpenBrewByWeightCommands.inc"
 #include "diagnostics/OpenBrewByWeightDiagnostics.inc"

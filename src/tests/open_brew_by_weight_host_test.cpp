@@ -18662,6 +18662,91 @@ void sh02_stats_snapshot_captures_one_store_generation() {
   CHECK(shotLogRating(snapshot->records[0].sideFlags) == 5);
 }
 
+unsigned shotStoreHolds = 0;
+void countShotStoreHolds(const TaskMutex *mutex, bool acquired) {
+  shotStoreHolds += mutex == &shotStoreMutex && acquired;
+}
+
+// A changed log republishes the status, which refreshes the statistics a shot
+// start needs: the start itself neither scans the log nor takes its lock.
+void s18d_shot_start_reads_cached_history() {
+  resetHarness(false, true);
+  reachReadyFromBoot();
+  const ShotPreset &preset = activeShotPreset(presetBank);
+  const uint8_t other = static_cast<uint8_t>(preset.id + 1U);
+  for (uint16_t i = 0; i < 40; ++i) {
+    ShotLogRecord record{};
+    record.durationDs = 300;
+    record.goalWeightDg = preset.goalWeightDg;
+    record.fastBeforeDs = static_cast<uint16_t>(preset.fastBeforeMs / 100);
+    record.slowAfterDs = static_cast<uint16_t>(preset.slowAfterMs / 100);
+    record.actualWeightCg = 3600;
+    record.avgFlowCgS = 150;
+    record.arrivalDs = static_cast<uint16_t>(280 + i);
+    record.stopDetail = static_cast<uint8_t>(ShotLogStopDetail::NORMAL_TARGET);
+    shotLogSetPresetId(record, i % 2 ? other : preset.id);
+    {
+      TaskLockGuard lock(shotStoreMutex);
+      CHECK(shotLog.append(record, false));
+    }
+    shotStoreDirtyGeneration.fetch_add(1);
+    runLoopAfter(CONTROL_HOUSEKEEPING_INTERVAL_MS);
+    shotStoreHolds = 0;
+    TaskMutex::hostObserver = countShotStoreHolds;
+    const PresetShotHistory history = presetShotHistory(preset);
+    TaskMutex::hostObserver = nullptr;
+    CHECK(shotStoreHolds == 0);
+    CHECK(history.arrivals == shotLog.arrivalStats(preset));
+    CHECK(history.plateauFlowX100 == shotLog.plateauFlowX100(preset));
+  }
+  CHECK(presetShotHistory(preset).arrivals.total == 20);
+  // Another window is another scope: never answered from the cached one.
+  ShotPreset narrower = preset;
+  narrower.slowAfterMs -= 1000;
+  CHECK(presetShotHistory(narrower).arrivals.total == 0);
+  CHECK(presetShotHistory(preset).arrivals.total == 20);
+  startCycle();
+  CHECK(session.cut.history.total == 20 && session.predictorQpX100 == 2000);
+}
+
+// The Stats copy holds the store a slice at a time and starts over when a
+// change comes in between, so its records always belong to its epoch.
+void s18e_stats_copy_is_sliced_and_consistent() {
+  resetHarness(false, true);
+  shotLog.clear(false);
+  ShotLogRecord record{};
+  record.actualWeightCg = 3600;
+  auto snapshot = std::make_unique<ShotStatsRecordsSnapshot>();
+  for (size_t stored : {size_t{0}, size_t{1}, size_t{63}, size_t{64}, size_t{65}, size_t{200},
+                        SHOT_LOG_CAPACITY, SHOT_LOG_CAPACITY + 70}) {
+    while (shotLog.nextRecordId() <= stored) {
+      record.durationDs = static_cast<uint16_t>(100 + shotLog.nextRecordId());
+      CHECK(shotLog.append(record, false));
+    }
+    shotStoreHolds = 0;
+    TaskMutex::hostObserver = countShotStoreHolds;
+    copyShotStatsRecords(*snapshot);
+    TaskMutex::hostObserver = nullptr;
+    const size_t expected = std::min(stored, SHOT_LOG_CAPACITY);
+    CHECK(snapshot->count == expected && snapshot->epoch == copyShotLogEpoch());
+    CHECK(shotStoreHolds == expected / 64 + 1);
+    for (size_t i = 0; i < expected; ++i) CHECK(snapshot->records[i].id == stored - i);
+  }
+  static bool changed;
+  changed = false;
+  TaskMutex::hostObserver = [](const TaskMutex *mutex, bool acquired) {
+    if (mutex != &shotStoreMutex || acquired || changed) return;
+    changed = true;
+    CHECK(shotLog.append({}, false));
+  };
+  copyShotStatsRecords(*snapshot);
+  TaskMutex::hostObserver = nullptr;
+  CHECK(changed && snapshot->count == SHOT_LOG_CAPACITY);
+  CHECK(snapshot->epoch == copyShotLogEpoch());
+  for (size_t i = 0; i < SHOT_LOG_CAPACITY; ++i)
+    CHECK(snapshot->records[i].id == shotLog.nextRecordId() - 1U - i);
+}
+
 void s19_shot_store_persist_failure_logs_once_until_success() {
   resetHarness(false, true);
   ShotLogRecord record = {};
@@ -25547,6 +25632,7 @@ void sl01_scale_loss_regimes() {
     record.arrivalDs = arrival;
     CHECK(shotLog.append(record, false));
   }
+  shotStoreDirtyGeneration.fetch_add(1);
   startCycle();
   advanceToBrew();
   CHECK(session.cut.history.n == 3 && session.cut.history.medianMs == 30000);
@@ -28452,6 +28538,8 @@ const TestCase testCases[] = {
     {"S16", s16_user_deletions_mark_the_store},
     {"S16b", s16b_factory_reset_hides_last_shot_on_status},
     {"S18", s18_last_shot_keeps_no_scale_guard_from_cycle},
+    {"S18d", s18d_shot_start_reads_cached_history},
+    {"S18e", s18e_stats_copy_is_sliced_and_consistent},
     {"S20", s20_last_good_shot_advances_independently},
     {"S21", s21_controller_started_retries_after_a_shot_store_persist},
     {"S21", s21_ip_change_reports_webhook},
