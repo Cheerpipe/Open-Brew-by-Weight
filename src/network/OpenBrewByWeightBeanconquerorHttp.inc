@@ -53,7 +53,7 @@ esp_err_t OpenBrewByWeightNetwork::beanconquerorHandler(httpd_req_t *request) {
   const char *uri = request->uri + strlen("/beanconqueror");
   snprintf(path, sizeof(path), "%.*s", static_cast<int>(strcspn(uri, "?")), uri);
   const auto notFound = [&] {
-    return sendError(request, STATUS_NOT_FOUND, "NOT_FOUND", nullptr, "NOT_FOUND");
+    return sendError(request, STATUS_NOT_FOUND, "NOT_FOUND"_api, nullptr, "NOT_FOUND"_api);
   };
   if (format == BEANCONQUEROR_OFF) return notFound();
   if (format == BEANCONQUEROR_GAGGIUINO && strcmp(path, "/api/system/status") == 0)
@@ -73,14 +73,14 @@ esp_err_t OpenBrewByWeightNetwork::beanconquerorHandler(httpd_req_t *request) {
   // A shot until its drip ends, a rinse, a scale connecting: the companion
   // link's sync hold, so no answer wakes the radio then.
   if (self.companionSyncHold())
-    return sendError(request, STATUS_UNAVAILABLE, "SHOT_STORAGE_BUSY", nullptr,
-                     "SHOT_STORAGE_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "SHOT_STORAGE_BUSY"_api, nullptr,
+                     "SHOT_STORAGE_BUSY"_api);
   if (!self.lockWorkBuf()) return self.workBufBusy(request);
   NetworkWorkBuf &work = *self.workBuf_;
   const uint32_t epoch = self.callbacks_.shotLogEpoch ? self.callbacks_.shotLogEpoch() : 0;
   if (!self.freshShotSnapshot(epoch)) {
     self.unlockWorkBuf();
-    return sendError(request, STATUS_UNAVAILABLE, "SHOT_STORAGE_BUSY", nullptr, "SHOT_STORAGE_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "SHOT_STORAGE_BUSY"_api, nullptr, "SHOT_STORAGE_BUSY"_api);
   }
   const ShotStatsRecordsSnapshot &records = work.statsCache.snapshot;
   BeanconquerorOut out{reinterpret_cast<uint8_t *>(work.statusJson), NetworkWorkBuf::kStatusJson};
@@ -155,7 +155,7 @@ esp_err_t OpenBrewByWeightNetwork::beanconquerorHandler(httpd_req_t *request) {
                                  : ShotCurveRead::NONE;
   if (read == ShotCurveRead::BUSY) {
     self.unlockWorkBuf();
-    return sendError(request, STATUS_UNAVAILABLE, "SHOT_CURVE_BUSY", nullptr, "SHOT_CURVE_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "SHOT_CURVE_BUSY"_api, nullptr, "SHOT_CURVE_BUSY"_api);
   }
   if (read != ShotCurveRead::FOUND) resetShotCurveRecord(curve);  // a shot without a curve
   beanconquerorFlow(curve, shot, work.beanconquerorFlow);

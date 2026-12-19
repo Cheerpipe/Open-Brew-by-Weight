@@ -3,6 +3,7 @@
 #include "OpenBrewByWeightAuditLog.h"
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 namespace openbrewbyweight {
 
@@ -71,7 +72,7 @@ inline bool auditStoreDecodeRecord(const uint8_t *slot, AuditRecord &record) {
   }
   for (uint8_t i = 0; i < textLen; ++i) record.text[i] = static_cast<char>(*cursor++);
   if (textLen == 0) {
-    for (uint8_t &byte : record.extension) byte = *cursor++;
+    memcpy(record.extension, cursor, sizeof(record.extension));
   }
   const uint8_t *stored = slot + AUDIT_STORE_RECORD_BYTES - 2;
   const uint16_t checksum =

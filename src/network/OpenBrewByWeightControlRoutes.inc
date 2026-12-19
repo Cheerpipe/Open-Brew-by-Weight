@@ -23,28 +23,28 @@ esp_err_t OpenBrewByWeightNetwork::paddleHandler(httpd_req_t *request) {
   }
   self.unlockJsonBody();
   if (!parsed) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD",
-                     nullptr, "FIELD_ON_MUST_BE_BOOLEAN");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD"_api,
+                     nullptr, "FIELD_ON_MUST_BE_BOOLEAN"_api);
   }
   ControlGateSnapshot status = self.controlGate();
   if (on && !REMOTE_MACHINE_CONTROL_ENABLED) {
-    return sendError(request, "403 Forbidden", "REMOTE_CONTROL_DISABLED",
-                     nullptr, "REMOTE_CONTROL_DISABLED");
+    return sendError(request, STATUS_FORBIDDEN, "REMOTE_CONTROL_DISABLED"_api,
+                     nullptr, "REMOTE_CONTROL_DISABLED"_api);
   }
   const bool allowed = on ? self.webUiConfigurationAllowed(request, status)
                           : (status.activeCycle &&
                              status.source == ControlSource::WEB);
   if (!allowed) {
-    return sendError(request, STATUS_CONFLICT, "CONTROL_STATE_CONFLICT",
-                     nullptr, "CONTROL_STATE_CONFLICT");
+    return sendError(request, STATUS_CONFLICT, "CONTROL_STATE_CONFLICT"_api,
+                     nullptr, "CONTROL_STATE_CONFLICT"_api);
   }
   WebCommand command;
   command.type = on ? WebCommandType::REMOTE_ON : WebCommandType::REMOTE_OFF;
   command.requestId = self.allocateRequestId();
   command.unsafeWebUiOverride = self.webUiOverrideAllowed(request);
   if (!self.callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "CONTROL_QUEUE_FULL");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "CONTROL_QUEUE_FULL"_api);
   }
   return self.sendAccepted(request, command.requestId);
 }
@@ -56,15 +56,15 @@ esp_err_t OpenBrewByWeightNetwork::rinseHandler(httpd_req_t *request) {
   }
   ControlGateSnapshot status = self.controlGate();
   if (!REMOTE_MACHINE_CONTROL_ENABLED) {
-    return sendError(request, "403 Forbidden", "REMOTE_CONTROL_DISABLED",
-                     nullptr, "REMOTE_CONTROL_DISABLED");
+    return sendError(request, STATUS_FORBIDDEN, "REMOTE_CONTROL_DISABLED"_api,
+                     nullptr, "REMOTE_CONTROL_DISABLED"_api);
   }
   if (!self.webUiConfigurationAllowed(request, status)) {
-    return sendError(request, STATUS_CONFLICT, "CONTROL_STATE_CONFLICT",
-                     nullptr, "RINSE_REQUIRES_READY");
+    return sendError(request, STATUS_CONFLICT, "CONTROL_STATE_CONFLICT"_api,
+                     nullptr, "RINSE_REQUIRES_READY"_api);
   }
   return self.enqueueAcceptedCommand(request, WebCommandType::RINSE,
-                                self.webUiOverrideAllowed(request), "CONTROL_QUEUE_FULL");
+                                self.webUiOverrideAllowed(request), "CONTROL_QUEUE_FULL"_api);
 }
 
 esp_err_t OpenBrewByWeightNetwork::stopHandler(httpd_req_t *request) {
@@ -74,10 +74,10 @@ esp_err_t OpenBrewByWeightNetwork::stopHandler(httpd_req_t *request) {
   }
   ControlGateSnapshot status = self.controlGate();
   if (!status.activeCycle || !status.machineRunning) {
-    return sendError(request, STATUS_CONFLICT, "CONTROL_STATE_CONFLICT",
-                     nullptr, "NO_ACTIVE_SHOT");
+    return sendError(request, STATUS_CONFLICT, "CONTROL_STATE_CONFLICT"_api,
+                     nullptr, "NO_ACTIVE_SHOT"_api);
   }
-  return self.enqueueAcceptedCommand(request, WebCommandType::STOP, false, "CONTROL_QUEUE_FULL");
+  return self.enqueueAcceptedCommand(request, WebCommandType::STOP, false, "CONTROL_QUEUE_FULL"_api);
 }
 
 esp_err_t OpenBrewByWeightNetwork::forcePulseHandler(httpd_req_t *request) {
@@ -86,13 +86,13 @@ esp_err_t OpenBrewByWeightNetwork::forcePulseHandler(httpd_req_t *request) {
     return ESP_OK;
   }
   if (!REMOTE_MACHINE_CONTROL_ENABLED) {
-    return sendError(request, "403 Forbidden", "REMOTE_CONTROL_DISABLED",
-                     nullptr, "REMOTE_CONTROL_DISABLED");
+    return sendError(request, STATUS_FORBIDDEN, "REMOTE_CONTROL_DISABLED"_api,
+                     nullptr, "REMOTE_CONTROL_DISABLED"_api);
   }
 #if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 0
   if (OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 0) {
-    return sendError(request, STATUS_CONFLICT, "MACHINE_TYPE_UNSUPPORTED",
-                     nullptr, "MACHINE_TYPE_UNSUPPORTED");
+    return sendError(request, STATUS_CONFLICT, "MACHINE_TYPE_UNSUPPORTED"_api,
+                     nullptr, "MACHINE_TYPE_UNSUPPORTED"_api);
   }
 #endif
   const esp_err_t bodyStatus =
@@ -109,18 +109,18 @@ esp_err_t OpenBrewByWeightNetwork::forcePulseHandler(httpd_req_t *request) {
   }
   self.unlockJsonBody();
   if (!parsed) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST",
-                     nullptr, "FORCED_PULSE_REQUIRES_EMPTY_OBJECT");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST"_api,
+                     nullptr, "FORCED_PULSE_REQUIRES_EMPTY_OBJECT"_api);
   }
   return self.enqueueAcceptedCommand(request, WebCommandType::FORCE_SWITCH_PULSE,
-                                false, "CONTROL_QUEUE_FULL");
+                                false, "CONTROL_QUEUE_FULL"_api);
 }
 
 esp_err_t OpenBrewByWeightNetwork::stateOverrideHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (OPEN_BREW_BY_WEIGHT_MACHINE_TYPE != 1) {
-    return sendError(request, STATUS_CONFLICT, "MACHINE_TYPE_UNSUPPORTED",
-                     nullptr, "STATE_OVERRIDE_SWITCH_ONLY");
+    return sendError(request, STATUS_CONFLICT, "MACHINE_TYPE_UNSUPPORTED"_api,
+                     nullptr, "STATE_OVERRIDE_SWITCH_ONLY"_api);
   }
   const esp_err_t bodyStatus =
       self.lockJsonBody(request, nullptr, "JSON_BODY_REQUIRED");
@@ -138,16 +138,16 @@ esp_err_t OpenBrewByWeightNetwork::stateOverrideHandler(httpd_req_t *request) {
   }
   self.unlockJsonBody();
   if (!parsed || (strcmp(state, "off") != 0 && strcmp(state, "on") != 0)) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD",
-                     nullptr, "STATE_FIELD_INVALID");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD"_api,
+                     nullptr, "STATE_FIELD_INVALID"_api);
   }
   WebCommand command;
   command.type = strcmp(state, "off") == 0 ? WebCommandType::STATE_OVERRIDE_OFF
                                            : WebCommandType::STATE_OVERRIDE_ON;
   command.requestId = self.allocateRequestId();
   if (!self.callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "CONTROL_QUEUE_FULL");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "CONTROL_QUEUE_FULL"_api);
   }
   return self.sendAccepted(request, command.requestId);
 }
@@ -177,13 +177,13 @@ esp_err_t OpenBrewByWeightNetwork::cleaningHandler(httpd_req_t *request) {
   size_t index = 0;
   while (parsed && index < 4 && strcmp(action, actions[index]) != 0) ++index;
   if (!parsed || index == 4) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD",
-                     nullptr, "ACTION_FIELD_INVALID");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD"_api,
+                     nullptr, "ACTION_FIELD_INVALID"_api);
   }
   if (index == 0 && !self.requireAdminUnlock(request)) {
     return ESP_OK;
   }
   return self.enqueueAcceptedCommand(
       request, static_cast<WebCommandType>(static_cast<uint8_t>(WebCommandType::CLEANING_START) + index),
-      false, "CONTROL_QUEUE_FULL");
+      false, "CONTROL_QUEUE_FULL"_api);
 }

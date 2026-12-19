@@ -806,7 +806,7 @@ void processWebCommand(const WebCommand &command) {
         if (localBuzzer.canStartNow()) {
           accepted = localBuzzer.configureBullseyeRtttl(testBullseye.rtttl) &&
                      localBuzzer.requestBullseye(/*allowQueue=*/false);
-          bullseyeConfigMux.assertSoleWriter();
+          assertSoleWriter(bullseyeConfigMux);
           (void)localBuzzer.configureBullseyeRtttl(bullseyeMelodyConfig.rtttl);
         }
       } else {

@@ -8,7 +8,7 @@ namespace openbrewbyweight {
 
 esp_err_t OpenBrewByWeightNetwork::mahlkonigPullHandler(httpd_req_t *request) {
   if (!g_gbsCounters.serving.load(std::memory_order_acquire))
-    return sendError(request, STATUS_NOT_FOUND, "NOT_FOUND", nullptr, "NOT_FOUND");
+    return sendError(request, STATUS_NOT_FOUND, "NOT_FOUND"_api, nullptr, "NOT_FOUND"_api);
   char address[COMPANION_ADDRESS_TEXT];
   // The grinder sends no browser headers; a page that does is refused, as is
   // a peer outside the local network.
@@ -20,7 +20,7 @@ esp_err_t OpenBrewByWeightNetwork::mahlkonigPullHandler(httpd_req_t *request) {
     if (const uint32_t count = refusals.due())
       lifecycleLogf("Mahlkönig: refused %lu grinder request(s) from a browser or another network",
                     static_cast<unsigned long>(count));
-    return sendError(request, STATUS_FORBIDDEN, "MAHLKONIG_PEER", nullptr, "MAHLKONIG_PEER");
+    return sendError(request, STATUS_FORBIDDEN, "MAHLKONIG_PEER"_api, nullptr, "MAHLKONIG_PEER"_api);
   }
   // /api/v2/<route>, query and a trailing slash ignored.
   const char *uri = request->uri + strlen("/api/v2");
@@ -42,8 +42,8 @@ esp_err_t OpenBrewByWeightNetwork::mahlkonigPullHandler(httpd_req_t *request) {
     return sendJson(request, STATUS_OK, body);
   }
   // POST: a few dozen bytes; anything over the cap is not the grinder's.
-  if (request->content_len > 1024) return sendError(request, "413 Payload Too Large", "PAYLOAD_TOO_LARGE",
-                                                    nullptr, "MAHLKONIG_BODY_TOO_LARGE");
+  if (request->content_len > 1024) return sendError(request, HttpStatus("413 Payload Too Large"), "PAYLOAD_TOO_LARGE"_api,
+                                                    nullptr, "MAHLKONIG_BODY_TOO_LARGE"_api);
   char text[1025];
   size_t received = 0;
   while (received < request->content_len) {
@@ -93,11 +93,14 @@ esp_err_t OpenBrewByWeightNetwork::mahlkonigHandler(httpd_req_t *request) {
   for (const auto &entry : actions)
     if (parsed && strcmp(action, entry.name) == 0) chosen = entry.action;
   if (chosen == GbsAction::NONE)
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST", nullptr, "MAHLKONIG_ACTION_INVALID");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST"_api,
+                     nullptr, "MAHLKONIG_ACTION_INVALID"_api);
   if ((chosen == GbsAction::PAIR) != hostSent || (hostSent && !hostOk))
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST", nullptr, "MAHLKONIG_HOST_INVALID");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST"_api,
+                     nullptr, "MAHLKONIG_HOST_INVALID"_api);
   if (chosen == GbsAction::PAIRING_ID && pairingId == 0)
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST", nullptr, "MAHLKONIG_PAIRING_ID_INVALID");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST"_api,
+                     nullptr, "MAHLKONIG_PAIRING_ID_INVALID"_api);
   bool enabled, pushReady;
   {
     TaskLockGuard lock(dataMux_);
@@ -110,9 +113,9 @@ esp_err_t OpenBrewByWeightNetwork::mahlkonigHandler(httpd_req_t *request) {
       memcpy(g_gbsActionHost, host, sizeof(g_gbsActionHost));
     }
   }
-  if (!enabled) return sendError(request, STATUS_CONFLICT, "MAHLKONIG_OFF", nullptr, "MAHLKONIG_OFF");
+  if (!enabled) return sendError(request, STATUS_CONFLICT, "MAHLKONIG_OFF"_api, nullptr, "MAHLKONIG_OFF"_api);
   if (!pushReady && (chosen == GbsAction::PAIR || chosen == GbsAction::PAIRING_ID))
-    return sendError(request, STATUS_CONFLICT, "MAHLKONIG_NOT_READY", nullptr, "MAHLKONIG_NOT_READY");
+    return sendError(request, STATUS_CONFLICT, "MAHLKONIG_NOT_READY"_api, nullptr, "MAHLKONIG_NOT_READY"_api);
   if (self.taskHandle_ != nullptr) xTaskNotifyGive(self.taskHandle_);
   return sendJson(request, STATUS_OK, "{\"ok\":true}");
 }

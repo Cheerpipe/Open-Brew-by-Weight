@@ -622,7 +622,7 @@ TaskMutex controlGateMutex;
 ControlGateSnapshot publishedControlGate OBBW_GUARDED_BY(controlGateMutex);
 // Control task only.
 ControlGateSnapshot ownControlGate() {
-  controlGateMutex.assertSoleWriter();
+  assertSoleWriter(controlGateMutex);
   return publishedControlGate;
 }
 bool controlStatusPublishRequested = false;

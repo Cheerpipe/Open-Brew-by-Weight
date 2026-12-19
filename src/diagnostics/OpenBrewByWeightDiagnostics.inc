@@ -596,7 +596,7 @@ void refreshControlStatus() {
 }
 
 void serviceControlStatusPublish() {
-  controlStatusMutex.assertSoleWriter();
+  assertSoleWriter(controlStatusMutex);
   const RelaySafetySnapshot relaySnap = getRelaySafetySnapshot();
   const bool requested =
       __atomic_load_n(&controlStatusPublishRequested, __ATOMIC_ACQUIRE);

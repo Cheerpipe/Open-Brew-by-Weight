@@ -186,8 +186,8 @@ bool OpenBrewByWeightNetwork::readWebAccessBody(httpd_req_t *request,
   if (root != nullptr) cJSON_Delete(root);
   unlockJsonBody();
   if (!parsed) {
-    sent = sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
-                     nullptr, "AUTH_FIELDS_INVALID");
+    sent = sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
+                     nullptr, "AUTH_FIELDS_INVALID"_api);
   }
   return parsed;
 }
@@ -195,10 +195,10 @@ bool OpenBrewByWeightNetwork::readWebAccessBody(httpd_req_t *request,
 esp_err_t OpenBrewByWeightNetwork::sendPasswordCheckError(httpd_req_t *request,
                                                           PasswordCheck check) {
   return check == PasswordCheck::COOLDOWN
-             ? sendError(request, STATUS_TOO_MANY, "AUTH_COOLDOWN",
-                         nullptr, "AUTH_COOLDOWN")
-             : sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID",
-                         nullptr, "DEVICE_PASSWORD_INVALID");
+             ? sendError(request, STATUS_TOO_MANY, "AUTH_COOLDOWN"_api,
+                         nullptr, "AUTH_COOLDOWN"_api)
+             : sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID"_api,
+                         nullptr, "DEVICE_PASSWORD_INVALID"_api);
 }
 
 esp_err_t OpenBrewByWeightNetwork::authStatusHandler(httpd_req_t *request) {
@@ -227,8 +227,8 @@ esp_err_t OpenBrewByWeightNetwork::authStatusHandler(httpd_req_t *request) {
 esp_err_t OpenBrewByWeightNetwork::authLoginHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.webAccessActive()) {
-    return sendError(request, STATUS_CONFLICT, "AUTH_NOT_REQUIRED",
-                     nullptr, "AUTH_NOT_REQUIRED");
+    return sendError(request, STATUS_CONFLICT, "AUTH_NOT_REQUIRED"_api,
+                     nullptr, "AUTH_NOT_REQUIRED"_api);
   }
   WebAccessBody body;
   esp_err_t sent = ESP_OK;
@@ -327,12 +327,12 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
       factory = passwordIsFactoryDefault(self.settings_);
     }
     if (enable && factory) {
-      return sendError(request, STATUS_CONFLICT, "FACTORY_PASSWORD",
-                       nullptr, "FACTORY_PASSWORD");
+      return sendError(request, STATUS_CONFLICT, "FACTORY_PASSWORD"_api,
+                       nullptr, "FACTORY_PASSWORD"_api);
     }
     if (!body.hasPassword) {
-      return sendError(request, STATUS_UNPROCESSABLE, "DEVICE_PASSWORD_REQUIRED",
-                       nullptr, "DEVICE_PASSWORD_REQUIRED");
+      return sendError(request, STATUS_UNPROCESSABLE, "DEVICE_PASSWORD_REQUIRED"_api,
+                       nullptr, "DEVICE_PASSWORD_REQUIRED"_api);
     }
     const PasswordCheck check = self.checkDevicePassword(request, body.password);
     if (check != PasswordCheck::OK) return sendPasswordCheckError(request, check);
@@ -371,8 +371,8 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
       renamed = webAccessRenameId(g_webAccess, body.id, body.device);
     }
     return renamed ? sendJson(request, STATUS_OK, "{\"ok\":true}")
-                   : sendError(request, STATUS_CONFLICT, "SESSION_NOT_FOUND",
-                               nullptr, "SESSION_NOT_FOUND");
+                   : sendError(request, STATUS_CONFLICT, "SESSION_NOT_FOUND"_api,
+                               nullptr, "SESSION_NOT_FOUND"_api);
   }
   if (strcmp(body.action, "signOut") == 0) {
     bool revoked = false;
@@ -381,8 +381,8 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
       revoked = webAccessRevokeId(g_webAccess, body.id);
     }
     if (!revoked) {
-      return sendError(request, STATUS_CONFLICT, "SESSION_NOT_FOUND",
-                       nullptr, "SESSION_NOT_FOUND");
+      return sendError(request, STATUS_CONFLICT, "SESSION_NOT_FOUND"_api,
+                       nullptr, "SESSION_NOT_FOUND"_api);
     }
     self.lifecycleLog("Web UI signed out one device");
     return sendJson(request, STATUS_OK, "{\"ok\":true}");
@@ -406,8 +406,8 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
     self.lifecycleLog("Home Assistant disconnected");
     return sendJson(request, STATUS_OK, "{\"ok\":true}");
   }
-  return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST",
-                   nullptr, "UNKNOWN_ACCESS_ACTION");
+  return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST"_api,
+                   nullptr, "UNKNOWN_ACCESS_ACTION"_api);
 }
 
 esp_err_t OpenBrewByWeightNetwork::authPairingHandler(httpd_req_t *request) {
@@ -426,8 +426,8 @@ esp_err_t OpenBrewByWeightNetwork::authPairingHandler(httpd_req_t *request) {
   }
   memset(token, 0, sizeof(token));
   if (!decided) {
-    return sendError(request, STATUS_CONFLICT, "PAIRING_NOT_PENDING",
-                     nullptr, "INTEGRATION_REQUEST_EXPIRED");
+    return sendError(request, STATUS_CONFLICT, "PAIRING_NOT_PENDING"_api,
+                     nullptr, "INTEGRATION_REQUEST_EXPIRED"_api);
   }
   self.lifecycleLog(body.allow ? "Home Assistant pairing approved"
                                : "Home Assistant pairing denied");
@@ -509,8 +509,8 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::integrationAccessRoute(
       apiUriMatches(uri, "/api/v1/integration/auth") && request->method == HTTP_POST;
   const bool pair = apiUriMatches(uri, "/api/v1/integration/pair");
   if ((exchange || pair) && !active) {
-    result = sendError(request, STATUS_CONFLICT, "AUTH_NOT_REQUIRED",
-                       nullptr, "CONTROLLER_AUTH_NOT_REQUIRED");
+    result = sendError(request, STATUS_CONFLICT, "AUTH_NOT_REQUIRED"_api,
+                       nullptr, "CONTROLLER_AUTH_NOT_REQUIRED"_api);
     return true;
   }
   const uint32_t now = millis();
@@ -554,8 +554,8 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::integrationAccessRoute(
       memcpy(code, g_webAccess.pairing.code, sizeof(code));
     }
     if (!started) {
-      result = sendError(request, STATUS_TOO_MANY, "PAIRING_BUSY",
-                         nullptr, "ACCESS_PAIRING_BUSY");
+      result = sendError(request, STATUS_TOO_MANY, "PAIRING_BUSY"_api,
+                         nullptr, "ACCESS_PAIRING_BUSY"_api);
       return true;
     }
     char json[96] = {};
@@ -607,8 +607,8 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::integrationAccessRoute(
   if (!active) return false;
   if (webUi) {
     if (webAccessSessionAllowed(request)) return false;
-    result = sendError(request, STATUS_UNAUTHORIZED, "AUTH_REQUIRED",
-                       nullptr, "AUTH_REQUIRED");
+    result = sendError(request, STATUS_UNAUTHORIZED, "AUTH_REQUIRED"_api,
+                       nullptr, "AUTH_REQUIRED"_api);
     return true;
   }
   uint8_t token[WEB_ACCESS_TOKEN_BYTES] = {};
@@ -619,7 +619,7 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::integrationAccessRoute(
   }
   memset(token, 0, sizeof(token));
   if (valid) return false;
-  result = sendError(request, STATUS_UNAUTHORIZED, "INTEGRATION_AUTH_REQUIRED",
-                     nullptr, "INTEGRATION_AUTH_REQUIRED");
+  result = sendError(request, STATUS_UNAUTHORIZED, "INTEGRATION_AUTH_REQUIRED"_api,
+                     nullptr, "INTEGRATION_AUTH_REQUIRED"_api);
   return true;
 }

@@ -126,17 +126,17 @@ class OpenBrewByWeightNetwork {
     request->ended = true;
     return ESP_OK;
   }
-  static esp_err_t sendError(httpd_req_t *request, const char *status, const char *error,
-                             const char *message, const char *reason = nullptr) {
+  static esp_err_t sendError(httpd_req_t *request, const char *status, ApiToken error,
+                             const char *message, ApiToken reason) {
     // Same body shape as the firmware's sendError: reason between error and
-    // message, omitted when null. Reason-coded sites pass no prose; it
-    // resolves from the generated catalog table, as in the firmware.
-    if (message == nullptr && reason != nullptr) {
-      const char *const resolved = errorReasonText(reason);
-      message = resolved != nullptr ? resolved : reason;
+    // message. Reason-coded sites pass no prose; it resolves from the
+    // generated catalog table, as in the firmware.
+    if (message == nullptr) {
+      const char *const resolved = errorReasonText(reason.text);
+      message = resolved != nullptr ? resolved : reason.text;
     }
-    std::string body = std::string("{\"error\":\"") + error + "\"";
-    if (reason != nullptr) body += std::string(",\"reason\":\"") + reason + "\"";
+    std::string body = std::string("{\"error\":\"") + error.text + "\"";
+    body += std::string(",\"reason\":\"") + reason.text + "\"";
     body += std::string(",\"message\":\"") + message + "\"}";
     return sendJson(request, status, body.c_str());
   }

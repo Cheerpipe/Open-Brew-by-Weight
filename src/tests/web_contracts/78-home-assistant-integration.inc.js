@@ -54,7 +54,7 @@
       !integrationApi.includes('parseIntegrationRestartRequest(root)') ||
       !integrationApi.includes('parseIntegrationMachinePowerRequest(root, on)') ||
       !integrationApi.includes('rollbackIntegrationStagedRequest(self.stagedPresetRequestId_') ||
-      !integrationApi.includes('STATUS_BAD_REQUEST, "INVALID_REQUEST"')) {
+      !integrationApi.includes('STATUS_BAD_REQUEST, "INVALID_REQUEST"_api')) {
     throw new Error('Integration mutations must use the host-tested bounded parsers and HTTP 400 contract');
   }
   // The cards draw what the Web UI draws: the presets route is the Web UI
@@ -79,7 +79,7 @@
   // shot answers busy (503) so the integration keeps its copy and asks again,
   // instead of storing the shot without its curve.
   if (!integrationApi.includes('if (read == ShotCurveRead::BUSY) {') ||
-      !integrationApi.includes('STATUS_UNAVAILABLE, "SHOT_CURVE_BUSY"') ||
+      !integrationApi.includes('STATUS_UNAVAILABLE, "SHOT_CURVE_BUSY"_api') ||
       !integrationApi.includes('const bool hasCurve = read == ShotCurveRead::FOUND;')) {
     throw new Error('The last shot must answer busy until its curve is loaded');
   }

@@ -1,4 +1,5 @@
 #include "../OpenBrewByWeightCrashArchive.h"
+#include "../OpenBrewByWeightNetworkTypes.h"
 #include "OpenBrewByWeightErrorReasonTexts.h"
 
 #include <cstdlib>
@@ -56,22 +57,22 @@ class OpenBrewByWeightNetwork {
   static esp_err_t auditLogClearHandler(httpd_req_t *request);
   bool requireAdminUnlock(httpd_req_t *request) {
     if (request->admin) return true;
-    sendError(request, "401", "ADMIN_LOCKED", "Unlock Admin.");
+    sendError(request, "401", "ADMIN_LOCKED"_api, "Unlock Admin.", "ADMIN_LOCKED"_api);
     return false;
   }
   static esp_err_t sendError(httpd_req_t *request, const char *status,
-                            const char *error, const char *message,
-                            const char *reason = nullptr) {
+                            ApiToken error, const char *message,
+                            ApiToken reason) {
     // Reason-coded sites pass no prose; it resolves from the generated
     // catalog table, as in the firmware's sendError.
-    if (message == nullptr && reason != nullptr) {
-      const char *const resolved = errorReasonText(reason);
-      message = resolved != nullptr ? resolved : reason;
+    if (message == nullptr) {
+      const char *const resolved = errorReasonText(reason.text);
+      message = resolved != nullptr ? resolved : reason.text;
     }
     request->status = status;
-    request->error = error != nullptr ? error : "";
+    request->error = error.text;
     request->message = message != nullptr ? message : "";
-    request->reason = reason != nullptr ? reason : "";
+    request->reason = reason.text;
     return ESP_OK;
   }
   static esp_err_t sendJson(httpd_req_t *request, const char *status,
@@ -79,12 +80,12 @@ class OpenBrewByWeightNetwork {
     request->status = status;
     return ESP_OK;
   }
-  esp_err_t runConfirmedClear(httpd_req_t *request, const char *, const char *,
-                              bool (*clearFn)(), const char *notConfirmedCode,
-                              const char *notConfirmedReason, const char *, const char *) {
+  esp_err_t runConfirmedClear(httpd_req_t *request, const char *, ApiToken,
+                              bool (*clearFn)(), ApiToken notConfirmedCode,
+                              const char *notConfirmedReason, ApiToken, const char *) {
     if (!request->confirmed)
       return sendError(request, STATUS_UNPROCESSABLE, notConfirmedCode,
-                       nullptr, notConfirmedReason);
+                       nullptr, ApiToken::named(notConfirmedReason));
     return clearFn() ? sendJson(request, STATUS_OK, "{}") : ESP_FAIL;
   }
 };

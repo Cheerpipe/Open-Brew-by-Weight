@@ -174,7 +174,7 @@ esp_err_t OpenBrewByWeightNetwork::lockJsonBody(httpd_req_t *request,
   if (!readJsonBody(request, workBuf_->requestBody, &envelopeFailed)) {
     unlockJsonBody();
     if (envelopeFailed) return relayEnvelopeReject(request);
-    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
+    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
                      invalidMessage, ApiToken::named(reason));
   }
   return ESP_OK;
@@ -207,8 +207,8 @@ bool OpenBrewByWeightNetwork::lockConfirmedBody(httpd_req_t *request,
 esp_err_t OpenBrewByWeightNetwork::workBufBusy(httpd_req_t *request) {
   actionLogf("http: %.*s answered busy: response workspace unavailable",
              static_cast<int>(strcspn(request->uri, "?")), request->uri);
-  return sendError(request, STATUS_UNAVAILABLE, "STATUS_BUSY",
-                   nullptr, "STATUS_BUSY");
+  return sendError(request, STATUS_UNAVAILABLE, "STATUS_BUSY"_api,
+                   nullptr, "STATUS_BUSY"_api);
 }
 
 bool OpenBrewByWeightNetwork::enqueueAcceptedCommand(const WebCommand &command) {
@@ -495,7 +495,7 @@ esp_err_t OpenBrewByWeightNetwork::runConfirmedClear(
   const ControlGateSnapshot status = controlGate();
   if (!historyMutationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE", nullptr,
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api, nullptr,
                      ApiToken::named(lockedReason));
   }
   if (!lockConfirmedBody(request, expectedConfirmation, "CONFIRMATION_REQUIRED")) {
@@ -518,7 +518,7 @@ esp_err_t OpenBrewByWeightNetwork::runDeleteById(httpd_req_t *request,
   const ControlGateSnapshot status = controlGate();
   if (!historyMutationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE", nullptr,
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api, nullptr,
                      ApiToken::named(lockedReason));
   }
   const esp_err_t bodyStatus =
@@ -538,7 +538,7 @@ esp_err_t OpenBrewByWeightNetwork::runDeleteById(httpd_req_t *request,
   }
   unlockJsonBody();
   if (!parsed) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD",
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD"_api,
                      nullptr, ApiToken::named(invalidReason));
   }
   if (deleteFn == nullptr || !deleteFn(id)) {
@@ -556,7 +556,7 @@ esp_err_t OpenBrewByWeightNetwork::enqueueAcceptedCommand(
   command.requestId = allocateRequestId();
   command.unsafeWebUiOverride = unsafeWebUiOverride;
   if (!callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
                      nullptr, queueFullReason);
   }
   return sendAccepted(request, command.requestId, extraJson);

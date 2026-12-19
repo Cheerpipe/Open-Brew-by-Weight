@@ -286,7 +286,7 @@ function referencedReasons(codes) {
       for (const call of callsOf(source, file, name)) {
         for (const index of positions) {
           const arg = call.args[index];
-          const literal = arg && arg.match(/^"([A-Z][A-Z0-9_]*)"$/);
+          const literal = arg && arg.match(/^"([A-Z][A-Z0-9_]*)"(?:_api)?$/);
           if (!literal) continue;
           if (!codes.has(literal[1])) {
             fail(`${file}:${call.line}: reason ${literal[1]} has no err.` +

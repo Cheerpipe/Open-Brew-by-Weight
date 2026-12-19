@@ -64,12 +64,12 @@ esp_err_t OpenBrewByWeightNetwork::claimHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   char clientId[WEB_UI_CLIENT_ID_CAPACITY] = {};
   if (!readWebUiClientId(request, clientId, sizeof(clientId))) {
-    return sendError(request, STATUS_BAD_REQUEST, "UI_CLIENT_INVALID",
-                     nullptr, "UI_CLIENT_INVALID");
+    return sendError(request, STATUS_BAD_REQUEST, "UI_CLIENT_INVALID"_api,
+                     nullptr, "UI_CLIENT_INVALID"_api);
   }
   if (!self.webAccessSessionAllowed(request)) {
-    return sendError(request, STATUS_UNAUTHORIZED, "AUTH_REQUIRED",
-                     nullptr, "AUTH_REQUIRED");
+    return sendError(request, STATUS_UNAUTHORIZED, "AUTH_REQUIRED"_api,
+                     nullptr, "AUTH_REQUIRED"_api);
   }
   // A companion screen claiming while the companion holds control attaches
   // to that claim: it takes nothing from the other screens and drops only
@@ -120,9 +120,9 @@ esp_err_t OpenBrewByWeightNetwork::unlockHandler(httpd_req_t *request) {
   if (!self.requireActiveWebUiClient(request)) return ESP_OK;
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   if (!self.lockConfirmedBody(request,
-                              "UNSAFE_WEBUI_OVERRIDE", "CONFIRMATION_REQUIRED")) {
-    return sendError(request, STATUS_UNPROCESSABLE, "UNLOCK_NOT_CONFIRMED",
-                     nullptr, "UNLOCK_NOT_CONFIRMED");
+                              "UNSAFE_WEBUI_OVERRIDE"_api, "CONFIRMATION_REQUIRED")) {
+    return sendError(request, STATUS_UNPROCESSABLE, "UNLOCK_NOT_CONFIRMED"_api,
+                     nullptr, "UNLOCK_NOT_CONFIRMED"_api);
   }
   CompanionPrincipal holder;
   (void)self.webUiPrincipal(request, holder);
@@ -292,8 +292,8 @@ bool OpenBrewByWeightNetwork::requireAdminUnlock(httpd_req_t *request) {
       lifecycleLogf("Admin is locked: refused %lu request(s), the last to %.*s",
                     static_cast<unsigned long>(count),
                     static_cast<int>(strcspn(request->uri, "?")), request->uri);
-    sendError(request, STATUS_UNAUTHORIZED, "ADMIN_LOCKED",
-              nullptr, "ADMIN_LOCKED");
+    sendError(request, STATUS_UNAUTHORIZED, "ADMIN_LOCKED"_api,
+              nullptr, "ADMIN_LOCKED"_api);
     return false;
   }
   touchAdminUnlock();
@@ -330,8 +330,8 @@ esp_err_t OpenBrewByWeightNetwork::adminUnlockHandler(httpd_req_t *request) {
   self.unlockJsonBody();
   if (!parsed) {
     memset(password, 0, sizeof(password));
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_DEVICE_PASSWORD",
-                     nullptr, "LOGIN_PASSWORD_MISSING");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_DEVICE_PASSWORD"_api,
+                     nullptr, "LOGIN_PASSWORD_MISSING"_api);
   }
 
   char clientId[WEB_UI_CLIENT_ID_CAPACITY] = {};
@@ -339,8 +339,8 @@ esp_err_t OpenBrewByWeightNetwork::adminUnlockHandler(httpd_req_t *request) {
   if (!readWebUiClientId(request, clientId, sizeof(clientId)) ||
       !self.webUiPrincipal(request, holder)) {
     memset(password, 0, sizeof(password));
-    return sendError(request, STATUS_BAD_REQUEST, "UI_CLIENT_INVALID",
-                     nullptr, "UI_CLIENT_INVALID");
+    return sendError(request, STATUS_BAD_REQUEST, "UI_CLIENT_INVALID"_api,
+                     nullptr, "UI_CLIENT_INVALID"_api);
   }
 
   const PasswordCheck check = self.checkDevicePassword(request, password);
@@ -348,10 +348,10 @@ esp_err_t OpenBrewByWeightNetwork::adminUnlockHandler(httpd_req_t *request) {
   memset(clientId, 0, sizeof(clientId));
   if (check != PasswordCheck::OK) {
     return check == PasswordCheck::COOLDOWN
-               ? sendError(request, STATUS_TOO_MANY, "ADMIN_UNLOCK_COOLDOWN",
-                           nullptr, "ADMIN_UNLOCK_COOLDOWN")
-               : sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID",
-                           nullptr, "DEVICE_PASSWORD_INVALID");
+               ? sendError(request, STATUS_TOO_MANY, "ADMIN_UNLOCK_COOLDOWN"_api,
+                           nullptr, "ADMIN_UNLOCK_COOLDOWN"_api)
+               : sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID"_api,
+                           nullptr, "DEVICE_PASSWORD_INVALID"_api);
   }
 
   self.grantAdminUnlock(holder, millis());
@@ -377,14 +377,14 @@ esp_err_t OpenBrewByWeightNetwork::adminLockHandler(httpd_req_t *request) {
 
 bool OpenBrewByWeightNetwork::requireActiveWebUiClient(httpd_req_t *request) {
   if (!webAccessSessionAllowed(request)) {
-    sendError(request, STATUS_UNAUTHORIZED, "AUTH_REQUIRED",
-              nullptr, "AUTH_REQUIRED");
+    sendError(request, STATUS_UNAUTHORIZED, "AUTH_REQUIRED"_api,
+              nullptr, "AUTH_REQUIRED"_api);
     return false;
   }
   char clientId[WEB_UI_CLIENT_ID_CAPACITY] = {};
   if (!readWebUiClientId(request, clientId, sizeof(clientId))) {
-    sendError(request, STATUS_CONFLICT, "UI_CLAIM_REQUIRED",
-              nullptr, "UI_CLAIM_REQUIRED");
+    sendError(request, STATUS_CONFLICT, "UI_CLAIM_REQUIRED"_api,
+              nullptr, "UI_CLAIM_REQUIRED"_api);
     return false;
   }
   bool active = false;
@@ -400,8 +400,8 @@ bool OpenBrewByWeightNetwork::requireActiveWebUiClient(httpd_req_t *request) {
   dataMux_.unlock();
   memset(clientId, 0, sizeof(clientId));
   if (!active) {
-    sendError(request, STATUS_CONFLICT, "UI_TAKEN_OVER",
-              nullptr, "UI_TAKEN_OVER");
+    sendError(request, STATUS_CONFLICT, "UI_TAKEN_OVER"_api,
+              nullptr, "UI_TAKEN_OVER"_api);
     return false;
   }
   char activity[3] = {};
@@ -514,8 +514,8 @@ esp_err_t OpenBrewByWeightNetwork::ownedApiHandler(httpd_req_t *request) {
         return request->method == route.method && apiUriMatches(request->uri, route.uri);
       });
   if (matched == std::end(routes)) {
-    return sendError(request, STATUS_NOT_FOUND, "NOT_FOUND",
-                     nullptr, "UNKNOWN_ROUTE");
+    return sendError(request, STATUS_NOT_FOUND, "NOT_FOUND"_api,
+                     nullptr, "UNKNOWN_ROUTE"_api);
   }
   if (matched->open) return matched->handler(request);
   // /setup holds no UI claim: joining the SoftAP already proved the device
@@ -808,8 +808,8 @@ esp_err_t OpenBrewByWeightNetwork::notFoundHandler(httpd_req_t *request,
                                               httpd_err_code_t) {
   // Keep API 404s as JSON; browser paths bounce to Home.
   if (strncmp(request->uri, "/api/", 5) == 0) {
-    return sendError(request, STATUS_NOT_FOUND, "NOT_FOUND",
-                     nullptr, "NOT_FOUND");
+    return sendError(request, STATUS_NOT_FOUND, "NOT_FOUND"_api,
+                     nullptr, "NOT_FOUND"_api);
   }
   const char *probe =
       instance_->snapshot().apActive ? captiveProbeHost(request) : nullptr;
@@ -841,8 +841,8 @@ bool OpenBrewByWeightNetwork::rejectForeignHost(httpd_req_t *request) {
     return false;
   logRefusedHost(host, network.mdnsHost);
   if (strncmp(request->uri, "/api/", 5) == 0 || strncmp(request->uri, "/beanconqueror/", 15) == 0) {
-    sendError(request, STATUS_FORBIDDEN, "HOST_NOT_ALLOWED",
-              nullptr, "HOST_NOT_ALLOWED");
+    sendError(request, STATUS_FORBIDDEN, "HOST_NOT_ALLOWED"_api,
+              nullptr, "HOST_NOT_ALLOWED"_api);
     return true;
   }
   // Pages bounce to the address the browser actually reached.

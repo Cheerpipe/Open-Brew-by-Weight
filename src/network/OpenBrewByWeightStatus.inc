@@ -18,8 +18,8 @@ esp_err_t OpenBrewByWeightNetwork::statusHandler(httpd_req_t *request) {
   self.requestPendingNetworkConfirm();
 
   if (!statusPageIsAdmin(request->uri)) {
-    return sendError(request, "404 Not Found", "STATUS_PAGE_UNKNOWN",
-                     nullptr, "STATUS_PAGE_UNKNOWN");
+    return sendError(request, STATUS_NOT_FOUND, "STATUS_PAGE_UNKNOWN"_api,
+                     nullptr, "STATUS_PAGE_UNKNOWN"_api);
   }
 
   // JSON / snapshot work lives in one PSRAM-only blob.
@@ -355,8 +355,8 @@ esp_err_t OpenBrewByWeightNetwork::statusHandler(httpd_req_t *request) {
 
   if (!ok) {
     const esp_err_t tooLarge =
-        sendError(request, "500 Internal Server Error", "STATUS_TOO_LARGE",
-                  nullptr, "STATUS_TOO_LARGE");
+        sendError(request, STATUS_SERVER_ERROR, "STATUS_TOO_LARGE"_api,
+                  nullptr, "STATUS_TOO_LARGE"_api);
     self.unlockWorkBuf();
     return tooLarge;
   }

@@ -21,13 +21,11 @@ class Print {
   size_t print(const char *text) {
     return text == nullptr ? 0 : write(reinterpret_cast<const uint8_t *>(text), strlen(text));
   }
-  size_t print(char value) { return write(reinterpret_cast<const uint8_t *>(&value), 1); }
+  size_t print(char) = delete;  // It would print as a number.
   size_t print(int value) { return printf_("%d", value); }
   size_t print(unsigned value) { return printf_("%u", value); }
   size_t print(long value) { return printf_("%ld", value); }
   size_t print(unsigned long value) { return printf_("%lu", value); }
-  size_t print(long long value) { return printf_("%lld", value); }
-  size_t print(unsigned long long value) { return printf_("%llu", value); }
   size_t print(double value, int digits = 2) { return printf_("%.*f", digits, value); }
 
   template <typename T>
@@ -39,7 +37,6 @@ class Print {
     const size_t written = print(value, digits);
     return written + print("\r\n");
   }
-  size_t println() { return print("\r\n"); }
 
  private:
   template <typename... Args>

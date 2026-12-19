@@ -13,18 +13,20 @@ void literalRejected(const char *why);
 // or a sentence in its place does not build.
 struct HttpStatus {
   const char *line;
-  consteval HttpStatus(const char *text) : line(text) {
+  consteval explicit HttpStatus(const char *text) : line(text) {
     for (size_t i = 0; i < 3; ++i)
       if (text[i] < '0' || text[i] > '9') literalRejected("a status line starts with three digits");
     if (text[3] != ' ') literalRejected("a status line names its code");
   }
+  constexpr operator const char *() const { return line; }
 };
 
 // An upper-case word of the HTTP API (an error code, a confirmation), checked
-// like HttpStatus; named() takes one from a lookup table at run time.
+// like HttpStatus and written "LIKE_THIS"_api; named() takes one from a lookup
+// table at run time.
 struct ApiToken {
   const char *text;
-  consteval ApiToken(const char *literal) : text(literal) {
+  consteval explicit ApiToken(const char *literal) : text(literal) {
     if (*literal == '\0') literalRejected("an API word is not empty");
     for (; *literal != '\0'; ++literal)
       if (*literal != '_' && (*literal < 'A' || *literal > 'Z') && (*literal < '0' || *literal > '9'))
@@ -36,6 +38,7 @@ struct ApiToken {
     return token;
   }
 };
+consteval ApiToken operator""_api(const char *literal, size_t) { return ApiToken(literal); }
 
 // Network identity and STA configuration types shared by persistence and the
 // network service (keeps OpenBrewByWeightDomain.h within its line ceiling).

@@ -1011,9 +1011,9 @@ esp_err_t OpenBrewByWeightNetwork::shotsClearHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   return self.runConfirmedClear(
-      request, "SHOT_HISTORY_CLEAR_REQUIRES_IDLE", "CLEAR_SHOT_LOG", self.callbacks_.clearShotLog,
-      "SHOT_LOG_CLEAR_NOT_CONFIRMED", "SHOT_HISTORY_CLEAR_NOT_CONFIRMED",
-      "SHOT_LOG_CLEAR_FAILED", "SHOT_HISTORY_CLEAR_FAILED");
+      request, "SHOT_HISTORY_CLEAR_REQUIRES_IDLE", "CLEAR_SHOT_LOG"_api, self.callbacks_.clearShotLog,
+      "SHOT_LOG_CLEAR_NOT_CONFIRMED"_api, "SHOT_HISTORY_CLEAR_NOT_CONFIRMED",
+      "SHOT_LOG_CLEAR_FAILED"_api, "SHOT_HISTORY_CLEAR_FAILED");
 }
 
 esp_err_t OpenBrewByWeightNetwork::shotsDeleteHandler(httpd_req_t *request) {
@@ -1021,7 +1021,7 @@ esp_err_t OpenBrewByWeightNetwork::shotsDeleteHandler(httpd_req_t *request) {
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   return self.runDeleteById(
       request, "SHOT_DELETE_REQUIRES_IDLE", self.callbacks_.deleteShotRecord,
-      "SHOT_ID_REQUIRED", "SHOT_NOT_FOUND", "SHOT_NOT_FOUND");
+      "SHOT_ID_REQUIRED", "SHOT_NOT_FOUND"_api, "SHOT_NOT_FOUND");
 }
 
 esp_err_t OpenBrewByWeightNetwork::shotsRateHandler(httpd_req_t *request) {
@@ -1029,8 +1029,8 @@ esp_err_t OpenBrewByWeightNetwork::shotsRateHandler(httpd_req_t *request) {
   const ControlGateSnapshot status = self.controlGate();
   if (!self.historyMutationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "SHOT_RATING_REQUIRES_IDLE");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "SHOT_RATING_REQUIRES_IDLE"_api);
   }
 
   const esp_err_t bodyStatus = self.lockJsonBody(
@@ -1056,20 +1056,20 @@ esp_err_t OpenBrewByWeightNetwork::shotsRateHandler(httpd_req_t *request) {
   }
   self.unlockJsonBody();
   if (!parsed) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD",
-                     nullptr, "SHOT_RATING_FIELDS_REQUIRED");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD"_api,
+                     nullptr, "SHOT_RATING_FIELDS_REQUIRED"_api);
   }
 
   if (hasLastShot) {
     if (self.callbacks_.rateLastShot == nullptr ||
         !self.callbacks_.rateLastShot(rating)) {
-      return sendError(request, STATUS_NOT_FOUND, "LAST_SHOT_NOT_FOUND",
-                       nullptr, "LAST_SHOT_NOT_FOUND");
+      return sendError(request, STATUS_NOT_FOUND, "LAST_SHOT_NOT_FOUND"_api,
+                       nullptr, "LAST_SHOT_NOT_FOUND"_api);
     }
   } else if (self.callbacks_.rateShotRecord == nullptr ||
              !self.callbacks_.rateShotRecord(shotId, rating)) {
-    return sendError(request, STATUS_NOT_FOUND, "SHOT_NOT_FOUND",
-                     nullptr, "SHOT_NOT_FOUND");
+    return sendError(request, STATUS_NOT_FOUND, "SHOT_NOT_FOUND"_api,
+                     nullptr, "SHOT_NOT_FOUND"_api);
   }
   char json[48] = {};
   snprintf(json, sizeof(json), "{\"rated\":true,\"rating\":%u}",
@@ -1081,9 +1081,9 @@ esp_err_t OpenBrewByWeightNetwork::historyClearHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   return self.runConfirmedClear(
-      request, "ACTIVATION_HISTORY_CLEAR_REQUIRES_IDLE", "CLEAR_HISTORY", self.callbacks_.clearHistoryLog,
-      "HISTORY_CLEAR_NOT_CONFIRMED", "ACTIVATION_HISTORY_CLEAR_NOT_CONFIRMED",
-      "HISTORY_CLEAR_FAILED", "ACTIVATION_HISTORY_CLEAR_FAILED");
+      request, "ACTIVATION_HISTORY_CLEAR_REQUIRES_IDLE", "CLEAR_HISTORY"_api, self.callbacks_.clearHistoryLog,
+      "HISTORY_CLEAR_NOT_CONFIRMED"_api, "ACTIVATION_HISTORY_CLEAR_NOT_CONFIRMED",
+      "HISTORY_CLEAR_FAILED"_api, "ACTIVATION_HISTORY_CLEAR_FAILED");
 }
 
 esp_err_t OpenBrewByWeightNetwork::historyDeleteHandler(httpd_req_t *request) {
@@ -1091,7 +1091,7 @@ esp_err_t OpenBrewByWeightNetwork::historyDeleteHandler(httpd_req_t *request) {
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   return self.runDeleteById(
       request, "HISTORY_DELETE_REQUIRES_IDLE", self.callbacks_.deleteHistoryRecord,
-      "HISTORY_RECORD_ID_REQUIRED", "HISTORY_RECORD_NOT_FOUND", "HISTORY_RECORD_NOT_FOUND");
+      "HISTORY_RECORD_ID_REQUIRED", "HISTORY_RECORD_NOT_FOUND"_api, "HISTORY_RECORD_NOT_FOUND");
 }
 
 // Verbose audit hunt session toggle: marked DEBUG codes join the latch for
@@ -1103,12 +1103,12 @@ esp_err_t OpenBrewByWeightNetwork::crashTestHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   if (!self.historyMutationAllowed(request, self.controlGate()))
-    return sendError(request, STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "CRASH_TEST_REQUIRES_IDLE");
+    return sendError(request, STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "CRASH_TEST_REQUIRES_IDLE"_api);
   const CrashArchiveStatus archive = crashArchiveStatus();
   if (archive.state != CrashArchiveState::READY || archive.count >= 2)
-    return sendError(request, STATUS_CONFLICT, "CRASH_TEST_ARCHIVE_UNAVAILABLE",
-                     nullptr, "CRASH_TEST_ARCHIVE_UNAVAILABLE");
+    return sendError(request, STATUS_CONFLICT, "CRASH_TEST_ARCHIVE_UNAVAILABLE"_api,
+                     nullptr, "CRASH_TEST_ARCHIVE_UNAVAILABLE"_api);
   const esp_err_t bodyStatus = self.lockJsonBody(request, nullptr, "BOUNDED_JSON_REQUIRED");
   if (bodyStatus != ESP_OK) return bodyStatus;
   cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
@@ -1122,11 +1122,11 @@ esp_err_t OpenBrewByWeightNetwork::crashTestHandler(httpd_req_t *request) {
   self.unlockJsonBody();
   const CrashTestMode mode = parsed ? crashTestModeFromName(name) : CrashTestMode::NONE;
   if (mode == CrashTestMode::NONE)
-    return sendError(request, STATUS_UNPROCESSABLE, "CRASH_TEST_NOT_CONFIRMED",
-                     nullptr, "CRASH_TEST_NOT_CONFIRMED");
+    return sendError(request, STATUS_UNPROCESSABLE, "CRASH_TEST_NOT_CONFIRMED"_api,
+                     nullptr, "CRASH_TEST_NOT_CONFIRMED"_api);
   if (!crashTestArm(mode))
-    return sendError(request, STATUS_CONFLICT, "CRASH_TEST_PENDING", nullptr,
-                     "CRASH_TEST_PENDING");
+    return sendError(request, STATUS_CONFLICT, "CRASH_TEST_PENDING"_api, nullptr,
+                     "CRASH_TEST_PENDING"_api);
   // Logged before the restart is queued, so the restart waits for this record.
   self.log(DebugCategory::SYSTEM, DebugCode::CRASH_TEST, static_cast<int32_t>(mode));
   WebCommand restart;
@@ -1134,8 +1134,8 @@ esp_err_t OpenBrewByWeightNetwork::crashTestHandler(httpd_req_t *request) {
   restart.requestId = self.allocateRequestId();
   if (!self.callbacks_.enqueueWebCommand(restart)) {
     crashTestTake();
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL", nullptr,
-                     "CONTROL_QUEUE_FULL");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api, nullptr,
+                     "CONTROL_QUEUE_FULL"_api);
   }
   return self.sendAccepted(request, restart.requestId, nullptr);
 }
@@ -1158,13 +1158,13 @@ esp_err_t OpenBrewByWeightNetwork::auditVerboseHandler(httpd_req_t *request) {
   }
   self.unlockJsonBody();
   if (!parsed) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_AUDIT_VERBOSE",
-                     nullptr, "FIELD_ENABLED_MUST_BE_BOOLEAN");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_AUDIT_VERBOSE"_api,
+                     nullptr, "FIELD_ENABLED_MUST_BE_BOOLEAN"_api);
   }
   if (self.callbacks_.setAuditVerbose == nullptr ||
       !self.callbacks_.setAuditVerbose(enabled)) {
-    return sendError(request, STATUS_CONFLICT, "AUDIT_VERBOSE_UNAVAILABLE",
-                     nullptr, "AUDIT_VERBOSE_UNAVAILABLE");
+    return sendError(request, STATUS_CONFLICT, "AUDIT_VERBOSE_UNAVAILABLE"_api,
+                     nullptr, "AUDIT_VERBOSE_UNAVAILABLE"_api);
   }
   return sendJson(request, STATUS_OK, "{\"accepted\":true}");
 }
@@ -1187,16 +1187,16 @@ esp_err_t OpenBrewByWeightNetwork::taskProfilerHandler(httpd_req_t *request) {
   }
   self.unlockJsonBody();
   if (!parsed) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_PROFILER_CONFIG",
-                     nullptr, "FIELD_ENABLED_MUST_BE_BOOLEAN");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_PROFILER_CONFIG"_api,
+                     nullptr, "FIELD_ENABLED_MUST_BE_BOOLEAN"_api);
   }
   WebCommand command;
   command.type = enabled ? WebCommandType::TASK_PROFILER_START
                          : WebCommandType::TASK_PROFILER_STOP;
   command.requestId = self.allocateRequestId();
   if (!self.callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "TASK_PROFILER_UNCHANGED");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "TASK_PROFILER_UNCHANGED"_api);
   }
   return self.sendAccepted(request, command.requestId);
 }
@@ -1204,8 +1204,8 @@ esp_err_t OpenBrewByWeightNetwork::taskProfilerHandler(httpd_req_t *request) {
 esp_err_t OpenBrewByWeightNetwork::loopMaxResetHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (self.callbacks_.requestLoopMaxReset == nullptr) {
-    return sendError(request, STATUS_UNAVAILABLE, "LOOP_TIMING_UNAVAILABLE",
-                     nullptr, "LOOP_TIMING_UNAVAILABLE");
+    return sendError(request, STATUS_UNAVAILABLE, "LOOP_TIMING_UNAVAILABLE"_api,
+                     nullptr, "LOOP_TIMING_UNAVAILABLE"_api);
   }
   self.callbacks_.requestLoopMaxReset();
   return sendJson(request, STATUS_OK, "{\"reset\":true}");
@@ -1214,8 +1214,8 @@ esp_err_t OpenBrewByWeightNetwork::loopMaxResetHandler(httpd_req_t *request) {
 esp_err_t OpenBrewByWeightNetwork::scaleGapMaxResetHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (self.callbacks_.requestScaleGapMaxReset == nullptr) {
-    return sendError(request, STATUS_UNAVAILABLE, "SCALE_TIMING_UNAVAILABLE",
-                     nullptr, "SCALE_TIMING_UNAVAILABLE");
+    return sendError(request, STATUS_UNAVAILABLE, "SCALE_TIMING_UNAVAILABLE"_api,
+                     nullptr, "SCALE_TIMING_UNAVAILABLE"_api);
   }
   self.callbacks_.requestScaleGapMaxReset();
   return sendJson(request, STATUS_OK, "{\"reset\":true}");

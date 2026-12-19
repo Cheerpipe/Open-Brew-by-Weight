@@ -385,9 +385,10 @@ when the link command or a linker script names it (`-u`, `--wrap`, `ENTRY`,
 calls itself is not used. Two cases have no trace in the objects and are read
 from elsewhere: bodies the compiler writes (implicit and `= default` members,
 lambda conversion operators) are recognized from their debug information and
-never reported, and a `constexpr` function counts as used when firmware
-sources outside the host tests name it, because the compiler evaluates such
-calls in constant expressions without emitting one. Every entry point comes
+never reported, and a `constexpr` or always-inline function counts as used when
+firmware sources outside the host tests name it, because the compiler evaluates
+the first in constant expressions and inlines the second everywhere without
+emitting a call. Every entry point comes
 from the build: the check has no list of known functions and no suppressions.
 
 A function defined in project code and used in none of the builds is listed in

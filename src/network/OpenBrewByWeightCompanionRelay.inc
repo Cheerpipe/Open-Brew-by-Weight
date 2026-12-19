@@ -13,8 +13,8 @@ esp_err_t OpenBrewByWeightNetwork::companionRelayHandler(httpd_req_t *request) {
   char address[COMPANION_ADDRESS_TEXT];
   if (!companionRelayPeerAllowed(companionPeer(httpd_req_to_sockfd(request), address),
                                  socketServedBySoftAp(httpd_req_to_sockfd(request))))
-    return sendError(request, STATUS_FORBIDDEN, "COMPANION_PEER",
-                     nullptr, "RELAY_LOCAL_NETWORK_ONLY");
+    return sendError(request, STATUS_FORBIDDEN, "COMPANION_PEER"_api,
+                     nullptr, "RELAY_LOCAL_NETWORK_ONLY"_api);
   uint8_t rb[COMPANION_NONCE_BYTES];
   char json[176] = {};
   size_t used = 0;
@@ -29,8 +29,8 @@ esp_err_t OpenBrewByWeightNetwork::companionRelayHandler(httpd_req_t *request) {
       memcpy(rb, relay.challenge, sizeof(rb));
     }
     if (!paired)
-      return sendError(request, STATUS_NOT_FOUND, "COMPANION_NOT_PAIRED",
-                       nullptr, "COMPANION_NOT_PAIRED");
+      return sendError(request, STATUS_NOT_FOUND, "COMPANION_NOT_PAIRED"_api,
+                       nullptr, "COMPANION_NOT_PAIRED"_api);
     used = static_cast<size_t>(snprintf(json, sizeof(json), "{\"challenge\":\""));
     (void)appendBase64(json, sizeof(json), used, rb, sizeof(rb));
     snprintf(json + used, sizeof(json) - used, "\",\"protocol\":%lu}",
@@ -38,8 +38,8 @@ esp_err_t OpenBrewByWeightNetwork::companionRelayHandler(httpd_req_t *request) {
     return sendJson(request, STATUS_OK, json);
   }
   if (!requireJsonContentType(request))
-    return sendError(request, STATUS_UNSUPPORTED_MEDIA, "UNSUPPORTED_MEDIA_TYPE",
-                     nullptr, "RELAY_CONTENT_TYPE_REQUIRED");
+    return sendError(request, STATUS_UNSUPPORTED_MEDIA, "UNSUPPORTED_MEDIA_TYPE"_api,
+                     nullptr, "RELAY_CONTENT_TYPE_REQUIRED"_api);
   const esp_err_t body = self.lockJsonBody(request, nullptr, "OTA_JSON_REQUEST_REQUIRED");
   if (body != ESP_OK) return body;
   static const char *const fields[] = {"id", "nonce", "mac"};
@@ -55,8 +55,8 @@ esp_err_t OpenBrewByWeightNetwork::companionRelayHandler(httpd_req_t *request) {
   if (root != nullptr) cJSON_Delete(root);
   self.unlockJsonBody();
   if (!valid)
-    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
-                     nullptr, "RELAY_FIELDS_INVALID");
+    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
+                     nullptr, "RELAY_FIELDS_INVALID"_api);
   uint8_t secret[COMPANION_SECRET_BYTES] = {};
   CompanionHello verdict;
   {
@@ -93,8 +93,8 @@ esp_err_t OpenBrewByWeightNetwork::companionRelayHandler(httpd_req_t *request) {
   }
   if (verdict != CompanionHello::CHALLENGE) {
     memset(secret, 0, sizeof(secret));
-    return sendError(request, STATUS_NOT_FOUND, "COMPANION_NOT_PAIRED",
-                     nullptr, "COMPANION_NOT_PAIRED_WITH_PEER");
+    return sendError(request, STATUS_NOT_FOUND, "COMPANION_NOT_PAIRED"_api,
+                     nullptr, "COMPANION_NOT_PAIRED_WITH_PEER"_api);
   }
   uint8_t key[32], bodyKey[32];
   const bool proven = companionHandshakeMac(secret, 'R', rb, nc, expected) &&
@@ -114,8 +114,8 @@ esp_err_t OpenBrewByWeightNetwork::companionRelayHandler(httpd_req_t *request) {
     if (const uint32_t count = log.due())
       self.lifecycleLogf("Companion relay refused %lu handshake(s): authentication failed",
                          static_cast<unsigned long>(count));
-    return sendError(request, STATUS_UNAUTHORIZED, "COMPANION_AUTH",
-                     nullptr, "COMPANION_AUTH");
+    return sendError(request, STATUS_UNAUTHORIZED, "COMPANION_AUTH"_api,
+                     nullptr, "COMPANION_AUTH"_api);
   }
   bool first, ui, link;
   {
@@ -166,12 +166,12 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::relayAdmit(httpd_req_t *
   size_t passwordLength = httpd_req_get_hdr_value_len(request, "X-Device-Password");
   CompanionRelayHeader header;
   HttpStatus status = STATUS_BAD_REQUEST;
-  ApiToken code = "RELAY_INVALID";
+  ApiToken code = "RELAY_INVALID"_api;
   const char *reason = "a malformed relay header";
   bool early = false;
   if (!companionRelayPeerAllowed(companionPeer(fd, address), socketServedBySoftAp(fd))) {
     status = STATUS_FORBIDDEN;
-    code = "COMPANION_PEER";
+    code = "COMPANION_PEER"_api;
     reason = "a relay from outside the local network or over the SoftAP";
   } else if (length < sizeof(text) &&
              httpd_req_get_hdr_value_str(request, "X-OBBW-Relay", text, sizeof(text)) == ESP_OK &&
@@ -221,7 +221,7 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::relayAdmit(httpd_req_t *
     TaskLockGuard lock(dataMux_);
     CompanionRelay &relay = g_companion.relay;
     status = STATUS_UNAUTHORIZED;
-    code = "RELAY_STALE";
+    code = "RELAY_STALE"_api;
     // Until the companion's relay handshake (after every restart) its relayed
     // requests carry the previous keys: expected, so not a warning.
     early = !ready;
@@ -229,14 +229,14 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::relayAdmit(httpd_req_t *
     if (signatureOk && relay.ready && relay.generation == generation) {
       if (!sealsOk) {
         status = STATUS_BAD_REQUEST;
-        code = "RELAY_INVALID";
+        code = "RELAY_INVALID"_api;
         reason = "a seal that did not open";
       } else if (!companionRelayAccept(relay.window, header.sequence)) {
-        code = "RELAY_REPLAY";
+        code = "RELAY_REPLAY"_api;
         reason = "a replayed relay";
       } else if (g_companion.stored.uiOff != 0) {
         status = STATUS_FORBIDDEN;
-        code = "RELAY_DISABLED";
+        code = "RELAY_DISABLED"_api;
         reason = "Web UI through the companion is off";
       } else {
         relay.usedAtMs = millis();
@@ -278,7 +278,7 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::relayAdmit(httpd_req_t *
     serialTraceCategoryf(early ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
                          "Companion relay refused %lu request(s): %s",
                          static_cast<unsigned long>(count), reason);
-  sendError(request, status, code, nullptr, "RELAY_INVALID");
+  sendError(request, status, code, nullptr, "RELAY_INVALID"_api);
   return false;
 }
 
@@ -298,7 +298,7 @@ void OpenBrewByWeightNetwork::closeRelayedUiStreams() {
 esp_err_t OpenBrewByWeightNetwork::companionAssetsHandler(httpd_req_t *request) {
   char screen[COMPANION_RELAY_SCREEN_TEXT], addr[COMPANION_RELAY_ADDR_TEXT];
   if (!instance_->relayIdentity(request, screen, addr)) {
-    return sendError(request, STATUS_NOT_FOUND, "NOT_FOUND", nullptr, "UNKNOWN_ROUTE");
+    return sendError(request, STATUS_NOT_FOUND, "NOT_FOUND"_api, nullptr, "UNKNOWN_ROUTE"_api);
   }
   return sendJson(request, STATUS_OK, WEB_ASSET_LIST_JSON);
 }
@@ -441,8 +441,8 @@ esp_err_t OpenBrewByWeightNetwork::relayEnvelopeReject(httpd_req_t *request) con
   if (const uint32_t count = refusals.due())
     lifecycleLogf("Companion relay refused %lu request(s): a body seal that did not open",
                   static_cast<unsigned long>(count));
-  return sendError(request, STATUS_BAD_REQUEST, "RELAY_INVALID",
-                   nullptr, "RELAY_INVALID");
+  return sendError(request, STATUS_BAD_REQUEST, "RELAY_INVALID"_api,
+                   nullptr, "RELAY_INVALID"_api);
 }
 
 }  // namespace openbrewbyweight

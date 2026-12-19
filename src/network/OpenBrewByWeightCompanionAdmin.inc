@@ -10,8 +10,8 @@ esp_err_t OpenBrewByWeightNetwork::companionPairHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   char address[COMPANION_ADDRESS_TEXT];
   if (!companionPeer(httpd_req_to_sockfd(request), address))
-    return sendError(request, STATUS_FORBIDDEN, "COMPANION_PEER",
-                     nullptr, "PAIRING_LOCAL_NETWORK_ONLY");
+    return sendError(request, STATUS_FORBIDDEN, "COMPANION_PEER"_api,
+                     nullptr, "PAIRING_LOCAL_NETWORK_ONLY"_api);
   const uint32_t now = millis();
   char json[192] = {};
   size_t used = 0;
@@ -27,7 +27,7 @@ esp_err_t OpenBrewByWeightNetwork::companionPairHandler(httpd_req_t *request) {
     char query[64] = {}, id[COMPANION_ID_TEXT] = {};
     if (httpd_req_get_url_query_str(request, query, sizeof(query)) != ESP_OK ||
         httpd_query_key_value(query, "id", id, sizeof(id)) != ESP_OK || !companionIdValid(id))
-      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST", nullptr, "COMPANION_ID_INVALID");
+      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api, nullptr, "COMPANION_ID_INVALID"_api);
     {
       TaskLockGuard lock(dataMux_);
       const char *state = companionPairPoll(g_companion.pairing, id, now);
@@ -42,8 +42,8 @@ esp_err_t OpenBrewByWeightNetwork::companionPairHandler(httpd_req_t *request) {
     return sendJson(request, STATUS_OK, json);
   }
   if (!requireJsonContentType(request))
-    return sendError(request, STATUS_UNSUPPORTED_MEDIA, "UNSUPPORTED_MEDIA_TYPE",
-                     nullptr, "UNSUPPORTED_MEDIA_TYPE");
+    return sendError(request, STATUS_UNSUPPORTED_MEDIA, "UNSUPPORTED_MEDIA_TYPE"_api,
+                     nullptr, "UNSUPPORTED_MEDIA_TYPE"_api);
   const esp_err_t body = self.lockJsonBody(request, nullptr, "OTA_JSON_REQUEST_REQUIRED");
   if (body != ESP_OK) return body;
   // The first request commits to the companion's key; the same request with
@@ -70,8 +70,8 @@ esp_err_t OpenBrewByWeightNetwork::companionPairHandler(httpd_req_t *request) {
   if (root != nullptr) cJSON_Delete(root);
   self.unlockJsonBody();
   if (!valid)
-    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
-                     nullptr, "PAIRING_FIELDS_INVALID");
+    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
+                     nullptr, "PAIRING_FIELDS_INVALID"_api);
   const bool onCurve = reveal && key[0] == 0x04 && companionPublicKeyValid(key);
   CompanionPairResult result = CompanionPairResult::PENDING;
   bool accepted = true, denied = false;
@@ -97,21 +97,21 @@ esp_err_t OpenBrewByWeightNetwork::companionPairHandler(httpd_req_t *request) {
     self.lifecycleLogf("Companion pairing request from '%s' denied: its key did not match its request",
                        label);
   if (!accepted)
-    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
-                     nullptr, "PAIRING_KEY_MISMATCH");
+    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
+                     nullptr, "PAIRING_KEY_MISMATCH"_api);
   switch (result) {
     case CompanionPairResult::IGNORED:
-      return sendError(request, STATUS_FORBIDDEN, "COMPANION_IGNORED",
-                       nullptr, "COMPANION_IGNORED");
+      return sendError(request, STATUS_FORBIDDEN, "COMPANION_IGNORED"_api,
+                       nullptr, "COMPANION_IGNORED"_api);
     case CompanionPairResult::ALREADY_PAIRED:
-      return sendError(request, STATUS_CONFLICT, "ALREADY_PAIRED",
-                       nullptr, "ALREADY_PAIRED");
+      return sendError(request, STATUS_CONFLICT, "ALREADY_PAIRED"_api,
+                       nullptr, "ALREADY_PAIRED"_api);
     case CompanionPairResult::BUSY:
-      return sendError(request, STATUS_CONFLICT, "PAIRING_BUSY",
-                       nullptr, "PAIRING_BUSY");
+      return sendError(request, STATUS_CONFLICT, "PAIRING_BUSY"_api,
+                       nullptr, "PAIRING_BUSY"_api);
     case CompanionPairResult::RATE_LIMITED:
-      return sendError(request, STATUS_TOO_MANY, "PAIRING_RATE_LIMITED",
-                       nullptr, "PAIRING_RATE_LIMITED");
+      return sendError(request, STATUS_TOO_MANY, "PAIRING_RATE_LIMITED"_api,
+                       nullptr, "PAIRING_RATE_LIMITED"_api);
     case CompanionPairResult::NEW:
       // The network task makes this request's key pair.
       self.companionAwake_.store(true, std::memory_order_release);
@@ -151,15 +151,15 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
   if (root != nullptr) cJSON_Delete(root);
   self.unlockJsonBody();
   if (!valid)
-    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST", nullptr, "AUTH_FIELDS_INVALID");
+    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api, nullptr, "AUTH_FIELDS_INVALID"_api);
   const uint32_t now = millis();
   char name[COMPANION_NAME_TEXT] = {};
   if (!strcmp(action, "approve")) {
     bool digits = strlen(code) == 6;
     for (size_t index = 0; digits && index < 6; ++index) digits = code[index] >= '0' && code[index] <= '9';
     if (!digits)
-      return sendError(request, STATUS_UNPROCESSABLE, "COMPANION_CODE",
-                       nullptr, "COMPANION_CODE");
+      return sendError(request, STATUS_UNPROCESSABLE, "COMPANION_CODE"_api,
+                       nullptr, "COMPANION_CODE"_api);
     // The expected code needs both keys; SHA-256 only, small enough for httpd.
     uint8_t companionKey[COMPANION_KEY_BYTES], controllerKey[COMPANION_KEY_BYTES];
     uint32_t serial = 0, expected = UINT32_MAX;
@@ -193,18 +193,18 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
         if (self.taskHandle_ != nullptr) xTaskNotifyGive(self.taskHandle_);
         return sendJson(request, STATUS_OK, "{\"ok\":true}");
       case CompanionApproveResult::WRONG_CODE:
-        return sendError(request, STATUS_UNPROCESSABLE, "COMPANION_CODE",
-                         nullptr, "COMPANION_CODE_MISMATCH");
+        return sendError(request, STATUS_UNPROCESSABLE, "COMPANION_CODE"_api,
+                         nullptr, "COMPANION_CODE_MISMATCH"_api);
       case CompanionApproveResult::DENIED:
         self.lifecycleLogf("Companion pairing request from '%s' denied after three wrong codes", name);
-        return sendError(request, STATUS_UNPROCESSABLE, "COMPANION_CODE",
-                         nullptr, "COMPANION_CODE_DENIED");
+        return sendError(request, STATUS_UNPROCESSABLE, "COMPANION_CODE"_api,
+                         nullptr, "COMPANION_CODE_DENIED"_api);
       case CompanionApproveResult::NOT_READY:
-        return sendError(request, STATUS_CONFLICT, "PAIRING_NOT_READY",
-                         nullptr, "PAIRING_NOT_READY");
+        return sendError(request, STATUS_CONFLICT, "PAIRING_NOT_READY"_api,
+                         nullptr, "PAIRING_NOT_READY"_api);
       default:
-        return sendError(request, STATUS_CONFLICT, "PAIRING_NOT_PENDING",
-                         nullptr, "PAIRING_NOT_PENDING");
+        return sendError(request, STATUS_CONFLICT, "PAIRING_NOT_PENDING"_api,
+                         nullptr, "PAIRING_NOT_PENDING"_api);
     }
   }
   if (!strcmp(action, "ignore")) {
@@ -216,8 +216,8 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
       memcpy(name, g_companion.pairing.request.name, sizeof(name));
     }
     if (!ignored)
-      return sendError(request, STATUS_CONFLICT, "PAIRING_NOT_PENDING",
-                       nullptr, "PAIRING_NOT_PENDING");
+      return sendError(request, STATUS_CONFLICT, "PAIRING_NOT_PENDING"_api,
+                       nullptr, "PAIRING_NOT_PENDING"_api);
     self.lifecycleLogf("Companion pairing request from '%s' ignored", name);
   } else if (!strcmp(action, "unignore")) {
     {
@@ -249,8 +249,8 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
       }
     }
     if (!forgotten)
-      return sendError(request, STATUS_CONFLICT, "COMPANION_NOT_PAIRED",
-                       nullptr, "COMPANION_NOT_PAIRED");
+      return sendError(request, STATUS_CONFLICT, "COMPANION_NOT_PAIRED"_api,
+                       nullptr, "COMPANION_NOT_PAIRED"_api);
     for (const int fd : fds)
       if (fd >= 0) (void)httpd_sess_trigger_close(request->handle, fd);
     self.closeRelayedUiStreams();
@@ -285,8 +285,8 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
       }
     }
     if (!paired)
-      return sendError(request, STATUS_CONFLICT, "COMPANION_NOT_PAIRED",
-                       nullptr, "COMPANION_NOT_PAIRED");
+      return sendError(request, STATUS_CONFLICT, "COMPANION_NOT_PAIRED"_api,
+                       nullptr, "COMPANION_NOT_PAIRED"_api);
     if (lmChanged) {
       machineIntegrationCompanionLink(linkUp, lm);
       self.lifecycleLog(lm ? "Companion: La Marzocco through the companion turned on"
@@ -315,7 +315,8 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
       self.lifecycleLog(bc ? "Companion: Beanconqueror through the companion turned on"
                            : "Companion: Beanconqueror through the companion turned off");
   } else {
-    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST", nullptr, "UNKNOWN_COMPANION_ACTION");
+    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
+                     nullptr, "UNKNOWN_COMPANION_ACTION"_api);
   }
   return sendJson(request, STATUS_OK, "{\"ok\":true}");
 }

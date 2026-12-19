@@ -10,8 +10,9 @@ outside the project leaves its name undefined or defines it weak (an
 override), when the link command or a linker script names it (-u, --wrap,
 ENTRY, EXTERN), or when a linker script KEEPs its section. A function reached
 only from its own section (recursion) is not live. Compiler-written bodies
-(DWARF artificial or defaulted) are never candidates, and a constexpr function
-that firmware sources name is live through constant evaluation. A function
+(DWARF artificial or defaulted) are never candidates, and a constexpr or
+always-inline function that firmware sources name is live: constant evaluation
+and forced inlining leave no reference. A function
 defined in a project source and live in no analyzed build is dead.
 """
 
@@ -275,14 +276,16 @@ def unqualified(demangled: str) -> str:
     return re.split(r"::|\s", name)[-1]
 
 
-def compile_time_used(location: str, demangled: str, sources: dict[str, str],
+def used_without_reference(location: str, demangled: str, sources: dict[str, str],
                       definitions: set[str]) -> bool:
-    """True for a constexpr function that project code names outside a definition.
+    """True for a constexpr or always-inline function that project code names
+    outside a definition.
 
     The compiler evaluates such calls in constant expressions (static_assert,
-    constexpr tables, constant arguments) and leaves no reference in the
-    object, so the name in the sources is the only evidence of that use. Lines
-    where any analyzed function is defined (`file:line`) are not uses.
+    constexpr tables, constant arguments), and inlines the others whatever the
+    flags say. Neither leaves a reference in the object, so the name in the
+    sources is the only evidence of that use. Lines where any analyzed function
+    is defined (`file:line`) are not uses.
     """
     path, _, number = location.rpartition(":")
     lines = sources.get(path, "").splitlines()
@@ -294,7 +297,7 @@ def compile_time_used(location: str, demangled: str, sources: dict[str, str],
         start -= 1
     name = unqualified(demangled)
     head = " ".join(lines[start:index + 1]).split(name)[0]
-    if not re.search(r"\b(?:constexpr|consteval)\b", head):
+    if not re.search(r"\b(?:constexpr|consteval|always_inline)\b", head):
         return False
     pattern = re.compile(rf"\b{re.escape(name)}\b")
     return any(pattern.search(line) and f"{file}:{number}" not in definitions
@@ -475,7 +478,7 @@ def main() -> int:
     definitions = {location for build_defined, _ in builds for values in build_defined.values()
                    for location, _ in values if location}
     constant = {(location, name) for (location, _), name in zip(dead, names)
-                if location and compile_time_used(location, name, sources, definitions)}
+                if location and used_without_reference(location, name, sources, definitions)}
     lines = sorted({f"{(location or '(no source location)').removeprefix(f'{ROOT}/')}: {name}"
                     for (location, _), name in zip(dead, names)
                     if (location, name) not in constant})

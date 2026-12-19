@@ -38,8 +38,8 @@ esp_err_t OpenBrewByWeightNetwork::networkHandler(httpd_req_t *request) {
       [&self] { TaskLockGuard lock(dataMux_); return passwordIsFactoryDefault(self.settings_); }()) {
     cJSON_Delete(root);
     self.unlockJsonBody();
-    return sendError(request, STATUS_CONFLICT, "DEVICE_PASSWORD_REQUIRED",
-                     nullptr, "SETUP_PASSWORD_REQUIRED");
+    return sendError(request, STATUS_CONFLICT, "DEVICE_PASSWORD_REQUIRED"_api,
+                     nullptr, "SETUP_PASSWORD_REQUIRED"_api);
   }
   if (parsed && strcmp(action, "confirm") == 0) {
     parsed = jsonHasOnlyUniqueFields(root, actionFields, 1);
@@ -157,8 +157,8 @@ esp_err_t OpenBrewByWeightNetwork::networkHandler(httpd_req_t *request) {
       cJSON_Delete(root);
       self.unlockJsonBody();
       return sendError(request, STATUS_CONFLICT,
-                       "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                       nullptr, "NETWORK_SETTINGS_LOCKED_ACTIVE_CYCLE");
+                       "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                       nullptr, "NETWORK_SETTINGS_LOCKED_ACTIVE_CYCLE"_api);
     }
     parsed = jsonHasOnlyUniqueFields(root, actionFields, 1);
     if (parsed) {
@@ -171,8 +171,8 @@ esp_err_t OpenBrewByWeightNetwork::networkHandler(httpd_req_t *request) {
       cJSON_Delete(root);
       self.unlockJsonBody();
       return sendError(request, STATUS_CONFLICT,
-                       "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                       nullptr, "NETWORK_SETTINGS_LOCKED_ACTIVE_CYCLE");
+                       "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                       nullptr, "NETWORK_SETTINGS_LOCKED_ACTIVE_CYCLE"_api);
     }
     command.setNetworkType(WebCommandType::SAVE_NETWORK);
     char ipMode[16] = {};
@@ -287,23 +287,23 @@ esp_err_t OpenBrewByWeightNetwork::networkHandler(httpd_req_t *request) {
   if (!parsed) {
     command.wipePassword();
     if (brewSaveFailed) {
-      return sendError(request, STATUS_UNAVAILABLE, "SETUP_BREW_SAVE_FAILED",
-                       nullptr, "SETUP_BREW_SAVE_FAILED");
+      return sendError(request, STATUS_UNAVAILABLE, "SETUP_BREW_SAVE_FAILED"_api,
+                       nullptr, "SETUP_BREW_SAVE_FAILED"_api);
     }
     if (networkStale) {
-      return sendError(request, STATUS_CONFLICT, "STALE_REVISION",
-                       nullptr, "NETWORK_SETTINGS_CHANGED_RETRY");
+      return sendError(request, STATUS_CONFLICT, "STALE_REVISION"_api,
+                       nullptr, "NETWORK_SETTINGS_CHANGED_RETRY"_api);
     }
     if (networkError.reason == nullptr) {
       networkError = validationFailure("NETWORK_SSID_PASSWORD_INVALID");
     }
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_NETWORK", nullptr,
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_NETWORK"_api, nullptr,
                      ApiToken::named(networkError.reason), networkError.params);
   }
   if (!self.callbacks_.enqueueWebCommand(command)) {
     command.wipePassword();
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "NOTHING_SAVED");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "NOTHING_SAVED"_api);
   }
   command.wipePassword();
   return self.sendAccepted(request, command.requestId);
@@ -317,8 +317,8 @@ esp_err_t OpenBrewByWeightNetwork::wifiScanStartHandler(httpd_req_t *request) {
   ControlGateSnapshot status = self.controlGate();
   if (!self.webUiConfigurationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "WIFI_SCAN_REQUIRES_READY");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "WIFI_SCAN_REQUIRES_READY"_api);
   }
 
   WebCommand command;
@@ -326,8 +326,8 @@ esp_err_t OpenBrewByWeightNetwork::wifiScanStartHandler(httpd_req_t *request) {
   command.requestId = self.allocateRequestId();
   command.unsafeWebUiOverride = self.webUiOverrideAllowed(request);
   if (!self.callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "WIFI_SCAN_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "WIFI_SCAN_BUSY"_api);
   }
 
   dataMux_.lock();
@@ -400,8 +400,8 @@ esp_err_t OpenBrewByWeightNetwork::devicePasswordHandler(httpd_req_t *request) {
   }
   if (!self.webUiConfigurationAllowed(request, self.controlGate())) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "PASSWORD_LOCKED_ACTIVE_CYCLE");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "PASSWORD_LOCKED_ACTIVE_CYCLE"_api);
   }
   const esp_err_t bodyStatus =
       self.lockJsonBody(request, nullptr, "OTA_JSON_REQUEST_REQUIRED");
@@ -422,26 +422,26 @@ esp_err_t OpenBrewByWeightNetwork::devicePasswordHandler(httpd_req_t *request) {
   self.unlockJsonBody();
   if (!parsed) {
     command.wipePassword();
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_DEVICE_PASSWORD",
-                     nullptr, "NEW_PASSWORD_REQUIRED");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_DEVICE_PASSWORD"_api,
+                     nullptr, "NEW_PASSWORD_REQUIRED"_api);
   }
   if (!validDevicePassword(command.network.password)) {
     command.wipePassword();
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_DEVICE_PASSWORD",
-                     nullptr, "NEW_PASSWORD_LENGTH_INVALID");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_DEVICE_PASSWORD"_api,
+                     nullptr, "NEW_PASSWORD_LENGTH_INVALID"_api);
   }
   if (isFactoryDefaultPassword(command.network.password)) {
     command.wipePassword();
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_DEVICE_PASSWORD",
-                     nullptr, "NEW_PASSWORD_NOT_FACTORY_DEFAULT");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_DEVICE_PASSWORD"_api,
+                     nullptr, "NEW_PASSWORD_NOT_FACTORY_DEFAULT"_api);
   }
   // From the setup network, keep it running (new passphrase at its next start).
   command.network.applyLive = socketServedBySoftAp(httpd_req_to_sockfd(request));
   self.keepPasswordChangeSession(request, command.requestId);
   if (!self.callbacks_.enqueueWebCommand(command)) {
     command.wipePassword();
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "NOTHING_SAVED");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "NOTHING_SAVED"_api);
   }
   command.wipePassword();
   return self.sendAccepted(request, command.requestId);
@@ -477,8 +477,8 @@ esp_err_t OpenBrewByWeightNetwork::bleScanHandler(httpd_req_t *request) {
   cJSON_Delete(root);
   self.unlockJsonBody();
   if (!parsed) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_BLE_CONFIG",
-                     nullptr, "SCAN_FIELDS_INVALID");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_BLE_CONFIG"_api,
+                     nullptr, "SCAN_FIELDS_INVALID"_api);
   }
   WebCommand command;
   command.type = WebCommandType::BLE_SCAN_INTENSITY;
@@ -492,8 +492,8 @@ esp_err_t OpenBrewByWeightNetwork::bleScanHandler(httpd_req_t *request) {
   }
   command.requestId = self.allocateRequestId();
   if (!self.callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "SCAN_INTENSITY_UNCHANGED");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "SCAN_INTENSITY_UNCHANGED"_api);
   }
   return self.sendAccepted(request, command.requestId);
 }
@@ -527,8 +527,8 @@ esp_err_t OpenBrewByWeightNetwork::scaleProfileHandler(httpd_req_t *request) {
   } else if (parsed && strcmp(action, "auto") == 0) {
     type = WebCommandType::SCALE_PROFILE_AUTO;
   } else {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_PROFILE_ACTION",
-                     nullptr, "OTA_ACTION_INVALID");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_PROFILE_ACTION"_api,
+                     nullptr, "OTA_ACTION_INVALID"_api);
   }
   WebCommand command;
   command.type = type;
@@ -538,8 +538,8 @@ esp_err_t OpenBrewByWeightNetwork::scaleProfileHandler(httpd_req_t *request) {
   }
   command.requestId = self.allocateRequestId();
   if (!self.callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "SCALE_PROFILE_UNCHANGED");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "SCALE_PROFILE_UNCHANGED"_api);
   }
   return self.sendAccepted(request, command.requestId);
 }
@@ -609,8 +609,8 @@ void copyScaleProfileContextText(char *destination, size_t capacity,
 esp_err_t OpenBrewByWeightNetwork::scaleProfileDownloadHandler(
     httpd_req_t *request) {
   if (!scaleProfiler().acquireDownloadLease()) {
-    return sendError(request, STATUS_CONFLICT, "SCALE_PROFILE_BUSY",
-                     nullptr, "SCALE_PROFILE_BUSY");
+    return sendError(request, STATUS_CONFLICT, "SCALE_PROFILE_BUSY"_api,
+                     nullptr, "SCALE_PROFILE_BUSY"_api);
   }
   const bool fromRam = scaleProfiler().downloadFromRam();
   const bool live = fromRam && scaleProfiler().downloadLive();
@@ -652,16 +652,16 @@ esp_err_t OpenBrewByWeightNetwork::scaleProfileDownloadHandler(
       valid = recordCount != 0;
       if (valid && !scaleProfiler().storeVerifyChecksum(header)) {
         scaleProfiler().releaseDownloadLease();
-        return sendError(request, STATUS_SERVER_ERROR, "SCALE_PROFILE_CORRUPT",
-                         nullptr, "SCALE_PROFILE_CORRUPT");
+        return sendError(request, STATUS_SERVER_ERROR, "SCALE_PROFILE_CORRUPT"_api,
+                         nullptr, "SCALE_PROFILE_CORRUPT"_api);
       }
     }
 #endif
   }
   if (!valid) {
     scaleProfiler().releaseDownloadLease();
-    return sendError(request, STATUS_NOT_FOUND, "NO_SCALE_PROFILE",
-                     nullptr, "NO_SCALE_PROFILE");
+    return sendError(request, STATUS_NOT_FOUND, "NO_SCALE_PROFILE"_api,
+                     nullptr, "NO_SCALE_PROFILE"_api);
   }
   httpd_resp_set_type(request, "text/plain; charset=utf-8");
   httpd_resp_set_hdr(
@@ -750,8 +750,8 @@ esp_err_t OpenBrewByWeightNetwork::scaleProfileDownloadHandler(
 esp_err_t OpenBrewByWeightNetwork::auditLogExportHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (self.callbacks_.copyAuditEvents == nullptr) {
-    return sendError(request, STATUS_SERVER_ERROR, "AUDIT_EXPORT_UNAVAILABLE",
-                     nullptr, "AUDIT_EXPORT_UNAVAILABLE");
+    return sendError(request, STATUS_SERVER_ERROR, "AUDIT_EXPORT_UNAVAILABLE"_api,
+                     nullptr, "AUDIT_EXPORT_UNAVAILABLE"_api);
   }
   AuditStoreStatus store{};
   if (self.callbacks_.copyAuditStoreStatus != nullptr) {
@@ -1099,8 +1099,8 @@ void OpenBrewByWeightNetwork::otaTransferProgress(void *context, uint32_t receiv
 esp_err_t OpenBrewByWeightNetwork::otaStatusHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.authorizeOtaRequest(request)) {
-    return sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID",
-                     nullptr, "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED");
+    return sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID"_api,
+                     nullptr, "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED"_api);
   }
   OpenBrewByWeightOta::instance().expireSession(
       millis(), controlAllowsConfiguration(self.controlGate()), false);
@@ -1109,11 +1109,11 @@ esp_err_t OpenBrewByWeightNetwork::otaStatusHandler(httpd_req_t *request) {
 esp_err_t OpenBrewByWeightNetwork::otaUploadHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.authorizeOtaRequest(request)) {
-    return sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID",
-                     nullptr, "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED");
+    return sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID"_api,
+                     nullptr, "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED"_api);
   }
-  return sendError(request, STATUS_CONFLICT, "OTA_SESSION_REQUIRED",
-                   nullptr, "OTA_SESSION_CREATE_FIRST");
+  return sendError(request, STATUS_CONFLICT, "OTA_SESSION_REQUIRED"_api,
+                   nullptr, "OTA_SESSION_CREATE_FIRST"_api);
 }
 
 esp_err_t OpenBrewByWeightNetwork::otaSessionHandler(httpd_req_t *request) {
@@ -1136,8 +1136,8 @@ esp_err_t OpenBrewByWeightNetwork::otaAbortHandler(httpd_req_t *request) {
 esp_err_t OpenBrewByWeightNetwork::otaSessionWork(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.authorizeOtaRequest(request)) {
-    return sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID",
-                     nullptr, "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED");
+    return sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID"_api,
+                     nullptr, "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED"_api);
   }
   const ControlGateSnapshot control = self.controlGate();
   if (request->method == HTTP_GET) {
@@ -1148,12 +1148,12 @@ esp_err_t OpenBrewByWeightNetwork::otaSessionWork(httpd_req_t *request) {
     return self.sendOtaSnapshot(request, STATUS_OK);
   }
   if (!controlAllowsConfiguration(control)) {
-    return sendError(request, STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "OTA_UPDATE_REQUIRES_READY");
+    return sendError(request, STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "OTA_UPDATE_REQUIRES_READY"_api);
   }
   if (self.otaRestartPending_.load(std::memory_order_acquire)) {
-    return sendError(request, STATUS_CONFLICT, "OTA_RESTART_PENDING",
-                     nullptr, "OTA_RESTART_PENDING");
+    return sendError(request, STATUS_CONFLICT, "OTA_RESTART_PENDING"_api,
+                     nullptr, "OTA_RESTART_PENDING"_api);
   }
   const esp_err_t bodyStatus =
       self.lockJsonBody(request, nullptr, "OTA_SESSION_IDENTITY_REQUIRED");
@@ -1182,8 +1182,8 @@ esp_err_t OpenBrewByWeightNetwork::otaSessionWork(httpd_req_t *request) {
   if (root != nullptr) cJSON_Delete(root);
   self.unlockJsonBody();
   if (!parsed) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_OTA_SESSION",
-                     nullptr, "OTA_IMAGE_IDENTITY_FIELDS_INVALID");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_OTA_SESSION"_api,
+                     nullptr, "OTA_IMAGE_IDENTITY_FIELDS_INVALID"_api);
   }
   outboundFirmwareUpdateAtMs.store(millis(), std::memory_order_release);
   OpenBrewByWeightOta &ota = OpenBrewByWeightOta::instance();
@@ -1226,13 +1226,13 @@ esp_err_t OpenBrewByWeightNetwork::otaPatchWork(httpd_req_t *request) {
     return sent;
   };
   if (!self.authorizeOtaRequest(request)) {
-    return rejectRange(STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID",
-                       nullptr, "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED");
+    return rejectRange(STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID"_api,
+                       nullptr, "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED"_api);
   }
   outboundFirmwareUpdateAtMs.store(millis(), std::memory_order_release);
   if (!controlAllowsConfiguration(self.controlGate())) {
-    return rejectRange(STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                       nullptr, "OTA_UPDATE_REQUIRES_READY");
+    return rejectRange(STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                       nullptr, "OTA_UPDATE_REQUIRES_READY"_api);
   }
   char transferId[OTA_TRANSFER_ID_CAPACITY] = {};
   char offsetText[16] = {};
@@ -1247,8 +1247,8 @@ esp_err_t OpenBrewByWeightNetwork::otaPatchWork(httpd_req_t *request) {
       !parseContentRange(contentRange, offset, rangeEnd, rangeTotal) ||
       headerOffset != offset || rangeTotal != declaredTotal || request->content_len == 0 ||
       static_cast<uint32_t>(request->content_len) != rangeEnd - offset + 1U) {
-    return rejectRange(STATUS_BAD_REQUEST, "OTA_INVALID_RANGE",
-                       nullptr, "OTA_PATCH_RANGE_MISMATCH");
+    return rejectRange(STATUS_BAD_REQUEST, "OTA_INVALID_RANGE"_api,
+                       nullptr, "OTA_PATCH_RANGE_MISMATCH"_api);
   }
   OpenBrewByWeightOta &ota = OpenBrewByWeightOta::instance();
   ota.expireSession(millis(), true);
@@ -1259,8 +1259,8 @@ esp_err_t OpenBrewByWeightNetwork::otaPatchWork(httpd_req_t *request) {
     self.log(DebugCategory::NETWORK, DebugCode::OTA_UPLOAD_REJECTED,
              static_cast<int32_t>(snapshot.lastResult),
              static_cast<int32_t>(snapshot.lastReceivedBytes / 1024U));
-    return rejectRange(STATUS_CONFLICT, "OTA_SESSION_IDENTITY_MISMATCH",
-                       nullptr, "OTA_RANGE_NOT_IN_SESSION");
+    return rejectRange(STATUS_CONFLICT, "OTA_SESSION_IDENTITY_MISMATCH"_api,
+                       nullptr, "OTA_RANGE_NOT_IN_SESSION"_api);
   }
   const uint32_t rangeLength = static_cast<uint32_t>(request->content_len);
   if (ota.isDuplicateRange(offset, rangeLength)) {
@@ -1296,19 +1296,19 @@ esp_err_t OpenBrewByWeightNetwork::otaPatchWork(httpd_req_t *request) {
 esp_err_t OpenBrewByWeightNetwork::otaFlashWork(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.authorizeOtaRequest(request)) {
-    return sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID",
-                     nullptr, "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED");
+    return sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID"_api,
+                     nullptr, "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED"_api);
   }
   OpenBrewByWeightOta &ota = OpenBrewByWeightOta::instance();
   const ControlGateSnapshot control = self.controlGate();
   if (!controlAllowsConfiguration(control)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "OTA_FLASH_REQUIRES_READY");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "OTA_FLASH_REQUIRES_READY"_api);
   }
   if (self.otaRestartPending_.load(std::memory_order_acquire)) {
-    return sendError(request, STATUS_CONFLICT, "OTA_RESTART_PENDING",
-                     nullptr, "OTA_FLASHED_WAITING_RESTART");
+    return sendError(request, STATUS_CONFLICT, "OTA_RESTART_PENDING"_api,
+                     nullptr, "OTA_FLASHED_WAITING_RESTART"_api);
   }
   const OtaImageTag staged = ota.stagedTag();
   self.beginOwnedHeapLifecycle(self.otaHeap_,
@@ -1336,8 +1336,8 @@ esp_err_t OpenBrewByWeightNetwork::otaFlashWork(httpd_req_t *request) {
   if (!self.callbacks_.enqueueWebCommand(command)) {
     // The boot slot is already switched, so the new firmware comes up on the
     // next restart however it happens.
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "OTA_IMAGE_FLASHED_RESTART");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "OTA_IMAGE_FLASHED_RESTART"_api);
   }
   self.otaRestartRequestedAtMs_.store(millis(), std::memory_order_relaxed);
   self.otaRestartPending_.store(true, std::memory_order_release);
@@ -1347,12 +1347,12 @@ esp_err_t OpenBrewByWeightNetwork::otaFlashWork(httpd_req_t *request) {
 esp_err_t OpenBrewByWeightNetwork::otaAbortWork(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.authorizeOtaRequest(request)) {
-    return sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID",
-                     nullptr, "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED");
+    return sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID"_api,
+                     nullptr, "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED"_api);
   }
   if (!controlAllowsConfiguration(self.controlGate())) {
-    return sendError(request, STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "OTA_UPDATE_REQUIRES_READY");
+    return sendError(request, STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "OTA_UPDATE_REQUIRES_READY"_api);
   }
   self.beginOwnedHeapLifecycle(self.otaHeap_, HeapLifecycleEvent::OTA_ABORT);
   const OtaResult result = OpenBrewByWeightOta::instance().discard();

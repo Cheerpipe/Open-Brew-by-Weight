@@ -58,8 +58,8 @@ esp_err_t OpenBrewByWeightNetwork::crashArchiveDownloadHandler(
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   const CrashArchiveStatus archive = crashArchiveStatus(true);
   if (archive.count == 0)
-    return sendError(request, STATUS_NOT_FOUND, "NO_CRASHES",
-                     nullptr, "NO_CRASHES");
+    return sendError(request, STATUS_NOT_FOUND, "NO_CRASHES"_api,
+                     nullptr, "NO_CRASHES"_api);
   httpd_resp_set_type(request, "application/x-tar");
   httpd_resp_set_hdr(request, "Content-Disposition",
                      "attachment; filename=openbrewbyweight-crashes.tar");
@@ -126,16 +126,16 @@ esp_err_t OpenBrewByWeightNetwork::crashArchiveClearHandler(httpd_req_t *request
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   return self.runConfirmedClear(
-      request, "CRASH_CLEAR_REQUIRES_READY", "EMPTY_CRASH_ARCHIVE", crashArchiveClear,
-      "CRASH_CLEAR_NOT_CONFIRMED", "CRASH_DELETE_NOT_CONFIRMED",
-      "CRASH_CLEAR_FAILED", "CRASH_ERASE_FAILED");
+      request, "CRASH_CLEAR_REQUIRES_READY", "EMPTY_CRASH_ARCHIVE"_api, crashArchiveClear,
+      "CRASH_CLEAR_NOT_CONFIRMED"_api, "CRASH_DELETE_NOT_CONFIRMED",
+      "CRASH_CLEAR_FAILED"_api, "CRASH_ERASE_FAILED");
 }
 
 esp_err_t OpenBrewByWeightNetwork::auditLogClearHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   return self.runConfirmedClear(
-      request, "AUDIT_LOG_CLEAR_REQUIRES_READY", "EMPTY_AUDIT_LOG", clearAuditStores,
-      "AUDIT_CLEAR_NOT_CONFIRMED", "AUDIT_LOG_DELETE_NOT_CONFIRMED",
-      "AUDIT_CLEAR_FAILED", "AUDIT_ERASE_FAILED");
+      request, "AUDIT_LOG_CLEAR_REQUIRES_READY", "EMPTY_AUDIT_LOG"_api, clearAuditStores,
+      "AUDIT_CLEAR_NOT_CONFIRMED"_api, "AUDIT_LOG_DELETE_NOT_CONFIRMED",
+      "AUDIT_CLEAR_FAILED"_api, "AUDIT_ERASE_FAILED");
 }

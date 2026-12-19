@@ -229,8 +229,8 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
                     static_cast<size_t>(written) < NetworkWorkBuf::kStatusJson;
     const esp_err_t result = ok
         ? sendJson(request, STATUS_OK, self.workBuf_->statusJson)
-        : sendError(request, STATUS_SERVER_ERROR, "RESPONSE_TOO_LARGE",
-                    nullptr, "INTEGRATION_SNAPSHOT_OVERFLOW");
+        : sendError(request, STATUS_SERVER_ERROR, "RESPONSE_TOO_LARGE"_api,
+                    nullptr, "INTEGRATION_SNAPSHOT_OVERFLOW"_api);
     self.unlockWorkBuf();
     return result;
   }
@@ -251,8 +251,8 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     self.workBuf_->presetsJsonHome = false;
     const esp_err_t result = ok
         ? sendJson(request, STATUS_OK, self.workBuf_->presetsJson)
-        : sendError(request, STATUS_SERVER_ERROR, "RESPONSE_TOO_LARGE",
-                    nullptr, "PRESET_SNAPSHOT_OVERFLOW");
+        : sendError(request, STATUS_SERVER_ERROR, "RESPONSE_TOO_LARGE"_api,
+                    nullptr, "PRESET_SNAPSHOT_OVERFLOW"_api);
     self.unlockWorkBuf();
     return result;
   }
@@ -277,8 +277,8 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
         ? self.callbacks_.copyShotCurveById(latest.id, curve, true) : ShotCurveRead::NONE;
     if (read == ShotCurveRead::BUSY) {
       self.unlockWorkBuf();
-      return sendError(request, STATUS_UNAVAILABLE, "SHOT_CURVE_BUSY",
-                       nullptr, "SHOT_CURVE_BUSY");
+      return sendError(request, STATUS_UNAVAILABLE, "SHOT_CURVE_BUSY"_api,
+                       nullptr, "SHOT_CURVE_BUSY"_api);
     }
     const bool hasCurve = read == ShotCurveRead::FOUND;
     const bool rowOk =
@@ -291,8 +291,8 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
                     static_cast<size_t>(written) < NetworkWorkBuf::kStatusJson;
     const esp_err_t result = ok
         ? sendJson(request, STATUS_OK, work.statusJson)
-        : sendError(request, STATUS_SERVER_ERROR, "RESPONSE_TOO_LARGE",
-                    nullptr, "LAST_SHOT_OVERFLOW");
+        : sendError(request, STATUS_SERVER_ERROR, "RESPONSE_TOO_LARGE"_api,
+                    nullptr, "LAST_SHOT_OVERFLOW"_api);
     self.unlockWorkBuf();
     return result;
   }
@@ -315,19 +315,19 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     bool known = false;
     for (const size_t choice : SHOT_LOG_STATS_WINDOWS) known = known || choice == size;
     if (!valid || !known)
-      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST", nullptr,
-                       "STATS_QUERY_INVALID");
+      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api, nullptr,
+                       "STATS_QUERY_INVALID"_api);
     if (self.companionSyncHold())
-      return sendError(request, STATUS_UNAVAILABLE, "SHOT_STORAGE_BUSY", nullptr,
-                       "SHOT_STORAGE_BUSY");
+      return sendError(request, STATUS_UNAVAILABLE, "SHOT_STORAGE_BUSY"_api, nullptr,
+                       "SHOT_STORAGE_BUSY"_api);
     if (!self.lockWorkBuf()) return self.workBufBusy(request);
     NetworkWorkBuf &work = *self.workBuf_;
     auto &cache = work.statsCache;
     const uint32_t epoch = self.callbacks_.shotLogEpoch ? self.callbacks_.shotLogEpoch() : 0;
     if (!self.freshShotSnapshot(epoch)) {
       self.unlockWorkBuf();
-      return sendError(request, STATUS_UNAVAILABLE, "SHOT_STORAGE_BUSY", nullptr,
-                       "SHOT_STORAGE_BUSY");
+      return sendError(request, STATUS_UNAVAILABLE, "SHOT_STORAGE_BUSY"_api, nullptr,
+                       "SHOT_STORAGE_BUSY"_api);
     }
     // The Stats stream rebuilds its own header from these identity fields.
     buildStatsHeader(cache, cache.snapshot.epoch, size, static_cast<uint8_t>(presetId));
@@ -341,8 +341,8 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
                     static_cast<size_t>(written) < NetworkWorkBuf::kStatusJson;
     const esp_err_t result = ok
         ? sendJson(request, STATUS_OK, work.statusJson)
-        : sendError(request, STATUS_SERVER_ERROR, "RESPONSE_TOO_LARGE",
-                    nullptr, "STATS_HEADER_OVERFLOW");
+        : sendError(request, STATUS_SERVER_ERROR, "RESPONSE_TOO_LARGE"_api,
+                    nullptr, "STATS_HEADER_OVERFLOW"_api);
     self.unlockWorkBuf();
     return result;
   }
@@ -402,8 +402,8 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     const esp_err_t result =
         written > 0 && static_cast<size_t>(written) < NetworkWorkBuf::kStatusJson
             ? sendJson(request, STATUS_OK, self.workBuf_->statusJson)
-            : sendError(request, STATUS_SERVER_ERROR, "RESPONSE_TOO_LARGE",
-                        nullptr, "WEBHOOK_STATUS_OVERFLOW");
+            : sendError(request, STATUS_SERVER_ERROR, "RESPONSE_TOO_LARGE"_api,
+                        nullptr, "WEBHOOK_STATUS_OVERFLOW"_api);
     self.unlockWorkBuf();
     return result;
   }
@@ -428,16 +428,16 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     }
     self.unlockJsonBody();
     if (!parsed)
-      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
-                       nullptr, "CORRELATION_ID_INVALID");
+      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
+                       nullptr, "CORRELATION_ID_INVALID"_api);
     WebhookEvent event;
     event.type = WebhookEventType::TEST;
     event.uptimeMs = millis();
     event.bootId = bootId;
     copyCString(event.correlationId, sizeof(event.correlationId), correlation);
     if (!self.webhooks_.enqueue(event))
-      return sendError(request, STATUS_UNAVAILABLE, "WEBHOOK_UNAVAILABLE",
-                       nullptr, "WEBHOOK_TEST_NOT_QUEUED");
+      return sendError(request, STATUS_UNAVAILABLE, "WEBHOOK_UNAVAILABLE"_api,
+                       nullptr, "WEBHOOK_TEST_NOT_QUEUED"_api);
     return sendJson(request, STATUS_ACCEPTED,
                     "{\"apiVersion\":1,\"queued\":true}");
   }
@@ -447,8 +447,8 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     const ControlGateSnapshot gate = self.controlGate();
     if (!controlAllowsConfiguration(gate))
       return sendError(request, STATUS_CONFLICT,
-                       "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                       nullptr, "WEBHOOK_SETTINGS_LOCKED_ACTIVE_CYCLE");
+                       "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                       nullptr, "WEBHOOK_SETTINGS_LOCKED_ACTIVE_CYCLE"_api);
     const esp_err_t bodyStatus = self.lockJsonBody(
         request, nullptr, "WEBHOOK_BOUNDED_JSON_REQUIRED");
     if (bodyStatus != ESP_OK) return bodyStatus;
@@ -469,8 +469,8 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     if (root != nullptr) cJSON_Delete(root);
     self.unlockJsonBody();
     if (!parsed)
-      return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST",
-                       nullptr, "WEBHOOK_CONFIG_INVALID");
+      return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST"_api,
+                       nullptr, "WEBHOOK_CONFIG_INVALID"_api);
     WebCommand command;
     command.type = WebCommandType::SAVE_WEBHOOK;
     command.requestId = self.allocateRequestId();
@@ -483,12 +483,12 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     }
     dataMux_.unlock();
     if (!available)
-      return sendError(request, STATUS_UNAVAILABLE, "REQUEST_BUSY",
-                       nullptr, "WEBHOOK_UPDATE_PENDING");
+      return sendError(request, STATUS_UNAVAILABLE, "REQUEST_BUSY"_api,
+                       nullptr, "WEBHOOK_UPDATE_PENDING"_api);
     if (!self.callbacks_.enqueueWebCommand(command)) {
       self.clearStagedWebhook(command.requestId);
-      return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                       nullptr, "WEBHOOK_SAVE_BUSY");
+      return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                       nullptr, "WEBHOOK_SAVE_BUSY"_api);
     }
     return self.sendAccepted(request, command.requestId,
                              "\"apiVersion\":1");
@@ -499,8 +499,8 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     const ControlGateSnapshot gate = self.controlGate();
     if (!controlAllowsConfiguration(gate))
       return sendError(request, STATUS_CONFLICT,
-                       "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                       nullptr, "QUICK_SETTINGS_LOCKED_ACTIVE_CYCLE");
+                       "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                       nullptr, "QUICK_SETTINGS_LOCKED_ACTIVE_CYCLE"_api);
     const esp_err_t bodyStatus = self.lockJsonBody(
         request, nullptr, "QUICK_SETTINGS_BOUNDED_JSON_REQUIRED");
     if (bodyStatus != ESP_OK) return bodyStatus;
@@ -510,14 +510,14 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     if (root != nullptr) cJSON_Delete(root);
     self.unlockJsonBody();
     if (!parsed)
-      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
-                       nullptr, "QUICK_SETTINGS_FIELDS_INVALID");
+      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
+                       nullptr, "QUICK_SETTINGS_FIELDS_INVALID"_api);
     RecipeSnapshot recipe;
     if (self.callbacks_.copyRecipeSnapshot != nullptr)
       self.callbacks_.copyRecipeSnapshot(&recipe);
     if (parsedRequest.baseRevision != recipe.runtime.revision)
-      return sendError(request, STATUS_CONFLICT, "STALE_REVISION",
-                       nullptr, "QUICK_SETTINGS_CHANGED_RETRY");
+      return sendError(request, STATUS_CONFLICT, "STALE_REVISION"_api,
+                       nullptr, "QUICK_SETTINGS_CHANGED_RETRY"_api);
     WebCommand command;
     command.type = WebCommandType::QUICK_SETTING;
     command.requestId = self.allocateRequestId();
@@ -536,15 +536,15 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     if (available) self.stagedPresetRequestId_ = command.requestId;
     dataMux_.unlock();
     if (!available)
-      return sendError(request, STATUS_CONFLICT, "REQUEST_BUSY",
-                       nullptr, "SETTINGS_UPDATE_PENDING");
+      return sendError(request, STATUS_CONFLICT, "REQUEST_BUSY"_api,
+                       nullptr, "SETTINGS_UPDATE_PENDING"_api);
     if (!self.callbacks_.enqueueWebCommand(command)) {
       dataMux_.lock();
       rollbackIntegrationStagedRequest(self.stagedPresetRequestId_,
                                        command.requestId);
       dataMux_.unlock();
-      return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                       nullptr, "QUICK_SETTINGS_BUSY");
+      return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                       nullptr, "QUICK_SETTINGS_BUSY"_api);
     }
     return self.sendAccepted(request, command.requestId,
                              "\"apiVersion\":1");
@@ -562,8 +562,8 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     if (root != nullptr) cJSON_Delete(root);
     self.unlockJsonBody();
     if (!parsed)
-      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
-                       nullptr, "LA_MARZOCCO_POWER_FIELDS_REQUIRED");
+      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
+                       nullptr, "LA_MARZOCCO_POWER_FIELDS_REQUIRED"_api);
     return self.machinePowerRequest(request, on, "Home Assistant");
   }
 
@@ -572,11 +572,11 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
   if (apiUriMatches(uri, "/api/v1/integration/machine/standby") &&
       request->method == HTTP_PUT) {
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION != OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
-    return sendError(request, "404 Not Found", "UNSUPPORTED_MACHINE", nullptr, "UNSUPPORTED_MACHINE");
+    return sendError(request, STATUS_NOT_FOUND, "UNSUPPORTED_MACHINE"_api, nullptr, "UNSUPPORTED_MACHINE"_api);
 #else
     if (!controlAllowsConfiguration(self.controlGate()))
-      return sendError(request, STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                       nullptr, "LA_MARZOCCO_REQUIRES_READY");
+      return sendError(request, STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                       nullptr, "LA_MARZOCCO_REQUIRES_READY"_api);
     const esp_err_t bodyStatus = self.lockJsonBody(
         request, nullptr, "BOUNDED_JSON_REQUIRED");
     if (bodyStatus != ESP_OK) return bodyStatus;
@@ -590,11 +590,11 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     self.unlockJsonBody();
     esp_err_t result;
     if (!parsed)
-      result = sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
-                         nullptr, "LA_MARZOCCO_SAVE_FIELDS_REQUIRED");
+      result = sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
+                         nullptr, "LA_MARZOCCO_SAVE_FIELDS_REQUIRED"_api);
     else if (!candidate.accountConfigured)
-      result = sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_NOT_READY",
-                         nullptr, "LA_MARZOCCO_NOT_READY");
+      result = sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_NOT_READY"_api,
+                         nullptr, "LA_MARZOCCO_NOT_READY"_api);
     else
       result = self.saveLaMarzocco(request, candidate);
     wipeLaMarzoccoSettings(candidate);
@@ -612,10 +612,10 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     if (root != nullptr) cJSON_Delete(root);
     self.unlockJsonBody();
     if (!parsed)
-      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
-                       nullptr, "RESTART_REQUIRES_EMPTY_OBJECT");
+      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
+                       nullptr, "RESTART_REQUIRES_EMPTY_OBJECT"_api);
     return self.enqueueAcceptedCommand(request, WebCommandType::RESTART, false,
-                                  "RESTART_QUEUE_BUSY", "\"apiVersion\":1");
+                                  "RESTART_QUEUE_BUSY"_api, "\"apiVersion\":1");
   }
 
   if (apiUriMatches(uri, "/api/v1/integration/presets/active") &&
@@ -623,8 +623,8 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     const ControlGateSnapshot gate = self.controlGate();
     if (!controlAllowsConfiguration(gate))
       return sendError(request, STATUS_CONFLICT,
-                       "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                       nullptr, "PRESETS_LOCKED_ACTIVE_CYCLE");
+                       "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                       nullptr, "PRESETS_LOCKED_ACTIVE_CYCLE"_api);
     const esp_err_t bodyStatus = self.lockJsonBody(
         request, nullptr, "BOUNDED_JSON_REQUIRED");
     if (bodyStatus != ESP_OK) return bodyStatus;
@@ -637,14 +637,14 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     if (root != nullptr) cJSON_Delete(root);
     self.unlockJsonBody();
     if (!parsed)
-      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST",
-                       nullptr, "PRESET_ID_INVALID");
+      return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
+                       nullptr, "PRESET_ID_INVALID"_api);
     RecipeSnapshot recipe;
     if (self.callbacks_.copyRecipeSnapshot != nullptr)
       self.callbacks_.copyRecipeSnapshot(&recipe);
     if (findShotPreset(recipe.presets, id) == nullptr)
-      return sendError(request, STATUS_NOT_FOUND, "PRESET_NOT_FOUND",
-                       nullptr, "PRESET_NOT_FOUND");
+      return sendError(request, STATUS_NOT_FOUND, "PRESET_NOT_FOUND"_api,
+                       nullptr, "PRESET_NOT_FOUND"_api);
     WebCommand command;
     command.type = WebCommandType::PRESET_OP;
     command.requestId = self.allocateRequestId();
@@ -656,21 +656,21 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     if (available) self.stagedPresetRequestId_ = command.requestId;
     dataMux_.unlock();
     if (!available)
-      return sendError(request, STATUS_CONFLICT, "REQUEST_BUSY",
-                       nullptr, "PRESET_UPDATE_PENDING");
+      return sendError(request, STATUS_CONFLICT, "REQUEST_BUSY"_api,
+                       nullptr, "PRESET_UPDATE_PENDING"_api);
     if (!self.callbacks_.enqueueWebCommand(command))
       {
         dataMux_.lock();
         if (self.stagedPresetRequestId_ == command.requestId)
           self.stagedPresetRequestId_ = 0;
         dataMux_.unlock();
-        return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                         nullptr, "PRESET_CHANGE_BUSY");
+        return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                         nullptr, "PRESET_CHANGE_BUSY"_api);
       }
     return self.sendAccepted(request, command.requestId,
                              "\"apiVersion\":1");
   }
 
-  return sendError(request, STATUS_NOT_FOUND, "NOT_FOUND",
-                   nullptr, "UNKNOWN_INTEGRATION_ROUTE");
+  return sendError(request, STATUS_NOT_FOUND, "NOT_FOUND"_api,
+                   nullptr, "UNKNOWN_INTEGRATION_ROUTE"_api);
 }

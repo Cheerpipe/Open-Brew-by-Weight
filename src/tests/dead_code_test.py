@@ -249,12 +249,21 @@ sources = {header: "template <size_t N>\n"
                    "inline int plain() { return 2; }\nint caller() { return plain(); }\n"}
 sources[f"{ROOT}/src/m.h"] = "constexpr int unusedHelper() { return 2; }\n"
 definitions = {f"{header}:2", f"{header}:6", f"{header}:7", f"{header}:8", f"{ROOT}/src/m.h:1"}
-compile_time_used = dead_code["compile_time_used"]
-assert compile_time_used(f"{header}:2", "bool tableOk<3u>(int const (&) [3u])", sources,
+used_without_reference = dead_code["used_without_reference"]
+assert used_without_reference(f"{header}:2", "bool tableOk<3u>(int const (&) [3u])", sources,
                          definitions)
 # Another variant's definition of the same name is not a use.
-assert not compile_time_used(f"{header}:6", "unusedHelper()", sources, definitions)
-assert not compile_time_used(f"{header}:7", "plain()", sources, definitions)
+assert not used_without_reference(f"{header}:6", "unusedHelper()", sources, definitions)
+assert not used_without_reference(f"{header}:7", "plain()", sources, definitions)
+# An always-inline function leaves none either, whatever the flags say.
+forced = {header: "class K {\n  [[gnu::always_inline]] void note(int n,\n                 int m) {}\n"
+                  "  void use() { note(1, 2); }\n"
+                  "  __attribute__((always_inline)) inline void idle() {}\n};\n"}
+definitions = {f"{header}:2", f"{header}:4", f"{header}:5"}
+assert not used_without_reference(f"{header}:5", "K::idle()", forced, definitions)
+assert not used_without_reference(f"{header}:4", "K::use()", forced, definitions)
+assert used_without_reference(f"{header}:2", "K::note(int, int)",
+                              forced | {"caller.cpp": "void g(K &k) { k.note(3, 4); }\n"}, definitions)
 assert dead_code["unqualified"]("unsigned int ns::groupBytes<26u>(unsigned char, "
                                 "ns::Field const (&) [26u])") == "groupBytes"
 

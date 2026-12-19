@@ -112,14 +112,14 @@ esp_err_t OpenBrewByWeightNetwork::shotTraceDownloadHandler(httpd_req_t *request
     if (exported == ShotTraceExport::OK) return httpd_resp_send_chunk(request, nullptr, 0);
     if (response.started) return ESP_FAIL;
     if (exported == ShotTraceExport::EMPTY)
-      return sendError(request, STATUS_NOT_FOUND, "NO_SHOT_TRACE",
-                       nullptr, "NO_SHOT_TRACE");
+      return sendError(request, STATUS_NOT_FOUND, "NO_SHOT_TRACE"_api,
+                       nullptr, "NO_SHOT_TRACE"_api);
     result = ShotTraceRead::BUSY;
   } else {
     uint32_t identity[3] = {};
     if (queried != ESP_OK || !parseShotTraceIdentity(query, identity))
-      return sendError(request, STATUS_UNPROCESSABLE, "INVALID_SHOT_TRACE",
-                       nullptr, "SHOT_NAME_FIELDS_INVALID");
+      return sendError(request, STATUS_UNPROCESSABLE, "INVALID_SHOT_TRACE"_api,
+                       nullptr, "SHOT_NAME_FIELDS_INVALID"_api);
     // If-None-Match: the ETag this route sent, "xxxxxxxx" (else ignored).
     char tag[16] = {};
     char *end = tag;
@@ -145,17 +145,17 @@ esp_err_t OpenBrewByWeightNetwork::shotTraceDownloadHandler(httpd_req_t *request
       httpd_resp_set_hdr(request, "Cache-Control", "private, max-age=31536000, immutable");
       return httpd_resp_send(request, nullptr, 0);
     case ShotTraceRead::NONE:
-      return sendError(request, STATUS_NOT_FOUND, "NO_SHOT_TRACE",
-                       nullptr, "SHOT_HAS_NO_TRACE");
+      return sendError(request, STATUS_NOT_FOUND, "NO_SHOT_TRACE"_api,
+                       nullptr, "SHOT_HAS_NO_TRACE"_api);
     case ShotTraceRead::BUSY:
-      return sendError(request, STATUS_CONFLICT, "SHOT_TRACE_BUSY",
-                       nullptr, "SHOT_STORAGE_BUSY");
+      return sendError(request, STATUS_CONFLICT, "SHOT_TRACE_BUSY"_api,
+                       nullptr, "SHOT_STORAGE_BUSY"_api);
     case ShotTraceRead::PENDING:
-      return sendError(request, STATUS_CONFLICT, "SHOT_TRACE_SAVING",
-                       nullptr, "SHOT_TRACE_SAVING");
+      return sendError(request, STATUS_CONFLICT, "SHOT_TRACE_SAVING"_api,
+                       nullptr, "SHOT_TRACE_SAVING"_api);
     default:
-      return sendError(request, STATUS_UNAVAILABLE, "SHOT_TRACE_UNAVAILABLE",
-                       nullptr, "SHOT_TRACE_UNAVAILABLE");
+      return sendError(request, STATUS_UNAVAILABLE, "SHOT_TRACE_UNAVAILABLE"_api,
+                       nullptr, "SHOT_TRACE_UNAVAILABLE"_api);
   }
 }
 
@@ -204,11 +204,11 @@ esp_err_t OpenBrewByWeightNetwork::shotStorageHandler(httpd_req_t *request) {
                                          sizeof(shotTraceDownloadChunk) / sizeof(uint32_t))
                                    : ShotTraceRead::UNAVAILABLE;
   if (result == ShotTraceRead::BUSY)
-    return sendError(request, STATUS_CONFLICT, "SHOT_STORAGE_BUSY",
-                     nullptr, "SHOT_STORAGE_BUSY");
+    return sendError(request, STATUS_CONFLICT, "SHOT_STORAGE_BUSY"_api,
+                     nullptr, "SHOT_STORAGE_BUSY"_api);
   if (result != ShotTraceRead::FOUND)
-    return sendError(request, STATUS_UNAVAILABLE, "SHOT_STORAGE_UNAVAILABLE",
-                     nullptr, "SHOT_STORAGE_UNAVAILABLE");
+    return sendError(request, STATUS_UNAVAILABLE, "SHOT_STORAGE_UNAVAILABLE"_api,
+                     nullptr, "SHOT_STORAGE_UNAVAILABLE"_api);
   static const char *const errors[] = {"none", "read", "erase", "program", "lock", "too_large",
                                        "source"};
   char *json = reinterpret_cast<char *>(shotTraceDownloadChunk);

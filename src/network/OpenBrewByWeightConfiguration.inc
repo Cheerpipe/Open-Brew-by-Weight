@@ -6,14 +6,14 @@ esp_err_t OpenBrewByWeightNetwork::timeSyncHandler(httpd_req_t *request) {
     return ESP_OK;
   }
   if (firmwareCompatibilityMode()) {
-    return sendError(request, STATUS_UNAVAILABLE, "TIME_SYNC_DISABLED",
-                     nullptr, "TIME_SYNC_DISABLED");
+    return sendError(request, STATUS_UNAVAILABLE, "TIME_SYNC_DISABLED"_api,
+                     nullptr, "TIME_SYNC_DISABLED"_api);
   }
   ControlGateSnapshot status = self.controlGate();
   if (!self.webUiConfigurationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "CLOCK_SYNC_REQUIRES_IDLE");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "CLOCK_SYNC_REQUIRES_IDLE"_api);
   }
   self.ntpManualSyncPending_ = true;
   return self.sendAccepted(request, self.allocateRequestId());
@@ -68,7 +68,7 @@ esp_err_t OpenBrewByWeightNetwork::timeZonePreviewHandler(httpd_req_t *request) 
   cJSON_Delete(root);
   self.unlockJsonBody();
   if (error.reason != nullptr)
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_TIMEZONE", nullptr,
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_TIMEZONE"_api, nullptr,
                      ApiToken::named(error.reason), error.params);
   const TimeStatusSnapshot clock = g_wallClock.snapshot(millis());
   const uint32_t utcSec = clock.utcSec != 0 ? clock.utcSec : browserUtcSec;
@@ -96,8 +96,8 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
   ControlGateSnapshot status = self.controlGate();
   if (!self.webUiConfigurationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api);
   }
   const esp_err_t bodyStatus = self.lockJsonBody(
       request, nullptr, "BOUNDED_JSON_REQUIRED");
@@ -559,7 +559,7 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
   self.unlockJsonBody();
   if (parseError.reason != nullptr) {
     memset(customNtp, 0, sizeof(customNtp));
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD", nullptr,
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD"_api, nullptr,
                    ApiToken::named(parseError.reason), parseError.params);
   }
   if (dateTimePatch && !browserTimezonePatch && !self.requireAdminUnlock(request)) {
@@ -570,8 +570,8 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
   // zone patch must not persist while every clock feature is stopped.
   if (dateTimePatch && firmwareCompatibilityMode()) {
     memset(customNtp, 0, sizeof(customNtp));
-    return sendError(request, STATUS_UNAVAILABLE, "DATE_TIME_DISABLED",
-                     nullptr, "DATE_TIME_DISABLED");
+    return sendError(request, STATUS_UNAVAILABLE, "DATE_TIME_DISABLED"_api,
+                     nullptr, "DATE_TIME_DISABLED"_api);
   }
   if (diagnosticPagePatch && !self.requireAdminUnlock(request)) {
     memset(customNtp, 0, sizeof(customNtp));
@@ -579,12 +579,12 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
   }
   if (baseRevisionPresent && baseRevision != candidate.revision) {
     memset(customNtp, 0, sizeof(customNtp));
-    return sendError(request, STATUS_CONFLICT, "CONFIG_REVISION_STALE",
-                     nullptr, "CONFIG_REVISION_STALE");
+    return sendError(request, STATUS_CONFLICT, "CONFIG_REVISION_STALE"_api,
+                     nullptr, "CONFIG_REVISION_STALE"_api);
   }
   if (timezoneAutoInit && durableTimezoneSaved().load()) {
-    return sendError(request, STATUS_CONFLICT, "TIMEZONE_ALREADY_SET",
-                     nullptr, "TIMEZONE_ALREADY_SET");
+    return sendError(request, STATUS_CONFLICT, "TIMEZONE_ALREADY_SET"_api,
+                     nullptr, "TIMEZONE_ALREADY_SET"_api);
   }
   candidate.timezoneAutomatic = timezoneAutomatic;
   candidate.scheduledRestartEnabled = scheduledRestartEnabled ? 1 : 0;
@@ -634,14 +634,14 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
     if (self.callbacks_.stageBullseyeConfig == nullptr ||
         !self.callbacks_.stageBullseyeConfig(candidateBullseye,
                                               command.requestId)) {
-      return sendError(request, STATUS_UNAVAILABLE, "CONTROL_BUSY",
-                       nullptr, "BULLSEYE_STAGE_BUSY");
+      return sendError(request, STATUS_UNAVAILABLE, "CONTROL_BUSY"_api,
+                       nullptr, "BULLSEYE_STAGE_BUSY"_api);
     }
     command.bullseyeStageRequestId = command.requestId;
   }
   if (!self.callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "SAVE_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "SAVE_BUSY"_api);
   }
   return self.sendAccepted(request, command.requestId);
 }
@@ -651,8 +651,8 @@ esp_err_t OpenBrewByWeightNetwork::webhookHandler(httpd_req_t *request) {
   const ControlGateSnapshot gate = self.controlGate();
   if (!self.webUiConfigurationAllowed(request, gate)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "WEBHOOK_REQUIRES_READY");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "WEBHOOK_REQUIRES_READY"_api);
   }
   if (!self.requireAdminUnlock(request)) return ESP_OK;
   const esp_err_t bodyStatus = self.lockJsonBody(
@@ -689,12 +689,12 @@ esp_err_t OpenBrewByWeightNetwork::webhookHandler(httpd_req_t *request) {
   if (root != nullptr) cJSON_Delete(root);
   self.unlockJsonBody();
   if (!parsed) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_WEBHOOK",
-                     nullptr, "INVALID_WEBHOOK");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_WEBHOOK"_api,
+                     nullptr, "INVALID_WEBHOOK"_api);
   }
   if (stale)
-    return sendError(request, STATUS_CONFLICT, "STALE_REVISION",
-                     nullptr, "WEBHOOK_SETTINGS_CHANGED_RETRY");
+    return sendError(request, STATUS_CONFLICT, "STALE_REVISION"_api,
+                     nullptr, "WEBHOOK_SETTINGS_CHANGED_RETRY"_api);
 
   if (strcmp(action, "test") == 0) {
     WebhookEvent event;
@@ -702,8 +702,8 @@ esp_err_t OpenBrewByWeightNetwork::webhookHandler(httpd_req_t *request) {
     event.uptimeMs = millis();
     event.unixSec = g_wallClock.synced() ? g_wallClock.nowUtcSec(millis()) : 0;
     if (!self.webhooks_.enqueue(event)) {
-      return sendError(request, STATUS_UNAVAILABLE, "WEBHOOK_UNAVAILABLE",
-                       nullptr, "WEBHOOK_UNAVAILABLE");
+      return sendError(request, STATUS_UNAVAILABLE, "WEBHOOK_UNAVAILABLE"_api,
+                       nullptr, "WEBHOOK_UNAVAILABLE"_api);
     }
     return sendJson(request, STATUS_ACCEPTED, "{\"queued\":true}");
   }
@@ -721,13 +721,13 @@ esp_err_t OpenBrewByWeightNetwork::webhookHandler(httpd_req_t *request) {
   }
   dataMux_.unlock();
   if (!stageAvailable) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_BUSY",
-                     nullptr, "WEBHOOK_CONFIG_SAVE_PENDING");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_BUSY"_api,
+                     nullptr, "WEBHOOK_CONFIG_SAVE_PENDING"_api);
   }
   if (!self.callbacks_.enqueueWebCommand(command)) {
     self.clearStagedWebhook(command.requestId);
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "WEBHOOK_SAVE_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "WEBHOOK_SAVE_BUSY"_api);
   }
   return self.sendAccepted(request, command.requestId);
 }
@@ -737,8 +737,8 @@ esp_err_t OpenBrewByWeightNetwork::bullseyeTestHandler(httpd_req_t *request) {
   const ControlGateSnapshot status = self.controlGate();
   if (!self.webUiConfigurationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "BULLSEYE_TEST_REQUIRES_READY");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "BULLSEYE_TEST_REQUIRES_READY"_api);
   }
   const esp_err_t bodyStatus = self.lockJsonBody(
       request, nullptr, "BULLSEYE_TEST_REQUEST_REQUIRED");
@@ -761,8 +761,8 @@ esp_err_t OpenBrewByWeightNetwork::bullseyeTestHandler(httpd_req_t *request) {
   }
   if (!parsed) {
     self.unlockJsonBody();
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_BULLSEYE_RTTTL",
-                     nullptr, "BULLSEYE_RTTTL_INVALID");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_BULLSEYE_RTTTL"_api,
+                     nullptr, "BULLSEYE_RTTTL_INVALID"_api);
   }
 
   WebCommand command;
@@ -776,12 +776,12 @@ esp_err_t OpenBrewByWeightNetwork::bullseyeTestHandler(httpd_req_t *request) {
                                                           command.requestId);
   self.unlockJsonBody();
   if (!staged) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_BUSY",
-                     nullptr, "BULLSEYE_STAGE_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_BUSY"_api,
+                     nullptr, "BULLSEYE_STAGE_BUSY"_api);
   }
   if (!self.callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "BULLSEYE_TEST_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "BULLSEYE_TEST_BUSY"_api);
   }
   return self.sendAccepted(request, command.requestId);
 }
@@ -791,12 +791,12 @@ esp_err_t OpenBrewByWeightNetwork::preferredScaleClearHandler(httpd_req_t *reque
   ControlGateSnapshot status = self.controlGate();
   if (!self.webUiConfigurationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "SCALE_FORGET_LOCKED_ACTIVE_CYCLE");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "SCALE_FORGET_LOCKED_ACTIVE_CYCLE"_api);
   }
   return self.enqueueAcceptedCommand(request,
                                 WebCommandType::CLEAR_PREFERRED_SCALE,
-                                self.webUiOverrideAllowed(request), "PREFERRED_SCALE_CLEAR_BUSY");
+                                self.webUiOverrideAllowed(request), "PREFERRED_SCALE_CLEAR_BUSY"_api);
 }
 
 esp_err_t OpenBrewByWeightNetwork::preferredScaleSelectHandler(httpd_req_t *request) {
@@ -804,8 +804,8 @@ esp_err_t OpenBrewByWeightNetwork::preferredScaleSelectHandler(httpd_req_t *requ
   ControlGateSnapshot status = self.controlGate();
   if (!self.webUiConfigurationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "PREFERRED_SCALE_LOCKED_ACTIVE_CYCLE");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "PREFERRED_SCALE_LOCKED_ACTIVE_CYCLE"_api);
   }
 
   const esp_err_t bodyStatus = self.lockJsonBody(
@@ -837,7 +837,7 @@ esp_err_t OpenBrewByWeightNetwork::preferredScaleSelectHandler(httpd_req_t *requ
   }
   self.unlockJsonBody();
   if (parseError.reason != nullptr) {
-    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST", nullptr,
+    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api, nullptr,
                  ApiToken::named(parseError.reason), parseError.params);
   }
 
@@ -848,8 +848,8 @@ esp_err_t OpenBrewByWeightNetwork::preferredScaleSelectHandler(httpd_req_t *requ
   copyCString(command.network.scaleSelectMac, sizeof(command.network.scaleSelectMac), mac);
   copyCString(command.network.scaleSelectName, sizeof(command.network.scaleSelectName), name);
   if (!self.callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "SCALE_SELECT_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "SCALE_SELECT_BUSY"_api);
   }
   return self.sendAccepted(request, command.requestId);
 }
@@ -859,8 +859,8 @@ esp_err_t OpenBrewByWeightNetwork::scaleFriendlyNameHandler(httpd_req_t *request
   ControlGateSnapshot status = self.controlGate();
   if (!self.webUiConfigurationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "SCALE_NAME_LOCKED_ACTIVE_CYCLE");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "SCALE_NAME_LOCKED_ACTIVE_CYCLE"_api);
   }
 
   const esp_err_t bodyStatus = self.lockJsonBody(
@@ -891,7 +891,7 @@ esp_err_t OpenBrewByWeightNetwork::scaleFriendlyNameHandler(httpd_req_t *request
   }
   if (parseError.reason != nullptr) {
     self.unlockJsonBody();
-    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST", nullptr,
+    return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api, nullptr,
                  ApiToken::named(parseError.reason), parseError.params);
   }
 
@@ -901,8 +901,8 @@ esp_err_t OpenBrewByWeightNetwork::scaleFriendlyNameHandler(httpd_req_t *request
     if (!findScaleHistoryName(self.workBuf_->scaleHistory, mac, known,
                               sizeof(known))) {
       self.unlockJsonBody();
-      return sendError(request, STATUS_UNPROCESSABLE, "UNKNOWN_SCALE",
-                       nullptr, "UNKNOWN_SCALE");
+      return sendError(request, STATUS_UNPROCESSABLE, "UNKNOWN_SCALE"_api,
+                       nullptr, "UNKNOWN_SCALE"_api);
     }
   }
   self.unlockJsonBody();
@@ -914,8 +914,8 @@ esp_err_t OpenBrewByWeightNetwork::scaleFriendlyNameHandler(httpd_req_t *request
   copyCString(command.network.scaleSelectMac, sizeof(command.network.scaleSelectMac), mac);
   copyCString(command.network.scaleSelectName, sizeof(command.network.scaleSelectName), name);
   if (!self.callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "SCALE_NAME_SAVE_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "SCALE_NAME_SAVE_BUSY"_api);
   }
   return self.sendAccepted(request, command.requestId);
 }
@@ -925,8 +925,8 @@ esp_err_t OpenBrewByWeightNetwork::presetsHandler(httpd_req_t *request) {
   ControlGateSnapshot status = self.controlGate();
   if (!self.webUiConfigurationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "PRESETS_LOCKED_ACTIVE_CYCLE");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "PRESETS_LOCKED_ACTIVE_CYCLE"_api);
   }
 
   const esp_err_t bodyStatus = self.lockJsonBody(
@@ -1085,7 +1085,7 @@ esp_err_t OpenBrewByWeightNetwork::presetsHandler(httpd_req_t *request) {
   }
   self.unlockJsonBody();
   if (parseError.reason != nullptr) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD", nullptr,
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD"_api, nullptr,
                    ApiToken::named(parseError.reason), parseError.params);
   }
 
@@ -1093,8 +1093,8 @@ esp_err_t OpenBrewByWeightNetwork::presetsHandler(httpd_req_t *request) {
   command.presetId = presetId;
   copyCString(command.presetName, sizeof(command.presetName), presetName);
   if (!self.callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "SAVE_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "SAVE_BUSY"_api);
   }
   return self.sendAccepted(request, command.requestId);
 }
@@ -1104,8 +1104,8 @@ esp_err_t OpenBrewByWeightNetwork::resetCalibrationHandler(httpd_req_t *request)
   ControlGateSnapshot status = self.controlGate();
   if (!self.webUiConfigurationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "CALIBRATION_LOCKED_ACTIVE_CYCLE");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "CALIBRATION_LOCKED_ACTIVE_CYCLE"_api);
   }
   const esp_err_t bodyStatus =
       self.lockJsonBody(request, nullptr, "EMPTY_JSON_REQUIRED");
@@ -1136,8 +1136,8 @@ esp_err_t OpenBrewByWeightNetwork::resetCalibrationHandler(httpd_req_t *request)
   }
   self.unlockJsonBody();
   if (!parsed) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST",
-                     nullptr, "STOP_PREDICTION_FIELDS_INVALID");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST"_api,
+                     nullptr, "STOP_PREDICTION_FIELDS_INVALID"_api);
   }
   WebCommand command;
   command.type = WebCommandType::RESET_WEIGHT_OFFSET;
@@ -1153,8 +1153,8 @@ esp_err_t OpenBrewByWeightNetwork::resetCalibrationHandler(httpd_req_t *request)
   CompanionPrincipal caller;
   command.viaCompanion = self.webUiPrincipal(request, caller) && caller.relayed;
   if (!self.callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "CALIBRATION_RESET_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "CALIBRATION_RESET_BUSY"_api);
   }
   return self.sendAccepted(request, command.requestId);
 }
@@ -1164,8 +1164,8 @@ esp_err_t OpenBrewByWeightNetwork::resetGuardSamplesHandler(httpd_req_t *request
   ControlGateSnapshot status = self.controlGate();
   if (!self.webUiConfigurationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "GUARD_SAMPLES_LOCKED_ACTIVE_CYCLE");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "GUARD_SAMPLES_LOCKED_ACTIVE_CYCLE"_api);
   }
   const esp_err_t bodyStatus =
       self.lockJsonBody(request, nullptr, "EMPTY_JSON_REQUIRED");
@@ -1181,12 +1181,12 @@ esp_err_t OpenBrewByWeightNetwork::resetGuardSamplesHandler(httpd_req_t *request
   }
   self.unlockJsonBody();
   if (!parsed) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST",
-                     nullptr, "GUARD_SAMPLES_RESET_REQUIRES_EMPTY_OBJECT");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST"_api,
+                     nullptr, "GUARD_SAMPLES_RESET_REQUIRES_EMPTY_OBJECT"_api);
   }
   return self.enqueueAcceptedCommand(
       request, WebCommandType::RESET_AUTO_TO_MANUAL_GUARD_SAMPLES,
-      self.webUiOverrideAllowed(request), "GUARD_SAMPLES_RESET_BUSY");
+      self.webUiOverrideAllowed(request), "GUARD_SAMPLES_RESET_BUSY"_api);
 }
 
 esp_err_t OpenBrewByWeightNetwork::restartHandler(httpd_req_t *request) {
@@ -1197,7 +1197,7 @@ esp_err_t OpenBrewByWeightNetwork::restartHandler(httpd_req_t *request) {
   // Shot always wins. Queue the restart even mid-cycle; the control task
   // holds it until idle instead of opening K1 to make way for the reset.
   // Override must not cut a pour.
-  return self.enqueueAcceptedCommand(request, WebCommandType::RESTART, false, "CONTROL_QUEUE_FULL");
+  return self.enqueueAcceptedCommand(request, WebCommandType::RESTART, false, "CONTROL_QUEUE_FULL"_api);
 }
 
 esp_err_t OpenBrewByWeightNetwork::firmwareModeHandler(httpd_req_t *request) {
@@ -1207,8 +1207,8 @@ esp_err_t OpenBrewByWeightNetwork::firmwareModeHandler(httpd_req_t *request) {
   }
   if (!self.networkFlashWriteAllowed()) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "FIRMWARE_MODE_REQUIRES_IDLE");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "FIRMWARE_MODE_REQUIRES_IDLE"_api);
   }
   const esp_err_t bodyStatus =
       self.lockJsonBody(request, nullptr, "OTA_JSON_REQUEST_REQUIRED");
@@ -1226,18 +1226,18 @@ esp_err_t OpenBrewByWeightNetwork::firmwareModeHandler(httpd_req_t *request) {
   }
   self.unlockJsonBody();
   if (!parsed) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIRMWARE_MODE",
-                     nullptr, "FIELD_ENABLED_MUST_BE_BOOLEAN");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIRMWARE_MODE"_api,
+                     nullptr, "FIELD_ENABLED_MUST_BE_BOOLEAN"_api);
   }
   // The mode is boot-scoped: persist under the durable-write gate checked
   // above, then queue the same idle-safe restart the Restart button uses.
   if (!openbrewbyweight::saveFirmwareMode(
           enabled ? openbrewbyweight::FirmwareMode::FULL
                   : openbrewbyweight::FirmwareMode::COMPATIBILITY)) {
-    return sendError(request, STATUS_UNAVAILABLE, "FIRMWARE_MODE_SAVE_FAILED",
-                     nullptr, "FIRMWARE_MODE_SAVE_FAILED");
+    return sendError(request, STATUS_UNAVAILABLE, "FIRMWARE_MODE_SAVE_FAILED"_api,
+                     nullptr, "FIRMWARE_MODE_SAVE_FAILED"_api);
   }
-  return self.enqueueAcceptedCommand(request, WebCommandType::RESTART, false, "CONTROL_QUEUE_FULL");
+  return self.enqueueAcceptedCommand(request, WebCommandType::RESTART, false, "CONTROL_QUEUE_FULL"_api);
 }
 
 // A manual scale command from Diagnostic: {"action": a SCALE_DEBUG_ACTION_NAMES
@@ -1246,8 +1246,8 @@ esp_err_t OpenBrewByWeightNetwork::firmwareModeHandler(httpd_req_t *request) {
 esp_err_t OpenBrewByWeightNetwork::scaleActionHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!controlAllowsConfiguration(self.controlGate())) {
-    return sendError(request, STATUS_CONFLICT, "CONTROL_STATE_CONFLICT",
-                     nullptr, "SCALE_ACTION_REQUIRES_READY");
+    return sendError(request, STATUS_CONFLICT, "CONTROL_STATE_CONFLICT"_api,
+                     nullptr, "SCALE_ACTION_REQUIRES_READY"_api);
   }
   const esp_err_t bodyStatus =
       self.lockJsonBody(request, nullptr, "JSON_BODY_REQUIRED");
@@ -1268,13 +1268,13 @@ esp_err_t OpenBrewByWeightNetwork::scaleActionHandler(httpd_req_t *request) {
       static_cast<ScaleDebugAction>(found - std::begin(SCALE_DEBUG_ACTION_NAMES));
   if (!parsed || found == std::end(SCALE_DEBUG_ACTION_NAMES) ||
       command.scaleDebugAction == ScaleDebugAction::VOLUME) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST",
-                     nullptr, "SCALE_ACTION_INVALID");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST"_api,
+                     nullptr, "SCALE_ACTION_INVALID"_api);
   }
   command.requestId = self.allocateRequestId();
   if (!self.callbacks_.enqueueWebCommand(command)) {
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "CONTROL_QUEUE_FULL");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "CONTROL_QUEUE_FULL"_api);
   }
   return self.sendAccepted(request, command.requestId);
 }
@@ -1283,12 +1283,12 @@ esp_err_t OpenBrewByWeightNetwork::clearResetHistoryHandler(httpd_req_t *request
   OpenBrewByWeightNetwork &self = *instance_;
   if (!self.lockConfirmedBody(
           request,
-          "CLEAR_RESET_HISTORY", "RESET_HISTORY_CONFIRMATION_REQUIRED")) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_CONFIRMATION",
-                     nullptr, "RESET_HISTORY_NOT_CONFIRMED");
+          "CLEAR_RESET_HISTORY"_api, "RESET_HISTORY_CONFIRMATION_REQUIRED")) {
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_CONFIRMATION"_api,
+                     nullptr, "RESET_HISTORY_NOT_CONFIRMED"_api);
   }
   return self.enqueueAcceptedCommand(request, WebCommandType::CLEAR_RESET_HISTORY,
-                                false, "RESET_HISTORY_CLEAR_BUSY");
+                                false, "RESET_HISTORY_CLEAR_BUSY"_api);
 }
 
 esp_err_t OpenBrewByWeightNetwork::factoryResetHandler(httpd_req_t *request) {
@@ -1299,21 +1299,21 @@ esp_err_t OpenBrewByWeightNetwork::factoryResetHandler(httpd_req_t *request) {
   ControlGateSnapshot status = self.controlGate();
   if (!self.webUiConfigurationAllowed(request, status)) {
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "FACTORY_RESET_REQUIRES_IDLE");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "FACTORY_RESET_REQUIRES_IDLE"_api);
   }
 
   if (!self.lockConfirmedBody(
           request,
-          "ERASE_ALL_SETTINGS", "FACTORY_RESET_CONFIRMATION_REQUIRED")) {
+          "ERASE_ALL_SETTINGS"_api, "FACTORY_RESET_CONFIRMATION_REQUIRED")) {
     return sendError(request, STATUS_UNPROCESSABLE,
-                     "FACTORY_RESET_NOT_CONFIRMED",
-                     nullptr, "FACTORY_RESET_NOT_CONFIRMED");
+                     "FACTORY_RESET_NOT_CONFIRMED"_api,
+                     nullptr, "FACTORY_RESET_NOT_CONFIRMED"_api);
   }
 
   return self.enqueueAcceptedCommand(request, WebCommandType::FACTORY_RESET,
                                 self.webUiOverrideAllowed(request),
-                                "FACTORY_RESET_BUSY", "\"state\":\"QUEUED\"");
+                                "FACTORY_RESET_BUSY"_api, "\"state\":\"QUEUED\"");
 }
 
 // Onboarding brewing choice (the setup "brew" action), accepted only while the

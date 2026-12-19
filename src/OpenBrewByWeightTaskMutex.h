@@ -78,11 +78,6 @@ class OBBW_THREAD_ANNOTATION(capability("mutex")) TaskMutex {
 #endif
   }
 
-  // Lets the one task that writes the guarded data read it without the lock:
-  // nobody else can change it meanwhile. Writes still need the lock. The
-  // analysis cannot check which task calls this.
-  void assertSoleWriter() const OBBW_THREAD_ANNOTATION(assert_shared_capability()) {}
-
   // Longest-hold attribution since resetLongestHold(), valid only while the
   // caller holds the mutex (see the out-of-line unlock in
   // OpenBrewByWeightTaskMutex.cpp). Host builds carry no kernel task names.
@@ -122,6 +117,12 @@ class OBBW_THREAD_ANNOTATION(capability("mutex")) TaskMutex {
   char longestOwner_[16] = {};
 #endif
 };
+
+// Lets the one task that writes the guarded data read it without the lock:
+// nobody else can change it meanwhile. Writes still need the lock. The
+// analysis cannot check which task calls this.
+inline void assertSoleWriter([[maybe_unused]] const TaskMutex &mutex)
+    OBBW_THREAD_ANNOTATION(assert_shared_capability(mutex)) {}
 
 class OBBW_THREAD_ANNOTATION(scoped_lockable) TaskLockGuard {
  public:

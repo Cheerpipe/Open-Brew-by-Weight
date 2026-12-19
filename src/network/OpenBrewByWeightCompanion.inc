@@ -67,7 +67,7 @@ std::atomic<CompanionWorkspace *> g_companionWorkspace{nullptr};
 CompanionWorkspace &companionWs() { return *g_companionWorkspace.load(std::memory_order_acquire); }
 // A frame's JSON nests to d.widgets[].output.status; keep httpd recursion short.
 constexpr size_t kCompanionFrameDepth = 8;
-constexpr const char *STATUS_UNSUPPORTED_MEDIA = "415 Unsupported Media Type";
+constexpr HttpStatus STATUS_UNSUPPORTED_MEDIA{"415 Unsupported Media Type"};
 
 // What an imported key is and may do.
 struct CompanionKeyPolicy {
@@ -363,8 +363,8 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkHandshake(httpd_req_t *request) 
       serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
                            "companion link: refused %lu handshake(s) from outside the local network",
                            static_cast<unsigned long>(count));
-    sendError(request, STATUS_FORBIDDEN, "COMPANION_PEER",
-              nullptr, "COMPANION_PEER");
+    sendError(request, STATUS_FORBIDDEN, "COMPANION_PEER"_api,
+              nullptr, "COMPANION_PEER"_api);
     return ESP_FAIL;
   }
   CompanionLinkSlot *slot = nullptr;
@@ -387,8 +387,8 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkHandshake(httpd_req_t *request) 
       serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
                            "companion link: refused %lu handshake(s): not paired",
                            static_cast<unsigned long>(count));
-    sendError(request, STATUS_NOT_FOUND, "COMPANION_NOT_PAIRED",
-              nullptr, "COMPANION_NOT_PAIRED");
+    sendError(request, STATUS_NOT_FOUND, "COMPANION_NOT_PAIRED"_api,
+              nullptr, "COMPANION_NOT_PAIRED"_api);
     return ESP_FAIL;
   }
   if (slot == nullptr) {
@@ -397,8 +397,8 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkHandshake(httpd_req_t *request) 
       serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
                            "companion link: refused %lu handshake(s): another link is being opened",
                            static_cast<unsigned long>(count));
-    sendError(request, STATUS_CONFLICT, "COMPANION_BUSY",
-              nullptr, "COMPANION_BUSY");
+    sendError(request, STATUS_CONFLICT, "COMPANION_BUSY"_api,
+              nullptr, "COMPANION_BUSY"_api);
     return ESP_FAIL;
   }
   // httpd is the only allocator, so this check and store cannot race.
@@ -415,8 +415,8 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkHandshake(httpd_req_t *request) 
         serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
                              "companion link: refused %lu handshake(s): no memory for a link",
                              static_cast<unsigned long>(count));
-      sendError(request, STATUS_UNAVAILABLE, "COMPANION_MEMORY",
-                nullptr, "COMPANION_MEMORY");
+      sendError(request, STATUS_UNAVAILABLE, "COMPANION_MEMORY"_api,
+                nullptr, "COMPANION_MEMORY"_api);
       return ESP_FAIL;
     }
     memset(workspace, 0, sizeof(*workspace));

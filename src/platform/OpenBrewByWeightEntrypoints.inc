@@ -553,7 +553,7 @@ void startAfterBootRecovery() {
   bullseyeMelodyConfig = BullseyeMelodyConfig{};
   seedDefaultShotPresetBank(presetBank);
 #endif
-  bullseyeConfigMux.assertSoleWriter();
+  assertSoleWriter(bullseyeConfigMux);
   (void)localBuzzer.configureBullseyeRtttl(bullseyeMelodyConfig.rtttl);
   publishLogLevels(runtimeConfig);
   configureEspLogRuntime();

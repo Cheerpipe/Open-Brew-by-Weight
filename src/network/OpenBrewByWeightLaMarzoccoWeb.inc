@@ -60,8 +60,8 @@ esp_err_t OpenBrewByWeightNetwork::machinePowerRequest(httpd_req_t *request, boo
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION != OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
   (void)powerOn;
   (void)source;
-  return sendError(request, "404 Not Found", "UNSUPPORTED_MACHINE",
-                   nullptr, "UNSUPPORTED_MACHINE");
+  return sendError(request, STATUS_NOT_FOUND, "UNSUPPORTED_MACHINE"_api,
+                   nullptr, "UNSUPPORTED_MACHINE"_api);
 #else
   bool powerControl = false, accountConfigured = false;
   dataMux_.lock();
@@ -78,26 +78,26 @@ esp_err_t OpenBrewByWeightNetwork::machinePowerRequest(httpd_req_t *request, boo
   };
   if (!powerControl) {
     refused("Machine control is off");
-    return sendError(request, STATUS_FORBIDDEN, "MACHINE_POWER_DISABLED",
-                     nullptr, "MACHINE_POWER_DISABLED");
+    return sendError(request, STATUS_FORBIDDEN, "MACHINE_POWER_DISABLED"_api,
+                     nullptr, "MACHINE_POWER_DISABLED"_api);
   }
   if (!accountConfigured) {
     refused("no La Marzocco account");
-    return sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_NOT_READY",
-                     nullptr, "LA_MARZOCCO_NOT_READY");
+    return sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_NOT_READY"_api,
+                     nullptr, "LA_MARZOCCO_NOT_READY"_api);
   }
   // Never around a shot or another cycle, whatever the unsafe override says.
   if (!controlAllowsConfiguration(gate)) {
     refused("a cycle is active");
-    return sendError(request, STATUS_CONFLICT, "MACHINE_POWER_REQUIRES_READY",
-                     nullptr, "MACHINE_POWER_REQUIRES_READY");
+    return sendError(request, STATUS_CONFLICT, "MACHINE_POWER_REQUIRES_READY"_api,
+                     nullptr, "MACHINE_POWER_REQUIRES_READY"_api);
   }
   // Never queued while the cloud is out of reach: it would run whenever
   // Wi-Fi came back, long after the person pressed the button.
   if (!staReady()) {
     refused("no Wi-Fi connection");
-    return sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_STA_REQUIRED",
-                     nullptr, "LA_MARZOCCO_STA_REQUIRED");
+    return sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_STA_REQUIRED"_api,
+                     nullptr, "LA_MARZOCCO_STA_REQUIRED"_api);
   }
   LaMarzoccoRequest integrationRequest = {};
   integrationRequest.requestId = allocateRequestId();
@@ -105,8 +105,8 @@ esp_err_t OpenBrewByWeightNetwork::machinePowerRequest(httpd_req_t *request, boo
                                     : LaMarzoccoRequestType::SET_STANDBY;
   if (!queueMachineIntegrationRequest(integrationRequest)) {
     refused("busy");
-    return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY",
-                     nullptr, "LA_MARZOCCO_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY"_api,
+                     nullptr, "LA_MARZOCCO_BUSY"_api);
   }
   lifecycleLogf("Machine power: manual request from %s to turn %s accepted", source, turn);
   return sendAccepted(request, integrationRequest.requestId);
@@ -115,8 +115,8 @@ esp_err_t OpenBrewByWeightNetwork::machinePowerRequest(httpd_req_t *request, boo
 
 esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION != OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
-  return sendError(request, "404 Not Found", "UNSUPPORTED_MACHINE",
-                   nullptr, "UNSUPPORTED_MACHINE");
+  return sendError(request, STATUS_NOT_FOUND, "UNSUPPORTED_MACHINE"_api,
+                   nullptr, "UNSUPPORTED_MACHINE"_api);
 #else
   OpenBrewByWeightNetwork &self = *instance_;
   const ControlGateSnapshot gate = self.controlGate();
@@ -128,8 +128,8 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
       lifecycleLogf("La Marzocco: refused %lu request(s) while a cycle is active",
                     static_cast<unsigned long>(count));
     return sendError(request, STATUS_CONFLICT,
-                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE",
-                     nullptr, "LA_MARZOCCO_REQUIRES_READY");
+                     "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
+                     nullptr, "LA_MARZOCCO_REQUIRES_READY"_api);
   }
   const esp_err_t bodyStatus = self.lockJsonBody(
       request, nullptr, "LA_MARZOCCO_BOUNDED_JSON_REQUIRED");
@@ -344,7 +344,7 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
   memset(self.workBuf_->requestBody, 0, sizeof(self.workBuf_->requestBody));
   self.unlockJsonBody();
   if (parseError.reason != nullptr) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD", nullptr,
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_FIELD"_api, nullptr,
                      ApiToken::named(parseError.reason), parseError.params);
   }
 
@@ -360,19 +360,19 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
   const bool acceptPolicy = strcmp(action, "acceptPolicy") == 0;
   const bool refresh = acceptPolicy || strcmp(action, "refresh") == 0;
   if ((relist || refresh) && !candidate.accountConfigured) {
-    return sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_NOT_READY",
-                     nullptr, "LA_MARZOCCO_NOT_READY");
+    return sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_NOT_READY"_api,
+                     nullptr, "LA_MARZOCCO_NOT_READY"_api);
   }
   if (relist || strcmp(action, "connect") == 0) {
     if (!self.staReady()) {
-      return sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_STA_REQUIRED",
-                       nullptr, "LA_MARZOCCO_STA_REQUIRED");
+      return sendError(request, STATUS_CONFLICT, "LA_MARZOCCO_STA_REQUIRED"_api,
+                       nullptr, "LA_MARZOCCO_STA_REQUIRED"_api);
     }
     const uint32_t requestId = self.allocateRequestId();
     if (relist ? !queueMachineIntegrationRelist(requestId)
                : !queueMachineIntegrationConnect(requestId, username, password)) {
-      return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY",
-                       nullptr, "LA_MARZOCCO_BUSY");
+      return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY"_api,
+                       nullptr, "LA_MARZOCCO_BUSY"_api);
     }
     return self.sendAccepted(request, requestId);
   }
@@ -384,14 +384,14 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
     integrationRequest.type = acceptPolicy ? LaMarzoccoRequestType::ACCEPT_POLICY
                                            : LaMarzoccoRequestType::OBSERVE_STATE;
     if (!queueMachineIntegrationRequest(integrationRequest)) {
-      return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY",
-                       nullptr, "LA_MARZOCCO_BUSY");
+      return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY"_api,
+                       nullptr, "LA_MARZOCCO_BUSY"_api);
     }
     return self.sendAccepted(request, integrationRequest.requestId);
   }
 
   if (!setMachineIntegrationBluetooth(bluetoothFallback))
-    return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY", nullptr, "LA_MARZOCCO_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY"_api, nullptr, "LA_MARZOCCO_BUSY"_api);
   if (strcmp(action, "disconnect") == 0) {
     disconnectLaMarzocco(candidate);
     clearMachineIntegrationDiscovery();
@@ -405,8 +405,8 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
 esp_err_t OpenBrewByWeightNetwork::saveLaMarzocco(httpd_req_t *request,
                                                   const LaMarzoccoPersistedSettings &candidate) {
   if (!validLaMarzoccoSettings(candidate)) {
-    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_LA_MARZOCCO_CONFIG",
-                     nullptr, "INVALID_LA_MARZOCCO_CONFIG");
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_LA_MARZOCCO_CONFIG"_api,
+                     nullptr, "INVALID_LA_MARZOCCO_CONFIG"_api);
   }
   WebCommand command;
   command.type = WebCommandType::SAVE_LA_MARZOCCO;
@@ -421,13 +421,13 @@ esp_err_t OpenBrewByWeightNetwork::saveLaMarzocco(httpd_req_t *request,
   }
   dataMux_.unlock();
   if (!available) {
-    return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY",
-                     nullptr, "LA_MARZOCCO_CHANGE_PENDING");
+    return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY"_api,
+                     nullptr, "LA_MARZOCCO_CHANGE_PENDING"_api);
   }
   if (!callbacks_.enqueueWebCommand(command)) {
     clearStagedLaMarzocco(command.requestId);
-    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
-                     nullptr, "LA_MARZOCCO_SAVE_BUSY");
+    return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL"_api,
+                     nullptr, "LA_MARZOCCO_SAVE_BUSY"_api);
   }
   return sendAccepted(request, command.requestId);
 }

@@ -571,7 +571,7 @@ class TaskProfiler {
  private:
   // Health task only: it alone writes the report.
   bool running_() const {
-    reportMutex_.assertSoleWriter();
+    assertSoleWriter(reportMutex_);
     return report_.state == TaskProfilerState::RUNNING;
   }
   void beginSnapshotWrite_() OBBW_ACQUIRE(reportMutex_) {

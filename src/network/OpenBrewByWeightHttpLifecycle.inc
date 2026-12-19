@@ -1292,8 +1292,8 @@ esp_err_t OpenBrewByWeightNetwork::runOnOtaWorker(httpd_req_t *request,
   otaJobsPending_.fetch_add(1);
   if (otaWorkerStopping_.load()) {
     otaJobsPending_.fetch_sub(1);
-    return sendError(request, STATUS_UNAVAILABLE, "OTA_SERVER_STOPPING",
-                     nullptr, "OTA_SERVER_STOPPING");
+    return sendError(request, STATUS_UNAVAILABLE, "OTA_SERVER_STOPPING"_api,
+                     nullptr, "OTA_SERVER_STOPPING"_api);
   }
   if (otaJobs_ == nullptr) {
     otaJobs_ = xQueueCreate(OTA_JOB_QUEUE_LENGTH, sizeof(OtaJob));

@@ -55,6 +55,7 @@
 #include <new>
 #include <string>
 #include <vector>
+#include "OpenBrewByWeightNetworkTypes.h"
 #include "OpenBrewByWeightWebAccess.h"
 using namespace openbrewbyweight;
 
@@ -100,9 +101,9 @@ void notePowerWebActivity(uint32_t, uint32_t) {}
 int httpd_req_to_sockfd(httpd_req_t *) { return 3; }
 int httpd_req_get_hdr_value_str(httpd_req_t *, const char *, char *, size_t) { return ESP_FAIL; }
 int httpd_sess_trigger_close(int, int fd) { closedFds.push_back(fd); return ESP_OK; }
-esp_err_t sendError(httpd_req_t *, int status, const char *code, const char *, const char *) {
+esp_err_t sendError(httpd_req_t *, int status, ApiToken code, const char *, ApiToken) {
   lastStatus = status;
-  lastError = code;
+  lastError = code.text;
   return ESP_OK;
 }
 esp_err_t sendJson(httpd_req_t *, int status, const char *) {
