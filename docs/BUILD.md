@@ -1129,25 +1129,29 @@ light sleep remains disabled.
 
 ### Web UI language
 
-The Web UI is compiled in English by default. To select it explicitly:
+The firmware includes every language that has a usable file in
+`src/web/locales/`, today only English, and each phone or computer picks its own
+in **Settings → This device → Language**. The control appears when there is more
+than one. To include only some languages, name them:
 
 ```sh
 ./scripts/dev build \
   --hardware esp32-s3-relay-x1-speaker \
   --machine la-marzocco-linea-micra \
-  --webui-language EN
+  --webui-language en
 ```
 
-Language selection happens while the Web assets are generated; it does not add
-a browser setting or embed every catalog. The flag overrides
-`OPENBREWBYWEIGHT_WEBUI_LANGUAGE`, and an omitted selection always uses `en`.
-Codes are case-insensitive, `_` is normalized to `-`, and a regional code
-tries its exact catalog followed by its base language. English is currently
-the only shipped catalog, so another base language fails instead of silently
-producing English. Adding a complete locale file does not affect existing
-firmware until that locale is selected. A catalog holds only words to
-translate: icons, numbers, punctuation and example addresses stay in the Web
-UI sources, and the build rejects a catalog entry without any letters.
+Separate several with commas: `--webui-language en,es`. The flag overrides
+`OPENBREWBYWEIGHT_WEBUI_LANGUAGE`; without either, or with `every`, the build takes
+them all. Codes are case-insensitive, `_` counts as `-`, and a regional code
+without a file of its own uses its language's. English can be left out: the first
+language you name is then the one shown when nothing else matches.
+
+A translation doesn't have to be complete: what it lacks appears in English, and
+the build prints one line per language with what is missing or outdated. A file
+that can't be used at all is left out with a warning, or stops the build if you
+named that language. Each language adds about 40 to 55 kB to the image. See
+[Translate the Web UI](TRANSLATING.md).
 
 ### Release, development and custom flags
 

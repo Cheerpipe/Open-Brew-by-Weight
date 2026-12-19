@@ -47,7 +47,9 @@ Any change to `src/OpenBrewByWeightNetwork.cpp`,
 `src/network/OpenBrewByWeightHttpLifecycle.inc`, or another source that defines or
 registers HTTP routes or handlers must run `./scripts/dev test web`. That profile,
 and every R2/R3 validation gate, runs the named `http-route-capacity` check and
-the Web UI budgets (`web-budgets`) before the broader Web contracts. The
+the Web UI budgets (`web-budgets`) before the broader Web contracts, and
+`web-locales`, which fails on a translation that cannot be used but never on one
+that is missing or outdated. The
 profile first checks that the Web UI sources are Prettier-formatted
 (`web-format`) and ends by checking that the design preview still renders
 from the current sources (`web-preview`), which the quality gate also runs. The route-capacity check counts all `registerHandler(server_, ...)`

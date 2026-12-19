@@ -123,8 +123,33 @@
       const rest = text.replace(/⟦[^⟧]*⟧/g, "").replace(/&[#\w]+;/g, "").trim();
       if (/\p{L}/u.test(rest) && !NAMES.test(rest)) stray.push(`${where}: ${rest}`);
     };
+    // What a script may say in English: what other programs read (exports and
+    // their notes), messages for the browser's console, selectors and columns.
+    const ENGLISH = new Set(["On recipe", "Cup removed", "Web stop", "Web connection lost", "Hard limit", "Max time",
+      "Relay safety", "Weight anomaly", "Sustained weight", "Open Brew by Weight", "Channeling detected",
+      "Yield vs target: {0} ({1} %)", "Yield estimated: {0}", "Scale lost, stop by {0}", "First drop: {0} s",
+      "Cut at {0} · {1} s", "Brew by weight: {0} v{1}, offset {2}", "Shortened by the slow-shot guard",
+      "Extended by the fast-shot guard", "Curve truncated", "Exported from Open Brew by Weight {0}",
+      "No section for view", "No module for view", "Panel input"]);
+    const noteScript = (where, code) => {
+      const visit = (node, key) => {
+        if (!node || typeof node !== "object") return;
+        if (Array.isArray(node)) return node.forEach((item) => visit(item));
+        const text = node.type === "TemplateElement" ? node.value.cooked : node.type === "Literal" ? node.value : "";
+        if (typeof text === "string" && !key && !text.includes("⟦") && !/\w_\w|[a-z][A-Z]\w* \w*[a-z][A-Z]/.test(text)) {
+          const words = text.replace(/<[^>]*>?/g, " ").trim();
+          if (/(?:^|[\s(>])[A-Z][a-z]+ [a-zA-Z][a-z]+|[a-z]{2,} [a-z]{2,} [a-z]{2,}/.test(words) && !ENGLISH.has(words)) {
+            stray.push(`${where}: ${words}`);
+          }
+        }
+        for (const name in node) if (name !== "type") visit(node[name], node.type === "Property" && name === "key");
+      };
+      visit(acorn.parse(code, { ecmaVersion: "latest", sourceType: "module" }));
+    };
     for (const profile of [profiles.micra, profiles.silvia]) {
       const pseudo = await webUi.generate({ webUiLanguage: "en-xa", localesDir: fixture.dir, profile, write: false });
+      for (const [name, code] of Object.entries({ app: pseudo.js, runtime: pseudo.runtimeJs, launch: pseudo.launchJs,
+        "ota-image": pseudo.otaImageJs, sw: pseudo.swJs, ...pseudo.modules })) noteScript(`${name}.js`, code);
       for (const [name, html] of Object.entries({ shell: pseudo.html, ...pseudo.partials })) {
         for (const [token] of html.matchAll(/<(?:[^>"]|"[^"]*")*>|[^<]+/g)) {
           if (token[0] !== "<") note(`${name}.html`, token);
@@ -135,8 +160,8 @@
       }
     }
     fixture.clean();
-    assert.deepEqual(stray, [], "a text in the page is missing from en.json: add a key and use {{webui:key}} " +
-      "(docs/LOCALIZATION.md)");
+    assert.deepEqual(stray, [], "a text on the page is missing from en.json: add a key and use {{webui:key}} in HTML or " +
+      "__WEBUI_TEXT__(\"key\") in a script (docs/LOCALIZATION.md)");
 
     // The choice: a saved language, then the browser's in order, by exact tag,
     // then by language and script, then the built-in one.

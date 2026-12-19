@@ -15,6 +15,14 @@ Like the [theme](theme.md), these choices live in the browser's own storage.
 Clearing its data returns them to their defaults, and a
 [factory reset](factory-reset.md) does not touch them.
 
+- **Language** changes the language of the Web UI on this device. **Automatic**
+  follows the language of your phone or browser when this firmware includes it.
+  The page reloads to change, and asks first if you have unsaved changes.
+  Anything a translation still lacks appears in English. If an update leaves out
+  the language you chose, the page falls back to **Automatic** and returns to your
+  choice when a later version brings it back. You see this setting only when the
+  firmware includes more than one language. Today it has English only; see how to
+  [add yours](../TRANSLATING.md).
 - **Show splash screen** (*installed app only*) plays a short animation each
   time you open the app: the logo drops in, its switch clicks shut and a few drops fill a cup at the
   bottom of the screen while the app gets ready. As soon as it is ready, the
