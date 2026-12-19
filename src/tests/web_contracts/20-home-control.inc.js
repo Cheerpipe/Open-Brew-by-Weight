@@ -49,8 +49,7 @@
   const fills = () => (markup.match(/fill="url\(#sc/g)||[]).length;
   const render = new Function('document', 'ResizeObserver', '$', 'requestAnimationFrame',
       'const presetState={};' + helpers + preset + renderer +
-      runtimeJs.slice(runtimeJs.indexOf('const sub = '), runtimeJs.indexOf('\n', runtimeJs.indexOf('const sub = '))) +
-      roundingJs + ';const R={buildShotSparkModel,shotRuleModel,cutLine,placePill,sub,fixed,PILL,bindScrub,presetGraph,observePresetHost,' +
+      formattingJs + `;const R={${formattingNames},` + 'buildShotSparkModel,shotRuleModel,cutLine,placePill,PILL,bindScrub,presetGraph,observePresetHost,' +
       'axisLabel,fadeFill};return renderShotSpark;')(
       document, class{observe(){}}, ()=>({}), ()=>{});
   const observed = render(host, {wCg:[0,100,100,200], wAtMs:[0,100,600,600],
@@ -88,7 +87,7 @@
     replaceChildren() { paceMarkup = ''; }, append() {}, setAttribute() {}};
   const paceGraph = new Function('document', 'const presetState={};' + helpers + preset +
       renderer +
-      runtimeJs.slice(runtimeJs.indexOf('const sub = '), runtimeJs.indexOf('\n', runtimeJs.indexOf('const sub = '))) +
+      formattingJs +
       ';return presetGraph;')(document);
   paceGraph(paceHost, {mode: 'active', prot: 3, t1: 27, t2: 36, wall: 60, dFast: 6,
       dSlow: 6, ceil: 42, goal: 36, floor: 33, fast: true, slow: true, firstDrop: 5,
@@ -232,7 +231,7 @@
   const env={liveRuleModel:null,model:null,reduce:false,heroMode:'colorful'},ruleArgs=[];
   const heroLiveState={cycle:null,tint:null,flow:null};
   const paint=(d)=>new Function('$','buildShotSparkModel','formatShotEnded','ms','localStorage','document',
-    'homeStatusCache','liveRuleModel','uiState','shotRuleModel','scheduleShotPaint','sub','window','shotFsActive',
+    'homeStatusCache','liveRuleModel','uiState','shotRuleModel','scheduleShotPaint','window','shotFsActive',
     'bindScrub','placePill','PILL','observePresetHost','heroLive','d',
     blockAt(runtimeJs,'function fadeFill(')+blockAt(runtimeJs,'const RAMP_CURVES =')+
     blockAt(runtimeJs,'function rampDg(')+
@@ -240,7 +239,7 @@
     blockAt(runtimeJs,'function referencePace(')+
     blockAt(runtimeJs,'function escHtml(')+blockAt(runtimeJs,'function paceStartNote(')+
     blockAt(runtimeJs,'function flowLayer(')+blockAt(runtimeJs,'function presetGraph(')+
-    blockAt(runtimeJs,'function verdictLabel(')+roundingJs+
+    blockAt(runtimeJs,'function verdictLabel(')+formattingJs+
     runtimeJs.slice(runtimeJs.indexOf('function renderShotHero('),runtimeJs.indexOf('function checkFirmwareReload('))+
     ';return renderShotHero({clockMs:d.elapsedMs,...d});')(lookup,()=>env.model,()=>'',
     (v,n)=>(v/1000).toFixed(n),{getItem:(k)=>k==='obbwHeroTint'?tintMode:
@@ -248,7 +247,7 @@
     {createElement:()=>({style:{},textContent:''})},
     ()=>env.heroMode?{config:{heroCardMode:env.heroMode}}:null,
     env.liveRuleModel,{shotHistory:{shots:[]}},r=>(ruleArgs.push(r),env.shotRule||null),()=>null,
-    (t,vals)=>t.replace(/\{(\d)\}/g,(_,i)=>vals[+i]),{matchMedia:()=>({matches:env.reduce})},false,
+    {matchMedia:()=>({matches:env.reduce})},false,
     ()=>{},() => {}, '', ()=>{}, heroLiveState, d);
   const card={live:true,weight:2,goal:36,elapsedMs:1000,firstDropMs:0,tareMs:null,averageFlowGps:null,shotType:'auto'};
   const heroEl=()=>lookup('shotHero');
@@ -625,11 +624,11 @@
   const timer=new Function('performance','requestAnimationFrame','cancelAnimationFrame','document',
     'webUiPollingActive','heroNum','$','ms','paintUiStream','window',
     "let shotStale=false,activeView='home',shotFrame=null;"+
-    runtimeJs.slice(runtimeJs.search(/let\s+shotClock\s*=/),runtimeJs.indexOf('// The diagnostic stream rides'))+
+    "const UNIT={s:'s'};"+runtimeJs.slice(runtimeJs.search(/let\s+shotClock\s*=/),runtimeJs.indexOf('// The diagnostic stream rides'))+
     ';return{sync:f=>{syncShotClock(f);shotFrame=f;revealShotClockFinish()},elapsed:shotClockElapsed,schedule:scheduleShotClock,'+
     'finish:finishShotClock,ending:()=>shotClockFinish,clock:()=>shotClock,stale:()=>shotStale,setStale:v=>shotStale=v,view:v=>activeView=v};')(
     {now:()=>now},fn=>{frames.set(++id,fn);return id},id=>frames.delete(id),document,
-    ()=>owner,(slot,label)=>labels.push(slot+' '+label),()=>weight,
+    ()=>owner,(slot,label,unit)=>labels.push(slot+' '+formatting.withUnit(label,unit)),()=>weight,
     (v,n)=>(v/1000).toFixed(n),()=>{},
     {matchMedia:()=>({matches:reducedMotion})});
   const card={valid:true,live:true,scaleAvailable:false,elapsedMs:1000};
@@ -1699,7 +1698,7 @@ if (!html.includes('<summary>AtomHeart Eclair</summary>') ||
   const classes = new Set(), msg = {hidden: true, textContent: '',
     classList: {toggle: (name, on) => on ? classes.add(name) : classes.delete(name)}};
   const R = new Function(blockAt(runtimeJs, 'function scaleBatteryLevel(') +
-    runtimeJs.match(/const sub\s*=[^;]+;/)[0] + ';return {scaleBatteryLevel, sub};')();
+    formattingJs + `;return {scaleBatteryLevel, ${formattingNames}};`)();
   R.reveal = (el, show) => { el.hidden = !show; };
   Object.assign(R, laMarzoccoClaims(() => 0));
   const render = new Function('$', 'R', 'readyIn', 'minsLeft', viewJs.home.slice(at, viewJs.home.indexOf('\n}', at) + 2) +

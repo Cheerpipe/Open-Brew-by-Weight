@@ -81,9 +81,8 @@
   const builders = ['function isoAt(', 'function shotWallTimes(', 'function shotsJson(',
     'function shotJson(', 'function coffeeSamples(', 'function shotGaggiuino(',
     'async function shotBeanconquerorLink(', 'function shotVisualizer('].map((m) => blockAt(viewJs.stats, m));
-  vm.runInContext('var R = this;' + blockAt(runtimeJs, 'function pad2(') + roundingJs +
-      blockAt(runtimeJs, 'function verdictLabel(') +
-      blockAt(runtimeJs, 'function formatShotEnded(') +
+  vm.runInContext('var R = this;' + blockAt(runtimeJs, 'function pad2(') + formattingJs +
+      blockAt(runtimeJs, 'function shotEndedKind(') + blockAt(viewJs.stats, 'const ENDED_NOTE = ') + ';' +
       blockAt(viewJs.stats, 'function shotCut(') +
       blockAt(viewJs.stats, 'function shotFlowCurveGS(') + builders.join('\n'), context);
 
@@ -141,7 +140,7 @@
   Object.assign(vocab.signals, {12: 'IDLE_ELIGIBILITY', 19: 'WEIGHT_CONTROL'});
   Object.assign(vocab.endReasons, {3: 'scale threshold'});
   Object.assign(context, {TextDecoder, TextEncoder, DataView, Uint8Array, setInterval, clearInterval,
-    sub: (text, values) => values.reduce((t, v, i) => t.replace('{' + i + '}', v), text)});
+    ...formatting});
   const traceJs = viewJs.stats.slice(viewJs.stats.indexOf('const TRACE_KINDS = ['),
       viewJs.stats.indexOf('let traceVocab = null;')) +
       ['function decodeShotTrace(', 'function traceName(', 'function traceDetail(',
@@ -248,7 +247,7 @@
   assert.equal(rowText(rows.find((li) => li.dataset.type === 'debug')),
       '8.00 s Machine circuit closed 100000 · 7');
   assert.ok(/restarted during this shot/.test(dom.shotTraceFlags.textContent) &&
-      /\(0 scale events, 4 decisions\)/.test(dom.shotTraceFlags.textContent) &&
+      /\(scale events: 0, decisions: 4\)/.test(dom.shotTraceFlags.textContent) &&
       !dom.shotTraceFlags.hidden);
   assert.match(dom.shotTraceMeta.textContent, /^today · .+ · 12 events$/);
   dom.shotTraceType.value = 'trace';
@@ -275,7 +274,7 @@
     const diagContext = vm.createContext({$: (id) => (ss[id] ??= Object.assign(fakeEl(), {
       querySelectorAll: () => Object.entries(ss).filter(([k]) => k !== 'shotStorage' &&
           k !== 'ssOrphans' && k !== 'ssOrphansRow').map(([, e]) => e)})),
-      document: {createElement: (tag) => fakeEl(tag)}, sub: context.sub,
+      document: {createElement: (tag) => fakeEl(tag)}, ...formatting,
       formatHumanTime: () => 'today'});
     vm.runInContext('var R = this;' + blockAt(viewJs.diagnostic, 'function renderShotStorage('),
         diagContext);

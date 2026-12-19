@@ -1,6 +1,11 @@
 "use strict";
 import * as R from "./runtime.js?v=__FW_ASSET_TAG__";
 const $ = R.$;
+const CLOCK = { hour: "numeric", minute: "numeric", second: "numeric" },
+  DATE = { year: "numeric", month: "numeric", day: "numeric" };
+const dateTime = (at) => R.formatDate(at, { ...DATE, ...CLOCK });
+const dbm = (v) => R.withUnit(R.num(v), __WEBUI_TEXT__("runtime.dbm"));
+const mhz = (v) => R.withUnit(R.num(v), __WEBUI_TEXT__("runtime.mhz"));
 function renderLaMarzoccoCloudDiagnostic(lm, viaCompanion) {
   ensureLaMarzoccoRows();
   const set = (id, value) => {
@@ -16,14 +21,7 @@ function renderLaMarzoccoCloudDiagnostic(lm, viaCompanion) {
       ? lm.selectedName || lm.selectedSerial
       : __WEBUI_TEXT__("diagnostic.cloud_no_machine"),
   );
-  set(
-    "CloudTime",
-    call
-      ? call.startedAtUtcSec
-        ? R.formatWallTimeLocal(call.startedAtUtcSec) + __WEBUI_TEXT__("diagnostic.utc_suffix")
-        : "—"
-      : none,
-  );
+  set("CloudTime", call ? (call.startedAtUtcSec ? utcTime(call.startedAtUtcSec) : "—") : none);
   set("CloudApi", call ? call.method + " " + call.api : none);
   const label = __WEBUI_TEXT__("diagnostic.cloud_results").split("|")[
     [
@@ -40,14 +38,16 @@ function renderLaMarzoccoCloudDiagnostic(lm, viaCompanion) {
     "CloudResult",
     call
       ? (label || call.result) +
-          (call.httpStatus ? __WEBUI_TEXT__("diagnostic.http_prefix") + call.httpStatus : "") +
+          (call.httpStatus ? " · HTTP " + call.httpStatus : "") +
           (call.transportStatus ? " · " + call.transportStatus : "")
       : none,
   );
-  set("CloudDuration", call ? call.durationMs + __WEBUI_TEXT__("runtime.ms_2") : none);
+  set("CloudDuration", call ? R.withUnit(R.num(call.durationMs), R.UNIT.ms) : none);
   renderLaMarzoccoWebSocket(lm, set, viaCompanion);
 }
 
+const utcTime = (utcSec) =>
+  R.sub(__WEBUI_TEXT__("diagnostic.utc_time"), [R.formatWallTimeLocal(utcSec)]);
 const bluetoothName = (list, keys, value) => list.split("|")[keys.indexOf(value)] || value,
   bluetoothError = (error) =>
     bluetoothName(
@@ -69,7 +69,6 @@ const bluetoothName = (list, keys, value) => list.split("|")[keys.indexOf(value)
     );
 function renderLaMarzoccoBluetooth(route, ble) {
   if (!ble) return;
-  const at = (utcSec) => R.formatWallTimeLocal(utcSec) + __WEBUI_TEXT__("diagnostic.utc_suffix");
   $("dLaMarzoccoBleRoute").textContent = bluetoothName(
     __WEBUI_TEXT__("diagnostic.bluetooth_routes"),
     ["cloud", "waiting", "bluetooth", "none", "released"],
@@ -90,9 +89,9 @@ function renderLaMarzoccoBluetooth(route, ble) {
         "lost",
       ],
       ble.state,
-    ) + (ble.rssi && ["ready", "busy"].includes(ble.state) ? " · " + ble.rssi + " dBm" : "");
+    ) + (ble.rssi && ["ready", "busy"].includes(ble.state) ? " · " + dbm(ble.rssi) : "");
   $("dLaMarzoccoBleRead").textContent = ble.readAtUtcSec
-    ? at(ble.readAtUtcSec)
+    ? utcTime(ble.readAtUtcSec)
     : __WEBUI_TEXT__("diagnostic.cloud_no_call");
   $("dLaMarzoccoBleCommand").textContent =
     ble.command === "none"
@@ -108,15 +107,15 @@ function renderLaMarzoccoBluetooth(route, ble) {
           ["done", "already", "not_confirmed", "withdrawn", "interrupted"],
           ble.commandResult,
         ) +
-        (ble.commandAtUtcSec ? " · " + at(ble.commandAtUtcSec) : "");
+        (ble.commandAtUtcSec ? " · " + utcTime(ble.commandAtUtcSec) : "");
   $("dLaMarzoccoBleLinks").textContent = R.sub(__WEBUI_TEXT__("diagnostic.bluetooth_links_count"), [
     ble.links,
     ble.failures,
   ]);
-  $("dLaMarzoccoBleQuiet").textContent = R.sub(__WEBUI_TEXT__("diagnostic.bluetooth_quiet_count"), [
-    ble.cloudUpAttempts,
-    ble.scaleWaits,
-  ]);
+  $("dLaMarzoccoBleQuiet").textContent =
+    R.plural(__WEBUI_TEXT__("diagnostic.bluetooth_cloud_up_attempts"), ble.cloudUpAttempts) +
+    " · " +
+    R.plural(__WEBUI_TEXT__("diagnostic.bluetooth_scale_waits"), ble.scaleWaits);
   $("dLaMarzoccoBleError").textContent =
     bluetoothError(ble.error) + (ble.code ? " · " + ble.code : "");
   $("dLaMarzoccoBleSetup").textContent = __WEBUI_TEXT__("diagnostic.bluetooth_setups").split("|")[
@@ -163,8 +162,7 @@ function renderBleTest(s) {
                 pick(__WEBUI_TEXT__("diagnostic.ble_test_power"), test.power === "on" ? 0 : 1)
               : "") +
             " · " +
-            (test.durationMs / 1000).toFixed(1) +
-            " s");
+            R.withUnit(R.num(test.durationMs / 1000, 1), R.UNIT.s));
   for (const b of $("bleTestButtons").children) {
     const action = b.dataset.bleTest;
     b.disabled =
@@ -187,7 +185,7 @@ function renderLaMarzoccoWebSocket(lm, set, via) {
     link = api ? 0 : ws.live ? 1 : ws.state === "paused" ? 2 : 0;
   const age = (value) =>
     value && ws.nowMs != null
-      ? (((ws.nowMs - value) >>> 0) / 1000).toFixed(1) + __WEBUI_TEXT__("runtime.s_2")
+      ? R.withUnit(R.num(((ws.nowMs - value) >>> 0) / 1000, 1), R.UNIT.s)
       : unknown;
   set(
     "WsState",
@@ -197,19 +195,22 @@ function renderLaMarzoccoWebSocket(lm, set, via) {
         (ws.reason && ws.reason !== "none" ? " · " + ws.reason.replace(/_/g, " ") : "")) +
       (link ? " · " + __WEBUI_TEXT__("diagnostic.ws_links").split("|")[link - 1] : ""),
   );
-  const times = via ? ["message", "power"] : ["message", "power", "pong"];
   set(
     "WsTiming",
-    times.map((k) => k + " " + age(ws[k + "AtMs"])).join(" · ") +
-      (via
-        ? ""
-        : __WEBUI_TEXT__("diagnostic.retry_prefix") +
-          (ws.retryRemainingMs || 0) +
-          __WEBUI_TEXT__("diagnostic.ms_stop") +
-          (ws.stoppedLatencyMs ?? "—") +
-          " / " +
-          (ws.maxStoppedLatencyMs ?? "—") +
-          " ms"),
+    [
+      R.sub(__WEBUI_TEXT__("diagnostic.ws_message_age"), [age(ws.messageAtMs)]),
+      R.sub(__WEBUI_TEXT__("diagnostic.ws_power_age"), [age(ws.powerAtMs)]),
+      ...(via
+        ? []
+        : [
+            "pong " + age(ws.pongAtMs),
+            R.sub(__WEBUI_TEXT__("diagnostic.ws_retry"), [ws.retryRemainingMs || 0]),
+            R.sub(__WEBUI_TEXT__("diagnostic.ws_stop"), [
+              ws.stoppedLatencyMs ?? "—",
+              ws.maxStoppedLatencyMs ?? "—",
+            ]),
+          ]),
+    ].join(" · "),
   );
   for (const el of [$("dLaMarzoccoWsTraffic")?.parentElement, $("dLaMarzoccoWsHeap")])
     if (el) el.hidden = !!via;
@@ -220,19 +221,17 @@ function renderLaMarzoccoWebSocket(lm, set, via) {
         (k) =>
           k.toUpperCase() +
           " " +
-          (ws[k + "BytesPerSecond"] || 0) +
-          __WEBUI_TEXT__("diagnostic.bytes_per_s") +
-          (ws[k + "BytesPerMinute"] || 0) +
-          __WEBUI_TEXT__("diagnostic.bytes_per_min") +
-          (ws[k + "Bytes"] || 0) +
-          __WEBUI_TEXT__("diagnostic.bytes_suffix"),
+          R.sub(__WEBUI_TEXT__("diagnostic.ws_traffic"), [
+            ws[k + "BytesPerSecond"] || 0,
+            ws[k + "BytesPerMinute"] || 0,
+            ws[k + "Bytes"] || 0,
+          ]),
       )
       .join("; ") +
       " · " +
-      (ws.messages || 0) +
-      __WEBUI_TEXT__("diagnostic.messages_sep") +
-      (ws.errors || 0) +
-      __WEBUI_TEXT__("diagnostic.errors_suffix"),
+      R.plural(__WEBUI_TEXT__("diagnostic.ws_messages"), ws.messages || 0) +
+      " · " +
+      R.plural(__WEBUI_TEXT__("diagnostic.ws_errors"), ws.errors || 0),
   );
   set("WsPlanned", String(ws.plannedConnections || 0));
   set("WsUnexpected", String(ws.unexpectedConnections || 0));
@@ -240,10 +239,8 @@ function renderLaMarzoccoWebSocket(lm, set, via) {
   set(
     "CleaningHint",
     lm.accountConfigured && lm.observeState && !api && ws.cleaningAvailable
-      ? __WEBUI_TEXT__("diagnostic.last_reported") +
-          " " +
-          age(ws.cleaningAtMs) +
-          __WEBUI_TEXT__("diagnostic.websocket_suffix") +
+      ? R.sub(__WEBUI_TEXT__("diagnostic.last_reported"), [age(ws.cleaningAtMs)]) +
+          " · WebSocket" +
           (!ws.live || (ws.machineConnectedKnown && !ws.machineConnected)
             ? " · " + __WEBUI_TEXT__("diagnostic.stale")
             : "")
@@ -251,22 +248,13 @@ function renderLaMarzoccoWebSocket(lm, set, via) {
   );
   set(
     "WsHeap",
-    __WEBUI_TEXT__("diagnostic.ws_prefix") +
-      (ws.retainedBytes || 0) +
-      __WEBUI_TEXT__("diagnostic.psram_heap") +
-      ["connect", "stop"]
-        .map(
-          (k) =>
-            k +
-            " " +
-            (ws[k + "FreeDelta"] ?? unknown) +
-            "/" +
-            (ws[k + "LargestDelta"] ?? unknown) +
-            " B",
-        )
-        .join(", ") +
-      __WEBUI_TEXT__("diagnostic.failures_sep") +
-      (ws.allocationFailures || 0),
+    R.sub(__WEBUI_TEXT__("diagnostic.ws_heap"), [
+      ws.retainedBytes || 0,
+      ...["connect", "stop"].map(
+        (k) => (ws[k + "FreeDelta"] ?? unknown) + "/" + (ws[k + "LargestDelta"] ?? unknown),
+      ),
+      ws.allocationFailures || 0,
+    ]),
   );
 }
 function ensureLaMarzoccoRows() {
@@ -371,10 +359,10 @@ function formatUptime(ms) {
   const h = ~~(x / 3600);
   x %= 3600;
   const m = ~~(x / 60);
-  if (d) p.push(d + "d");
-  if (d || h) p.push(h + "h");
-  if (d || h || m) p.push(m + "m");
-  p.push((x % 60) + "s");
+  if (d) p.push(R.num(d) + __WEBUI_TEXT__("diagnostic.unit_day"));
+  if (d || h) p.push(R.num(h) + __WEBUI_TEXT__("diagnostic.unit_hour"));
+  if (d || h || m) p.push(R.num(m) + __WEBUI_TEXT__("runtime.m"));
+  p.push(R.num(x % 60) + R.UNIT.s);
   return p.join(" ");
 }
 function updH(h, s) {
@@ -382,12 +370,12 @@ function updH(h, s) {
     return !Number.isFinite(n) || n < 0
       ? "—"
       : k
-        ? (n / 1024).toFixed(1) + __WEBUI_TEXT__("diagnostic.kb_suffix")
+        ? R.withUnit(R.num(n / 1024, 1), __WEBUI_TEXT__("diagnostic.kb"))
         : n >= 1048576
-          ? (n / 1048576).toFixed(1) + "M"
+          ? R.num(n / 1048576, 1) + "M"
           : n >= 1024
-            ? Math.round(n / 1024) + "K"
-            : n + "b";
+            ? R.num(Math.round(n / 1024)) + "K"
+            : R.num(n) + "b";
   }
   const kb = (n) => b(n, true);
   const t = (i, v) => ($(i).textContent = v || "—");
@@ -434,32 +422,31 @@ function updH(h, s) {
     cpu.forEach((i) => t(i, "—"));
     return;
   }
-  const load = (v) => (w.cpuLoadValid && typeof v === "number" ? v.toFixed(2) : "");
+  const load = (v) => (w.cpuLoadValid && typeof v === "number" ? R.num(v, 2) : "");
   const split = (t, a, b) => {
     t = load(t);
     return t && typeof a === "number" && typeof b === "number"
-      ? t + " (" + a.toFixed(2) + " + " + b.toFixed(2) + ")"
+      ? t + " (" + R.num(a, 2) + " + " + R.num(b, 2) + ")"
       : t;
   };
   t("hCpu5s", split(w.cpuLoad5s, w.cpu0Busy, w.cpu1Busy));
   t("hCpu1m", load(w.cpuLoad1m));
   t("hCpu5m", load(w.cpuLoad5m));
-  t(
-    "hCpuMhz",
-    typeof w.cpuMhz === "number" && w.cpuMhz > 0 ? w.cpuMhz + __WEBUI_TEXT__("runtime.mhz") : "—",
-  );
+  t("hCpuMhz", typeof w.cpuMhz === "number" && w.cpuMhz > 0 ? mhz(w.cpuMhz) : "—");
   t(
     "hFlashMode",
     !w.flashReadMode
       ? "—"
       : w.flashReadMode === w.flashReadModeBuilt || !w.flashReadModeBuilt
         ? w.flashReadMode
-        : w.flashReadMode +
-          __WEBUI_TEXT__("diagnostic.flash_mode_built_suffix").replace("{0}", w.flashReadModeBuilt),
+        : R.sub(__WEBUI_TEXT__("diagnostic.flash_mode_built"), [
+            w.flashReadMode,
+            w.flashReadModeBuilt,
+          ]),
   );
-  t("hFlashMhz", w.flashMhz > 0 ? w.flashMhz + __WEBUI_TEXT__("runtime.mhz") : "—");
+  t("hFlashMhz", w.flashMhz > 0 ? mhz(w.flashMhz) : "—");
   t("hPsramMode", w.psramMode || "—");
-  t("hPsramClock", w.psramMhz > 0 ? w.psramMhz + __WEBUI_TEXT__("runtime.mhz") : "—");
+  t("hPsramClock", w.psramMhz > 0 ? mhz(w.psramMhz) : "—");
   t(
     "hPsramEcc",
     typeof w.psramEcc !== "boolean"
@@ -468,11 +455,11 @@ function updH(h, s) {
         ? __WEBUI_TEXT__("runtime.disabled")
         : __WEBUI_TEXT__("diagnostic.psram_ecc_enabled") +
           (w.psramEccErrors > 0
-            ? __WEBUI_TEXT__("diagnostic.psram_ecc_errors_suffix").replace("{0}", w.psramEccErrors)
+            ? " · " + R.plural(__WEBUI_TEXT__("diagnostic.psram_ecc_errors"), w.psramEccErrors)
             : ""),
   );
-  t("hTemp", w.tempValid ? w.tempC.toFixed(1) + __WEBUI_TEXT__("runtime.c") : "");
-  t("hTPeak", w.tempValid ? w.tempPeakC.toFixed(1) + __WEBUI_TEXT__("runtime.c") : "");
+  t("hTemp", w.tempValid ? R.num(w.tempC, 1) + __WEBUI_TEXT__("runtime.c") : "");
+  t("hTPeak", w.tempValid ? R.num(w.tempPeakC, 1) + __WEBUI_TEXT__("runtime.c") : "");
   t("hRamT", b(w.ramTotalBytes));
   t("hRamU", b(w.ramUsedBytes));
   t("hRamF", b(w.ramFreeBytes));
@@ -481,11 +468,10 @@ function formatExtractionGuard(d) {
   return !d.guardEnabled
     ? __WEBUI_TEXT__("runtime.off_2")
     : d.extended
-      ? __WEBUI_TEXT__("runtime.ext") +
-        (d.goal ?? "—") +
-        __WEBUI_TEXT__("runtime.g_or") +
-        R.ms(d.minBbwBrewRemainingMs, 1) +
-        __WEBUI_TEXT__("runtime.s_left")
+      ? R.sub(__WEBUI_TEXT__("diagnostic.guard_fast_extended"), [
+          d.goal ?? "—",
+          R.ms(d.minBbwBrewRemainingMs, 1),
+        ])
       : d.inShot
         ? __WEBUI_TEXT__("runtime.on_2")
         : __WEBUI_TEXT__("runtime.idle");
@@ -494,7 +480,7 @@ function formatSlowExtractionGuard(d) {
   return !d.guardEnabled
     ? __WEBUI_TEXT__("runtime.off_2")
     : d.extended
-      ? __WEBUI_TEXT__("runtime.ext") + (d.goal ?? "—") + __WEBUI_TEXT__("runtime.g")
+      ? R.sub(__WEBUI_TEXT__("diagnostic.guard_slow_extended"), [d.goal ?? "—"])
       : d.inShot
         ? __WEBUI_TEXT__("runtime.on_2")
         : __WEBUI_TEXT__("runtime.idle");
@@ -503,7 +489,7 @@ function formatAtmGuard(d) {
   return !d.atmEnabled
     ? __WEBUI_TEXT__("runtime.off_2")
     : d.atmEnforced
-      ? __WEBUI_TEXT__("runtime.a_to_m_2") + R.ms(d.atmRemainingMs, 0) + __WEBUI_TEXT__("runtime.s")
+      ? R.sub(__WEBUI_TEXT__("diagnostic.guard_scale_lost"), [R.ms(d.atmRemainingMs, 0)])
       : d.atmArmed
         ? __WEBUI_TEXT__("runtime.armed")
         : __WEBUI_TEXT__("runtime.idle");
@@ -511,11 +497,9 @@ function formatAtmGuard(d) {
 function formatNoScaleGuard(g) {
   if (!g || !g.enabled) return __WEBUI_TEXT__("runtime.off_2");
   if (!g.armed)
-    return (
-      __WEBUI_TEXT__("runtime.temporarily_allowed") +
-      Math.ceil(g.cooldownRemainingMs / 6e4) +
-      __WEBUI_TEXT__("runtime.min_2")
-    );
+    return R.sub(__WEBUI_TEXT__("runtime.temporarily_allowed"), [
+      Math.ceil(g.cooldownRemainingMs / 6e4),
+    ]);
   return g.mode === "require_scale"
     ? g.scaleUsable
       ? __WEBUI_TEXT__("runtime.ready_2")
@@ -591,11 +575,11 @@ function renderScreen() {
   const copy = R.offlineCopy();
   $("dUiCopy").textContent =
     (copy?.at
-      ? R.sub(__WEBUI_TEXT__("diagnostic.screen_offline_copy_value"), [
-          copy.shots,
-          copy.history,
-          new Date(copy.at).toLocaleString(),
-        ])
+      ? [
+          R.plural(__WEBUI_TEXT__("stats.filter_count"), copy.shots),
+          R.plural(__WEBUI_TEXT__("diagnostic.screen_offline_copy_activations"), copy.history),
+          R.sub(__WEBUI_TEXT__("diagnostic.screen_offline_copy_updated"), [dateTime(copy.at)]),
+        ].join(" · ")
       : __WEBUI_TEXT__("diagnostic.screen_offline_copy_none")) +
     (copy?.failed
       ? " · " + R.sub(__WEBUI_TEXT__("diagnostic.screen_offline_copy_failed"), [copy.failed])
@@ -606,7 +590,7 @@ function renderScreen() {
 // only; the companion answers for itself, and the controller's facts come
 // with this page's stream.
 const pushGroup = () => $("pushGroup");
-const pushClock = (seconds) => (seconds > 0 ? new Date(seconds * 1e3).toLocaleString() : "—");
+const pushClock = (seconds) => (seconds > 0 ? dateTime(seconds * 1e3) : "—");
 function renderPushController() {
   const c = companionDiagnosticStatus;
   if (!c?.paired) return;
@@ -636,7 +620,7 @@ async function renderPushDevice() {
   const state = await caches?.open("push-state").catch(() => null),
     when = async (name) => {
       const at = (await (await state?.match(name))?.json())?.at;
-      return at ? new Date(at).toLocaleString() : "—";
+      return at ? dateTime(at) : "—";
     };
   $("dPuReceived").textContent = await when("/received");
   $("dPuTapped").textContent = await when("/tapped");
@@ -664,13 +648,14 @@ async function renderPushCompanion() {
     status.pending,
   ].join(" / ");
   $("dPuLastEvent").textContent = last
-    ? R.sub(__WEBUI_TEXT__("diagnostic.push_last_event_value"), [
+    ? R.plural(
+        __WEBUI_TEXT__("diagnostic.push_last_event_value"),
+        last.devices,
         last.key,
         pushClock(last.receivedAt),
         Object.values(last.answers).join(", ") || "—",
         Object.keys(last.receivedOn).length,
-        last.devices,
-      ])
+      )
     : "—";
   $("dPuLastError").textContent = status.lastError || "—";
   $("dPuDevices").replaceChildren(
@@ -760,7 +745,9 @@ function renderCompanionDiagnostic(c) {
   t(
     "dCoVersion",
     c.version +
-      (c.protocol > 0 ? " · " + __WEBUI_TEXT__("diagnostic.companion_protocol") + c.protocol : "") +
+      (c.protocol > 0
+        ? " · " + R.sub(__WEBUI_TEXT__("diagnostic.companion_protocol"), [c.protocol])
+        : "") +
       (c.peerProtocol > 0
         ? " · " + R.sub(__WEBUI_TEXT__("diagnostic.companion_protocol_refused"), [c.peerProtocol])
         : ""),
@@ -842,7 +829,7 @@ function renderLaMarzoccoDiagnostic() {
     lm.temperatureError +
     " · " +
     (lm.sampleValid
-      ? Math.floor(age / 1000) + __WEBUI_TEXT__("runtime.s_ago")
+      ? R.sub(__WEBUI_TEXT__("diagnostic.seconds_ago"), [Math.floor(age / 1000)])
       : __WEBUI_TEXT__("runtime.no_sample"));
   const boiler = lm.boiler || {},
     coffee = boiler.coffee || {},
@@ -873,31 +860,26 @@ function renderLaMarzoccoDiagnostic() {
       const left = Math.max(0, b.readyAtUtcSec ? b.readyAtUtcSec - R.deviceUtcSec() : 0);
       if ((b.state === "heating_up" || b.state === "eco") && b.readyAtUtcSec)
         parts.push(
-          __WEBUI_TEXT__("diagnostic.ready_in").replace(
-            "%1",
-            Math.floor(left / 60) +
-              __WEBUI_TEXT__("diagnostic.minutes_short") +
-              (left % 60) +
-              __WEBUI_TEXT__("diagnostic.s"),
-          ) +
-            " (" +
-            R.formatWallTimeLocal(b.readyAtUtcSec) +
-            __WEBUI_TEXT__("diagnostic.utc_close"),
+          R.sub(__WEBUI_TEXT__("diagnostic.ready_in"), [
+            Math.floor(left / 60),
+            left % 60,
+            utcTime(b.readyAtUtcSec),
+          ]),
         );
-      if (boilerAge) parts.push(boilerAge + __WEBUI_TEXT__("runtime.s_ago"));
+      if (boilerAge) parts.push(R.sub(__WEBUI_TEXT__("diagnostic.seconds_ago"), [boilerAge]));
       return parts.length ? parts.join(" · ") : "—";
     };
   $("dLaMarzoccoReadiness").textContent = unavailable || readinessLabel || lm.readiness || "—";
   $("dLaMarzoccoBrewBoiler").textContent = boilerRow(
     coffee,
     coffee.targetDeciC
-      ? (coffee.targetDeciC / 10).toFixed(1) + __WEBUI_TEXT__("diagnostic.deg_c")
+      ? R.withUnit(R.num(coffee.targetDeciC / 10, 1), __WEBUI_TEXT__("runtime.c"))
       : "",
   );
   $("dLaMarzoccoSteamBoiler").textContent = boilerRow(
     steam,
     /^level_/.test(steam.level || "")
-      ? steam.level.replace("level_", __WEBUI_TEXT__("diagnostic.level_word"))
+      ? R.sub(__WEBUI_TEXT__("diagnostic.steam_level"), [steam.level.slice(6)])
       : "",
   );
   $("dLaMarzoccoWater").textContent = unavailable || waterLabel;
@@ -948,10 +930,10 @@ function applyDiagnosticLive(s) {
     sf.state +
       (s.backflush
         ? " · " +
-          s.backflush.hardLimitMs / 1000 +
-          __WEBUI_TEXT__("diagnostic.s_max") +
-          Math.ceil(s.backflush.remainingMs / 1000) +
-          __WEBUI_TEXT__("diagnostic.s_left")
+          R.sub(__WEBUI_TEXT__("diagnostic.backflush_limit"), [
+            s.backflush.hardLimitMs / 1000,
+            Math.ceil(s.backflush.remainingMs / 1000),
+          ])
         : ""),
   );
   t("dFault", sf.fault !== "NONE" ? sf.fault : s.backflush?.stopReason || sf.fault);
@@ -967,7 +949,7 @@ function applyDiagnosticLive(s) {
   );
   t("dStream", sc.streamState);
   t("dControl", sc.controlState);
-  t("dScaleRssi", typeof sc.rssi === "number" ? sc.rssi + __WEBUI_TEXT__("runtime.dbm") : "");
+  t("dScaleRssi", typeof sc.rssi === "number" ? dbm(sc.rssi) : "");
   const battery = R.scaleBatteryText(sc.available ? sc.batteryPct : null);
   t("dScaleBattery", battery);
   if ($("dScaleBatteryRow")) $("dScaleBatteryRow").hidden = !battery;
@@ -975,18 +957,18 @@ function applyDiagnosticLive(s) {
   t(
     "hStaleTime",
     typeof sc.recoveredStaleMs === "number"
-      ? sc.recoveredStaleMs + __WEBUI_TEXT__("runtime.ms_2")
+      ? R.withUnit(R.num(sc.recoveredStaleMs), R.UNIT.ms)
       : "",
   );
   const wi = sc.weightUpdateIntervalMs;
   t(
     "hScaleRate",
     typeof wi === "number" && wi > 0
-      ? (1000 / wi).toFixed(1) + __WEBUI_TEXT__("runtime.hz") + wi + __WEBUI_TEXT__("runtime.ms_3")
+      ? R.sub(__WEBUI_TEXT__("diagnostic.update_rate"), [R.num(1000 / wi, 1), wi])
       : "",
   );
   t("hScaleGaps", String(sc.packetGaps));
-  t("hScaleGapMax", sc.maxPacketGapMs + __WEBUI_TEXT__("runtime.ms_2"));
+  t("hScaleGapMax", R.withUnit(R.num(sc.maxPacketGapMs), R.UNIT.ms));
   t("hScaleRejected", String(sc.rejectedPackets));
   t("hScaleReconnects", String(sc.reconnects));
   t(
@@ -1026,7 +1008,7 @@ function applyDiagnosticStatus(s) {
           : __WEBUI_TEXT__("runtime.idle"),
   );
   t("hLease", m.active ? String(m.leaseId) : "");
-  t("hLoopMax", s.health.loopMaxGapMs + __WEBUI_TEXT__("runtime.ms_2"));
+  t("hLoopMax", R.withUnit(R.num(s.health.loopMaxGapMs), R.UNIT.ms));
   updH(s.health, s.safety);
   const nv = s.nvs || {},
     nf = nv.lastFailure;
@@ -1037,7 +1019,7 @@ function applyDiagnosticStatus(s) {
   t(
     "hNvsSize",
     typeof nv.partitionBytes === "number"
-      ? Math.round(nv.partitionBytes / 1024) + __WEBUI_TEXT__("runtime.kib")
+      ? R.withUnit(R.num(Math.round(nv.partitionBytes / 1024)), R.UNIT.kib)
       : "",
   );
   t(
@@ -1082,7 +1064,9 @@ function applyDiagnosticStatus(s) {
   ) {
     lastCmdFailShown = s.lastCommand.requestId;
     R.message(
-      __WEBUI_TEXT__("runtime.last_command") + s.lastCommand.state.toLowerCase() + ".",
+      s.lastCommand.state === "FAILED"
+        ? __WEBUI_TEXT__("diagnostic.last_command_failed")
+        : __WEBUI_TEXT__("diagnostic.last_command_canceled"),
       "error",
     );
   }
@@ -1110,8 +1094,8 @@ function applyDiagnosticStatus(s) {
       : "",
   );
   t("hWifiIp", n.staIp);
-  t("hWifiSignal", typeof n.signalQualityPct === "number" ? n.signalQualityPct + "%" : "");
-  t("hWifiRssi", typeof n.rssi === "number" ? n.rssi + __WEBUI_TEXT__("runtime.dbm") : "");
+  t("hWifiSignal", typeof n.signalQualityPct === "number" ? R.percent(n.signalQualityPct) : "");
+  t("hWifiRssi", typeof n.rssi === "number" ? dbm(n.rssi) : "");
   t(
     "hWifiCreds",
     n.wifiConfigured ? __WEBUI_TEXT__("runtime.saved") : __WEBUI_TEXT__("runtime.none_2"),
@@ -1123,10 +1107,9 @@ function applyDiagnosticStatus(s) {
   t(
     "hWifiConfirm",
     n.configState === "PENDING"
-      ? __WEBUI_TEXT__("runtime.pending") +
-          (n.confirmRemainingMs
-            ? " " + Math.ceil(n.confirmRemainingMs / 1000) + __WEBUI_TEXT__("runtime.s")
-            : "")
+      ? n.confirmRemainingMs
+        ? R.sub(__WEBUI_TEXT__("diagnostic.pending_for"), [Math.ceil(n.confirmRemainingMs / 1000)])
+        : __WEBUI_TEXT__("runtime.pending")
       : "",
   );
   t(
@@ -1162,21 +1145,18 @@ function applyDiagnosticStatus(s) {
     "dArch",
     [
       f.arch,
-      __WEBUI_TEXT__("diagnostic.hw_prefix") + f.hardwareProfile,
-      __WEBUI_TEXT__("diagnostic.machine_prefix") +
-        f.machineBrand +
-        " " +
-        f.machineModel +
-        " (" +
-        f.machineProfile +
-        ")",
+      R.sub(__WEBUI_TEXT__("diagnostic.hardware_profile"), [f.hardwareProfile]),
+      R.sub(__WEBUI_TEXT__("diagnostic.machine_profile"), [
+        f.machineBrand + " " + f.machineModel,
+        f.machineProfile,
+      ]),
     ].join(" · "),
   );
 }
 let ready = false;
 const flags = (o, ...keys) => keys.map((k) => k + "=" + (o[k] ? "1" : "0")).join(" ");
 function fmtTaskPct(n) {
-  return Number.isFinite(n) ? n.toFixed(1) + "%" : "—";
+  return Number.isFinite(n) ? R.percent(R.num(n, 1)) : "—";
 }
 function applyTaskProfiler(t) {
   const T = $("hTaskState"),
@@ -1214,7 +1194,7 @@ function applyTaskProfiler(t) {
   }
   if (E)
     E.textContent = ["running", "stopped", "failed"].includes(t.state)
-      ? Math.floor((t.elapsedMs || 0) / 1e3) + __WEBUI_TEXT__("diagnostic.s")
+      ? R.num(Math.floor((t.elapsedMs || 0) / 1e3)) + R.UNIT.s
       : "—";
   if (A) A.disabled = run || !own;
   if (P) P.disabled = !run || !own;
@@ -1296,9 +1276,7 @@ function applyDiagnosticGuards(s) {
   );
   t(
     "dGuardAtmRaw",
-    flags(atm, "enabled", "armed", "enforced") +
-      __WEBUI_TEXT__("diagnostic.remainingms") +
-      (atm.remainingMs || 0),
+    flags(atm, "enabled", "armed", "enforced") + " remainingMs=" + (atm.remainingMs || 0),
   );
   t(
     "dGuardSlowUser",
@@ -1312,7 +1290,7 @@ function applyDiagnosticGuards(s) {
   t(
     "dGuardSlowRaw",
     flags(slow, "enabled", "extended", "targetReachedEarly") +
-      __WEBUI_TEXT__("diagnostic.activestopweightg") +
+      " activeStopWeightG=" +
       (typeof slow.activeStopWeightG === "number" ? slow.activeStopWeightG.toFixed(1) : "0.0"),
   );
   t(
@@ -1328,9 +1306,9 @@ function applyDiagnosticGuards(s) {
   t(
     "dGuardFastRaw",
     flags(fast, "enabled", "extended", "targetReachedEarly") +
-      __WEBUI_TEXT__("diagnostic.activestopweightg") +
+      " activeStopWeightG=" +
       (typeof fast.activeStopWeightG === "number" ? fast.activeStopWeightG.toFixed(1) : "0.0") +
-      __WEBUI_TEXT__("diagnostic.minbbwbrewtimeremainingms") +
+      " minBbwBrewTimeRemainingMs=" +
       (fast.minBbwBrewTimeRemainingMs || 0),
   );
   t(
@@ -1344,11 +1322,11 @@ function applyDiagnosticGuards(s) {
   t(
     "dGuardTouchRaw",
     flags(touch, "enabled", "holding") +
-      __WEBUI_TEXT__("diagnostic.phase") +
-      (touch.phase || __WEBUI_TEXT__("diagnostic.startup")) +
-      __WEBUI_TEXT__("diagnostic.class") +
-      (touch.class || __WEBUI_TEXT__("diagnostic.ok")) +
-      __WEBUI_TEXT__("diagnostic.pendingcount") +
+      " phase=" +
+      (touch.phase || "STARTUP") +
+      " class=" +
+      (touch.class || "OK") +
+      " pendingCount=" +
       (touch.pendingCount || 0),
   );
   t(
@@ -1449,7 +1427,7 @@ function auditTime(wallSec) {
   const d = new Date(wallSec * 1000),
     now = new Date(),
     sameDay = d.toDateString() === now.toDateString();
-  return sameDay ? d.toLocaleTimeString() : d.toLocaleDateString() + " " + d.toLocaleTimeString();
+  return (sameDay ? "" : R.formatDate(d, DATE) + " ") + R.formatDate(d, CLOCK);
 }
 function applyAudit(a) {
   const body = $("auditBody");
@@ -1461,19 +1439,13 @@ function applyAudit(a) {
   $("auditSummary").textContent =
     (a.state === "unsupported"
       ? __WEBUI_TEXT__("diagnostic.audit_ram_only")
-      : (a.retained || 0) + " " + __WEBUI_TEXT__("diagnostic.audit_kept")) +
+      : R.sub(__WEBUI_TEXT__("diagnostic.audit_kept"), [a.retained || 0])) +
     (a.dropped || a.rateLimited
       ? " · " +
-        __WEBUI_TEXT__("diagnostic.audit_dropped").replace("{d}", a.dropped || 0) +
-        " / " +
-        (a.rateLimited || 0)
+        R.sub(__WEBUI_TEXT__("diagnostic.audit_dropped"), [a.dropped || 0, a.rateLimited || 0])
       : "") +
     (huntOn
-      ? " · " +
-        __WEBUI_TEXT__("diagnostic.audit_hunt_left").replace(
-          "{m}",
-          String(Math.ceil(huntLeft / 60)),
-        )
+      ? " · " + R.sub(__WEBUI_TEXT__("diagnostic.audit_hunt_left"), [Math.ceil(huntLeft / 60)])
       : "");
   const verbose = $("auditVerboseButton"),
     clear = $("auditClearButton"),
@@ -1528,10 +1500,11 @@ function renderAuditPage() {
   pager.classList.toggle("hidden", auditItems.length <= AUDIT_PAGE_SIZE);
   $("auditPrevButton").disabled = auditPage === 0;
   $("auditNextButton").disabled = auditPage >= pages - 1;
-  $("auditPageLabel").textContent = __WEBUI_TEXT__("diagnostic.audit_page")
-    .replace("{a}", String(auditItems.length ? start + 1 : 0))
-    .replace("{b}", String(start + page.length))
-    .replace("{c}", String(auditItems.length));
+  $("auditPageLabel").textContent = R.sub(__WEBUI_TEXT__("diagnostic.audit_page"), [
+    auditItems.length ? start + 1 : 0,
+    start + page.length,
+    auditItems.length,
+  ]);
 }
 function toggleAuditDetail(row, item) {
   const open = row.nextElementSibling;
@@ -1544,7 +1517,7 @@ function toggleAuditDetail(row, item) {
   const cell = detail.insertCell();
   cell.colSpan = 4;
   const when = item.wallSec
-    ? new Date(item.wallSec * 1000).toLocaleString()
+    ? dateTime(item.wallSec * 1000)
     : __WEBUI_TEXT__("diagnostic.audit_no_clock");
   for (const text of [
     __WEBUI_TEXT__("diagnostic.audit_when") + ": " + when,
@@ -1601,7 +1574,9 @@ function renderShotStorage(s) {
     return;
   }
   const size = (n) =>
-      n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : (n / 1024).toFixed(1) + " KB",
+      n >= 1048576
+        ? R.withUnit(R.num(n / 1048576, 1), __WEBUI_TEXT__("diagnostic.mb"))
+        : R.withUnit(R.num(n / 1024, 1), __WEBUI_TEXT__("diagnostic.kb")),
     none = __WEBUI_TEXT__("diagnostic.none"),
     t = (id, text, values) => ($(id).textContent = values ? R.sub(text, values) : text);
   t("ssSpace", __WEBUI_TEXT__("diagnostic.shot_storage_space_value"), [
@@ -1623,10 +1598,13 @@ function renderShotStorage(s) {
     "ssRoom",
     !fit
       ? "—"
-      : fit < s.shotCapacity
-        ? __WEBUI_TEXT__("diagnostic.shot_storage_room_value")
-        : __WEBUI_TEXT__("diagnostic.shot_storage_room_all"),
-    fit && [size(s.meanRecordBytes), Math.min(fit, s.shotCapacity)],
+      : R.plural(
+          fit < s.shotCapacity
+            ? __WEBUI_TEXT__("diagnostic.shot_storage_room_value")
+            : __WEBUI_TEXT__("diagnostic.shot_storage_room_all"),
+          Math.min(fit, s.shotCapacity),
+          size(s.meanRecordBytes),
+        ),
   );
   t("ssTraces", __WEBUI_TEXT__("diagnostic.shot_storage_traces_value"), [s.traces, s.truncated]);
   t("ssOther", __WEBUI_TEXT__("diagnostic.shot_storage_other_value"), [s.traceOnly, s.interrupted]);
@@ -1634,17 +1612,21 @@ function renderShotStorage(s) {
   t(
     "ssOverhead",
     s.droppedRecords
-      ? __WEBUI_TEXT__("diagnostic.shot_storage_overhead_value")
+      ? R.plural(
+          __WEBUI_TEXT__("diagnostic.shot_storage_overhead_value"),
+          s.droppedRecords,
+          size(s.unindexedBytes),
+        )
       : size(s.unindexedBytes),
-    s.droppedRecords && [size(s.unindexedBytes), s.droppedRecords],
   );
   t("ssUnused", size(s.unusedBytes));
   t(
     "ssWaiting",
     s.pendingCurves || s.pendingTraces
-      ? __WEBUI_TEXT__("diagnostic.shot_storage_waiting_value")
+      ? R.plural(__WEBUI_TEXT__("diagnostic.shot_storage_waiting_curves"), s.pendingCurves) +
+          " · " +
+          R.plural(__WEBUI_TEXT__("diagnostic.shot_storage_waiting_traces"), s.pendingTraces)
       : none,
-    (s.pendingCurves || s.pendingTraces) && [s.pendingCurves, s.pendingTraces],
   );
   t("ssNotSaved", s.tracesDropped ? String(s.tracesDropped) : none);
   t("ssError", s.lastError === "none" ? none : s.lastError);
@@ -1665,7 +1647,7 @@ function renderShotStorage(s) {
       b.onclick = () => downloadOrphanTrace(boot, end);
       return b;
     }),
-    ...(more > 0 ? [R.sub(__WEBUI_TEXT__("diagnostic.shot_storage_orphans_more"), [more])] : []),
+    ...(more > 0 ? [R.plural(__WEBUI_TEXT__("diagnostic.shot_storage_orphans_more"), more)] : []),
   );
 }
 // A trace without a shot is reached by its boot and end time: 0 when a
@@ -1938,7 +1920,7 @@ function renderLog() {
         e.g === "boot"
           ? R.sub(__WEBUI_TEXT__("diagnostic.log_boot_marker"), [e.boot])
           : e.g === "gap"
-            ? R.sub(__WEBUI_TEXT__("diagnostic.log_gap_marker"), [e.count])
+            ? R.plural(__WEBUI_TEXT__("diagnostic.log_gap_marker"), e.count)
             : __WEBUI_TEXT__("diagnostic.log_reset_marker"),
         e.g === "boot" ? "logMk logBoot" : "logMk",
       );
@@ -2016,17 +1998,17 @@ function renderLog() {
     if (row) el.scrollTop = row.getBoundingClientRect().top - el.getBoundingClientRect().top - pin;
     else if (!logHistoryDone && !logHistoryFull()) el.scrollTop = el.scrollHeight;
   } else if (stick || anchor) el.scrollTop = el.scrollHeight;
-  $("logCount").textContent = R.sub(__WEBUI_TEXT__("diagnostic.log_lines"), [t.length - markers]);
+  $("logCount").textContent = R.plural(__WEBUI_TEXT__("diagnostic.log_lines"), t.length - markers);
   logScrolled();
 }
 function updateLogHealth(d) {
   const a = [],
     e = $("logDropped");
   if (d.historyOverwritten)
-    a.push(__WEBUI_TEXT__("runtime.history_rotated") + d.historyOverwritten);
+    a.push(R.sub(__WEBUI_TEXT__("runtime.history_rotated"), [d.historyOverwritten]));
   if (R.uiState.logMissed)
-    a.push(__WEBUI_TEXT__("runtime.missed_while_disconnected") + R.uiState.logMissed);
-  if (d.serialDropped) a.push(__WEBUI_TEXT__("runtime.serial_dropped") + d.serialDropped);
+    a.push(R.sub(__WEBUI_TEXT__("runtime.missed_while_disconnected"), [R.uiState.logMissed]));
+  if (d.serialDropped) a.push(R.sub(__WEBUI_TEXT__("runtime.serial_dropped"), [d.serialDropped]));
   if (!e) return;
   e.hidden = !a.length;
   e.textContent = a.join(" · ");
@@ -2607,11 +2589,11 @@ function applyLoopTiming(s) {
   const tasks = s.tasks || {},
     rows = (tasks.rows || []).filter((r) => r.name?.startsWith("loopTask/"));
   const out = [];
-  const ms = (us) => (Math.max(0, us) / 1000).toFixed(2) + " ms";
+  const ms = (us) => R.withUnit(R.num(Math.max(0, us) / 1000, 2), R.UNIT.ms);
   const add = (values) => out.push(values);
   const recentReady = rows.length && Number.isFinite(tasks.recentGapMs);
   const peakReady = tasks.peakGapMs === (s.health.loopMaxGapMs || 0);
-  $("hLoopGap").textContent = recentReady ? tasks.recentGapMs + " ms" : "—";
+  $("hLoopGap").textContent = recentReady ? R.withUnit(R.num(tasks.recentGapMs), R.UNIT.ms) : "—";
   let recentTotal = 0,
     peakTotal = 0;
   for (const r of rows) {
@@ -2676,24 +2658,22 @@ function applyScaleProfile(p) {
   set(
     "Capacity",
     p.recordCapacity
-      ? Math.floor((100 * p.recordCount) / p.recordCapacity) +
-          "%" +
+      ? R.percent(Math.floor((100 * p.recordCount) / p.recordCapacity)) +
           (p.overwritten > 0
-            ? " · " + R.sub(__WEBUI_TEXT__("diagnostic.profile_overwritten"), [p.overwritten])
+            ? " · " + R.plural(__WEBUI_TEXT__("diagnostic.profile_overwritten"), p.overwritten)
             : "")
       : "—",
   );
   set("Window", p.windowMs > 0 ? formatUptime(p.windowMs) : "—");
   set(
     "Records",
-    p.recordCount +
-      " · " +
-      p.weightCount +
-      __WEBUI_TEXT__("diagnostic.weights_short") +
-      p.eventCount +
-      __WEBUI_TEXT__("diagnostic.events_short") +
+    R.sub(__WEBUI_TEXT__("diagnostic.profile_records"), [
+      p.recordCount,
+      p.weightCount,
+      p.eventCount,
+    ]) +
       (p.lostCount > 0
-        ? " · " + __WEBUI_TEXT__("diagnostic.profile_incomplete").replace("{n}", p.lostCount)
+        ? " · " + R.sub(__WEBUI_TEXT__("diagnostic.profile_incomplete"), [p.lostCount])
         : ""),
   );
 }
@@ -2764,8 +2744,7 @@ async function downloadCrashes() {
           R.message(
             __WEBUI_TEXT__("diagnostic.downloading") +
               " " +
-              Math.floor(bytes / 1024) +
-              __WEBUI_TEXT__("runtime.kib"),
+              R.withUnit(R.num(Math.floor(bytes / 1024)), R.UNIT.kib),
           );
         }
       }),

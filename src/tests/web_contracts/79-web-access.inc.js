@@ -237,7 +237,8 @@
     dismissCard: (k, v = '1') => (v ? cards.set(k, v) : cards.delete(k)), shotRecorded: () => recorded,
     shotCycle: () => cycle, closeCard: (card, text, commit, undo) => closes.push({card, text, commit, undo}),
     controlsMutable: true, uiState: here, companionHere: () => Promise.resolve(here.companionHere),
-    companionPairable: () => pairable, sub: (t, a) => t + ':' + a.join(',')},
+    companionPairable: () => pairable, sub: (t, a) => t + ':' + a.join(','),
+    plural: (t, ...a) => t.other + ':' + a.join(',')},
     document: {}, __LA_MARZOCCO__: false, __WEBUI_TEXT__: (key) => key};
   vm.runInNewContext(viewJs.home.replace(/import\s*\*\s*as\s+R\s+from\s*['"][^'"]+['"];?/, '')
       .replace(/export /g, ''), home);
@@ -485,7 +486,7 @@
       blockAt(viewJs.admin, 'function renderHiddenNotes(') +
       ';return (restored) => { notesRestored = restored; renderHiddenNotes(); };')(
       (id) => (adminNodes[id] ||= {}),
-      {cardDismissed: (k) => notesStore[k] || '', sub: (t, v) => t.replace('{0}', v[0])}, notesStore);
+      {cardDismissed: (k) => notesStore[k] || '', ...formatting}, notesStore);
   renderHidden(false);
   assert.ok(adminNodes.hiddenNotesState.textContent === 'None' && adminNodes.restoreNotesButton.disabled);
   Object.assign(notesStore, {'obbwCard:image': 'a'.repeat(16), 'obbwCard:rollback': 'b'.repeat(16),

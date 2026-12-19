@@ -1,7 +1,8 @@
 {
   const childId = 'touchStopFallbackEnabled';
   const formatter = blockAt(runtimeJs, 'function formatShotEnded(');
-  const ended = new Function(blockAt(runtimeJs, 'function verdictLabel(') + formatter +
+  const ended = new Function(blockAt(runtimeJs, 'function verdictLabel(') +
+    blockAt(runtimeJs, 'function shotEndedKind(') + formatter +
     ';return formatShotEnded;')();
   for (const reason of ['touch_weight_fallback', 'TOUCH_WEIGHT_FALLBACK']) {
     if (ended(reason) !== 'Sustained weight')
@@ -407,12 +408,12 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
       !diagHtml.includes('<th>Loop gap</th><th>Loop max</th>') ||
       !codeIncludes(ui, "[['loopMax','loop-max'],['scaleGapMax','scale-gap-max']") ||
       !codeIncludes(ui, "$(id+'ResetButton').onclick=()=>R.command('/api/v1/diagnostic/'+path+'/reset',{})") ||
-      !codeIncludes(ui, "t('hScaleGapMax',sc.maxPacketGapMs+") ||
+      !codeIncludes(ui, "t('hScaleGapMax',withUnit(num(sc.maxPacketGapMs),") ||
       !codeIncludes(ui, 'id="lastCommandState"') ||
       !codeIncludes(ui, 'function updH(') ||
       !codeIncludes(ui, 'updH(s.health,s.safety)') ||
       !codeIncludes(ui, 'function applyDiagnosticStatus(') ||
-      !codeIncludes(ui, "t('hLoopMax',s.health.loopMaxGapMs+") ||
+      !codeIncludes(ui, "t('hLoopMax',withUnit(num(s.health.loopMaxGapMs),") ||
       !codeIncludes(ui, 'h.uptimeMs') ||
       !codeIncludes(ui, 'h.minimumFreeHeapBytes') ||
       !codeIncludes(ui, 'h.largestFreeHeapBlockBytes') ||
@@ -420,7 +421,7 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
       !codeIncludes(ui, 'h.psramSizeBytes') ||
       !codeIncludes(ui, 'h.psramFreeBytes') ||
       !codeIncludes(ui, 'h.psramLargestFreeBlockBytes') ||
-      !codeIncludes(ui, "toFixed(1)+' KB'") ||
+      !codeIncludes(ui, "withUnit(num(n/1024,1),'KB')") ||
       !codeIncludes(ui, 'resetReasonCode') ||
       !codeIncludes(ui, "RR[s.resetReasonCode]") ||
       !network.includes('"health.hwmon.') ||
@@ -455,10 +456,10 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
       !codeIncludes(ui, 'w.psramMhz') ||
       !codeIncludes(ui, 'w.psramEcc') ||
       !codeIncludes(ui, 'w.psramEccErrors') ||
-      !codeIncludes(ui, "w.cpuMhz+' MHz'") ||
+      !codeIncludes(ui, "mhz(w.cpuMhz)") ||
       !codeIncludes(ui, 'w.cpu0Busy') ||
       !codeIncludes(ui, 'w.cpu1Busy') ||
-      !codeIncludes(ui, "t+' ('+a.toFixed(2)+' + '+b.toFixed(2)+')'") ||
+      !codeIncludes(ui, "t+' ('+num(a,2)+' + '+num(b,2)+')'") ||
       !codeIncludes(ui, "split(w.cpuLoad5s,w.cpu0Busy,w.cpu1Busy)") ||
       !network.includes('tempPeakC') ||
       !network.includes('ramTotalBytes') ||
@@ -527,11 +528,11 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
       !codeIncludes(ui, "t('dReed',s.reedOn?'ON':'OFF')") ||
       !codeIncludes(ui, "t('dStream',sc.streamState)") ||
       !codeIncludes(ui, "t('dControl',sc.controlState)") ||
-      !codeIncludes(ui, "t('dScaleRssi',typeof sc.rssi==='number'?sc.rssi+' dBm':'')") ||
+      !codeIncludes(ui, "t('dScaleRssi',typeof sc.rssi==='number'?dbm(sc.rssi):'')") ||
       !codeIncludes(ui, "t('hScaleRate',typeof wi==='number'&&wi>0?") ||
-      !codeIncludes(ui, "(1000/wi).toFixed(1)+' Hz (≈'+wi+' ms)'") ||
+      !codeIncludes(ui, "sub('{0} Hz (≈{1} ms)',[num(1000/wi,1),wi])") ||
       !codeIncludes(ui, "t('hRecoveredStales',String(sc.recoveredStaleCount))") ||
-      !codeIncludes(ui, "t('hStaleTime',typeof sc.recoveredStaleMs==='number'?sc.recoveredStaleMs+' ms':''") ||
+      !codeIncludes(ui, "t('hStaleTime',typeof sc.recoveredStaleMs==='number'?withUnit(num(sc.recoveredStaleMs),UNIT.ms):''") ||
       !diagHtml.includes('<strong>Heap min</strong>') ||
       !diagHtml.includes('<strong>Heap largest</strong>') ||
       !diagHtml.includes('<strong>PSRAM size</strong>') ||
@@ -610,7 +611,7 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
 {
   const assert = require('assert').strict;
   const first = ui.indexOf('function pad2(');
-  const last = ui.indexOf('const HUMAN_WD', first);
+  const last = ui.indexOf('// The controller\'s UTC now', first);
   if (first < 0 || last < first) throw new Error('Missing wall-time formatter');
   const {formatWallTime, formatWallTimeLocal} = new Function('__WEBUI_TEXT__',
       ui.slice(first, last) +
@@ -634,8 +635,7 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
   const nodes = Object.fromEntries(['hProfileState', 'hProfileElapsed', 'hProfileRecords',
     'hProfileCapacity', 'hProfileWindow', 'scaleProfileStartButton', 'scaleProfileStopButton',
     'scaleProfileDeleteButton', 'scaleProfileDownloadButton', 'scaleProfileAuto'].map(id => [id, {dataset: {}}]));
-  const runtime = {webUiOwner: true, formatUptime: ms => `${ms / 1000}s`,
-    sub: (t, v) => t.replace(/\{(\d)\}/g, (_, i) => v[+i])};
+  const runtime = {...formatting, webUiOwner: true, formatUptime: ms => `${ms / 1000}s`};
   const render = new Function('$', 'R', '__WEBUI_TEXT__', 'const {formatUptime} = R;' +
     source.slice(source.indexOf('function applyScaleProfile('),
       source.indexOf('function updateCrashRow(')) + ';return applyScaleProfile;')(
@@ -696,9 +696,9 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
   }};
   const maximum = {textContent: '12 ms'};
   const recent = {textContent: '5 ms'};
-  const render = new Function('$', '__WEBUI_TEXT__', blockAt(viewJs.diagnostic, 'function unchanged(') + blockAt(viewJs.diagnostic, 'function fillRows(') + source.slice(first, last) +
+  const render = new Function('$', '__WEBUI_TEXT__', 'R', blockAt(viewJs.diagnostic, 'function unchanged(') + blockAt(viewJs.diagnostic, 'function fillRows(') + source.slice(first, last) +
     ';return applyLoopTiming;')(id => ({loopTimingBody: table, hLoopMax: maximum, hLoopGap: recent})[id],
-    key => key);
+    key => key, formatting);
   const status = {health: {loopIntervalGapMs: 5, loopMaxGapMs: 12}, tasks: {
     recentGapMs: 5, peakGapMs: 12, recentGapUs: 5000, peakGapUs: 12000,
     recentDelayUs: 3600, peakDelayUs: 7500,
@@ -938,8 +938,7 @@ if (codeIncludes(ui, 'id="shotRating"') ||
 // A failure entry that is already a full sentence is shown as is, never
 // wrapped again in "Could not …." (factory reset once read "Could not Could not").
 {
-  const messages = new Function(`${blockAt(runtimeJs, 'function cn(')}
-${blockAt(runtimeJs, 'function commandMessages(')};return commandMessages;`)();
+  const messages = new Function(`${blockAt(runtimeJs, 'function commandMessages(')};return commandMessages;`)();
   require('assert').deepEqual(messages('/api/v1/factory-reset'), ['Factory reset started.',
     'Could not restore factory settings. Check Diagnostic → NVS.']);
   require('assert').equal(messages('/api/v1/time/sync')[1], 'Could not sync time.');
@@ -953,12 +952,12 @@ if (!codeIncludes(js, 'function commandOkMessage(') ||
     !codeIncludes(js, 'command(path,value={},soft,okMsg,failMsg,busyId)') ||
     codeIncludes(js, "message(e&&e.message?e.message:'Request failed.','error')") ||
     !codeIncludes(js, 'Shared settings saved.') ||
-    !codeIncludes(js, "cn('save shared settings')") ||
+    !codeIncludes(js, "'Could not save shared settings.'") ||
     !codeIncludes(js, 'Preset saved.') ||
     !codeIncludes(js, "'save the preset'") ||
     !codeIncludes(js, 'Wi-Fi settings saved. Restarting.') ||
     !codeIncludes(js, 'Wi-Fi sleep saved.') ||
-    !codeIncludes(js, "cn('save Wi-Fi settings')") ||
+    !codeIncludes(js, "'Could not save Wi-Fi settings.'") ||
     !codeIncludes(js, 'Wi-Fi scan started.') ||
     !codeIncludes(js, 'Could not start Wi-Fi scan.') ||
     !codeIncludes(js, 'Administration unlocked.') ||
@@ -1243,7 +1242,7 @@ if (!shellHtml.includes('href="/history" data-route="/history"') ||
     css.includes('.panelState.isOver{') ||
     !css.includes('#historyTable tr{display:grid;grid-template-columns:1.75rem minmax(0,1fr) auto auto;grid-template-areas:"icon type dur del" "icon time dur del"') ||
     !css.includes(':is(#shotTable,#historyTable) tr.histDay{display:block') ||
-    !codeIncludes(viewJs.history, 'time.textContent.split(" at ")[0]') ||
+    !codeIncludes(viewJs.history, 'day = formatHistoryTime(r, R.formatHumanDay)') ||
     !codeIncludes(viewJs.history, 'head.className="histDay histDate"') ||
     !codeIncludes(viewJs.history, 'HISTORY_PAGE_SIZE=20') ||
     codeIncludes(historyRuntimeJs, "'/api/v1/history?offset='") ||
@@ -1649,10 +1648,10 @@ if (!statsSection ||
   // The stub below records the axis ticks in place of the DOM writer.
   // Shared state reads come from the globals this harness sets; the Stats
   // module reaches runtime helpers through R, live for reassigned globals.
-  const helpers = new Function('const uiState = globalThis;' +
+  const helpers = new Function('const uiState = globalThis;' + formattingJs +
       runtimeJs.slice(start, end) +
       viewJs.stats.slice(chartAt, chartEnd) +
-      ';const R = {uiState, axisLabel, fadeFill, escHtml: String, lockControls() {}, get sub() { return sub; },' +
+      `;const R = {${formattingNames}, uiState, axisLabel, fadeFill, escHtml: String, lockControls() {},` +
       'PILL: "", placePill() {}, bindScrub() {},' +
       'sendUiOperation(op) { sentOps.push(op); }, get homeStatusCache() { return homeStatusCache; },' +
       'get presetState() { return presetState; }};' +
@@ -1686,7 +1685,6 @@ if (!statsSection ||
   global.presetState = {activeId: 1, items: [{id: 1, name: 'House'}]};
   global.statsPreset = null;
   global.statsPresetSent = null;
-  global.sub = (t, vals) => t.replace(/\{(\d)\}/g, (_, i) => vals[+i]);
   global.fillChartTicks = (host, marks, max) => {
     tickMax = max;
     ticks.splice(0, ticks.length, ...marks.map(m => m[1].replace(/[  ]/g, ' ')));
@@ -1803,7 +1801,7 @@ if (!statsSection ||
   if (!histRoot.hidden) {
     throw new Error('Without good shots the charts must not show empty axes');
   }
-  for (const name of ['$', 'shotStats', 'fillChartTicks', 'homeStatusCache', 'presetState', 'sub',
+  for (const name of ['$', 'shotStats', 'fillChartTicks', 'homeStatusCache', 'presetState',
     'sentOps', 'refreshMergedHeader', 'statsPreset', 'statsPresetSent'])
     delete global[name];
 }
@@ -1965,7 +1963,7 @@ if (html.includes('id="debugPanel"') ||
     blockAt(viewJs.settings, 'function updateCupMinGuidance(') +
     ';return updateCupMinGuidance;')(
     id => id === 'cupMinGuidance' ? hint : null,
-    {number: () => minimumCupWeightG, fixed: rounding.fixed});
+    {...formatting, number: () => minimumCupWeightG});
   guidance({scale: {observedWeightG: 4.21}});
   assert(!hint.hidden && hint.textContent.includes('4.2') &&
       hint.textContent.includes('10.0') &&

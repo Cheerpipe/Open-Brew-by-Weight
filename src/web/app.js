@@ -152,13 +152,13 @@ async function ensureView(name) {
   if (viewLoads.has(name)) return viewLoads.get(name);
   const load = (async () => {
     const section = document.getElementById("view-" + name);
-    if (!section) throw new Error(__WEBUI_TEXT__("shell.missing_view_section") + name);
+    if (!section) throw new Error("No section for view " + name);
     let mod = name === "home" && __homeModule;
     if (!mod) {
       const boot = bootFetch?.[0] === name && bootFetch[1];
       if (boot) bootFetch = null;
       mod = await (boot || fetchView(name));
-      if (!mod) throw new Error(__WEBUI_TEXT__("shell.missing_secondary_view") + name);
+      if (!mod) throw new Error("No module for view " + name);
       section.innerHTML = mod.markup;
       addNumberKeys(section);
       fitBars(section);

@@ -172,7 +172,7 @@ for (const [machineType, forbidden] of Object.entries(machineTypeExclusive)) {
     momentary_reed: ['momentaryMachine', 'reedMachine']}[machineType];
   new Function('$', 'R', 'document', 'rangeCheck', blockAt(viewJs.settings, 'function validateMachineClient(') +
       ';return validateMachineClient();')(field, {
-    number: (id) => Number(field(id).value), formNumber: () => 1},
+    ...formatting, number: (id) => Number(field(id).value), formNumber: () => 1},
   {documentElement: {classList: {contains: (c) => typeClasses.includes(c)}}}, (id) => (field(id).value, ''));
 }
 // Typed CSS drops only the selectors naming stripped markup, never the
@@ -761,10 +761,10 @@ if (!codeIncludes(js, 'withPollGate(async()=>{if(scanBusy||!webUiPollingActive()
     throw new Error('Rule chart model helpers not found for matrix checks');
   }
   const presetState = {};
-  const helpers = new Function('presetState', 'sub',
+  const helpers = new Function('presetState', formattingJs +
       js.slice(start, end) +
       ';return{buildRuleChartModel:buildRuleChartModel,cutLine:cutLine,paceStartNote:paceStartNote};')(
-      presetState, (s, v) => s.replace('{0}', v[0]));
+      presetState);
   const base = {
     brewByWeight: true,
     fastExtractionGuardEnabled: true,

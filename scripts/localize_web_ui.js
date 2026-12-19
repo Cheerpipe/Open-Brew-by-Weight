@@ -14,6 +14,7 @@ const META_MARKER_RE =
     /\{\{webui-meta:(locale|direction-attribute|development-class|machine-type-class)\}\}/g;
 const MACHINE_ICON_MARKER = '{{webui-meta:machine-icon}}';
 const JS_MARKER_RE = /__WEBUI_TEXT__\(\s*"([a-z0-9_.]+)"\s*,?\s*\)/g;
+const JS_LOCALE_MARKER = '__WEBUI_LOCALE__';
 const CSS_MARKER_RE = /"\{\{webui:([a-z0-9_.]+)\}\}"/g;
 
 function fail(message) {
@@ -37,6 +38,69 @@ function readJson(file) {
   }
 }
 
+const boolean = [(value) => typeof value === 'boolean', 'true or false'];
+// What a catalog may state about its language beyond its texts, each optional:
+// docs/TRANSLATING.md#settings explains their effect and defaults.
+const SETTINGS = {
+  intl: [isLanguageTag, 'a language tag such as "pt-BR"'],
+  numbering: [(value) => Intl.supportedValuesOf('numberingSystem').includes(value),
+    'a numbering system that Intl knows, such as "latn"'],
+  hourCycle: [(value) => ['h12', 'h23'].includes(value), '"h12" or "h23"'],
+  yearPattern: [(value) => typeof value === 'string' && placeholders(value).join() === '0,1',
+    'a pattern with {0} for the month and day and {1} for the year'],
+  unitSpace: [(value) => typeof value === 'string' && /^\s?$/.test(value), 'one space or nothing'],
+  match: [(value) => Array.isArray(value) && value.every(isLanguageTag), 'a list of language tags'],
+  letterSpacing: boolean,
+  uppercase: boolean,
+};
+
+function isLanguageTag(value) {
+  try {
+    return typeof value === 'string' && Intl.getCanonicalLocales(value).length === 1;
+  } catch {
+    return false;
+  }
+}
+
+// The placeholders of a text, sorted: {0}, {1}… and the machine's names.
+function placeholders(text) {
+  return [...new Set([...text.matchAll(/\{([\w-]+)\}/g)].map((match) => match[1]))].sort();
+}
+
+function validateSettings(settings, file) {
+  if (!settings || Array.isArray(settings) || typeof settings !== 'object') {
+    fail(`${file}: settings must be an object`);
+  }
+  for (const [name, value] of Object.entries(settings)) {
+    if (!Object.hasOwn(SETTINGS, name)) {
+      fail(`${file}: unknown setting ${name}; the settings are ${Object.keys(SETTINGS).join(', ')}`);
+    }
+    const [valid, expected] = SETTINGS[name];
+    if (!valid(value)) fail(`${file}: setting ${name} must be ${expected}`);
+  }
+}
+
+// A counted text is an object with one form per plural category of its
+// language; "other" stands in for a form that is missing.
+function validateText(text, key, catalog, file) {
+  const forms = typeof text === 'string' ? {other: text} : text;
+  if (!forms || Array.isArray(forms) || typeof forms !== 'object') {
+    fail(`${file}: ${key} must contain a string or plural forms`);
+  }
+  const categories = new Intl.PluralRules(catalog.settings?.intl || catalog.locale)
+      .resolvedOptions().pluralCategories;
+  if (!Object.hasOwn(forms, 'other')) fail(`${file}: ${key} needs the plural form "other"`);
+  for (const [category, form] of Object.entries(forms)) {
+    if (!categories.includes(category)) {
+      fail(`${file}: ${key} has the plural form "${category}"; ${catalog.locale} uses ` +
+          categories.join(', '));
+    }
+    if (typeof form !== 'string') fail(`${file}: ${key} must contain a string`);
+    // Glyphs, numbers and punctuation are not translatable: keep them in the source.
+    if (!/\p{L}/u.test(form)) fail(`${file}: ${key} has no words to translate`);
+  }
+}
+
 function validateCatalog(catalog, file, referenceKeys) {
   if (!catalog || Array.isArray(catalog) || typeof catalog !== 'object') {
     fail(`${file}: catalog root must be an object`);
@@ -53,6 +117,7 @@ function validateCatalog(catalog, file, referenceKeys) {
   if (catalog.direction !== 'ltr' && catalog.direction !== 'rtl') {
     fail(`${file}: direction must be ltr or rtl`);
   }
+  if (catalog.settings !== undefined) validateSettings(catalog.settings, file);
   if (!catalog.strings || Array.isArray(catalog.strings) ||
       typeof catalog.strings !== 'object') {
     fail(`${file}: strings must be an object`);
@@ -60,11 +125,7 @@ function validateCatalog(catalog, file, referenceKeys) {
   const keys = Object.keys(catalog.strings);
   for (const key of keys) {
     if (!KEY_RE.test(key)) fail(`${file}: invalid string key ${JSON.stringify(key)}`);
-    if (typeof catalog.strings[key] !== 'string') {
-      fail(`${file}: ${key} must contain a string`);
-    }
-    // Glyphs, numbers and punctuation are not translatable: keep them in the source.
-    if (!/\p{L}/u.test(catalog.strings[key])) fail(`${file}: ${key} has no words to translate`);
+    validateText(catalog.strings[key], key, catalog, file);
   }
   const sortedKeys = [...keys].sort();
   if (keys.some((key, index) => key !== sortedKeys[index])) {
@@ -235,11 +296,17 @@ function useString(file, key, state) {
     fail(`${file}: missing key ${key} in ${state.catalog.locale}`);
   }
   state.used.add(key);
-  return nameMachine(state.catalog.strings[key], state.profile);
+  const text = state.catalog.strings[key];
+  if (typeof text === 'string') return nameMachine(text, state.profile);
+  if (!file.endsWith('.js')) fail(`${file}: ${key} has plural forms, which only scripts can choose`);
+  return Object.fromEntries(Object.entries(text).map(([category, form]) =>
+    [category, nameMachine(form, state.profile)]));
 }
 
 function renderJavaScript(source, file, state) {
-  return source.replace(JS_MARKER_RE, (_marker, key) => jsLiteral(useString(file, key, state)));
+  const {locale, settings} = state.catalog;
+  return source.replace(JS_MARKER_RE, (_marker, key) => jsLiteral(useString(file, key, state)))
+      .replace(JS_LOCALE_MARKER, () => jsLiteral({locale, ...settings}));
 }
 
 function renderCss(source, file, state) {
@@ -252,7 +319,7 @@ function renderCss(source, file, state) {
 }
 
 function assertNoMarkers(source, file) {
-  if (/\{\{webui(?:-meta)?:|__WEBUI_TEXT__/.test(source)) {
+  if (/\{\{webui(?:-meta)?:|__WEBUI_(?:TEXT|LOCALE)__/.test(source)) {
     fail(`${file}: unresolved or invalid localization marker`);
   }
 }

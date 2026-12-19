@@ -23,12 +23,11 @@
 
   // History groups its rows by day, whatever the wording of a time looks like.
   const NOW = Date.UTC(2026, 11, 18, 15, 0) / 1e3, DAY = 86400;
-  const times = (strings) => new Function('deviceLocalSec', 'sub', '__WEBUI_TEXT__',
-      blockAt(rawRuntimeJs, 'const HUMAN_WD').split('\n// ')[0] +
-      blockAt(rawRuntimeJs, 'const daysSince') +
+  const times = (strings) => new Function('deviceLocalSec', '__WEBUI_TEXT__', '__WEBUI_LOCALE__',
+      formattingIn(rawRuntimeJs) + blockAt(rawRuntimeJs, 'const daysSince') +
       blockAt(rawRuntimeJs, 'function formatHumanTime(') +
-      ';return {formatHumanDay, formatHumanTime};')(() => NOW,
-      (text, values) => text.replace(/\{(\d)\}/g, (_, i) => values[+i]), (key) => strings[key]);
+      ';return {formatHumanDay, formatHumanTime};')(() => NOW, (key) => strings[key],
+      {locale: 'en', ...localeReference.settings});
   const english = times(localeReference.strings);
   assert.deepEqual([0, 1, 3, 8, 15, 60, 400].map((d) => english.formatHumanTime(NOW - d * DAY)),
       ['Today at 15:00', 'Yesterday at 15:00', 'Tue at 15:00', '1 week ago', '2 weeks ago',

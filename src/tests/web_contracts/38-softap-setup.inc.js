@@ -439,7 +439,7 @@ if (!rawViewJs.settings.includes('${R.escHtml(__WEBUI_TEXT__("settings.quick_ove
   // RV-12: the stars are one tab stop, and arrow keys move to and select a star.
   const fillStars = new Function('document', 'R', '__WEBUI_TEXT__',
       `${blockAt(rawViewJs.stats, 'function fillStarRate(')};return fillStarRate;`)(
-      {createElement: () => ({setAttribute() {}})}, {sub: (t) => t}, (k) => k);
+      {createElement: () => ({setAttribute() {}})}, formatting, (k) => k);
   const stars = {classList: {add() {}}, setAttribute() {}, dataset: {}, children: [],
     replaceChildren() { this.children = []; }, appendChild(b) { this.children.push(b); }};
   const picks = [];

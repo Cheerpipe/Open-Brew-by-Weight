@@ -271,8 +271,8 @@ if (network.includes('page == StatusPage::Diagnostic')) {
       !codeIncludes(ui, 'dBz') ||
       !codeIncludes(ui, 'dCircuit') ||
       !codeIncludes(ui, 'dArch') ||
-      !codeIncludes(ui, "'HW: '+f.hardwareProfile") ||
-      !codeIncludes(ui, "'Machine: '+f.machineBrand+' '+f.machineModel") ||
+      !codeIncludes(ui, "sub('HW: {0}',[f.hardwareProfile])") ||
+      !codeIncludes(ui, "sub('Machine: {0} ({1})',[f.machineBrand+' '+f.machineModel,f.machineProfile,])") ||
       !codeIncludes(ui, 'dSerialIo4') ||
       !codeIncludes(ui, 'dSerialState') ||
       !codeIncludes(ui, "enabled_jtag:'Enabled (compile flag)'") ||

@@ -116,8 +116,7 @@ export function createFilterMenu(buttonId, title, groups, onChange, matches) {
 // each anchors to its trigger. sheetMenu is the open sheet's {close, ui}.
 let sheetMenu = null;
 // A filter sheet's head: how many records the list holds, none before it loads.
-export const recordCount = (n, one, many) =>
-  typeof n !== "number" ? "" : n === 1 ? one : R.sub(many, [n]);
+export const recordCount = (n, forms) => (typeof n === "number" ? R.plural(forms, n) : "");
 // The open sheet's head follows its list: the views call this as they render.
 export const refreshRecordSheet = () => sheetMenu?.ui.refresh?.();
 // Leaving the page closes an open sheet, which would otherwise cover the next.
@@ -987,7 +986,7 @@ export function archiveMark(el, r) {
     }),
   );
 }
-const archiveDate = (at) => new Date(at * 1e3).toLocaleDateString([], { dateStyle: "medium" });
+const archiveDate = (at) => R.formatDate(at * 1e3, { dateStyle: "medium" });
 // Date-ordered lists: a line where an earlier history begins and where the
 // companion could not copy records. Returns whether it added one.
 export function archiveHeadings(body, list, i, columns, s, byDate) {
@@ -1020,7 +1019,7 @@ export function archiveHeadings(body, list, i, columns, s, byDate) {
       gen(r) === h.generation &&
       gen(prev) === h.generation
     )
-      added = head(R.sub(__WEBUI_TEXT__("records.archive_hole"), [h.count]));
+      added = head(R.plural(__WEBUI_TEXT__("records.archive_hole"), h.count));
   return added;
 }
 // The archive's switch as this screen sees it: through the companion, its

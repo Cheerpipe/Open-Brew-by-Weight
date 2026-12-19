@@ -35,7 +35,7 @@ const laMarzoccoDiagnosticHtml = rawPartialHtml.diagnostic;
   const heading = () => [idState.textContent, idDetail.textContent, machineId.dataset.state];
   let lastStatus = null;
   const rowSlots = {};
-  const context = {R: {applyHomeStatus() {}, formatLaMarzoccoCleaning:()=>'', ...laMarzoccoClaims(() => 60), deviceUtcSec: () => 60,
+  const context = {R: {...formatting, applyHomeStatus() {}, formatLaMarzoccoCleaning:()=>'', ...laMarzoccoClaims(() => 60), deviceUtcSec: () => 60,
       homeStatusCache: () => lastStatus, shotRecorded: () => null, uiState: {companionHere: null},
       companionPairable: () => false, companionHere: () => Promise.resolve(null),
       $: id => ({homeLaMarzoccoCleaning: cleaning, homeLaMarzoccoPower: power, machineRowState: rowState, state: brew, machineRow,
@@ -195,14 +195,12 @@ const laMarzoccoDiagnosticHtml = rawPartialHtml.diagnostic;
   }
   const labels = {'diagnostic.cloud_titles': 'Email|Machine|Time|API|Result|Duration|Connection|Traffic|Planned|Unexpected|Cleaning',
     'diagnostic.cleaning_states': 'Inactive|Waiting for paddle|Cleaning', 'diagnostic.ws_links': 'live|closed',
-    // Unit and separator fragments read as the English catalog has them.
-    ...Object.fromEntries(['runtime.s_2', 'runtime.ms_2', 'diagnostic.utc_suffix', 'diagnostic.http_prefix',
-      'diagnostic.retry_prefix', 'diagnostic.ms_stop', 'diagnostic.bytes_per_s', 'diagnostic.bytes_per_min',
-      'diagnostic.bytes_suffix', 'diagnostic.messages_sep', 'diagnostic.errors_suffix',
-      'diagnostic.websocket_suffix', 'diagnostic.ws_prefix', 'diagnostic.psram_heap', 'diagnostic.failures_sep']
+    // Texts with values read as the English catalog has them.
+    ...Object.fromEntries(['utc_time', 'ws_message_age', 'ws_power_age', 'ws_retry', 'ws_stop', 'ws_traffic',
+      'ws_messages', 'ws_errors', 'last_reported', 'ws_heap'].map((key) => 'diagnostic.' + key)
       .map((key) => [key, localeReference.strings[key]]))};
   const domContext = vm.createContext({$: id => dom[id], document: {createElement: element},
-    __WEBUI_TEXT__: key => labels[key] || key, R: {formatWallTimeLocal: String}});
+    __WEBUI_TEXT__: key => labels[key] || key, R: {...formatting, formatWallTimeLocal: String}});
   const cleaningSource = rawRuntimeJs.slice(rawRuntimeJs.indexOf('function formatLaMarzoccoCleaning('),
       rawRuntimeJs.search(/let\s+shotWs\s*=/)).replace('export ', '');
   domContext.R.formatLaMarzoccoCleaning = new Function('__WEBUI_TEXT__', cleaningSource + ';return formatLaMarzoccoCleaning;')(domContext.__WEBUI_TEXT__);
@@ -258,7 +256,7 @@ const laMarzoccoDiagnosticHtml = rawPartialHtml.diagnostic;
   assert(dom.dLaMarzoccoWsHeap.textContent.includes('internal Δ'));
   const context = vm.createContext({$: id => nodes[id],
     __WEBUI_TEXT__: key => key === 'diagnostic.cloud_results' ? ['success','canceled','http_error','transport_error','invalid_response','response_too_large','setup_error'].map(k=>'diagnostic.cloud_'+k).join('|') : labels[key] || key,
-    R: {formatWallTimeLocal: String}});
+    R: {...formatting, formatWallTimeLocal: String}});
   context.R.formatLaMarzoccoCleaning = new Function('__WEBUI_TEXT__', cleaningSource + ';return formatLaMarzoccoCleaning;')(context.__WEBUI_TEXT__);
   vm.runInContext(cloudUi.slice(cloudUi.indexOf('function renderLaMarzoccoCloudDiagnostic('),
       cloudUi.indexOf('function applyScaleCommands(')), context);
@@ -493,14 +491,13 @@ for (const id of ['laMarzoccoSignIn', 'laMarzoccoBusy', 'laMarzoccoSteps', 'laMa
       if (id === 'laMarzoccoRefreshLink') return null;
       if (!nodes.has(id)) nodes.set(id, {textContent: ''});
       return nodes.get(id);
-    }, __WEBUI_TEXT__: key => key === 'runtime.s_ago' ? ' s ago'
-      : key === 'diagnostic.ready_in' ? 'ready in %1'
-      : ['diagnostic.deg_c', 'diagnostic.utc_close', 'diagnostic.minutes_short', 'diagnostic.s',
-        'diagnostic.level_word'].includes(key) ? localeReference.strings[key] : key};
+    }, __WEBUI_TEXT__: key => ['runtime.c', 'diagnostic.seconds_ago', 'diagnostic.ready_in', 'diagnostic.utc_time',
+      'diagnostic.steam_level'].includes(key) ? localeReference.strings[key] : key, ...formatting};
   context.formatWallTimeLocal = seconds => 'T' + seconds;
   context.deviceUtcSec = () => Math.floor(context.Date.now() / 1000);
   context.R = context;
   vm.createContext(context);
+  context.utcTime = seconds => 'T' + seconds + ' UTC';
   vm.runInContext(blockAt(rawViewJs.diagnostic, 'function renderLaMarzoccoDiagnostic('), context);
   for (const policy of ['connection', 'time', undefined]) {
     for (const quality of ['current', 'stale', 'optimistic', 'unsupported']) {
@@ -600,7 +597,7 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
   let actionOk = true, polls = 0;
   get('laMarzoccoSteps').children = [node(), node(), node()];
   const steps = () => get('laMarzoccoSteps').children.map(li => li.className).join();
-  const context = vm.createContext({__LA_MARZOCCO__: true, $: get, controlsMutable: true,
+  const context = vm.createContext({...formatting, __LA_MARZOCCO__: true, $: get, controlsMutable: true,
     laMarzoccoDirty: false, laMarzoccoSignInState: null, laMarzoccoChange: false, ...laMarzoccoClaims(() => 1000),
     refreshStatus: () => {}, setTimeout: () => { polls++; return 1; },
     laMarzoccoAction: async action => { commands.push({action}); return actionOk; },
@@ -614,7 +611,7 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
       return label;
     }},
     command: async (url, body) => { commands.push({url, body: JSON.parse(JSON.stringify(body))}); return true; },
-    __WEBUI_TEXT__: key => key});
+    __WEBUI_TEXT__: key => key === 'settings.set_to_celsius' ? localeReference.strings[key] : key});
   vm.runInContext(statusUi, context);
   const apply = lm => vm.runInContext(`applyLaMarzoccoStatus(${JSON.stringify({laMarzocco: lm})})`, context);
   const panes = () => ['SignIn', 'Busy', 'Choose', 'Connected'].filter(p => !get('laMarzocco' + p).hidden).join();
@@ -700,11 +697,11 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
     apply(connected);
     assert.strictEqual(get('laMarzoccoIdentity').innerText, 'Micra · ABC');
     assert.strictEqual(get('laMarzoccoAccount').innerText, 'user@example.test');
-    assert.strictEqual(get('laMarzoccoStatus').textContent, 'runtime.la_marzocco_power_on · runtime.target 93.5 °C');
+    assert.strictEqual(get('laMarzoccoStatus').textContent, 'runtime.la_marzocco_power_on · Set to 93.5 °C');
     assert.strictEqual(get('laMarzoccoStatus').dataset.tone, 'on', 'An ON machine shows a green state pill');
     const pill = lm => { apply({...connected, ...lm}); const p = get('laMarzoccoStatus'); return [p.textContent, p.dataset.tone]; };
-    assert.deepStrictEqual(pill({readiness: 'ready'}), ['runtime.la_marzocco_pill_ready · runtime.target 93.5 °C', 'on']);
-    assert.deepStrictEqual(pill({readiness: 'warming_up'}), ['runtime.la_marzocco_pill_heating · runtime.target 93.5 °C', 'warn']);
+    assert.deepStrictEqual(pill({readiness: 'ready'}), ['runtime.la_marzocco_pill_ready · Set to 93.5 °C', 'on']);
+    assert.deepStrictEqual(pill({readiness: 'warming_up'}), ['runtime.la_marzocco_pill_heating · Set to 93.5 °C', 'warn']);
     assert.deepStrictEqual(pill({readiness: 'needs_water'}), ['runtime.la_marzocco_pill_no_water', 'error']);
     assert.deepStrictEqual(pill({powerState: 'OFF'}), ['runtime.la_marzocco_power_standby', ''], 'Standby stays neutral');
     assert.deepStrictEqual(pill({machineOffline: true}), ['runtime.la_marzocco_pill_offline', 'warn']);
@@ -713,16 +710,16 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
     assert.deepStrictEqual(pill({error: 'invalid_auth'}), ['runtime.la_marzocco_pill_account', 'error']);
     assert.deepStrictEqual(pill({apActive: true}), ['runtime.ap_mode_paused', 'warn']);
     assert.deepStrictEqual(pill({observeState: false}), ['runtime.la_marzocco_pill_monitoring_off', '']);
-    assert.deepStrictEqual(pill({shotPaused: true}), ['runtime.la_marzocco_power_on · runtime.target 93.5 °C · runtime.shot_paused', 'on']);
+    assert.deepStrictEqual(pill({shotPaused: true}), ['runtime.la_marzocco_power_on · Set to 93.5 °C · runtime.shot_paused', 'on']);
     // Over Bluetooth the pill shows the machine, not the cloud's trouble, and
     // a warm-up counts until its last estimate passes.
     const local = {route: 'bluetooth', error: 'communication_error', apActive: true, machineOffline: true},
       heats = readyAtUtcSec => ({...local, readiness: 'warming_up', boiler: {coffee: {targetDeciC: 935, readyAtUtcSec}}});
     assert.deepStrictEqual(pill({...local, powerState: 'OFF'}), ['runtime.la_marzocco_power_standby · runtime.over_bluetooth', '']);
     assert.deepStrictEqual(pill(heats(1001)),
-        ['runtime.la_marzocco_pill_heating · runtime.target 93.5 °C · runtime.over_bluetooth', 'warn']);
+        ['runtime.la_marzocco_pill_heating · Set to 93.5 °C · runtime.over_bluetooth', 'warn']);
     assert.deepStrictEqual(pill(heats(1000)),
-        ['runtime.la_marzocco_power_on · runtime.target 93.5 °C · runtime.over_bluetooth', 'on']);
+        ['runtime.la_marzocco_power_on · Set to 93.5 °C · runtime.over_bluetooth', 'on']);
     // Changing the machine needs the cloud; an account it refuses has reached it.
     const change = lm => { apply({...connected, ...lm});
       return [get('laMarzoccoChangeButton').disabled, get('laMarzoccoCloudNote').classes.has('hidden')]; };
@@ -1019,7 +1016,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   const button = el(), warm = el(), slots = {};
   let now = 1000, last = null;
   const sent = [];
-  const context = {R: {applyHomeStatus() {}, formatLaMarzoccoCleaning: () => '', ...laMarzoccoClaims(() => now), deviceUtcSec: () => now,
+  const context = {R: {...formatting, applyHomeStatus() {}, formatLaMarzoccoCleaning: () => '', ...laMarzoccoClaims(() => now), deviceUtcSec: () => now,
       homeStatusCache: () => last, shotRecorded: () => null, uiState: {companionHere: null},
       companionPairable: () => false, companionHere: () => Promise.resolve(null),
       accountProblemLabel: (problem) => 'account:' + problem, adminUnlockedFor: () => false,
@@ -1197,9 +1194,9 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   const source = fs.readFileSync(path.join(sketchDir, 'web/js/diagnostic.js'), 'utf8');
   const dom = Object.fromEntries(['State', 'Read', 'Error', 'Setup', 'Route', 'Command', 'Links', 'Quiet'].map((id) => ['dLaMarzoccoBle' + id, {}]));
   const context = vm.createContext({$: (id) => dom[id],
-    R: {formatWallTimeLocal: String, sub: (text, values) => text.replace(/\{(\d)\}/g, (_, i) => values[i])},
+    R: {...formatting, formatWallTimeLocal: String},
     __WEBUI_TEXT__: (key) => localeReference.strings[key]});
-  vm.runInContext(source.slice(source.indexOf('const bluetoothName ='),
+  vm.runInContext(source.slice(source.indexOf('const CLOCK ='),
       source.indexOf('// On the companion route the state comes')), context);
   const show = (ble, route = 'cloud') => {
     context.ble = {state: 'idle', error: 'none', code: 0, readAtUtcSec: 0, token: false, address: false, rssi: 0,
@@ -1243,9 +1240,9 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   const buttons = actions.map((bleTest) =>
       ({dataset: {bleTest}, textContent: localeReference.strings['diagnostic.ble_test_action_' + bleTest]}));
   const dom = {bleTestResult: {}, bleTestHint: {}, bleTestButtons: {children: buttons}};
-  const context = vm.createContext({$: (id) => dom[id], R: {webUiOwner: true},
+  const context = vm.createContext({$: (id) => dom[id], R: {...formatting, webUiOwner: true},
     __WEBUI_TEXT__: (key) => localeReference.strings[key]});
-  vm.runInContext(source.slice(source.indexOf('const bluetoothName ='),
+  vm.runInContext(source.slice(source.indexOf('const CLOCK ='),
       source.indexOf('// On the companion route the state comes')), context);
   const show = ({test = {}, ble = {}, power = true} = {}) => {
     context.status = {machineControl: {power}, laMarzocco: {

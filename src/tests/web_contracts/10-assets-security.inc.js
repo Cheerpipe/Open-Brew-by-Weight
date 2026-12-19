@@ -102,10 +102,19 @@ const {allHtml, allJs} = authoring;
 // Harnesses that run a slice of the runtime prepend its shared UI state and
 // the stream registry the views subscribe through.
 const uiStateDecl = blockAt(runtimeJs, 'const uiState = {') + ';\n';
-// ...and the decimal rounder the weight and ratio formatters call.
-const roundingJs = blockAt(runtimeJs, 'function roundTo(') + blockAt(runtimeJs, 'function fixed(') +
-    blockAt(runtimeJs, 'function linkedRatio(');
-const rounding = new Function(roundingJs + ';return {roundTo, fixed, linkedRatio};')();
+// ...and the language's figures, units, plurals and dates that the views call.
+const formattingNames = ['num', 'sub', 'plural', 'percent', 'withUnit', 'smallUnit', 'unitSpace', 'UNIT',
+  'formatDate', 'roundTo', 'fixed', 'linkedRatio'];
+const formattingIn = (source) =>
+  source.slice(source.indexOf('const locale = '), source.indexOf('// The ratio a linked recipe holds'))
+      .replace('navigator.languages', '["en-US"]') +
+  blockAt(source, 'function linkedRatio(') + '\n';
+const formattingJs = formattingIn(runtimeJs);
+const formatting = new Function(formattingJs + `;return {${formattingNames}};`)();
+// Harnesses whose texts are their own keys have no plural forms to choose from.
+const pluralForms = formatting.plural;
+formatting.plural = (forms, ...values) =>
+  typeof forms === 'string' ? formatting.sub(forms, values) : pluralForms(forms, ...values);
 const runtimeStreamRegistry = 'const streamHandlers = {};\n' +
     blockAt(runtimeJs, 'function registerStream(') + blockAt(runtimeJs, 'function eachStream(') + '\n';
 const runtimeStateDecl = uiStateDecl + runtimeStreamRegistry;

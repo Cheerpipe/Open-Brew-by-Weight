@@ -43,9 +43,8 @@
   learning.querySelectorAll = () => ['dripSetG', 'dripSetButton', 'dripUndoButton', 'alphaSet', 'alphaSetButton', 'alphaUndoButton'].map(id => elements.get(id));
   const document = {activeElement: null, querySelectorAll: () => [learning],
     createElement: tag => Object.assign(node(), {tag})};
-  const R = {sub: (t, v) => t.replace(/\{(\d)\}/g, (_, i) => v[+i]), formatHumanTime: t => 'at ' + t,
-    fixed: rounding.fixed};
-  const context = vm.createContext({$: id => elements.get(id), R, controlsMutable: true,
+  const R = {...formatting, formatHumanTime: t => 'at ' + t};
+  const context = vm.createContext({...formatting, $: id => elements.get(id), R, controlsMutable: true,
     uiState: {brewDirty: false, configDirty: false, bbwReadback: null}, configLoaded: true, formRev: 1, document});
   const start = runtimeJs.search(/let\s+bbwFormPresetId\s*=/);
   const end = runtimeJs.indexOf('function soundAlertsAreOn', start);

@@ -20,7 +20,7 @@
   };
   const zones = [0, 1, 2].map(() => ({style: {}, classList: classes()}));
   const uiState = {editedFields: new Set()};
-  const {roundTo, fixed, linkedRatio} = rounding;
+  const {fixed, linkedRatio} = formatting;
   // Hundredths ending in 5 are doubles just below the tie; they round up as
   // the firmware's lroundf does, sign-symmetric, with no "-0.0".
   assert.deepEqual([36.05, 3605 / 100, 36.05 - 36, -0.05, -0.04, 36.9 / 18, 327.65].map((v) => fixed(v)),
@@ -33,8 +33,7 @@
   // The held ratio is the simplest that explains the 0.1 g fields.
   assert.deepEqual([[18, 35.9], [18, 36.9], [17, 36], [18, 35], [7, 29.3]].map(([d, g]) => linkedRatio(d, g)),
       [2, 2.05, 2.12, 1.94, 4.2]);
-  const R = {uiState, roundTo, fixed, linkedRatio, formNumber: (id) => Number(els[id].value),
-    sub: (t, v) => t.replace(/\{(\d)\}/g, (_, i) => v[+i])};
+  const R = {...formatting, uiState, formNumber: (id) => Number(els[id].value)};
   const engine = viewJs.settings.slice(viewJs.settings.indexOf('let linkRatio = 0;'),
       viewJs.settings.indexOf('// The page header shrinks while scrolling'));
   const {linkRecipe, paintRecipeRatio, ratio} = new Function('$', 'R', 'document',

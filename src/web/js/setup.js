@@ -111,7 +111,6 @@ const recipeName = (value = recipeInput().value) =>
     .querySelector(`input[name=setupRecipe][value="${value}"]`)
     .closest("label")
     .querySelector("b").textContent;
-const sub = (text, values) => text.replace(/\{(\w)\}/g, (m, k) => values[k] ?? m);
 const minutes = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return Math.floor(s / 60) + ":" + R.pad2(s % 60);
@@ -154,7 +153,7 @@ function heading(name) {
     return [
       __WEBUI_TEXT__("setup.title"),
       editing === "wifi" && wifiState === "joined"
-        ? sub(__WEBUI_TEXT__("setup.replace_intro"), { x: wifiSsid })
+        ? R.sub(__WEBUI_TEXT__("setup.replace_intro"), { x: wifiSsid })
         : !compat
           ? __WEBUI_TEXT__("setup.intro")
           : byWeight()
@@ -164,7 +163,7 @@ function heading(name) {
   }
   if (name === "connecting") return [__WEBUI_TEXT__("setup.title_connecting"), ""];
   if (name === "connected")
-    return [sub(__WEBUI_TEXT__("setup.connected_title"), { x: pendingSsid }), ""];
+    return [R.sub(__WEBUI_TEXT__("setup.connected_title"), { x: pendingSsid }), ""];
   if (name === "success") return [__WEBUI_TEXT__("setup.title_saved"), ""];
   return [__WEBUI_TEXT__("setup.title_locked"), ""];
 }
@@ -213,7 +212,7 @@ function renderProgress() {
     li.firstElementChild.textContent = done ? "✓" : i + 1;
   });
   $("setupStep").hidden = !!editing || n < 0 || steps.length < 2;
-  $("setupStep").textContent = sub(__WEBUI_TEXT__("setup.step_of"), {
+  $("setupStep").textContent = R.sub(__WEBUI_TEXT__("setup.step_of"), {
     n: n + 1,
     m: steps.length,
   });
@@ -308,7 +307,7 @@ function renderPicker(networks) {
   $("setupFormBack").hidden = !change;
   $("setupFormBack").textContent =
     wifiState === "joined"
-      ? sub(__WEBUI_TEXT__("setup.keep_network"), { x: wifiSsid })
+      ? R.sub(__WEBUI_TEXT__("setup.keep_network"), { x: wifiSsid })
       : __WEBUI_TEXT__("setup.back");
 }
 
@@ -566,7 +565,7 @@ async function savePart1() {
     factoryPassword = false;
     $("setupNewPassword").value = $("setupConfirmPassword").value = "";
   }
-  const joinHint = pass ? " " + sub(__WEBUI_TEXT__("setup.saved_join_hint"), { x: apSsid }) : "";
+  const joinHint = pass ? " " + R.sub(__WEBUI_TEXT__("setup.saved_join_hint"), { x: apSsid }) : "";
   banner =
     (!first
       ? pass
@@ -595,24 +594,22 @@ function updateConnectingCountdown() {
   el.hidden = false;
   el.textContent =
     remaining > 0
-      ? __WEBUI_TEXT__("setup.connecting_deadline").replace("{n}", remaining)
+      ? R.sub(__WEBUI_TEXT__("setup.connecting_deadline"), { n: remaining })
       : __WEBUI_TEXT__("setup.connecting_slow");
 }
 
 function showConnecting(ssid) {
   waitStartedAt = Date.now();
   sawAttempt = false;
-  $("setupConnectingText").textContent = __WEBUI_TEXT__("setup.connecting_to").replace(
-    "{x}",
-    () => ssid,
-  );
+  $("setupConnectingText").textContent = R.sub(__WEBUI_TEXT__("setup.connecting_to"), {
+    x: ssid,
+  });
   const where = $("setupConnectingWhere");
   where.hidden = !deviceHost;
   if (deviceHost)
-    where.textContent = __WEBUI_TEXT__("setup.connecting_where").replace(
-      "{x}",
-      "http://" + deviceHost + ".local",
-    );
+    where.textContent = R.sub(__WEBUI_TEXT__("setup.connecting_where"), {
+      x: "http://" + deviceHost + ".local",
+    });
   show("connecting");
   updateConnectingCountdown();
 }
@@ -625,7 +622,7 @@ function noteConfirmWindow(n) {
 }
 
 function updateConnectedNote() {
-  $("setupConnectedNote").textContent = sub(
+  $("setupConnectedNote").textContent = R.sub(
     wifiState === "joined"
       ? __WEBUI_TEXT__("setup.connected_keep")
       : __WEBUI_TEXT__("setup.connected_forget"),
@@ -753,7 +750,7 @@ function wifiSaved(n) {
   wifiSsid = n.ssid || pendingSsid;
   editing = "";
   closingAt = n.apClosingMs > 0 ? Date.now() + n.apClosingMs : 0;
-  $("setupNextStep").textContent = __WEBUI_TEXT__("setup.next_step").replace("{x}", () => wifiSsid);
+  $("setupNextStep").textContent = R.sub(__WEBUI_TEXT__("setup.next_step"), { x: wifiSsid });
   links.replaceChildren();
   for (const url of [name && "http://" + name + ".local", n.staIp && "http://" + n.staIp]) {
     if (!url) continue;
@@ -769,7 +766,7 @@ function wifiSaved(n) {
     row.append(text, copy);
     links.appendChild(row);
   }
-  banner = sub(__WEBUI_TEXT__("setup.saved_wifi"), { x: wifiSsid });
+  banner = R.sub(__WEBUI_TEXT__("setup.saved_wifi"), { x: wifiSsid });
   showSummary();
 }
 
@@ -778,7 +775,7 @@ function updateCloseHint() {
   $("setupCloseHint").textContent =
     closingAt > 0 && left <= 0
       ? __WEBUI_TEXT__("setup.close_now")
-      : (closingAt > 0 ? sub(__WEBUI_TEXT__("setup.close_in"), { t: minutes(left) }) + " " : "") +
+      : (closingAt > 0 ? R.sub(__WEBUI_TEXT__("setup.close_in"), { t: minutes(left) }) + " " : "") +
         closeLater;
 }
 
@@ -821,11 +818,11 @@ function showSummary() {
         : __WEBUI_TEXT__("setup.note_weight_no_wifi")
       : joined
         ? __WEBUI_TEXT__("setup.note_usual_wifi")
-        : __WEBUI_TEXT__("setup.note_usual_no_wifi").replace("{x}", () => apSsid);
+        : R.sub(__WEBUI_TEXT__("setup.note_usual_no_wifi"), { x: apSsid });
   $("setupLaterNote").textContent = later;
   $("setupLaterNote").hidden = !later;
-  $("setupPassNote").textContent = sub(__WEBUI_TEXT__("setup.pass_note"), { x: apSsid });
-  closeLater = sub(
+  $("setupPassNote").textContent = R.sub(__WEBUI_TEXT__("setup.pass_note"), { x: apSsid });
+  closeLater = R.sub(
     weight ? __WEBUI_TEXT__("setup.close_later_restart") : __WEBUI_TEXT__("setup.close_later"),
     { x: finish },
   );

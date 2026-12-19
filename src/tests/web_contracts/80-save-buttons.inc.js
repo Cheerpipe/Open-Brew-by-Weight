@@ -321,7 +321,7 @@
     let after = 'keep', editDuringSave = null;
     const status = (extra = {}) => ({config: {...live}, quickRevert: {after, overrides: 0}, ...extra});
     const els = {};
-    const context = vm.createContext({
+    const context = vm.createContext({...formatting,
       $: id => els[id] ??= {dataset: {}, classList: {toggle() {}}, setAttribute() {}, querySelectorAll: () => []},
       controlsMutable: true, configRevision: 7, presetState: {activeId: 1}, pageSheet: null,
       message: m => messages.push(m), setTimeout: () => 0, clearTimeout() {},

@@ -3,7 +3,7 @@
 {
   const assert = require('assert');
   const view = new Function(
-      `const sub=(t,v)=>t.replace(/\\{(\\d)\\}/g,(_,i)=>v[+i]);${
+      `${formattingJs}${
         blockAt(runtimeJs, 'function grindHintView(')};return grindHintView;`)();
   const preset = (grindHint, extra = {}) => Object.assign(
       {id: 3, grindHintsEnabled: true, fastBeforeS: 27, slowAfterS: 36, goalWeightG: 36, grindHint}, extra);

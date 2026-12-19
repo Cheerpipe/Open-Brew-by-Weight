@@ -27,7 +27,7 @@ function laMarzoccoBoilerText(lm, boiler) {
   const level = /^level_([123])$/.exec(data.level || "")?.[1],
     text =
       level && state !== "off"
-        ? label + " · " + __WEBUI_TEXT__("home.level").replace("%1", level)
+        ? label + " · " + R.sub(__WEBUI_TEXT__("home.level"), [level])
         : label;
   return state === "heating_up" || state === "eco" ? text + readyIn(minsLeft(data), lm) : text;
 }
@@ -36,9 +36,7 @@ function minsLeft(boiler) {
   return Math.ceil(((boiler?.readyAtUtcSec || 0) - R.deviceUtcSec()) / 60);
 }
 function readyIn(mins, lm) {
-  return mins > 0
-    ? " · " + __WEBUI_TEXT__("home.ready_in").replace("%1", mins) + lastEstimate(lm)
-    : "";
+  return mins > 0 ? " · " + R.sub(__WEBUI_TEXT__("home.ready_in"), [mins]) + lastEstimate(lm) : "";
 }
 // Over Bluetooth the minutes are what the cloud last said.
 function lastEstimate(lm) {
@@ -93,7 +91,13 @@ export function applyStatus(s) {
   renderHints(s);
   // Builds without the Micra integration ship none of its rows.
   if (__LA_MARZOCCO__) {
-    $("homeLaMarzoccoPower").textContent = laMarzoccoPower(s.laMarzocco);
+    $("homeLaMarzoccoPower").textContent =
+      {
+        ON: __WEBUI_TEXT__("home.power_on"),
+        OFF: __WEBUI_TEXT__("home.power_off"),
+        "ON*": __WEBUI_TEXT__("home.power_on_optimistic"),
+        "OFF*": __WEBUI_TEXT__("home.power_off_optimistic"),
+      }[laMarzoccoPower(s.laMarzocco)] || "—";
     $("homeLaMarzoccoCleaning").textContent = R.formatLaMarzoccoCleaning(s.laMarzocco);
   }
   renderLaMarzoccoBoilers();
@@ -192,7 +196,7 @@ function renderHints(s) {
     $("cleanReminderHintText").textContent =
       days === null
         ? __WEBUI_TEXT__("home.clean_reminder_none")
-        : R.sub(__WEBUI_TEXT__("home.clean_reminder_days"), [days]);
+        : R.plural(__WEBUI_TEXT__("home.clean_reminder_days"), days);
   }
   // One card per recording: Stop while it runs, Delete once it is held.
   // Download or Delete hides it until the next recording, its close until the
@@ -246,7 +250,7 @@ function renderMachineRow(s) {
       needs_water: __WEBUI_TEXT__("home.needs_water"),
     },
     // No live boiler reading: minutes left while warming, target once ready;
-    // "ON - Optimistic" is a wake-up the cloud has not confirmed yet.
+    // "ON*" is a wake-up the cloud has not confirmed yet.
     mins = warming ? Math.max(minsLeft(lm.boiler?.coffee), minsLeft(lm.boiler?.steam)) : 0,
     target = rdy && laMarzoccoActive ? Math.round((lm.boiler?.coffee?.targetDeciC || 0) / 10) : 0;
   rs.textContent = off
@@ -262,11 +266,11 @@ function renderMachineRow(s) {
   const [value, hint] =
       mins > 0
         ? [
-            mins + __WEBUI_TEXT__("runtime.min_2"),
+            R.withUnit(mins, __WEBUI_TEXT__("runtime.min")),
             __WEBUI_TEXT__("home.until_ready") + lastEstimate(lm),
           ]
         : target > 0
-          ? [target + "°C", __WEBUI_TEXT__("home.brew_temperature")]
+          ? [target + __WEBUI_TEXT__("runtime.c"), __WEBUI_TEXT__("home.brew_temperature")]
           : laMarzoccoActive
             ? [
                 "—",
@@ -275,7 +279,7 @@ function renderMachineRow(s) {
                     ? __WEBUI_TEXT__("home.turn_on_to_brew")
                     : needsWater
                       ? __WEBUI_TEXT__("home.refill_tank")
-                      : power.startsWith("ON ")
+                      : power === "ON*"
                         ? __WEBUI_TEXT__("home.starting_up")
                         : ""),
               ]
@@ -290,7 +294,7 @@ function renderMachineRow(s) {
     warming || unseen ? "warn" : bad && !BREWING_STATES.includes(s.state) ? "bad" : "ok";
   $("machineIdState").textContent = rs.textContent;
   $("machineIdDetail").textContent =
-    mins > 0 ? __WEBUI_TEXT__("home.ready_in").replace("%1", mins) : value === "—" ? hint : value;
+    mins > 0 ? R.sub(__WEBUI_TEXT__("home.ready_in"), [mins]) : value === "—" ? hint : value;
   if (__LA_MARZOCCO__) renderMachinePower(s, lm, power, laMarzoccoActive, warming);
 }
 // Why the machine can't be seen or turned on now; "" while either route works.
@@ -621,7 +625,7 @@ function initQuickWeight() {
   if (!sheet || !zone || !grab || !head) return null;
   const backdrop = $("qwBackdrop"),
     scale = $("qwScale"),
-    num = $("qwNum"),
+    readout = $("qwNum"),
     def = $("qwDef"),
     resetBtn = $("qwReset"),
     presetEl = $("qwPreset"),
@@ -690,18 +694,15 @@ function initQuickWeight() {
     if (ticks[nowIdx]) ticks[nowIdx].node.classList.remove("now");
     nowIdx = value - base;
     ticks[nowIdx].node.classList.add("now");
-    num.textContent = (value / 10).toFixed(1);
+    readout.textContent = R.num(value / 10, 1);
     ratio.hidden = !dose;
-    ratio.firstChild.textContent = __WEBUI_TEXT__("home.dose_in").replace(
-      "%1",
-      R.fixed(doseAt(value)),
-    );
+    ratio.firstChild.textContent = R.sub(__WEBUI_TEXT__("home.dose_in"), [R.fixed(doseAt(value))]);
     ratio.lastChild.textContent = "1:" + R.fixed(link || value / 10 / dose);
     zone.setAttribute("aria-valuenow", (value / 10).toFixed(1));
-    zone.setAttribute("aria-valuetext", (value / 10).toFixed(1) + __WEBUI_TEXT__("runtime.g_2"));
+    zone.setAttribute("aria-valuetext", R.withUnit(readout.textContent, R.UNIT.g));
     limitMin.hidden = value > lo;
     limitMax.hidden = value < hi;
-    def.textContent = (openValue / 10).toFixed(1);
+    def.textContent = R.num(openValue / 10, 1);
     resetBtn.classList.toggle("show", value !== openValue);
     doneBtn.disabled = value === openValue;
   };
@@ -894,11 +895,8 @@ function initQuickWeight() {
   });
   return { open, close };
 }
+// "ON" or "OFF", with a star while the cloud has not confirmed it, or "—".
 function laMarzoccoPower(m) {
-  const p = m?.quality === "optimistic" && (m.optimisticOn ? "ON" : m.optimisticOff ? "OFF" : "");
-  return p
-    ? p + " - " + __WEBUI_TEXT__("home.optimistic")
-    : ["ON", "OFF"].includes(m?.powerState)
-      ? m.powerState
-      : "—";
+  const p = m?.quality === "optimistic" && (m.optimisticOn ? "ON*" : m.optimisticOff ? "OFF*" : "");
+  return p ? p : ["ON", "OFF"].includes(m?.powerState) ? m.powerState : "—";
 }

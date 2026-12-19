@@ -433,7 +433,7 @@ function updateHeaderSignals(s = {}) {
     battery.dataset.tone = batt;
     battery.style.setProperty("--pct", pct + "%");
   }
-  if (batt && $("bluetoothBatteryPct")) $("bluetoothBatteryPct").textContent = pct + "%";
+  if (batt && $("bluetoothBatteryPct")) $("bluetoothBatteryPct").textContent = percent(pct);
   // The paired companion: an open link lights both racks, a closed link
   // grays them, and a page the companion itself serves keeps one rack lit
   // (its Web UI relay works without the link). A stale snapshot reads as
@@ -704,18 +704,14 @@ function buildQuickSettings() {
 }
 const QUICK_REVERT = ["next_shot", "15m", "30m", "60m", "keep"];
 function quickRevertNote(r, i) {
-  const when =
-    r.overrides && i && i < 4
-      ? __WEBUI_TEXT__("runtime.quick_revert_in").replace(
-          "{n}",
-          Math.max(1, Math.ceil((r.remainingS || 0) / 60)),
-        )
-      : __WEBUI_TEXT__("runtime.quick_revert_when").split("|")[i];
-  return (
-    r.overrides
-      ? __WEBUI_TEXT__("runtime.quick_revert_pending")
-      : __WEBUI_TEXT__("runtime.quick_revert_hint")
-  ).replace("{when}", when);
+  return r.overrides && i && i < 4
+    ? sub(__WEBUI_TEXT__("runtime.quick_revert_in"), [
+        Math.max(1, Math.ceil((r.remainingS || 0) / 60)),
+      ])
+    : (r.overrides
+        ? __WEBUI_TEXT__("runtime.quick_revert_pending")
+        : __WEBUI_TEXT__("runtime.quick_revert_hint")
+      ).split("|")[i];
 }
 let quickNoScaleMode = "warn_once",
   quickStatus = {},
@@ -755,7 +751,7 @@ function updateQuickSettings(s = quickStatus) {
       : on === QUICK_GUARDS.length
         ? __WEBUI_TEXT__("runtime.quick_all_guards_on")
         : on
-          ? __WEBUI_TEXT__("runtime.quick_some_guards_on").replace("{n}", on)
+          ? sub(__WEBUI_TEXT__("runtime.quick_some_guards_on"), [on])
           : __WEBUI_TEXT__("runtime.quick_no_guards_on");
   root.dataset.mode = manual ? "manual" : "weight";
   $("quickSignal").hidden = false;
@@ -864,7 +860,7 @@ function scaleBatteryText(pct) {
       critical: __WEBUI_TEXT__("runtime.battery_critical"),
       empty: __WEBUI_TEXT__("runtime.battery_empty"),
     };
-  return level ? pct + "%" + (words[level] ? " · " + words[level] : "") : "";
+  return level ? percent(pct) + (words[level] ? " · " + words[level] : "") : "";
 }
 // The page sheet's head for a header panel: Quick settings name the stop mode
 // in a pill and the guards' status; the others their title and first value.
@@ -1154,8 +1150,6 @@ function formatWallTimeLocal(unixLocalSec) {
     pad2(d.getUTCSeconds())
   );
 }
-const HUMAN_WD = __WEBUI_TEXT__("runtime.weekdays").split(","),
-  HUMAN_MON = __WEBUI_TEXT__("runtime.months_short").split(",");
 // The controller's UTC now, from its last status (the phone's clock may be
 // wrong); the phone's clock only until a status arrives.
 function deviceUtcSec() {
@@ -1170,33 +1164,38 @@ const deviceLocalSec = () =>
 const daysSince = (l) => Math.floor(deviceLocalSec() / 86400) - Math.floor(l / 86400);
 // The day alone, as History's headings name it.
 function formatHumanDay(l) {
-  const dt = new Date(l * 1e3),
-    now = deviceLocalSec(),
-    n = new Date(now * 1e3),
-    d = daysSince(l);
+  const now = deviceLocalSec(),
+    d = daysSince(l),
+    part = (options) => formatDate(l * 1e3, { ...options, timeZone: "UTC" });
   if (now && d >= 0 && d < 7)
     return d === 0
       ? __WEBUI_TEXT__("runtime.today")
       : d === 1
         ? __WEBUI_TEXT__("runtime.yesterday")
-        : HUMAN_WD[dt.getUTCDay()];
-  if (now && d >= 7 && d < 28) {
-    const w = (d / 7) | 0;
-    return w + (w > 1 ? __WEBUI_TEXT__("runtime.weeks_ago") : __WEBUI_TEXT__("runtime.week_ago"));
-  }
-  return (
-    HUMAN_MON[dt.getUTCMonth()] +
-    " " +
-    dt.getUTCDate() +
-    (now && dt.getUTCFullYear() === n.getUTCFullYear() ? "" : " " + dt.getUTCFullYear())
-  );
+        : part({ weekday: "short" });
+  if (now && d >= 7 && d < 28) return plural(__WEBUI_TEXT__("runtime.weeks_ago"), (d / 7) | 0);
+  const monthDay = { month: "short", day: "numeric" },
+    year = (sec) => new Date(sec * 1e3).getUTCFullYear();
+  return now && year(l) === year(now)
+    ? part(monthDay)
+    : locale.yearPattern
+      ? sub(locale.yearPattern, [part(monthDay), year(l)])
+      : part({ ...monthDay, year: "numeric" });
 }
 // The last week also says the time.
 function formatHumanTime(l) {
   const day = formatHumanDay(l),
     d = daysSince(l);
   return deviceLocalSec() && d >= 0 && d < 7
-    ? sub(__WEBUI_TEXT__("runtime.day_at"), [day, new Date(l * 1e3).toISOString().slice(11, 16)])
+    ? sub(__WEBUI_TEXT__("runtime.day_at"), [
+        day,
+        formatDate(l * 1e3, {
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: locale.hourCycle,
+          timeZone: "UTC",
+        }),
+      ])
     : day;
 }
 function wrapTimeEl(td, r) {
@@ -1218,35 +1217,54 @@ function verdictLabel(v) {
     ] || __WEBUI_TEXT__("runtime.verdict_on_recipe")
   );
 }
-function formatShotEnded(d, verdict) {
+// Why a shot ended, as a key of formatShotEnded's labels; undefined when unknown.
+function shotEndedKind(d, verdict) {
   const k = String(d || "")
     .toLowerCase()
     .replace(/_(failure|timeout)$/, "");
-  if (/^(ext|fast_|slow_)/.test(k)) return verdictLabel(k[0] === "s" ? "slow" : "fast");
+  if (/^(ext|fast_|slow_)/.test(k)) return k[0] === "s" ? "slow" : "fast";
+  if (/^(normal_target|scale_threshold)$/.test(k))
+    return ["fast", "slow"].includes(verdict) ? verdict : "on_recipe";
+  return {
+    paddle: "manual",
+    activator: "manual",
+    physical_override: "manual",
+    auto_to_manual: "scale_lost",
+    cup_removed: "cup_removed",
+    web_stop: "web_stop",
+    web_heartbeat: "web_heartbeat",
+    hard_limit: "hard_limit",
+    global_limit: "hard_limit",
+    wall_limit: "max_time",
+    configured_wall_limit: "max_time",
+    relay_safety: "relay_safety",
+    weight_anomaly: "weight_anomaly",
+    touch_weight_fallback: "sustained_weight",
+  }[k];
+}
+function formatShotEnded(d, verdict) {
+  const kind = shotEndedKind(d, verdict);
   return (
     {
-      paddle: __WEBUI_TEXT__("runtime.manual"),
-      activator: __WEBUI_TEXT__("runtime.manual"),
-      physical_override: __WEBUI_TEXT__("runtime.manual"),
-      normal_target: verdictLabel(verdict),
-      scale_threshold: verdictLabel(verdict),
-      auto_to_manual: __WEBUI_TEXT__("settings.scale_loss_backup"),
+      fast: verdictLabel("fast"),
+      slow: verdictLabel("slow"),
+      on_recipe: verdictLabel(),
+      manual: __WEBUI_TEXT__("runtime.manual"),
+      scale_lost: __WEBUI_TEXT__("settings.scale_loss_backup"),
       cup_removed: __WEBUI_TEXT__("runtime.cup_removed"),
       web_stop: __WEBUI_TEXT__("runtime.web_stop"),
       web_heartbeat: __WEBUI_TEXT__("runtime.web_connection_lost"),
       hard_limit: __WEBUI_TEXT__("runtime.hard_limit"),
-      global_limit: __WEBUI_TEXT__("runtime.hard_limit"),
-      wall_limit: __WEBUI_TEXT__("runtime.max_time"),
-      configured_wall_limit: __WEBUI_TEXT__("runtime.max_time"),
+      max_time: __WEBUI_TEXT__("runtime.max_time"),
       relay_safety: __WEBUI_TEXT__("runtime.relay_safety"),
       weight_anomaly: __WEBUI_TEXT__("runtime.weight_anomaly"),
-      touch_weight_fallback: __WEBUI_TEXT__("runtime.sustained_weight"),
-    }[k] || "—"
+      sustained_weight: __WEBUI_TEXT__("runtime.sustained_weight"),
+    }[kind] || "—"
   );
 }
 function axisLabel(v, u) {
   v = Math.round(+v * 10) / 10;
-  return isFinite(v) ? v + " " + u : "—";
+  return isFinite(v) ? withUnit(num(v), u) : "—";
 }
 // Derive one estimate per distinct accepted endpoint, without resampling weights.
 // Held readings (a hand on the cup) are what the scale showed, not coffee: they
@@ -1522,13 +1540,12 @@ function renderTimezonePreview() {
     refreshTimezonePreview();
     return;
   }
-  preview.textContent =
-    __WEBUI_TEXT__("runtime.timezone_preview_prefix") +
-    formatWallTimeLocal(a.localSec + elapsed) +
-    " (" +
-    formatTzLabel(a.offsetMinutes) +
-    ")" +
-    (a.clockSource === "browser" ? __WEBUI_TEXT__("runtime.timezone_preview_browser") : "");
+  preview.textContent = sub(
+    a.clockSource === "browser"
+      ? __WEBUI_TEXT__("runtime.timezone_preview_browser")
+      : __WEBUI_TEXT__("runtime.timezone_preview"),
+    [formatWallTimeLocal(a.localSec + elapsed), formatTzLabel(a.offsetMinutes)],
+  );
 }
 
 async function refreshTimezonePreview() {
@@ -1674,7 +1691,7 @@ function updateFirmwareFooter() {
   const fw = firmwareVersion || "—";
   const boot =
     bootId || uiState.shotHistory.bootId ? "#" + (bootId || uiState.shotHistory.bootId) : "—";
-  const text = __WEBUI_TEXT__("runtime.firmware") + fw + " · Boot " + boot;
+  const text = sub(__WEBUI_TEXT__("runtime.firmware_boot"), [fw, boot]);
   const el = $("firmwareFooter");
   if (el) el.textContent = text;
   const inactive = $("inactiveFirmware");
@@ -1949,11 +1966,7 @@ async function renameScale() {
 function formatPreferredScale(s) {
   const pauseMs = (s.scale && s.scale.macCachePauseRemainingMs) || 0;
   if (pauseMs > 0)
-    return (
-      __WEBUI_TEXT__("runtime.waiting") +
-      Math.ceil(pauseMs / 1000) +
-      __WEBUI_TEXT__("runtime.s_before_looking_for_a_scale")
-    );
+    return sub(__WEBUI_TEXT__("runtime.waiting_to_look_for_a_scale"), [Math.ceil(pauseMs / 1000)]);
   const name = scaleDisplayName(s.scale);
   if (name) return name;
   if (s.scale?.preferredMac) return __WEBUI_TEXT__("runtime.unknown_2");
@@ -1970,7 +1983,7 @@ function formatScaleWeight(s) {
       : typeof s.scale.currentWeightG === "number"
         ? s.scale.currentWeightG
         : null;
-  return w === null ? "—" : fixed(w) + __WEBUI_TEXT__("runtime.g_2");
+  return w === null ? "—" : withUnit(fixed(w), UNIT.g);
 }
 function formatScaleStatus(s) {
   const sc = s.scale || {};
@@ -2008,14 +2021,14 @@ function formatCupWeight(s) {
     : c.present === false
       ? __WEBUI_TEXT__("runtime.absent")
       : c.present && c.weightValid === true && Number.isFinite(c.weightG)
-        ? "≈ " + fixed(c.weightG) + __WEBUI_TEXT__("runtime.g_2")
+        ? "≈ " + withUnit(fixed(c.weightG), UNIT.g)
         : "—";
 }
 function formatCupAccessory(s) {
   const c = s.cupPresence || {};
   return s.scale?.available && s.scale.streamState === "FRESH"
     ? c.accessory === "present" && typeof c.accessoryG === "number"
-      ? fixed(c.accessoryG) + __WEBUI_TEXT__("runtime.g_2")
+      ? withUnit(fixed(c.accessoryG), UNIT.g)
       : {
           off: __WEBUI_TEXT__("runtime.off_2"),
           absent: __WEBUI_TEXT__("runtime.absent"),
@@ -2611,9 +2624,6 @@ function formatCommandError(fail, e) {
   if (!detail || fail.indexOf(detail) >= 0) return fail;
   return fail + " " + detail;
 }
-function cn(s) {
-  return __WEBUI_TEXT__("runtime.could_not") + s + ".";
-}
 function commandOkMessage(path, v) {
   return commandMessages(path, v)[0];
 }
@@ -2625,71 +2635,80 @@ function commandMessages(path, v) {
   const hit = {
     "control/rinse": [
       __WEBUI_TEXT__("runtime.rinse_started"),
-      __WEBUI_TEXT__("runtime.start_rinse"),
+      __WEBUI_TEXT__("runtime.could_not_start_rinse"),
     ],
-    "control/stop": [__WEBUI_TEXT__("runtime.shot_stopped"), __WEBUI_TEXT__("runtime.stop_shot")],
+    "control/stop": [
+      __WEBUI_TEXT__("runtime.shot_stopped"),
+      __WEBUI_TEXT__("runtime.could_not_stop_shot"),
+    ],
     "control/paddle": [
       __WEBUI_TEXT__("runtime.shot_started"),
-      __WEBUI_TEXT__("runtime.start_shot"),
+      __WEBUI_TEXT__("runtime.could_not_start_shot"),
     ],
     "control/force-pulse": [
       __WEBUI_TEXT__("runtime.switch_pulse_sent"),
-      __WEBUI_TEXT__("runtime.send_switch_pulse"),
+      __WEBUI_TEXT__("runtime.could_not_send_switch_pulse"),
     ],
     "control/restart": [
       __WEBUI_TEXT__("runtime.restart_after_the_shot"),
-      __WEBUI_TEXT__("runtime.restart_the_controller"),
+      __WEBUI_TEXT__("runtime.could_not_restart_the_controller"),
     ],
-    "time/sync": [__WEBUI_TEXT__("runtime.time_sync_started"), __WEBUI_TEXT__("runtime.sync_time")],
+    "time/sync": [
+      __WEBUI_TEXT__("runtime.time_sync_started"),
+      __WEBUI_TEXT__("runtime.could_not_sync_time"),
+    ],
     "scale/preferred/clear": [
       __WEBUI_TEXT__("runtime.preferred_scale_cleared"),
-      __WEBUI_TEXT__("runtime.clear_preferred_scale"),
+      __WEBUI_TEXT__("runtime.could_not_clear_preferred_scale"),
     ],
     "calibration/reset": [
       __WEBUI_TEXT__("runtime.learned_stop_offset_reset"),
-      __WEBUI_TEXT__("runtime.reset_learned_stop_offset"),
+      __WEBUI_TEXT__("runtime.could_not_reset_learned_stop_offset"),
     ],
     "diagnostic/reset-history": [
       __WEBUI_TEXT__("runtime.reset_history_cleared"),
-      __WEBUI_TEXT__("runtime.clear_reset_history"),
+      __WEBUI_TEXT__("runtime.could_not_clear_reset_history"),
     ],
     "factory-reset": [
       __WEBUI_TEXT__("runtime.factory_reset_started"),
-      __WEBUI_TEXT__("runtime.restore_factory_settings_check_diagnostic"),
+      __WEBUI_TEXT__("runtime.could_not_restore_factory_settings_check_diagnostic"),
     ],
     "device/password": [
       __WEBUI_TEXT__("runtime.device_password_changed"),
-      __WEBUI_TEXT__("runtime.change_device_password"),
+      __WEBUI_TEXT__("runtime.could_not_change_device_password"),
     ],
   }[path.slice(8)];
   if (path.slice(8) === "control/state-override")
     return v.state === "on"
-      ? [__WEBUI_TEXT__("runtime.inferred_brewing"), cn(__WEBUI_TEXT__("runtime.set_brewing"))]
-      : [__WEBUI_TEXT__("runtime.inferred_idle"), cn(__WEBUI_TEXT__("runtime.set_idle"))];
-  if (hit) return [hit[0], cn(hit[1])];
+      ? [
+          __WEBUI_TEXT__("runtime.inferred_brewing"),
+          __WEBUI_TEXT__("runtime.could_not_set_brewing"),
+        ]
+      : [__WEBUI_TEXT__("runtime.inferred_idle"), __WEBUI_TEXT__("runtime.could_not_set_idle")];
+  if (hit) return hit;
   if (path.endsWith("/diagnostic/profiler"))
     return v.enabled
       ? [
           __WEBUI_TEXT__("runtime.task_profiler_started"),
-          cn(__WEBUI_TEXT__("runtime.start_the_task_profiler")),
+          __WEBUI_TEXT__("runtime.could_not_start_the_task_profiler"),
         ]
       : [
           __WEBUI_TEXT__("runtime.task_profiler_stopped"),
-          cn(__WEBUI_TEXT__("runtime.stop_the_task_profiler")),
+          __WEBUI_TEXT__("runtime.could_not_stop_the_task_profiler"),
         ];
   if (path.endsWith("/diagnostic/scale-profile")) {
     const m = {
       start: [
         __WEBUI_TEXT__("runtime.scale_profile_started"),
-        cn(__WEBUI_TEXT__("runtime.start_the_scale_profile")),
+        __WEBUI_TEXT__("runtime.could_not_start_the_scale_profile"),
       ],
       stop: [
         __WEBUI_TEXT__("runtime.scale_profile_stopped"),
-        cn(__WEBUI_TEXT__("runtime.stop_the_scale_profile")),
+        __WEBUI_TEXT__("runtime.could_not_stop_the_scale_profile"),
       ],
       delete: [
         __WEBUI_TEXT__("runtime.scale_profile_deleted"),
-        cn(__WEBUI_TEXT__("runtime.delete_the_scale_profile")),
+        __WEBUI_TEXT__("runtime.could_not_delete_the_scale_profile"),
       ],
     };
     const x = m[v.action];
@@ -2699,57 +2718,72 @@ function commandMessages(path, v) {
     return v.action === "forget"
       ? [
           __WEBUI_TEXT__("runtime.wi_fi_forgotten_restarting"),
-          cn(__WEBUI_TEXT__("runtime.forget_wi_fi")),
+          __WEBUI_TEXT__("runtime.could_not_forget_wi_fi"),
         ]
       : [
           __WEBUI_TEXT__("runtime.wi_fi_settings_saved_restarting"),
-          cn(__WEBUI_TEXT__("runtime.save_wi_fi_settings")),
+          __WEBUI_TEXT__("runtime.could_not_save_wi_fi_settings"),
         ];
   if (path.endsWith("/presets")) {
     const x = {
-      save: [__WEBUI_TEXT__("runtime.preset_saved"), __WEBUI_TEXT__("runtime.save_preset")],
-      apply: [__WEBUI_TEXT__("runtime.preset_applied"), __WEBUI_TEXT__("runtime.apply_preset")],
-      new: [__WEBUI_TEXT__("runtime.preset_created"), __WEBUI_TEXT__("runtime.create_preset")],
+      save: [
+        __WEBUI_TEXT__("runtime.preset_saved"),
+        __WEBUI_TEXT__("runtime.could_not_save_preset"),
+      ],
+      apply: [
+        __WEBUI_TEXT__("runtime.preset_applied"),
+        __WEBUI_TEXT__("runtime.could_not_apply_preset"),
+      ],
+      new: [
+        __WEBUI_TEXT__("runtime.preset_created"),
+        __WEBUI_TEXT__("runtime.could_not_create_preset"),
+      ],
       duplicate: [
         __WEBUI_TEXT__("runtime.preset_duplicated"),
-        __WEBUI_TEXT__("runtime.duplicate_preset"),
+        __WEBUI_TEXT__("runtime.could_not_duplicate_preset"),
       ],
-      rename: [__WEBUI_TEXT__("runtime.preset_renamed"), __WEBUI_TEXT__("runtime.rename_preset")],
-      delete: [__WEBUI_TEXT__("runtime.preset_deleted"), __WEBUI_TEXT__("runtime.delete_preset")],
+      rename: [
+        __WEBUI_TEXT__("runtime.preset_renamed"),
+        __WEBUI_TEXT__("runtime.could_not_rename_preset"),
+      ],
+      delete: [
+        __WEBUI_TEXT__("runtime.preset_deleted"),
+        __WEBUI_TEXT__("runtime.could_not_delete_preset"),
+      ],
       restore_factory_recipe: [
         __WEBUI_TEXT__("runtime.factory_recipe_restored"),
-        __WEBUI_TEXT__("runtime.restore_factory_recipe"),
+        __WEBUI_TEXT__("runtime.could_not_restore_factory_recipe"),
       ],
       restore_factory_values: [
         __WEBUI_TEXT__("runtime.factory_values_restored"),
-        __WEBUI_TEXT__("runtime.restore_factory_values"),
+        __WEBUI_TEXT__("runtime.could_not_restore_factory_values"),
       ],
       new_coffee: [
         __WEBUI_TEXT__("runtime.shot_stats_restarted"),
-        __WEBUI_TEXT__("runtime.restart_shot_stats"),
+        __WEBUI_TEXT__("runtime.could_not_restart_shot_stats"),
       ],
     }[v.action];
-    if (x) return [x[0], cn(x[1])];
+    if (x) return x;
   }
   if (path.endsWith("/config")) {
     const keys = Object.keys(v).filter((k) => k !== "baseRevision");
     const level = {
       ringRetainLogLevel: [
         __WEBUI_TEXT__("runtime.log_retain_level_saved"),
-        __WEBUI_TEXT__("runtime.save_log_retain_level"),
+        __WEBUI_TEXT__("runtime.could_not_save_log_retain_level"),
       ],
       serialLogLevel: [
         __WEBUI_TEXT__("runtime.serial_log_level_saved"),
-        __WEBUI_TEXT__("runtime.save_serial_log_level"),
+        __WEBUI_TEXT__("runtime.could_not_save_serial_log_level"),
       ],
     }[keys.length === 1 && keys[0]];
-    if (level) return [level[0], cn(level[1])];
+    if (level) return level;
     return [
       __WEBUI_TEXT__("runtime.shared_settings_saved"),
-      cn(__WEBUI_TEXT__("runtime.save_shared_settings")),
+      __WEBUI_TEXT__("runtime.could_not_save_shared_settings"),
     ];
   }
-  return [__WEBUI_TEXT__("runtime.done"), cn(__WEBUI_TEXT__("runtime.complete_the_request"))];
+  return [__WEBUI_TEXT__("runtime.done"), __WEBUI_TEXT__("runtime.could_not_complete_the_request")];
 }
 {
   const b = $("messageClose");
@@ -2911,13 +2945,10 @@ function beginFirmwareRestartWait(bootId, version) {
   firmwareRestart = { bootId, version, shot: false };
   beginNetworkReconnectWait();
 }
-// When this firmware was built, in this browser's own time and language.
+// When this firmware was built, in this browser's own time.
 const firmwareBuilt = (s) =>
   s.firmwareBuiltAt > 0
-    ? new Date(s.firmwareBuiltAt * 1e3).toLocaleString(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      })
+    ? formatDate(s.firmwareBuiltAt * 1e3, { dateStyle: "medium", timeStyle: "short" })
     : "";
 const FW_RESULT_KEY = "obbwFwResult";
 // What this browser flashed, for the result card; null when nothing was. It
@@ -3264,15 +3295,12 @@ async function apiBinary(path, onProgress, cache = "no-store") {
       } catch {
         // A non-JSON error body still reports the HTTP status below.
       }
-      throw Object.assign(
-        new Error(errorText(data, __WEBUI_TEXT__("runtime.http") + response.status)),
-        {
-          status: response.status,
-          code: data.error,
-          reason: data.reason || "",
-          params: data.params || null,
-        },
-      );
+      throw Object.assign(new Error(errorText(data, "HTTP " + response.status)), {
+        status: response.status,
+        code: data.error,
+        reason: data.reason || "",
+        params: data.params || null,
+      });
     }
     if (!onProgress || !response.body) return await response.blob();
     const reader = response.body.getReader(),
@@ -3357,7 +3385,7 @@ async function api(path, options = {}) {
     if (data.error === "UI_TAKEN_OVER") deactivateWebUi("takeover");
     if (data.error === "AUTH_REQUIRED") showSignIn(true);
     if (data.error === "COMPANION_NOT_PAIRED") openCompanionPairing();
-    const err = new Error(errorText(data, __WEBUI_TEXT__("runtime.http") + response.status));
+    const err = new Error(errorText(data, "HTTP " + response.status));
     err.code = data.error || "";
     err.reason = data.reason || "";
     err.params = data.params || null;
@@ -3837,8 +3865,9 @@ let pairShownId = 0,
   pairTimer = 0;
 function paintPairExpiry() {
   const left = Math.max(0, Math.ceil((pairUntil - Date.now()) / 1000));
-  $("pairExpires").textContent =
-    __WEBUI_TEXT__("runtime.pairing_expires_in") + Math.floor(left / 60) + ":" + pad2(left % 60);
+  $("pairExpires").textContent = sub(__WEBUI_TEXT__("runtime.pairing_expires_in"), [
+    Math.floor(left / 60) + ":" + pad2(left % 60),
+  ]);
 }
 function applyPairingPrompt(access) {
   const dialog = $("pairDialog");
@@ -4132,7 +4161,7 @@ function updateBbwControls() {
       ? uiState.bbwReadback
       : null;
   const use = c && c.bbwEwmaOffsetG;
-  $("learnedOffsetG").textContent = typeof use === "number" ? use.toFixed(2) : "—";
+  $("learnedOffsetG").textContent = typeof use === "number" ? num(use, 2) : "—";
   renderSettings(c);
   if (c && c.bbwPresetId !== dripFieldsPresetId) {
     dripFieldsPresetId = c.bbwPresetId;
@@ -4247,7 +4276,55 @@ function formNumber(id) {
   const v = Number(el.value);
   return Number.isFinite(v) ? v : NaN;
 }
-const sub = (t, vals) => t.replace(/\{(\d)\}/g, (_, i) => vals[+i]);
+// Figures, dates and plurals in the page's language: docs/LOCALIZATION.md.
+// Exports, form values, SVG and CSS keep plain toFixed and ISO dates.
+const locale = __WEBUI_LOCALE__,
+  localeTag = locale.intl || locale.locale,
+  // The reader's own regional variant of the language orders dates their way.
+  dateTag =
+    navigator.languages?.find((l) => l.split("-")[0] === localeTag.split("-")[0]) || localeTag,
+  numberingSystem = locale.numbering || "latn",
+  numberFormat = (options) =>
+    new Intl.NumberFormat(localeTag, { numberingSystem, useGrouping: false, ...options }),
+  // What each character of a plain figure is written as, the decimal mark last.
+  figures = Array.from({ length: 10 }, (_, i) => numberFormat().format(i)).concat(
+    numberFormat()
+      .formatToParts(0.5)
+      .find((p) => p.type === "decimal").value,
+  ),
+  percentText = numberFormat({ style: "percent" }).format(0).replace(figures[0], "{0}"),
+  pluralRules = new Intl.PluralRules(localeTag),
+  dateFormats = {},
+  UNIT = {
+    g: __WEBUI_TEXT__("runtime.g"),
+    s: __WEBUI_TEXT__("runtime.s"),
+    gPerS: __WEBUI_TEXT__("runtime.g_per_s"),
+    ms: __WEBUI_TEXT__("runtime.ms"),
+    kib: __WEBUI_TEXT__("runtime.kib"),
+  };
+// Rounds exactly as toFixed, so a figure reads the same in every language.
+const num = (v, places) =>
+  (places === undefined ? String(v) : v.toFixed(places)).replace(
+    /[\d.]/g,
+    (c) => figures[c === "." ? 10 : c],
+  );
+// Fills a text's {0}, {1}… from a list, or its {name}s from an object; numbers
+// are written as figures.
+const sub = (t, vals) =>
+  t.replace(/\{(\w+)\}/g, (_, i) => (typeof vals[i] === "number" ? num(vals[i]) : vals[i]));
+// The form of a counted text for n, which is its {0}; later values follow.
+const plural = (forms, n, ...vals) =>
+  sub(forms[pluralRules.select(n)] || forms.other, [n, ...vals]);
+const percent = (v) => sub(percentText, [v]);
+const unitSpace = locale.unitSpace ?? " ";
+const withUnit = (v, unit) => v + unitSpace + unit;
+// The same as HTML, with the unit set small.
+const smallUnit = (v, unit) => `${v}<small>${unitSpace}${unit}</small>`;
+function formatDate(at, options) {
+  const key = JSON.stringify(options);
+  dateFormats[key] ??= new Intl.DateTimeFormat(dateTag, { numberingSystem, ...options });
+  return dateFormats[key].format(at);
+}
 // Rounds as the decimal reads: 36.05 g is the double 36.0499…, which toFixed(1)
 // and Math.round(v * 10) push down to 36.0 while the firmware rounds it up.
 // The nudge absorbs only that representation error.
@@ -4256,7 +4333,7 @@ function roundTo(v, places = 1) {
   return (Math.sign(v) * Math.round(Math.abs(v) * p + 1e-7)) / p;
 }
 function fixed(v, places = 1) {
-  return roundTo(v, places).toFixed(places);
+  return num(roundTo(v, places), places);
 }
 // The ratio a linked recipe holds, read from its 0.1 g fields: the simplest,
 // to three decimals, that explains them in either direction (35.9 g from
@@ -4404,7 +4481,7 @@ function renderPresetCards(targetId) {
 // and Manual (timer only) none.
 function guardRuleRows(m) {
   if (!m || m.mode === "empty") return [];
-  const g = (v) => (Number.isFinite(v) ? axisLabel(v, "g") : "—"),
+  const g = (v) => (Number.isFinite(v) ? axisLabel(v, UNIT.g) : "—"),
     b = (v) => `<b>${g(v)}</b>`,
     also = (text) => `<span class="guardAlso">${text}</span>`,
     row = (c, icon, n, r) => {
@@ -5011,7 +5088,7 @@ function paceStartNote(m) {
       : m.firstDrop > 0
         ? __WEBUI_TEXT__("runtime.graph_start_others")
         : __WEBUI_TEXT__("runtime.graph_start_none"),
-    [m.firstDrop.toFixed(1)],
+    [num(m.firstDrop, 1)],
   );
 }
 // Reference pace (illustrative shape): a shot that reaches the target at tArr
@@ -5135,7 +5212,7 @@ function presetGraph(host, m, x = {}) {
     lastR = -99;
   for (let v = 0; v <= top; v += step) {
     grid += `<path class="rvGrid" d="M${L} ${f(Y(v))}H${R}"/>`;
-    marks += label(L - 4, Y(v) + 3, v + __WEBUI_TEXT__("runtime.g_2"), "", "end");
+    marks += label(L - 4, Y(v) + 3, withUnit(num(v), UNIT.g), "", "end");
   }
   (tens
     ? Array.from({ length: Math.floor(tMax / 10) + 1 }, (_, i) => i * 10)
@@ -5145,7 +5222,7 @@ function presetGraph(host, m, x = {}) {
     // of "0 g"), like the shot charts; a tick that would spill past the SVG
     // ends at its edge; a tick that would overlap the previous one is dropped
     // (never the last). Widths are estimated at ~6.5 px per 11 px glyph.
-    const s = n(t) + " s",
+    const s = withUnit(num(n(t)), UNIT.s),
       w = s.length * 6.5,
       edge = X(t) + w / 2 > W - 1,
       x0 = edge ? W - 1 - w : i ? X(t) - w / 2 : X(t);
@@ -5286,7 +5363,7 @@ function flowLayer(flow, X, L, R, top, bottom) {
     [max / 2, max]
       .map(
         (v) =>
-          `<path class="rvGrid rvFlowGrid" d="M${L} ${Y(v)}H${R}"/><text class="rvLbl rvHalo" x="${R - 2}" y="${Y(v) - 3}" text-anchor="end">${v + __WEBUI_TEXT__("runtime.g_s")}</text>`,
+          `<path class="rvGrid rvFlowGrid" d="M${L} ${Y(v)}H${R}"/><text class="rvLbl rvHalo" x="${R - 2}" y="${Y(v) - 3}" text-anchor="end">${withUnit(num(v), UNIT.gPerS)}</text>`,
       )
       .join("")
   );
@@ -5433,7 +5510,7 @@ function positionPresetScrub(host) {
       stop >= m.wall
         ? __WEBUI_TEXT__("runtime.max_time")
         : verdictLabel(tArr < m.t1 - 0.5 ? "fast" : tArr > m.t2 + 0.5 ? "slow" : "on_recipe"),
-    values = [+m.goal.toFixed(1), tArr.toFixed(1), verdict, w.toFixed(1), stop.toFixed(1)],
+    values = [+m.goal.toFixed(1), num(tArr, 1), verdict, num(w, 1), num(stop, 1)],
     text = sub(
       Math.abs(w - m.goal) < 0.05
         ? __WEBUI_TEXT__("runtime.graph_readout_target")
@@ -5562,7 +5639,7 @@ function updateRuleChartFromStatus(s) {
 }
 
 function ms(m, n) {
-  return m != null ? (m / 1000).toFixed(n) : "—";
+  return m != null ? num(m / 1000, n) : "—";
 }
 let homeFrame = null,
   homeStale = true,
@@ -6233,7 +6310,7 @@ function revealShotClockFinish() {
     );
   };
   if (!f.animation)
-    return Math.abs(ms(f.elapsed, 1) - ms(shotFrame.card.elapsedMs, 1)) < 0.15
+    return Math.abs(f.elapsed - shotFrame.card.elapsedMs) < 150
       ? void (shotClockFinish = null)
       : fade(1, revealShotClockFinish);
   if (f.animation.playState !== "finished") return;
@@ -6268,7 +6345,7 @@ function scheduleShotClock() {
       paintUiStream();
       return;
     }
-    heroNum(shotClock.id, ms(elapsed, 1) + __WEBUI_TEXT__("runtime.s_2"));
+    heroNum(shotClock.id, ms(elapsed, 1), UNIT.s);
     if (shotFsActive) liveShotNums(true);
     scheduleShotClock();
   });
@@ -6764,8 +6841,8 @@ function heroSlide(r, mode) {
         : r.cutLineG > 0 && r.cutLineG < r.goalG
           ? __WEBUI_TEXT__("runtime.cut_stopped_early")
           : "",
-    num = (v, u, c = "") =>
-      Number.isFinite(v) ? `<b class="${c}">${fixed(Math.max(0, v))}<small>${u}</small></b>` : "";
+    figure = (v, u, c = "") =>
+      Number.isFinite(v) ? `<b class="${c}">${smallUnit(fixed(Math.max(0, v)), u)}</b>` : "";
   s.className = "shotHero heroSlide";
   // The deck's cards take the hero's own look and colour rules.
   s.dataset.hero = mode;
@@ -6787,11 +6864,7 @@ function heroSlide(r, mode) {
         : __WEBUI_TEXT__("home.hero_last_shot")
   }</span><span>${r.presetName ? " · " + escHtml(r.presetName) : ""}</span>${
     cut ? `<span class="heroPills"><span class="heroPill">${cut}</span></span>` : ""
-  }</p><div class="heroNums">${num(r.durationS, __WEBUI_TEXT__("runtime.s_2"), "heroTime")}${num(
-    r.avgFlowGS,
-    __WEBUI_TEXT__("runtime.g_s"),
-    "heroFlow",
-  )}<p class="heroNum">${num(r.actualG, __WEBUI_TEXT__("runtime.g_2"))}</p></div><div class="heroChart${mode === "technical" ? " shotPresetChart" : ""}" role="img"></div></div>`;
+  }</p><div class="heroNums">${figure(r.durationS, UNIT.s, "heroTime")}${figure(r.avgFlowGS, UNIT.gPerS, "heroFlow")}<p class="heroNum">${figure(r.actualG, UNIT.g)}</p></div><div class="heroChart${mode === "technical" ? " shotPresetChart" : ""}" role="img"></div></div>`;
   return s;
 }
 function renderHeroDeck() {
@@ -7059,7 +7132,7 @@ function offlineViewNote() {
   const at = offlineCopy()?.at;
   message(
     sub(__WEBUI_TEXT__("runtime.offline_view_note"), [
-      at ? new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—",
+      at ? formatDate(at, { dateStyle: "medium", timeStyle: "short" }) : "—",
     ]),
   );
 }
@@ -7249,25 +7322,22 @@ function renderShotHero(d) {
   const noScale = d.scaleAvailable === false;
   const label = heroNum(
     "Weight",
-    est !== null
-      ? "~" + est + __WEBUI_TEXT__("runtime.g_2")
+    ...(est !== null
+      ? ["~" + num(est), UNIT.g]
       : sl && sl.state === "finished"
-        ? __WEBUI_TEXT__("runtime.weight_unknown")
+        ? [__WEBUI_TEXT__("runtime.weight_unknown")]
         : noScale
-          ? ms(d.clockMs, 1) + __WEBUI_TEXT__("runtime.s_2")
+          ? [ms(d.clockMs, 1), UNIT.s]
           : wt === null
-            ? "—"
-            : fixed(wt) + __WEBUI_TEXT__("runtime.g_2"),
+            ? ["—"]
+            : [fixed(wt), UNIT.g]),
   );
   const chip = (id, v) => {
     const e = $("shotHero" + id);
     e.hidden = !v;
     e.textContent = v || "";
   };
-  heroNum(
-    "Elapsed",
-    (!noScale || est !== null) && ms(d.clockMs, 1) + __WEBUI_TEXT__("runtime.s_2"),
-  );
+  heroNum("Elapsed", (!noScale || est !== null) && ms(d.clockMs, 1), UNIT.s);
   // Live flow: the chart's own, averaged over its last second; none during a
   // touch hold or once stale. A finished shot shows its average.
   const fi = model ? model.flowCurve.findLastIndex(Number.isFinite) : -1,
@@ -7284,13 +7354,13 @@ function renderShotHero(d) {
   // A finished card fades the live flow into its average; the finalize window,
   // with no average yet, keeps the last live flow on the card.
   const fe = $("shotHeroFlow"),
-    ft = Number.isFinite(flow) && Math.max(0, flow).toFixed(1) + __WEBUI_TEXT__("runtime.g_s");
+    ft = Number.isFinite(flow) && num(Math.max(0, flow), 1);
   if (d.live && ft) heroLive.flow = ft;
   const ftHold = ft || (d.holdLive && heroLive.flow) || "";
   heroFadeSwap(
     fe,
-    () => heroNum("Flow", ftHold),
-    !d.live && ftHold !== (!fe.hidden && fe.textContent),
+    () => heroNum("Flow", ftHold, UNIT.gPerS),
+    !d.live && (ftHold && withUnit(ftHold, UNIT.gPerS)) !== (!fe.hidden && fe.textContent),
   );
   chip("Touch", !noScale && d.live && d.touchHold && __WEBUI_TEXT__("home.hero_touch_hold"));
   // Pills say how the cut line ended the shot when not at the target.
@@ -7391,18 +7461,19 @@ function renderShotHero(d) {
   if (shotFsActive) renderLiveShot(d, model, noScale ? null : m, tint);
 }
 // Hero numbers swap with a quick fade; a value arriving mid-fade replaces the pending one.
-// Numbers keep their full text; a trailing unit is set smaller. Unchanged
-// values (the per-frame clock) leave the DOM alone.
-function heroNum(id, v) {
+// Numbers keep their full text; a unit is set smaller. Unchanged values (the
+// per-frame clock) leave the DOM alone.
+function heroNum(id, v, unit) {
   const e = $("shotHero" + id),
-    [, n, u = ""] = /^(.*\d)(\s?(?:g\/s|[gs]))$/.exec(v || "") || [0, v || ""];
+    text = v ? (unit ? withUnit(v, unit) : v) : "";
   e.hidden = !v;
-  if (e.textContent === n + u) return v;
+  if (e.textContent === text) return text;
   const pill = id === "Elapsed" && $("heroDeckDots")?.firstChild;
-  if (pill) pill.textContent = n + u;
-  e.replaceChildren(n);
-  if (u) e.append(Object.assign(document.createElement("small"), { textContent: u }));
-  return v;
+  if (pill) pill.textContent = text;
+  e.replaceChildren(v || "");
+  if (v && unit)
+    e.append(Object.assign(document.createElement("small"), { textContent: unitSpace + unit }));
+  return text;
 }
 function heroFadeSwap(e, set, fade) {
   if (e.fade) return void (e.fade.set = set);
@@ -7507,7 +7578,7 @@ function heroStateText(d, tint, m, el, mode) {
   const suffix = note ? " · " + note : "";
   if (tint !== "slow") {
     if (tint === "on_recipe" && mode === "forecast" && d.tintPct >= 50 && d.fcEndMs > 0)
-      return "~" + ms(d.fcEndMs, 0) + __WEBUI_TEXT__("runtime.s_2") + suffix;
+      return "~" + withUnit(ms(d.fcEndMs, 0), UNIT.s) + suffix;
     return null; // caller falls back to the stock labels
   }
   const q = d.averageFlowGps,
@@ -7693,7 +7764,7 @@ function placeHeroCursor(host) {
   g.children[1].setAttribute("cy", v.Y(w).toFixed(2));
   placePill(
     g.children[2],
-    sub(__WEBUI_TEXT__("runtime.shot_cursor_pill"), [t.toFixed(1), w.toFixed(1)]),
+    sub(__WEBUI_TEXT__("runtime.shot_cursor_pill"), [num(t, 1), num(w, 1)]),
     v.X(t),
     v.Y(w),
   );
@@ -7768,10 +7839,7 @@ function renderHeroChart(host, model, m, goal, label, d) {
       `</g><path d="${path(line)}" fill="none" ${stroke} stroke-opacity=".7" stroke-width="1.5" stroke-dasharray="4 3"/>`;
     // A faint hatch over the no-cut delay.
     hatch.style.width = X(m.prot).toFixed(2) + "%";
-    over.push(
-      put("xl", String(m.t1), X(m.t1)),
-      put("xl", m.t2 + __WEBUI_TEXT__("runtime.s_2"), X(m.t2)),
-    );
+    over.push(put("xl", num(m.t1), X(m.t1)), put("xl", withUnit(num(m.t2), UNIT.s), X(m.t2)));
     // The upper and lower holds are named where the cut line holds them.
     if (m.mode === "active" && m.ceil > m.goal)
       over.push(
@@ -7952,7 +8020,7 @@ function liveShotNums(on) {
 // chart's flows, and the previous shots of the hero deck. A finished shot
 // lists its facts in place of the tiles.
 function liveShotDash(d, model, m) {
-  const num = (v, u) => (Number.isFinite(v) ? fixed(v) + `<small>${u}</small>` : "—"),
+  const figure = (v, u) => (Number.isFinite(v) ? smallUnit(fixed(v), u) : "—"),
     strong = (v, signed) => `<strong>${(signed && v >= 0 ? "+" : "") + fixed(v)}</strong>`,
     tile = (label, v, s = "") =>
       `<p class="lsCard"><small>${label}</small><b>${v}</b><span>${s}</span></p>`,
@@ -7977,7 +8045,7 @@ function liveShotDash(d, model, m) {
     ? ""
     : d?.live && w !== null
       ? sub(__WEBUI_TEXT__("shell.live_to_go"), [strong(Math.max(0, goal - w))])
-      : sub(__WEBUI_TEXT__("runtime.graph_target"), [goal.toFixed(1)]) +
+      : sub(__WEBUI_TEXT__("runtime.graph_target"), [num(goal, 1)]) +
         (done && w !== null ? " " + strong(w - goal, true) : "");
   $("liveShotRatioNow").textContent = ratio;
   $("liveShotEnds").innerHTML =
@@ -8004,15 +8072,21 @@ function liveShotDash(d, model, m) {
         ),
       ) + "%";
   $("liveShotWindow").innerHTML = m?.t1
-    ? `<span>${m.t1} s</span><span>${__WEBUI_TEXT__("shell.live_window")}</span><span>${m.t2} s</span>`
+    ? [
+        withUnit(num(m.t1), UNIT.s),
+        __WEBUI_TEXT__("shell.live_window"),
+        withUnit(num(m.t2), UNIT.s),
+      ]
+        .map((text) => `<span>${text}</span>`)
+        .join("")
     : "";
   tiles.classList.toggle("done", done);
   tiles.innerHTML = done
-    ? tile(__WEBUI_TEXT__("runtime.avg_flow"), num(d.averageFlowGps, " g/s")) +
-      tile(__WEBUI_TEXT__("runtime.max_flow"), num(peak, " g/s")) +
+    ? tile(__WEBUI_TEXT__("runtime.avg_flow"), figure(d.averageFlowGps, UNIT.gPerS)) +
+      tile(__WEBUI_TEXT__("runtime.max_flow"), figure(peak, UNIT.gPerS)) +
       tile(__WEBUI_TEXT__("runtime.ratio"), ratio || "—") +
-      tile(__WEBUI_TEXT__("runtime.drip"), num(w === null ? NaN : w - cutCg / 100, " g")) +
-      tile(__WEBUI_TEXT__("admin.first_drop"), num(drop, " s")) +
+      tile(__WEBUI_TEXT__("runtime.drip"), figure(w === null ? NaN : w - cutCg / 100, UNIT.g)) +
+      tile(__WEBUI_TEXT__("admin.first_drop"), figure(drop, UNIT.s)) +
       tile(
         __WEBUI_TEXT__("shell.live_last_shots"),
         heroDeck.older?.map((r) => Math.round(r.durationS)).join(" · ") || "—",
@@ -8020,7 +8094,7 @@ function liveShotDash(d, model, m) {
     : tile(__WEBUI_TEXT__("shell.flow"), heroCopy(!!d, "Flow")) +
       tile(
         __WEBUI_TEXT__("runtime.max_flow"),
-        num(peak, " g/s"),
+        figure(peak, UNIT.gPerS),
         peak
           ? sub(__WEBUI_TEXT__("shell.live_at"), [
               strong(d.wAtMs[model.flowCurve.indexOf(peak)] / 1e3 - 0.5),
@@ -8036,7 +8110,7 @@ function liveShotDash(d, model, m) {
       ) +
       tile(
         __WEBUI_TEXT__("admin.first_drop"),
-        num(drop, " s"),
+        figure(drop, UNIT.s),
         prev?.firstDropS ? sub(__WEBUI_TEXT__("shell.live_last"), [strong(prev.firstDropS)]) : "",
       );
 }
@@ -8058,11 +8132,8 @@ function grindHintView(p) {
       cls: { checking: "isCheck", vary: "isSpread" }[h.state] || (fine ? "isFast" : "isSlow"),
       level: at(level),
       band: [at(c - h.bandS), 100 - at(c + h.bandS)],
-      axis: [n(t1) + " s", n(c), n(t2) + " s"],
-      shots:
-        h.shots === 1
-          ? __WEBUI_TEXT__("runtime.grind_shots_one")
-          : sub(__WEBUI_TEXT__("runtime.grind_shots"), [h.shots]),
+      axis: [withUnit(num(n(t1)), UNIT.s), num(n(c)), withUnit(num(n(t2)), UNIT.s)],
+      shots: plural(__WEBUI_TEXT__("runtime.grind_shots"), h.shots),
       relearn: h.state !== "checking",
     };
   if (h.state === "vary")
@@ -8120,7 +8191,7 @@ function grindHintView(p) {
     text:
       h.shots === 1
         ? sub(__WEBUI_TEXT__("runtime.grind_text_one"), [n(p.goalWeightG), n(level), n(t1), n(t2)])
-        : sub(__WEBUI_TEXT__("runtime.grind_text"), [h.shots, n(level), n(t1), n(t2), n(c)]),
+        : plural(__WEBUI_TEXT__("runtime.grind_text"), h.shots, n(level), n(t1), n(t2), n(c)),
   });
 }
 function renderHomeCards() {
@@ -8162,7 +8233,7 @@ function renderHomeCards() {
 async function startNewCoffee(id = presetState.activeId) {
   const p = presetState.items.find((x) => x.id === id),
     text =
-      p && sub(__WEBUI_TEXT__("settings.new_coffee_confirm"), [p.name, p.shotStats?.total || 0]);
+      p && plural(__WEBUI_TEXT__("settings.new_coffee_confirm"), p.shotStats?.total || 0, p.name);
   if (p && (await askConfirm(text, __WEBUI_TEXT__("settings.new_coffee"))))
     command("/api/v1/presets", { action: "new_coffee", id });
 }
@@ -8193,7 +8264,7 @@ function shotStatsLine(p) {
   const st = p && p.shotStats,
     n = (v) => +(+v).toFixed(1);
   return st && st.n >= 3
-    ? sub(__WEBUI_TEXT__("runtime.shot_stats_line"), [st.n, n(st.minS), n(st.maxS), n(st.medianS)])
+    ? plural(__WEBUI_TEXT__("runtime.shot_stats_line"), st.n, n(st.minS), n(st.maxS), n(st.medianS))
     : "";
 }
 function clearShotHero() {
@@ -8558,7 +8629,7 @@ function cleanAgo(utc) {
     ? __WEBUI_TEXT__("runtime.clean_today")
     : days < 2
       ? __WEBUI_TEXT__("runtime.clean_yesterday")
-      : sub(__WEBUI_TEXT__("runtime.clean_days_ago"), [days]);
+      : plural(__WEBUI_TEXT__("runtime.clean_days_ago"), days);
 }
 // One frame of the sheet: head and body for the firmware's status, or for a
 // client page (intro, stop question, end).
@@ -8645,13 +8716,14 @@ function cleanRender(c, paddleOn) {
     return [
       __WEBUI_TEXT__("runtime.clean_head"),
       titled(__WEBUI_TEXT__("runtime.clean_intro_title")) +
-        `<p class="cleanLead">${sub(
+        `<p class="cleanLead">${plural(
           latch
             ? __WEBUI_TEXT__("runtime.clean_intro_latch")
             : reed
               ? __WEBUI_TEXT__("runtime.clean_intro_reed")
               : __WEBUI_TEXT__("runtime.clean_intro_guide"),
-          [Math.ceil(total / 60) + 1, presses],
+          Math.ceil(total / 60) + 1,
+          presses,
         )}</p>` +
         '<ol class="cleanPlan">' +
         stages
@@ -9411,6 +9483,12 @@ export {
   renderGroupRows,
   formatHumanDay,
   formatHumanTime,
+  formatDate,
+  num,
+  percent,
+  plural,
+  withUnit,
+  UNIT,
   deviceLocalSec,
   deviceUtcSec,
   resetNetworkAddressLoaded,
@@ -9469,6 +9547,7 @@ export {
   fadeFill,
   axisLabel,
   formatShotEnded,
+  shotEndedKind,
   wrapTimeEl,
   verdictLabel,
   setEmptyState,

@@ -88,7 +88,7 @@ if (firmware.indexOf('publishLogLevels(runtimeConfig)',
   const context = vm.createContext({__WEBUI_TEXT__: key => strings[key],
     document: {createElement: node, createTextNode: text => ({textContent: text})},
     presetState: {activeId: 1, items: [saved]}, renderHomePresetAccordion() {}});
-  vm.runInContext([runtimeJs.match(/^const sub = \(t, vals\).*$/m)[0],
+  vm.runInContext([formattingJs,
     ...['axisLabel', 'guardRuleRows', 'rampCurveIndex', 'buildRuleChartModel',
       'updateRuleChartFromStatus'].map((name) => blockAt(runtimeJs, 'function ' + name + '('))]
       .join('\n'), context);
@@ -130,7 +130,7 @@ if (!codeIncludes(ui, 'id="staIpMode"') ||
     !codeIncludes(ui, "savedStaSsid=n.wifiConfigured&&n.ssid?n.ssid:''") ||
     !codeIncludes(ui, 'function formatNetworkStatus(n)') ||
     !codeIncludes(ui, "n.staState==='CONNECTED'&&typeof n.channel==='number'&&n.channel>0") ||
-    !codeIncludes(ui, "' — channel '+n.channel") ||
+    !codeIncludes(ui, "sub('channel {0}',[n.channel])") ||
     !codeIncludes(ui, "signalQualityPct") ||
     !codeIncludes(ui, "n.rssi") ||
     !codeIncludes(ui, 'signal ') ||
@@ -140,7 +140,7 @@ if (!codeIncludes(ui, 'id="staIpMode"') ||
     !codeIncludes(ui, "t('hWifiState',n.staState)") ||
     !codeIncludes(ui, "t('hWifiPs',n.wifiPs)") ||
     !codeIncludes(ui, "t('hWifiCoex',n.wifiCoex)") ||
-    !codeIncludes(ui, "$('apStatus').textContent='AP: '+(s.network.apActive?'active':'inactive')") ||
+    !codeIncludes(ui, "$('apStatus').textContent=[s.network.apActive?'AP: active':'AP: inactive'") ||
     !codeIncludes(ui, "s.network.apSsid") ||
     !codeIncludes(ui, "n.apSsid") ||
     !codeIncludes(ui, "t('hApState',n.apActive?'active':'inactive'") ||
@@ -213,7 +213,7 @@ if (!network.includes('restoreLkgToActive(next)') ||
       !codeIncludes(ui, 'wifiSleep:savedStaWifiSleep') ||
       !codeIncludes(ui, "savedStaWifiSleep=!!n.wifiSleep") ||
       !codeIncludes(ui, "if($('staWifiSleep')&&!powerDirty)$('staWifiSleep').checked=savedStaWifiSleep") ||
-      !codeIncludes(ui, "if(n.wifiSleep)t+=' — sleep on'") ||
+      !codeIncludes(ui, "n.wifiSleep&&'sleep on'") ||
       !codeIncludes(ui, 'function setWifiSleep(') ||
       !codeIncludes(ui, '_noReconnectWait') ||
       !codeIncludes(ui, 'delete payload._noReconnectWait') ||
@@ -655,7 +655,7 @@ if (!codeIncludes(ui, 'id="forcePulseButton"') ||
     !codeIncludes(ui, 'class="btnGlyph btnWarn momentaryOnly"') ||
     !codeIncludes(ui, 'Force switch press') ||
     !codeIncludes(ui, "R.command('/api/v1/control/force-pulse')") ||
-    !codeIncludes(js, "'control/force-pulse':['Switch pulse sent.','send switch pulse'") ||
+    !codeIncludes(js, "'control/force-pulse':['Switch pulse sent.','Could not send switch pulse.'") ||
     !codeIncludes(runtimeJs, "force.disabled=!(admin&&remoteReady&&relayStartReady&&webUiOwner)") ||
     !css.includes('color:var(--ac);min-height:3rem;min-width:4.5rem;padding:.6rem .85rem') ||
     // Action bar buttons grow through the base .btnGlyph flex:1 1 auto; the pulse stays narrower.

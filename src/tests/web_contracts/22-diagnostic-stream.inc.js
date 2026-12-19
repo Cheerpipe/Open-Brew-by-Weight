@@ -171,7 +171,7 @@
   const timerAt = runtimeJs.indexOf('function formatScaleTimer(');
   const last = runtimeJs.indexOf('\n}', timerAt) + 2;
   const formatters = new Function('pad2',
-    roundingJs + runtimeJs.slice(first, last) + ';return {formatScaleWeight,formatScaleTimer};')(
+    formattingJs + runtimeJs.slice(first, last) + ';return {formatScaleWeight,formatScaleTimer};')(
     n => String(n).padStart(2, '0'));
   assert.equal(formatters.formatScaleTimer({scale: {timerMs: 65430}}), '1:05.4');
   assert.equal(formatters.formatScaleTimer({scale: {timerMs: null}}), '—');
@@ -414,8 +414,7 @@
       const logPast=()=>logJumpAt!=null;
       ${blockAt(viewJs.diagnostic, 'function renderLog(')};
       return () => { renderLog(); state.shown = logShown; };`)(
-      (id) => nodes[id], {uiState: ui, sub: (t, v) => t.replace('{0}', String(v[0])),
-                          formatWallTimeLocal: String,
+      (id) => nodes[id], {...formatting, uiState: ui, formatWallTimeLocal: String,
                           escHtml: (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;')},
       logHistory, logBootId, zoneOffset, diagConfig, (key) => key, logJumpAt, logAnchor,
       logScrolled, logMarks, state);
