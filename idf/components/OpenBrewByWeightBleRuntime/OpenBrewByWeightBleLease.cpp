@@ -1,4 +1,5 @@
 #include "OpenBrewByWeightBleLease.h"
+#include "OpenBrewByWeightBleAnnotations.h"
 
 // Host tests include this file after their own platform stubs.
 #if defined(ESP_PLATFORM)
@@ -9,17 +10,17 @@
 namespace {
 
 portMUX_TYPE gLeaseMux = portMUX_INITIALIZER_UNLOCKED;
-BleLease gHolder = 0;  // Protected by gLeaseMux, like everything below.
-BleLease gLastLease = 0;
-uint32_t gFirmAtMs = 0;
-uint32_t gRequestAtMs = 0;
-uint32_t gYieldableRefusals = 0;
-bool gYieldable = false;
-bool gRequested = false;
+BleLease gHolder OBBW_GUARDED_BY(gLeaseMux) = 0;  // Protected by gLeaseMux, like everything below.
+BleLease gLastLease OBBW_GUARDED_BY(gLeaseMux) = 0;
+uint32_t gFirmAtMs OBBW_GUARDED_BY(gLeaseMux) = 0;
+uint32_t gRequestAtMs OBBW_GUARDED_BY(gLeaseMux) = 0;
+uint32_t gYieldableRefusals OBBW_GUARDED_BY(gLeaseMux) = 0;
+bool gYieldable OBBW_GUARDED_BY(gLeaseMux) = false;
+bool gRequested OBBW_GUARDED_BY(gLeaseMux) = false;
 
 uint32_t leaseNowMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
 
-bool requestedLocked(uint32_t now) {
+bool requestedLocked(uint32_t now) OBBW_REQUIRES(gLeaseMux) {
   return gRequested && now - gRequestAtMs < kBleLeaseRequestMs;
 }
 

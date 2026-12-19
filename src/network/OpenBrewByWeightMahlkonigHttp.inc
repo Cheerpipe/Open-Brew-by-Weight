@@ -100,7 +100,7 @@ esp_err_t OpenBrewByWeightNetwork::mahlkonigHandler(httpd_req_t *request) {
     return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST", nullptr, "MAHLKONIG_PAIRING_ID_INVALID");
   bool enabled, pushReady;
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     const RuntimeConfig &config = self.settings_.runtime;
     enabled = config.integrationMahlkonig && config.mahlkonigModel != GBS_MODEL_NONE;
     pushReady = gbsModelPush(config.mahlkonigModel);

@@ -233,25 +233,33 @@ constexpr size_t NETWORK_WORK_BUF_BUDGET_BYTES = 640U * 1024U;
 static_assert(sizeof(NetworkWorkBuf) <= NETWORK_WORK_BUF_BUDGET_BYTES,
               "Network workspace exceeds its external-memory budget");
 
+TaskMutex OpenBrewByWeightNetwork::dataMux_;
+
 // Wi-Fi scan snapshots. Network task / httpd only; not BLE.
 // AP records come from the driver's scan list (wifidrv::scanNext).
-static OPEN_BREW_BY_WEIGHT_PSRAM_BSS WifiScanSnapshot g_wifiScan;
+static OPEN_BREW_BY_WEIGHT_PSRAM_BSS WifiScanSnapshot g_wifiScan
+    OBBW_GUARDED_BY(OpenBrewByWeightNetwork::dataMux_);
 static OPEN_BREW_BY_WEIGHT_PSRAM_BSS WifiScanSnapshot g_wifiScanWorking;
 static OPEN_BREW_BY_WEIGHT_PSRAM_BSS PersistedSettings g_networkSettings;
 // Network-task working copy for persisted commands and Wi-Fi confirm/revert,
 // which never nest; the flash path stages it through the internal scratch.
 static OPEN_BREW_BY_WEIGHT_PSRAM_BSS PersistedSettings g_networkWorkingSettings;
 // Web UI login state; dataMux_ guards it and the network task persists it.
-static OPEN_BREW_BY_WEIGHT_PSRAM_BSS WebAccessState g_webAccess;
+static OPEN_BREW_BY_WEIGHT_PSRAM_BSS WebAccessState g_webAccess
+    OBBW_GUARDED_BY(OpenBrewByWeightNetwork::dataMux_);
 // Companion pairing, link and relay; dataMux_ guards it (network/OpenBrewByWeightCompanion.inc).
-static OPEN_BREW_BY_WEIGHT_PSRAM_BSS CompanionState g_companion;
+static OPEN_BREW_BY_WEIGHT_PSRAM_BSS CompanionState g_companion
+    OBBW_GUARDED_BY(OpenBrewByWeightNetwork::dataMux_);
 // Mahlkönig Grind-by-Sync (network/OpenBrewByWeightMahlkonig.inc): the
 // companion's report and the streams' view, both under dataMux_.
-static OPEN_BREW_BY_WEIGHT_PSRAM_BSS GbsCompanionReport g_gbsLink;
-static OPEN_BREW_BY_WEIGHT_PSRAM_BSS GbsView g_gbsView;
+static OPEN_BREW_BY_WEIGHT_PSRAM_BSS GbsCompanionReport g_gbsLink
+    OBBW_GUARDED_BY(OpenBrewByWeightNetwork::dataMux_);
+static OPEN_BREW_BY_WEIGHT_PSRAM_BSS GbsView g_gbsView
+    OBBW_GUARDED_BY(OpenBrewByWeightNetwork::dataMux_);
 // Relayed requests' browser identities by socket: httpd writes them at
 // admission, handlers and the OTA worker read them; dataMux_ guards them.
-static OPEN_BREW_BY_WEIGHT_PSRAM_BSS CompanionRelayIdentity g_relayIdentities[COMPANION_RELAY_SOCKETS];
+static OPEN_BREW_BY_WEIGHT_PSRAM_BSS CompanionRelayIdentity g_relayIdentities[COMPANION_RELAY_SOCKETS]
+    OBBW_GUARDED_BY(OpenBrewByWeightNetwork::dataMux_);
 
 namespace {
 

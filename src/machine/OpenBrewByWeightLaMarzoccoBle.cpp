@@ -5,6 +5,7 @@
 #include "OpenBrewByWeightLaMarzoccoTiming.h"
 #include "OpenBrewByWeightPowerManagement.h"
 #include "OpenBrewByWeightPsram.h"
+#include "OpenBrewByWeightTaskMutex.h"
 
 #include <OpenBrewByWeightClock.h>
 #include <OpenBrewByWeightBleLease.h>
@@ -57,7 +58,7 @@ struct Mailbox {
   uint16_t length = 0;
   bool connected = false, ended = false, answered = false, closing = false;
   bool byService = false, named = false;
-} gMail;
+} gMail OBBW_GUARDED_BY(gMux);
 uint32_t gLastNumber = 0;            // Client task only.
 std::atomic<BleLease> gTurn{0};      // Returned from callbacks too.
 std::atomic<void (*)()> gWake{nullptr};

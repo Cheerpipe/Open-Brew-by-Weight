@@ -100,7 +100,7 @@ class OpenBrewByWeightNetwork {
       },
       [] { return ring.latestSequence(); }, [] { return ring.latestAlarmSequence(); },
       [] { return bootId; }};
-  mutable TaskMutex dataMux_;
+  static inline TaskMutex dataMux_;
   std::atomic<bool> scaleConnecting_{false}, companionNotified_{false};
   uint32_t companionLogBootId_ = 0;
 };
@@ -145,7 +145,7 @@ Page page() {
   Page result;
   uint8_t count = 0;
   std::memset(workspace.job.bodies, 0, sizeof(workspace.job.bodies));
-  CompanionLogPage built{.last = link.logSent};
+  CompanionLogPage built{.last = link.logSent, .heard = g_companion.logHeard};
   result.built = network.companionLogBody(count, link, true, built);
   result.last = built.last;
   result.more = built.more;

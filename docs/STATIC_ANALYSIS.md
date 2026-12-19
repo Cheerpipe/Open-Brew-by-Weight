@@ -239,7 +239,8 @@ under `esp-idf/`.
 Clang can check the firmware's locking rules at compile time: which mutex
 guards which data, and which functions expect their caller to hold it. Breaking
 a rule is a build error in this analysis and costs nothing on the controller,
-because the annotations are empty for GCC.
+because the annotations are empty in every build. It covers data behind a
+`TaskMutex` and data behind a `portMUX` critical section, the relay included.
 
 ```sh
 OPENBREWBYWEIGHT_TIDY_THREAD_SAFETY=1 ./scripts/static-tidy-idf --arch n16r8 \
@@ -251,11 +252,14 @@ It reads the same database as clang-tidy, so build the firmware first. A run
 takes seconds; the full output is in `thread-safety.txt` inside the output
 directory. R2 and R3 run it after each development build.
 
-The annotations live in `src/OpenBrewByWeightTaskMutex.h`:
+The annotations live in `src/OpenBrewByWeightTaskMutex.h`; the Bluetooth
+components use `OpenBrewByWeightBleAnnotations.h`. The script force-includes
+`scripts/esp_clang_thread_safety.h`, which turns them on and lets the analysis
+follow `portENTER_CRITICAL` and `portEXIT_CRITICAL`:
 
 | Annotation | Use it for |
 |------------|------------|
-| `OBBW_GUARDED_BY(mutex)` | Data that may be read or written only while holding `mutex`. Declare the mutex before global data it guards. |
+| `OBBW_GUARDED_BY(mutex)` | Data that may be read or written only while holding `mutex`, a `TaskMutex` or a `portMUX_TYPE`. Declare the mutex before global data it guards. |
 | `OBBW_REQUIRES(mutex)` | A function its caller runs with `mutex` held: every `*Locked` helper. |
 | `OBBW_ACQUIRE(mutex)` / `OBBW_RELEASE(mutex)` | A function that takes or releases `mutex` for its caller. |
 | `mutex.assertSoleWriter()` | The one task that writes the data, reading it without the lock. Writes still need the lock. The analysis cannot check which task calls it: confirm that every writer runs on that task first. |
@@ -269,7 +273,9 @@ uint8_t refusedLocked(uint8_t commands) const OBBW_REQUIRES(mux_);
 Annotate new data shared between tasks, and replace a "Protected by" comment
 with the annotation. Keep a comment for data that only one task touches: the
 analysis cannot check which task runs a function. It also does not cover
-`portMUX` critical sections, atomics or ISR code. Pass guarded data to a helper
+atomics, what a guarded pointer points to, or kernel semaphores taken with
+`xSemaphoreTake`. A global guarded by a class's mutex needs that mutex to be
+`static`. Pass guarded data to a helper
 after taking the lock, not together with its mutex: the analysis cannot match a
 mutex received as a parameter with the data it guards. Host tests are not
 analyzed, since they set internal state directly on one thread.

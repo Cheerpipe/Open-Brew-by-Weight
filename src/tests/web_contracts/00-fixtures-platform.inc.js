@@ -815,7 +815,7 @@ if (/\bruntimeConfig\b/.test(scaleWorker) ||
 }
 if (!domain.includes('HEALTH_HEAP_LOW_RESTART_MS') ||
     !firmwareCore.includes('DebugCode::HEALTH_HEAP_RESTART') ||
-    !firmwareCore.includes('controlAllowsConfigurationNow() && !circuitClosed')) {
+    !firmwareCore.includes('controlAllowsConfigurationNow() && !relayCircuitClosed()')) {
   throw new Error(
       'Sustained heap-low must request a safe restart only from Ready with the circuit open');
 }

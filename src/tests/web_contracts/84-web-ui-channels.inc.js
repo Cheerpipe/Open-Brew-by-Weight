@@ -126,7 +126,7 @@ class OpenBrewByWeightNetwork {
     uint32_t openedAtMs = 0, heardAtMs = 0;
   };
   UiStreamSession uiStreams_[3];
-  mutable TaskMutex dataMux_;
+  static inline TaskMutex dataMux_;
 ${between(header, '  struct WebUiClaim {', 'relayed ? companionClaim_ : directClaim_; }')}
   bool webUiOverrideActive_ = false;
   uint32_t webUiOverrideUntilMs_ = 0;

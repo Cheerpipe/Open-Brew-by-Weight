@@ -103,7 +103,7 @@ bool OpenBrewByWeightNetwork::companionLogBody(uint8_t &count, const CompanionLi
   const bool pendingLog = companionLogPending(latest, sent.logSent);
   const bool urgentPending = companionLogUrgent(urgent, latest, sent.logSent);
   if (!companionLogFlushDue(true, pendingLog, companionSyncHold(), urgentPending,
-                            sent.logCatchUp, g_companion.logHeard))
+                            sent.logCatchUp, page.heard))
     return false;
   DebugLogReadMetadata meta{};
   uint32_t cursor = sent.logSent;
