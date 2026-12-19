@@ -82,7 +82,7 @@ language. `settings` is for the rest, and every line is optional:
 | `yearPattern` | Where the year goes in a date: `{0}` is the day and month, `{1}` the year | What is usual in the language |
 | `unitSpace` | What separates a number from its unit: `" "` for 36 g, `""` for 36g | One space |
 | `numbering` | The digits, by their standard short name, such as `arab` or `deva` | `latn`: 0 to 9 |
-| `match` | Other languages that should get this one, such as `["nb", "nn"]` in `no.json` | Only the file's own language |
+| `match` | Other languages that should get this one, such as `["nb", "nn"]` in `no.json`. One with a file of its own always gets that file | Only the file's own language |
 | `letterSpacing` | `false` removes the extra space between letters of small titles, for scripts whose letters join | Kept |
 | `uppercase` | `false` stops small titles from being written in capitals | Capitals |
 | `intl` | The language whose rules for dates, numbers and plurals apply, if yours is too rare for browsers to know | The file's own language |

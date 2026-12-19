@@ -382,16 +382,19 @@ const TEXT_MARK = '¤';
 // Moves a minified script's texts out of its code into one list at its top:
 // `$T`, the loaded language's when there is one, else the built-in one. The
 // code and the view markup keep only references, so every language shares them.
-// Returns the script and its list in each language.
-function moveTexts(code, name, {slots, languages}, partials = {}) {
+// Returns the script and its list in each language. `marks` holds what the
+// other marks stand for; one pass puts everything in, so text from a catalog that
+// looks like a mark is never read as one.
+function moveTexts(code, name, {slots, languages}, partials, marks) {
   const texts = [], known = new Map();
-  let body = code.replace(/\$T(\d+)_/g, (_, slot) => {
-    const key = JSON.stringify(slots[slot]);
-    if (!known.has(key)) known.set(key, texts.push(slots[slot]) - 1);
-    return `$T[${known.get(key)}]`;
-  });
   let fills = '';
-  body = body.replace(/\$MARKUP_(\w+)_/g, (_, view) => {
+  let body = code.replace(/\$T(\d+)_|\$MARKUP_(\w+)_|\$LOCALE_|__WEBUI_LANGUAGES__/g, (mark, slot, view) => {
+    if (slot) {
+      const key = JSON.stringify(slots[slot]);
+      if (!known.has(key)) known.set(key, texts.push(slots[slot]) - 1);
+      return `$T[${known.get(key)}]`;
+    }
+    if (!view) return marks[mark];
     if (partials[view].includes(TEXT_MARK)) throw new Error(`${view}.html must not contain ${TEXT_MARK}`);
     fills = `const $M=(m,i)=>m.replace(/${TEXT_MARK}/g,()=>$T[i++]);`;
     const start = texts.length;
@@ -517,16 +520,19 @@ async function generate(options = {}) {
   }
   // What launch.js and sw.js choose from: each language's tag, its own name and
   // the language and script of every tag it answers to, so zh-TW never gets
-  // Simplified Chinese.
-  const choices = jsLiteral(languages.map(({locale, language, settings}) => ({tag: locale,
-    name: language.trim(), match: [locale, ...(settings?.match || [])].map((tag) => {
-      const {language: code, script} = new Intl.Locale(tag).maximize();
-      return [tag.toLowerCase(), `${code}-${script}`];
-    }).flat()})));
-  const script = async (name, source, views) => moveTexts(
-      (await minifyJs(source.split('__WEBUI_LANGUAGES__').join(choices), flags)).replace('$LOCALE_',
-          () => `(${languages.length > 1 ? '(globalThis.obbwTexts||{}).locale||' : ''}${jsLiteral(localeFacts(languages[0]))})`),
-      name, localized, views);
+  // Simplified Chinese. A language with its own file answers for itself, also
+  // when the settings of another one name it.
+  const answersTo = (tag) => {
+    const {language, script} = new Intl.Locale(tag).maximize();
+    return [tag.toLowerCase(), `${language}-${script}`];
+  };
+  const taken = new Set(languages.flatMap(({locale}) => answersTo(locale)));
+  const choices = jsLiteral(languages.map(({locale, language, settings}) => ({tag: locale, name: language.trim(),
+    match: [...answersTo(locale), ...(settings?.match || []).flatMap(answersTo).filter((tag) => !taken.has(tag))]})));
+  const marks = {__WEBUI_LANGUAGES__: choices,
+    $LOCALE_: `(${languages.length > 1 ? '(globalThis.obbwTexts||{}).locale||' : ''}${jsLiteral(localeFacts(languages[0]))})`};
+  const script = async (name, source, views) =>
+    moveTexts(await minifyJs(source, flags), name, localized, views, marks);
   const shell = moveShellTexts(injectHomePartial(await minifyHtml(shellHtmlRaw
         .split('{{webui-meta:development-class}}')
         .join(options.developmentMode === true ? 'devBuild' : '')), partials.home), localized);

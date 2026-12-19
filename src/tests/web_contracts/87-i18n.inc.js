@@ -18,6 +18,7 @@
     assert.deepEqual([en, es, ar].map((l) => l.num(36.25, 1)), ['36.3', '36,3', '٣٦٫٣']);
     assert.equal(es.num(0.15, 1), (0.15).toFixed(1).replace('.', ','));
     assert.equal(es.num(-1234.5), '-1234,5', 'no thousands separator');
+    assert.equal(figuresIn({locale: 'he'}).num(-0.2, 1), '\u200e-0.2', 'the minus stays before a right-to-left figure');
     assert.equal(en.withUnit('36.0', en.UNIT.g), '36.0 g');
     assert.equal(ar.withUnit('1', 'g'), '1\u00a0g');
     assert.equal(en.smallUnit('36.0', 'g'), '36.0<small> g</small>');
@@ -57,6 +58,8 @@
         'bleScanMode: off or warn_once.');
     assert.equal(errorText({reason: 'FIELD_RANGE', params: ['Scheduled restart time', '00:00', '23:59']}),
         'Scheduled restart time debe estar entre 00:00 y 23:59.');
+    assert.equal(errorText({reason: 'FIELD_ENUM', params: ['ntpServer', '192.168.1.10']}),
+        'ntpServer: 192.168.1.10.', 'an address is not a figure');
   }
 
   // A preset name is stored in 23 bytes of UTF-8, and every way to rename a

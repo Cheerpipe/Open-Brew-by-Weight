@@ -113,6 +113,13 @@
       { webUiLanguage: "de" });
     assert(!hostileAlone.html.includes("<img src=x"));
     assert(JSON.parse(hostileAlone.manifest).shortcuts.some(({ name }) => name === hostile));
+    // So does the rest of the file: a language's name and its settings.
+    const marks = "$LOCALE_ $MARKUP_home_ $T0_ $&";
+    const odd = (c) => (c.de = localeFixture("de", {}, { language: marks, settings: { yearPattern: `{0}${marks}{1}` } }));
+    for (const oddBuild of [await build(odd), await build(odd, { webUiLanguage: "de" })]) {
+      for (const code of [oddBuild.launchJs, oddBuild.swJs, oddBuild.runtimeJs]) acorn.parse(code, { ecmaVersion: "latest", sourceType: "module" });
+      assert(oddBuild.languageFiles.length === 1 ? oddBuild.runtimeJs.includes(`{0}${marks}{1}`) : oddBuild.launchJs.includes(marks));
+    }
 
     // Every text on a page comes from the catalog: built in the stand-in
     // language, all words outside its marks are names, addresses or code.
@@ -168,6 +175,8 @@
     const several = await build((c) => {
       own(history)(c);
       c.es = localeFixture("es");
+      // Named before Spanish in the list, and claiming it, yet not chosen for it.
+      c.ca = localeFixture("ca", {}, { settings: { match: ["es"] } });
       c["pt-br"] = localeFixture("pt-br");
       c["zh-hans"] = localeFixture("zh-hans");
       c.ar = localeFixture("ar", {}, { direction: "rtl" });
@@ -192,7 +201,7 @@
       [null, ["en", "es"], "en"], [null, ["fr", "de"], "en"], [null, [], "en"], [null, undefined, "en"],
       [null, ["zh-CN"], "zh-hans"], [null, ["zh-TW", "es"], "es"], [null, ["zh-Hant-HK"], "en"],
       [null, ["pt-PT"], "pt-br"], [null, ["sr-Cyrl", "es"], "es"], [null, ["sr-Latn-RS"], "sr-latn"],
-      [null, ["hr"], "sr-latn"], [null, ["nn-NO"], "no"], [null, ["not a tag", "ar-EG"], "ar"],
+      [null, ["hr"], "sr-latn"], [null, ["nn-NO"], "no"], [null, ["es-MX"], "es"], [null, ["not a tag", "ar-EG"], "ar"],
       ["es", ["en"], "es"], ["en", ["es"], "en"], ["", ["es"], "es"],
       // A language saved under another firmware, and storage holding nonsense.
       ["fr", ["es"], "es"], ["fr", ["it"], "en"], ["<script>", ["es"], "es"], ["__proto__", ["en"], "en"],

@@ -133,8 +133,9 @@ loading screen covers them.
 that fails too, the page is in English, complete and working. A saved language that
 this firmware lacks stays saved, and the browser's languages decide meanwhile.
 
-**Offline and notifications.** The service worker keeps the language in use and no
-other, and writes notifications in it.
+**Offline and notifications.** The service worker installs with the language in use
+and no other, adds one a person switches to, and starts afresh with each update. It
+writes notifications in the language in use.
 
 How these files are cached, directly and through the companion, is in
 [Web UI files and caching](ARCHITECTURE.md#web-ui-files-and-caching).

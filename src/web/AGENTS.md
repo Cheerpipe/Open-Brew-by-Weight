@@ -19,6 +19,10 @@
 - `js/runtime.js` is always loaded: keep in it only code shared by Home, the
   shell, or several views. Code one view uses belongs in that view's module;
   mutable state that views update lives in the exported `uiState` object.
+- Every text shown comes from `src/web/locales/en.json`. Use the markers and the
+  number, unit, date and plural helpers, write logical CSS properties, and never
+  test for a language. Read [Localization for developers](../../docs/LOCALIZATION.md)
+  before adding or changing a text.
 - Web-only changes are R1 unless they touch OTA or remote control, which are at
   least R2 and R3 respectively.
 - The Home Assistant integration's dashboard cards

@@ -2645,7 +2645,7 @@ const errorParamLabels = {
 // A param in the page's language: a setting's name, or a limit such as "60 s".
 // Field identifiers and accepted values stay as sent.
 function errorParam(param) {
-  const limit = /^(-?[\d.]+)(?: (g|s|ms|min))?$/.exec(param);
+  const limit = /^(-?\d+(?:\.\d+)?)(?: (g|s|ms|min))?$/.exec(param);
   return limit
     ? limit[2]
       ? withUnit(num(limit[1]), UNIT[limit[2]])
@@ -4343,11 +4343,13 @@ const locale = __WEBUI_LOCALE__,
   numberingSystem = locale.numbering || "latn",
   numberFormat = (options) =>
     new Intl.NumberFormat(localeTag, { numberingSystem, useGrouping: false, ...options }),
-  // What each character of a plain figure is written as, the decimal mark last.
+  // What each character of a plain figure is written as: digits, then "." and "-",
+  // which a right-to-left language needs marked to stay before its number.
   figures = Array.from({ length: 10 }, (_, i) => numberFormat().format(i)).concat(
     numberFormat()
       .formatToParts(0.5)
       .find((p) => p.type === "decimal").value,
+    numberFormat().format(-1).replace(numberFormat().format(1), ""),
   ),
   percentText = numberFormat({ style: "percent" }).format(0).replace(figures[0], "{0}"),
   pluralRules = new Intl.PluralRules(localeTag),
@@ -4363,8 +4365,8 @@ const locale = __WEBUI_LOCALE__,
 // Rounds exactly as toFixed, so a figure reads the same in every language.
 const num = (v, places) =>
   (places === undefined ? String(v) : v.toFixed(places)).replace(
-    /[\d.]/g,
-    (c) => figures[c === "." ? 10 : c],
+    /[\d.-]/g,
+    (c) => figures["0123456789.-".indexOf(c)],
   );
 // Fills a text's {0}, {1}… from a list, or its {name}s from an object; numbers
 // are written as figures.

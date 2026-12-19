@@ -150,7 +150,8 @@ Named parameters (long and short):
   -b, --build-dir <path>   Build directory (static analysis only; not persisted)
   -o, --output-dir <path>  Reports directory (static analysis only; not persisted)
       --webui-language <codes>
-                           Compile-time WebUI language (default: en; not persisted)
+                           WebUI languages to include, separated by commas
+                           (default: every one; not persisted)
       --hardware <id|json> Exact hardware profile ID or JSON path (not persisted)
       --machine <id|json>  Exact machine profile ID or JSON path (not persisted)
       --development        Build profile: admin unlock (--no-auth-admin) plus
