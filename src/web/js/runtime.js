@@ -2603,13 +2603,61 @@ const errorReasonTexts = {
   WRITE_FAILED: __WEBUI_TEXT__("err.write_failed"),
   ZONE_DETECTION_REQUIRES_TIMEZONE_ID: __WEBUI_TEXT__("err.zone_detection_requires_timezone_id"),
 };
+// The setting names that a rule's params carry in English, as validationFailure
+// sends them; generate_error_reason_texts.js keeps this list complete.
+const errorParamLabels = {
+  "Alert output channel": __WEBUI_TEXT__("runtime.param_alert_output_channel"),
+  "Auto-stop pulse": __WEBUI_TEXT__("runtime.auto_stop_pulse"),
+  "Cup-removed threshold": __WEBUI_TEXT__("runtime.param_cup_removed_threshold"),
+  "Drip settle time": __WEBUI_TEXT__("runtime.param_drip_settle_time"),
+  "Earliest weight stop": __WEBUI_TEXT__("runtime.bbw_protection"),
+  "Fast transition curve": __WEBUI_TEXT__("runtime.param_fast_transition_curve"),
+  "Fast-shot pulse": __WEBUI_TEXT__("runtime.param_fast_shot_pulse"),
+  "Last shot cooldown": __WEBUI_TEXT__("runtime.last_shot_cooldown"),
+  "Max shot time": __WEBUI_TEXT__("runtime.max_bbw_time"),
+  "Minimum cup weight": __WEBUI_TEXT__("runtime.param_minimum_cup_weight"),
+  "Minimum drip wait": __WEBUI_TEXT__("runtime.drip_delay"),
+  "NTP server preset": __WEBUI_TEXT__("runtime.param_ntp_server_preset"),
+  "No-scale BBW mode": __WEBUI_TEXT__("runtime.param_no_scale_bbw_mode"),
+  "Offset baseline": __WEBUI_TEXT__("runtime.param_offset_baseline"),
+  "Paddle mode": __WEBUI_TEXT__("settings.paddle_mode"),
+  "Paddle reminder interval": __WEBUI_TEXT__("runtime.param_paddle_reminder_interval"),
+  "Post-tare grace": __WEBUI_TEXT__("runtime.post_tare_grace"),
+  "Reed confirm timeout": __WEBUI_TEXT__("runtime.param_reed_confirm_timeout"),
+  "Retare min stable time": __WEBUI_TEXT__("runtime.retare_min_stable_time"),
+  "Retare sample gap": __WEBUI_TEXT__("runtime.retare_sample_gap"),
+  "Retare stability tolerance": __WEBUI_TEXT__("runtime.param_retare_stability_tolerance"),
+  "Retare stable samples": __WEBUI_TEXT__("runtime.param_retare_stable_samples"),
+  "Retare window": __WEBUI_TEXT__("runtime.param_retare_window"),
+  "Ring log level": __WEBUI_TEXT__("runtime.param_ring_log_level"),
+  "Rinse duration": __WEBUI_TEXT__("runtime.rinse_duration"),
+  "Rinse gesture": __WEBUI_TEXT__("runtime.rinse_gesture"),
+  "Scale preference": __WEBUI_TEXT__("runtime.param_scale_preference"),
+  "Scale timer stop extra delay": __WEBUI_TEXT__("runtime.param_scale_timer_stop_extra_delay"),
+  "Scheduled restart time": __WEBUI_TEXT__("runtime.param_scheduled_restart_time"),
+  "Serial log level": __WEBUI_TEXT__("runtime.param_serial_log_level"),
+  "Single-press limit": __WEBUI_TEXT__("runtime.param_single_press_limit"),
+  "Slow transition curve": __WEBUI_TEXT__("runtime.param_slow_transition_curve"),
+  "Slow-shot pulse": __WEBUI_TEXT__("runtime.param_slow_shot_pulse"),
+  Target: __WEBUI_TEXT__("runtime.param_target"),
+};
+// A param in the page's language: a setting's name, or a limit such as "60 s".
+// Field identifiers and accepted values stay as sent.
+function errorParam(param) {
+  const limit = /^(-?[\d.]+)(?: (g|s|ms|min))?$/.exec(param);
+  return limit
+    ? limit[2]
+      ? withUnit(num(limit[1]), UNIT[limit[2]])
+      : num(limit[1])
+    : (errorParamLabels[param] ?? param);
+}
 // API error render chain: the locale text for the reason code (with the
 // wire params substituted into its {0}.. placeholders), else the one for the
 // legacy error code, else the server message, else the fallback.
 function errorText(data, fallback = "") {
   if (!data) return fallback;
   const reasonText = data.reason && errorReasonTexts[data.reason];
-  if (reasonText) return data.params ? sub(reasonText, data.params) : reasonText;
+  if (reasonText) return data.params ? sub(reasonText, data.params.map(errorParam)) : reasonText;
   return (
     ((data.error || data.code) && errorReasonTexts[data.error || data.code]) ||
     data.message ||
@@ -4300,6 +4348,7 @@ const locale = __WEBUI_LOCALE__,
     s: __WEBUI_TEXT__("runtime.s"),
     gPerS: __WEBUI_TEXT__("runtime.g_per_s"),
     ms: __WEBUI_TEXT__("runtime.ms"),
+    min: __WEBUI_TEXT__("runtime.min"),
     kib: __WEBUI_TEXT__("runtime.kib"),
   };
 // Rounds exactly as toFixed, so a figure reads the same in every language.
@@ -4393,6 +4442,17 @@ let presetState = { activeId: 0, items: [], selectedId: 0, rev: 0 },
   presetsSeen = null,
   presetsJson = "",
   presetCardsSig = "";
+// A factory preset still under its factory name reads in the page's language;
+// what is stored, sent and exported keeps the name fillFactoryShotPreset wrote.
+const FACTORY_PRESETS = new Map([
+  ["Double · Adaptive", __WEBUI_TEXT__("runtime.preset_double_adaptive")],
+  ["Double · Fixed", __WEBUI_TEXT__("runtime.preset_double_fixed")],
+  ["Single · Adaptive", __WEBUI_TEXT__("runtime.preset_single_adaptive")],
+  ["Single · Fixed", __WEBUI_TEXT__("runtime.preset_single_fixed")],
+  ["Ristretto", __WEBUI_TEXT__("runtime.preset_ristretto")],
+  ["Manual", __WEBUI_TEXT__("runtime.preset_manual")],
+]);
+const presetLabel = (name) => FACTORY_PRESETS.get(name) ?? name ?? "";
 function presetSummary(p) {
   const n = (v) => (Number.isFinite(+v) ? +(+v).toFixed(1) : "?");
   return sub(__WEBUI_TEXT__("runtime.preset_meta"), [
@@ -4440,7 +4500,7 @@ function renderPresetCards(targetId) {
     const title = document.createElement("button");
     title.type = "button";
     title.className = "presetCardTitle";
-    title.textContent = p.name;
+    title.textContent = presetLabel(p.name);
     title.title = __WEBUI_TEXT__("runtime.rename");
     title.onclick = (e) => {
       e.stopPropagation();
@@ -4632,7 +4692,7 @@ function renderHomePresetAccordion() {
     head.setAttribute("aria-expanded", active);
     head.disabled = !active && !canSelect;
     head.classList.toggle("locked", head.disabled);
-    head.children[1].textContent = p.name;
+    head.children[1].textContent = presetLabel(p.name);
     head.children[2].textContent = presetBadge(p);
     head.onclick = () => {
       if (p.id === openId || performance.now() < holdClickGuard) return;
@@ -4811,20 +4871,27 @@ async function saveBrewPreset(patch, okMsg, failMsg) {
 }
 // Why a preset name cannot be saved, or "" when it can. The controller stores
 // it in 23 bytes of UTF-8, which is fewer characters outside plain Latin.
+// An accented letter typed as two characters is one letter: names are stored,
+// counted and compared composed.
+const typedName = (name) => (name || "").trim().normalize();
 function renameError(p, name) {
-  const t = (name || "").trim();
+  const t = typedName(name);
   return !t
     ? __WEBUI_TEXT__("runtime.name_is_required")
     : new TextEncoder().encode(t).length > 23
       ? errorReasonTexts.PRESET_NAME_TOO_LONG
-      : presetState.items.some((x) => x.id !== p.id && x.name === t)
+      : presetState.items.some(
+            (x) => x.id !== p.id && [x.name.normalize(), presetLabel(x.name)].includes(t),
+          )
         ? __WEBUI_TEXT__("runtime.name_already_in_use")
         : "";
 }
 function commitRenamePreset(p, name) {
+  // Left as shown, a factory name is not replaced by its translation.
+  if (typedName(name) === presetLabel(p.name)) return;
   const why = renameError(p, name);
   if (why) return message(why, "error");
-  command("/api/v1/presets", { action: "rename", id: p.id, name: name.trim() });
+  command("/api/v1/presets", { action: "rename", id: p.id, name: typedName(name) });
 }
 // On a phone the name is edited in a sheet that keeps a refused name open
 // with its reason; wider screens edit it in place on the card.
@@ -4833,8 +4900,7 @@ function startRenamePreset(p, titleEl) {
   if (d && narrowSheet()) {
     const input = $("presetRenameInput"),
       error = $("presetRenameError");
-    $("presetRenameHead").textContent = p.name;
-    input.value = p.name;
+    $("presetRenameHead").textContent = input.value = presetLabel(p.name);
     error.hidden = true;
     $("presetRenameForm").onsubmit = (ev) => {
       ev.preventDefault();
@@ -4848,7 +4914,7 @@ function startRenamePreset(p, titleEl) {
     return;
   }
   if (!titleEl) {
-    const name = prompt(__WEBUI_TEXT__("runtime.rename_preset_2"), p.name);
+    const name = prompt(__WEBUI_TEXT__("runtime.rename_preset_2"), presetLabel(p.name));
     if (name === null) return;
     commitRenamePreset(p, name);
     return;
@@ -4858,7 +4924,7 @@ function startRenamePreset(p, titleEl) {
   input.className = "presetRenameInline";
   input.setAttribute("aria-label", __WEBUI_TEXT__("runtime.preset_name"));
   input.maxLength = 23;
-  input.value = p.name;
+  input.value = presetLabel(p.name);
   // Removing the input blurs it, so Enter or Escape must not also commit on blur.
   let done = false;
   const finish = async (ok) => {
@@ -6862,7 +6928,7 @@ function heroSlide(r, mode) {
       : kind
         ? verdictLabel(kind)
         : __WEBUI_TEXT__("home.hero_last_shot")
-  }</span><span>${r.presetName ? " · " + escHtml(r.presetName) : ""}</span>${
+  }</span><span>${r.presetName ? " · " + escHtml(presetLabel(r.presetName)) : ""}</span>${
     cut ? `<span class="heroPills"><span class="heroPill">${cut}</span></span>` : ""
   }</p><div class="heroNums">${figure(r.durationS, UNIT.s, "heroTime")}${figure(r.avgFlowGS, UNIT.gPerS, "heroFlow")}<p class="heroNum">${figure(r.actualG, UNIT.g)}</p></div><div class="heroChart${mode === "technical" ? " shotPresetChart" : ""}" role="img"></div></div>`;
   return s;
@@ -7318,7 +7384,7 @@ function renderShotHero(d) {
     });
   hero.hidden = false;
   hero.classList.toggle("live", !!d.live);
-  t("Preset", d.presetName && d.presetName !== "—" ? " · " + d.presetName : "");
+  t("Preset", d.presetName && d.presetName !== "—" ? " · " + presetLabel(d.presetName) : "");
   const noScale = d.scaleAvailable === false;
   const label = heroNum(
     "Weight",
@@ -7940,10 +8006,10 @@ function renderHeroChart(host, model, m, goal, label, d) {
 // Without a shot it shows the active preset, ready for the next one.
 function renderLiveShot(d, model, m = liveRuleModel, tint = "neutral") {
   const host = $("liveShotGraph"),
-    name =
+    name = presetLabel(
       (d && d.presetName !== "—" && d.presetName) ||
-      presetState.items.find((p) => p.id === presetState.activeId)?.name ||
-      "";
+        presetState.items.find((p) => p.id === presetState.activeId)?.name,
+    );
   $("liveShot").dataset.tint = tint;
   $("liveShot").classList.toggle("live", !!d?.live);
   liveShotNums(!!d);
@@ -8233,7 +8299,12 @@ function renderHomeCards() {
 async function startNewCoffee(id = presetState.activeId) {
   const p = presetState.items.find((x) => x.id === id),
     text =
-      p && plural(__WEBUI_TEXT__("settings.new_coffee_confirm"), p.shotStats?.total || 0, p.name);
+      p &&
+      plural(
+        __WEBUI_TEXT__("settings.new_coffee_confirm"),
+        p.shotStats?.total || 0,
+        presetLabel(p.name),
+      );
   if (p && (await askConfirm(text, __WEBUI_TEXT__("settings.new_coffee"))))
     command("/api/v1/presets", { action: "new_coffee", id });
 }
@@ -8708,7 +8779,7 @@ function cleanRender(c, paddleOn) {
       : "");
   const cycleText = multi
     ? sub(__WEBUI_TEXT__("runtime.clean_cycle_of"), [st.cycle + 1, S.cycles])
-    : name.toLowerCase();
+    : name.toLocaleLowerCase(localeTag);
   const titled = (t) => `<h2 class="cleanTitle">${t}</h2>`;
   if (cleanPage === "intro") {
     const total = stages.reduce((n, x) => n + x.cycles * (x.pumpMs + x.restMs), 0) / 1000,
@@ -9483,6 +9554,7 @@ export {
   renderGroupRows,
   formatHumanDay,
   formatHumanTime,
+  presetLabel,
   formatDate,
   num,
   percent,

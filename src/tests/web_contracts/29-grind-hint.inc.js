@@ -128,7 +128,7 @@
   const run = (key) => {
     const commits = [], renders = [], input = node(), title = node();
     new Function('window', '$', 'document', 'commitRenamePreset', 'renderAllPresetUi',
-        `${blockAt(runtimeJs, 'function startRenamePreset(')};return startRenamePreset;`)(
+        `${formattingJs}${blockAt(runtimeJs, 'function startRenamePreset(')};return startRenamePreset;`)(
         {matchMedia: () => ({matches: false})}, () => null, {createElement: () => input},
         (p, v) => commits.push(v), () => renders.push(1))({id: 2, name: 'Old'}, title);
     input.value = 'New';

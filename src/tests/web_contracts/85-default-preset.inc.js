@@ -8,7 +8,7 @@
   const dpSrc =
     dpSettings('let defaultPresetSig;', 'const LA_MARZOCCO_SWITCHES') +
     ';const R={homeStatusCache:dpHome,presetState:dpItems,' +
-    'uiState:dpUi,get controlsMutable(){return dpMutable();}};' +
+    'uiState:dpUi,presetLabel:(name)=>name,get controlsMutable(){return dpMutable();}};' +
     'const __WEBUI_TEXT__=(k)=>dpText[k]||k;const $=(id)=>dpEls[id]||null;' +
     'class Option{constructor(text,value){this.text=text;this.value=value;}}';
   const dpRun = new Function('dpHome', 'dpItems', 'dpMutable', 'dpUi', 'dpText', 'dpEls',
@@ -90,7 +90,7 @@
     blockAt(runtimeJs, 'function renderPresetCards(') +
     ';let presetCardsSig = "";return {renderPresetCards, resetSig() {presetCardsSig = "";}};';
   const dpCardsRun = new Function('document', '$', 'presetState', 'homeStatusCache',
-    'sub', 'brewRatio', '__WEBUI_TEXT__', dpChipSrc);
+    'sub', 'brewRatio', '__WEBUI_TEXT__', 'const presetLabel = (name) => name;' + dpChipSrc);
   const dpSub = (t, vals) => {
     let out = t;
     for (const v of vals) out = out.replace('%s', v);

@@ -22,14 +22,11 @@
       'the runtime map and the err.* catalog agree');
 
   // The render chain itself, executed against the authoring source.
-  const run = vm.createContext({
-    __WEBUI_TEXT__: (key) => catalog[key],
-    // The substitution convention runtime.js owns; mirrored here so the
-    // chain below executes standalone.
-    sub: (text, values) => text.replace(/\{(\d)\}/g, (_, i) => values[+i]),
-  });
+  const run = vm.createContext({__WEBUI_TEXT__: (key) => catalog[key], ...formatting});
   vm.runInContext(
       blockAt(rawRuntimeJs, 'const errorReasonTexts = {') + '\n' +
+          blockAt(rawRuntimeJs, 'const errorParamLabels = {') + '\n' +
+          blockAt(rawRuntimeJs, 'function errorParam(') + '\n' +
           blockAt(rawRuntimeJs, 'function errorText(data'),
       run);
   assert.equal(run.errorText({reason: 'CRASH_DELETE_NOT_CONFIRMED', message: 'anything'}),
@@ -68,7 +65,7 @@
       'api() carries the reason on the error object');
   assert.ok(codeIncludes(runtimeJs, 'reason: data.reason || ""'),
       'apiBinary() carries the reason on the error object');
-  assert.ok(codeIncludes(runtimeJs, 'sub(reasonText, data.params)'),
+  assert.ok(codeIncludes(runtimeJs, 'sub(reasonText, data.params.map(errorParam))'),
       'errorText() substitutes wire params into the reason template');
   assert.ok(codeIncludes(runtimeJs, 'err.params = data.params || null'),
       'api() carries the params on the error object');

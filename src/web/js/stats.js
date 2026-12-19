@@ -236,7 +236,7 @@ function shotMaxFlowGS(shot, model = R.buildShotSparkModel(shot)) {
   return model ? model.maxFlow : null;
 }
 function shotPresetName(shot) {
-  return (shot && shot.presetName) || "—";
+  return R.presetLabel(shot?.presetName) || "—";
 }
 function formatShotTimeCsv(r) {
   if (r.hasWallTime && r.endedAtLocalSec) return R.formatWallTimeLocal(r.endedAtLocalSec);
@@ -675,7 +675,7 @@ function renderStatsDurChart() {
     names = new Map(st.facets?.presets || []),
     ids = [...names.keys()],
     only = statsChosenPreset(),
-    nameOf = (id) => presets.items?.find((x) => x.id === id)?.name || names.get(id),
+    nameOf = (id) => R.presetLabel(presets.items?.find((x) => x.id === id)?.name || names.get(id)),
     // The firmware's charts over the panel's window, whatever the table's
     // order or scroll: density curves for all presets and the chosen one
     // (true = the same curve), and the timed arrivals oldest first.
@@ -1723,7 +1723,7 @@ function shotFilterGroups() {
       label: __WEBUI_TEXT__("runtime.preset"),
       options: facetPresets.map(([id, name]) => [
         id,
-        presets.items?.find((p) => p.id === id)?.name || name,
+        R.presetLabel(presets.items?.find((p) => p.id === id)?.name || name),
       ]),
     },
     {
@@ -3056,11 +3056,12 @@ function showShotTrace(r, t, vocab) {
       .sort((x, y) => x.e.atMs - y.e.atMs || x.i - y.i),
     filter = () => {
       const type = $("shotTraceType").value,
-        q = $("shotTraceSearch").value.trim().toLowerCase();
+        // Case and accents never hide a match.
+        fold = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(),
+        q = fold($("shotTraceSearch").value.trim());
       let shown = 0;
       for (const x of events) {
-        x.li.hidden =
-          (type && x.e.type !== type) || (q && !x.li.textContent.toLowerCase().includes(q));
+        x.li.hidden = (type && x.e.type !== type) || (q && !fold(x.li.textContent).includes(q));
         shown += !x.li.hidden;
       }
       R.setEmptyState("shotTraceEmpty", shown ? null : __WEBUI_TEXT__("stats.trace_no_match"));

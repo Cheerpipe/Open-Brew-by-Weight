@@ -425,7 +425,7 @@ function renderDefaultPresetSelect() {
     R.uiState.configDirty && R.uiState.editedFields.has(sel.id) ? sel.value : String(current);
   sel.replaceChildren(
     new Option(__WEBUI_TEXT__("settings.default_preset_off"), "0"),
-    ...R.presetState.items.map((p) => new Option(p.name, p.id)),
+    ...R.presetState.items.map((p) => new Option(R.presetLabel(p.name), p.id)),
   );
   sel.value = shown;
   sel.disabled = !R.controlsMutable;
@@ -768,7 +768,7 @@ function applySettingsStatus(s) {
     active = R.presetState.items.find((x) => x.id === R.presetState.activeId);
   if (sl && active)
     $("scaleLossProjection").textContent = R.sub(__WEBUI_TEXT__("runtime.scale_loss_projection"), [
-      active.name,
+      R.presetLabel(active.name),
       +sl.projectedS.toFixed(1),
       {
         history: __WEBUI_TEXT__("runtime.scale_loss_from_history"),
@@ -2557,7 +2557,7 @@ async function renderMahlkonig(s = R.settingsStatus() || {}) {
       p && t2 > t1
         ? R.sub(__WEBUI_TEXT__("settings.gbs_brew_time"), [
             Math.round((t1 + t2) / 2),
-            p.name,
+            R.presetLabel(p.name),
             +t1,
             +t2,
           ])
@@ -2849,7 +2849,7 @@ export function init() {
       if (!p || !p.isFactory) return;
       // Recipe only is the default answer; the learning reset is the lighter one.
       const answer = await R.askConfirm(
-        R.sub(__WEBUI_TEXT__("settings.restore_confirm"), [p.name]),
+        R.sub(__WEBUI_TEXT__("settings.restore_confirm"), [R.presetLabel(p.name)]),
         __WEBUI_TEXT__("settings.restore_recipe"),
         false,
         __WEBUI_TEXT__("settings.restore_learning"),
@@ -2870,7 +2870,7 @@ export function init() {
       if (!p || p.isFactory) return;
       if (
         await R.askConfirm(
-          R.sub(__WEBUI_TEXT__("settings.delete_confirm"), [p.name]),
+          R.sub(__WEBUI_TEXT__("settings.delete_confirm"), [R.presetLabel(p.name)]),
           __WEBUI_TEXT__("settings.delete"),
           true,
         )

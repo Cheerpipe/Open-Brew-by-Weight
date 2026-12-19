@@ -265,10 +265,7 @@ function renderMachineRow(s) {
             : $("state").textContent);
   const [value, hint] =
       mins > 0
-        ? [
-            R.withUnit(mins, __WEBUI_TEXT__("runtime.min")),
-            __WEBUI_TEXT__("home.until_ready") + lastEstimate(lm),
-          ]
+        ? [R.withUnit(mins, R.UNIT.min), __WEBUI_TEXT__("home.until_ready") + lastEstimate(lm)]
         : target > 0
           ? [target + __WEBUI_TEXT__("runtime.c"), __WEBUI_TEXT__("home.brew_temperature")]
           : laMarzoccoActive
@@ -741,7 +738,7 @@ function initQuickWeight() {
     limitMin.classList.toggle("toneSlow", slow);
     limitMax.classList.toggle("toneFast", fast);
     value = openValue = clamp(Math.round(+preset.goalWeightG * 10));
-    presetEl.textContent = preset.name || "";
+    presetEl.textContent = R.presetLabel(preset.name);
     zone.setAttribute("aria-valuemin", (lo / 10).toFixed(1));
     zone.setAttribute("aria-valuemax", (hi / 10).toFixed(1));
     paint();
