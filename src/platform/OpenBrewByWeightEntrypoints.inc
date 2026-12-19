@@ -327,7 +327,7 @@ void serviceHealthWorkerSample() {
     loopPhaseProfiler.publishIntervalGap(loopIntervalGapMs);
     healthIntervalMaxGapMs = 0;
     if (healthSnapshotValid && sample.restartRequested && !healthHeapRestartLatched &&
-        controlAllowsConfigurationNow() && !circuitClosed) {
+        controlAllowsConfigurationNow() && !relayCircuitClosed()) {
       healthHeapRestartLatched = true;
       addDebugEvent(DebugCategory::SYSTEM, DebugCode::HEALTH_HEAP_RESTART,
                     static_cast<int32_t>(freeHeapBytes),
@@ -803,7 +803,7 @@ void startAfterBootRecovery() {
   bootCapabilities.psram = psramOk;
   bootCapabilities.criticalFaultLatched =
       criticalTaskWatchdogFaulted() ||
-      relaySafetyState == RelaySafetyState::LOCKOUT;
+      getRelaySafetySnapshot().state == RelaySafetyState::LOCKOUT;
   bootState = bootCapabilities.state();
   bootDegraded = bootState == BootState::DEGRADED_SAFE ||
                  bootState == BootState::FAULT_LATCHED;

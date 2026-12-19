@@ -9,6 +9,7 @@
 #if defined(ESPRESSO_SCALE_BLE_HOST_TEST)
 #include "nimble_client_platform.h"
 #else
+#include "OpenBrewByWeightBleAnnotations.h"
 #include "OpenBrewByWeightBleLease.h"
 #include "OpenBrewByWeightBleRuntime.h"
 #include "esp_attr.h"
@@ -1167,14 +1168,14 @@ class NimbleScaleClient {
     return matches;
   }
 
-  bool silenceActiveLocked(uint32_t atMs) const {
+  bool silenceActiveLocked(uint32_t atMs) const OBBW_REQUIRES(mux_) {
     return radioSilenceArmed_ &&
            static_cast<uint32_t>(atMs - radioSilenceStartedAtMs_) <
                SCALE_DISCONNECT_SILENCE_MS;
   }
 
   void armCommunicationSilenceLocked(SilenceTrigger trigger,
-                                      uint32_t startedAtMs) {
+                                      uint32_t startedAtMs) OBBW_REQUIRES(mux_) {
     radioSilenceArmed_ = true;
     radioSilenceStartedAtMs_ = startedAtMs;
     powerOffSilenceGeneration_ = 0;
@@ -1916,7 +1917,7 @@ class NimbleScaleClient {
     return key;
   }
 
-  uint32_t nextOperationIdLocked() {
+  uint32_t nextOperationIdLocked() OBBW_REQUIRES(mux_) {
     // The ID is process-wide, not object-local. If a canceled NimBLE
     // operation reports late after a new facade has registered, it cannot
     // accidentally match the new object's first operation.
@@ -3118,30 +3119,33 @@ class NimbleScaleClient {
   // The client lives in PSRAM placement storage, but its spinlocks stay in
   // internal RAM: IDF serialises every PSRAM spinlock through one emulated
   // compare-and-set lock. One client exists, so class-wide locks are
-  // equivalent to per-object ones.
+  // equivalent to per-object ones. mux_ guards what is annotated below. The
+  // client task owns the rest: NimBLE callbacks only read it under mux_, or
+  // fill the discovery results of the operation in flight, which that task
+  // reads once the operation's completion event arrives.
   static inline portMUX_TYPE mux_ = portMUX_INITIALIZER_UNLOCKED;
   static inline portMUX_TYPE advertMux_ = portMUX_INITIALIZER_UNLOCKED;
   State state_ = State::Idle;
-  bool acquisitionHeld_ = false, acquisitionScanning_ = false;
-  uint32_t acquisitionAbsenceMs_ = 0, acquisitionPollAtMs_ = 0;
+  bool acquisitionHeld_ OBBW_GUARDED_BY(mux_) = false, acquisitionScanning_ OBBW_GUARDED_BY(mux_) = false;
+  uint32_t acquisitionAbsenceMs_ OBBW_GUARDED_BY(mux_) = 0, acquisitionPollAtMs_ OBBW_GUARDED_BY(mux_) = 0;
   bool debug_ = false;
   bool callbackOwner_ = false;
   bool lifecycleActive_ = false;
   uint32_t generation_ = 0;
-  uint32_t operationId_ = 0;
+  uint32_t operationId_ OBBW_GUARDED_BY(mux_) = 0;
   uint32_t scanOperationId_ = 0;
   uint32_t linkOperationId_ = 0;
-  uint32_t linkCleanupOperation_ = 0;
+  uint32_t linkCleanupOperation_ OBBW_GUARDED_BY(mux_) = 0;
   // The link operation NimBLE no longer knew a link for at termination; with
   // CONN_REATTEMPT it can still report a reconnected one.
-  uint32_t abandonedLinkOperation_ = 0;
-  uint32_t linkCleanupSyncGeneration_ = 0;
-  uint16_t linkCleanupHandle_ = kInvalidHandle;
-  bool linkCleanupTerminate_ = false;
-  bool cleanupDisconnectDuringSubmit_ = false;
-  bool linkCleanupGapReceived_ = false;
-  int32_t linkCleanupGapStatus_ = 0;
-  uint32_t linkCleanupGapAtMs_ = 0;
+  uint32_t abandonedLinkOperation_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t linkCleanupSyncGeneration_ OBBW_GUARDED_BY(mux_) = 0;
+  uint16_t linkCleanupHandle_ OBBW_GUARDED_BY(mux_) = kInvalidHandle;
+  bool linkCleanupTerminate_ OBBW_GUARDED_BY(mux_) = false;
+  bool cleanupDisconnectDuringSubmit_ OBBW_GUARDED_BY(mux_) = false;
+  bool linkCleanupGapReceived_ OBBW_GUARDED_BY(mux_) = false;
+  int32_t linkCleanupGapStatus_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t linkCleanupGapAtMs_ OBBW_GUARDED_BY(mux_) = 0;
   bool connectComplete_ = false;
   uint32_t gattOperationId_ = 0;
   CallbackContext *scanContext_ = nullptr;
@@ -3155,48 +3159,48 @@ class NimbleScaleClient {
   ScaleBleDiagnostics diagnostics_ = {};
   uint32_t commandStartedAt_ = 0;
   uint8_t activeCommand_ = 0xff;
-  uint32_t radioSilenceStartedAtMs_ = 0;
-  uint32_t powerOffSilenceGeneration_ = 0;
-  bool radioSilenceArmed_ = false;
-  bool radioSubmitActive_ = false;
+  uint32_t radioSilenceStartedAtMs_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t powerOffSilenceGeneration_ OBBW_GUARDED_BY(mux_) = 0;
+  bool radioSilenceArmed_ OBBW_GUARDED_BY(mux_) = false;
+  bool radioSubmitActive_ OBBW_GUARDED_BY(mux_) = false;
 
-  NimbleFixedRing<Event, kCriticalEventCount> criticalEvents_;
-  NimbleFixedRing<Event, kEventCount> controlEvents_;
-  Event candidateMailbox_ = {};
-  bool candidatePending_ = false;
-  bool criticalOverflowed_ = false;
-  bool eventOverflowed_ = false;
-  uint32_t staleCallbacks_ = 0;
+  NimbleFixedRing<Event, kCriticalEventCount> criticalEvents_ OBBW_GUARDED_BY(mux_);
+  NimbleFixedRing<Event, kEventCount> controlEvents_ OBBW_GUARDED_BY(mux_);
+  Event candidateMailbox_ OBBW_GUARDED_BY(mux_) = {};
+  bool candidatePending_ OBBW_GUARDED_BY(mux_) = false;
+  bool criticalOverflowed_ OBBW_GUARDED_BY(mux_) = false;
+  bool eventOverflowed_ OBBW_GUARDED_BY(mux_) = false;
+  uint32_t staleCallbacks_ OBBW_GUARDED_BY(mux_) = 0;
   uint32_t teardownFailures_ = 0;
 
-  Candidate candidates_[kCandidateCount] = {};
+  Candidate candidates_[kCandidateCount] OBBW_GUARDED_BY(advertMux_) = {};
   NimbleNegativeCache negativeCache_;
   NimbleBackoffPolicy backoff_;
   bool backoffScanActive_ = false;
   bool scanWaiting_ = false;  // The search has no radio turn yet.
   std::atomic<BleLease> radioTurn_{0};  // Returned from host callbacks too.
-  uint32_t candidateSequence_ = 0;
-  uint32_t advertisementsSeen_ = 0;
-  uint32_t compatibleAdvertisements_ = 0;
-  uint32_t discardedAdvertisements_ = 0;
-  uint32_t malformedAdvertisements_ = 0;
-  uint32_t scanResponses_ = 0;
-  uint32_t negativeCacheHits_ = 0;
+  uint32_t candidateSequence_ OBBW_GUARDED_BY(advertMux_) = 0;
+  uint32_t advertisementsSeen_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t compatibleAdvertisements_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t discardedAdvertisements_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t malformedAdvertisements_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t scanResponses_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t negativeCacheHits_ OBBW_GUARDED_BY(mux_) = 0;
   uint32_t negativeCacheInsertions_ = 0;
   uint32_t scanStarts_ = 0;
   uint32_t scanCancels_ = 0;
   uint32_t scanRestarts_ = 0;
-  bool candidateQueued_ = false;
+  bool candidateQueued_ OBBW_GUARDED_BY(mux_) = false;
   ble_addr_t selectedAddress_ = {};
-  uint8_t filterAddress_[6] = {};
+  uint8_t filterAddress_[6] OBBW_GUARDED_BY(mux_) = {};
   bool filterPresent_ = false;
   bool scanAddressFilter_ = false;
   uint16_t scanInterval_ = 0;
   uint16_t scanWindow_ = 0;
   uint32_t scanStartedAt_ = 0;
-  bool seenPending_ = false;
-  uint8_t seenAddress_[6] = {};
-  char seenName_[SCALE_NAME_CAPACITY] = {};
+  bool seenPending_ OBBW_GUARDED_BY(mux_) = false;
+  uint8_t seenAddress_[6] OBBW_GUARDED_BY(mux_) = {};
+  char seenName_[SCALE_NAME_CAPACITY] OBBW_GUARDED_BY(mux_) = {};
 
   ServiceRange services_[kServiceCount] = {};
   size_t serviceCount_ = 0;
@@ -3220,37 +3224,37 @@ class NimbleScaleClient {
   uint32_t writeFailures_ = 0;
   uint32_t connectStartedAt_ = 0;
 
-  WritePurpose writePurpose_ = WritePurpose::None;
+  WritePurpose writePurpose_ OBBW_GUARDED_BY(mux_) = WritePurpose::None;
   StaticSemaphore_t writeSignalStorage_ = {};
   SemaphoreHandle_t writeSignal_ = nullptr;
-  TaskHandle_t writeWaiter_ = nullptr;
-  bool writeCompleted_ = false;
-  bool writeInterrupted_ = false;
-  bool pendingDisconnect_ = false;
-  int32_t pendingDisconnectStatus_ = 0;
-  int writeResult_ = 0;
+  TaskHandle_t writeWaiter_ OBBW_GUARDED_BY(mux_) = nullptr;
+  bool writeCompleted_ OBBW_GUARDED_BY(mux_) = false;
+  bool writeInterrupted_ OBBW_GUARDED_BY(mux_) = false;
+  bool pendingDisconnect_ OBBW_GUARDED_BY(mux_) = false;
+  int32_t pendingDisconnectStatus_ OBBW_GUARDED_BY(mux_) = 0;
+  int writeResult_ OBBW_GUARDED_BY(mux_) = 0;
   bool lastCommandSubmitted_ = false;
   uint32_t lastCommandSubmittedAtMs_ = 0;
   uint32_t closedCommandGeneration_ = 0;
 
-  RxFrame rxFrames_[kRxFrameCount] = {};
-  size_t rxHead_ = 0;
-  size_t rxTail_ = 0;
-  uint16_t rxCount_ = 0;
-  uint16_t rxHighWater_ = 0;
-  uint32_t rxDrops_ = 0;
-  bool rxOverflowed_ = false;
-  bool mbufFailed_ = false;
-  bool invalidNotificationStream_ = false;
-  bool linkParamsPending_ = false;
-  uint16_t peerIntervalUnits_ = 0;
-  uint8_t invalidNotificationStreak_ = 0;
-  uint32_t mbufFailures_ = 0;
+  RxFrame rxFrames_[kRxFrameCount] OBBW_GUARDED_BY(mux_) = {};
+  size_t rxHead_ OBBW_GUARDED_BY(mux_) = 0;
+  size_t rxTail_ OBBW_GUARDED_BY(mux_) = 0;
+  uint16_t rxCount_ OBBW_GUARDED_BY(mux_) = 0;
+  uint16_t rxHighWater_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t rxDrops_ OBBW_GUARDED_BY(mux_) = 0;
+  bool rxOverflowed_ OBBW_GUARDED_BY(mux_) = false;
+  bool mbufFailed_ OBBW_GUARDED_BY(mux_) = false;
+  bool invalidNotificationStream_ OBBW_GUARDED_BY(mux_) = false;
+  bool linkParamsPending_ OBBW_GUARDED_BY(mux_) = false;
+  uint16_t peerIntervalUnits_ OBBW_GUARDED_BY(mux_) = 0;
+  uint8_t invalidNotificationStreak_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t mbufFailures_ OBBW_GUARDED_BY(mux_) = 0;
 
   bool identityPresent_ = false;
-  char address_[SCALE_MAC_CAPACITY] = {};
+  char address_[SCALE_MAC_CAPACITY] OBBW_GUARDED_BY(mux_) = {};
   char name_[SCALE_NAME_CAPACITY] = {};
-  ScaleBleTimingSnapshot timing_ = {};
+  ScaleBleTimingSnapshot timing_ OBBW_GUARDED_BY(mux_) = {};
   uint32_t connectedAt_ = 0;
   uint32_t lastHeartbeat_ = 0;
   uint32_t lastPacket_ = 0;
@@ -3260,8 +3264,8 @@ class NimbleScaleClient {
   uint32_t currentTimerMs_ = 0;
   ScaleWeightSample currentWeightSample_ = {};
   ScaleBatteryReading battery_ = {};
-  uint32_t notificationSequence_ = 0;
-  uint32_t rejectedPackets_ = 0;
+  uint32_t notificationSequence_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t rejectedPackets_ OBBW_GUARDED_BY(mux_) = 0;
   uint8_t consecutiveRejectedPackets_ = 0;
   uint32_t reconnects_ = 0;
   uint32_t successfulConnections_ = 0;
@@ -3269,10 +3273,10 @@ class NimbleScaleClient {
   uint32_t duplicateCleanups_ = 0;
   uint32_t backoffCount_ = 0;
   uint8_t failedConnects_ = 0;
-  uint32_t lastAdvertisementToConnectMs_ = 0;
-  uint32_t lastAdvertisementToReadyMs_ = 0;
-  uint32_t lastAdvertisementToFirstWeightMs_ = 0;
-  uint32_t lastReadyToFirstWeightMs_ = 0;
+  uint32_t lastAdvertisementToConnectMs_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t lastAdvertisementToReadyMs_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t lastAdvertisementToFirstWeightMs_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t lastReadyToFirstWeightMs_ OBBW_GUARDED_BY(mux_) = 0;
   bool hasValidPacket_ = false;
   bool hasWeightPacket_ = false;
   bool hasTimer_ = false;

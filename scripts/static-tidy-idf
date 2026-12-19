@@ -253,10 +253,10 @@ if [[ "${OPENBREWBYWEIGHT_TIDY_THREAD_SAFETY:-0}" == "1" ]]; then
     exit 127
   }
   echo "Running the thread-safety analysis on in-scope sources..."
-  python3 - "$clang_bin" "$output_path" << 'PY'
+  python3 - "$clang_bin" "$output_path" "$ROOT/scripts/esp_clang_thread_safety.h" << 'PY'
 import json, os, subprocess, sys
 
-clang, out_dir = sys.argv[1], sys.argv[2]
+clang, out_dir, critical_sections = sys.argv[1], sys.argv[2], sys.argv[3]
 failed = 0
 db = json.load(open(os.path.join(out_dir, "compile_commands.json")))
 with open(os.path.join(out_dir, "thread-safety.txt"), "w") as log:
@@ -267,7 +267,8 @@ with open(os.path.join(out_dir, "thread-safety.txt"), "w") as log:
                 skip = not skip
                 continue
             kept.append(tok)
-        result = subprocess.run([clang, *kept, "-fsyntax-only", "-Wno-everything",
+        result = subprocess.run([clang, *kept, "-include", critical_sections,
+                                 "-fsyntax-only", "-Wno-everything",
                                  "-Werror=thread-safety", "-ferror-limit=0",
                                  "-fno-color-diagnostics"], cwd=entry["directory"],
                                 capture_output=True, text=True)

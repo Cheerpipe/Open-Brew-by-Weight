@@ -195,39 +195,39 @@ ScaleEvent copyScaleShotTareResult() {
   return shotTareResult;
 }
 
-ScaleLinkState scaleLinkState = ScaleLinkState::DISCONNECTED;
-bool scaleConnecting = false;
+ScaleLinkState scaleLinkState OBBW_GUARDED_BY(scaleLinkMux) = ScaleLinkState::DISCONNECTED;
+bool scaleConnecting OBBW_GUARDED_BY(scaleLinkMux) = false;
 bool pendingScaleConnectIdleSync = false;
-uint32_t scaleDisconnectSequence = 0;
-bool scaleDisconnectCommanded = false;  // the last one ended a link we powered off
-uint32_t scaleConnectionGeneration = 0;
-uint32_t scalePacketSequence = 0;
-uint32_t scalePacketGaps = 0;
-static uint32_t scaleMaxPacketGapMs = 0;
+uint32_t scaleDisconnectSequence OBBW_GUARDED_BY(scaleLinkMux) = 0;
+bool scaleDisconnectCommanded OBBW_GUARDED_BY(scaleLinkMux) = false;  // the last one ended a link we powered off
+uint32_t scaleConnectionGeneration OBBW_GUARDED_BY(scaleLinkMux) = 0;
+uint32_t scalePacketSequence OBBW_GUARDED_BY(scaleLinkMux) = 0;
+uint32_t scalePacketGaps OBBW_GUARDED_BY(scaleLinkMux) = 0;
+static uint32_t scaleMaxPacketGapMs OBBW_GUARDED_BY(scaleLinkMux) = 0;
 static std::atomic<bool> scaleGapMaxResetRequested{false};
 uint32_t lastScalePacketGapLogMs = 0;
-uint32_t lastScaleWeightAtMs = 0;
-uint32_t scaleWeightUpdateIntervalMs = 0;
-uint32_t scaleRejectedPackets = 0;
-uint32_t scaleReconnects = 0;
-uint8_t scaleLastDisconnectReason = 0;
-ScaleBleDiagnostics scaleBleDiagnostics = {};
-bool scaleTimerValid = false;
-uint32_t scaleTimerMs = 0;
-uint32_t scaleTimerAgeMs = 0;
-bool scaleFlowRateValid = false;
-float scaleFlowRateGps = 0.0f;
-uint32_t scaleFlowRateAtMs = 0;
-static char scaleProtocolName[20] = "none";
-char scaleConnectedMac[PREFERRED_SCALE_MAC_CAPACITY] = {};
-static char scaleShotName[SCALE_FRIENDLY_NAME_MAX_LEN + 1] = {};
-ScaleModel scaleLinkModel = ScaleModel::Unknown;
-ScaleFeatureSet scaleLinkFeatures = {};
-ScaleStockTones scaleLinkStockTones = {};
-bool scaleLinkRssiValid = false;
-int8_t scaleLinkRssi = 0;
-bool scaleBatteryValid = false;
-uint8_t scaleBatteryPct = 0;
+uint32_t lastScaleWeightAtMs OBBW_GUARDED_BY(scaleLinkMux) = 0;
+uint32_t scaleWeightUpdateIntervalMs OBBW_GUARDED_BY(scaleLinkMux) = 0;
+uint32_t scaleRejectedPackets OBBW_GUARDED_BY(scaleLinkMux) = 0;
+uint32_t scaleReconnects OBBW_GUARDED_BY(scaleLinkMux) = 0;
+uint8_t scaleLastDisconnectReason OBBW_GUARDED_BY(scaleLinkMux) = 0;
+ScaleBleDiagnostics scaleBleDiagnostics OBBW_GUARDED_BY(scaleLinkMux) = {};
+bool scaleTimerValid OBBW_GUARDED_BY(scaleLinkMux) = false;
+uint32_t scaleTimerMs OBBW_GUARDED_BY(scaleLinkMux) = 0;
+uint32_t scaleTimerAgeMs OBBW_GUARDED_BY(scaleLinkMux) = 0;
+bool scaleFlowRateValid OBBW_GUARDED_BY(scaleLinkMux) = false;
+float scaleFlowRateGps OBBW_GUARDED_BY(scaleLinkMux) = 0.0f;
+uint32_t scaleFlowRateAtMs OBBW_GUARDED_BY(scaleLinkMux) = 0;
+static char scaleProtocolName[20] OBBW_GUARDED_BY(scaleLinkMux) = "none";
+char scaleConnectedMac[PREFERRED_SCALE_MAC_CAPACITY] OBBW_GUARDED_BY(scaleLinkMux) = {};
+static char scaleShotName[SCALE_FRIENDLY_NAME_MAX_LEN + 1] OBBW_GUARDED_BY(scaleLinkMux) = {};
+ScaleModel scaleLinkModel OBBW_GUARDED_BY(scaleLinkMux) = ScaleModel::Unknown;
+ScaleFeatureSet scaleLinkFeatures OBBW_GUARDED_BY(scaleLinkMux) = {};
+ScaleStockTones scaleLinkStockTones OBBW_GUARDED_BY(scaleLinkMux) = {};
+bool scaleLinkRssiValid OBBW_GUARDED_BY(scaleLinkMux) = false;
+int8_t scaleLinkRssi OBBW_GUARDED_BY(scaleLinkMux) = 0;
+bool scaleBatteryValid OBBW_GUARDED_BY(scaleLinkMux) = false;
+uint8_t scaleBatteryPct OBBW_GUARDED_BY(scaleLinkMux) = 0;
 uint32_t lastScaleLinkRssiSampleMs = 0;
 char scalePreferredMac[PREFERRED_SCALE_MAC_CAPACITY] OBBW_GUARDED_BY(scalePreferredMacMux) = {};
 char scalePreferredName[PREFERRED_SCALE_NAME_CAPACITY] OBBW_GUARDED_BY(scalePreferredMacMux) = {};
@@ -238,7 +238,7 @@ uint32_t scaleDiscoveryPausedUntilMs OBBW_GUARDED_BY(scalePreferredMacMux) = 0;
 uint32_t scalePreferredDirectedResetGeneration OBBW_GUARDED_BY(scalePreferredMacMux) = 0;
 uint32_t scalePreferredAppliedResetGeneration OBBW_GUARDED_BY(scalePreferredMacMux) = 0;
 uint8_t scalePreferredResetReasonBits OBBW_GUARDED_BY(scalePreferredMacMux) = 0;
-uint32_t scaleWorkerProgressAtMs = 0;
+uint32_t scaleWorkerProgressAtMs OBBW_GUARDED_BY(scaleLinkMux) = 0;
 static std::atomic<uint32_t> scaleEventsDropped{0};
 static std::atomic<uint32_t> scaleWorkerStackMinBytes{UINT32_MAX};
 static std::atomic<uint32_t> scaleWorkerMaxGapMs{0};
@@ -256,22 +256,22 @@ uint8_t scaleWeightEventCount OBBW_GUARDED_BY(scaleCriticalEventMux) = 0;
 uint32_t scaleWeightEventDrops OBBW_GUARDED_BY(scaleCriticalEventMux) = 0;
 uint32_t profileLastWeightFifoDrops OBBW_GUARDED_BY(scaleCriticalEventMux) = 0;
 std::atomic<bool> scaleWeightEventPending{false};
-bool scaleBeepPending = false;
-uint32_t scaleBeepCycleId = 0;
-uint32_t scaleBeepConnectionGeneration = 0;
-bool scaleDebugPending = false;
-ScaleDebugAction scaleDebugAction = ScaleDebugAction::START;
-uint8_t scaleDebugBeepLevel = 0;
-uint32_t scaleDebugConnectionGeneration = 0;
-bool scalePaddleReturnReminderBeepPending = false;
-uint32_t scalePaddleReturnReminderBeepConnectionGeneration = 0;
-bool scaleCompletionBeepPending = false;
-uint32_t scaleCompletionBeepConnectionGeneration = 0;
-bool scalePowerOffPending = false;
-uint32_t scalePowerOffConnectionGeneration = 0;
-uint32_t scalePowerOffBlockedGeneration = 0;
-uint32_t scalePowerOffSentAtMs = 0;
-bool scalePowerOffSent = false;
+bool scaleBeepPending OBBW_GUARDED_BY(scaleBeepMux) = false;
+uint32_t scaleBeepCycleId OBBW_GUARDED_BY(scaleBeepMux) = 0;
+uint32_t scaleBeepConnectionGeneration OBBW_GUARDED_BY(scaleBeepMux) = 0;
+bool scaleDebugPending OBBW_GUARDED_BY(scaleDebugMux) = false;
+ScaleDebugAction scaleDebugAction OBBW_GUARDED_BY(scaleDebugMux) = ScaleDebugAction::START;
+uint8_t scaleDebugBeepLevel OBBW_GUARDED_BY(scaleDebugMux) = 0;
+uint32_t scaleDebugConnectionGeneration OBBW_GUARDED_BY(scaleDebugMux) = 0;
+bool scalePaddleReturnReminderBeepPending OBBW_GUARDED_BY(scaleBeepMux) = false;
+uint32_t scalePaddleReturnReminderBeepConnectionGeneration OBBW_GUARDED_BY(scaleBeepMux) = 0;
+bool scaleCompletionBeepPending OBBW_GUARDED_BY(scaleBeepMux) = false;
+uint32_t scaleCompletionBeepConnectionGeneration OBBW_GUARDED_BY(scaleBeepMux) = 0;
+bool scalePowerOffPending OBBW_GUARDED_BY(scaleBeepMux) = false;
+uint32_t scalePowerOffConnectionGeneration OBBW_GUARDED_BY(scaleBeepMux) = 0;
+uint32_t scalePowerOffBlockedGeneration OBBW_GUARDED_BY(scaleBeepMux) = 0;
+uint32_t scalePowerOffSentAtMs OBBW_GUARDED_BY(scaleBeepMux) = 0;
+bool scalePowerOffSent OBBW_GUARDED_BY(scaleBeepMux) = false;
 bool scalePowerOffBlocksGeneration(uint32_t generation);
 void clearScalePowerOffLifecycle(uint32_t preserveGeneration = 0);
 uint16_t scaleScanAppliedInterval = 0;
@@ -639,6 +639,7 @@ void setScaleLinkState(ScaleLinkState state) {
     scaleBatteryValid = false;
     scaleBatteryPct = 0;
   }
+  const uint8_t disconnectReason = scaleLastDisconnectReason;
   portEXIT_CRITICAL(&scaleLinkMux);
   if (commandedPowerOff) {
     clearScalePowerOffLifecycle();
@@ -658,14 +659,14 @@ void setScaleLinkState(ScaleLinkState state) {
         progressAtMs,
         {.connectionGeneration = state == ScaleLinkState::CONNECTED ? connectedGeneration
                                                                     : disconnectedGeneration,
-         .arg1 = state == ScaleLinkState::CONNECTED ? 0U : scaleLastDisconnectReason});
+         .arg1 = state == ScaleLinkState::CONNECTED ? 0U : disconnectReason});
     addDebugEvent(DebugCategory::SCALE,
                   state == ScaleLinkState::CONNECTED
                       ? DebugCode::SCALE_CONNECTED
                       : DebugCode::SCALE_DISCONNECTED,
                   state == ScaleLinkState::CONNECTED
                       ? 0
-                      : static_cast<int32_t>(scaleLastDisconnectReason));
+                      : static_cast<int32_t>(disconnectReason));
   }
 }
 

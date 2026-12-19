@@ -16,8 +16,8 @@
 #endif
 
 // Clang thread-safety annotations: the compiler rejects an access that breaks
-// them (see docs/STATIC_ANALYSIS.md). Other compilers see nothing.
-#if defined(__clang__)
+// them (see docs/STATIC_ANALYSIS.md). Every build sees nothing.
+#if defined(OBBW_THREAD_SAFETY_ANALYSIS)
 #define OBBW_THREAD_ANNOTATION(x) __attribute__((x))
 #else
 #define OBBW_THREAD_ANNOTATION(x)
