@@ -153,6 +153,10 @@ How these files are cached, directly and through the companion, is in
 | A catalog file that can't be read, or a translation that can't be used | `./scripts/dev locales --check`, part of `test web` and of the R2 and R3 gates |
 | A language too large for the image | `./scripts/dev test budgets`: one limit for the core file and one for the views file |
 
+A new language makes every image larger, so the size budgets report it. Accept the
+growth like any other reviewed one; see
+[Size budgets and parallel work](../VALIDATION.md#size-budgets-and-parallel-work).
+
 No check can see a single English word in a script, a key reused for another
 meaning, or a layout that is too tight. For those, look at the stand-in languages:
 
