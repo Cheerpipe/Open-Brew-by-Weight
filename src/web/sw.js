@@ -62,7 +62,7 @@ function pushNotification(message) {
   if ((terms || message?.topic === "la_marzocco_standby") && message.d?.v === 1) {
     const title = terms ? __WEBUI_TEXT__("push.terms_title") : __WEBUI_TEXT__("push.standby_title");
     return {
-      title: message.d.test ? __WEBUI_TEXT__("push.title_test").replace("{0}", title) : title,
+      title: message.d.test ? __WEBUI_TEXT__("push.title_test").replace("{0}", () => title) : title,
       options: {
         body: terms ? __WEBUI_TEXT__("push.terms_body") : __WEBUI_TEXT__("push.standby_body"),
         data: { url: "/" },
@@ -83,7 +83,7 @@ function pushNotification(message) {
     },
     title = (
       Object.hasOwn(titles, shot.r) ? titles[shot.r] : __WEBUI_TEXT__("push.title_shot")
-    ).replace("{0}", shot.s.toFixed(1)),
+    ).replace("{0}", () => shot.s.toFixed(1)),
     grams = Number.isFinite(shot.g) ? shot.g.toFixed(1) : null,
     body =
       grams === null
@@ -91,7 +91,7 @@ function pushNotification(message) {
         : (shot.w === "e"
             ? __WEBUI_TEXT__("push.estimated_yield")
             : __WEBUI_TEXT__("push.yield")
-          ).replace("{0}", grams),
+          ).replace("{0}", () => grams),
     target =
       shot.id > 0 &&
       Number.isInteger(shot.id) &&
@@ -100,7 +100,7 @@ function pushNotification(message) {
         ? `/stats?shot=${shot.id}&boot=${shot.b}&end=${shot.e}`
         : "/stats";
   return {
-    title: shot.test ? __WEBUI_TEXT__("push.title_test").replace("{0}", title) : title,
+    title: shot.test ? __WEBUI_TEXT__("push.title_test").replace("{0}", () => title) : title,
     options: {
       body,
       data: { url: target },

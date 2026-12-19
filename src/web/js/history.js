@@ -132,12 +132,12 @@ function renderHistory() {
     dur.innerHTML =
       r.type === "cleaning"
         ? [
-            m && `${R.num(m)}<small>${__WEBUI_TEXT__("runtime.m")}</small>`,
-            (sec % 60 || !m) && `${R.num(sec % 60)}<small>${__WEBUI_TEXT__("runtime.s")}</small>`,
+            m && `${R.num(m)}<small>${__WEBUI_HTML__("runtime.m")}</small>`,
+            (sec % 60 || !m) && `${R.num(sec % 60)}<small>${__WEBUI_HTML__("runtime.s")}</small>`,
           ]
             .filter(Boolean)
             .join(" ")
-        : R.num(r.durationS || 0, 1) + `<small>${__WEBUI_TEXT__("runtime.s")}</small>`;
+        : R.num(r.durationS || 0, 1) + `<small>${__WEBUI_HTML__("runtime.s")}</small>`;
     const type = document.createElement("td");
     type.className = "histType";
     const badge = document.createElement("span");

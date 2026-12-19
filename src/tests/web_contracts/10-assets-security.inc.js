@@ -104,11 +104,11 @@ const {allHtml, allJs} = authoring;
 const uiStateDecl = blockAt(runtimeJs, 'const uiState = {') + ';\n';
 // ...and the language's figures, units, plurals and dates that the views call.
 const formattingNames = ['num', 'sub', 'plural', 'percent', 'withUnit', 'smallUnit', 'unitSpace', 'UNIT',
-  'formatDate', 'roundTo', 'fixed', 'linkedRatio', 'presetLabel'];
+  'formatDate', 'roundTo', 'fixed', 'linkedRatio', 'presetLabel', 'escHtml'];
 const formattingIn = (source) =>
   source.slice(source.indexOf('const locale = '), source.indexOf('// The ratio a linked recipe holds'))
       .replace('navigator.languages', '["en-US"]') +
-  blockAt(source, 'function linkedRatio(') + '\n' +
+  blockAt(source, 'function linkedRatio(') + '\n' + blockAt(source, 'function escHtml(') + '\n' +
   source.slice(source.indexOf('const FACTORY_PRESETS = '), source.indexOf('function presetSummary('));
 const formattingJs = formattingIn(runtimeJs);
 const formatting = new Function(formattingJs + `;return {${formattingNames}};`)();

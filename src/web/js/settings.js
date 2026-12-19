@@ -1446,7 +1446,7 @@ function renderRampPreviews(m) {
         .map(([c, k, top, base]) => R.fadeFill(side + "Ramp" + c, `var(--${k})`, top, base))
         .join(""),
       label = (x, y, text, cls = "", anchor = "middle") =>
-        `<text class="rvLbl ${cls}" x="${f(x)}" y="${f(y)}" text-anchor="${anchor}">${text}</text>`,
+        `<text class="rvLbl ${cls}" x="${f(x)}" y="${f(y)}" text-anchor="${anchor}">${R.escHtml(text)}</text>`,
       apart = Math.abs(hy - gy) >= 12,
       length = b - a,
       // No weight cut before the earliest weight stop or after the max shot time.
@@ -1492,8 +1492,8 @@ function renderRampPreviews(m) {
       (limited
         ? `<small class="fieldHint">${R.sub(
             fast
-              ? __WEBUI_TEXT__("settings.ramp_limited_fast")
-              : __WEBUI_TEXT__("settings.ramp_limited_slow"),
+              ? __WEBUI_HTML__("settings.ramp_limited_fast")
+              : __WEBUI_HTML__("settings.ramp_limited_slow"),
             [n(length), n(fast ? m.prot : m.wall)],
           )}</small>`
         : "");
@@ -1531,7 +1531,7 @@ function positionRampScrub(host) {
   guide.setAttribute("d", `M${hx.toFixed(1)} ${v.T - 4}V${v.B + 4}`);
   handle.setAttribute("cx", hx.toFixed(2));
   handle.setAttribute("cy", v.Y(w).toFixed(2));
-  R.placePill(pill, text, hx, v.Y(w));
+  R.placePill(pill, R.escHtml(text), hx, v.Y(w));
   g.setAttribute("aria-valuenow", stop.toFixed(1));
   g.setAttribute("aria-valuetext", text);
 }
@@ -1581,31 +1581,31 @@ function renderPresetReview() {
   if (!legend.childElementCount)
     legend.innerHTML =
       '<span class="rvLeg rvLegCut"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_cut") +
+      __WEBUI_HTML__("runtime.graph_legend_cut") +
       "</span>" +
       '<span class="rvLeg rvLegPace"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_pace") +
+      __WEBUI_HTML__("runtime.graph_legend_pace") +
       "</span>" +
       '<span class="rvLeg rvLegExample"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_example") +
+      __WEBUI_HTML__("runtime.graph_legend_example") +
       "</span>" +
       '<span class="rvLeg rvLegArrivals"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_arrivals") +
+      __WEBUI_HTML__("runtime.graph_legend_arrivals") +
       "</span>" +
       '<span class="rvLeg rvLegWindow"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_corridor") +
+      __WEBUI_HTML__("runtime.graph_legend_corridor") +
       "</span>" +
       '<span class="rvLeg rvLegFast"><i></i><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_fast") +
+      __WEBUI_HTML__("runtime.graph_legend_fast") +
       "</span>" +
       '<span class="rvLeg rvLegSlow"><i></i><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_slow") +
+      __WEBUI_HTML__("runtime.graph_legend_slow") +
       "</span>" +
       '<span class="rvLeg rvLegNoCut"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_no_cut") +
+      __WEBUI_HTML__("runtime.graph_legend_no_cut") +
       "</span>" +
       '<span class="rvLeg rvLegSaved"><i></i>' +
-      __WEBUI_TEXT__("runtime.graph_legend_saved") +
+      __WEBUI_HTML__("runtime.graph_legend_saved") +
       "</span>" +
       '<small class="rvNote"></small>';
   legend.lastChild.textContent =
@@ -1857,13 +1857,13 @@ function renderDripChart(c) {
       (s, k) =>
         `<span class="${old(s) ? "old" : ""}">` +
         (s.g != null
-          ? `<b>${dripNum(s.g)}<span class="u">${R.withUnit("", R.UNIT.g)}</span></b>`
+          ? `<b>${dripNum(s.g)}<span class="u">${R.escHtml(R.withUnit("", R.UNIT.g))}</span></b>`
           : "i" in s
-            ? __WEBUI_TEXT__("runtime.drip_skipped")
+            ? __WEBUI_HTML__("runtime.drip_skipped")
             : s.next
-              ? __WEBUI_TEXT__("runtime.drip_next")
+              ? __WEBUI_HTML__("runtime.drip_next")
               : "") +
-        (k === last && "i" in s ? __WEBUI_TEXT__("runtime.drip_last_shot") : "") +
+        (k === last && "i" in s ? __WEBUI_HTML__("runtime.drip_last_shot") : "") +
         "</span>",
     )
     .join("");

@@ -57,6 +57,7 @@ async function authoringSources() {
     {file: 'sw.js', type: 'js', content: raw.swJs},
     ...JS_FILES.map((name) => ({file: name + '.js', type: 'js', content: raw.viewJs[name]})),
     {file: 'app.css', type: 'css', content: raw.css},
+    {file: 'manifest.webmanifest', type: 'json', content: read(path.join(webUi.htmlDir, '..', 'manifest.webmanifest'))},
   ], {language: 'en', profile: profile()}).sources.map((source) => source.content);
   const localized = {shellHtml: sources.shift(), partialHtml: {}, viewJs: {}};
   for (const name of VIEW_NAMES) localized.partialHtml[name] = sources.shift();

@@ -1762,11 +1762,11 @@ function ensureUiOverridePanel() {
   p.className = "cfgGroup";
   p.innerHTML =
     '<summary><svg class="cfgIcon" aria-hidden="true"><use href="#g-override"/></svg>' +
-    __WEBUI_TEXT__("runtime.ui_override") +
+    __WEBUI_HTML__("runtime.ui_override") +
     '</summary><div class="btnBar"><button id="uiOverrideButton" class="btnGlyph btnWarn" type="button"><span class="g" aria-hidden="true">' +
     "⏱" +
     '</span><span class="t">' +
-    __WEBUI_TEXT__("runtime.unlock_1_min") +
+    __WEBUI_HTML__("runtime.unlock_1_min") +
     '</span></button></div><small id="uiOverrideHint"></small>';
   const s = document.querySelector("#adminControls .adminSession");
   if (s) s.after(p);

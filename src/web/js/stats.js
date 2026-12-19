@@ -298,7 +298,7 @@ function renderShotSpark(h, shot, m = R.buildShotSparkModel(shot)) {
     g.children[1].setAttribute("cy", v.Y(w).toFixed(2));
     R.placePill(
       g.children[2],
-      R.sub(__WEBUI_TEXT__("runtime.shot_cursor_pill"), [R.num(t, 1), R.fixed(w)]),
+      R.sub(__WEBUI_HTML__("runtime.shot_cursor_pill"), [R.num(t, 1), R.fixed(w)]),
       v.X(t),
       v.Y(w),
     );
@@ -363,7 +363,12 @@ function renderShotSpark(h, shot, m = R.buildShotSparkModel(shot)) {
   const zone = preset.dataset.zone,
     // Every entry is one swatch markup (two for the fast/slow zone) plus its text.
     leg = (c, t, ii) =>
-      '<span class="rvLeg ' + c + '">' + (ii ? "<i></i><i></i>" : "<i></i>") + t + "</span>",
+      '<span class="rvLeg ' +
+      c +
+      '">' +
+      (ii ? "<i></i><i></i>" : "<i></i>") +
+      R.escHtml(t) +
+      "</span>",
     legend = document.createElement("div");
   legend.className = "shotLegend";
   legend.innerHTML =
@@ -472,7 +477,7 @@ function fillShotCharts(h, m) {
       labels
         .slice()
         .reverse()
-        .map((q) => '<span class="shotYTick">' + q + "</span>")
+        .map((q) => '<span class="shotYTick">' + R.escHtml(q) + "</span>")
         .join(""),
     // Flow is drawn first so the weight curve and its fill stay on top.
     body = series(m.flowSegs, m.dripFlowSegs, step * n, true) + series(m.segs, m.dripSegs, m.maxW);
@@ -498,23 +503,23 @@ function fillShotCharts(h, m) {
     (m.finalPoint ? '<div class="shotDropOverlay"></div>' : "") +
     '<div class="ruleChartTicks"></div></div><div class="shotLegend">' +
     '<span class="rvLeg"><i class="shotKey"></i>' +
-    __WEBUI_TEXT__("home.weight_g") +
+    __WEBUI_HTML__("home.weight_g") +
     "</span>" +
     '<span class="rvLeg"><i class="shotKey"></i>' +
-    __WEBUI_TEXT__("runtime.flow_rate_g_s") +
+    __WEBUI_HTML__("runtime.flow_rate_g_s") +
     "</span>" +
     (m.dripSegs.length || m.dripFlowSegs.length
       ? '<span class="rvLeg shotLegDrip"><i></i>' +
-        __WEBUI_TEXT__("runtime.graph_legend_drip") +
+        __WEBUI_HTML__("runtime.graph_legend_drip") +
         "</span>"
       : "") +
     (m.held.length
       ? '<span class="rvLeg rvLegHeld"><i></i>' +
-        __WEBUI_TEXT__("runtime.graph_legend_held") +
+        __WEBUI_HTML__("runtime.graph_legend_held") +
         "</span>"
       : "") +
     (m.truncated
-      ? '<span class="rvLeg">' + __WEBUI_TEXT__("runtime.graph_legend_incomplete") + "</span>"
+      ? '<span class="rvLeg">' + __WEBUI_HTML__("runtime.graph_legend_incomplete") + "</span>"
       : "") +
     "</div></div>";
   // The firmware CSP drops style attributes parsed from markup; CSSOM writes still apply.
@@ -586,25 +591,22 @@ function fillShotCharts(h, m) {
       color =
         m.segs.concat(m.dripSegs).findLast((s) => s.pts[1] && s.pts[0].t <= t)?.color ??
         "var(--ok)",
-      text = (a, b) =>
-        R.sub(__WEBUI_TEXT__("runtime.shot_flow_pill"), [
-          R.num(t, 1),
-          a,
-          R.fixed(w),
-          b,
-          f == null ? "\u2014" : R.num(f, 1),
-        ]),
+      text = (form, a, b) =>
+        R.sub(form, [R.num(t, 1), a, R.fixed(w), b, f == null ? "\u2014" : R.num(f, 1)]),
       dot = (c) => `<tspan fill="${c}">\u25CF</tspan>`;
     attrs(guide, { x1: x, x2: x });
     attrs(dotW, { cx: x, cy: yW * 100 + "%" });
     attrs(dotF, { cx: x, cy: yF * 100 + "%", visibility: f == null ? "hidden" : "visible" });
-    attrs(c, { "aria-valuenow": t.toFixed(1), "aria-valuetext": text("\u00B7", "\u00B7") });
+    attrs(c, {
+      "aria-valuenow": t.toFixed(1),
+      "aria-valuetext": text(__WEBUI_TEXT__("runtime.shot_flow_pill"), "\u00B7", "\u00B7"),
+    });
     cur.style.setProperty("--c", color);
     if (!held) return;
     const box = cur.getBoundingClientRect();
     R.placePill(
       pill,
-      text(dot(color), dot("var(--gFlow)")),
+      text(__WEBUI_HTML__("runtime.shot_flow_pill"), dot(color), dot("var(--gFlow)")),
       (X(t) / W) * box.width,
       Math.min(yW, yF) * box.height,
     );
@@ -785,7 +787,8 @@ function renderStatsDurChart() {
       '" fill="none" stroke="' +
       c +
       '" stroke-width="1.35" vector-effect="non-scaling-stroke"/>';
-    tops += "<span><b>" + R.percent(pct[k]) + "</b>" + R.num(n[k]) + " " + name + "</span>";
+    tops +=
+      "<span><b>" + R.percent(pct[k]) + "</b>" + R.num(n[k]) + " " + R.escHtml(name) + "</span>";
   }
   // Ticks step out from the window edges: seconds when shared, offsets otherwise.
   const ticks = [
@@ -802,7 +805,7 @@ function renderStatsDurChart() {
   // The legend says what each zone means, in seconds when the window is shared.
   host.innerHTML =
     '<p class="dcTitle">' +
-    __WEBUI_TEXT__("runtime.stats_title_time") +
+    __WEBUI_HTML__("runtime.stats_title_time") +
     '</p><div class="statsDensZones">' +
     tops +
     '</div><div class="densPlot"><svg class="statsDensPlot" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true">' +
@@ -913,7 +916,10 @@ function statsLegend(items) {
   return (
     '<div class="statsLegend">' +
     items
-      .map(([k, text]) => "<span>" + (k ? '<i class="' + k + '"></i>' : "") + text + "</span>")
+      .map(
+        ([k, text]) =>
+          "<span>" + (k ? '<i class="' + k + '"></i>' : "") + R.escHtml(text) + "</span>",
+      )
       .join("") +
     "</div>"
   );
@@ -1163,21 +1169,21 @@ function missChart(root, c) {
   }
   root.innerHTML =
     '<p class="dcTitle">' +
-    c.title +
+    R.escHtml(c.title) +
     '</p><div class="statsDensZones">' +
     c.head +
     '</div><div class="consPlot"><svg class="statsDensPlot" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true">' +
     svg +
     '<path class="consAvg" d="M0 25H100"/></svg>' +
-    c.edges.map((e) => '<span class="consEdge">' + e + "</span>").join("") +
+    c.edges.map((e) => '<span class="consEdge">' + R.escHtml(e) + "</span>").join("") +
     '<svg class="consCursor" aria-hidden="true">' +
     rings +
     '<g class="shotCursor"><line class="rvGuide" y1="0" y2="100%"/><circle class="rvHandle" r="5"/>' +
     R.PILL +
     '</g></svg></div><div class="ruleChartTicks"><span class="ruleTick">' +
-    __WEBUI_TEXT__("runtime.consistency_oldest") +
+    __WEBUI_HTML__("runtime.consistency_oldest") +
     '</span><span class="ruleTick">' +
-    __WEBUI_TEXT__("runtime.consistency_latest") +
+    __WEBUI_HTML__("runtime.consistency_latest") +
     "</span></div>" +
     statsLegend(c.legend);
   // The firmware CSP drops markup style attributes; CSSOM writes still apply.
@@ -1252,22 +1258,22 @@ function renderStatsConsistency(shots) {
     title: __WEBUI_TEXT__("runtime.stats_title_consistency"),
     head:
       "<span><b>" +
-      (m.typical == null ? "—" : "±" + L(m.typical)) +
+      (m.typical == null ? "—" : "±" + R.escHtml(L(m.typical))) +
       "</b>" +
       {
-        good: __WEBUI_TEXT__("runtime.consistency_good"),
-        fair: __WEBUI_TEXT__("runtime.consistency_fair"),
-        poor: __WEBUI_TEXT__("runtime.consistency_poor"),
-        few: __WEBUI_TEXT__("runtime.consistency_few"),
+        good: __WEBUI_HTML__("runtime.consistency_good"),
+        fair: __WEBUI_HTML__("runtime.consistency_fair"),
+        poor: __WEBUI_HTML__("runtime.consistency_poor"),
+        few: __WEBUI_HTML__("runtime.consistency_few"),
       }[m.level] +
       "</span><span><b>" +
-      L(m.spread) +
+      R.escHtml(L(m.spread)) +
       "</b>" +
-      __WEBUI_TEXT__("runtime.consistency_spread") +
+      __WEBUI_HTML__("runtime.consistency_spread") +
       "</span><span><b>" +
       R.num(n) +
       "</b>" +
-      __WEBUI_TEXT__("runtime.consistency_shots") +
+      __WEBUI_HTML__("runtime.consistency_shots") +
       "</span>",
     vals: rel,
     M,
@@ -1348,23 +1354,23 @@ function renderStatsRecipeTiming(shots) {
       // Rounded as Shot time shares out its own, so both read the same.
       R.percent(Math.round((100 * (m.fast + m.on)) / n) - Math.round((100 * m.fast) / n)) +
       "</b>" +
-      __WEBUI_TEXT__("runtime.verdict_on_recipe") +
+      __WEBUI_HTML__("runtime.verdict_on_recipe") +
       "</span><span><b>" +
       R.num(m.fast) +
       "</b>" +
-      __WEBUI_TEXT__("runtime.fast") +
+      __WEBUI_HTML__("runtime.fast") +
       "</span><span><b>" +
       R.num(m.slow) +
       "</b>" +
-      __WEBUI_TEXT__("runtime.slow") +
+      __WEBUI_HTML__("runtime.slow") +
       "</span><span><b>" +
-      signed(m.lean) +
+      R.escHtml(signed(m.lean)) +
       "</b>" +
       (Math.abs(m.lean) < RECIPE_CENTRED
-        ? __WEBUI_TEXT__("runtime.cut_centred")
+        ? __WEBUI_HTML__("runtime.cut_centred")
         : m.lean > 0
-          ? __WEBUI_TEXT__("runtime.recipe_leans_slow")
-          : __WEBUI_TEXT__("runtime.recipe_leans_fast")) +
+          ? __WEBUI_HTML__("runtime.recipe_leans_slow")
+          : __WEBUI_HTML__("runtime.recipe_leans_fast")) +
       "</span>",
     vals,
     M,
@@ -1439,9 +1445,9 @@ function renderStatsCutAccuracy(st, nameOf) {
   if (!st.cut?.e?.length) {
     root.innerHTML =
       '<p class="dcTitle">' +
-      title +
+      R.escHtml(title) +
       '</p><p class="fieldHint">' +
-      __WEBUI_TEXT__("runtime.cut_none") +
+      __WEBUI_HTML__("runtime.cut_none") +
       "</p>";
     return;
   }
@@ -1461,25 +1467,25 @@ function renderStatsCutAccuracy(st, nameOf) {
     title,
     head:
       "<span><b>" +
-      R.sub(__WEBUI_TEXT__("runtime.cut_of"), [m.bulls, m.scored]) +
+      R.sub(__WEBUI_HTML__("runtime.cut_of"), [m.bulls, m.scored]) +
       "</b>" +
-      __WEBUI_TEXT__("runtime.cut_bullseyes") +
+      __WEBUI_HTML__("runtime.cut_bullseyes") +
       "</span><span><b>" +
       pct(m.within) +
       "</b>" +
-      within +
+      R.escHtml(within) +
       "</span><span><b>" +
-      (m.scored ? grams(m.miss) : "—") +
+      (m.scored ? R.escHtml(grams(m.miss)) : "—") +
       "</b>" +
-      __WEBUI_TEXT__("runtime.cut_avg_miss") +
+      __WEBUI_HTML__("runtime.cut_avg_miss") +
       "</span><span><b>" +
-      (m.scored ? signed(m.lean) : "—") +
+      (m.scored ? R.escHtml(signed(m.lean)) : "—") +
       "</b>" +
       (Math.abs(m.lean) < 0.05
-        ? __WEBUI_TEXT__("runtime.cut_centred")
+        ? __WEBUI_HTML__("runtime.cut_centred")
         : m.lean > 0
-          ? __WEBUI_TEXT__("runtime.cut_leans_over")
-          : __WEBUI_TEXT__("runtime.cut_leans_under")) +
+          ? __WEBUI_HTML__("runtime.cut_leans_over")
+          : __WEBUI_HTML__("runtime.cut_leans_under")) +
       "</span>",
     vals: rows.map((r) => r.missG),
     M,
@@ -1879,7 +1885,7 @@ function renderShots() {
       const pill = (kind, text) =>
         row.cells[0].insertAdjacentHTML(
           "beforeend",
-          '<span class="heroPill" data-kind="' + kind + '">' + text + "</span>",
+          '<span class="heroPill" data-kind="' + kind + '">' + R.escHtml(text) + "</span>",
         );
       if (!bad && r.arrivalS > 0 && ["fast", "on_recipe", "slow"].includes(r.verdict))
         pill(r.verdict, R.verdictLabel(r.verdict));

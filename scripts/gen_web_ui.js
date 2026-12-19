@@ -374,7 +374,6 @@ async function generate(options = {}) {
   assertCssSourcesComplete();
   const source = read(sourcePath).replace(/\r?\n$/, '');
   const cssSource = cssSourcePaths.map((file) => read(file)).join('');
-  const manifestObject = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const icon192Raw = fs.readFileSync(icon192Path);
   const icon48Raw = fs.readFileSync(icon48Path);
   const version = options.versionOverride || readFirmwareVersion();
@@ -419,6 +418,7 @@ async function generate(options = {}) {
     ...JS_FILES.map((name) => ({file: path.join(jsDir, `${name}.js`),
       type: 'js', content: viewJsRaw[name]})),
     {file: 'app.css', type: 'css', content: cssSource},
+    {file: manifestPath, type: 'json', content: fs.readFileSync(manifestPath, 'utf8')},
   ], {language: webUiLanguage, localesDir: options.localesDir,
     developmentMode: options.developmentMode === true, profile});
   let at = 0;
@@ -429,7 +429,8 @@ async function generate(options = {}) {
   const localizedOtaImage = localized.sources[at++].content;
   const localizedSw = localized.sources[at++].content;
   for (const name of JS_FILES) viewJsRaw[name] = localized.sources[at++].content;
-  const localizedCss = localized.sources[at].content;
+  const localizedCss = localized.sources[at++].content;
+  const manifest = JSON.stringify(JSON.parse(localized.sources[at].content));
   const excluded = excludedClasses(profile);
   // The shell may carry build-gated markup too (the header's La Marzocco
   // cloud indicator); typed builds strip it exactly like the view partials.
@@ -458,7 +459,7 @@ async function generate(options = {}) {
     launchJs: await minifyJs(fs.readFileSync(launchJsPath, 'utf8'), flags),
     css: minifyCss(stripClassCss(options.remoteControl === false
         ? stripRemoteControlCss(localizedCss) : localizedCss, excluded)),
-    manifest: JSON.stringify(manifestObject),
+    manifest,
     // The worker precaches every ?v= row; probe paths and itself stay out.
     swJs: await minifyJs(localizedSw
         .split('__SHELL_PATHS__').join(JSON.stringify(SHELL_PATHS))

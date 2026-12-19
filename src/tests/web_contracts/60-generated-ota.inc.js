@@ -492,6 +492,8 @@ if (manifestRoundTrip !== generated.manifest) {
   throw new Error('Generated gzip PWA manifest does not round-trip');
 }
 if (!generated.manifest.includes('"display":"standalone"') ||
+    !generated.manifest.startsWith('{"lang":"en","dir":"ltr",') ||
+    !generated.manifest.includes('{"name":"Shots","url":"/stats"}') ||
     !generated.manifest
         .includes(`"/icons/icon-192.png?v=${generated.assetTag}"`) ||
     generated.manifest.includes('__FW_VERSION__')) {

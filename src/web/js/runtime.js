@@ -679,20 +679,20 @@ function buildQuickSettings() {
   panel.hidden = true;
   panel.setAttribute("aria-labelledby", "quickTitle");
   panel.innerHTML =
-    `<header><span class="qsIc">${modes}</span><span><strong id="quickTitle"><span class="qsW">${__WEBUI_TEXT__("runtime.quick_shots_stop_by_weight")}</span><span class="qsM">${__WEBUI_TEXT__("runtime.quick_shots_stop_manually")}</span></strong><small id="quickStatus"></small></span></header>` +
-    `<div class="qsModes" role="radiogroup" aria-label="${escHtml($("modeSignal").dataset.label)}">${mode(true, "weight", __WEBUI_TEXT__("runtime.quick_by_weight_mode"), __WEBUI_TEXT__("runtime.quick_by_weight_mode_hint"))}${mode(false, "hand", __WEBUI_TEXT__("runtime.quick_manual_mode"), __WEBUI_TEXT__("runtime.quick_manual_mode_hint"))}</div>` +
-    `<p class="qsSub">${$("guardSignal").dataset.label}</p><div class="qsGuards">` +
+    `<header><span class="qsIc">${modes}</span><span><strong id="quickTitle"><span class="qsW">${__WEBUI_HTML__("runtime.quick_shots_stop_by_weight")}</span><span class="qsM">${__WEBUI_HTML__("runtime.quick_shots_stop_manually")}</span></strong><small id="quickStatus"></small></span></header>` +
+    `<div class="qsModes" role="radiogroup" aria-label="${escHtml($("modeSignal").dataset.label)}">${mode(true, "weight", __WEBUI_HTML__("runtime.quick_by_weight_mode"), __WEBUI_HTML__("runtime.quick_by_weight_mode_hint"))}${mode(false, "hand", __WEBUI_HTML__("runtime.quick_manual_mode"), __WEBUI_HTML__("runtime.quick_manual_mode_hint"))}</div>` +
+    `<p class="qsSub">${escHtml($("guardSignal").dataset.label)}</p><div class="qsGuards">` +
     QUICK_GUARDS.map(
       (k) =>
-        `<button type="button" class="qsRow" role="switch" data-quick="${k}"><span class="qsGi">${quickIcon(k)}</span><span>${names[k]}</span><i class="qsSw" aria-hidden="true"></i></button>`,
+        `<button type="button" class="qsRow" role="switch" data-quick="${k}"><span class="qsGi">${quickIcon(k)}</span><span>${escHtml(names[k])}</span><i class="qsSw" aria-hidden="true"></i></button>`,
     ).join("") +
-    `</div><p class="qsSub">${__WEBUI_TEXT__("runtime.quick_duration")}</p>` +
+    `</div><p class="qsSub">${__WEBUI_HTML__("runtime.quick_duration")}</p>` +
     `<div class="qsRev" role="radiogroup" aria-label="${escHtml(__WEBUI_TEXT__("runtime.quick_duration"))}">` +
     QUICK_REVERT.map(
       (k, i) =>
-        `<button type="button" role="radio" data-revert="${k}">${__WEBUI_TEXT__("runtime.quick_duration_options").split("|")[i]}</button>`,
+        `<button type="button" role="radio" data-revert="${k}">${__WEBUI_HTML__("runtime.quick_duration_options").split("|")[i]}</button>`,
     ).join("") +
-    `</div><p class="qsNote"><span id="quickRevertNote"></span> <button type="button" class="qsReset" id="quickRevertNow" hidden>${__WEBUI_TEXT__("runtime.quick_reset_now")}</button></p>`;
+    `</div><p class="qsNote"><span id="quickRevertNote"></span> <button type="button" class="qsReset" id="quickRevertNow" hidden>${__WEBUI_HTML__("runtime.quick_reset_now")}</button></p>`;
   $("headerSignals").append(panel);
   panel.addEventListener("click", (e) => {
     const button = e.target.closest("button");
@@ -4368,7 +4368,7 @@ const percent = (v) => sub(percentText, [v]);
 const unitSpace = locale.unitSpace ?? " ";
 const withUnit = (v, unit) => v + unitSpace + unit;
 // The same as HTML, with the unit set small.
-const smallUnit = (v, unit) => `${v}<small>${unitSpace}${unit}</small>`;
+const smallUnit = (v, unit) => `${v}<small>${escHtml(unitSpace + unit)}</small>`;
 function formatDate(at, options) {
   const key = JSON.stringify(options);
   dateFormats[key] ??= new Intl.DateTimeFormat(dateTag, { numberingSystem, ...options });
@@ -4542,7 +4542,7 @@ function renderPresetCards(targetId) {
 function guardRuleRows(m) {
   if (!m || m.mode === "empty") return [];
   const g = (v) => (Number.isFinite(v) ? axisLabel(v, UNIT.g) : "—"),
-    b = (v) => `<b>${g(v)}</b>`,
+    b = (v) => `<b>${escHtml(g(v))}</b>`,
     also = (text) => `<span class="guardAlso">${text}</span>`,
     row = (c, icon, n, r) => {
       const el = document.createElement("div"),
@@ -4568,7 +4568,7 @@ function guardRuleRows(m) {
         "guardManual",
         "g-manual",
         __WEBUI_TEXT__("home.rule_manual"),
-        __WEBUI_TEXT__("home.rule_manual_hint"),
+        __WEBUI_HTML__("home.rule_manual_hint"),
       ),
     ];
   if (!m.fast && !m.slow)
@@ -4577,7 +4577,7 @@ function guardRuleRows(m) {
         "guardBbw guardFixed",
         "",
         g(m.goal),
-        sub(__WEBUI_TEXT__("home.rule_every_shot"), [g(m.goal)]),
+        sub(__WEBUI_HTML__("home.rule_every_shot"), [escHtml(g(m.goal))]),
       ),
     ];
   const both = m.fast && m.slow;
@@ -4587,7 +4587,7 @@ function guardRuleRows(m) {
         "guardFast",
         "g-fast",
         sub(__WEBUI_TEXT__("home.rule_before"), [m.t1]),
-        sub(__WEBUI_TEXT__("home.rule_fast"), [b(m.ceil)]),
+        sub(__WEBUI_HTML__("home.rule_fast"), [b(m.ceil)]),
       ),
     row(
       "guardBbw",
@@ -4597,19 +4597,19 @@ function guardRuleRows(m) {
         : m.slow
           ? sub(__WEBUI_TEXT__("home.rule_until"), [m.t2])
           : sub(__WEBUI_TEXT__("home.rule_from"), [m.t1]),
-      sub(__WEBUI_TEXT__("home.rule_stops_at"), [b(m.goal)]) +
+      sub(__WEBUI_HTML__("home.rule_stops_at"), [b(m.goal)]) +
         (both
           ? ""
           : m.slow
-            ? also(sub(__WEBUI_TEXT__("home.rule_also_fast"), [m.t1]))
-            : also(sub(__WEBUI_TEXT__("home.rule_also_slow"), [m.t2]))),
+            ? also(sub(__WEBUI_HTML__("home.rule_also_fast"), [m.t1]))
+            : also(sub(__WEBUI_HTML__("home.rule_also_slow"), [m.t2]))),
     ),
     m.slow &&
       row(
         "guardSlow",
         "g-slow",
         sub(__WEBUI_TEXT__("home.rule_after"), [m.t2]),
-        sub(__WEBUI_TEXT__("home.rule_slow"), [b(m.floor)]),
+        sub(__WEBUI_HTML__("home.rule_slow"), [b(m.floor)]),
       ),
   ].filter(Boolean);
 }
@@ -5214,7 +5214,7 @@ function presetGraph(host, m, x = {}) {
     // decigram-rounded samples (the displayed numbers keep the integer law).
     P = (t, g) => X(t).toFixed(2) + " " + Y(g).toFixed(2),
     label = (x, y, s, cls = "", anchor = "middle") =>
-      `<text class="rvLbl ${cls}" x="${f(x)}" y="${f(y)}" text-anchor="${anchor}">${s}</text>`,
+      `<text class="rvLbl ${cls}" x="${f(x)}" y="${f(y)}" text-anchor="${anchor}">${escHtml(s)}</text>`,
     a = Math.max(m.prot, m.t1 - m.dFast),
     b = Math.min(m.wall, m.t2 + m.dSlow),
     // Holds and the window are straight. Smoothstep is one cubic Bézier with
@@ -5325,7 +5325,7 @@ function presetGraph(host, m, x = {}) {
     ) +
     band("rvSlowPart", O + paceTo(m.t2) + corner + `L${endOf(tB)}` + paceBack(tB) + "Z", m.slow) +
     band("rvSlowFull", O + paceTo(tB) + corner + `L${P(tMax, 0)}Z`, m.slow) +
-    `<path class="rvPace" d="${[tA, m.t1, m.t2, tB].map((ta) => S + paceTo(ta)).join("")}"><title>${__WEBUI_TEXT__("runtime.graph_pace_title")}</title></path>` +
+    `<path class="rvPace" d="${[tA, m.t1, m.t2, tB].map((ta) => S + paceTo(ta)).join("")}"><title>${__WEBUI_HTML__("runtime.graph_pace_title")}</title></path>` +
     "</g>" +
     marks +
     (compact && !hatch
@@ -5429,7 +5429,7 @@ function flowLayer(flow, X, L, R, top, bottom) {
     [max / 2, max]
       .map(
         (v) =>
-          `<path class="rvGrid rvFlowGrid" d="M${L} ${Y(v)}H${R}"/><text class="rvLbl rvHalo" x="${R - 2}" y="${Y(v) - 3}" text-anchor="end">${withUnit(num(v), UNIT.gPerS)}</text>`,
+          `<path class="rvGrid rvFlowGrid" d="M${L} ${Y(v)}H${R}"/><text class="rvLbl rvHalo" x="${R - 2}" y="${Y(v) - 3}" text-anchor="end">${escHtml(withUnit(num(v), UNIT.gPerS))}</text>`,
       )
       .join("")
   );
@@ -5445,7 +5445,7 @@ function escHtml(text) {
 // it. Too wide for either side of a narrow chart, it moves its last two parts
 // (the reading) to a second line, and if still too wide it sits above or
 // below the handle, on the roomier side, kept within the chart's width (in
-// the units of the chart's own coordinates).
+// the units of the chart's own coordinates). The text is escaped markup.
 function placePill(pill, text, x, y) {
   const [rect, label] = pill.children,
     svg = pill.ownerSVGElement,
@@ -5589,7 +5589,7 @@ function positionPresetScrub(host) {
   shot.setAttribute("d", v.pace(tArr, stop));
   handle.setAttribute("cx", hx.toFixed(2));
   handle.setAttribute("cy", v.Y(w).toFixed(2));
-  placePill(pill, sub(__WEBUI_TEXT__("runtime.graph_cut_pill"), values), hx, v.Y(w));
+  placePill(pill, escHtml(sub(__WEBUI_TEXT__("runtime.graph_cut_pill"), values)), hx, v.Y(w));
   g.setAttribute("aria-valuenow", stop.toFixed(1));
   g.setAttribute("aria-valuetext", text);
   if (host._readout) host._readout.textContent = text;
@@ -6924,12 +6924,12 @@ function heroSlide(r, mode) {
   s.setAttribute("aria-roledescription", __WEBUI_TEXT__("home.deck_slide"));
   s.innerHTML = `<div class="heroBody"><p class="heroLabel"><span class="heroDot" aria-hidden="true"></span><span>${
     kind === "max_time"
-      ? __WEBUI_TEXT__("runtime.max_time")
+      ? __WEBUI_HTML__("runtime.max_time")
       : kind
-        ? verdictLabel(kind)
-        : __WEBUI_TEXT__("home.hero_last_shot")
+        ? escHtml(verdictLabel(kind))
+        : __WEBUI_HTML__("home.hero_last_shot")
   }</span><span>${r.presetName ? " · " + escHtml(presetLabel(r.presetName)) : ""}</span>${
-    cut ? `<span class="heroPills"><span class="heroPill">${cut}</span></span>` : ""
+    cut ? `<span class="heroPills"><span class="heroPill">${escHtml(cut)}</span></span>` : ""
   }</p><div class="heroNums">${figure(r.durationS, UNIT.s, "heroTime")}${figure(r.avgFlowGS, UNIT.gPerS, "heroFlow")}<p class="heroNum">${figure(r.actualG, UNIT.g)}</p></div><div class="heroChart${mode === "technical" ? " shotPresetChart" : ""}" role="img"></div></div>`;
   return s;
 }
@@ -7830,7 +7830,7 @@ function placeHeroCursor(host) {
   g.children[1].setAttribute("cy", v.Y(w).toFixed(2));
   placePill(
     g.children[2],
-    sub(__WEBUI_TEXT__("runtime.shot_cursor_pill"), [num(t, 1), num(w, 1)]),
+    sub(__WEBUI_HTML__("runtime.shot_cursor_pill"), [num(t, 1), num(w, 1)]),
     v.X(t),
     v.Y(w),
   );
@@ -8089,7 +8089,7 @@ function liveShotDash(d, model, m) {
   const figure = (v, u) => (Number.isFinite(v) ? smallUnit(fixed(v), u) : "—"),
     strong = (v, signed) => `<strong>${(signed && v >= 0 ? "+" : "") + fixed(v)}</strong>`,
     tile = (label, v, s = "") =>
-      `<p class="lsCard"><small>${label}</small><b>${v}</b><span>${s}</span></p>`,
+      `<p class="lsCard"><small>${escHtml(label)}</small><b>${v}</b><span>${s}</span></p>`,
     p = presetState.items.find((x) => x.id === presetState.activeId),
     goal = (d && d.goal) || m?.goal,
     w = typeof d?.weight === "number" ? d.weight : null,
@@ -8110,18 +8110,18 @@ function liveShotDash(d, model, m) {
   $("liveShotToGo").innerHTML = !goal
     ? ""
     : d?.live && w !== null
-      ? sub(__WEBUI_TEXT__("shell.live_to_go"), [strong(Math.max(0, goal - w))])
-      : sub(__WEBUI_TEXT__("runtime.graph_target"), [num(goal, 1)]) +
+      ? sub(__WEBUI_HTML__("shell.live_to_go"), [strong(Math.max(0, goal - w))])
+      : sub(__WEBUI_HTML__("runtime.graph_target"), [num(goal, 1)]) +
         (done && w !== null ? " " + strong(w - goal, true) : "");
   $("liveShotRatioNow").textContent = ratio;
   $("liveShotEnds").innerHTML =
     d?.live && end
-      ? sub(__WEBUI_TEXT__("shell.live_ends"), [`<strong>${Math.round(end)}</strong>`])
+      ? sub(__WEBUI_HTML__("shell.live_ends"), [`<strong>${Math.round(end)}</strong>`])
       : !prev
         ? ""
         : done
-          ? sub(__WEBUI_TEXT__("shell.live_vs_last"), [strong(end - prev.durationS, true)])
-          : sub(__WEBUI_TEXT__("shell.live_last"), [strong(prev.durationS)]);
+          ? sub(__WEBUI_HTML__("shell.live_vs_last"), [strong(end - prev.durationS, true)])
+          : sub(__WEBUI_HTML__("shell.live_last"), [strong(prev.durationS)]);
   // The bar spans 6 s on each side of the window: 12% / 76% / 12%.
   dot.hidden = !end || !m?.t1;
   if (!dot.hidden)
@@ -8143,7 +8143,7 @@ function liveShotDash(d, model, m) {
         __WEBUI_TEXT__("shell.live_window"),
         withUnit(num(m.t2), UNIT.s),
       ]
-        .map((text) => `<span>${text}</span>`)
+        .map((text) => `<span>${escHtml(text)}</span>`)
         .join("")
     : "";
   tiles.classList.toggle("done", done);
@@ -8162,7 +8162,7 @@ function liveShotDash(d, model, m) {
         __WEBUI_TEXT__("runtime.max_flow"),
         figure(peak, UNIT.gPerS),
         peak
-          ? sub(__WEBUI_TEXT__("shell.live_at"), [
+          ? sub(__WEBUI_HTML__("shell.live_at"), [
               strong(d.wAtMs[model.flowCurve.indexOf(peak)] / 1e3 - 0.5),
             ])
           : "",
@@ -8171,13 +8171,13 @@ function liveShotDash(d, model, m) {
         __WEBUI_TEXT__("runtime.ratio"),
         Number.isFinite(drop) && ratio ? ratio : "—",
         p?.doseG > 0 && goal
-          ? sub(__WEBUI_TEXT__("shell.live_target_ratio"), [fixed(goal / p.doseG)])
+          ? sub(__WEBUI_HTML__("shell.live_target_ratio"), [fixed(goal / p.doseG)])
           : "",
       ) +
       tile(
         __WEBUI_TEXT__("admin.first_drop"),
         figure(drop, UNIT.s),
-        prev?.firstDropS ? sub(__WEBUI_TEXT__("shell.live_last"), [strong(prev.firstDropS)]) : "",
+        prev?.firstDropS ? sub(__WEBUI_HTML__("shell.live_last"), [strong(prev.firstDropS)]) : "",
       );
 }
 // Grind hint card: the firmware decides (state, direction, tier, size,
@@ -8631,34 +8631,34 @@ const CLEAN_STAGE = {
 // and its result when the barista changes it ([instruction, detail]).
 const CLEAN_GROUP = {
   blind_cleaner: [
-    __WEBUI_TEXT__("runtime.clean_group_cleaner"),
-    __WEBUI_TEXT__("runtime.clean_group_cleaner_sub"),
-    __WEBUI_TEXT__("runtime.clean_arm_cleaner"),
-    __WEBUI_TEXT__("runtime.clean_arm_cleaner_lead"),
-    __WEBUI_TEXT__("runtime.clean_arm_cleaner_item"),
-    __WEBUI_TEXT__("runtime.clean_locked_in"),
+    __WEBUI_HTML__("runtime.clean_group_cleaner"),
+    __WEBUI_HTML__("runtime.clean_group_cleaner_sub"),
+    __WEBUI_HTML__("runtime.clean_arm_cleaner"),
+    __WEBUI_HTML__("runtime.clean_arm_cleaner_lead"),
+    __WEBUI_HTML__("runtime.clean_arm_cleaner_item"),
+    __WEBUI_HTML__("runtime.clean_locked_in"),
   ],
   none: [
-    __WEBUI_TEXT__("runtime.clean_group_none"),
-    __WEBUI_TEXT__("runtime.clean_group_none_sub"),
-    __WEBUI_TEXT__("runtime.clean_arm_none"),
-    __WEBUI_TEXT__("runtime.clean_arm_none_lead"),
-    __WEBUI_TEXT__("runtime.clean_arm_none_item"),
-    __WEBUI_TEXT__("runtime.clean_portafilter_out"),
+    __WEBUI_HTML__("runtime.clean_group_none"),
+    __WEBUI_HTML__("runtime.clean_group_none_sub"),
+    __WEBUI_HTML__("runtime.clean_arm_none"),
+    __WEBUI_HTML__("runtime.clean_arm_none_lead"),
+    __WEBUI_HTML__("runtime.clean_arm_none_item"),
+    __WEBUI_HTML__("runtime.clean_portafilter_out"),
   ],
   blind_clean: [
-    __WEBUI_TEXT__("runtime.clean_group_clean"),
-    __WEBUI_TEXT__("runtime.clean_group_clean_sub"),
-    __WEBUI_TEXT__("runtime.clean_arm_clean"),
-    __WEBUI_TEXT__("runtime.clean_arm_clean_lead"),
-    __WEBUI_TEXT__("runtime.clean_arm_clean_item"),
-    __WEBUI_TEXT__("runtime.clean_locked_in"),
+    __WEBUI_HTML__("runtime.clean_group_clean"),
+    __WEBUI_HTML__("runtime.clean_group_clean_sub"),
+    __WEBUI_HTML__("runtime.clean_arm_clean"),
+    __WEBUI_HTML__("runtime.clean_arm_clean_lead"),
+    __WEBUI_HTML__("runtime.clean_arm_clean_item"),
+    __WEBUI_HTML__("runtime.clean_locked_in"),
   ],
   regular: [
     null,
     null,
-    __WEBUI_TEXT__("runtime.clean_arm_regular"),
-    __WEBUI_TEXT__("runtime.clean_arm_regular_lead"),
+    __WEBUI_HTML__("runtime.clean_arm_regular"),
+    __WEBUI_HTML__("runtime.clean_arm_regular_lead"),
   ],
 };
 let cleanBox = null,
@@ -8692,15 +8692,15 @@ function cleanGroupSvg(kind) {
   }
   return `<svg viewBox="0 0 64 54" aria-hidden="true">${g}</svg>`;
 }
-const cleanSecs = (s) => sub(__WEBUI_TEXT__("runtime.clean_secs"), [s]);
+const cleanSecs = (s) => sub(__WEBUI_HTML__("runtime.clean_secs"), [s]);
 function cleanAgo(utc) {
   if (!utc) return "";
   const days = Math.floor((Date.now() / 1000 - utc) / 86400);
   return days < 1
-    ? __WEBUI_TEXT__("runtime.clean_today")
+    ? __WEBUI_HTML__("runtime.clean_today")
     : days < 2
-      ? __WEBUI_TEXT__("runtime.clean_yesterday")
-      : plural(__WEBUI_TEXT__("runtime.clean_days_ago"), days);
+      ? __WEBUI_HTML__("runtime.clean_yesterday")
+      : plural(__WEBUI_HTML__("runtime.clean_days_ago"), days);
 }
 // One frame of the sheet: head and body for the firmware's status, or for a
 // client page (intro, stop question, end).
@@ -8716,17 +8716,19 @@ function cleanRender(c, paddleOn) {
         ? Math.max(0, cleanClock.end - Date.now())
         : c.leftS * 1e3,
     leftS = Math.ceil(leftMs / 1e3),
-    [name, title] = CLEAN_STAGE[S.name],
+    stageText = (x) => CLEAN_STAGE[x.name].map(escHtml),
+    [name, title] = stageText(S),
     multi = S.cycles > 1,
     cyc = multi ? `${st.cycle + 1}<i> / ${S.cycles}</i>` : "",
     idle = latch ? st.armedOff : !st.water,
-    head = sub(__WEBUI_TEXT__("runtime.clean_head_stage"), [st.stage + 1, stages.length]);
+    heading = (b) => `${__WEBUI_HTML__("runtime.clean_head")} · <b>${b}</b>`,
+    head = heading(sub(__WEBUI_HTML__("runtime.clean_step_of"), [st.stage + 1, stages.length]));
   const steps = (done) =>
     '<ol class="cleanSteps">' +
     stages
       .map(
         (x, i) =>
-          `<li class="${done || i < st.stage ? "done" : i === st.stage ? "now" : ""}">${i + 1} · ${CLEAN_STAGE[x.name][0]}</li>`,
+          `<li class="${done || i < st.stage ? "done" : i === st.stage ? "now" : ""}">${i + 1} · ${stageText(x)[0]}</li>`,
       )
       .join("") +
     "</ol>";
@@ -8734,21 +8736,21 @@ function cleanRender(c, paddleOn) {
   const group = (kind, change) => {
     const G = CLEAN_GROUP[kind];
     return `<div class="cleanGroup${change ? " change" : ""}">${cleanGroupSvg(kind)}<div>${
-      change ? "" : `<small>${__WEBUI_TEXT__("runtime.clean_in_group")}</small>`
+      change ? "" : `<small>${__WEBUI_HTML__("runtime.clean_in_group")}</small>`
     }<strong>${G[change ? 2 : 0]}</strong><span>${sub(G[change ? 3 : 1], [P.doseG])}</span></div></div>`;
   };
   const ctrl = (text, wait) => {
     const [on, label] = latch
       ? [
           paddleOn,
-          paddleOn ? __WEBUI_TEXT__("runtime.clean_on") : __WEBUI_TEXT__("runtime.clean_off"),
+          paddleOn ? __WEBUI_HTML__("runtime.clean_on") : __WEBUI_HTML__("runtime.clean_off"),
         ]
       : reed
         ? [
             st.water,
-            st.water ? __WEBUI_TEXT__("runtime.clean_water") : __WEBUI_TEXT__("runtime.clean_idle"),
+            st.water ? __WEBUI_HTML__("runtime.clean_water") : __WEBUI_HTML__("runtime.clean_idle"),
           ]
-        : [false, __WEBUI_TEXT__("runtime.clean_button")];
+        : [false, __WEBUI_HTML__("runtime.clean_button")];
     return `<div class="cleanPaddle${wait ? " wait" : ""}" role="status"><span class="pdl${on ? " on" : ""}">${label}</span><span>${text}</span></div>`;
   };
   const list = (items) =>
@@ -8764,7 +8766,7 @@ function cleanRender(c, paddleOn) {
       )
       .join("") +
     "</div>";
-  const stop = acts([["stop", "ask", __WEBUI_TEXT__("runtime.clean_stop")]]);
+  const stop = acts([["stop", "ask", __WEBUI_HTML__("runtime.clean_stop")]]);
   const count = (big, right, bar, rest, total) =>
     `<div class="cleanCount"><b>${big}</b>${right}</div><div class="cleanBar${rest ? " rest" : ""}" data-w="${bar}"${
       total ? ` data-total="${total}" data-s="${leftS}"` : ""
@@ -8778,21 +8780,21 @@ function cleanRender(c, paddleOn) {
         "</ol>"
       : "");
   const cycleText = multi
-    ? sub(__WEBUI_TEXT__("runtime.clean_cycle_of"), [st.cycle + 1, S.cycles])
+    ? sub(__WEBUI_HTML__("runtime.clean_cycle_of"), [st.cycle + 1, S.cycles])
     : name.toLocaleLowerCase(localeTag);
   const titled = (t) => `<h2 class="cleanTitle">${t}</h2>`;
   if (cleanPage === "intro") {
     const total = stages.reduce((n, x) => n + x.cycles * (x.pumpMs + x.restMs), 0) / 1000,
       presses = stages.reduce((n, x) => n + x.cycles, 0);
     return [
-      __WEBUI_TEXT__("runtime.clean_head"),
-      titled(__WEBUI_TEXT__("runtime.clean_intro_title")) +
+      __WEBUI_HTML__("runtime.clean_head"),
+      titled(__WEBUI_HTML__("runtime.clean_intro_title")) +
         `<p class="cleanLead">${plural(
           latch
-            ? __WEBUI_TEXT__("runtime.clean_intro_latch")
+            ? __WEBUI_HTML__("runtime.clean_intro_latch")
             : reed
-              ? __WEBUI_TEXT__("runtime.clean_intro_reed")
-              : __WEBUI_TEXT__("runtime.clean_intro_guide"),
+              ? __WEBUI_HTML__("runtime.clean_intro_reed")
+              : __WEBUI_HTML__("runtime.clean_intro_guide"),
           Math.ceil(total / 60) + 1,
           presses,
         )}</p>` +
@@ -8801,26 +8803,26 @@ function cleanRender(c, paddleOn) {
           .map((x, i) => {
             const t =
               x.cycles > 1
-                ? sub(__WEBUI_TEXT__("runtime.clean_plan_cycles"), [x.cycles, x.pumpMs / 1000])
+                ? sub(__WEBUI_HTML__("runtime.clean_plan_cycles"), [x.cycles, x.pumpMs / 1000])
                 : x.group === "none"
-                  ? sub(__WEBUI_TEXT__("runtime.clean_plan_no_pf"), [x.pumpMs / 1000])
+                  ? sub(__WEBUI_HTML__("runtime.clean_plan_no_pf"), [x.pumpMs / 1000])
                   : x.restMs
-                    ? sub(__WEBUI_TEXT__("runtime.clean_plan_soak"), [
+                    ? sub(__WEBUI_HTML__("runtime.clean_plan_soak"), [
                         x.pumpMs / 1000,
                         x.restMs / 1000,
                       ])
                     : cleanSecs(x.pumpMs / 1000);
-            return `<li><b>${i + 1}</b>${CLEAN_STAGE[x.name][0]}<span>${t}</span></li>`;
+            return `<li><b>${i + 1}</b>${stageText(x)[0]}<span>${t}</span></li>`;
           })
           .join("") +
         "</ol>" +
-        `<p class="cleanNote">${sub(__WEBUI_TEXT__("runtime.clean_intro_need"), [P.doseG])}</p>` +
+        `<p class="cleanNote">${sub(__WEBUI_HTML__("runtime.clean_intro_need"), [P.doseG])}</p>` +
         (c.lastUtc
-          ? `<p class="cleanNote">${sub(__WEBUI_TEXT__("runtime.clean_last"), [cleanAgo(c.lastUtc)])}</p>`
+          ? `<p class="cleanNote">${sub(__WEBUI_HTML__("runtime.clean_last"), [cleanAgo(c.lastUtc)])}</p>`
           : "") +
         acts([
-          ["pri", "start", __WEBUI_TEXT__("runtime.clean_start")],
-          ["", "close", __WEBUI_TEXT__("runtime.clean_not_now")],
+          ["pri", "start", __WEBUI_HTML__("runtime.clean_start")],
+          ["", "close", __WEBUI_HTML__("runtime.clean_not_now")],
         ]),
     ];
   }
@@ -8830,84 +8832,84 @@ function cleanRender(c, paddleOn) {
     return [
       head,
       '<div class="cleanCenter">' +
-        titled(__WEBUI_TEXT__("runtime.clean_stop_q")) +
+        titled(__WEBUI_HTML__("runtime.clean_stop_q")) +
         `<p class="cleanLead">${
           cleaner
-            ? __WEBUI_TEXT__("runtime.clean_stop_cleaner")
-            : __WEBUI_TEXT__("runtime.clean_stop_rinse")
+            ? __WEBUI_HTML__("runtime.clean_stop_cleaner")
+            : __WEBUI_HTML__("runtime.clean_stop_rinse")
         }</p></div>` +
         acts([
           [
             "yes",
             "stop",
             cleanBusy === "stop"
-              ? __WEBUI_TEXT__("runtime.clean_stopping")
-              : __WEBUI_TEXT__("runtime.clean_stop"),
+              ? __WEBUI_HTML__("runtime.clean_stopping")
+              : __WEBUI_HTML__("runtime.clean_stop"),
           ],
-          ...(can ? [["", "rinse", __WEBUI_TEXT__("runtime.clean_skip_rinse")]] : []),
-          ["", "keep", __WEBUI_TEXT__("runtime.clean_keep")],
+          ...(can ? [["", "rinse", __WEBUI_HTML__("runtime.clean_skip_rinse")]] : []),
+          ["", "keep", __WEBUI_HTML__("runtime.clean_keep")],
         ]),
     ];
   }
   if (cleanPage === "ended") {
     if (st.end === "done")
       return [
-        __WEBUI_TEXT__("runtime.clean_head_done"),
+        heading(__WEBUI_HTML__("runtime.clean_head_done")),
         steps(true) +
           '<div class="cleanDone" aria-hidden="true">✓</div><div class="cleanCenter">' +
-          titled(__WEBUI_TEXT__("runtime.clean_done_title")) +
+          titled(__WEBUI_HTML__("runtime.clean_done_title")) +
           "</div>" +
           group("regular", true) +
           list([
-            ...(latch ? [[!paddleOn, __WEBUI_TEXT__("runtime.clean_paddle_off")]] : []),
-            [false, __WEBUI_TEXT__("runtime.clean_done_shot")],
+            ...(latch ? [[!paddleOn, __WEBUI_HTML__("runtime.clean_paddle_off")]] : []),
+            [false, __WEBUI_HTML__("runtime.clean_done_shot")],
           ]) +
-          acts([["pri", "close", __WEBUI_TEXT__("runtime.clean_finish")]]),
+          acts([["pri", "close", __WEBUI_HTML__("runtime.clean_finish")]]),
       ];
     return [
-      __WEBUI_TEXT__("runtime.clean_head"),
+      __WEBUI_HTML__("runtime.clean_head"),
       '<div class="cleanCenter">' +
-        titled(__WEBUI_TEXT__("runtime.clean_stopped_title")) +
+        titled(__WEBUI_HTML__("runtime.clean_stopped_title")) +
         `<p class="cleanLead">${
           st.end === "stop_unconfirmed"
-            ? __WEBUI_TEXT__("runtime.clean_end_unconfirmed")
+            ? __WEBUI_HTML__("runtime.clean_end_unconfirmed")
             : st.end === "timeout"
-              ? __WEBUI_TEXT__("runtime.clean_end_timeout")
+              ? __WEBUI_HTML__("runtime.clean_end_timeout")
               : st.end === "safety" || st.end === "unexpected_water"
-                ? __WEBUI_TEXT__("runtime.clean_end_safety")
-                : __WEBUI_TEXT__("runtime.clean_end_stopped")
+                ? __WEBUI_HTML__("runtime.clean_end_safety")
+                : __WEBUI_HTML__("runtime.clean_end_stopped")
         }</p></div>` +
-        (latch && paddleOn ? ctrl(__WEBUI_TEXT__("runtime.clean_move_off"), true) : "") +
+        (latch && paddleOn ? ctrl(__WEBUI_HTML__("runtime.clean_move_off"), true) : "") +
         (c.rinseNeeded
-          ? `<p class="cleanNote warn">${__WEBUI_TEXT__("runtime.clean_rinse_needed")}</p>`
+          ? `<p class="cleanNote warn"><b>${__WEBUI_HTML__("runtime.clean_rinse_first")}</b> ${__WEBUI_HTML__("runtime.clean_rinse_why")}</p>`
           : "") +
         acts([
-          ...(c.rinseNeeded ? [["pri", "rinse", __WEBUI_TEXT__("runtime.clean_rinse_now")]] : []),
-          ["", "close", __WEBUI_TEXT__("runtime.clean_close")],
+          ...(c.rinseNeeded ? [["pri", "rinse", __WEBUI_HTML__("runtime.clean_rinse_now")]] : []),
+          ["", "close", __WEBUI_HTML__("runtime.clean_close")],
         ]),
     ];
   }
   const press = latch
     ? ""
     : reed
-      ? __WEBUI_TEXT__("runtime.clean_reed_stops")
-      : __WEBUI_TEXT__("runtime.clean_guide_press_again");
+      ? __WEBUI_HTML__("runtime.clean_reed_stops")
+      : __WEBUI_HTML__("runtime.clean_guide_press_again");
   switch (st.view) {
     case "arm": {
       const G = CLEAN_GROUP[S.group];
       const text = latch
         ? !st.armedOff
-          ? __WEBUI_TEXT__("runtime.clean_arm_off_first")
+          ? __WEBUI_HTML__("runtime.clean_arm_off_first")
           : !st.confirmed
-            ? __WEBUI_TEXT__("runtime.clean_arm_leave_off")
-            : sub(__WEBUI_TEXT__("runtime.clean_arm_go_latch"), [S.pumpMs / 1000])
+            ? __WEBUI_HTML__("runtime.clean_arm_leave_off")
+            : sub(__WEBUI_HTML__("runtime.clean_arm_go_latch"), [S.pumpMs / 1000])
         : st.water
-          ? __WEBUI_TEXT__("runtime.clean_arm_water")
+          ? __WEBUI_HTML__("runtime.clean_arm_water")
           : !st.confirmed
-            ? __WEBUI_TEXT__("runtime.clean_arm_no_press")
+            ? __WEBUI_HTML__("runtime.clean_arm_no_press")
             : reed
-              ? sub(__WEBUI_TEXT__("runtime.clean_arm_go_reed"), [S.pumpMs / 1000])
-              : __WEBUI_TEXT__("runtime.clean_arm_go_guide");
+              ? sub(__WEBUI_HTML__("runtime.clean_arm_go_reed"), [S.pumpMs / 1000])
+              : __WEBUI_HTML__("runtime.clean_arm_go_guide");
       return [
         head,
         steps() +
@@ -8919,8 +8921,8 @@ function cleanRender(c, paddleOn) {
                   [
                     idle,
                     latch
-                      ? __WEBUI_TEXT__("runtime.clean_paddle_off")
-                      : __WEBUI_TEXT__("runtime.clean_group_idle"),
+                      ? __WEBUI_HTML__("runtime.clean_paddle_off")
+                      : __WEBUI_HTML__("runtime.clean_group_idle"),
                   ],
                 ]),
             [st.confirmed, G[4]],
@@ -8928,7 +8930,7 @@ function cleanRender(c, paddleOn) {
           ctrl(text, (st.confirmed && idle) || !idle) +
           acts([
             ...(st.confirmed ? [] : [["pri", "confirm", G[5]]]),
-            ["stop", "ask", __WEBUI_TEXT__("runtime.clean_stop")],
+            ["stop", "ask", __WEBUI_HTML__("runtime.clean_stop")],
           ]),
       ];
     }
@@ -8941,27 +8943,27 @@ function cleanRender(c, paddleOn) {
         total = (st.rest ? S.restMs : S.pumpMs) || 1e3,
         timed = !paused && st.view !== "starting",
         label = paused
-          ? __WEBUI_TEXT__("runtime.clean_paused")
+          ? __WEBUI_HTML__("runtime.clean_paused")
           : st.view === "starting"
-            ? __WEBUI_TEXT__("runtime.clean_starting")
+            ? __WEBUI_HTML__("runtime.clean_starting")
             : pump
-              ? __WEBUI_TEXT__("runtime.clean_pump_on")
+              ? __WEBUI_HTML__("runtime.clean_pump_on")
               : S.name === "dissolve"
-                ? __WEBUI_TEXT__("runtime.clean_soaking")
-                : __WEBUI_TEXT__("runtime.clean_pause");
+                ? __WEBUI_HTML__("runtime.clean_soaking")
+                : __WEBUI_HTML__("runtime.clean_pause");
       const text = paused
         ? latch
           ? st.armedOff
-            ? sub(__WEBUI_TEXT__("runtime.clean_resume_latch"), [cycleText])
-            : __WEBUI_TEXT__("runtime.clean_resume_latch_off")
-          : sub(__WEBUI_TEXT__("runtime.clean_resume_press"), [cycleText, cleanSecs(leftS)])
+            ? sub(__WEBUI_HTML__("runtime.clean_resume_latch"), [cycleText])
+            : __WEBUI_HTML__("runtime.clean_resume_latch_off")
+          : sub(__WEBUI_HTML__("runtime.clean_resume_press"), [cycleText, cleanSecs(leftS)])
         : latch
-          ? __WEBUI_TEXT__("runtime.clean_keep_on")
+          ? __WEBUI_HTML__("runtime.clean_keep_on")
           : !pump
-            ? __WEBUI_TEXT__("runtime.clean_wait_call")
+            ? __WEBUI_HTML__("runtime.clean_wait_call")
             : reed
-              ? __WEBUI_TEXT__("runtime.clean_leave_button")
-              : __WEBUI_TEXT__("runtime.clean_press_at_zero");
+              ? __WEBUI_HTML__("runtime.clean_leave_button")
+              : __WEBUI_HTML__("runtime.clean_press_at_zero");
       return [
         head,
         steps() +
@@ -8988,11 +8990,11 @@ function cleanRender(c, paddleOn) {
           titled(title) +
           count(
             cyc,
-            `<span class="cleanPhase">${__WEBUI_TEXT__("runtime.clean_your_turn")}</span>`,
+            `<span class="cleanPhase">${__WEBUI_HTML__("runtime.clean_your_turn")}</span>`,
             0,
             true,
           ) +
-          ctrl(sub(__WEBUI_TEXT__("runtime.clean_press_start"), [cycleText]), true) +
+          ctrl(sub(__WEBUI_HTML__("runtime.clean_press_start"), [cycleText]), true) +
           (press ? `<p class="cleanNote">${sub(press, [S.pumpMs / 1000])}</p>` : "") +
           stop,
       ];
@@ -9007,15 +9009,15 @@ function cleanRender(c, paddleOn) {
             multi ? cyc : cleanSecs(0),
             `<span class="cleanPhase pump">${
               reed
-                ? __WEBUI_TEXT__("runtime.clean_stopping")
-                : __WEBUI_TEXT__("runtime.clean_press_now")
+                ? __WEBUI_HTML__("runtime.clean_stopping")
+                : __WEBUI_HTML__("runtime.clean_press_now")
             }</span>`,
             100,
           ) +
           ctrl(
             reed
-              ? __WEBUI_TEXT__("runtime.clean_stopping_wait")
-              : __WEBUI_TEXT__("runtime.clean_press_stop"),
+              ? __WEBUI_HTML__("runtime.clean_stopping_wait")
+              : __WEBUI_HTML__("runtime.clean_press_stop"),
             !reed,
           ) +
           stop,
@@ -9025,9 +9027,9 @@ function cleanRender(c, paddleOn) {
         head,
         steps() +
           group(S.group) +
-          titled(__WEBUI_TEXT__("runtime.clean_stuck_title")) +
-          `<p class="cleanNote warn">${__WEBUI_TEXT__("runtime.clean_stuck")}</p>` +
-          ctrl(__WEBUI_TEXT__("runtime.clean_press_stop"), true),
+          titled(__WEBUI_HTML__("runtime.clean_stuck_title")) +
+          `<p class="cleanNote warn"><b>${__WEBUI_HTML__("runtime.clean_press_stop")}</b> ${__WEBUI_HTML__("runtime.clean_stuck_why")}</p>` +
+          ctrl(__WEBUI_HTML__("runtime.clean_press_stop"), true),
       ];
   }
 }

@@ -13,7 +13,8 @@ const HTML_MARKER_RE = /\{\{webui:([a-z0-9_.]+)\}\}/g;
 const META_MARKER_RE =
     /\{\{webui-meta:(locale|direction-attribute|development-class|machine-type-class)\}\}/g;
 const MACHINE_ICON_MARKER = '{{webui-meta:machine-icon}}';
-const JS_MARKER_RE = /__WEBUI_TEXT__\(\s*"([a-z0-9_.]+)"\s*,?\s*\)/g;
+// __WEBUI_TEXT__ is plain text; __WEBUI_HTML__ the same text escaped for markup.
+const JS_MARKER_RE = /__WEBUI_(TEXT|HTML)__\(\s*"([a-z0-9_.]+)"\s*,?\s*\)/g;
 const JS_LOCALE_MARKER = '__WEBUI_LOCALE__';
 const CSS_MARKER_RE = /"\{\{webui:([a-z0-9_.]+)\}\}"/g;
 
@@ -291,6 +292,11 @@ function renderHtml(source, file, state) {
   return rendered;
 }
 
+// The escapes of runtime.js's escHtml, for text that a script puts in markup.
+const markupEscape = (text) => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
+const eachForm = (text, change) => typeof text === 'string' ? change(text)
+  : Object.fromEntries(Object.entries(text).map(([category, form]) => [category, change(form)]));
+
 function useString(file, key, state) {
   if (!Object.prototype.hasOwnProperty.call(state.catalog.strings, key)) {
     fail(`${file}: missing key ${key} in ${state.catalog.locale}`);
@@ -299,14 +305,22 @@ function useString(file, key, state) {
   const text = state.catalog.strings[key];
   if (typeof text === 'string') return nameMachine(text, state.profile);
   if (!file.endsWith('.js')) fail(`${file}: ${key} has plural forms, which only scripts can choose`);
-  return Object.fromEntries(Object.entries(text).map(([category, form]) =>
-    [category, nameMachine(form, state.profile)]));
+  return eachForm(text, (form) => nameMachine(form, state.profile));
 }
 
 function renderJavaScript(source, file, state) {
   const {locale, settings} = state.catalog;
-  return source.replace(JS_MARKER_RE, (_marker, key) => jsLiteral(useString(file, key, state)))
+  return source.replace(JS_MARKER_RE, (_marker, kind, key) => {
+    const text = useString(file, key, state);
+    return jsLiteral(kind === 'TEXT' ? text : eachForm(text, markupEscape));
+  })
       .replace(JS_LOCALE_MARKER, () => jsLiteral({locale, ...settings}));
+}
+
+function renderJson(source, file, state) {
+  const {locale, direction} = state.catalog;
+  return source.replace(HTML_MARKER_RE, (_marker, key) => jsLiteral(useString(file, key, state)).slice(1, -1))
+      .replace('{{webui-meta:locale}}', locale).replace('{{webui-meta:direction}}', direction);
 }
 
 function renderCss(source, file, state) {
@@ -319,7 +333,7 @@ function renderCss(source, file, state) {
 }
 
 function assertNoMarkers(source, file) {
-  if (/\{\{webui(?:-meta)?:|__WEBUI_(?:TEXT|LOCALE)__/.test(source)) {
+  if (/\{\{webui(?:-meta)?:|__WEBUI_(?:TEXT|HTML|LOCALE)__/.test(source)) {
     fail(`${file}: unresolved or invalid localization marker`);
   }
 }
@@ -334,6 +348,7 @@ function renderSources(sources, options = {}) {
     if (source.type === 'html') content = renderHtml(source.content, source.file, state);
     else if (source.type === 'js') content = renderJavaScript(source.content, source.file, state);
     else if (source.type === 'css') content = renderCss(source.content, source.file, state);
+    else if (source.type === 'json') content = renderJson(source.content, source.file, state);
     else fail(`${source.file}: unknown source type ${source.type}`);
     assertNoMarkers(content, source.file);
     return {...source, content};
@@ -373,7 +388,7 @@ function projectSources() {
     ['js/ota-image.js', 'js'], ['js/home.js', 'js'], ['js/stats.js', 'js'],
     ['js/history.js', 'js'], ['js/records.js', 'js'],
     ['js/diagnostic.js', 'js'], ['js/settings.js', 'js'], ['js/admin.js', 'js'],
-    ['js/setup.js', 'js'],
+    ['js/setup.js', 'js'], ['manifest.webmanifest', 'json'],
   ];
   return files.map(([name, type]) => ({file: `src/web/${name}`, type,
     content: fs.readFileSync(path.join(webDir, name), 'utf8')}));

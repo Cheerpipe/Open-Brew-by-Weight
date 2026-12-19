@@ -161,3 +161,35 @@ expectLocaleFailure((c) => {
     fixture.clean();
   }
 }
+
+// Catalog text is data: inside a string that holds markup, a script must ask
+// for the escaped form, so no translation can act as HTML.
+{
+  const acorn = require('acorn');
+  const TAG = /<\/?[a-z]/i;
+  const children = (node) => Object.values(node).flatMap((value) => Array.isArray(value)
+    ? value.filter((item) => item && typeof item.type === 'string')
+    : value && typeof value.type === 'string' ? [value] : []);
+  const holdsMarkup = (node) => node.type === 'TemplateLiteral'
+    ? node.quasis.some((quasi) => TAG.test(quasi.value.cooked))
+    : node.type === 'BinaryExpression' && node.operator === '+' && [node.left, node.right].some((side) =>
+      holdsMarkup(side) || (side.type === 'Literal' && TAG.test(side.value)));
+  const unescaped = (source) => {
+    const found = [];
+    (function visit(node, inMarkup) {
+      const callee = node.type === 'CallExpression' && (node.callee.name || node.callee.property?.name);
+      if (callee === 'escHtml' || callee === 'label') return;  // a graph's label() escapes its text
+      if (callee === '__WEBUI_TEXT__' && inMarkup) found.push(node.arguments[0].value);
+      for (const child of children(node)) visit(child, inMarkup || holdsMarkup(node));
+    })(acorn.parse(source, {ecmaVersion: 'latest', sourceType: 'module'}), false);
+    return found;
+  };
+  localeAssert.deepEqual(unescaped('x=`<b>${sub(__WEBUI_TEXT__("a.b"),[1])}</b>`;y="<i>"+(c?__WEBUI_HTML__("a.c"):' +
+      'R.escHtml(__WEBUI_TEXT__("a.d")))+"</i>";z=`${__WEBUI_TEXT__("a.e")} < 3`'), ['a.b']);
+  for (const {file, type, content} of webUiLocale.projectSources()) {
+    if (type === 'js') localeAssert.deepEqual(unescaped(content), [],
+        `${file}: inside markup use __WEBUI_HTML__("key"), or escHtml() around the text`);
+    if (type === 'js') localeAssert.doesNotMatch(content, /\.replace(?:All)?\(\s*"\{\w+\}",(?!\s*\(\) =>)/,
+        `${file}: fill a text with sub(), or a () => value replacement: "$&" in a value is not a pattern`);
+  }
+}
