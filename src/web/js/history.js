@@ -72,9 +72,9 @@ const dayTally = (n) => {
   }
   return tally;
 };
-const formatHistoryTime = (r) =>
+const formatHistoryTime = (r, format = R.formatHumanTime) =>
   r.hasWallTime && r.endedAtLocalSec
-    ? R.formatHumanTime(r.endedAtLocalSec)
+    ? format(r.endedAtLocalSec)
     : __WEBUI_TEXT__("history.no_time");
 const syncHistoryDirButton = () => {
   const i = $("historyDirButton");
@@ -113,8 +113,8 @@ function renderHistory() {
     const time = document.createElement("td");
     time.className = "histTime";
     time.textContent = formatHistoryTime(r);
-    // Entries sharing the label's day part share one header row.
-    if (day !== (day = time.textContent.split(__WEBUI_TEXT__("runtime.at"))[0])) {
+    // Entries whose day reads the same share one header row.
+    if (day !== (day = formatHistoryTime(r, R.formatHumanDay))) {
       const head = body.insertRow();
       head.className = "histDay histDate";
       const th = Object.assign(document.createElement("th"), { colSpan: 5, textContent: day });

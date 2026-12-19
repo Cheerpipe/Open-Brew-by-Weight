@@ -117,7 +117,7 @@ Every error body carries a third field between `error` and `message`:
   the body ever adopts `{error, reason, message}` is a separate
   companion-protocol decision.
 
-The 331 codes, grouped by the routes that answer with them.
+The 332 codes, grouped by the routes that answer with them.
 
 #### Validation rule templates (parameterized)
 
@@ -282,6 +282,7 @@ params substituted in order (see the example above).
 | ``PREFERRED_SCALE_MAC_STRING`` | mac must be a string (empty clears the preferred scale). |
 | ``PREFERRED_SCALE_NAME_INVALID`` | name contains unsupported characters. |
 | ``PRESET_ACTION_UNKNOWN`` | Unknown preset action. |
+| ``PRESET_NAME_TOO_LONG`` | The preset name is too long. Shorten it: accents and non-Latin letters take up more room. |
 | ``PRESET_SAVE_FIELDS_REQUIRED`` | save requires at least one preset recipe field. |
 | ``PRESET_SAVE_FIELD_INVALID`` | save has an invalid preset recipe field. |
 | ``RELAY_INVALID`` | The companion's relay was refused. |

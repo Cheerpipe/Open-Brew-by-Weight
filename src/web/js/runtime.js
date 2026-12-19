@@ -1166,23 +1166,20 @@ function deviceUtcSec() {
 // The controller's local now, in its own zone; 0 until a status arrives.
 const deviceLocalSec = () =>
   statusUtcAnchorSec ? deviceUtcSec() + statusTimezoneOffsetMinutes * 60 : 0;
-function formatHumanTime(l) {
+// Whole local days from l to the controller's now.
+const daysSince = (l) => Math.floor(deviceLocalSec() / 86400) - Math.floor(l / 86400);
+// The day alone, as History's headings name it.
+function formatHumanDay(l) {
   const dt = new Date(l * 1e3),
     now = deviceLocalSec(),
     n = new Date(now * 1e3),
-    d = Math.floor(now / 86400) - Math.floor(l / 86400),
-    c = dt.toISOString().slice(11, 16),
-    AT = __WEBUI_TEXT__("runtime.at");
+    d = daysSince(l);
   if (now && d >= 0 && d < 7)
-    return (
-      (d === 0
-        ? __WEBUI_TEXT__("runtime.today")
-        : d === 1
-          ? __WEBUI_TEXT__("runtime.yesterday")
-          : HUMAN_WD[dt.getUTCDay()]) +
-      AT +
-      c
-    );
+    return d === 0
+      ? __WEBUI_TEXT__("runtime.today")
+      : d === 1
+        ? __WEBUI_TEXT__("runtime.yesterday")
+        : HUMAN_WD[dt.getUTCDay()];
   if (now && d >= 7 && d < 28) {
     const w = (d / 7) | 0;
     return w + (w > 1 ? __WEBUI_TEXT__("runtime.weeks_ago") : __WEBUI_TEXT__("runtime.week_ago"));
@@ -1193,6 +1190,14 @@ function formatHumanTime(l) {
     dt.getUTCDate() +
     (now && dt.getUTCFullYear() === n.getUTCFullYear() ? "" : " " + dt.getUTCFullYear())
   );
+}
+// The last week also says the time.
+function formatHumanTime(l) {
+  const day = formatHumanDay(l),
+    d = daysSince(l);
+  return deviceLocalSec() && d >= 0 && d < 7
+    ? sub(__WEBUI_TEXT__("runtime.day_at"), [day, new Date(l * 1e3).toISOString().slice(11, 16)])
+    : day;
 }
 function wrapTimeEl(td, r) {
   if (!(r.hasWallTime && r.endedAtLocalSec)) return;
@@ -2453,6 +2458,7 @@ const errorReasonTexts = {
   PRESET_CHANGE_BUSY: __WEBUI_TEXT__("err.preset_change_busy"),
   PRESET_ID_INVALID: __WEBUI_TEXT__("err.preset_id_invalid"),
   PRESET_NOT_FOUND: __WEBUI_TEXT__("err.preset_not_found"),
+  PRESET_NAME_TOO_LONG: __WEBUI_TEXT__("err.preset_name_too_long"),
   PRESET_SAVE_FIELDS_REQUIRED: __WEBUI_TEXT__("err.preset_save_fields_required"),
   PRESET_SAVE_FIELD_INVALID: __WEBUI_TEXT__("err.preset_save_field_invalid"),
   PRESET_SNAPSHOT_OVERFLOW: __WEBUI_TEXT__("err.preset_snapshot_overflow"),
@@ -4726,14 +4732,17 @@ async function saveBrewPreset(patch, okMsg, failMsg) {
     return false;
   }
 }
-// Why a preset name cannot be saved, or "" when it can.
+// Why a preset name cannot be saved, or "" when it can. The controller stores
+// it in 23 bytes of UTF-8, which is fewer characters outside plain Latin.
 function renameError(p, name) {
   const t = (name || "").trim();
   return !t
     ? __WEBUI_TEXT__("runtime.name_is_required")
-    : presetState.items.some((x) => x.id !== p.id && x.name === t)
-      ? __WEBUI_TEXT__("runtime.name_already_in_use")
-      : "";
+    : new TextEncoder().encode(t).length > 23
+      ? errorReasonTexts.PRESET_NAME_TOO_LONG
+      : presetState.items.some((x) => x.id !== p.id && x.name === t)
+        ? __WEBUI_TEXT__("runtime.name_already_in_use")
+        : "";
 }
 function commitRenamePreset(p, name) {
   const why = renameError(p, name);
@@ -7306,13 +7315,12 @@ function renderShotHero(d) {
         ? __WEBUI_TEXT__("home.hero_no_scale")
         : d.live
           ? {
-              auto: __WEBUI_TEXT__("runtime.bbw"),
               timer_only: __WEBUI_TEXT__("runtime.timer_only"),
               manual: __WEBUI_TEXT__("runtime.manual"),
               rinse: __WEBUI_TEXT__("runtime.rinse"),
             }[(d.shotType || "").toLowerCase()] || ""
           : formatShotEnded(d.endReason, d.verdict);
-  chip("Mode", !kind && !cut && mode !== "—" && mode !== __WEBUI_TEXT__("runtime.bbw") && mode);
+  chip("Mode", !kind && !cut && mode !== "—" && mode);
   $("shotHeroPills").hidden = ["Cut", "Touch", "Mode"].every((id) => $("shotHero" + id).hidden);
   const m = d.live
       ? liveRuleModel
@@ -9401,6 +9409,7 @@ export {
   settingsStatus,
   initGroupRows,
   renderGroupRows,
+  formatHumanDay,
   formatHumanTime,
   deviceLocalSec,
   deviceUtcSec,
