@@ -214,6 +214,7 @@ for (const [change, pattern] of [
   refuse({file: 'bad.css', type: 'css', content: 'x{content:"{{webui:shell.history}}"}'}, /invalid localization marker/);
   refuse({file: 'bad.js', type: 'js', content: 'const x=__WEBUI_TEXT__("no.such")'}, /no text for no\.such; add it to .*en\.json/);
   refuse({file: 'bad.html', type: 'html', content: `<p>{{webui:${localePlural}}}</p>`}, /plural forms, which only scripts/);
+  refuse({file: 'bad.html', type: 'html', content: '<p>{{webui:runtime.day_at}}</p>'}, /placeholders or variants, which only scripts/);
   refuse({file: 'unused.html', type: 'html', content: `<p>{{webui:${localeKey}}}</p>`}, /en\.json has the unused key/,
       {profile: profiles.micra});
   withLocales((c) => { c.en.strings['zzzz.extra_test'] = 'extra'; }, ({localesDir}) =>

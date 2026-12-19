@@ -411,8 +411,10 @@ function putText(file, key, escape, state, slot, put) {
   state.used.add(key);
   const values = state.languages.map(({strings}) =>
     eachForm(strings[key], (form) => escape(nameMachine(form, state.profile))));
-  if (typeof values[0] !== 'string' && !file.endsWith('.js')) {
-    fail(`${file}: ${key} has plural forms, which only scripts can choose`);
+  if (!file.endsWith('.js')) {
+    const text = state.english.strings[key];
+    if (typeof text !== 'string') fail(`${file}: ${key} has plural forms, which only scripts can choose`);
+    if (/\{\d\}|\|/.test(text)) fail(`${file}: ${key} has placeholders or variants, which only scripts can fill`);
   }
   return state.slots ? slot(state.slots.push(values) - 1) : put(values[0]);
 }

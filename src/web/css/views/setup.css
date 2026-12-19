@@ -104,7 +104,7 @@ body.setupView #app {
 .setupSummary {
   margin: 0;
   width: 100%;
-  text-align: left;
+  text-align: start;
 }
 
 .setupSummary div {
@@ -130,7 +130,7 @@ body.setupView #app {
 .setupNote {
   margin: 0;
   width: 100%;
-  text-align: left;
+  text-align: start;
 }
 
 .setupSummary [data-saved="true"] dd::before {
@@ -163,7 +163,7 @@ body.setupView #app {
   content: "";
   position: absolute;
   top: 0.75rem;
-  left: calc(-50% + 0.75rem);
+  inset-inline-start: calc(-50% + 0.75rem);
   height: 2px;
   margin-top: -1px;
   width: calc((100% - 1.5rem) * var(--fill, 0));
@@ -255,7 +255,7 @@ body.setupView #app {
   position: absolute;
   top: 1.75rem;
   bottom: -0.65rem;
-  left: calc(0.75rem - 0.75px);
+  inset-inline-start: calc(0.75rem - 0.75px);
   width: 1.5px;
   background: var(--ln);
 }
@@ -291,7 +291,7 @@ body.setupView #app {
   content: "";
   position: absolute;
   top: 0.75rem;
-  left: calc(-50% + 0.75rem);
+  inset-inline-start: calc(-50% + 0.75rem);
   width: calc(100% - 1.5rem);
   height: 2px;
   margin-top: -1px;
@@ -313,7 +313,7 @@ body.setupView #app {
   border-radius: var(--r);
   background: var(--mw);
   font-size: 0.85rem;
-  text-align: left;
+  text-align: start;
 }
 
 .setupCallout b {
@@ -358,7 +358,7 @@ body.setupView #app {
 
 #setupSearchAgain {
   display: block;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .setupPassRow {

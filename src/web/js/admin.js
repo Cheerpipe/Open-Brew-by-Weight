@@ -1614,7 +1614,8 @@ async function otaFlash() {
     R.message(__WEBUI_TEXT__("runtime.upload_and_verify_a_firmware_image_first"), "warn");
     return;
   }
-  if (!confirm(R.sub(__WEBUI_TEXT__("admin.flash_and_restart"), [otaTagText(staged)]))) return;
+  if (!confirm(R.sub(__WEBUI_TEXT__("admin.flash_and_restart_confirm"), [otaTagText(staged)])))
+    return;
   const saved = otaStored(),
     session = {
       size: current.expectedBytes,

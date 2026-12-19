@@ -58,6 +58,9 @@
     assert.deepEqual([manifest.lang, manifest.id, manifest.start_url], ["sr-latn", base.id, base.start_url],
       "an installed app stays one app in every language");
     assert(manifest.shortcuts.some(({ name }) => name === history));
+    for (const attribute of ["dir=rtl", "data-tracking=none", "data-caps=none"]) {
+      assert(built.css.includes(`[${attribute}]`), `a catalog's ${attribute} must change the layout`);
+    }
     // The same code runs in every language: its lists line up with English ones.
     for (const part of ["core", "views"]) {
       const [a, b] = built.languageFiles.map((language) => textsOf(language[part]).texts);
@@ -181,6 +184,36 @@
       vm.runInContext(several.languageFiles.find(({ tag }) => tag === "es")[part], context);
     }
     assert(context.obbwTexts.runtime && context.obbwTexts.settings, "the two files add up");
+
+    // A language that does not arrive is asked for once more. The page loads
+    // again only when it then arrived, and never twice in a row.
+    {
+      const source = rawRuntimeJs.slice(rawRuntimeJs.indexOf("function applyLanguage("),
+        rawRuntimeJs.indexOf("// The texts of every view but Home")).replaceAll("export ", "");
+      const load = async ({ arrives, unsaved = false, kept = {} }) => {
+        let reloads = 0;
+        const asked = [], root = { dataset: {} };
+        new Function("document", "locale", "sessionStorage", "fetch", "hasUnsavedEdits", "location", "ASSET_TAG",
+          "caches", `globalThis.obbwLanguages = {tag: "es"};${source};applyLanguage();delete globalThis.obbwLanguages;`)(
+          { documentElement: root }, { locale: "en", direction: "ltr" },
+          { getItem: (key) => kept[key] ?? null, setItem: (key, value) => (kept[key] = value), removeItem: (key) => delete kept[key] },
+          async (url, { cache }) => {
+            asked.push(`${cache} ${url}`);
+            return { ok: arrives !== "error", text: async () => (arrives === "cut" ? 'obbwLanguage("t",{"a' : 'obbwLanguage("t",{})') };
+          }, () => unsaved, { reload: () => reloads++ }, "t");
+        await new Promise((done) => setTimeout(done, 5));
+        return { reloads, asked, kept, root };
+      };
+      for (const arrives of ["error", "cut"]) {
+        const page = await load({ arrives });
+        assert.deepEqual([page.reloads, page.asked, page.kept], [0, ["reload /i18n/es.core.js?v=t"], {}]);
+      }
+      assert.equal((await load({ arrives: "whole", unsaved: true })).reloads, 0, "a retry never drops an edit");
+      const first = await load({ arrives: "whole" });
+      assert.deepEqual([first.reloads, first.root.lang, first.root.dir], [1, "en", "ltr"]);
+      const second = await load({ arrives: "whole", kept: first.kept });
+      assert.deepEqual([second.reloads, second.asked, second.kept], [0, [], {}], "no reload loop");
+    }
 
     // The worker keeps the page's language and no other; a notification speaks
     // it, and the built-in one whenever its file cannot be had.

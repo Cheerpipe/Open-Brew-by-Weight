@@ -196,7 +196,7 @@ const laMarzoccoDiagnosticHtml = rawPartialHtml.diagnostic;
   const labels = {'diagnostic.cloud_titles': 'Email|Machine|Time|API|Result|Duration|Connection|Traffic|Planned|Unexpected|Cleaning',
     'diagnostic.cleaning_states': 'Inactive|Waiting for paddle|Cleaning', 'diagnostic.ws_links': 'live|closed',
     // Texts with values read as the English catalog has them.
-    ...Object.fromEntries(['utc_time', 'ws_message_age', 'ws_power_age', 'ws_retry', 'ws_stop', 'ws_traffic',
+    ...Object.fromEntries(['utc_moment', 'ws_message_age', 'ws_power_age', 'ws_retry', 'ws_stop', 'ws_traffic',
       'ws_messages', 'ws_errors', 'last_reported', 'ws_heap'].map((key) => 'diagnostic.' + key)
       .map((key) => [key, localeReference.strings[key]]))};
   const domContext = vm.createContext({$: id => dom[id], document: {createElement: element},
@@ -491,7 +491,7 @@ for (const id of ['laMarzoccoSignIn', 'laMarzoccoBusy', 'laMarzoccoSteps', 'laMa
       if (id === 'laMarzoccoRefreshLink') return null;
       if (!nodes.has(id)) nodes.set(id, {textContent: ''});
       return nodes.get(id);
-    }, __WEBUI_TEXT__: key => ['runtime.c', 'diagnostic.seconds_ago', 'diagnostic.ready_in', 'diagnostic.utc_time',
+    }, __WEBUI_TEXT__: key => ['runtime.c', 'diagnostic.seconds_ago', 'diagnostic.ready_in', 'diagnostic.utc_moment',
       'diagnostic.steam_level'].includes(key) ? localeReference.strings[key] : key, ...formatting};
   context.formatWallTimeLocal = seconds => 'T' + seconds;
   context.deviceUtcSec = () => Math.floor(context.Date.now() / 1000);

@@ -2,7 +2,7 @@
 .ghCard {
   --z: var(--bd);
 
-  border-left-color: var(--z);
+  border-inline-start-color: var(--z);
 }
 
 .ghCard.isFast {
@@ -24,7 +24,7 @@
 /* D9: the line that stands in for grind advice while a Mahlkönig grinder
    corrects the grind itself. */
 .ghGbs {
-  border-left-color: var(--ok);
+  border-inline-start-color: var(--ok);
   font-size: 0.9rem;
 }
 
@@ -49,7 +49,7 @@
 }
 
 .ghConf {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 0.74rem;
   color: var(--mu);
   white-space: nowrap;
@@ -93,8 +93,7 @@
 }
 
 .ghBar .win {
-  left: 12%;
-  right: 12%;
+  inset-inline: 12%;
   background: var(--ok);
   opacity: var(--bandPart);
 }
@@ -106,14 +105,20 @@
 }
 
 .ghBar .fastZ {
-  left: 0;
-  border-radius: 0.3rem 0 0 0.3rem;
+  inset-inline-start: 0;
+  border-start-start-radius: 0.3rem;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  border-end-start-radius: 0.3rem;
   background: var(--gFast);
 }
 
 .ghBar .slowZ {
-  right: 0;
-  border-radius: 0 0.3rem 0.3rem 0;
+  inset-inline-end: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0.3rem;
+  border-end-end-radius: 0.3rem;
+  border-end-start-radius: 0;
   background: var(--gSlow);
 }
 
@@ -127,7 +132,7 @@
   top: 0.1rem;
   width: 1.1rem;
   height: 1.1rem;
-  margin-left: -0.55rem;
+  margin-inline-start: -0.55rem;
   border-radius: 50%;
   background: var(--z);
   border: 2px solid var(--sf);
@@ -147,7 +152,7 @@
 .headerSignals .liveBtn {
   width: auto;
   gap: 0.38rem;
-  margin-left: 0.25rem;
+  margin-inline-start: 0.25rem;
   padding: 0 0.5rem;
   font: inherit;
   font-size: 0.9rem;
@@ -156,12 +161,12 @@
 
 @media (width <= 480px) {
   .headerSignals {
-    padding-left: 0;
+    padding-inline-start: 0;
   }
 
   .headerSignals .liveBtn {
     gap: 0.25rem;
-    margin-left: 0;
+    margin-inline-start: 0;
     padding: 0 0.15rem;
   }
 }
@@ -210,7 +215,7 @@ body.shotFs {
 
   position: fixed;
   top: 0;
-  left: 0;
+  inset-inline-start: 0;
   z-index: 30;
   width: 100dvw;
   height: 100dvh;
@@ -296,8 +301,8 @@ body.shotFs {
    Close; Theme and Live stay with the header. */
 .lsTop .headerSignals {
   order: 0;
-  margin-left: 0;
-  padding-left: 0;
+  margin-inline-start: 0;
+  padding-inline-start: 0;
   font-size: 1rem;
 }
 
@@ -313,7 +318,8 @@ body.shotFs {
   content: "";
   width: 1px;
   height: 1.6rem;
-  margin: 0 0.15rem 0 0.35rem;
+  margin-block: 0;
+  margin-inline: 0.35rem 0.15rem;
   background: var(--ln);
 }
 
@@ -337,7 +343,7 @@ body.shotFs {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  text-align: right;
+  text-align: end;
   font-weight: 600;
   text-overflow: ellipsis;
   color: var(--lsTone);
@@ -402,7 +408,7 @@ body.shotFs {
 .lsLane > small {
   position: absolute;
   top: 0.55rem;
-  left: 0.8rem;
+  inset-inline-start: 0.8rem;
 }
 
 .lsSide b small {
@@ -490,7 +496,7 @@ body.shotFs {
 }
 
 .lsEnds {
-  text-align: right;
+  text-align: end;
 }
 
 .lsEnds strong {

@@ -26,8 +26,7 @@ body.sheetOpen {
 
 .sheet {
   position: fixed;
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   bottom: 0;
   z-index: 33;
   display: flex;
@@ -121,7 +120,7 @@ the confirmation step a destructive menu item swaps in. */
 /* The record's own tag, in the colours of its card's corner tag. */
 .sheetTag {
   display: inline-block;
-  margin-right: 0.2rem;
+  margin-inline-end: 0.2rem;
   padding: 0.2rem 0.55rem 0.17rem;
   border-radius: 1rem;
   background: var(--ac);

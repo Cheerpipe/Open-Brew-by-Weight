@@ -7,7 +7,8 @@
 .metricRows {
   display: grid;
   gap: 0.65rem;
-  padding: 0.35rem 0.25rem 0.65rem 2.45rem;
+  padding-block: 0.35rem 0.65rem;
+  padding-inline: 2.45rem 0.25rem;
 }
 
 .lampRow .metricRows {
@@ -41,14 +42,14 @@
 }
 
 :is(#taskTable, #loopTimingTable, #scaleCommandTable, #auditTable) :is(th, td) {
-  text-align: left;
+  text-align: start;
   padding: 0.15rem 0.35rem;
   border-bottom: 1px solid var(--ln);
   overflow-wrap: anywhere;
 }
 
 :is(#taskTable, #loopTimingTable, #scaleCommandTable) :is(th, td):nth-child(n + 2) {
-  text-align: right;
+  text-align: end;
 }
 
 #auditTable .auditRow {
@@ -195,11 +196,12 @@ html:not(.pwaApp) .pwaOnly {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.55rem 0.25rem 0.55rem 0.75rem;
+  padding-block: 0.55rem;
+  padding-inline: 0.75rem 0.25rem;
   margin: 0 0 0.75rem;
   min-height: var(--tap);
   border: 1px solid var(--ln);
-  border-left: 4px solid var(--bd);
+  border-inline-start: 4px solid var(--bd);
   border-radius: 0.5rem;
   background: var(--sf);
   font-size: 0.875rem;
@@ -227,7 +229,7 @@ html:not(.pwaApp) .pwaOnly {
 
 .messageClose {
   flex: none;
-  margin-left: auto;
+  margin-inline-start: auto;
   border: 0;
   background: transparent;
   color: inherit;
@@ -306,7 +308,7 @@ html:not(.pwaApp) .pwaOnly {
 
 .fieldWarning::before {
   content: "!";
-  margin-right: 0.35rem;
+  margin-inline-end: 0.35rem;
 }
 
 .fieldWarn {
@@ -392,10 +394,11 @@ html:not(.pwaApp) .pwaOnly {
   flex: none;
   width: 0.45rem;
   height: 0.45rem;
-  margin: 0 0.35rem 0 auto;
+  margin-block: 0;
+  margin-inline: auto 0.35rem;
   border: solid var(--mu);
   border-width: 0 2px 2px 0;
-  transform: rotate(-45deg);
+  transform: rotate(calc(45deg - 90deg * var(--dir)));
   transition: transform 0.2s;
 }
 
@@ -482,7 +485,7 @@ html:not(.pwaApp) .pwaOnly {
 
 .cfgGroup label:has(> input[type="checkbox"]) .fieldHint {
   grid-column: 1;
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 
 .pushNote {
@@ -510,7 +513,7 @@ html:not(.pwaApp) .pwaOnly {
   content: "";
   position: absolute;
   top: 0.15rem;
-  left: 0.15rem;
+  inset-inline-start: 0.15rem;
   width: 1.15rem;
   height: 1.15rem;
   border-radius: 50%;
@@ -525,7 +528,7 @@ html:not(.pwaApp) .pwaOnly {
 }
 
 .cfgGroup input[type="checkbox"]:checked::before {
-  transform: translateX(1.15rem);
+  transform: translateX(calc(1.15rem * var(--dir)));
 }
 
 .cfgSum {
@@ -535,7 +538,7 @@ html:not(.pwaApp) .pwaOnly {
   color: var(--mu);
   font-size: 0.85rem;
   font-weight: 400;
-  text-align: right;
+  text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -545,7 +548,7 @@ html:not(.pwaApp) .pwaOnly {
 }
 
 .laMarzoccoDeps {
-  margin-left: 1.9rem;
+  margin-inline-start: 1.9rem;
 }
 
 .laMarzoccoPill {
@@ -626,7 +629,7 @@ html:not(.pwaApp) .pwaOnly {
 
 .laMarzoccoStepList .on::before {
   border-color: var(--pri);
-  border-right-color: transparent;
+  border-inline-end-color: transparent;
   animation: busySpin 0.8s linear infinite;
 }
 
@@ -736,7 +739,7 @@ summary {
 
 .bcHelp ol {
   margin: 0.35rem 0 0;
-  padding-left: 1.2rem;
+  padding-inline-start: 1.2rem;
 }
 
 .bcUrl {
@@ -744,7 +747,8 @@ summary {
   align-items: center;
   gap: 0.5rem;
   margin: 0.55rem 0 0;
-  padding: 0.45rem 0.4rem 0.45rem 0.65rem;
+  padding-block: 0.45rem;
+  padding-inline: 0.65rem 0.4rem;
   border: 1px solid var(--ln);
   border-radius: calc(var(--r) * 0.75);
   background: var(--in);
@@ -909,7 +913,7 @@ summary {
 .bcRow .v {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: end;
 }
 
 .bcRow.none .v {

@@ -4404,11 +4404,15 @@ function applyLanguage() {
   if (locale.uppercase === false) root.dataset.caps = "none";
   const { tag } = globalThis.obbwLanguages || {};
   try {
-    if (tag === locale.locale) sessionStorage.removeItem("obbwLanguageRetry");
-    else if (tag && !sessionStorage.getItem("obbwLanguageRetry")) {
-      sessionStorage.setItem("obbwLanguageRetry", "1");
-      fetchLanguage(tag, "reload").then((ok) => ok && !hasUnsavedEdits() && location.reload());
-    }
+    // Set only while a second load follows, so a page never reloads twice.
+    const again = sessionStorage.getItem("obbwLanguageRetry");
+    sessionStorage.removeItem("obbwLanguageRetry");
+    if (tag && tag !== locale.locale && !again)
+      fetchLanguage(tag, ["core"], "reload").then((ok) => {
+        if (!ok || hasUnsavedEdits()) return;
+        sessionStorage.setItem("obbwLanguageRetry", "1");
+        location.reload();
+      });
   } catch {
     // Storage blocked: the page stays in the built-in language.
   }
@@ -4422,14 +4426,14 @@ async function noteLanguage() {
 function languageUrl(tag, part) {
   return `/i18n/${tag}.${part}.js?v=${ASSET_TAG}`;
 }
-// Whether a language's files are all in this browser's cache, loading the
-// missing ones; a cut or failed answer counts as missing.
-async function fetchLanguage(tag, cache = "default") {
+// Whether a language's files are in this browser's cache, loading the missing
+// ones; a cut or failed answer counts as missing.
+async function fetchLanguage(tag, files = ["core", "views"], cache = "default") {
   const whole = async (part) => {
     const response = await fetch(languageUrl(tag, part), { cache });
     return response.ok && (await response.text()).endsWith("})");
   };
-  return Promise.all([whole("core"), whole("views")]).then(
+  return Promise.all(files.map(whole)).then(
     (parts) => parts.every(Boolean),
     () => false,
   );

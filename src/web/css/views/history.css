@@ -7,7 +7,8 @@
 
 .dcBarX {
   display: flex;
-  margin: 0.2rem 4.6rem 0 0;
+  margin-block: 0.2rem 0;
+  margin-inline: 0 4.6rem;
   font-size: 0.68rem;
   color: var(--mu);
 }
@@ -50,7 +51,7 @@
 .dcMark span {
   position: absolute;
   top: -0.15rem;
-  left: 0.3rem;
+  inset-inline-start: 0.3rem;
   white-space: nowrap;
   font-size: 0.68rem;
   color: var(--mu);
@@ -65,15 +66,14 @@
    sits on more than one surface color. */
 .dcUse {
   position: absolute;
-  left: 0;
-  right: -0.4rem;
+  inset-inline: 0 -0.4rem;
   border-top: 2px solid var(--fg);
   pointer-events: none;
 }
 
 .dcUse span {
   position: absolute;
-  left: calc(100% + 0.3rem);
+  inset-inline-start: calc(100% + 0.3rem);
   top: -1px;
   transform: translateY(-50%);
   font-size: 0.72rem;
@@ -84,8 +84,7 @@
 }
 
 .dcMark.end span {
-  left: auto;
-  right: 0.3rem;
+  inset-inline: auto 0.3rem;
   color: var(--ac);
 }
 
@@ -97,7 +96,7 @@
   .dcBarX {
     --dcGap: 0.25rem;
 
-    margin-right: 0;
+    margin-inline-end: 0;
   }
 
   .dcBarX {
@@ -113,18 +112,18 @@
   }
 
   .dcUse {
-    right: 0;
+    inset-inline-end: 0;
   }
 
   .dcUse span {
-    inset: auto 0 0.3rem auto;
+    inset-block: auto 0.3rem;
+    inset-inline: auto 0;
     transform: none;
-    text-align: right;
+    text-align: end;
   }
 
   .dcMark.flip span {
-    left: auto;
-    right: 0.3rem;
+    inset-inline: auto 0.3rem;
   }
 }
 
@@ -134,7 +133,8 @@
   align-items: center;
   gap: 0.6rem;
   margin: 0.6rem 0 0;
-  padding: 0.45rem 0.5rem 0.45rem 0.75rem;
+  padding-block: 0.45rem;
+  padding-inline: 0.75rem 0.5rem;
   border: 1px dashed var(--bd);
   border-radius: var(--r);
   font-size: 0.8rem;
@@ -185,7 +185,7 @@
 
 .dcSel b {
   position: absolute;
-  left: -5.75px;
+  inset-inline-start: -5.75px;
   width: 11.5px;
   height: 11.5px;
   box-sizing: border-box;
@@ -213,8 +213,7 @@
 
 #actionsPanel {
   position: fixed;
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   bottom: var(--navOffset);
   z-index: 8;
   max-width: 760px;
@@ -229,8 +228,7 @@
 
 @media (width >= 700px) {
   #actionsPanel {
-    left: 1rem;
-    right: 1rem;
+    inset-inline: 1rem;
     bottom: max(0.55rem, var(--navOffset), env(safe-area-inset-bottom));
     border-radius: var(--r);
     border-bottom: 1px solid var(--ln);
@@ -285,7 +283,7 @@
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--mu);
-  padding-left: 0.5rem;
+  padding-inline-start: 0.5rem;
   white-space: nowrap;
 }
 
@@ -311,9 +309,9 @@
 }
 
 .btnBar .shotSort:not(:last-child) {
-  margin-right: 0.1rem;
-  padding-right: 0.4rem;
-  border-right: 1px solid var(--ln);
+  margin-inline-end: 0.1rem;
+  padding-inline-end: 0.4rem;
+  border-inline-end: 1px solid var(--ln);
 }
 
 #shotLogSentinel {
@@ -371,7 +369,7 @@
 :is(#shotTable, #historyTable) :is(th, td) {
   border: 0;
   padding: 0;
-  text-align: left;
+  text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -487,7 +485,7 @@
 }
 
 #shotTable .heroPill {
-  margin-left: 0.5rem;
+  margin-inline-start: 0.5rem;
   background: color-mix(in srgb, var(--z) 13%, var(--sf));
   color: color-mix(in srgb, var(--z) 80%, var(--fg));
 }
@@ -495,7 +493,7 @@
 #shotTable .shotDel {
   position: absolute;
   top: calc(0.15rem - 6px);
-  right: 0.15rem;
+  inset-inline-end: 0.15rem;
   z-index: 1;
   align-items: center;
   justify-content: center;
@@ -506,9 +504,12 @@
 #shotTable .shotNum {
   position: absolute;
   top: -1px;
-  left: -1px;
+  inset-inline-start: -1px;
   padding: 0.3rem 0.7rem 0.26rem;
-  border-radius: 0 var(--r) 0 var(--r);
+  border-start-start-radius: 0;
+  border-start-end-radius: var(--r);
+  border-end-end-radius: 0;
+  border-end-start-radius: var(--r);
   background: var(--ac);
   color: var(--on);
   font-size: 0.74rem;
@@ -545,7 +546,7 @@
 /* Labeled text cells sit 4 px off the border; the centered metrics and the
    charts keep their original alignment. */
 #shotTable td:not(.shotDur, .shotActual, .shotSparkCell, .shotDel) {
-  padding-left: 4px;
+  padding-inline-start: 4px;
 }
 
 /* The end time rides in the same pill anatomy as the verdict, in a neutral
@@ -553,7 +554,7 @@
 #shotTable .heroPill.time {
   --z: var(--mu);
 
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 
 #historyTable td.shotDur,
@@ -573,7 +574,7 @@
   display: grid;
   gap: 0.08rem 0.5rem;
   justify-self: center;
-  text-align: left;
+  text-align: start;
 
   /* The summary card's em context is 1rem, so its icon and metric column are
    pinned in rem to match the shot rows' 1.2em of 1.85rem exactly. */
@@ -593,7 +594,7 @@
   grid-template-columns: 1.5em auto;
   gap: 0.08rem 0.5rem;
   justify-self: center;
-  text-align: left;
+  text-align: start;
 }
 
 /* The summary card pairs the glyph with a bigger value; lift it 3px more. */
@@ -636,7 +637,7 @@
   text-transform: uppercase;
 
   /* Indent to the value column: metric column (2.78rem) + column gap. */
-  padding-left: calc(2.78rem + 0.5rem);
+  padding-inline-start: calc(2.78rem + 0.5rem);
 }
 
 .shotCard :is(.shotDur, .shotActual) > div {
@@ -692,12 +693,12 @@
   font-size: 0.68rem;
   color: var(--mu);
   line-height: 1;
-  text-align: right;
+  text-align: end;
 }
 
 .shotYTick {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   white-space: nowrap;
   transform: translateY(-50%);
 }
@@ -707,8 +708,7 @@
 }
 
 .shotSparkFlowY .shotYTick {
-  right: auto;
-  left: 0;
+  inset-inline: 0 auto;
 }
 
 #shotTable tr.noSpark {
@@ -801,7 +801,7 @@
 /* The stars share the pill row, pinned to its end; the pills keep the rest
    and wrap whole, never inside a pill. */
 #shotTable tr:is([data-detail="compact"], [data-detail="basic"]) td:first-child {
-  padding-right: 6.4rem;
+  padding-inline-end: 6.4rem;
 }
 
 #shotTable tr:is([data-detail="compact"], [data-detail="basic"]) .heroPill {
@@ -811,7 +811,7 @@
 #shotTable tr:is([data-detail="compact"], [data-detail="basic"]) td.shotRateCell {
   grid-area: time;
   place-self: center end;
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 
 #shotTable tr:is([data-detail="compact"], [data-detail="basic"]) td.shotRateCell::before {
@@ -831,13 +831,13 @@
   }
 
   #shotTable tr:is([data-detail="compact"], [data-detail="basic"]) td:first-child {
-    padding-right: 0;
+    padding-inline-end: 0;
   }
 
   #shotTable tr:is([data-detail="compact"], [data-detail="basic"]) td.shotRateCell {
     grid-area: rate;
     justify-self: start;
-    margin-left: -0.15rem;
+    margin-inline-start: -0.15rem;
   }
 }
 
@@ -859,7 +859,8 @@
   background: var(--sf);
   border: 1px solid var(--ln);
   border-top: 0;
-  padding: 0.45rem 0.1rem 0.45rem 0.85rem;
+  padding-block: 0.45rem;
+  padding-inline: 0.85rem 0.1rem;
 }
 
 #historyTable tr:not(.histDay):is(:has(+ .histDay), :last-child) {
@@ -1154,15 +1155,18 @@
 .starRate {
   display: inline-flex;
   align-items: center;
-  margin: 0 -0.15rem 0 0;
+  margin-block: 0;
+  margin-inline: 0 -0.15rem;
 }
 
 #shotTable .starRate {
-  margin: -0.55rem 0 -0.55rem -0.15rem;
+  margin-block: -0.55rem;
+  margin-inline: -0.15rem 0;
 }
 
 #shotTable tr:is([data-detail="compact"], [data-detail="basic"]) .starRate {
-  margin: -0.55rem -0.3rem -0.55rem 0;
+  margin-block: -0.55rem;
+  margin-inline: 0 -0.3rem;
 }
 
 .starRate button {
@@ -1177,7 +1181,7 @@
 }
 
 .starRate button + button {
-  margin-left: -0.18rem;
+  margin-inline-start: -0.18rem;
 }
 
 .shotSort button:hover {
@@ -1314,7 +1318,7 @@ label's margin and the text field's height. */
 
 /* A tag beside a menu item's title, such as the active preset. */
 .menuTag {
-  margin-left: 0.35rem;
+  margin-inline-start: 0.35rem;
   padding: 0.08rem 0.4rem;
   border-radius: 1rem;
   background: var(--pa);
@@ -1369,7 +1373,7 @@ label's margin and the text field's height. */
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
 }
 
 .menuText {
@@ -1469,7 +1473,7 @@ label's margin and the text field's height. */
 
 #historyTable td.shotDur small {
   display: inline;
-  margin-left: 0.22em;
+  margin-inline-start: 0.22em;
   font-size: 0.9em;
   font-weight: 600;
   color: var(--mu);
@@ -1598,7 +1602,7 @@ label's margin and the text field's height. */
 
 /* The scale-connect default preset, left of the shot-type badge. */
 .presetDefaultChip {
-  margin-left: 0.35rem;
+  margin-inline-start: 0.35rem;
   padding: 0.15rem 0.55rem;
   border: 1px solid color-mix(in srgb, var(--ac) 55%, transparent);
   border-radius: 2rem;
@@ -1612,7 +1616,7 @@ label's margin and the text field's height. */
 
 /* Mahlkönig untested warning: after the Settings note, ending the Admin hint. */
 .gbsBadge {
-  margin-left: 0.35rem;
+  margin-inline-start: 0.35rem;
   color: var(--dn);
   font-weight: 700;
 }

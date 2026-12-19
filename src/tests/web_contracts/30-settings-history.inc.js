@@ -916,8 +916,8 @@ if (codeIncludes(ui, 'id="shotRating"') ||
     !codeIncludes(statsRuntimeJs, 'function postShotRating(') ||
     !codeIncludes(statsRuntimeJs, '{id,rating:n}') ||
     !js.includes('rating ended_at_ms') ||
-    !css.includes('.starRate{display:inline-flex;align-items:center;margin:0 -.15rem 0 0}') ||
-    !css.includes('.starRate button+button{margin-left:-.18rem}') ||
+    !css.includes('.starRate{display:inline-flex;align-items:center;margin-block:0;margin-inline:0 -.15rem}') ||
+    !css.includes('.starRate button+button{margin-inline-start:-.18rem}') ||
     !css.includes('.starRate button.on{color:var(--ac)}') ||
     css.includes('.shotCard .shotRate') ||
     !css.includes('#shotTable td.shotRateCell{grid-area:rate}') ||
@@ -1076,7 +1076,7 @@ if (!partialHtml.stats.includes('id="shotSort"') ||
     !css.includes('.shotSort{display:flex;align-items:center;gap:.25rem;max-width:100%}') ||
     !css.includes('.shotSort button{') ||
     !css.includes('.shotSort button{margin:0;border:0;border-radius:1.6rem;background:transparent;color:var(--ac);font:inherit;font-size:.8rem;font-weight:600') ||
-    css.includes('.shotSort button{margin:0;border:0;border-right:1px solid var(--ln);background:none') ||
+    css.includes('.shotSort button{margin:0;border:0;border-inline-end:1px solid var(--ln);background:none') ||
     css.includes('#shotLogPanel .btnGlyph:not(.btnInvert){background:transparent') ||
     css.includes('#message,.configSaveBar,#shotLogPanel .btnBar{background:var(--bg)}') ||
     css.includes('#message,.configSaveBar{background:var(--bg)}') ||
@@ -1821,8 +1821,8 @@ if (!codeIncludes(ui, 'id="firmwareFooter"') ||
     !codeIncludes(ui, "const inactive=$('inactiveFirmware')") ||
     !css.includes('body.homeAdminActions .view[data-view=home]:not(.hidden)~.pageFooter{margin-bottom:calc(7rem + env(safe-area-inset-bottom))}') ||
     css.includes('body.homeAdminActions .view[data-view=home]:not(.hidden)~.pageFooter{display:none}') ||
-    !css.includes('#actionsPanel{position:fixed;left:0;right:0') ||
-    !css.includes('@media(width>= 700px){#actionsPanel{left:1rem;right:1rem') ||
+    !css.includes('#actionsPanel{position:fixed;inset-inline:0') ||
+    !css.includes('@media(width>= 700px){#actionsPanel{inset-inline:1rem') ||
     !network.includes('delta.field("firmwareVersion"') ||
     !network.includes('\\"bootId\\":%lu') ||
     !network.includes('FW_VERSION')) {

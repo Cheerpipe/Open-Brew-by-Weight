@@ -881,9 +881,9 @@ if (!statusSection || !statusSection[1].includes('class="lamp"') ||
     !codeIncludes(ui, 'class="selKey"') ||
     !codeIncludes(ui, 'sel.closest(".selBox").toggleAttribute("data-paired"') ||
     !codeIncludes(ui, 'key.classList.add("arming")') ||
-    !css.includes('.selBox[data-paired]>button.selKey{width:2.75rem;border-left-color:var(--ln);opacity:1;pointer-events:auto') ||
-    !css.includes('.selBox[data-paired]>select{padding-right:calc(6.15rem + 1px)') ||
-    !css.includes('.selBox:has(>button.selKey.arming)>select{padding-right:calc(8rem + 1px)}') ||
+    !css.includes('.selBox[data-paired]>button.selKey{width:2.75rem;border-inline-start-color:var(--ln);opacity:1;pointer-events:auto') ||
+    !css.includes('.selBox[data-paired]>select{padding-inline-end:calc(6.15rem + 1px)') ||
+    !css.includes('.selBox:has(>button.selKey.arming)>select{padding-inline-end:calc(8rem + 1px)}') ||
     !css.includes('.selBox>button.selKey.arming,.selBox>button.selKey.arming:hover{width:4.6rem;background:var(--mw)}') ||
     !codeIncludes(ui, 'Which scale') ||
     !codeIncludes(ui, 'Any scale') ||
@@ -1026,7 +1026,7 @@ if (codeIncludes(ui, 'id="shotPanel"') ||
     !css.includes('.shotGrid,.shotTrace{vector-effect:non-scaling-stroke}') ||
     !css.includes('grid-template:"y plot f" var(--shotPlotH,max(7rem,var(--shotPlotMin,0rem))) ". x ." auto / auto 1fr auto') ||
     css.includes('.shotEventTicks') ||
-    !css.includes('.shotYTick{position:absolute;right:0;white-space:nowrap;transform:translateY(-50%)}') ||
+    !css.includes('.shotYTick{position:absolute;inset-inline-end:0;white-space:nowrap;transform:translateY(-50%)}') ||
     css.includes('.shotYTick:first-child') || css.includes('.shotYTick:last-child') ||
     css.includes('.ruleChartLabel') || !css.includes('.shotLegDrip i{') ||
     !codeIncludes(ui, 'function renderShotSpark(') ||
@@ -1552,9 +1552,9 @@ if (!codeIncludes(ui, 'id="learnedOffsetG"') ||
     codeIncludes(ui, 'Save new reset values first') ||
     !codeIncludes(html, '<button id="dripSetButton" class="numSet" type="submit"') ||
     !codeIncludes(html, '<button id="alphaSetButton" class="numSet" type="submit"') ||
-    !css.includes('.numBox:has(>input[data-edited])>button.numSet{width:4.6rem;border-left-color:var(--ln);opacity:1;pointer-events:auto') ||
-    !css.includes('.numBox:has(>input[data-edited])>button.numUndo{width:2.75rem;border-left-color:var(--ln);opacity:1;pointer-events:auto') ||
-    !css.includes('.numBox:has(>input[data-edited])>input{padding-right:13rem') ||
+    !css.includes('.numBox:has(>input[data-edited])>button.numSet{width:4.6rem;border-inline-start-color:var(--ln);opacity:1;pointer-events:auto') ||
+    !css.includes('.numBox:has(>input[data-edited])>button.numUndo{width:2.75rem;border-inline-start-color:var(--ln);opacity:1;pointer-events:auto') ||
+    !css.includes('.numBox:has(>input[data-edited])>input{padding-inline-end:13rem') ||
     css.includes('#bbwAlgorithm{width:100%}') ||
     !network.includes('"dripG"') ||
     !network.includes('formatDripChartJson(drip, sizeof(g_work->dripChart), control)') ||

@@ -47,7 +47,7 @@ function renderLaMarzoccoCloudDiagnostic(lm, viaCompanion) {
 }
 
 const utcTime = (utcSec) =>
-  R.sub(__WEBUI_TEXT__("diagnostic.utc_time"), [R.formatWallTimeLocal(utcSec)]);
+  R.sub(__WEBUI_TEXT__("diagnostic.utc_moment"), [R.formatWallTimeLocal(utcSec)]);
 const bluetoothName = (list, keys, value) => list.split("|")[keys.indexOf(value)] || value,
   bluetoothError = (error) =>
     bluetoothName(

@@ -6,6 +6,30 @@
     "selector-class-pattern": "^[a-z][a-zA-Z0-9]*$",
     "selector-id-pattern": "^[a-z][a-zA-Z0-9]*$",
     "custom-property-pattern": "^[a-z][a-zA-Z0-9]*$",
-    "keyframes-name-pattern": "^[a-z][a-zA-Z0-9]*$"
+    "keyframes-name-pattern": "^[a-z][a-zA-Z0-9]*$",
+    "property-disallowed-list": [
+      [
+        "/^(margin|padding|border)-(left|right)/",
+        "/^border-(top|bottom)-(left|right)-radius$/"
+      ],
+      {
+        "message": "Right-to-left languages mirror the layout: use the logical property or value (margin-inline-start, text-align: start); docs/LOCALIZATION.md"
+      }
+    ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "text-align": [
+          "left",
+          "right"
+        ],
+        "float": [
+          "left",
+          "right"
+        ]
+      },
+      {
+        "message": "Right-to-left languages mirror the layout: use the logical property or value (margin-inline-start, text-align: start); docs/LOCALIZATION.md"
+      }
+    ]
   }
 }
