@@ -177,12 +177,12 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     // standby rules.
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION == OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
     constexpr const char *machineCapability = ",\"machine_power_v1\",\"machine_standby_v1\"";
-    self.dataMux_.lock();
+    dataMux_.lock();
     const LaMarzoccoPersistedSettings &rules = self.settings_.laMarzocco;
     const bool afterShot = rules.standbyAfterShot, whenIdle = rules.standbyWhenIdle;
     const unsigned afterShotMinutes = rules.standbyAfterShotMinutes,
                    idleMinutes = rules.standbyIdleMinutes;
-    self.dataMux_.unlock();
+    dataMux_.unlock();
     char machinePower[160];
     snprintf(machinePower, sizeof(machinePower),
              "\"machinePower\":\"%s\",\"machineStandby\":{\"afterShot\":%s,"
@@ -475,13 +475,13 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     command.type = WebCommandType::SAVE_WEBHOOK;
     command.requestId = self.allocateRequestId();
     command.stagedConfigRequestId = command.requestId;
-    self.dataMux_.lock();
+    dataMux_.lock();
     const bool available = self.stagedWebhookRequestId_ == 0;
     if (available) {
       self.stagedWebhook_ = candidate;
       self.stagedWebhookRequestId_ = command.requestId;
     }
-    self.dataMux_.unlock();
+    dataMux_.unlock();
     if (!available)
       return sendError(request, STATUS_UNAVAILABLE, "REQUEST_BUSY",
                        nullptr, "WEBHOOK_UPDATE_PENDING");
@@ -531,18 +531,18 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     command.presetAction = parsedRequest.revertAction != 0
         ? parsedRequest.revertAction : parsedRequest.mask;
     command.presetId = parsedRequest.revertPolicy;
-    self.dataMux_.lock();
+    dataMux_.lock();
     const bool available = self.stagedPresetRequestId_ == 0;
     if (available) self.stagedPresetRequestId_ = command.requestId;
-    self.dataMux_.unlock();
+    dataMux_.unlock();
     if (!available)
       return sendError(request, STATUS_CONFLICT, "REQUEST_BUSY",
                        nullptr, "SETTINGS_UPDATE_PENDING");
     if (!self.callbacks_.enqueueWebCommand(command)) {
-      self.dataMux_.lock();
+      dataMux_.lock();
       rollbackIntegrationStagedRequest(self.stagedPresetRequestId_,
                                        command.requestId);
-      self.dataMux_.unlock();
+      dataMux_.unlock();
       return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
                        nullptr, "QUICK_SETTINGS_BUSY");
     }
@@ -581,9 +581,9 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
         request, nullptr, "BOUNDED_JSON_REQUIRED");
     if (bodyStatus != ESP_OK) return bodyStatus;
     LaMarzoccoPersistedSettings candidate;
-    self.dataMux_.lock();
+    dataMux_.lock();
     candidate = self.settings_.laMarzocco;
-    self.dataMux_.unlock();
+    dataMux_.unlock();
     cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
     const bool parsed = parseIntegrationMachineStandbyRequest(root, candidate);
     if (root != nullptr) cJSON_Delete(root);
@@ -651,19 +651,19 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     command.presetAction = static_cast<uint8_t>(PresetAction::APPLY);
     command.presetId = id;
     command.config = recipe.runtime;
-    self.dataMux_.lock();
+    dataMux_.lock();
     const bool available = self.stagedPresetRequestId_ == 0;
     if (available) self.stagedPresetRequestId_ = command.requestId;
-    self.dataMux_.unlock();
+    dataMux_.unlock();
     if (!available)
       return sendError(request, STATUS_CONFLICT, "REQUEST_BUSY",
                        nullptr, "PRESET_UPDATE_PENDING");
     if (!self.callbacks_.enqueueWebCommand(command))
       {
-        self.dataMux_.lock();
+        dataMux_.lock();
         if (self.stagedPresetRequestId_ == command.requestId)
           self.stagedPresetRequestId_ = 0;
-        self.dataMux_.unlock();
+        dataMux_.unlock();
         return sendError(request, STATUS_UNAVAILABLE, "CONTROL_QUEUE_FULL",
                          nullptr, "PRESET_CHANGE_BUSY");
       }

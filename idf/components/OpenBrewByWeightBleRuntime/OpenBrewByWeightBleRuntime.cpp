@@ -1,5 +1,6 @@
 #include "OpenBrewByWeightBleRuntime.h"
 #include "OpenBrewByWeightBleLease.h"
+#include "OpenBrewByWeightBleAnnotations.h"
 
 #include <atomic>
 #include <string.h>
@@ -34,10 +35,10 @@ constexpr char kTag[] = "ble.runtime";
 StaticEventGroup_t gEventStorage;
 EventGroupHandle_t gEvents = nullptr;
 portMUX_TYPE gMux = portMUX_INITIALIZER_UNLOCKED;
-OpenBrewByWeightBleHealth gHealth = {
+OpenBrewByWeightBleHealth gHealth OBBW_GUARDED_BY(gMux) = {
     OpenBrewByWeightBleRuntimeState::Stopped, 0, 0, 0, 0, UINT32_MAX, 0, 0, 0, 0, 0, 0};
-uint8_t gOwnAddressType = 0xff;
-bool gPortInitialized = false;
+uint8_t gOwnAddressType OBBW_GUARDED_BY(gMux) = 0xff;
+bool gPortInitialized = false;  // only the task that starts and stops the runtime
 TaskHandle_t gHostTask = nullptr;
 StaticSemaphore_t gHostTaskMutexStorage;
 SemaphoreHandle_t gHostTaskMutex = xSemaphoreCreateMutexStatic(&gHostTaskMutexStorage);
@@ -83,7 +84,7 @@ MemorySnapshot captureMemory() {
           heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)};
 }
 
-void storeMemoryLocked(const MemorySnapshot &memory) {
+void storeMemoryLocked(const MemorySnapshot &memory) OBBW_REQUIRES(gMux) {
   gHealth.internalFreeBytes = memory.internalFreeBytes;
   gHealth.internalMinimumFreeBytes = memory.internalMinimumFreeBytes;
   gHealth.internalLargestBlockBytes = memory.internalLargestBlockBytes;

@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "OpenBrewByWeightTaskMutex.h"
+
 #ifdef OPEN_BREW_BY_WEIGHT_HOST_TEST
 #include <mutex>
 #else
@@ -246,11 +248,11 @@ class IndependentSafetyTimer {
   uint64_t dueAtUs_ = 0;
   mutable std::mutex stateMutex_;
 #endif
-  Callback callback_ = nullptr;
-  void *context_ = nullptr;
-  bool ready_ = false;
-  bool running_ = false;
-  bool callbackInFlight_ = false;
+  Callback callback_ OBBW_GUARDED_BY(stateMux_) = nullptr;
+  void *context_ OBBW_GUARDED_BY(stateMux_) = nullptr;
+  bool ready_ OBBW_GUARDED_BY(stateMux_) = false;
+  bool running_ OBBW_GUARDED_BY(stateMux_) = false;
+  bool callbackInFlight_ OBBW_GUARDED_BY(stateMux_) = false;
 };
 
 }  // namespace openbrewbyweight

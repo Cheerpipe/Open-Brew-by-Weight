@@ -21,7 +21,7 @@ esp_err_t OpenBrewByWeightNetwork::companionRelayHandler(httpd_req_t *request) {
   if (request->method == HTTP_GET) {
     bool paired;
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       CompanionRelay &relay = g_companion.relay;
       paired = g_companion.stored.paired != 0;
       if (paired && !relay.challengeSet) esp_fill_random(relay.challenge, sizeof(relay.challenge));
@@ -60,7 +60,7 @@ esp_err_t OpenBrewByWeightNetwork::companionRelayHandler(httpd_req_t *request) {
   uint8_t secret[COMPANION_SECRET_BYTES] = {};
   CompanionHello verdict;
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     CompanionRelay &relay = g_companion.relay;
     verdict = companionHelloVerdict(g_companion.stored, id, COMPANION_LINK_PROTOCOL);
     if (verdict == CompanionHello::CHALLENGE && !relay.challengeSet) {
@@ -107,7 +107,7 @@ esp_err_t OpenBrewByWeightNetwork::companionRelayHandler(httpd_req_t *request) {
     memset(key, 0, sizeof(key));
     memset(bodyKey, 0, sizeof(bodyKey));
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       ++g_companion.authFailures;
     }
     static RefusalLog log;
@@ -119,7 +119,7 @@ esp_err_t OpenBrewByWeightNetwork::companionRelayHandler(httpd_req_t *request) {
   }
   bool first, ui, link;
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     CompanionRelay &relay = g_companion.relay;
     first = !relay.ready;
     memcpy(relay.key, key, sizeof(key));
@@ -188,7 +188,7 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::relayAdmit(httpd_req_t *
     uint32_t generation;
     bool ready;
     {
-      TaskLockGuard lock(self.dataMux_);
+      TaskLockGuard lock(dataMux_);
       ready = g_companion.relay.ready;
       generation = g_companion.relay.generation;
       memcpy(key, g_companion.relay.key, sizeof(key));
@@ -218,7 +218,7 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::relayAdmit(httpd_req_t *
     memset(key, 0, sizeof(key));
     memset(bodyKey, 0, sizeof(bodyKey));
     memset(session, 0, sizeof(session));
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     CompanionRelay &relay = g_companion.relay;
     status = STATUS_UNAUTHORIZED;
     code = "RELAY_STALE";
@@ -270,7 +270,7 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::relayAdmit(httpd_req_t *
     }
   }
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     ++g_companion.relay.rejects;
   }
   static RefusalLog log;

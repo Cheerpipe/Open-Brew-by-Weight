@@ -1,6 +1,7 @@
 #pragma once
 
 #include "OpenBrewByWeightDomain.h"
+#include "OpenBrewByWeightTaskMutex.h"
 
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && \
     !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
@@ -335,16 +336,16 @@ class WallClock {
     !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
   mutable portMUX_TYPE mux_ = portMUX_INITIALIZER_UNLOCKED;
 #endif
-  TimeSyncState state_ = TimeSyncState::OFF;
-  uint32_t anchorUtcSec_ = 0;
-  uint32_t lastSyncUtcSec_ = 0;
-  uint32_t anchorMonotonicMs_ = 0;
-  uint32_t lastSyncMonotonicMs_ = 0;
-  uint32_t nextRetryAtMs_ = 0;
-  uint8_t consecutiveFailures_ = 0;
-  char activeServer_[NTP_SERVER_HOST_CAPACITY] = {};
-  bool pendingSync_ = false;
-  uint32_t pendingUtcSec_ = 0;
+  TimeSyncState state_ OBBW_GUARDED_BY(mux_) = TimeSyncState::OFF;
+  uint32_t anchorUtcSec_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t lastSyncUtcSec_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t anchorMonotonicMs_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t lastSyncMonotonicMs_ OBBW_GUARDED_BY(mux_) = 0;
+  uint32_t nextRetryAtMs_ OBBW_GUARDED_BY(mux_) = 0;
+  uint8_t consecutiveFailures_ OBBW_GUARDED_BY(mux_) = 0;
+  char activeServer_[NTP_SERVER_HOST_CAPACITY] OBBW_GUARDED_BY(mux_) = {};
+  bool pendingSync_ OBBW_GUARDED_BY(mux_) = false;
+  uint32_t pendingUtcSec_ OBBW_GUARDED_BY(mux_) = 0;
 };
 
 inline bool wallClockNeedsActivityNtpSync(const WallClock &clock,

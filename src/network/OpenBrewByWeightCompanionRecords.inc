@@ -345,7 +345,7 @@ void OpenBrewByWeightNetwork::companionRecordsWork(void *context) {
   }
   bool armed;
   {
-    TaskLockGuard lock(self.dataMux_);
+    TaskLockGuard lock(dataMux_);
     const CompanionLinkSlot *link = companionActiveLink();
     armed = link != nullptr && !link->closing && self.companionRecords_ != nullptr &&
             link->generation == self.companionRecords_->generation &&
@@ -372,7 +372,7 @@ void OpenBrewByWeightNetwork::companionRecordsWork(void *context) {
       const uint32_t epoch = read != nullptr ? read() : 0;
       ok = self.sendRecordsIndex(session, control);
       if (ok && !(shots ? session.recordsShots : session.recordsHistory)) {
-        TaskLockGuard lock(self.dataMux_);
+        TaskLockGuard lock(dataMux_);
         (shots ? records.toldShots : records.toldHistory) = epoch;
       }
     } else if (session.historyFetch) {
@@ -382,7 +382,7 @@ void OpenBrewByWeightNetwork::companionRecordsWork(void *context) {
     }
     if (!ok) {
       {
-        TaskLockGuard lock(self.dataMux_);
+        TaskLockGuard lock(dataMux_);
         records.trace = session.recordsShots = session.recordsHistory = false;
         session.historyFetch = session.statsFetch = session.statsPaging = false;
       }

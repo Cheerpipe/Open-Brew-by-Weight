@@ -41,7 +41,7 @@ void stopRelayDeadlineTimers() {
 }
 
 void tripRelaySafetyLocked(RelaySafetyFault fault, bool hardLimit,
-                           bool operationalLimit, bool lockout) {
+                           bool operationalLimit, bool lockout) OBBW_REQUIRES(relayMux) {
   // The electrical action is deliberately first. State publication, logging,
   // timer cleanup and recovery all happen after the relay is de-energized.
   digitalWrite(RELAY_GPIO, RELAY_OPEN_LEVEL);
@@ -530,7 +530,8 @@ bool promoteRelayBackflush(uint32_t generation) {
 
 // The deadline ISR only opens K1; consuming its latched trip completes the
 // task-side work (RTC OPEN marker, timer cleanup) even with no session to end.
-bool consumeTripFlag(bool &flag) {
+template <bool &flag>
+[[gnu::noinline]] bool consumeTripFlag() {
   portENTER_CRITICAL(&relayMux);
   const bool tripped = flag;
   const bool open = !circuitClosed;
@@ -543,10 +544,10 @@ bool consumeTripFlag(bool &flag) {
   return tripped;
 }
 
-bool consumeRelaySafetyTrip() { return consumeTripFlag(relaySafetyTripped); }
+bool consumeRelaySafetyTrip() { return consumeTripFlag<relaySafetyTripped>(); }
 
 bool consumeOperationalLimitTrip() {
-  return consumeTripFlag(operationalLimitTripped);
+  return consumeTripFlag<operationalLimitTripped>();
 }
 
 void serviceRelaySafety() {

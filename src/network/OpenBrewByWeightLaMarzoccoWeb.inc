@@ -185,10 +185,10 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
     }
   } sensitiveWiper{username, password, candidate};
   uint32_t currentRevision = 0;
-  self.dataMux_.lock();
+  dataMux_.lock();
   candidate = self.settings_.laMarzocco;
   currentRevision = self.settings_.storageRevision;
-  self.dataMux_.unlock();
+  dataMux_.unlock();
 
   uint8_t connectionType = candidate.connectionType;
   // Kept apart from these settings, so older firmware ignores it.

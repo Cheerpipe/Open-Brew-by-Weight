@@ -887,6 +887,7 @@ struct CompanionLogPage {
   uint32_t last = 0;
   uint32_t missed = 0;
   bool more = false;
+  bool heard = false;  // In: the link's heartbeat waits for a flush.
 };
 
 struct CompanionLinkSlot {

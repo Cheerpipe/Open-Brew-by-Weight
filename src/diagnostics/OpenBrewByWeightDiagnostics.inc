@@ -980,7 +980,7 @@ void serialCliPrintLiveNtpStatus() {
 }
 
 void serialCliPrintLiveLogDump() {
-  if (session.active || circuitClosed) {
+  if (session.active || relayCircuitClosed()) {
     serialCliReply("ERR LOG dump deferred; circuit/cycle active");
     return;
   }

@@ -79,7 +79,7 @@ esp_err_t OpenBrewByWeightNetwork::claimHandler(httpd_req_t *request) {
   const bool relayed = self.webUiPrincipal(request, screen) && screen.relayed;
   uint8_t claimToken[WEB_ACCESS_TOKEN_BYTES] = {};
   const bool claimTokenPresent = self.readClaimSessionToken(request, claimToken);
-  self.dataMux_.lock();
+  dataMux_.lock();
   WebUiClaim &claim = self.webUiClaim(relayed);
   const bool attach = relayed && strcmp(claim.clientId, clientId) == 0;
   // The window that held control through an unpaired companion, now paired: it
@@ -100,7 +100,7 @@ esp_err_t OpenBrewByWeightNetwork::claimHandler(httpd_req_t *request) {
   // revoking it also ends the stream the claim holds.
   memcpy(claim.token, claimToken, sizeof(claimToken));
   claim.tokenValid = claimTokenPresent;
-  self.dataMux_.unlock();
+  dataMux_.unlock();
   if (!moved) self.clearAdminUnlock(relayed, attach ? screen.id : nullptr);
   memset(clientId, 0, sizeof(clientId));
   memset(claimToken, 0, sizeof(claimToken));
@@ -127,11 +127,11 @@ esp_err_t OpenBrewByWeightNetwork::unlockHandler(httpd_req_t *request) {
   CompanionPrincipal holder;
   (void)self.webUiPrincipal(request, holder);
   const uint32_t now = millis();
-  self.dataMux_.lock();
+  dataMux_.lock();
   self.webUiOverrideActive_ = true;
   self.webUiOverrideUntilMs_ = now + WEB_UI_OVERRIDE_MS;
   self.webUiOverride_ = holder;
-  self.dataMux_.unlock();
+  dataMux_.unlock();
   return sendJson(request, STATUS_OK, "{\"unlocked\":true}");
 }
 #endif
