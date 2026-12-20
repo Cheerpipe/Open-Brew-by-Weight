@@ -573,21 +573,36 @@ void OpenBrewByWeightNetwork::uiStreamDispatch(void *context) {
     self.uiStreamWorkPending_.store(false, std::memory_order_release);
     return;
   }
-  self.callbacks_.refreshControlStatus();
+  // While the machine rests, a hidden page that is owed nothing needs none of
+  // it: the claims below are still checked. The control gate and the drip wait
+  // say so without that gathering, and cover every state `live` reads from it.
+  const ControlGateSnapshot gate = self.controlGate();
+  const bool busy = gate.activeCycle || gate.relayClosed ||
+      outboundDripActive.load(std::memory_order_acquire);
+  bool wanted = false;
+  for (const auto &page : self.uiStreams_)
+    wanted |= page.fd >= 0 && page.bound &&
+        (!page.paused || busy || page.homeResync || page.resync);
   ControlStatusSnapshot &control = self.workBuf_->control;
-  self.loadControlStatus(control);
-  // The RF notification can precede the committed presentation snapshot.
-  if ((control.activeCycle || control.relayClosed) !=
-      self.controlCriticalRfActive_.load(std::memory_order_acquire))
-    self.uiStreamUrgent_.store(true, std::memory_order_release);
   ShotLogRecord latest = {};
-  const bool eligible = self.callbacks_.copyHomeShot &&
-      self.callbacks_.copyHomeShot(latest, control.activeCycle || control.homePending
-                                               ? nullptr : &self.workBuf_->homeCurve);
+  bool eligible = false;
   // Tick-constant network state is fetched once per dispatch too and
   // shared by the home and diagnostic projections.
-  const NetworkStatusSnapshot network = self.snapshot();
-  const bool live = control.activeCycle || control.homePending || control.relayClosed;
+  NetworkStatusSnapshot network;
+  if (wanted) {
+    self.callbacks_.refreshControlStatus();
+    self.loadControlStatus(control);
+    // The RF notification can precede the committed presentation snapshot.
+    if ((control.activeCycle || control.relayClosed) !=
+        self.controlCriticalRfActive_.load(std::memory_order_acquire))
+      self.uiStreamUrgent_.store(true, std::memory_order_release);
+    eligible = self.callbacks_.copyHomeShot &&
+        self.callbacks_.copyHomeShot(latest, control.activeCycle || control.homePending
+                                                 ? nullptr : &self.workBuf_->homeCurve);
+    network = self.snapshot();
+  }
+  const bool live = wanted &&
+      (control.activeCycle || control.homePending || control.relayClosed);
   // A bound stream may keep flowing only while the session behind its claim
   // is still valid: revoking or aging out that session closes the stream on
   // this dispatch instead of waiting for silence or a takeover.

@@ -143,7 +143,7 @@ static void testTimeoutHasNoSecondSleep() {
   afterTimeout = [&]() { assert(d.enqueue(event)); };
   duringPerform = [&]() { WebhookDispatcherTest::stopOnNextIteration(d); };
   WebhookDispatcherTest::run(d);
-  assert(workerNow == 50);
+  assert(workerNow == kWebhookIdleWaitMs);
   assert(std::count(workerTrace.begin(), workerTrace.end(), "delay") == 0);
   assert(d.status().sent == 1 && d.status().workerStops == 1);
   assert(d.stop());
@@ -219,6 +219,35 @@ static void testHeldItemSurvivesDrainAndGate() {
     assert(d.status().staleConfigDropped == (changeConfig ? 1U : 0U));
     assert(d.stop());
   }
+}
+// A closed gate with nothing queued waits like an idle worker; an event then
+// ends that wait and leaves within one 25 ms poll of the gate opening.
+static void testClosedGateWaitsForAnEvent() {
+  resetPlatform();
+  WebhookDispatcher d;
+  assert(d.begin(config(true, true)));
+  d.setControlCritical(true);
+  WebhookEvent event;
+  event.type = WebhookEventType::BREWING;
+  unsigned waits = 0, delays = 0;
+  uint32_t openedAt = 0;
+  afterTimeout = [&]() {
+    if (++waits == 3) assert(d.enqueue(event));
+  };
+  afterDelay = [&]() {
+    if (++delays == 4) {
+      d.setControlCritical(false);
+      openedAt = workerNow;
+    }
+  };
+  duringPerform = [&]() {
+    assert(workerNow == openedAt);
+    WebhookDispatcherTest::stopOnNextIteration(d);
+  };
+  WebhookDispatcherTest::run(d);
+  assert(waits == 3 && delays == 4 && openedAt == 3 * kWebhookIdleWaitMs + 4 * 25);
+  assert(d.status().sent == 1 && d.status().dropped == 0);
+  assert(d.stop());
 }
 static void testQueueCapacity() {
   resetPlatform();
@@ -550,6 +579,7 @@ int main() {
   testPartialPostProgressUsesOneDeadline();
   testHeldItemSurvivesDrainAndGate();
   testQueueCapacity();
+  testClosedGateWaitsForAnEvent();
   testActivationHistorySubscription();
   testStopNotifiesUnderLifecycleLock();
   testWorkerLeavesLifecycleLockToEnqueue();

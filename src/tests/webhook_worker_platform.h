@@ -59,6 +59,15 @@ inline int xQueueReceive(QueueHandle_t q, void *item, TickType_t ticks) {
   if (afterReceive) afterReceive();
   return pdTRUE;
 }
+inline int xQueuePeek(QueueHandle_t q, void *item, TickType_t ticks) {
+  if (q->items.empty()) {
+    workerNow += ticks;
+    if (afterTimeout) afterTimeout();
+    return 0;
+  }
+  memcpy(item, q->items.front().data(), q->itemSize);
+  return pdTRUE;
+}
 inline unsigned uxQueueMessagesWaiting(QueueHandle_t q) { return q->items.size(); }
 inline void vQueueDelete(QueueHandle_t q) { delete q; }
 inline int xTaskCreatePinnedToCore(void (*)(void *), const char *, unsigned, void *,

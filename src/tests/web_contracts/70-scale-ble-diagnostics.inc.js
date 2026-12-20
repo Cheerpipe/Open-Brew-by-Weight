@@ -180,6 +180,23 @@
     throw new Error('Diagnostic shows the connected scale battery');
   live({laMarzocco: null, safety: {}, scale: {available: false, batteryPct: 62, cupPresence: {}}, cupPresence: {}});
   if (!elements.dScaleBatteryRow.hidden) throw new Error('A disconnected scale hides its battery');
+  // The machine's ages count from the telemetry frame that brought them: other
+  // frames never restart the count, and an age that reads the same again does.
+  const stamps = new Function('$', '__WEBUI_TEXT__', 'R', 'clock', `let laMarzoccoDiagnosticStatus = null,
+    agesUptimeMs = null, agesReceivedAtMs = 0;
+    const Date = {now: () => clock.ms}, renderLaMarzoccoDiagnostic = () => {};
+    ${runtimeSource.slice(first, last)}
+    return (uptimeMs) => {
+      applyDiagnosticLive({laMarzocco: {sampleAgeMs: 1000}, health: uptimeMs && {uptimeMs}, safety: {}, scale: {}});
+      return laMarzoccoDiagnosticStatus.receivedAtMs;
+    };`);
+  const clock = {ms: 100};
+  const receivedAt = stamps(id => elements[id] || (elements[id] = {textContent: ''}), key => key,
+    {...formatting, formatBackflushState: () => '', formatCupWeight: () => '', formatScaleWeight: () => '',
+      formatScaleTimer: () => '', updateScaleRenameUi() {}, scaleBatteryText: () => ''}, clock);
+  const at = (ms, uptimeMs) => { clock.ms = ms; return receivedAt(uptimeMs); };
+  if (at(100) !== 100 || at(150, 8000) !== 150 || at(2000, 8000) !== 150 || at(4150, 12000) !== 4150)
+    throw new Error('Machine ages must count from the telemetry frame that carried them');
 }
 // Scale recording: the automatic-session switch rides the Diagnostic action,
 // a recording downloads its frozen window while it keeps running, and Home

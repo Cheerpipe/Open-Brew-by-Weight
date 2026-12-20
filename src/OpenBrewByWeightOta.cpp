@@ -72,6 +72,7 @@ struct FlashIoGuard {
 constexpr uint32_t OTA_MIN_IMAGE_BYTES = 65536;
 
 constexpr uint32_t OTA_SESSION_TTL_MS = 15U * 60U * 1000U;
+constexpr uint32_t OTA_JOURNAL_RETRY_MS = 5000U;
 constexpr uint32_t OTA_JOURNAL_MAGIC = 0x4f544a31U;  // OTJ1
 constexpr uint16_t OTA_JOURNAL_VERSION = 1;
 constexpr uint32_t OTA_PUBLISHED_AVAILABLE = 1U << 0;
@@ -370,6 +371,7 @@ void OpenBrewByWeightOta::begin() {
 
 bool OpenBrewByWeightOta::removeSessionJournal() {
   journalStale_ = !clearJournal();
+  if (!journalStale_) journalRetryAtMs_ = 0;
   return !journalStale_;
 }
 
@@ -611,7 +613,10 @@ void OpenBrewByWeightOta::expireSession(uint32_t now, bool flashAllowed, bool wa
   if (wait) mutex_.lock();
   else if (!mutex_.tryLock()) return;
   if (sessionExpiredLocked(now)) finishFailure(OtaResult::SESSION_EXPIRED);
-  if (flashAllowed && journalStale_ && !sessionActive_) (void)removeSessionJournal();
+  // Called on every network pass: a removal that fails waits before the next.
+  if (flashAllowed && journalStale_ && !sessionActive_ &&
+      (journalRetryAtMs_ == 0 || tickReached(now, journalRetryAtMs_)) && !removeSessionJournal())
+    journalRetryAtMs_ = (now + OTA_JOURNAL_RETRY_MS) | 1U;
   mutex_.unlock();
 }
 

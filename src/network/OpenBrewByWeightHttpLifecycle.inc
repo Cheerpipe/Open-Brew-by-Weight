@@ -852,20 +852,22 @@ void OpenBrewByWeightNetwork::refreshExtendedStatus(uint32_t now) {
       }
     }
   }
-  char staMac[18] = {};
+  // Constant within a boot, but readable only once the Wi-Fi driver is up.
+  static char staMac[18] = {}, apMac[18] = {}, apSsid[WIFI_SSID_CAPACITY] = {};
   char staBssid[18] = {};
-  char apMac[18] = {};
   uint8_t mac[6] = {};
-  if (esp_wifi_get_mac(WIFI_IF_STA, mac) == ESP_OK) {
+  if (staMac[0] == '\0' && esp_wifi_get_mac(WIFI_IF_STA, mac) == ESP_OK) {
     formatWifiMac(mac, staMac, sizeof(staMac));
   }
   uint8_t bssid[6] = {};
   if (wifidrv::staBssid(bssid)) formatWifiMac(bssid, staBssid, sizeof(staBssid));
-  if (esp_wifi_get_mac(WIFI_IF_AP, mac) == ESP_OK) {
-    formatWifiMac(mac, apMac, sizeof(apMac));
+  if (apMac[0] == '\0') {
+    fillSoftApSsid(apSsid, sizeof(apSsid));
+    if (esp_wifi_get_mac(WIFI_IF_AP, mac) == ESP_OK &&
+        formatSoftApSsid(apSsid, sizeof(apSsid), mac)) {
+      formatWifiMac(mac, apMac, sizeof(apMac));
+    }
   }
-  char apSsid[WIFI_SSID_CAPACITY] = {};
-  fillSoftApSsid(apSsid, sizeof(apSsid));
   const bool ntpArm = ntpMayArm(now, staConnected);
   const bool httpActive = server_ != nullptr;
   dataMux_.lock();

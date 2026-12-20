@@ -384,7 +384,7 @@ int main(){
   // The firmware closes a bound session silent for 5 minutes, outside a live
   // cycle, with a plain close (not the 4001 takeover) and one log line.
   const stream = fs.readFileSync(path.join(sketchDir, 'network/OpenBrewByWeightUiStream.inc'), 'utf8');
-  assert(stream.includes('const bool live = control.activeCycle || control.homePending || control.relayClosed;') &&
+  assert(stream.includes('(control.activeCycle || control.homePending || control.relayClosed);') &&
       stream.includes('silent = allowed && session.bound && !live &&') &&
       stream.includes('millis() - session.heardAtMs >= kUiStreamSilentMs;'));
   // A hidden page pauses its frames outside a live shot (owed snapshots still
@@ -392,6 +392,103 @@ int main(){
   assert(stream.includes('if (!session.paused || live || session.homeResync || session.resync)') &&
       stream.includes('resumed = session->paused && cJSON_IsFalse(hidden);') &&
       stream.includes('if (resumed) self.uiStreamUrgent_.store(true, std::memory_order_release);'));
+  // The dispatch itself: what a hidden page at rest costs and what still
+  // reaches it.
+  {
+    const directory = path.resolve(sketchDir, '..', 'temp', 'ai_temp_paused_dispatch');
+    fs.mkdirSync(directory, {recursive: true});
+    const binary = path.join(directory, 'dispatch-' + process.pid);
+    const dispatch = stream.slice(stream.indexOf('void OpenBrewByWeightNetwork::uiStreamDispatch('),
+        stream.indexOf('void OpenBrewByWeightNetwork::sendUiStream('));
+    const native = `
+#include <algorithm>
+#include <atomic>
+#include <cassert>
+#include <cstdint>
+#include <cstring>
+#include <iterator>
+constexpr int pdTRUE=1;
+constexpr uint32_t kUiStreamBindMs=5000,kUiStreamSilentMs=330000,kUiStreamDispatchBudgetMs=1;
+enum {kUiStreamCloseTakeover=4001,kUiStreamCloseSilent=4002};
+uint32_t nowMs=1000,uiStreamDeadlineBudgetMs=0,uiStreamDeadlineStartMs=0;
+const char *uiStreamSendKind="";
+uint32_t millis(){return nowMs;}
+int xSemaphoreTake(int,int){return pdTRUE;}
+struct Instant{};
+Instant webAccessNow(uint32_t){return {};}
+int g_webAccess=0;
+bool webAccessClaimSessionLive(int,int,bool valid,Instant){return valid;}
+std::atomic<bool> outboundDripActive{false};
+struct TaskLockGuard{explicit TaskLockGuard(int &){}};
+int gathered=0,sent=0,closed=0,closeReason=0;
+void sendUiStreamClose(int,int,int reason){closeReason=reason;}
+void httpd_sess_trigger_close(int,int){++closed;}
+void httpd_sess_update_lru_counter(int,int){}
+struct ControlStatusSnapshot{bool activeCycle=false,homePending=false,relayClosed=false;};
+struct ControlGateSnapshot{bool activeCycle=false,relayClosed=false;};
+struct ShotLogRecord{};
+struct NetworkStatusSnapshot{};
+ControlStatusSnapshot status;
+ControlGateSnapshot controlGateNow;
+struct UiStreamSession{int fd=-1;bool bound=true,paused=false,relayed=false,homeResync=false,resync=false;
+  char clientId[8]="page";uint32_t openedAtMs=0,heardAtMs=0;};
+struct Claim{char clientId[8]="page";int token=0;bool tokenValid=true;};
+struct OpenBrewByWeightNetwork{
+  struct{int get(){return 0;}} statusResponseMux_;
+  struct{void(*refreshControlStatus)()=[]{++gathered;};
+    bool(*copyHomeShot)(ShotLogRecord &,int *)=[](ShotLogRecord &,int *){return true;};} callbacks_;
+  struct{ControlStatusSnapshot control;int homeCurve=0;} work;
+  decltype(work) *workBuf_=&work;
+  UiStreamSession uiStreams_[2];
+  Claim directClaim_,companionClaim_;
+  static inline int dataMux_=0;int server_=0;
+  std::atomic<bool> uiStreamUrgent_{false},uiStreamWorkPending_{true},controlCriticalRfActive_{false};
+  void loadControlStatus(ControlStatusSnapshot &out){out=status;}
+  ControlGateSnapshot controlGate()const{return controlGateNow;}
+  NetworkStatusSnapshot snapshot()const{return {};}
+  const Claim &webUiClaim(bool relayed)const{return relayed?companionClaim_:directClaim_;}
+  void lifecycleLog(const char *){}
+  void unlockWorkBuf(){}
+  void sendUiStream(UiStreamSession &s,const ControlStatusSnapshot &,const NetworkStatusSnapshot &,
+                    const ShotLogRecord &,bool eligible){assert(eligible);++sent;s.homeResync=s.resync=false;}
+  static void uiStreamDispatch(void *);
+};
+${dispatch}
+int main(){
+  OpenBrewByWeightNetwork n;auto &page=n.uiStreams_[0];page.fd=4;
+  const auto run=[&](int gathers,int sends){
+    gathered=sent=0;page.heardAtMs=std::max(page.heardAtMs,nowMs-1000);
+    n.uiStreamDispatch(&n);assert(gathered==gathers&&sent==sends&&!n.uiStreamWorkPending_);};
+  run(1,1);                                    // Shown.
+  page.paused=true;run(0,0);                   // Hidden, at rest, owed nothing.
+  page.homeResync=true;run(1,1);run(0,0);      // Owed its snapshot, once.
+  page.resync=true;run(1,1);run(0,0);
+  // A shot: the gate leads, the status follows within the same refresh.
+  controlGateNow.activeCycle=status.activeCycle=true;run(1,1);
+  controlGateNow={};status={};controlGateNow.relayClosed=status.relayClosed=true;run(1,1);
+  controlGateNow={};status={};outboundDripActive=true;status.homePending=true;run(1,1);
+  outboundDripActive=false;status={};run(0,0);
+  // A gate ahead of the status it announces gathers, finds nothing and re-arms.
+  controlGateNow.activeCycle=true;n.controlCriticalRfActive_=true;n.uiStreamUrgent_=false;
+  run(1,0);assert(n.uiStreamUrgent_);
+  controlGateNow={};n.controlCriticalRfActive_=false;
+  // A shown page beside a hidden one: one gather, one send.
+  n.uiStreams_[1].fd=5;n.uiStreams_[1].heardAtMs=nowMs;run(1,1);n.uiStreams_[1].fd=-1;
+  // Claims, takeovers and silence are checked without any gathering.
+  n.directClaim_.tokenValid=false;closed=0;run(0,0);assert(closed==1&&closeReason==4001);
+  n.directClaim_.tokenValid=true;std::strcpy(n.directClaim_.clientId,"other");
+  closed=0;run(0,0);assert(closed==1);std::strcpy(n.directClaim_.clientId,"page");
+  nowMs=400000;gathered=sent=closed=0;page.heardAtMs=nowMs-330000;n.uiStreamDispatch(&n);
+  assert(gathered==0&&sent==0&&closed==1&&closeReason==4002&&!page.bound);
+}
+`;
+    try {
+      const compiled = buildHostProgram(binary, native, ['-Wall', '-Wextra', '-Werror']);
+      assert(compiled.status === 0, compiled.error?.message || compiled.stderr);
+      const ran = require('child_process').spawnSync(binary, [], {encoding: 'utf8'});
+      assert(ran.status === 0, ran.error?.message || ran.stderr);
+    } finally { fs.rmSync(binary, {force: true}); }
+  }
   assert(fs.readFileSync(path.join(sketchDir, 'network/OpenBrewByWeightHttpAuthAssets.inc'), 'utf8')
       .includes('if (active && session.bound && strcmp(session.clientId, clientId) == 0)'));
   assert(stream.includes('if (accepted) session->heardAtMs = millis();'));

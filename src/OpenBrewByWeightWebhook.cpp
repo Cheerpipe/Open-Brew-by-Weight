@@ -36,6 +36,9 @@ constexpr int kWebhookPollMs = 25;
 // modem sleep); HEADERS_SENT restores the poll interval.
 constexpr int kWebhookHandshakeWaitMs = 500;
 constexpr uint32_t kWebhookStopTimeoutMs = 2500;
+// With nothing queued: an event ends the wait at once; a stop, a client cleanup
+// and an acquisition pause are noticed within it.
+constexpr uint32_t kWebhookIdleWaitMs = 250;
 // Backoff before each retry of a failed delivery, after the first attempt.
 constexpr uint32_t kWebhookRetryDelaysMs[] = {3000, 6000, 9000};
 constexpr uint8_t kWebhookAttempts =
@@ -524,7 +527,7 @@ void WebhookDispatcher::task() {
     if (!haveQueued && dispatchAllowed()) {
       waitedForQueue = true;
       haveQueued =
-          xQueueReceive(queue, &queued, pdMS_TO_TICKS(50)) == pdTRUE;
+          xQueueReceive(queue, &queued, pdMS_TO_TICKS(kWebhookIdleWaitMs)) == pdTRUE;
       if (haveQueued) (void)queuedStates(queued.event.type, -1);
     }
     if (haveQueued && failures != 0 && queuedStates(queued.event.type, 0) > 0) {
@@ -551,7 +554,10 @@ void WebhookDispatcher::task() {
       } else if (!haveQueued) {
         failures = 0;
       }
-    } else if (haveQueued || !waitedForQueue) {
+    } else if (haveQueued ||
+               (!waitedForQueue &&
+                xQueuePeek(queue, &queued, pdMS_TO_TICKS(kWebhookIdleWaitMs)) == pdTRUE)) {
+      // An event waits for the gate or its retry.
       vTaskDelay(pdMS_TO_TICKS(25));
     }
     mux_.lock();

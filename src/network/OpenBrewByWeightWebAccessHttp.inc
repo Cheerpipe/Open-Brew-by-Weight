@@ -140,15 +140,22 @@ void OpenBrewByWeightNetwork::serviceWebAccess() {
       !networkFlashWriteAllowed()) {
     return;
   }
-  WebAccessStored stored;
   bool dirty = false;
   {
     TaskLockGuard lock(dataMux_);
     dirty = g_webAccess.dirty;
-    if (dirty) stored = g_webAccess.stored;
+  }
+  if (!dirty) {
+    webAccessRetryAtMs_ = 0;
+    return;
+  }
+  WebAccessStored stored;
+  {
+    TaskLockGuard lock(dataMux_);
+    stored = g_webAccess.stored;
     g_webAccess.dirty = false;
   }
-  const bool saved = !dirty || saveWebAccessStored(stored);
+  const bool saved = saveWebAccessStored(stored);
   memset(&stored, 0, sizeof(stored));
   if (saved) {
     webAccessRetryAtMs_ = 0;

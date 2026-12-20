@@ -270,6 +270,10 @@ static_assert(sizeof(HeapLifecycleAggregate) <= 84 &&
 
 #if defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) ||                                         \
     defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
+inline unsigned &hostPsramSamples() {
+  static unsigned samples = 0;
+  return samples;
+}
 inline HeapCapSnapshot &hostHeapCapsSnapshot() {
   static HeapCapSnapshot snapshot = {327680, 200000, 180000, 100000,
                                      120, 8, 500};
@@ -330,10 +334,12 @@ inline HeapFreeBlockList sampleInternalFreeBlocks() {
 }
 #endif
 
-inline HeapCapSnapshot sampleHeapCaps() {
+// `psram` false leaves its figures at zero: walking that heap is the slow part.
+inline HeapCapSnapshot sampleHeapCaps([[maybe_unused]] bool psram = true) {
   HeapCapSnapshot snap;
 #if defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) || defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
   snap = hostHeapCapsSnapshot();
+  hostPsramSamples() += psram;
 #else
   const uint32_t internalCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
   multi_heap_info_t internalInfo = {};
@@ -349,7 +355,7 @@ inline HeapCapSnapshot sampleHeapCaps() {
   snap.internalFragmentationPermille =
       heapFragmentationPermille(snap.internalFree, snap.internalLargest);
 #if CONFIG_SPIRAM
-  if (esp_psram_is_initialized()) {
+  if (psram && esp_psram_is_initialized()) {
     const uint32_t psramCaps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
     snap.psramTotal =
         static_cast<uint32_t>(heap_caps_get_total_size(psramCaps));
