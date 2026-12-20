@@ -233,7 +233,8 @@ char scalePreferredMac[PREFERRED_SCALE_MAC_CAPACITY] OBBW_GUARDED_BY(scalePrefer
 char scalePreferredName[PREFERRED_SCALE_NAME_CAPACITY] OBBW_GUARDED_BY(scalePreferredMacMux) = {};
 ScaleHistoryEntry scaleHistory[SCALE_HISTORY_CAPACITY] OBBW_GUARDED_BY(scalePreferredMacMux) = {};
 uint32_t scaleHistorySeq OBBW_GUARDED_BY(scalePreferredMacMux) = 0;
-bool scalePreferredMacDirty OBBW_GUARDED_BY(scalePreferredMacMux) = false;
+// Written under scalePreferredMacMux; a reader that finds it clear skips the lock.
+std::atomic<bool> scalePreferredMacDirty{false};
 uint32_t scaleDiscoveryPausedUntilMs OBBW_GUARDED_BY(scalePreferredMacMux) = 0;
 uint32_t scalePreferredDirectedResetGeneration OBBW_GUARDED_BY(scalePreferredMacMux) = 0;
 uint32_t scalePreferredAppliedResetGeneration OBBW_GUARDED_BY(scalePreferredMacMux) = 0;
@@ -255,7 +256,9 @@ uint8_t scaleWeightEventHead OBBW_GUARDED_BY(scaleCriticalEventMux) = 0;
 uint8_t scaleWeightEventCount OBBW_GUARDED_BY(scaleCriticalEventMux) = 0;
 uint32_t scaleWeightEventDrops OBBW_GUARDED_BY(scaleCriticalEventMux) = 0;
 uint32_t profileLastWeightFifoDrops OBBW_GUARDED_BY(scaleCriticalEventMux) = 0;
-std::atomic<bool> scaleWeightEventPending{false};
+// Something waits in the queue, a fallback or the weight FIFO. Set and cleared
+// under scaleCriticalEventMux, so a drain that finds it clear skips the lock.
+std::atomic<bool> scaleEventsWaiting{false};
 bool scaleBeepPending OBBW_GUARDED_BY(scaleBeepMux) = false;
 uint32_t scaleBeepCycleId OBBW_GUARDED_BY(scaleBeepMux) = 0;
 uint32_t scaleBeepConnectionGeneration OBBW_GUARDED_BY(scaleBeepMux) = 0;
@@ -476,9 +479,9 @@ void scaleWorkerLoadPreferred(const char *mac, const char *name,
 
 bool scaleWorkerCopyPreferredIfDirty(char *mac, char *name,
                                      ScaleHistoryEntry *history) {
-  bool dirty = false;
+  if (!scalePreferredMacDirty.load(std::memory_order_acquire)) return false;
   scalePreferredMacMux.lock();
-  dirty = scalePreferredMacDirty;
+  const bool dirty = scalePreferredMacDirty;
   if (dirty) {
     if (mac != nullptr) {
       memcpy(mac, scalePreferredMac, sizeof(scalePreferredMac));
@@ -896,7 +899,7 @@ bool publishScaleEvent(const ScaleEvent &event, bool critical) {
                         SCALE_WEIGHT_EVENT_CAPACITY;
     scaleWeightEvents[tail] = stamped;
     ++scaleWeightEventCount;
-    scaleWeightEventPending = true;
+    scaleEventsWaiting.store(true, std::memory_order_release);
     const uint32_t droppedWindow = scaleWeightEventDrops - profileLastWeightFifoDrops;
     profileLastWeightFifoDrops = scaleWeightEventDrops;
     scaleCriticalEventMux.unlock();
@@ -942,6 +945,7 @@ bool publishScaleEvent(const ScaleEvent &event, bool critical) {
     // distinct START/STOP results when the FIFO is full.
     if (scaleEventQueue != nullptr &&
         xQueueSend(scaleEventQueue, &stamped, 0) == pdTRUE) {
+      scaleEventsWaiting.store(true, std::memory_order_release);
       return true;
     }
     ScaleEvent *fallback = &scaleCriticalEvent;
@@ -958,6 +962,7 @@ bool publishScaleEvent(const ScaleEvent &event, bool critical) {
     }
     *fallback = stamped;
     *fallbackPending = true;
+    scaleEventsWaiting.store(true, std::memory_order_release);
     return true;
   }
   if (scaleEventQueue == nullptr) {
@@ -980,6 +985,7 @@ bool publishScaleEvent(const ScaleEvent &event, bool critical) {
                            .arg1 = scaleEventsDropped.load(std::memory_order_relaxed)});
     return false;
   }
+  scaleEventsWaiting.store(true, std::memory_order_release);
   return true;
 }
 

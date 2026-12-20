@@ -73,7 +73,7 @@ void resetMomentaryHarness() {
   idleTare = IdleTareRuntime{};
   workerIdleTare = IdleTareStatus{};
   pendingCupRemovedSettle = false;
-  scaleWeightEventPending = false;
+  scaleEventsWaiting = false;
   scaleWeightEventHead = 0;
   scaleWeightEventCount = 0;
   scaleWeightEventDrops = 0;

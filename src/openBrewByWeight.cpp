@@ -748,8 +748,11 @@ enum class PersistenceWork : uint8_t {
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
 OPEN_BREW_BY_WEIGHT_PSRAM_BSS SettingsPersistRequest settingsPersistRequest;
 TaskMutex settingsPersistMux;
-bool settingsPersistInFlight OBBW_GUARDED_BY(settingsPersistMux) = false;
-bool settingsPersistResultReady OBBW_GUARDED_BY(settingsPersistMux) = false;
+// Control task only: from queueing the save until its result is consumed.
+bool settingsPersistInFlight = false;
+// Set under the mutex after the rest of the result; while it is clear the
+// control task skips the lock.
+std::atomic<bool> settingsPersistResultReady{false};
 bool settingsPersistResultOk OBBW_GUARDED_BY(settingsPersistMux) = false;
 bool settingsPersistResultLockContended OBBW_GUARDED_BY(settingsPersistMux) = false;
 uint32_t settingsPersistResultRuntimeRevision OBBW_GUARDED_BY(settingsPersistMux) = 0;
@@ -761,8 +764,9 @@ bool settingsPersistenceReady = false;
 ActivationStores *shotStorePersistImage = nullptr;
 LastShotStore *lastShotPersistImage = nullptr;
 TaskMutex shotStorePersistMux;
-bool shotStorePersistInFlight OBBW_GUARDED_BY(shotStorePersistMux) = false;
-bool shotStorePersistResultReady OBBW_GUARDED_BY(shotStorePersistMux) = false;
+// Both as for the settings above.
+bool shotStorePersistInFlight = false;
+std::atomic<bool> shotStorePersistResultReady{false};
 bool shotStorePersistResultOk OBBW_GUARDED_BY(shotStorePersistMux) = false;
 bool shotStorePersistResultIoFail OBBW_GUARDED_BY(shotStorePersistMux) = false;
 bool shotStorePersistImageLastShotDirty = false;
@@ -787,7 +791,7 @@ bool bleScanEnabledPersistPending OBBW_GUARDED_BY(bleScanPersistMux) = false;
 uint8_t bleScanPersistEnabled OBBW_GUARDED_BY(bleScanPersistMux) = 1;
 bool bleScanAutoScaleRecordPersistPending OBBW_GUARDED_BY(bleScanPersistMux) = false;
 bool bleScanPersistAutoScaleRecord OBBW_GUARDED_BY(bleScanPersistMux) = false;
-bool bleScanPersistResultReady OBBW_GUARDED_BY(bleScanPersistMux) = false;
+std::atomic<bool> bleScanPersistResultReady{false};  // As settingsPersistResultReady.
 bool bleScanPersistResultOk OBBW_GUARDED_BY(bleScanPersistMux) = false;
 uint32_t pendingBleScanRequestIds[PENDING_BLE_SCAN_REQUEST_CAPACITY] OBBW_GUARDED_BY(bleScanPersistMux) = {};
 uint8_t pendingBleScanRequestIdCount OBBW_GUARDED_BY(bleScanPersistMux) = 0;
