@@ -1255,6 +1255,27 @@ RuntimeConfig effectiveRuntimeConfig() {
                                      composeEffectiveConfig(runtimeConfig, presetBank));
 }
 
+// The switches the guards read on every loop, with the value
+// effectiveRuntimeConfig() would give them but without composing it.
+bool effectiveQuickSwitch(QuickSettingField field, bool saved) {
+  const auto index = static_cast<uint8_t>(field);
+  return (sessionQuickSettings.mask & (1U << index)) != 0 ? sessionQuickSettings.value[index] != 0
+                                                          : saved;
+}
+
+bool effectiveTimerOnly() {
+  return !effectiveQuickSwitch(QuickSettingField::BREW_BY_WEIGHT,
+                               activeShotPreset(presetBank).brewByWeight);
+}
+
+// Nothing overrides requireCupToStart, which is off by default.
+bool cupRequiredToStart() {
+  return runtimeConfig.requireCupToStart &&
+         effectiveQuickSwitch(QuickSettingField::CUP_PROTECTION,
+                              runtimeConfig.cupProtectionEnabled) &&
+         !effectiveTimerOnly();
+}
+
 void requestActivePresetMachineSettings() {
   const ShotPreset &preset = activeShotPreset(presetBank);
   requestMachineIntegrationPresetSettings({preset.id, preset.laMarzoccoBrewTargetDeciC,

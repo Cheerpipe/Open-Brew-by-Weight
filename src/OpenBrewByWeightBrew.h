@@ -632,15 +632,11 @@ bool noScaleShotGuardWouldBlock(const GuardInputs &inputs) {
       !noScaleShotGuardArmed) {
     return false;
   }
-  return !effectiveRuntimeConfig().timerOnly;
+  return !effectiveTimerOnly();
 }
 
 void maybeEmitManualNoScaleBeep(const GuardInputs &inputs) {
-  if (!runtimeConfig.buzzerManualNoScaleBeep || inputs.scaleUsable) {
-    return;
-  }
-  const RuntimeConfig effective = effectiveRuntimeConfig();
-  if (effective.timerOnly) {
+  if (!runtimeConfig.buzzerManualNoScaleBeep || inputs.scaleUsable || effectiveTimerOnly()) {
     return;
   }
   emitAlert(AlertEvent::MANUAL_NO_SCALE);
@@ -685,7 +681,7 @@ void serviceNoScaleRequireBypassGesture(const GuardInputs &inputs) {
   const bool eligible =
       noScaleBbwRequiresScale(runtimeConfig.noScaleBbwMode) &&
       !inputs.scaleUsable && !session.active && noScaleShotGuardArmed &&
-      !effectiveRuntimeConfig().timerOnly;
+      !effectiveTimerOnly();
   if (!eligible) {
     resetNoScaleRequireBypassGesture();
     return;
@@ -757,12 +753,7 @@ void serviceNoScaleShotGuard(const GuardInputs &inputs) {
 }
 
 bool cupStartGuardWouldBlock(const GuardInputs &inputs) {
-  if (!inputs.scaleUsable || inputs.cup == CupPresenceState::PRESENT) {
-    return false;
-  }
-  const RuntimeConfig effective = effectiveRuntimeConfig();
-  return effective.cupProtectionEnabled && effective.requireCupToStart &&
-         !effective.timerOnly;
+  return inputs.scaleUsable && inputs.cup != CupPresenceState::PRESENT && cupRequiredToStart();
 }
 
 // Read-only composition for the stopper. Does not arm, consume, or call machine.
@@ -775,9 +766,7 @@ void serviceCupStartGuard(const GuardInputs &inputs) {
   if (!cupStartGuardHold) {
     return;
   }
-  const RuntimeConfig effective = effectiveRuntimeConfig();
-  if (!effective.cupProtectionEnabled || !effective.requireCupToStart ||
-      effective.timerOnly) {
+  if (!cupRequiredToStart()) {
     cupStartGuardHold = false;
     return;
   }

@@ -17890,8 +17890,19 @@ void f18_guard_early_rejection_matches_original_predicates() {
       noScaleShotGuardArmed = (mask & 32U) != 0;
       noScaleShotGuardHold = (mask & 64U) != 0;
       session.active = (mask & 128U) != 0;
-      for (uint8_t mode = 0; mode != 3; ++mode) {
+      // Mode, and no session override or one at either value for both switches.
+      for (unsigned variant = 0; variant != 27; ++variant) {
+        const auto mode = static_cast<uint8_t>(variant % 3);
         runtimeConfig.noScaleBbwMode = mode;
+        sessionQuickSettings = {};
+        const auto overrideSwitch = [](QuickSettingField field, unsigned choice) {
+          const auto index = static_cast<uint8_t>(field);
+          if (choice == 0) return;
+          sessionQuickSettings.mask |= static_cast<uint8_t>(1U << index);
+          sessionQuickSettings.value[index] = static_cast<uint8_t>(choice - 1);
+        };
+        overrideSwitch(QuickSettingField::BREW_BY_WEIGHT, variant / 3 % 3);
+        overrideSwitch(QuickSettingField::CUP_PROTECTION, variant / 9);
         const RuntimeConfig effective = effectiveRuntimeConfig();
         const bool oldNoScale = noScaleBbwEnabled(mode) && !effective.timerOnly &&
                                 !inputs.scaleUsable && noScaleShotGuardArmed;
