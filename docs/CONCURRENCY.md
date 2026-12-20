@@ -61,11 +61,14 @@ Stats copies the records in slices of 64, each in its own short acquisition of
 records and epoch always belong together; it sorts and transmits without the
 lock. Each preset statistic is likewise its own acquisition. Long readers sleep
 one tick between holds, so a control-task waiter on the other core takes the
-store first. A shot start takes it for none of this: its recent arrivals and
-reference flow come from a control-owned cache that the status publication
-refreshes while idle, whenever the store changed (`presetShotHistory`); a change
-made during a shot waits for its end. Its retained
-external capture is protected by the Network workspace mutex. Continuations
+store first. A shot start takes it for none of this: its recent arrivals,
+reference flow and flow shape come from a control-owned cache that the status
+publication refreshes while idle, whenever the store changed
+(`presetShotHistory`); a change made during a shot waits for its end. The flow
+shape is read from the curve cache, so the curves loaded back after boot count
+as a change twice, with the first of them and when the load ends, though
+neither has anything to save. The Stats capture is retained externally,
+protected by the Network workspace mutex. Continuations
 reuse the capture; epoch changes reload it and window/order changes rebuild
 only the page projection. Debug export invalidates this cache before overwriting
 its record array. Each row's curve is fetched in its own short acquisition:

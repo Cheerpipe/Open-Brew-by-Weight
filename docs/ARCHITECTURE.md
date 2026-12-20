@@ -335,14 +335,21 @@ only by Relearn (the `new_coffee` command), create, duplicate, the full restore 
 `restore_factory_recipe` keeps the epoch, the drip in use and the adapted
 learning speed) and the reset-guard-samples command). Arrival statistics also require each shot's stored window and a
 target within 1 g of the preset's; the first-drop median ignores both and
-falls back to the other presets' shots while the preset has none. The grind
-hint stores nothing: each status snapshot replays the preset's shot-log rows
-for its current window and target (`corridor::grindHintOf`, under
+falls back to the other presets' shots while the preset has none. The live
+forecast of a running shot (`src/OpenBrewByWeightShotPredictor.h`, display
+only: it never stops a shot) reads how the preset's flow evolves as the cup
+fills from the stored curves of its newest five weight cuts since the epoch
+(three at least), whatever their window and without channeling
+(`predictor::flowShapeOf`); below a quarter of the target, or with fewer shots,
+it extrapolates the flow's own acceleration. Nothing of it is stored: the
+control task derives it while idle and a shot keeps the one it started with.
+The grind hint stores nothing either: each status snapshot replays the preset's
+shot-log rows for its current window and target (`corridor::grindHintOf`, under
 `shotStoreMutex`, on the HTTP task), deriving segments, spread, phase and the
 hint lifecycle from record ids, stop details, arrival, duration and final
-weight. Rows before `learningEpoch` feed only the spread estimates. A reboot or an OTA
-update therefore yields the same hint, and no settings or shot-log schema
-field exists for it. Cup
+weight. Rows before `learningEpoch` feed only the spread estimates. A reboot or
+an OTA update therefore yields the same hint, and no settings or shot-log
+schema field exists for it. Cup
 protection, accidental-touch, touch-stop fallback and the scale-loss backup
 switch are device-level `RuntimeConfig` fields and are never overlaid from a
 preset. A fresh or factory-reset bank holds six permanent factory presets (ids

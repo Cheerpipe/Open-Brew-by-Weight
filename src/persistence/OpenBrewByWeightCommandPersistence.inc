@@ -1092,6 +1092,9 @@ void serviceShotStorePersistence() {
   {
     TaskLockGuard lock(shotStoreMutex);
     if (!shotLog.dirty() && !historyLog.dirty() && !lastShotNvsDirty) {
+      // Nothing to write, as after the curve cache loads: clean at the
+      // generation read before this check, so a later change still counts.
+      shotStorePersistCleanGeneration = dirtyGeneration;
       return;
     }
   }

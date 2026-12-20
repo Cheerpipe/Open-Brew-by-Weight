@@ -345,6 +345,7 @@ if(NOT OPENBREWBYWEIGHT_SANITIZER STREQUAL "thread")
   host_test(corridor_hint_loop_host_test LABEL "host;control")
 endif()
 host_test(eta_smoother_host_test LABEL "host;control")
+host_test(flow_shape_host_test LABEL "host;control")
 host_test(cleaning_program_host_test LABEL "host;control")
 # Saved fuzz corpora as regression tests; TSAN has no threads to watch there.
 if(NOT OPENBREWBYWEIGHT_SANITIZER STREQUAL "thread")

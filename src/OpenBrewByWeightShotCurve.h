@@ -131,9 +131,12 @@ class ShotCurveCache {
   bool full() const { return store_.header.count == SHOT_CURVE_CAPACITY; }
   size_t count() const { return store_.header.count; }
 
+  // Ids grow from the oldest curve to the newest, so an older shot than the
+  // oldest curve's is answered without walking the cache.
   const ShotCurveRecord *findNewestById(uint32_t id) const {
-    if (id == 0) return nullptr;
-    for (size_t n = 0; n < store_.header.count; ++n)
+    const size_t count = store_.header.count;
+    if (id == 0 || count == 0 || id < newestSlot(count - 1U).shotId) return nullptr;
+    for (size_t n = 0; n < count; ++n)
       if (newestSlot(n).shotId == id) return &newestSlot(n);
     return nullptr;
   }

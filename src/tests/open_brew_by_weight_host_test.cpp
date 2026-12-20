@@ -7752,6 +7752,7 @@ void r23d_restart_waits_for_unpersisted_shot_records() {
   reachReadyFromBoot();
   runLoopAfter(1000);
   lastShotNvsDirty = true;
+  shotStoreObservedDirtyGeneration = shotStoreDirtyGeneration.fetch_add(1) + 1;
   shotStorePersistRetryAtMs = millis() + 2000;
   WebCommand command;
   command.type = WebCommandType::RESTART;
@@ -15674,6 +15675,7 @@ void s21_controller_started_retries_after_a_shot_store_persist() {
   reachReadyFromBoot();
   shotLog.load();
   CHECK(shotLog.clear(false));
+  shotStoreDirtyGeneration.fetch_add(1);
   controllerStartedPending = true;
   g_hostFlashIoMutexAvailable = false;
   serviceShotStorePersistence();
@@ -18727,6 +18729,115 @@ void s18d_shot_start_reads_cached_history() {
   CHECK(presetShotHistory(preset).arrivals.total == 19);
 }
 
+// 36 g in 20 s, the flow growing with the time since the first drop. The curve
+// counts from the cycle's start, here 2 s before the machine ran, where the
+// summary's times start.
+ShotCurveRecord shapedCurve() {
+  ShotCurveRecord curve = emptyShotCurveRecord();
+  for (int32_t u = -70; u <= 200; ++u)
+    CHECK_VALUE(appendShotCurvePoint(curve, static_cast<int16_t>(u < 0 ? 0 : u * u * 9 / 100),
+                                     static_cast<uint32_t>(7000 + u * 100), false),
+                curve);
+  curve.firstDrop = {7000, 0};
+  curve.ended = {27000, 3600};
+  return curve;
+}
+
+// A stored weight cut of the preset with that curve, as finalize leaves it.
+uint32_t storeShapedShot(const ShotPreset &preset, void (*change)(ShotLogRecord &) = nullptr) {
+  ShotLogRecord record{};
+  record.bootId = currentBootId();
+  record.durationDs = 250;
+  record.firstDropDs = 50;
+  record.goalWeightDg = preset.goalWeightDg;
+  record.fastBeforeDs = static_cast<uint16_t>(preset.fastBeforeMs / 100);
+  record.slowAfterDs = static_cast<uint16_t>(preset.slowAfterMs / 100);
+  record.actualWeightCg = 3600;
+  record.arrivalDs = 250;
+  record.stopDetail = static_cast<uint8_t>(ShotLogStopDetail::NORMAL_TARGET);
+  shotLogSetPresetId(record, preset.id);
+  if (change != nullptr) change(record);
+  TaskLockGuard lock(shotStoreMutex);
+  static ShotCurveRecord curve;
+  curve = shapedCurve();
+  curve.shotId = shotLog.nextRecordId();
+  record.endedAtMs = curve.shotId * 1000U;
+  CHECK_VALUE(shotLog.append(record, false) && shotCurves.append(curve), curve.shotId);
+  shotStoreDirtyGeneration.fetch_add(1);
+  return curve.shotId;
+}
+
+// The flow shape comes from the preset's own stored curves, is refreshed while
+// idle, and a shot runs to its end with the one it started with.
+void s18f_flow_shape_is_learned_from_stored_curves() {
+  resetHarness(false, true);
+  reachReadyFromBoot();
+  const ShotPreset &preset = activeShotPreset(presetBank);
+  const auto learned = [](const ShotPreset &p) {
+    return presetShotHistory(p).flowShape.kPermille[0] != 0;
+  };
+  storeShapedShot(preset);
+  const uint32_t second = storeShapedShot(preset);
+  CHECK(!learned(preset));
+  storeShapedShot(preset);
+  CHECK(learned(preset));
+  // At 2/8 the cup fills 10 s after the first drop, at (2 x 10 - 3) / (20 + 10)
+  // of the average flow still to come.
+  const predictor::FlowShape shape = presetShotHistory(preset).flowShape;
+  CHECK(std::abs(shape.kPermille[0] - 567) < 15);
+  int16_t row[predictor::FLOW_SHAPE_NODES];
+  CHECK(predictor::flowShapeRow(shapedCurve(), 360, row));
+  CHECK(std::equal(std::begin(row), std::end(row), shape.kPermille));
+  // Relearn sets the shots before it aside.
+  ShotPreset relearned = preset;
+  relearned.learningEpoch = second;
+  CHECK(!learned(relearned) && learned(preset));
+
+  // A started shot forecasts with it.
+  runLoopAfter(CONTROL_HOUSEKEEPING_INTERVAL_MS);
+  startCycle();
+  CHECK(std::equal(std::begin(row), std::end(row), session.predictorShape.kPermille));
+  advanceToBrew();
+  for (int i = 0; i <= 80; ++i) publishWeight(static_cast<float>(i) * 0.15f, hostMillis + 100);
+  CHECK(session.active && session.firstDropMs != 0);
+  const corridor::RateEstimator &rate = session.cut.rate;
+  const corridor::ShotSample now = {rate.atMs[rate.head], rate.weightDg[rate.head]};
+  const int32_t k = predictor::flowShapePermille(shape, now.weightDg, preset.goalWeightDg);
+  CHECK(now.weightDg == 120 && k > 0);
+  const int32_t expected =
+      predictor::forecastBasis(session.cut, now, 0, {0, session.predictor.aRawX100}, k).tMs;
+  CHECK(expected > 0 && session.predictor.fcTms == expected);
+  CHECK(expected < predictor::forecastBasis(session.cut, now, 1, {0, 0}).tMs - 2000);
+  // A curve deleted meanwhile counts only once the shot is over.
+  CHECK(deleteShotRecord(second));
+  publishWeight(12.15f, hostMillis + 100);
+  loop();
+  CHECK(std::equal(std::begin(row), std::end(row), session.predictorShape.kPermille));
+  session = CycleSession{};
+  publishControlStatus();
+  CHECK(!learned(preset));
+
+  // Bad, channeling and blind shots, other stops and other presets teach nothing.
+  using Change = void (*)(ShotLogRecord &);
+  for (const Change change : std::initializer_list<Change>{
+           [](ShotLogRecord &r) { r.actualWeightCg = 150; },
+           [](ShotLogRecord &r) { r.durationDs = 100; },
+           [](ShotLogRecord &r) { r.verdict = corridor::VERDICT_CHANNELING_BIT; },
+           [](ShotLogRecord &r) { r.verdict = corridor::VERDICT_BLIND_BIT; },
+           [](ShotLogRecord &r) {
+             r.stopDetail = static_cast<uint8_t>(ShotLogStopDetail::ACTIVATOR);
+           },
+           [](ShotLogRecord &r) { shotLogSetPresetId(r, shotLogPresetId(r) + 1); }}) {
+    CHECK(clearShotLog());
+    storeShapedShot(preset);
+    storeShapedShot(preset);
+    storeShapedShot(preset, change);
+    CHECK(!learned(preset));
+    storeShapedShot(preset);
+    CHECK(learned(preset));
+  }
+}
+
 // The Stats copy holds the store a slice at a time and starts over when a
 // change comes in between, so its records always belong to its epoch.
 void s18e_stats_copy_is_sliced_and_consistent() {
@@ -18829,6 +18940,42 @@ void s19c_shot_store_image_is_sliced_and_consistent() {
   CHECK(shotLog.epoch() == epoch && shotLog.count() == 301 && historyLog.count() == 301);
   ShotLogRecord newest{};
   CHECK(shotLog.copyNewestFirst(&newest, 1) == 1 && newest.durationDs == 999 && newest.id == 301);
+}
+
+// A generation with nothing to save is clean, so the 100 Hz service stops
+// taking the store for it; a change that comes in meanwhile is still saved.
+void s19d_a_generation_with_nothing_dirty_is_clean() {
+  resetHarness(false, true);
+  CHECK(initializeSettingsPersistenceWorker());
+  const size_t erased = ShotLog::hostEraseBytes() + HistoryLog::hostEraseBytes();
+  shotStoreDirtyGeneration.fetch_add(1);
+  shotStoreHolds = 0;
+  TaskMutex::hostObserver = countShotStoreHolds;
+  serviceShotStorePersistence();
+  CHECK(shotStoreHolds == 1);
+  serviceShotStorePersistence();
+  TaskMutex::hostObserver = nullptr;
+  CHECK(shotStoreHolds == 1 && !shotStorePersistInFlight);
+  CHECK(ShotLog::hostEraseBytes() + HistoryLog::hostEraseBytes() == erased);
+  // Another task stores an activation right before the dirty check, or right
+  // after it, when the service already took the log for clean.
+  static bool storeOn;
+  for (const bool beforeCheck : {true, false}) {
+    shotStoreDirtyGeneration.fetch_add(1);
+    storeOn = beforeCheck;
+    TaskMutex::hostObserver = [](const TaskMutex *mutex, bool acquired) {
+      if (mutex != &shotStoreMutex || acquired != storeOn) return;
+      TaskMutex::hostObserver = nullptr;
+      CHECK(historyLog.append({}, false));
+      shotStoreDirtyGeneration.fetch_add(1);
+    };
+    serviceShotStorePersistence();
+    CHECK(TaskMutex::hostObserver == nullptr && historyLog.dirty() == !beforeCheck);
+    serviceShotStorePersistence();
+    CHECK(!historyLog.dirty() &&
+          shotStorePersistCleanGeneration == shotStoreDirtyGeneration.load());
+  }
+  CHECK(historyLog.count() == 2);
 }
 
 void s19b_shot_store_io_backoff_resets_for_new_dirty_data() {
@@ -22338,6 +22485,109 @@ void sp13_display_forecast_waits_for_plateau_and_meets_the_raw_one() {
   CHECK(lastRaw > 27000 && lastShown > 27000);
   CHECK(std::abs(lastShown - lastRaw) <= 300);
   CHECK(shownMove <= rawMove + 500);
+}
+
+void sp14_learned_shape_replaces_the_acceleration() {
+  // A flow still rising at 30 % of the target: today's forecast adds the
+  // acceleration of the last seconds, the learned shape knows the rest.
+  ShotCurveRecord curve = emptyShotCurveRecord();
+  int end = 5000;
+  for (; spGreenW(end) < 350; end += 100)
+    CHECK(appendShotCurvePoint(curve, static_cast<int16_t>(spGreenW(end) * 10),
+                               static_cast<uint32_t>(end), false));
+  curve.firstDrop = {5200, 0};
+  curve.ended = {static_cast<uint16_t>(end), 3500};
+  predictor::PredictorInputs in;
+  CHECK(predictor::flowShapeRow(curve, 360, in.shape.kPermille));
+  in.qPX100 = 1800;
+  in.autoMode = in.scaleOk = true;
+  predictor::PredictorInputs unlearned = in;
+  unlearned.shape = {};
+  corridor::CorridorState cut = spArmed();
+  cut.offsetDg = 0;
+  in.cut = unlearned.cut = &cut;
+  predictor::ShotPredictor learnedState, unlearnedState;
+  for (int t = 5000; t <= 16000; t += 100) {
+    const int32_t w = spGreenW(t);
+    CHECK(cut.rate.push({t, w}) == corridor::RateEstimator::Result::ACCEPTED);
+    in.nowMs = unlearned.nowMs = t;
+    in.weightDg = unlearned.weightDg = w;
+    in.firstDropMs = unlearned.firstDropMs = 5200;
+    predictor::updateShotPredictor(learnedState, in);
+    predictor::updateShotPredictor(unlearnedState, unlearned);
+    if (w < 90) {  // below a quarter of the target the shape has no say
+      CHECK(learnedState.fcTms == unlearnedState.fcTms &&
+            learnedState.tintClass == unlearnedState.tintClass &&
+            learnedState.tintPct == unlearnedState.tintPct);
+    } else if (w >= 108) {
+      // 36 g less what is in flight at 1.9 g/s is reached about 650 ms early.
+      const int32_t expected = end + 10 * 1000 / 19 - 650;
+      CHECK(std::abs(learnedState.fcTms - expected) < 400);
+      CHECK(std::abs(unlearnedState.fcTms - expected) > 600);
+    }
+  }
+  // Bounds: a q / k below the prediction minimum still forecasts at it, and
+  // one above the estimator's clamp stays at the clamp.
+  corridor::CorridorState slow = spArmed();
+  for (int t = 6000; t <= 10000; t += 100)
+    CHECK(slow.rate.push({t, 300 + (t - 6000) * 4 / 1000}) ==  // 0.4 g/s
+          corridor::RateEstimator::Result::ACCEPTED);
+  const corridor::ShotSample now = {10000, 316};
+  int32_t atMinimum = 0, atMaximum = 0;
+  CHECK(corridor::crossingMs(slow.params, now, slow.lead(corridor::MIN_PREDICTION_RATE_X100),
+                             atMinimum));
+  CHECK(predictor::forecastBasis(slow, now, 0, {0, 0}, 3000).tMs == atMinimum);
+  slow.rate.rateX100 = 3000;
+  CHECK(corridor::crossingMs(slow.params, now, slow.lead(corridor::MAX_RATE_X100), atMaximum));
+  CHECK(predictor::forecastBasis(slow, now, 0, {0, 0}, 200).tMs == atMaximum);
+}
+
+// A steady flow from 5.2 s that meets the cut line at arrivalMs, replayed to
+// 1.5 s before it, with or without a learned (equally steady) shape.
+predictor::ShotPredictor spSteady(int32_t arrivalMs, bool learned, int32_t *dotFromDg = nullptr) {
+  corridor::CorridorState cut = spArmed();
+  predictor::ShotPredictor pr;
+  predictor::PredictorInputs in;
+  in.cut = &cut;
+  in.autoMode = in.scaleOk = true;
+  if (learned) std::fill(std::begin(in.shape.kPermille), std::end(in.shape.kPermille), int16_t{1000});
+  const double line = corridor::cutLineDg(cut.params, arrivalMs) - cut.offsetDg;
+  const double dgPerMs = line / (arrivalMs + cut.tauMs - 5200);
+  for (int32_t t = 3000; t <= arrivalMs - 1500; t += 100) {
+    in.nowMs = t;
+    in.weightDg = t < 5200 ? 0 : static_cast<int32_t>(lround((t - 5200) * dgPerMs));
+    in.firstDropMs = t < 5200 ? 0 : 5200;
+    if (cut.rate.push({t, in.weightDg}) != corridor::RateEstimator::Result::ACCEPTED) continue;
+    predictor::updateShotPredictor(pr, in);
+    if (dotFromDg != nullptr && *dotFromDg == 0 && pr.fcSmoother.shownMs >= 0)
+      *dotFromDg = in.weightDg;
+  }
+  CHECK_VALUE(std::abs(pr.fcTms - arrivalMs) < 250, pr);
+  return pr;
+}
+
+void sp15_learned_shape_narrows_the_tint_bands() {
+  CHECK(spSteady(31000, true).tintClass == ShotTint::ON_RECIPE);
+  CHECK(spSteady(31000, false).tintClass == ShotTint::ON_RECIPE);
+  // Just inside the 27-36 s window: on recipe only for the learned forecast.
+  CHECK(spSteady(27450, true).tintClass == ShotTint::ON_RECIPE);
+  CHECK(spSteady(27450, false).tintClass != ShotTint::ON_RECIPE);
+  CHECK(spSteady(35400, true).tintClass == ShotTint::ON_RECIPE);
+  CHECK(spSteady(35400, false).tintClass != ShotTint::ON_RECIPE);
+  // Just past it: slow only for the learned forecast, and not yet within the
+  // verdict's own dead band.
+  CHECK(spSteady(36900, true).tintClass == ShotTint::SLOW);
+  CHECK(spSteady(36900, false).tintClass != ShotTint::SLOW);
+  CHECK(spSteady(36600, true).tintClass != ShotTint::SLOW);
+}
+
+void sp16_display_waits_for_the_first_learned_node() {
+  int32_t learnedFrom = 0, unlearnedFrom = 0;
+  // 0.8 g/s: the plateau comes well before the first node, at 9 g.
+  (void)spSteady(45000, true, &learnedFrom);
+  (void)spSteady(45000, false, &unlearnedFrom);
+  CHECK(unlearnedFrom > 0 && unlearnedFrom < 85);
+  CHECK(learnedFrom >= 90 && learnedFrom < 110);  // 25 % and the seeding second
 }
 
 void fw01_median_final_weight_filters_dip() {
@@ -27351,6 +27601,78 @@ void tpw10_the_cache_keeps_the_newest_curves_and_loads_them_back_after_boot() {
         poolRecordHas(late, total * 1000U + 5000U, ShotTracePoolSection::CURVE));
 }
 
+// The curves loaded back after boot reach the flow shape while idle: once with
+// the first ones, so an early shot has it, and once at the end; not on every
+// pass, and never as a save.
+void tpw22_curves_loaded_after_boot_refresh_the_flow_shape() {
+  freshPoolShotLog();
+  CHECK(initializeSettingsPersistenceWorker());
+  reachReadyFromBoot();
+  const ShotPreset &preset = activeShotPreset(presetBank);
+  // With no curve to load back there is nothing to refresh.
+  hostRebootShotTracePool();
+  const uint32_t empty = shotStoreDirtyGeneration.load();
+  for (int pass = 0; pass < 3; ++pass) serviceShotTracePool();
+  CHECK(shotTracePersist.cacheLoaded && shotStoreDirtyGeneration.load() == empty);
+
+  constexpr uint32_t shots = 2U * SHOT_CURVE_LOAD_BATCH + 4U;
+  for (uint32_t i = 0; i < shots; ++i) {
+    storeShapedShot(preset);
+    serviceShotTracePool();
+  }
+  serviceShotStorePersistence();
+  CHECK(shotTracePool().count() == shots && !shotLog.dirty());
+  hostRebootShotTracePool();
+  const uint32_t booted = shotStoreDirtyGeneration.fetch_add(1) + 1;
+  runLoopAfter(CONTROL_HOUSEKEEPING_INTERVAL_MS);
+  CHECK(presetShotHistory(preset).flowShape.kPermille[0] == 0);
+  const size_t erased = ShotLog::hostEraseBytes() + HistoryLog::hostEraseBytes();
+  const auto refreshedWhileIdle = [&preset] {
+    runLoopAfter(CONTROL_HOUSEKEEPING_INTERVAL_MS);
+    shotStoreHolds = 0;
+    TaskMutex::hostObserver = countShotStoreHolds;
+    const bool learned = presetShotHistory(preset).flowShape.kPermille[0] != 0;
+    serviceShotStorePersistence();
+    TaskMutex::hostObserver = nullptr;
+    return learned && shotStoreHolds == 0;
+  };
+  serviceShotTracePool();
+  CHECK(shotCurves.count() == SHOT_CURVE_LOAD_BATCH &&
+        shotStoreDirtyGeneration.load() == booted + 1);
+  CHECK(refreshedWhileIdle());
+  resetSessionForNewCycle(ControlSource::WEB);
+  CHECK(session.predictorShape.kPermille[0] != 0);
+  session = CycleSession{};
+  serviceShotTracePool();
+  CHECK(shotCurves.count() == 2U * SHOT_CURVE_LOAD_BATCH &&
+        shotStoreDirtyGeneration.load() == booted + 1);
+  for (int pass = 0; pass < 3; ++pass) serviceShotTracePool();
+  CHECK(shotCurves.count() == shots && shotStoreDirtyGeneration.load() == booted + 2);
+  CHECK(refreshedWhileIdle());
+  CHECK(ShotLog::hostEraseBytes() + HistoryLog::hostEraseBytes() == erased &&
+        shotTracePool().count() == shots);
+
+  // The scale connects after the first two curves, which closes the gate: the
+  // rest of the first batch, back on the next pass, still reaches the shape.
+  hostRebootShotTracePool();
+  const uint32_t again = shotStoreDirtyGeneration.fetch_add(1) + 1;
+  static size_t storeLocks;
+  storeLocks = 0;
+  TaskMutex::hostObserver = [](const TaskMutex *mutex, bool acquired) {
+    if (mutex == &shotStoreMutex && acquired && ++storeLocks == 5) setPoolTestShotActive(true);
+  };
+  serviceShotTracePool();
+  TaskMutex::hostObserver = nullptr;
+  setPoolTestShotActive(false);
+  CHECK(shotCurves.count() == 2 && shotStoreDirtyGeneration.load() == again + 1);
+  serviceShotTracePool();
+  CHECK(shotCurves.count() == 2U + SHOT_CURVE_LOAD_BATCH && refreshedWhileIdle());
+  CHECK(shotStoreDirtyGeneration.load() == again + 2);
+  serviceShotTracePool();
+  CHECK(shotCurves.count() == 2U + 2U * SHOT_CURVE_LOAD_BATCH &&
+        shotStoreDirtyGeneration.load() == again + 2);
+}
+
 void tpw11_flash_is_never_read_during_a_shot() {
   freshPoolShotLog();
   for (uint32_t n = 1; n <= SHOT_CURVE_CAPACITY + 1U; ++n) {
@@ -28045,6 +28367,9 @@ const TestCase testCases[] = {
     {"SP11", sp11_disturbance_guard_fades_to_neutral},
     {"SP12", sp12_forecast_latch_tracks_the_accelerated_crossing},
     {"SP13", sp13_display_forecast_waits_for_plateau_and_meets_the_raw_one},
+    {"SP14", sp14_learned_shape_replaces_the_acceleration},
+    {"SP15", sp15_learned_shape_narrows_the_tint_bands},
+    {"SP16", sp16_display_waits_for_the_first_learned_node},
     {"FW01", fw01_median_final_weight_filters_dip},
     {"FW02", fw02_offset_learns_below_sensor_lag},
     {"FW03", fw03_dense_tail_decimates_to_reachable_median},
@@ -28548,6 +28873,7 @@ const TestCase testCases[] = {
     {"TPW19", tpw19_shot_storage_splits_the_pool_by_what_its_records_hold},
     {"TPW20", tpw20_the_published_status_carries_the_open_capture},
     {"TPW21", tpw21_traces_save_while_the_paddle_stays_on_after_a_stop},
+    {"TPW22", tpw22_curves_loaded_after_boot_refresh_the_flow_shape},
     {"S01b", s01b_shot_log_stop_detail_names_end_reasons},
     {"S02", s02_shot_log_appends_after_drip_delay},
     {"S02E", s02e_shot_log_appends_auto_bbw_after_drip_delay},
@@ -28590,6 +28916,7 @@ const TestCase testCases[] = {
     {"S18", s18_last_shot_keeps_no_scale_guard_from_cycle},
     {"S18d", s18d_shot_start_reads_cached_history},
     {"S18e", s18e_stats_copy_is_sliced_and_consistent},
+    {"S18f", s18f_flow_shape_is_learned_from_stored_curves},
     {"S20", s20_last_good_shot_advances_independently},
     {"S21", s21_controller_started_retries_after_a_shot_store_persist},
     {"S21", s21_ip_change_reports_webhook},
@@ -28637,6 +28964,7 @@ const TestCase testCases[] = {
     {"S19", s19_shot_store_persist_failure_logs_once_until_success},
     {"S19b", s19b_shot_store_io_backoff_resets_for_new_dirty_data},
     {"S19c", s19c_shot_store_image_is_sliced_and_consistent},
+    {"S19d", s19d_a_generation_with_nothing_dirty_is_clean},
     {"H01", h01_health_threshold_alerts_fire_once_per_crossing},
     {"H01b", h01b_health_heap_low_restarts_only_when_ready_and_sustained},
     {"H01c", h01c_health_zero_is_exhaustion_not_missing_telemetry},

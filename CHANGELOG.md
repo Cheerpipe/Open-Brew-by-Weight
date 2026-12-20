@@ -17,6 +17,12 @@ Web UI footer.
   about a missing name. Accents, emoji and non-Latin letters take up more room.
   Duplicating such a preset no longer leaves a broken last character. See
   [Create or change a recipe](docs/features/presets.md#create-or-change-a-recipe).
+- **An earlier, closer shot forecast:** after three shots stopped by weight on
+  a preset, Home knows how their flow usually develops, so the shot card's color
+  and the landing point on its graph settle earlier and closer to the real
+  result. It keeps up when you change the grind, and **Relearn** starts it over.
+  How the machine stops does not change. See
+  [Hero card](docs/settings/theme.md#hero-card).
 - **Longer default Max shot time:** new and factory-reset presets now start at
   60 s instead of 50 s. Presets you already have keep their value.
   A weighted shot stopped at 60 s is recorded as reaching **Max shot time**,

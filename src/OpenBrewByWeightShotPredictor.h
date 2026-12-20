@@ -4,6 +4,8 @@
 // will end, consumed by the Web UI hero tint and any future consumer
 // (projected curve, projected-time indicator). It never actuates: the stop
 // command path (corridor::crossingMs in the brew control) stays untouched.
+// Its mean forecast follows the flow shape learned from the preset's shots
+// (OpenBrewByWeightFlowShape.h), or the flow's acceleration without one.
 //
 // Units follow the corridor kernel: weights in dg, times in ms, rates in
 // rateX100 units (dg/s * 100 == g/s * 1000), acceleration in rateX100 per
@@ -13,6 +15,7 @@
 
 #include "OpenBrewByWeightCorridor.h"
 #include "OpenBrewByWeightEtaSmoother.h"
+#include "OpenBrewByWeightFlowShape.h"
 
 #include <stdint.h>
 
@@ -130,7 +133,8 @@ struct ShotPredictor {
   // consumers; -1 = no usable forecast this sample (young, censored, no rate).
   int32_t fcTms = -1;
   // fcTms smoothed for display (fcSmoother.shownMs, -1 = hidden): shown from
-  // the plateau on, so the dot glides instead of jumping on the early ramp.
+  // the plateau on, and no earlier than a learned flow shape starts, so the
+  // dot glides instead of jumping on the early ramp.
   eta::Smoother fcSmoother;
 };
 
@@ -141,6 +145,7 @@ struct PredictorInputs {
   int32_t weightDg = 0;
   int32_t firstDropMs = 0;          // 0 = none yet
   int32_t qPX100 = 0;               // preset plateau flow; 0 = absent
+  FlowShape shape;                  // preset's learned flow shape
   bool autoMode = false;            // BBW automatic shot
   bool scaleOk = false;
   bool retarePending = false;
@@ -220,16 +225,19 @@ struct Acceleration {
 };
 
 // One crossing forecast from the sample now. basis 0 = mean
-// (acceleration-aware), 1 = raw.
+// (acceleration-aware), 1 = raw. kPermille is the learned flow shape's: the
+// rest of the shot runs at q / k on average.
 inline Forecast forecastBasis(const corridor::CorridorState &cut, corridor::ShotSample now,
-                              int basis, Acceleration a) {
+                              int basis, Acceleration a, int32_t kPermille = 1000) {
   const corridor::RateEstimator &rate = cut.rate;
   const corridor::Params &p = cut.params;
   Forecast out;
   if (!rate.valid || rate.rateX100 < corridor::MIN_PREDICTION_RATE_X100)
     return out;
+  int32_t qBasis = std::clamp(rate.rateX100 * 1000 / kPermille,
+                              corridor::MIN_PREDICTION_RATE_X100, corridor::MAX_RATE_X100);
   int32_t tPlain = 0;
-  if (!corridor::crossingMs(p, now, cut.lead(rate.rateX100), tPlain))
+  if (!corridor::crossingMs(p, now, cut.lead(qBasis), tPlain))
     return out;
   if (tPlain >= p.wallMs) {
     out.censored = true;
@@ -237,7 +245,6 @@ inline Forecast forecastBasis(const corridor::CorridorState &cut, corridor::Shot
     out.sigmaMs = (p.wallMs - now.atMs) / CENSORED_SIGMA_DIV;
     return out;
   }
-  int32_t qBasis = rate.rateX100;
   int32_t tStar = tPlain;
   const int32_t floorStart = corridor::slowRampEndMs(p);
   const bool goalFlat =
@@ -391,8 +398,12 @@ inline void updateShotPredictor(ShotPredictor &pr, const PredictorInputs &in) {
       pr.lastStepAtMs != 0 && now - pr.lastStepAtMs < RATE_STEP_WINDOW_MS;
 
   // --- Forecast + prior fusion ---------------------------------------------
+  // A learned k (0 = none) already holds what the flow's acceleration tells.
+  const int32_t shapeK = flowShapePermille(in.shape, in.weightDg, p.goalDg);
+  const bool shaped = shapeK > 0;
   const Forecast mean =
-      qOk ? forecastBasis(cut, {now, in.weightDg}, 0, {pr.aX100, pr.aRawX100})
+      qOk ? forecastBasis(cut, {now, in.weightDg}, 0, {shaped ? 0 : pr.aX100, pr.aRawX100},
+                          shaped ? shapeK : 1000)
           : Forecast{};
   const bool collapse = !qOk && plateau && pr.lowQSinceMs != 0 &&
                         now - pr.lowQSinceMs >= 3000;
@@ -403,8 +414,9 @@ inline void updateShotPredictor(ShotPredictor &pr, const PredictorInputs &in) {
     live.sigmaMs = (p.wallMs - now) / CENSORED_SIGMA_DIV;
   }
   pr.fcTms = !live.censored && live.tMs >= 0 && live.tMs < p.wallMs ? live.tMs : -1;
-  (void)eta::smooth(pr.fcSmoother, eta::SmootherConfig{}, now, pr.fcTms, plateau,
-                    in.sampleDtMs);
+  // With a learned shape the display waits for its first node.
+  (void)eta::smooth(pr.fcSmoother, eta::SmootherConfig{}, now, pr.fcTms,
+                    plateau && (shaped || in.shape.kPermille[0] == 0), in.sampleDtMs);
   const Forecast red = qOk ? forecastBasis(cut, {now, in.weightDg}, 1, {0, 0})
                            : Forecast{};
   const corridor::ArrivalStats &h = cut.history;
@@ -437,6 +449,9 @@ inline void updateShotPredictor(ShotPredictor &pr, const PredictorInputs &in) {
   uint8_t cand = C_NONE;
   int32_t k = 0, tBlend = live.tMs;
   const bool chan = rate.channeling;
+  // The learned mean needs no margin against its own bias near a window edge.
+  const int32_t greenBandMs = shaped ? 0 : DB_G_MS;
+  const int32_t blueBandMs = shaped ? corridor::VERDICT_DEAD_BAND_MS : DB_B_MS;
   if (!young && !collapse && qOk && !live.censored && red.tMs >= 0 &&
       red.tMs < p.wallMs - WALL_WATCH_MS &&
       red.tMs + 2 * red.sigmaMs < p.fastBeforeMs - DB_R_MS && !chan &&
@@ -449,15 +464,15 @@ inline void updateShotPredictor(ShotPredictor &pr, const PredictorInputs &in) {
              live.tMs < p.wallMs - WALL_WATCH_MS) {
     const int32_t lo = tHat - 2 * sigmaF, hi = tHat + 2 * sigmaF;
     tBlend = tHat;
-    if (p.fastBeforeMs + DB_G_MS <= lo && hi <= p.slowAfterMs - DB_G_MS) {
+    if (p.fastBeforeMs + greenBandMs <= lo && hi <= p.slowAfterMs - greenBandMs) {
       cand = C_GREEN;
-      k = phiPermille((p.slowAfterMs - DB_G_MS - tHat) * 1000 /
+      k = phiPermille((p.slowAfterMs - greenBandMs - tHat) * 1000 /
                       (sigmaF > 0 ? sigmaF : 1)) -
-           phiPermille((p.fastBeforeMs + DB_G_MS - tHat) * 1000 /
+           phiPermille((p.fastBeforeMs + greenBandMs - tHat) * 1000 /
                        (sigmaF > 0 ? sigmaF : 1));
-    } else if (lo > p.slowAfterMs + DB_B_MS && !chan) {
+    } else if (lo > p.slowAfterMs + blueBandMs && !chan) {
       cand = C_BLUE;
-      k = 1000 - phiPermille((p.slowAfterMs + DB_B_MS - tHat) * 1000 /
+      k = 1000 - phiPermille((p.slowAfterMs + blueBandMs - tHat) * 1000 /
                              (sigmaF > 0 ? sigmaF : 1));
     }
   } else if (!young && live.censored && plateau && !chan) {

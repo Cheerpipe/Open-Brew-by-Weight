@@ -145,6 +145,7 @@ void updateCutPrediction(WeightSample sample) {
                          ? ticksSince(session.firstDropMs, session.circuitClosedAtMs)
                          : 0;
     in.qPX100 = session.predictorQpX100;
+    in.shape = session.predictorShape;
     in.autoMode = session.automaticEnabled && session.startedWithScale &&
                   !session.config.timerOnly;
     in.scaleOk = true;  // runs only on accepted weights
@@ -793,14 +794,15 @@ void serviceCupStartGuard(const GuardInputs &inputs) {
   }
 }
 // What a shot start needs from the preset's stored shots: its recent arrivals
-// (the scale-loss history regime) and the predictor's reference plateau flow.
-// Both read the whole log, so they are cached until the preset, its epoch,
-// window, target or the shot log changes. A change republishes the control
-// status, which refreshes this while idle: a start closes the relay without
-// scanning the log or waiting for its lock.
+// (the scale-loss history regime) and the predictor's reference plateau flow
+// and flow shape. They read the log and its curves, so they are cached until
+// the preset, its epoch, window, target or the shot stores change. A change
+// republishes the control status, which refreshes this while idle: a start
+// closes the relay without scanning the log or waiting for its lock.
 struct PresetShotHistory {
   corridor::ArrivalStats arrivals;
   int32_t plateauFlowX100 = 0;
+  predictor::FlowShape flowShape;
 };
 const PresetShotHistory &presetShotHistory(const ShotPreset &preset) {
   static struct {
@@ -816,7 +818,10 @@ const PresetShotHistory &presetShotHistory(const ShotPreset &preset) {
     return cache.history;
   TaskLockGuard lock(shotStoreMutex);
   cache = {preset.id, preset.learningEpoch, generation, preset.fastBeforeMs, preset.slowAfterMs,
-           preset.goalWeightDg, {shotLog.arrivalStats(preset), shotLog.plateauFlowX100(preset)}};
+           preset.goalWeightDg,
+           {shotLog.arrivalStats(preset), shotLog.plateauFlowX100(preset),
+            predictor::flowShapeOf(shotLog.count(), shotLog.arrivalRows(preset.id),
+                                   ShotLog::statsScope(preset), shotCurves)}};
   return cache.history;
 }
 

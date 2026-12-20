@@ -42,6 +42,7 @@ void resetSessionForNewCycle(ControlSource source) {
   const PresetShotHistory &history = presetShotHistory(preset);
   session.cut.history = history.arrivals;
   session.predictorQpX100 = history.plateauFlowX100;
+  session.predictorShape = history.flowShape;
   session.endReason = EndReason::NONE;
 }
 

@@ -295,6 +295,7 @@ struct CycleSession {
   // Read-only shot-end prediction (hero tint and future consumers).
   predictor::ShotPredictor predictor = {};
   int32_t predictorQpX100 = 0;  // Preset plateau flow; 0 = no history.
+  predictor::FlowShape predictorShape = {};  // Preset's learned flow shape.
   EndReason endReason = EndReason::NONE;
   bool extractionExtended = false;
   bool slowExtractionExtended = false;
@@ -768,10 +769,11 @@ bool shotStorePersistImageLastShotDirty = false;
 uint32_t shotStorePersistImageGeneration = 0;
 uint32_t shotStorePersistResultGeneration OBBW_GUARDED_BY(shotStorePersistMux) = 0;
 // Generation of the last image the worker acknowledged as persisted with no
-// newer mutation behind it. While shotStoreDirtyGeneration equals it, the
-// 100 Hz persistence service is in its clean common case and skips the
-// shotStoreMutex dirty-check round trip; a failed or superseded persist
-// leaves it behind, so retries keep flowing through the locked path.
+// newer mutation behind it, or the last one found with nothing dirty. While
+// shotStoreDirtyGeneration equals it, the 100 Hz persistence service is in its
+// clean common case and skips the shotStoreMutex dirty-check round trip; a
+// failed or superseded persist leaves it behind, so retries keep flowing
+// through the locked path.
 uint32_t shotStorePersistCleanGeneration = 0;
 // Staged BLE scan settings: the control loop publishes, the settings_persist
 // worker owns the durable NVS write. Every request id accepted since the last

@@ -61,6 +61,7 @@ struct ShotTracePersistState {
   uint8_t attempts = 0;
   // Cache load after boot: summaries from loadCursor down are left.
   uint32_t loadCursor = UINT32_MAX, loadGeneration = 0;
+  size_t curvesLoaded = 0;
   bool cacheLoaded = false;
   uint32_t retryAtMs = 0, backoffMs = 0;  // After a failed recovery or clear.
   bool recoveryFailureLogged = false, writeFailureLogged = false, clearFailureLogged = false;
@@ -314,10 +315,15 @@ ShotCurveRead readShotCurve(uint32_t shotId, uint32_t bootId, uint32_t endedAtMs
 // SHOT_CURVE_LOAD_BATCH summaries per pass. Each curve is read with no store
 // lock and joins only if no clear came in between; the cursor passes a
 // summary only once its read was answered (found or none), so a busy flash
-// retries it on a later pass.
+// retries it on a later pass. The first batch of curves back (over several
+// passes when the gate cuts it short) and the end of the load count as store
+// changes, which refresh the flow shape learned from them; the passes in
+// between do not.
 void loadShotCurveCache() {
   ShotTracePersistState &state = shotTracePersist;
-  for (size_t n = 0; !state.cacheLoaded && n < SHOT_CURVE_LOAD_BATCH; ++n) {
+  if (state.cacheLoaded) return;
+  const size_t loadedBefore = state.curvesLoaded;
+  for (size_t n = 0; n < SHOT_CURVE_LOAD_BATCH; ++n) {
     ShotLogRecord summary = {};
     bool cached;
     size_t count;
@@ -332,19 +338,23 @@ void loadShotCurveCache() {
     if (state.cacheLoaded) {
       serialTraceCategoryf(LogLevel::INFO, DebugCategory::SYSTEM, "Shot curves loaded: %u in RAM",
                            static_cast<unsigned>(count));
-      return;
+      break;
     }
     const ShotCurveRead read = cached ? ShotCurveRead::NONE
         : readShotCurve(summary.id, summary.bootId, summary.endedAtMs, shotCurveStaging.curve);
-    if (read == ShotCurveRead::BUSY) return;
+    if (read == ShotCurveRead::BUSY) break;
     if (read == ShotCurveRead::FOUND) {
       TaskLockGuard lock(shotStoreMutex);
-      if (shotCurves.generation() == state.loadGeneration)
-        shotCurves.prependSaved(shotCurveStaging.curve);
+      if (shotCurves.generation() == state.loadGeneration &&
+          shotCurves.prependSaved(shotCurveStaging.curve))
+        ++state.curvesLoaded;
     }
     state.loadCursor = summary.id;
     feedFlashIoWatchdog();
   }
+  if (state.cacheLoaded ? state.curvesLoaded != 0
+                        : state.curvesLoaded != loadedBefore && loadedBefore < SHOT_CURVE_LOAD_BATCH)
+    shotStoreDirtyGeneration.fetch_add(1, std::memory_order_release);
 }
 
 // settings_persist idle pass; no flash I/O unless the write gate is open.

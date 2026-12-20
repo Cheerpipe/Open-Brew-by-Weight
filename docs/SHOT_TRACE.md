@@ -432,7 +432,9 @@ saves them oldest first.
   between), until it holds 500 curves or every summary was tried, and logs
   "Shot curves loaded: N in RAM". It reads with no store lock, never
   displaces a curve stored since boot, and moves past a summary only once
-  its read was answered: a busy read is retried on the next pass. The newest
+  its read was answered: a busy read is retried on the next pass. The first
+  curves back and the end of the load each refresh what is learned from them
+  (the live forecast's flow shape), without writing anything. The newest
   shot's curve is back on the first pass; until then Home shows that shot
   without a curve.
 - **Older curves** (the shot list past the newest 500, its pages and exports)

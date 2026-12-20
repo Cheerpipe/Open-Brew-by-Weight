@@ -613,13 +613,18 @@ inline bool clampedArrival(const ArrivalRecord &r) {
          (shift >= ARRIVAL_CLAMP_MS - 100 || -shift >= ARRIVAL_CLAMP_MS - 100);
 }
 
+// The preset's own shot at its target, with flow and weight to trust.
+inline bool sameRecipe(const ArrivalRecord &r, const StatsScope &s) {
+  return r.presetId == s.presetId && r.goalDg - s.goalDg <= STATS_GOAL_TOLERANCE_DG &&
+         s.goalDg - r.goalDg <= STATS_GOAL_TOLERANCE_DG && !channelingOf(r.verdict) &&
+         !blindOf(r.verdict);
+}
+
 // The grind hint reads the scope's shots before the epoch too (the spread
 // belongs to the shooter, not the coffee) and admits censored shots.
 inline bool hintAdmissible(const ArrivalRecord &r, const StatsScope &s) {
-  return r.presetId == s.presetId && r.fastBeforeMs == s.fastBeforeMs &&
-         r.slowAfterMs == s.slowAfterMs && r.goalDg - s.goalDg <= STATS_GOAL_TOLERANCE_DG &&
-         s.goalDg - r.goalDg <= STATS_GOAL_TOLERANCE_DG && !channelingOf(r.verdict) &&
-         !blindOf(r.verdict) &&
+  return sameRecipe(r, s) && r.fastBeforeMs == s.fastBeforeMs &&
+         r.slowAfterMs == s.slowAfterMs &&
          (censoredArrival(r) || (weightCutReason(r.endReason) &&
                                  verdictOf(r.verdict) != Verdict::UNCLASSIFIED && r.arrivalMs > 0));
 }

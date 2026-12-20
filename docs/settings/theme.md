@@ -31,7 +31,11 @@ final weight, and it comes in two looks. Pick the one you want to see:
   as its forecast firms up, and a dotted arc points at the weight and moment
   it expects to stop at. That landing point appears once the flow has settled,
   about a dozen seconds into the shot, and then glides as the forecast firms
-  up instead of jumping around. The number of seconds sits in a chip that takes the
+  up instead of jumping around. After three shots stopped by weight on a
+  preset, the forecast also knows how their flow usually develops, so it gets
+  close much earlier in the shot; the landing point then waits for a quarter of
+  the coffee to be in the cup. [**Relearn**](../features/presets.md#preset-actions)
+  starts this over. The number of seconds sits in a chip that takes the
   color of that expectation, so you can read the pace from across the counter.
   After the shot, the zone it actually landed in stays lit, and you can drag
   the dot along the curve to read the time, the weight and the stop line at
