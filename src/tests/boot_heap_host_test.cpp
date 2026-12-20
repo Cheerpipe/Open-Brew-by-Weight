@@ -46,8 +46,10 @@ int main() {
   recordBootHeap(BootHeapStage::NETWORK_START, BootHeapResult::OK, 100, heap(120000, 66000));
   recordBootHeap(BootHeapStage::WIFI_INIT, BootHeapResult::OK, 101, heap(90000, 40000));
   hostHeapCapsSnapshot() = heap(70000, 46000);
+  const unsigned psramWalks = hostPsramSamples();
   serviceBootHeap(200);
   assert(bootHeapCapture.post.samples == 3 && bootHeapCapture.post.free == 70000);
+  assert(hostPsramSamples() == psramWalks);  // Ten times per second: internal memory only.
   recordBootHeap(BootHeapStage::WS_DONE, BootHeapResult::FAILED, 60000, heap(71000, 47000));
   recordBootHeap(BootHeapStage::WS_DONE, BootHeapResult::OK, 60050, heap(72000, 48000));
   const auto &ws = bootHeapCapture.records[static_cast<size_t>(BootHeapStage::WS_DONE)];

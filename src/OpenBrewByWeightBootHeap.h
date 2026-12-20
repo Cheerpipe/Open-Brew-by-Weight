@@ -157,7 +157,8 @@ inline void serviceBootHeap(uint32_t now) {
       return;
     }
   }
-  const BootHeapRecord record = sampleBootHeap(now, sampleHeapCaps());
+  // The window minimums hold internal and DMA figures only.
+  const BootHeapRecord record = sampleBootHeap(now, sampleHeapCaps(false));
   TaskLockGuard lock(bootHeapMutex);
   auto &capture = bootHeapCapture;
   if (capture.complete) return;
