@@ -113,7 +113,9 @@ participate in scale acquisition/setup/quiet admission.
 
 The scale worker blocks on a task notification with a 1 ms timeout while
 connecting or while unlinked with queued commands, and 10 ms while linked or
-idle. Commands, policy changes and sound mailboxes notify it immediately. The
+idle. While it searches, it publishes a lost link on its next tick and then
+refreshes the published counters every 50 ms, as it does while linked.
+Commands, policy changes and sound mailboxes notify it immediately. The
 timeout remains the compatibility path for NimBLE frames and GAP/GATT state until
 the backend
 publishes its asynchronous wake edge; no protocol timeout depends solely on a

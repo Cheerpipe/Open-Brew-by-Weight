@@ -2660,6 +2660,69 @@ void r12b_discovery_clears_stale_connected_link_snapshot() {
   CHECK(!scaleAvailable());
 }
 
+// Searching for a scale publishes its idle state once, then only refreshes the
+// counters the Web UI reads, every 50 ms.
+void r12b2_searching_publishes_the_idle_link_once() {
+  resetHarness(false, true);
+  requestScaleBrewBeep(7);
+  scale.connected = false;
+  scale.scanning = true;
+  ScaleDiscoveryState discovery{hostMillis, 0, false, hostMillis, 0};
+  serviceScaleWorkerDiscovery(discovery);
+  const ScaleLinkSnapshot dropped = getScaleLinkSnapshot();
+  CHECK(dropped.state == ScaleLinkState::DISCONNECTED);
+  const uint32_t publishedAtMs = hostMillis;
+  scale.rejectedPackets = 3;
+  scale.reconnects = 2;
+  scale.disconnectReason = ScaleDisconnectReason::PACKET_TIMEOUT;
+  scale.bleDiagnostics.silenceSequence = 9;
+  while (hostMillis - publishedAtMs < SCALE_LINK_SNAPSHOT_INTERVAL_MS - 10) {
+    hostMillis += SCALE_WORKER_NO_SCALE_DELAY_MS;
+    serviceScaleWorkerDiscovery(discovery);
+    const ScaleLinkSnapshot idle = getScaleLinkSnapshot();
+    CHECK(idle.workerProgressAtMs == publishedAtMs);  // Nothing was published.
+    CHECK(idle.rejectedPackets == dropped.rejectedPackets);
+  }
+  hostMillis += SCALE_WORKER_NO_SCALE_DELAY_MS;
+  serviceScaleWorkerDiscovery(discovery);
+  const ScaleLinkSnapshot refreshed = getScaleLinkSnapshot();
+  CHECK(refreshed.workerProgressAtMs == hostMillis);
+  CHECK(refreshed.rejectedPackets == 3 && refreshed.reconnects == 2);
+  CHECK(refreshed.lastDisconnectReason ==
+        static_cast<uint8_t>(ScaleDisconnectReason::PACKET_TIMEOUT));
+  CHECK(refreshed.bleDiagnostics.silenceSequence == 9);
+  CHECK(refreshed.disconnectSequence == dropped.disconnectSequence);
+  // A connection attempt that ends is published on the next tick, also while
+  // the scale's radio silence holds the search.
+  for (const bool silenced : {false, true}) {
+    scale.connecting = true;
+    updateWorkerLinkState();
+    CHECK(getScaleLinkSnapshot().connecting);
+    scale.connecting = false;
+    scale.silenceArmed = silenced;
+    scale.silenceStartedAtMs = hostMillis;
+    serviceScaleWorkerDiscovery(discovery);
+    CHECK(!getScaleLinkSnapshot().connecting);
+    const uint32_t atMs = getScaleLinkSnapshot().workerProgressAtMs;
+    hostMillis += SCALE_WORKER_NO_SCALE_DELAY_MS;
+    serviceScaleWorkerDiscovery(discovery);
+    CHECK(getScaleLinkSnapshot().workerProgressAtMs == atMs);
+  }
+  scale.silenceArmed = false;
+  // The beep asked for before the drop is consumed, never played later.
+  uint32_t cycleId = 0;
+  CHECK(!takeScaleBrewBeep(cycleId));
+  setScaleConnected(true);
+  CHECK(!takeScaleBrewBeep(cycleId));
+  requestScaleBrewBeep(8);
+  CHECK(takeScaleBrewBeep(cycleId) && cycleId == 8);
+  CHECK(!takeScaleBrewBeep(cycleId));
+  requestScaleCompletionBeep();
+  requestScalePaddleReturnReminderBeep();
+  CHECK(takeScaleCompletionBeep() && !takeScaleCompletionBeep());
+  CHECK(takeScalePaddleReturnReminderBeep() && !takeScalePaddleReturnReminderBeep());
+}
+
 // The published scale level keeps its hysteresis across status publishes.
 void r12d_scale_signal_level_keeps_hysteresis_across_publishes() {
   resetHarness(false, true);
@@ -28466,6 +28529,7 @@ const TestCase testCases[] = {
     {"R12f", r12f_first_weight_of_a_new_link_carries_its_generation},
     {"R12d", r12d_command_does_not_drain_buffered_weight},
     {"R12b", r12b_discovery_clears_stale_connected_link_snapshot},
+    {"R12b2", r12b2_searching_publishes_the_idle_link_once},
     {"R12c", r12c_connected_link_rssi_samples_and_clears},
     {"R12k", r12k_scale_battery_publishes_steps_and_clears},
     {"R12d", r12d_scale_signal_level_keeps_hysteresis_across_publishes},
