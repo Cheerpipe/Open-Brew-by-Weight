@@ -8,10 +8,17 @@ static const uint8_t UNIT_GRAM[7] =
     {0xdf, 0xdf, 0x01, 0x04, 0x01, 0x00, 0xc4};
 static const uint8_t AUTO_NOTIFY[7] =
     {0xdf, 0xdf, 0x01, 0x00, 0x01, 0x01, 0xc1};
+// Get Device Status: its reply also carries the battery level.
 static const uint8_t HEARTBEAT_DIFLUID[6] =
     {0xdf, 0xdf, 0x03, 0x05, 0x00, 0xc6};
+// Power button long press, which DiFluid documents as shutdown.
+static const uint8_t POWER_OFF_DIFLUID[7] =
+    {0xdf, 0xdf, 0x03, 0x04, 0x01, 0x01, 0xc7};
 
-static const char *const kDifluidPrefixes[] = {"Microbalance"};
+// The Ti may also advertise a short "MB Ti" name (Beanconqueror, GaggiMate);
+// its exact case is unconfirmed on hardware.
+static const char *const kDifluidPrefixes[] = {"Microbalance", "MB Ti",
+                                               "Mb Ti"};
 
 static const ScalePayload kDifluidInitWrites[] = {
     {UNIT_GRAM, static_cast<int>(sizeof(UNIT_GRAM)), "unit_gram"},
@@ -19,7 +26,8 @@ static const ScalePayload kDifluidInitWrites[] = {
 };
 
 static const ScaleFeatureSet kDifluidFeatures = {
-    ScaleFeatureWeight | ScaleFeatureTare | ScaleFeatureHeartbeat,
+    ScaleFeatureWeight | ScaleFeatureTare | ScaleFeatureHeartbeat |
+        ScaleFeaturePowerOff | ScaleFeatureFlowRate | ScaleFeatureBatteryLevel,
     0,
     0,
     // No published keep-alive timeout: assume one no shorter than the 5 s
@@ -38,30 +46,53 @@ uint8_t difluidChecksum(const uint8_t *data, int length) {
     return static_cast<uint8_t>(sum & 0xff);
 }
 
+// Every frame shares one layout: DF DF func cmd dataLen data... checksum.
+// Command echoes are 7 bytes, the status reply 14 and weight frames 19-20.
 bool difluidSupportedPacketLength(int length) {
-    return length == 19 || length == 20;
+    return length >= 6 && length <= SCALE_MAX_PACKET_LENGTH;
 }
 
+bool difluidFrame(const uint8_t *data, int length) {
+    return length >= 6 && data[0] == 0xdf && data[1] == 0xdf &&
+           length >= 6 + static_cast<int>(data[4]) &&
+           difluidChecksum(data, length) == data[length - 1];
+}
+
+// Sensor data: Data0-3 signed weight, Data4-5 flow x10, Data12 the unit the
+// scale shows, which a double press of its power button can still change.
 bool parseDifluidWeight(const uint8_t *data, int length, float *weight) {
-    if (length < 19 || data[0] != 0xdf || data[1] != 0xdf) {
+    if (!difluidFrame(data, length) || data[2] != 0x03 || data[3] != 0x00 ||
+        data[4] < 13) {
         return false;
     }
-    if (difluidChecksum(data, length) != data[length - 1]) {
-        return false;
+    const int32_t raw = static_cast<int32_t>(
+        (static_cast<uint32_t>(data[5]) << 24) |
+        (static_cast<uint32_t>(data[6]) << 16) |
+        (static_cast<uint32_t>(data[7]) << 8) | data[8]);
+    switch (data[17]) {
+        case 0: *weight = static_cast<float>(raw) / 10.0f; break;
+        case 1: *weight = static_cast<float>(raw) / 1000.0f * 28.349523125f; break;
+        default: return false;
     }
-    const uint8_t func = data[2];
-    const uint8_t cmd = data[3];
-    const uint8_t dataLen = data[4];
-    if (func != 0x03 || cmd != 0x00 || dataLen < 13 ||
-        length < 6 + static_cast<int>(dataLen)) {
-        return false;
-    }
-    const int32_t raw =
-        (static_cast<int32_t>(data[5]) << 24) |
-        (static_cast<int32_t>(data[6]) << 16) |
-        (static_cast<int32_t>(data[7]) << 8) | data[8];
-    *weight = static_cast<float>(raw) / 10.0f;
     return scaleValidWeight(*weight);
+}
+
+bool parseDifluidFlowRate(const uint8_t *data, int length,
+                          float *gramsPerSecond) {
+    if (length < 19 || data[17] != 0) return false;
+    *gramsPerSecond =
+        static_cast<int16_t>((data[9] << 8) | data[10]) / 10.0f;
+    return true;
+}
+
+bool parseDifluidBattery(const uint8_t *data, int length, bool weightFrame,
+                         uint8_t *percent) {
+    if (weightFrame || !difluidFrame(data, length) || data[2] != 0x03 ||
+        data[3] != 0x05 || data[4] < 2 || data[6] > 100) {
+        return false;
+    }
+    *percent = data[6];
+    return true;
 }
 
 bool encodeDifluidCommand(ScaleOp op, uint8_t arg, uint8_t *out, int *length) {
@@ -72,6 +103,9 @@ bool encodeDifluidCommand(ScaleOp op, uint8_t arg, uint8_t *out, int *length) {
                                length);
         case ScaleOp::Heartbeat:
             return scaleCopyPayload(HEARTBEAT_DIFLUID, sizeof(HEARTBEAT_DIFLUID),
+                               out, length);
+        case ScaleOp::PowerOff:
+            return scaleCopyPayload(POWER_OFF_DIFLUID, sizeof(POWER_OFF_DIFLUID),
                                out, length);
         default:
             break;
@@ -92,12 +126,13 @@ const ScaleProtocol kScaleProtocolDifluid = {
     &difluidSupportedPacketLength,
     &parseDifluidWeight,
     nullptr,
-    nullptr,
-    nullptr,
+    &parseDifluidFlowRate,
+    &parseDifluidBattery,
     &encodeDifluidCommand,
     kDifluidInitWrites,
     sizeof(kDifluidInitWrites) / sizeof(kDifluidInitWrites[0]),
     false,
     {nullptr, nullptr},
-    nullptr
+    // Setting echoes, button events and other replies on the shared channel.
+    &difluidFrame
 };

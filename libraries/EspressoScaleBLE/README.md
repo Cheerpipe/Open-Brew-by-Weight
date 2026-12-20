@@ -25,7 +25,7 @@ means no result is recorded for that capability. For daily setup, use
 | Felicita | Arc   | ----                       | ----   | ---- | Yes | Yes | Yes | Testing |
 | AtomHeart | Eclair | ----                      | v2.1.0 | Testing | Yes | Yes | Yes | No |
 | Decent | Scale / EspressiScale | ----              | ----   | Testing | Yes | No | No | No |
-| DiFluid | Microbalance / Ti | ----                 | ----   | Testing | Yes | No | No | No |
+| DiFluid | Microbalance / Ti | ----                 | ----   | Testing | Yes | No | No | Testing |
 | MyScale | KP2048B | ----                      | ----   | Testing | Yes | No | No | No |
 | Varia | AKU / Mini / Pro | ----                   | ----   | Testing | Yes | Yes | Yes | No |
 | Eureka | Precisa (`CFS-9002`, `LSJ-001`) | named GAP only | ---- | Testing | Yes | Yes | Yes | No |
@@ -59,6 +59,10 @@ levels return `ScaleCommandResult::InvalidArgument` without a write. Unknown
 Bookoo models retain the generic family behavior, and other protocols retain
 their existing feature sets.
 
+DiFluid also declares `ScaleFeaturePowerOff`: `powerOff()` sends the
+power-button long press (`DF DF 03 04 01 01 C7`), which DiFluid's published
+protocol documents as shutdown. It is not yet confirmed on a scale.
+
 `EspressoScaleBLE::resetAutoOff()` sends `0x25` (`03 0A 25 00 00 2C`), which
 restarts the Bookoo auto-off countdown (Mini 1.4.3+, Ultra 4.0.1+). It is
 declared by `ScaleFeatureAutoOffReset` and is not a link heartbeat: the
@@ -85,8 +89,8 @@ declares this with `ScaleFeatureFlowRate` and supplies `parseFlowRate`, which
 reads signed grams per second from a frame that `parseWeight` accepts; host
 tests require the flag and the hook to come together. The client then fills
 `flowRateValid` and `flowRateGps` in `getWeightSample()`. Applications ask
-`features().has(ScaleFeatureFlowRate)` instead of checking a brand. Today only
-Bookoo declares it; adding another scale means implementing `parseFlowRate` for
+`features().has(ScaleFeatureFlowRate)` instead of checking a brand. Bookoo and
+DiFluid declare it; adding another scale means implementing `parseFlowRate` for
 its frames and setting the flag, with no application change.
 
 Each frame is integrity-checked once, by `parseWeight`. Protocols whose timer
@@ -112,7 +116,9 @@ Bookoo (byte 13 of the weight frame) and Felicita (byte 15, raw about 129 to
 passes `weightFrame` and their hooks skip the checksum. New-protocol Acaia
 reports it in its own event (`EF DD 0C`, event `06`, percent in the first
 payload byte), which the existing notification request already subscribes;
-that hook validates its own frame and checksum. Like a timer-only frame, a
+that hook validates its own frame and checksum. DiFluid reports it in the
+reply to its heartbeat, Get Device Status (`DF DF 03 05`, percent in the
+second data byte), so it costs no extra write. Like a timer-only frame, a
 battery-only frame is a valid packet but not a weight packet: it is never a
 rejected packet and never keeps a silent weight stream alive. Legacy Acaia and
 the other protocols report no battery. The offsets are not yet confirmed on
@@ -192,6 +198,20 @@ Heartbeat intervals sit at or below 80% of the scale's keep-alive timeout, and
 attempts keep that interval even after a recoverable write rejection. The
 worker continues consuming fresh weights and checking packet timeouts while the
 link remains up.
+
+DiFluid frames follow DiFluid's [published Microbalance protocol](https://github.com/DiFluid/difluid-sdk-demo/blob/master/docs/protocolMicrobalance.md):
+`DF DF func cmd len data… sum`, where the checksum is the byte sum of
+everything before it. Both models use characteristic `AA01`, under service
+`00EE` (Microbalance) or `00DD` (Ti); besides `Microbalance…`, the Ti's short
+`MB Ti` / `Mb Ti` advertising name is matched, a form other open-source clients
+use but not yet confirmed on hardware. The weight frame carries a signed weight,
+the flow ×10 and the unit the scale shows: grams ×10 are read directly, ounces
+×1000 are converted, and any other unit is dropped, so a double press of the
+scale's power button cannot turn ounces into a weight jump. Setting echoes,
+button events and other well-formed replies on the shared channel are valid
+traffic, not rejected packets. The scale's timer is not driven: DiFluid
+documents its start, stop and reset clicks as inconsistent, and the frame's
+time field has no documented unit.
 
 Bookoo weight/timer packets require the 20-byte `03 0B` envelope and XOR of the
 first 19 bytes. They also carry the scale's flow rate: byte 10 is its sign,

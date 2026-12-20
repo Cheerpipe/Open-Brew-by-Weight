@@ -6313,6 +6313,19 @@ void configureEclairCapabilities() {
   updateWorkerLinkState();
 }
 
+// A scale without timer commands (DiFluid, Decent) still gets the
+// shot-start tare: it no longer waits on a timer start it can never send.
+void w94b_timerless_scale_still_tares_at_shot_start() {
+  resetHarness(false, true);
+  scale.connectedFeatures.flags = ScaleFeatureWeight | ScaleFeatureTare;
+  updateWorkerLinkState();
+  reachReadyFromBoot();
+  startCycle();
+  CHECK(executeNextScaleCommand());
+  CHECK(scale.commandLog.size() == 1);
+  CHECK(scale.commandLog[0] == "tare");
+}
+
 void w94_eclair_scale_priority_uses_local_alerts() {
   resetHarness(false, true);
   configureEclairCapabilities();
@@ -29175,6 +29188,7 @@ const TestCase testCases[] = {
     {"W80B", w80b_late_cup_retare_restores_drip_learning},
     {"W81", w81_scale_priority_failed_start_falls_back_after_disconnect},
     {"W94", w94_eclair_scale_priority_uses_local_alerts},
+    {"W94b", w94b_timerless_scale_still_tares_at_shot_start},
     {"W95", w95_eclair_scale_only_omits_unsupported_alerts},
     {"W97", w97_eclair_buzzer_only_never_queues_scale_beeps},
     {"W82", w82_pulse_train_loops_until_deadline_or_stop},

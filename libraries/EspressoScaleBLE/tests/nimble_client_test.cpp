@@ -601,7 +601,7 @@ static void run() {
     }
     CHECK(kScaleProtocolGenericFf11.features.has(ScaleFeaturePowerOff));
     CHECK(!kScaleProtocolAcaia.features.has(ScaleFeaturePowerOff));
-    CHECK(!kScaleProtocolDifluid.features.has(ScaleFeaturePowerOff));
+    CHECK(kScaleProtocolDifluid.features.has(ScaleFeaturePowerOff));
     // Heartbeats land inside each scale's keep-alive timeout with margin.
     CHECK(kScaleProtocolDecent.features.heartbeatPeriodMs <= 5000 * 4 / 5);
     CHECK(kScaleProtocolDifluid.features.heartbeatPeriodMs <= 5000 * 4 / 5);

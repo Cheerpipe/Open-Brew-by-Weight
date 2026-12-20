@@ -1190,11 +1190,13 @@ void executeScaleStartCommand(const ScaleCommand &command) {
         resetSucceeded = scaleCommandOk(scale.resetTimer(&admission));
         yieldBetweenScaleAttOps();
       }
-      if (resetSucceeded && scale.features().has(ScaleFeatureStartTimer)) {
+      const bool timerStart = scale.features().has(ScaleFeatureStartTimer);
+      if (resetSucceeded && timerStart) {
         event.writeSucceeded = scaleCommandOk(scale.startTimer(&admission));
         yieldBetweenScaleAttOps();
       }
-      if (event.writeSucceeded && command.autoTare &&
+      // A scale without timer commands still gets its shot-start tare.
+      if ((event.writeSucceeded || !timerStart) && command.autoTare &&
           scale.features().has(ScaleFeatureTare)) {
         write.tare = true;
         const ScaleCommandResult result = scale.tare(&admission);

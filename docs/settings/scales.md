@@ -21,7 +21,7 @@ one on. A scale that is still on can be found again, unnamed. **(rename)**
 is a separate action that takes effect when confirmed.
 
 Daily defaults assume a **Bookoo** Themis Mini or Ultra. **Acaia**,
-**Felicita**, **AtomHeart Eclair**, **Decent**, **DiFluid Microbalance**,
+**Felicita**, **AtomHeart Eclair**, **Decent**, **DiFluid Microbalance / Ti**,
 **MyScale**, **Varia AKU**, **Eureka Precisa** (named GAP), and **WeighMyBru**
 are also supported through the vendored EspressoScaleBLE library. Compatibility
 details:
@@ -92,8 +92,8 @@ delayed readings; the duration alone does not establish the effect on a shot.
 ## Scale battery
 
 Some scales report how much charge they have left: Bookoo Themis Mini and
-Ultra, Felicita Arc, and Acaia scales that connect through Acaia's newer
-protocol. While one of them is connected, the controller shows its battery
+Ultra, Felicita Arc, DiFluid Microbalance and Microbalance Ti, and Acaia scales
+that connect through Acaia's newer protocol. While one of them is connected, the controller shows its battery
 in a few places:
 
 - **Header:** the Bluetooth icon gains a small upright battery after the
@@ -159,7 +159,7 @@ itself accepts a power-off command. The explicit support list:
 | Felicita (Arc) | No |
 | AtomHeart Eclair | No |
 | Decent Scale | No |
-| DiFluid Microbalance / Ti | No |
+| DiFluid Microbalance / Ti | Yes — DiFluid's published protocol, a long press of the power button; not yet confirmed on a scale |
 | MyScale KP2048B | No |
 | Varia AKU / Mini / Pro | No |
 | Eureka Precisa | No |

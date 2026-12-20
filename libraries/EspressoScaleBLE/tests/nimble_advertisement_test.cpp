@@ -177,6 +177,60 @@ void testBookooFlowRateFrame() {
   CHECK(!bookoo.parseTimer(frame, sizeof(frame) - 1, &timerMs));
 }
 
+// Frames from DiFluid's published Microbalance protocol examples.
+void testDifluidFrames() {
+  const ScaleProtocol &difluid = kScaleProtocolDifluid;
+  uint8_t frame[19] = {0xdf, 0xdf, 3, 0, 13, 0, 0, 2, 0xf8, 0, 0,
+                       0, 0, 0, 0x0a, 0x27, 0xb0, 0, 0xa9};
+  const auto seal = [&frame] {
+    frame[18] = 0;
+    for (int i = 0; i < 18; ++i) frame[18] = static_cast<uint8_t>(frame[18] + frame[i]);
+  };
+  float weight = 0;
+  float flow = 0;
+  uint8_t percent = 0;
+  CHECK(difluid.parseWeight(frame, 19, &weight) && weight == 76.0f);
+  frame[5] = frame[6] = frame[7] = 0xff;  // Signed: -0.5 g after a tare.
+  frame[8] = 0xfb;
+  frame[10] = 15;  // Flow 1.5 g/s.
+  seal();
+  CHECK(difluid.parseWeight(frame, 19, &weight) && weight == -0.5f);
+  CHECK(difluid.parseFlowRate(frame, 19, &flow) && flow == 1.5f);
+  frame[5] = frame[6] = frame[7] = 0;  // Ounces x1000 after a unit switch.
+  frame[8] = 100;
+  frame[17] = 1;
+  seal();
+  CHECK(difluid.parseWeight(frame, 19, &weight) &&
+        std::fabs(weight - 2.83495f) < 0.0001f);
+  CHECK(!difluid.parseFlowRate(frame, 19, &flow));
+  frame[17] = 2;  // An unknown unit is never read as grams.
+  seal();
+  CHECK(!difluid.parseWeight(frame, 19, &weight));
+  CHECK(difluid.ignorableFrame(frame, 19));
+  frame[18] ^= 1;
+  CHECK(!difluid.ignorableFrame(frame, 19));
+  // The heartbeat's device-status reply: idle, 100 %, charging.
+  const uint8_t status[] = {0xdf, 0xdf, 3, 5, 8, 5, 0x64, 1, 0, 0, 0, 0, 0, 0x38};
+  CHECK(difluid.supportedPacketLength(14) && difluid.supportedPacketLength(7));
+  CHECK(difluid.parseBattery(status, 14, false, &percent) && percent == 100);
+  CHECK(!difluid.parseBattery(status, 14, true, &percent));
+  CHECK(!difluid.parseWeight(status, 14, &weight));
+  const uint8_t echo[] = {0xdf, 0xdf, 1, 4, 1, 0, 0xc4};  // Unit set to grams.
+  CHECK(!difluid.parseBattery(echo, 7, false, &percent));
+  CHECK(difluid.ignorableFrame(echo, 7));
+  uint8_t command[SCALE_MAX_COMMAND_LENGTH] = {};
+  int length = 0;
+  const uint8_t powerOff[] = {0xdf, 0xdf, 3, 4, 1, 1, 0xc7};
+  CHECK(difluid.features.has(ScaleFeaturePowerOff));
+  CHECK(difluid.encodeCommand(ScaleOp::PowerOff, 0, command, &length) &&
+        length == 7 && std::memcmp(command, powerOff, 7) == 0);
+  CHECK(!difluid.encodeCommand(ScaleOp::StartTimer, 0, command, &length));
+  for (const char *name : {"Microbalance", "Microbalance Ti", "MB Ti 0123", "Mb Ti"}) {
+    CHECK(scaleNameMatchesProtocol(name, &difluid));
+  }
+  CHECK(!scaleNameMatchesProtocol("DiFluid R2 0123", &difluid));
+}
+
 // Byte offsets follow the vendors' published layouts (see the README);
 // these are parser-contract fixtures, not hardware captures.
 void testBatteryFrames() {
@@ -344,6 +398,7 @@ int main() {
   testProtocolInitializationContracts();
   testEurekaWeightFrame();
   testBookooFlowRateFrame();
+  testDifluidFrames();
   testBatteryFrames();
   fuzzProtocolPacketBounds();
   mutateAcceptedProtocolFrames();
