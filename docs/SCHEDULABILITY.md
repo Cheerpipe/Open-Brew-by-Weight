@@ -71,11 +71,13 @@ rechecks the network/scale/shot gates, and retains one absolute 10-second
 operation deadline. The network manager publishes the current gate in every
 activation and wakes the cloud worker in the same one when the Wi-Fi, setup
 network, shot, scale-connecting or scale-connected state changed. Requests,
-account and setting changes, maintenance and physical starts wake it
-themselves; what only the worker can notice (clock synchronization, the end of
-maintenance, a retry that comes due) waits at most for its 250 ms idle pass. Only the cloud worker accesses or
-destroys its HTTP/TLS client; cancellation is checked before and after each
-asynchronous progress call, so teardown cannot race an in-flight TLS read.
+account and setting changes, companion answers and states, maintenance and
+physical starts wake it themselves; what only the worker can notice (clock
+synchronization, the end of maintenance, a retry that comes due) waits at most
+for its 250 ms idle pass. Whatever ends one of its longer waits must wake it:
+nothing repeats a wake. Only the cloud worker accesses or destroys its HTTP/TLS
+client; cancellation is checked before and after each asynchronous progress
+call, so teardown cannot race an in-flight TLS read.
 The API-mode observer is due nominally every 30 seconds, and its four-attempt cycle
 waits 3, 6, then 9
 seconds. After exhaustion API observation resumes its 30-second cadence;

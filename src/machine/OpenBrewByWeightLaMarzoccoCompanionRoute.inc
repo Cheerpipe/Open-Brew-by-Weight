@@ -402,6 +402,7 @@ void OpenBrewByWeightLaMarzoccoService::companionCredentials(uint32_t generation
   if (!ok)
     serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
                          "La Marzocco companion: La Marzocco rejected the account");
+  if (task_ != nullptr) xTaskNotifyGive(task_);  // Ends a command wait at once.
   if (from == to) return;
   logCompanionRoute(from, to, "credentials");
   notifyCompanion();
@@ -514,6 +515,8 @@ bool OpenBrewByWeightLaMarzoccoService::companionState(LaMarzoccoCompanionStateK
     logCompanionRoute(from, to, reason);
     notifyCompanion();
   }
+  // As the socket's events do: a command may be waiting for this state.
+  if (task_ != nullptr) xTaskNotifyGive(task_);
   return true;
 }
 
