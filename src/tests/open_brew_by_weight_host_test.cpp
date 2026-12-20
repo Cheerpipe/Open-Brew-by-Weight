@@ -3175,8 +3175,14 @@ void r20f_reset_history_clear_waits_for_configuration_safe() {
   CHECK(!resetHistoryClearHeld);
   CHECK(maintenanceLease.active);
   CHECK(safetyResetStatus.resetHistoryCount == 1);
+  publishControlStatus();
+  CHECK(publishedControlStatus.resetHistoryCount == 1);
+  CHECK(publishedControlStatus.resetHistory[0].reasonCode ==
+        safetyResetStatus.resetHistory[0].reasonCode);
   finishHostMaintenance();
   CHECK(safetyResetStatus.resetHistoryCount == 0);
+  publishControlStatus();
+  CHECK(publishedControlStatus.resetHistoryCount == 0);
   CHECK(hostLastForwardedNetworkCommand.type ==
         WebCommandType::CLEAR_RESET_HISTORY);
   CHECK(hostLastForwardedNetworkCommand.resetHistoryUnsafeCount == 1);
@@ -9815,6 +9821,23 @@ void sp03_profile_explains_settling_failure_and_config_changes() {
                         static_cast<uint32_t>(IdleTareReason::FEATURE_DISABLED)));
   CHECK(!session.active && !getRelaySafetySnapshot().closed);
   scaleProfiler().hostStop(ScaleProfilerStopReason::USER, millis());
+}
+
+// The loop's link snapshot spares a second copy; the relay is still read now.
+void it00_idle_tare_takes_the_loops_link_and_a_live_relay() {
+  prepareIdleTare();
+  ScaleLinkSnapshot link = getScaleLinkSnapshot();
+  serviceIdleTare(&link);
+  CHECK(idleTare.eligibilityReason == IdleTareReason::NONE);
+  link.state = ScaleLinkState::DISCONNECTED;
+  serviceIdleTare(&link);
+  CHECK(idleTare.eligibilityReason == IdleTareReason::SCALE_UNAVAILABLE);
+  serviceIdleTare();
+  CHECK(idleTare.eligibilityReason == IdleTareReason::NONE);
+  link.state = ScaleLinkState::CONNECTED;
+  relaySafetyTripped = true;
+  serviceIdleTare(&link);
+  CHECK(idleTare.eligibilityReason == IdleTareReason::RELAY_BLOCKED);
 }
 
 void it01_placement_tares_once_independently() {
@@ -17904,6 +17927,9 @@ void f18_guard_early_rejection_matches_original_predicates() {
         overrideSwitch(QuickSettingField::BREW_BY_WEIGHT, variant / 3 % 3);
         overrideSwitch(QuickSettingField::CUP_PROTECTION, variant / 9);
         const RuntimeConfig effective = effectiveRuntimeConfig();
+        CHECK(effectiveTimerOnly() == effective.timerOnly);
+        CHECK(cupRequiredToStart() == (effective.cupProtectionEnabled &&
+                                       effective.requireCupToStart && !effective.timerOnly));
         const bool oldNoScale = noScaleBbwEnabled(mode) && !effective.timerOnly &&
                                 !inputs.scaleUsable && noScaleShotGuardArmed;
         for (unsigned cup = 0; cup != 3; ++cup) {
@@ -28749,6 +28775,7 @@ const TestCase testCases[] = {
     {"CF04", cup_fsm_spike_does_not_place},
     {"CF05", cup_fsm_tare_does_not_change_state},
     {"CF10", cup_fsm_tared_zero_survives_guarded_start},
+    {"IT00", it00_idle_tare_takes_the_loops_link_and_a_live_relay},
     {"IT01", it01_placement_tares_once_independently},
     {"CW01", cw01_idle_mass_survives_coffee_and_snapshot_copy},
     {"CW02", cw02_start_outcome_and_later_tare_preserve_mass},

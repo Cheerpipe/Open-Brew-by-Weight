@@ -311,9 +311,9 @@ void publishControlStatus() {
   next.resetReasonCode = relay.resetReasonCode;
   next.unsafeResetCount = relay.unsafeResetCount;
   next.bootLoopDetected = relay.bootLoopDetected;
-  next.resetHistoryCount = relay.resetHistoryCount;
+  next.resetHistoryCount = safetyResetStatus.resetHistoryCount;
   for (uint8_t i = 0; i < next.resetHistoryCount; ++i)
-    next.resetHistory[i] = relay.resetHistory[i];
+    next.resetHistory[i] = safetyResetStatus.resetHistory[i];
   next.scaleAvailable = scaleLinkAvailable(scaleLink);
   next.weightControlState = session.active
                                 ? session.weightControlState

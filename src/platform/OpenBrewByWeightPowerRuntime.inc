@@ -1,10 +1,11 @@
 bool servicePowerManagement(bool physicalEdge = false,
-                            const ScaleLinkSnapshot &link = getScaleLinkSnapshot()) {
+                            const ScaleLinkSnapshot &link = getScaleLinkSnapshot(),
+                            MachinePower machinePower = machineIntegrationPowerState()) {
   const uint32_t now = millis();
   PowerInputs inputs;
   inputs.idleSaving = runtimeConfig.idlePowerSavingEnabled;
   inputs.performanceBoost = runtimeConfig.performanceBoostEnabled != 0;
-  inputs.machinePower = machineIntegrationPowerState();
+  inputs.machinePower = machinePower;
   inputs.machineBusy = session.active || cleaning.active() ||
       machineRunState() != MachineRunState::IDLE ||
       relayCircuitClosed();

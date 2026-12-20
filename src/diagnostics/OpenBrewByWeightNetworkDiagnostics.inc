@@ -371,8 +371,8 @@ esp_err_t OpenBrewByWeightNetwork::debugExportHandler(httpd_req_t *request) {
            static_cast<unsigned long>(x.relay.resetReasonCode),
            static_cast<unsigned long>(x.relay.unsafeResetCount),
            x.relay.bootLoopDetected ? "true" : "false");
-  for (uint8_t i = 0; i < x.relay.resetHistoryCount; ++i) {
-    const ResetHistoryEntry &entry = x.relay.resetHistory[i];
+  for (uint8_t i = 0; i < c.resetHistoryCount; ++i) {
+    const ResetHistoryEntry &entry = c.resetHistory[i];
     ok = ok && debugExportChunkf(
                    request, buf, cap,
                    "%s{\"reason\":\"%s\",\"uptimeMs\":%lu}",

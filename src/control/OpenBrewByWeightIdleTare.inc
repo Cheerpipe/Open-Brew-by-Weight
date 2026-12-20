@@ -59,7 +59,7 @@ uint32_t nextIdleTareRequestId = 1;
 
 void cancelPendingFinalize(const char *reason, uint32_t profileReason);
 
-IdleTareReason idleTareEligibilityReason() {
+IdleTareReason idleTareEligibilityReason(const ScaleLinkSnapshot *link) {
   const RelaySafetySnapshot relay = getRelaySafetySnapshot();
   const bool endedAwaitingRelease =
       stopperState == StopperState::REQUIRES_OFF && lastCycle.valid &&
@@ -80,7 +80,7 @@ IdleTareReason idleTareEligibilityReason() {
     return IdleTareReason::STOP_STATE;
   if (machineRunState() != MachineRunState::IDLE)
     return IdleTareReason::MACHINE_NOT_OFF;
-  if (!scaleLinkAvailable(getScaleLinkSnapshot()))
+  if (!(link != nullptr ? scaleLinkAvailable(*link) : scaleAvailable()))
     return IdleTareReason::SCALE_UNAVAILABLE;
   return IdleTareReason::NONE;
 }
@@ -169,7 +169,8 @@ void releaseIdleTareRequest(IdleTareReason reason = IdleTareReason::NONE) {
   idleTare.accessoryRequest = false;
 }
 
-void serviceIdleTare() {
+// `link`: the loop's own snapshot; without one the link is read afresh.
+void serviceIdleTare(const ScaleLinkSnapshot *link = nullptr) {
   const ProfileControlObservation profile;
   if (!runtimeConfig.autoTareOutsideBrew && idleTare.requestId == 0 &&
       !idleTare.eligible) {
@@ -177,7 +178,7 @@ void serviceIdleTare() {
     return;
   }
   const uint32_t generation = scaleConnectionGenerationNow();
-  idleTare.eligibilityReason = idleTareEligibilityReason();
+  idleTare.eligibilityReason = idleTareEligibilityReason(link);
   const bool eligible = idleTare.eligibilityReason == IdleTareReason::NONE;
   if (eligible != idleTare.eligible ||
       generation != idleTare.connectionGeneration ||

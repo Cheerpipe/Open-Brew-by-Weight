@@ -1493,6 +1493,14 @@ struct LaMarzoccoWebSocketTest {
     assert(fresh.powerState == LaMarzoccoPowerState::OFF && !fresh.effectiveOn);
     assert(std::memcmp(&fresh, &reference, sizeof(fresh)) == 0);
     assert(!service.statusPollStale());
+    // The loop's later readers reuse that poll without taking the lock again.
+    static unsigned locks;
+    locks = 0;
+    TaskMutex::hostObserver = [](const TaskMutex *, bool acquired) { locks += acquired; };
+    (void)service.statusPoll();
+    assert(locks == 1);
+    assert(std::memcmp(&service.polledStatus(), &fresh, sizeof(fresh)) == 0 && locks == 1);
+    TaskMutex::hostObserver = nullptr;
     // A mutex held by another task serves the previous cache — never torn,
     // never the publication that task made under the lock — and misses age it.
     std::atomic<bool> held{false}, release{false};

@@ -567,7 +567,7 @@ void refreshLoopGuardsFromLastIntention(
 }
 
 void pushActivatorDrivePermission(const ScaleLinkSnapshot &link) {
-  serviceIdleTare();
+  serviceIdleTare(&link);
   refreshLoopGuardsFromLastIntention(link);
   // A pending trip denies drive in both modes, so the mirror suppresses the
   // current hold instead of re-closing K1 before stateMachineTask consumes it.

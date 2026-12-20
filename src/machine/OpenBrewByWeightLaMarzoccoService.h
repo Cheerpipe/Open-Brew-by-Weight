@@ -65,6 +65,8 @@ class OpenBrewByWeightLaMarzoccoService {
   // Control task only: never waits on mux_ — tryLocks, refreshes the
   // task-owned cache, and serves the last snapshot on contention.
   LaMarzoccoStatus statusPoll() const;
+  // What the last statusPoll() served, for the later readers of the same loop.
+  const LaMarzoccoStatus &polledStatus() const { return statusCache_; }
   // True when that served cache is older than the poll staleness bound.
   bool statusPollStale() const;
   LaMarzoccoCloudCall cloudCall() const;
