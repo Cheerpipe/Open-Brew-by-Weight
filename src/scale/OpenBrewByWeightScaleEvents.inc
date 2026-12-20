@@ -262,11 +262,7 @@ void servicePreferredScaleMacPersistence() {
   if (action == ScaleMacNvsAction::DEFER) {
     return;
   }
-  bool persistBusy = false;
-  settingsPersistMux.lock();
-  persistBusy = settingsPersistInFlight || settingsPersistResultReady;
-  settingsPersistMux.unlock();
-  if (persistBusy) {
+  if (settingsPersistInFlight) {
     return;
   }
   memcpy(persistedSettings.preferredScaleMac, mac,
@@ -380,8 +376,14 @@ void processScaleWorkerEvents() {
   while (processed < SCALE_EVENT_QUEUE_LENGTH + 1) {
     bool receivedCritical = false;
     bool receivedWeight = false;
-    // Every iteration blocks on this mutex; record how long the wait took
-    // so a drained-events phase maximum can blame lock contention.
+    // Events arrive some ten times per second: the other loops take no lock,
+    // and note no wait so that a stall report never shows an old one.
+    if (!scaleEventsWaiting.load(std::memory_order_acquire)) {
+      scaleCriticalEventWaitStat().note(0);
+      break;
+    }
+    // Record how long the wait took so a drained-events phase maximum can
+    // blame lock contention.
     const uint32_t criticalLockStartedUs = micros();
     scaleCriticalEventMux.lock();
     scaleCriticalEventWaitStat().note(micros() - criticalLockStartedUs);
@@ -406,8 +408,10 @@ void processScaleWorkerEvents() {
         scaleWeightEventHead = (scaleWeightEventHead + 1U) %
                               SCALE_WEIGHT_EVENT_CAPACITY;
         --scaleWeightEventCount;
-        scaleWeightEventPending = scaleWeightEventCount != 0;
         receivedWeight = true;
+      } else {
+        // All five sources are empty, and no producer can fill one meanwhile.
+        scaleEventsWaiting.store(false, std::memory_order_release);
       }
     }
     scaleCriticalEventMux.unlock();

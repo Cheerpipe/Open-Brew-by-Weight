@@ -93,11 +93,7 @@ void profileControlState(uint32_t captureSequence, uint32_t evidenceConnection) 
 
 bool liveConfigPersistPending() {
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
-  settingsPersistMux.lock();
-  const bool pending = runtimePersistPending || settingsPersistInFlight ||
-                       settingsPersistResultReady;
-  settingsPersistMux.unlock();
-  return pending;
+  return runtimePersistPending || settingsPersistInFlight;
 #else
   return runtimePersistPending;
 #endif

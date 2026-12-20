@@ -338,11 +338,7 @@ void serviceMaintenanceLease() {
   }
   // The worker abandons a paused shot-store image under a lease; forward only
   // after its result is acknowledged so maintenance never overlaps the write.
-  shotStorePersistMux.lock();
-  const bool shotStoreBusy =
-      shotStorePersistInFlight || shotStorePersistResultReady;
-  shotStorePersistMux.unlock();
-  if (shotStoreBusy) return;
+  if (shotStorePersistInFlight) return;
   if (forwardAcceptedNetworkCommand(maintenanceLease.command)) {
     maintenanceLease.forwarded = true;
 #ifdef OPEN_BREW_BY_WEIGHT_HOST_TEST
@@ -483,12 +479,11 @@ void persistShotStoreImage() {
     if (!ok || !lastShotPersistImage->save(FLASH_IO_LOCK_TIMEOUT_MS)) ok = false;
   }
   shotStorePersistMux.lock();
-  shotStorePersistResultReady = true;
   shotStorePersistResultOk = ok;
   shotStorePersistResultIoFail =
       !ok && flashIoLockTimeouts() == lockTimeoutsBefore;
   shotStorePersistResultGeneration = shotStorePersistImageGeneration;
-  shotStorePersistInFlight = false;
+  shotStorePersistResultReady.store(true, std::memory_order_release);
   shotStorePersistMux.unlock();
 }
 
@@ -652,13 +647,13 @@ void settingsPersistTask(void *parameter) {
         !ok && flashIoLockTimeouts() != lockTimeoutsBefore;
     feedOrTripCurrentTaskWatchdog();
     settingsPersistMux.lock();
-    settingsPersistResultReady = true;
     settingsPersistResultOk = ok;
     settingsPersistResultLockContended = lockContended;
     settingsPersistResultRuntimeRevision =
         settingsPersistRequest.runtimeRevision;
     settingsPersistResultStorageRevision =
         ok ? settingsPersistRequest.blob.storageRevision : 0;
+    settingsPersistResultReady.store(true, std::memory_order_release);
     settingsPersistMux.unlock();
   }
 }
@@ -765,25 +760,15 @@ void releaseSettingsPersistenceWorkerForHost() {
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
 
 void serviceSettingsPersistResult() {
-  bool ready = false;
-  bool ok = false;
-  bool lockContended = false;
-  uint32_t runtimeRevision = 0;
-  uint32_t storageRevision = 0;
+  if (!settingsPersistResultReady.load(std::memory_order_acquire)) return;
   settingsPersistMux.lock();
-  ready = settingsPersistResultReady;
-  if (ready) {
-    settingsPersistResultReady = false;
-    ok = settingsPersistResultOk;
-    lockContended = settingsPersistResultLockContended;
-    runtimeRevision = settingsPersistResultRuntimeRevision;
-    storageRevision = settingsPersistResultStorageRevision;
-    settingsPersistInFlight = false;
-  }
+  settingsPersistResultReady.store(false, std::memory_order_relaxed);
+  const bool ok = settingsPersistResultOk;
+  const bool lockContended = settingsPersistResultLockContended;
+  const uint32_t runtimeRevision = settingsPersistResultRuntimeRevision;
+  const uint32_t storageRevision = settingsPersistResultStorageRevision;
   settingsPersistMux.unlock();
-  if (!ready) {
-    return;
-  }
+  settingsPersistInFlight = false;
   if (ok) {
     persistedSettings.storageRevision = storageRevision;
     networkManager.syncDurableStorageRevision(storageRevision);
@@ -870,14 +855,10 @@ bool dispatchSettingsPersist() {
          sizeof(persistedSettings.scaleHistory));
   request.runtimeRevision = runtimeConfig.revision;
   // Publish ownership before waking a worker that may finish immediately.
-  settingsPersistMux.lock();
   settingsPersistInFlight = true;
-  settingsPersistMux.unlock();
   const PersistenceWork work = PersistenceWork::SETTINGS;
   if (xQueueSend(settingsPersistQueue, &work, 0) != pdTRUE) {
-    settingsPersistMux.lock();
     settingsPersistInFlight = false;
-    settingsPersistMux.unlock();
     return false;
   }
   runtimePersistPending = false;
@@ -985,18 +966,11 @@ void serviceBbwLearningPersist() {
 // Control-loop side: consume the worker's flush result, report the held
 // BLE scan command as PERSISTED, and surface failures once per latch.
 void serviceBleScanPersistResult() {
-  bool ready = false;
-  bool ok = false;
+  if (!bleScanPersistResultReady.load(std::memory_order_acquire)) return;
   bleScanPersistMux.lock();
-  ready = bleScanPersistResultReady;
-  if (ready) {
-    bleScanPersistResultReady = false;
-    ok = bleScanPersistResultOk;
-  }
+  bleScanPersistResultReady.store(false, std::memory_order_relaxed);
+  const bool ok = bleScanPersistResultOk;
   bleScanPersistMux.unlock();
-  if (!ready) {
-    return;
-  }
   if (ok) {
     bleScanPersistFailLatched = false;
     // The combined dual-slot save covers every id accepted since the last
@@ -1023,21 +997,14 @@ void serviceBleScanPersistResult() {
 }
 
 void serviceShotStorePersistence() {
-  bool resultReady = false;
-  bool resultOk = false;
-  bool resultIoFail = false;
-  uint32_t resultGeneration = 0;
-  shotStorePersistMux.lock();
-  resultReady = shotStorePersistResultReady;
-  if (resultReady) {
-    shotStorePersistResultReady = false;
-    resultOk = shotStorePersistResultOk;
-    resultIoFail = shotStorePersistResultIoFail;
-    resultGeneration = shotStorePersistResultGeneration;
-  }
-  const bool inFlight = shotStorePersistInFlight;
-  shotStorePersistMux.unlock();
-  if (resultReady) {
+  if (shotStorePersistResultReady.load(std::memory_order_acquire)) {
+    shotStorePersistMux.lock();
+    shotStorePersistResultReady.store(false, std::memory_order_relaxed);
+    const bool resultOk = shotStorePersistResultOk;
+    const bool resultIoFail = shotStorePersistResultIoFail;
+    const uint32_t resultGeneration = shotStorePersistResultGeneration;
+    shotStorePersistMux.unlock();
+    shotStorePersistInFlight = false;
     {
       TaskLockGuard lock(shotStoreMutex);
       const bool current = shotStoreDirtyGeneration.load(std::memory_order_acquire) ==
@@ -1064,11 +1031,11 @@ void serviceShotStorePersistence() {
                                   : SHOT_STORE_PERSIST_RETRY_MS);
     }
   }
-  if (inFlight || !settingsPersistenceAvailable()) return;
+  if (shotStorePersistInFlight || !settingsPersistenceAvailable()) return;
   if (maintenanceLease.active) return;
   // Clean common case at 100 Hz: nothing mutated since the acknowledged
-  // image and no retry in flight — skip the snapshot fetch and both mutex
-  // round trips below. Every wrapper mutation bumps the generation, so a
+  // image and no retry in flight — skip the snapshot fetch and the store
+  // lock below. Every wrapper mutation bumps the generation, so a
   // failed or superseded persist (dirty flags still set) keeps this false.
   if (shotStoreDirtyGeneration.load(std::memory_order_acquire) ==
       shotStorePersistCleanGeneration) {
@@ -1099,14 +1066,10 @@ void serviceShotStorePersistence() {
     }
   }
   // The worker copies the stores itself (captureShotStoreImage).
-  shotStorePersistMux.lock();
   shotStorePersistInFlight = true;
-  shotStorePersistMux.unlock();
   const PersistenceWork work = PersistenceWork::SHOT_STORES;
   if (xQueueSend(settingsPersistQueue, &work, 0) != pdTRUE) {
-    shotStorePersistMux.lock();
     shotStorePersistInFlight = false;
-    shotStorePersistMux.unlock();
     return;
   }
 #ifdef OPEN_BREW_BY_WEIGHT_HOST_TEST
@@ -1148,11 +1111,7 @@ void serviceRuntimePersistence(
   serviceSettingsPersistResult();
   serviceBleScanPersistResult();
   if (!runtimePersistPending) return;
-  bool inFlight = false;
-  settingsPersistMux.lock();
-  inFlight = settingsPersistInFlight;
-  settingsPersistMux.unlock();
-  if (inFlight || maintenanceLease.active ||
+  if (settingsPersistInFlight || maintenanceLease.active ||
       tickBefore(millis(), runtimePersistRetryAtMs) ||
       !durableFlashWriteAllowed(
           session.active || controlDefersDurableWrites(ownControlGate()),

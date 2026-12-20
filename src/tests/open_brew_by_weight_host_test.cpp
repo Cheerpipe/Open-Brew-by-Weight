@@ -395,7 +395,7 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   scaleWeightEventHead = 0;
   scaleWeightEventCount = 0;
   scaleWeightEventDrops = 0;
-  scaleWeightEventPending = false;
+  scaleEventsWaiting = false;
   scaleBeepPending = false;
   scaleBeepCycleId = 0;
   scaleDebugPending = false;
@@ -8520,7 +8520,7 @@ void r25_critical_scale_mailbox_never_blocks_and_keeps_latest() {
   CHECK(!scaleTimerStartEventPending);
 }
 
-void r25b_empty_mailboxes_take_one_critical_lock() {
+void r25b_empty_mailboxes_take_no_critical_lock() {
   resetHarness(false, true);
   processScaleWorkerEvents();
   static thread_local unsigned acquisitions = 0;
@@ -8528,10 +8528,92 @@ void r25b_empty_mailboxes_take_one_critical_lock() {
   TaskMutex::hostObserver = [](const TaskMutex *mutex, bool acquired) {
     if (mutex == &scaleCriticalEventMux && acquired) ++acquisitions;
   };
+  // A stall report reads the last wait: skipping the lock clears it.
+  scaleCriticalEventWaitStat().lastUs.store(5000);
   processScaleWorkerEvents();
+  CHECK(scaleCriticalEventWaitStat().lastUs.load() == 0);
+  processScaleWorkerEvents();
+  CHECK(acquisitions == 0);
+  // One hold takes the reading and one finds nothing left.
+  publishScaleEvent({.type = ScaleEventType::WEIGHT, .receivedAtMs = hostMillis}, false);
+  CHECK(scaleEventsWaiting && acquisitions == 1);
+  processScaleWorkerEvents();
+  CHECK(!scaleEventsWaiting && acquisitions == 3);
   processScaleWorkerEvents();
   TaskMutex::hostObserver = nullptr;
-  CHECK(acquisitions == 2);
+  CHECK(acquisitions == 3);
+}
+
+// Every way an event can wait: the weight FIFO, the queue and, with the queue
+// full, each fallback. One published while a drain is ending is taken by the
+// next one, and a drain that stops at its limit leaves the rest announced.
+void r25d_event_published_as_a_drain_ends_is_taken_next() {
+  static unsigned emptyReads;
+  static std::thread producer;
+  static void (*publish)();
+  static void (*const kinds[])() = {
+      [] { publishScaleEvent({.type = ScaleEventType::WEIGHT, .receivedAtMs = hostMillis}, false); },
+      [] { publishScaleEvent({.type = ScaleEventType::TIMER_STOP_RESULT, .cycleId = UINT32_MAX}, true); },
+      [] { publishScaleEvent({.type = ScaleEventType::TIMER_STOP_RESULT, .cycleId = UINT32_MAX}, false); },
+      [] { publishScaleEvent({.type = ScaleEventType::REFERENCE_CHANGED, .writeSucceeded = true}, true); },
+      [] { publishScaleEvent({.type = ScaleEventType::TIMER_START_RESULT, .cycleId = UINT32_MAX}, true); },
+  };
+  for (void (*const kind)() : kinds) {
+    for (const bool queueFull : {false, true}) {
+      resetHarness(false, true);
+      processScaleWorkerEvents();
+      CHECK(!scaleEventsWaiting);
+      emptyReads = 0;
+      publish = kind;
+      static bool fill;
+      fill = queueFull;
+      kinds[0]();  // Opens the drain below.
+      // Runs under the event lock: first before the reading is taken, then when
+      // nothing is left. The producer starts then and waits for that lock.
+      hostAfterEmptyQueueReceive = [](QueueHandle_t queue) {
+        if (queue != scaleEventQueue || ++emptyReads != 2) return;
+        producer = std::thread([] {
+          for (size_t i = 0; fill && i < SCALE_EVENT_QUEUE_LENGTH; ++i) kinds[1]();
+          publish();
+        });
+      };
+      processScaleWorkerEvents();
+      hostAfterEmptyQueueReceive = nullptr;
+      producer.join();
+      CHECK(emptyReads == 2 && scaleWeightEventCount == (kind == kinds[0] ? 1 : 0));
+      // A rejected non-critical event with a full queue is dropped, as before.
+      CHECK(scaleEventsWaiting);
+      processScaleWorkerEvents();
+      processScaleWorkerEvents();
+      CHECK(!scaleEventsWaiting && scaleWeightEventCount == 0);
+      CHECK(!scaleCriticalEventPending && !scaleReferenceChangedEventPending &&
+            !scaleTimerStartEventPending && uxQueueMessagesWaiting(scaleEventQueue) == 0);
+    }
+  }
+}
+
+// The flags the housekeeping reads a hundred times per second cost no lock
+// until one is set.
+void r25e_idle_persistence_flags_take_no_lock() {
+  resetHarness(false, true);
+  serviceShotStorePersistence();
+  scalePreferredMacDirty = false;
+  static thread_local unsigned acquisitions;
+  acquisitions = 0;
+  TaskMutex::hostObserver = [](const TaskMutex *mutex, bool acquired) {
+    acquisitions += acquired && (mutex == &shotStorePersistMux || mutex == &scalePreferredMacMux);
+  };
+  char mac[PREFERRED_SCALE_MAC_CAPACITY] = {}, name[PREFERRED_SCALE_NAME_CAPACITY] = {};
+  ScaleHistoryEntry history[SCALE_HISTORY_CAPACITY] = {};
+  serviceShotStorePersistence();
+  CHECK(!scaleWorkerCopyPreferredIfDirty(mac, name, history));
+  CHECK(acquisitions == 0);
+  TaskMutex::hostObserver = nullptr;
+  selectPreferredScale("AA:BB:CC:DD:EE:FF", "Scale");
+  CHECK(scaleWorkerCopyPreferredIfDirty(mac, name, history));
+  CHECK(strcmp(mac, "AA:BB:CC:DD:EE:FF") == 0);
+  CHECK(scaleWorkerClearPreferredDirty(mac, name, history));
+  CHECK(!scaleWorkerCopyPreferredIfDirty(mac, name, history));
 }
 
 void r25c_refilled_critical_mailboxes_remain_live_and_bounded() {
@@ -8556,6 +8638,7 @@ void r25c_refilled_critical_mailboxes_remain_live_and_bounded() {
           stop.type = ScaleEventType::TIMER_START_RESULT;
           scaleTimerStartEvent = stop;
           scaleTimerStartEventPending = true;
+          scaleEventsWaiting = true;
           ++id;
           published = true;
         }
@@ -11294,7 +11377,7 @@ void it28_weight_handoff_concurrent_publication_is_bounded() {
   producer.join();
   processScaleWorkerEvents();
   CHECK(scaleWeightEventCount == 0);
-  CHECK(!scaleWeightEventPending);
+  CHECK(!scaleEventsWaiting);
   CHECK(idleTare.requestId == 0);
   CHECK(cupPresenceState() == CupPresenceState::ABSENT);
 }
@@ -28606,8 +28689,10 @@ const TestCase testCases[] = {
     {"RACE05", race05_shutdown_during_spacing_blocks_all_operational_writes},
     {"RACE06", race06_connection_cleanup_preserves_new_shutdown},
     {"RACE07", race07_result_and_weight_selection_is_atomic},
-    {"R25b", r25b_empty_mailboxes_take_one_critical_lock},
+    {"R25b", r25b_empty_mailboxes_take_no_critical_lock},
     {"R25c", r25c_refilled_critical_mailboxes_remain_live_and_bounded},
+    {"R25d", r25d_event_published_as_a_drain_ends_is_taken_next},
+    {"R25e", r25e_idle_persistence_flags_take_no_lock},
     {"R25d", r25d_reference_change_survives_full_critical_queue},
     {"R26", r26_remote_timer_stop_retries_after_full_queue},
     {"R27", r27_platform_clock_failure_prevents_circuit_close},

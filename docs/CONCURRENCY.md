@@ -81,7 +81,13 @@ full curve cache or store-lock-to-network-I/O edge is introduced.
 Scale results, fallback mailboxes and the weight FIFO share one task mutex.
 The consumer checks results and selects a weight only if none is pending,
 without releasing that mutex between the two decisions. Producers use the same
-mutex, so a newly published result cannot slip between them. The consumer processes
+mutex, so a newly published result cannot slip between them. One atomic flag says
+that something waits: producers set it under the mutex after storing the event, and
+the consumer clears it under the mutex only when every source is empty. A drain that
+finds it clear skips the mutex and takes a later event on its next pass; one that
+stops at its event limit leaves it set. The persistence results work the same way:
+their ready flags are atomics set under their mutex after the result, and the
+in-flight flags belong to the control task alone. The consumer processes
 the copied event after unlocking and retains both control-loop drain checkpoints.
 A successful shot tare installs its
 capture boundary once per request ID; older or duplicate results cannot re-arm
