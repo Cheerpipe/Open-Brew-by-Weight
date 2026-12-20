@@ -345,7 +345,8 @@ or **Max time**. When the cut line did not stop the shot at the target, a pill
 on the right says why: **Extended**, **Stopped early**, **Channeling** or
 **No scale** (see [Fast and slow shots](fast-and-slow-shots.md)). When the
 scale dropped and the [scale-loss backup](auto-to-manual.md) finished the shot,
-the yield is shown as an estimate, such as **~36 g est.**, when one is known.
+the yield is shown as an estimate, such as **~36 g est.**, when at least 30% of
+the target was in the cup, enough to know where the shot was heading.
 
 The card's color follows the result: green on recipe, red when fast and blue
 when slow. While a shot runs with the default **By forecast** colors, the card
@@ -811,9 +812,10 @@ transition: `fast_ramp_s` and `slow_ramp_s` (its length), `fast_curve` and
 and `verdict` is `fast`, `on_recipe` or `slow` for shots stopped by weight;
 other endings leave it empty. `channeling` is `1` when a flow surge was
 detected, and `scale_loss_source` names how the scale-loss backup chose its
-stop time: mostly the shot's own flow (`projection`), mostly your recent shots
-(`history`) or the middle of your window (`window`), or the preset's fixed time
-(`fixed`).
+stop time: the shot's own flow (`projection`), your recent shots (`history`),
+the middle of your window (`window`) or the preset's fixed time (`fixed`). With
+20–30% of the target in the cup, when the flow only counts in part, it still
+says `history` or `window`.
 Spreadsheets using the former `ext_guard`, `ext`, `slow_guard`, `slow_ext`,
 `max_rec_g`, `min_bbw_brew_s` and `early_s` columns must switch to these
 names.

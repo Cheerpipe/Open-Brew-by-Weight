@@ -1146,7 +1146,8 @@ static_assert(sizeof(CorridorState) <= 512, "corridor state RAM budget");
 // shots, or the window midpoint) giving way to the shot's own forecast as the
 // cup fills; clamped to [max(t_p, delay), wall]. A shot forecast never to
 // arrive runs to the wall only at full trust: early on every slow start looks
-// like one.
+// like one. Only full trust reads as a projection, whose stop lands near the
+// cut line: the yield is estimated from it.
 inline LossDeadline lossDeadline(const Params &p, const LossInputs &in) {
   LossDeadline out;
   if (in.fixedMs != 0) {
@@ -1168,7 +1169,7 @@ inline LossDeadline lossDeadline(const Params &p, const LossInputs &in) {
                           0, 1000);
   if (in.fixedMs == 0 && in.arrivalMs >= 0 && (in.arrivalMs < p.wallMs || trust == 1000)) {
     out.deadlineMs += (in.arrivalMs - out.deadlineMs) * trust / 1000;
-    if (trust >= 500) out.source = LossSource::PROJECTION;
+    if (trust == 1000) out.source = LossSource::PROJECTION;
   }
   const int32_t floor = in.lastSampleMs > p.delayMs ? in.lastSampleMs : p.delayMs;
   if (out.deadlineMs < floor) out.deadlineMs = floor;

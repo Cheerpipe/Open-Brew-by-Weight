@@ -26089,7 +26089,7 @@ void sl03_scale_loss_trusts_the_forecast_as_the_cup_fills() {
   for (const Case &c : std::initializer_list<Case>{
            {7.0f, 0, corridor::LossSource::WINDOW},
            {8.1f, 250, corridor::LossSource::WINDOW},
-           {9.0f, 500, corridor::LossSource::PROJECTION},
+           {9.0f, 500, corridor::LossSource::WINDOW},
            {11.0f, 1000, corridor::LossSource::PROJECTION}}) {
     startScaleLossShot();
     CHECK(session.cut.params.goalDg == 360);
