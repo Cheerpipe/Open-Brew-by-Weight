@@ -2,7 +2,6 @@
 
 #include <stdint.h>
 
-#include "OpenBrewByWeightResetHistory.h"
 #include "OpenBrewByWeightMachineTypes.h"
 
 namespace openbrewbyweight {
@@ -89,8 +88,6 @@ struct RelaySafetySnapshot {
   uint32_t resetReasonCode = 0;
   uint32_t unsafeResetCount = 0;
   bool bootLoopDetected = false;
-  uint8_t resetHistoryCount = 0;
-  ResetHistoryEntry resetHistory[RESET_HISTORY_CAPACITY] = {};
 };
 
 }  // namespace openbrewbyweight

@@ -250,8 +250,8 @@ bool initializeRelaySafetyTimer() {
   return true;
 }
 
-// The one field most callers need, without the full snapshot's reset-history
-// copy and feedback GPIO read; same lock, same value as snapshot.closed.
+// The one field most callers need, without the full snapshot's feedback GPIO
+// read; same lock, same value as snapshot.closed.
 bool relayCircuitClosed() {
   portENTER_CRITICAL(&relayMux);
   const bool closed = circuitClosed;
@@ -281,14 +281,11 @@ RelaySafetySnapshot getRelaySafetySnapshot() {
   snapshot.electricalClosedAtMs = relayElectricalClosedAtMs;
   snapshot.electricalOpenedAtMs = relayElectricalOpenedAtMs;
   portEXIT_CRITICAL(&relayMux);
-  // Reset history is immutable after boot. Keep the bounded array copy out of
-  // the ISR-shared spinlock.
+  // The boot's reset cause, outside the ISR-shared spinlock. Its history is
+  // left out: an Admin can clear it and only the status publication reads it.
   snapshot.resetReasonCode = safetyResetStatus.reasonCode;
   snapshot.unsafeResetCount = safetyResetStatus.unsafeResetCount;
   snapshot.bootLoopDetected = safetyResetStatus.bootLoopDetected;
-  snapshot.resetHistoryCount = safetyResetStatus.resetHistoryCount;
-  for (uint8_t i = 0; i < snapshot.resetHistoryCount; ++i)
-    snapshot.resetHistory[i] = safetyResetStatus.resetHistory[i];
   snapshot.feedbackClosed = readCircuitFeedbackClosed();
   return snapshot;
 }

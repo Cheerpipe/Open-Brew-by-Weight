@@ -65,6 +65,8 @@ class OpenBrewByWeightLaMarzoccoService {
   // Control task only: never waits on mux_ — tryLocks, refreshes the
   // task-owned cache, and serves the last snapshot on contention.
   LaMarzoccoStatus statusPoll() const;
+  // What the last statusPoll() served, for the later readers of the same loop.
+  const LaMarzoccoStatus &polledStatus() const { return statusCache_; }
   // True when that served cache is older than the poll staleness bound.
   bool statusPollStale() const;
   LaMarzoccoCloudCall cloudCall() const;
@@ -444,6 +446,7 @@ class OpenBrewByWeightLaMarzoccoService {
   std::atomic<bool> apActive_{false};
   std::atomic<bool> shotActive_{false};
   std::atomic<bool> scaleConnecting_{false};
+  bool publishedScaleConnected_ = false;  // Network task only: what it last published.
   std::atomic<bool> observationActive_{false};
   std::atomic<bool> temperatureActive_{false};
   std::atomic<bool> powerActive_{false};

@@ -2660,6 +2660,69 @@ void r12b_discovery_clears_stale_connected_link_snapshot() {
   CHECK(!scaleAvailable());
 }
 
+// Searching for a scale publishes its idle state once, then only refreshes the
+// counters the Web UI reads, every 50 ms.
+void r12b2_searching_publishes_the_idle_link_once() {
+  resetHarness(false, true);
+  requestScaleBrewBeep(7);
+  scale.connected = false;
+  scale.scanning = true;
+  ScaleDiscoveryState discovery{hostMillis, 0, false, hostMillis, 0};
+  serviceScaleWorkerDiscovery(discovery);
+  const ScaleLinkSnapshot dropped = getScaleLinkSnapshot();
+  CHECK(dropped.state == ScaleLinkState::DISCONNECTED);
+  const uint32_t publishedAtMs = hostMillis;
+  scale.rejectedPackets = 3;
+  scale.reconnects = 2;
+  scale.disconnectReason = ScaleDisconnectReason::PACKET_TIMEOUT;
+  scale.bleDiagnostics.silenceSequence = 9;
+  while (hostMillis - publishedAtMs < SCALE_LINK_SNAPSHOT_INTERVAL_MS - 10) {
+    hostMillis += SCALE_WORKER_NO_SCALE_DELAY_MS;
+    serviceScaleWorkerDiscovery(discovery);
+    const ScaleLinkSnapshot idle = getScaleLinkSnapshot();
+    CHECK(idle.workerProgressAtMs == publishedAtMs);  // Nothing was published.
+    CHECK(idle.rejectedPackets == dropped.rejectedPackets);
+  }
+  hostMillis += SCALE_WORKER_NO_SCALE_DELAY_MS;
+  serviceScaleWorkerDiscovery(discovery);
+  const ScaleLinkSnapshot refreshed = getScaleLinkSnapshot();
+  CHECK(refreshed.workerProgressAtMs == hostMillis);
+  CHECK(refreshed.rejectedPackets == 3 && refreshed.reconnects == 2);
+  CHECK(refreshed.lastDisconnectReason ==
+        static_cast<uint8_t>(ScaleDisconnectReason::PACKET_TIMEOUT));
+  CHECK(refreshed.bleDiagnostics.silenceSequence == 9);
+  CHECK(refreshed.disconnectSequence == dropped.disconnectSequence);
+  // A connection attempt that ends is published on the next tick, also while
+  // the scale's radio silence holds the search.
+  for (const bool silenced : {false, true}) {
+    scale.connecting = true;
+    updateWorkerLinkState();
+    CHECK(getScaleLinkSnapshot().connecting);
+    scale.connecting = false;
+    scale.silenceArmed = silenced;
+    scale.silenceStartedAtMs = hostMillis;
+    serviceScaleWorkerDiscovery(discovery);
+    CHECK(!getScaleLinkSnapshot().connecting);
+    const uint32_t atMs = getScaleLinkSnapshot().workerProgressAtMs;
+    hostMillis += SCALE_WORKER_NO_SCALE_DELAY_MS;
+    serviceScaleWorkerDiscovery(discovery);
+    CHECK(getScaleLinkSnapshot().workerProgressAtMs == atMs);
+  }
+  scale.silenceArmed = false;
+  // The beep asked for before the drop is consumed, never played later.
+  uint32_t cycleId = 0;
+  CHECK(!takeScaleBrewBeep(cycleId));
+  setScaleConnected(true);
+  CHECK(!takeScaleBrewBeep(cycleId));
+  requestScaleBrewBeep(8);
+  CHECK(takeScaleBrewBeep(cycleId) && cycleId == 8);
+  CHECK(!takeScaleBrewBeep(cycleId));
+  requestScaleCompletionBeep();
+  requestScalePaddleReturnReminderBeep();
+  CHECK(takeScaleCompletionBeep() && !takeScaleCompletionBeep());
+  CHECK(takeScalePaddleReturnReminderBeep() && !takeScalePaddleReturnReminderBeep());
+}
+
 // The published scale level keeps its hysteresis across status publishes.
 void r12d_scale_signal_level_keeps_hysteresis_across_publishes() {
   resetHarness(false, true);
@@ -3112,8 +3175,14 @@ void r20f_reset_history_clear_waits_for_configuration_safe() {
   CHECK(!resetHistoryClearHeld);
   CHECK(maintenanceLease.active);
   CHECK(safetyResetStatus.resetHistoryCount == 1);
+  publishControlStatus();
+  CHECK(publishedControlStatus.resetHistoryCount == 1);
+  CHECK(publishedControlStatus.resetHistory[0].reasonCode ==
+        safetyResetStatus.resetHistory[0].reasonCode);
   finishHostMaintenance();
   CHECK(safetyResetStatus.resetHistoryCount == 0);
+  publishControlStatus();
+  CHECK(publishedControlStatus.resetHistoryCount == 0);
   CHECK(hostLastForwardedNetworkCommand.type ==
         WebCommandType::CLEAR_RESET_HISTORY);
   CHECK(hostLastForwardedNetworkCommand.resetHistoryUnsafeCount == 1);
@@ -9752,6 +9821,23 @@ void sp03_profile_explains_settling_failure_and_config_changes() {
                         static_cast<uint32_t>(IdleTareReason::FEATURE_DISABLED)));
   CHECK(!session.active && !getRelaySafetySnapshot().closed);
   scaleProfiler().hostStop(ScaleProfilerStopReason::USER, millis());
+}
+
+// The loop's link snapshot spares a second copy; the relay is still read now.
+void it00_idle_tare_takes_the_loops_link_and_a_live_relay() {
+  prepareIdleTare();
+  ScaleLinkSnapshot link = getScaleLinkSnapshot();
+  serviceIdleTare(&link);
+  CHECK(idleTare.eligibilityReason == IdleTareReason::NONE);
+  link.state = ScaleLinkState::DISCONNECTED;
+  serviceIdleTare(&link);
+  CHECK(idleTare.eligibilityReason == IdleTareReason::SCALE_UNAVAILABLE);
+  serviceIdleTare();
+  CHECK(idleTare.eligibilityReason == IdleTareReason::NONE);
+  link.state = ScaleLinkState::CONNECTED;
+  relaySafetyTripped = true;
+  serviceIdleTare(&link);
+  CHECK(idleTare.eligibilityReason == IdleTareReason::RELAY_BLOCKED);
 }
 
 void it01_placement_tares_once_independently() {
@@ -17827,9 +17913,23 @@ void f18_guard_early_rejection_matches_original_predicates() {
       noScaleShotGuardArmed = (mask & 32U) != 0;
       noScaleShotGuardHold = (mask & 64U) != 0;
       session.active = (mask & 128U) != 0;
-      for (uint8_t mode = 0; mode != 3; ++mode) {
+      // Mode, and no session override or one at either value for both switches.
+      for (unsigned variant = 0; variant != 27; ++variant) {
+        const auto mode = static_cast<uint8_t>(variant % 3);
         runtimeConfig.noScaleBbwMode = mode;
+        sessionQuickSettings = {};
+        const auto overrideSwitch = [](QuickSettingField field, unsigned choice) {
+          const auto index = static_cast<uint8_t>(field);
+          if (choice == 0) return;
+          sessionQuickSettings.mask |= static_cast<uint8_t>(1U << index);
+          sessionQuickSettings.value[index] = static_cast<uint8_t>(choice - 1);
+        };
+        overrideSwitch(QuickSettingField::BREW_BY_WEIGHT, variant / 3 % 3);
+        overrideSwitch(QuickSettingField::CUP_PROTECTION, variant / 9);
         const RuntimeConfig effective = effectiveRuntimeConfig();
+        CHECK(effectiveTimerOnly() == effective.timerOnly);
+        CHECK(cupRequiredToStart() == (effective.cupProtectionEnabled &&
+                                       effective.requireCupToStart && !effective.timerOnly));
         const bool oldNoScale = noScaleBbwEnabled(mode) && !effective.timerOnly &&
                                 !inputs.scaleUsable && noScaleShotGuardArmed;
         for (unsigned cup = 0; cup != 3; ++cup) {
@@ -28466,6 +28566,7 @@ const TestCase testCases[] = {
     {"R12f", r12f_first_weight_of_a_new_link_carries_its_generation},
     {"R12d", r12d_command_does_not_drain_buffered_weight},
     {"R12b", r12b_discovery_clears_stale_connected_link_snapshot},
+    {"R12b2", r12b2_searching_publishes_the_idle_link_once},
     {"R12c", r12c_connected_link_rssi_samples_and_clears},
     {"R12k", r12k_scale_battery_publishes_steps_and_clears},
     {"R12d", r12d_scale_signal_level_keeps_hysteresis_across_publishes},
@@ -28674,6 +28775,7 @@ const TestCase testCases[] = {
     {"CF04", cup_fsm_spike_does_not_place},
     {"CF05", cup_fsm_tare_does_not_change_state},
     {"CF10", cup_fsm_tared_zero_survives_guarded_start},
+    {"IT00", it00_idle_tare_takes_the_loops_link_and_a_live_relay},
     {"IT01", it01_placement_tares_once_independently},
     {"CW01", cw01_idle_mass_survives_coffee_and_snapshot_copy},
     {"CW02", cw02_start_outcome_and_later_tare_preserve_mass},

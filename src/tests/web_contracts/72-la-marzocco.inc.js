@@ -980,6 +980,20 @@ if (!laMarzoccoMachinePower.includes('LA_MARZOCCO_SCALE_OFF_WITH_MACHINE') ||
 }
 
 {
+  // One machine status read per control loop: only the readers after it in the
+  // same loop reuse it. The starts and the loop-gap audit read afresh.
+  const loopStart = firmwareCore.indexOf('void loop() {');
+  const refresh = firmwareCore.indexOf('serviceMachineIntegrationMachinePower(', loopStart);
+  const reused = ['machineIntegrationConfirmedOn(true)', 'machineIntegrationPowerState(true)'];
+  if (loopStart < 0 || refresh < 0 ||
+      reused.some((call) => firmwareCore.indexOf(call) < refresh ||
+          firmwareCore.split(call).length !== 2) ||
+      !firmwareCore.includes('machineIntegrationConfirmedOn() ? GAP_CONTEXT_MACHINE_ON')) {
+    throw new Error('Only the readers after the loop\'s machine status refresh may reuse it');
+  }
+}
+
+{
   // The effectively-off shortcut must consume the non-blocking poll and let
   // a stale cache count as unknown (not off), so a stretched holder fails
   // toward queueing the redundant, server-revalidated StandBy command.

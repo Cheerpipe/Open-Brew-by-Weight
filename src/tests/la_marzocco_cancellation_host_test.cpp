@@ -18,7 +18,8 @@
 // Only scheduling and transport are simulated; extracted service code is unchanged.
 static uint32_t testNowMs = 1000, performAdvanceMs = 0, lastWaitTicks = 0;
 uint32_t millis() { return testNowMs; }
-void xTaskNotifyGive(TaskHandle_t) {}
+static unsigned workerWakes = 0;
+void xTaskNotifyGive(TaskHandle_t) { ++workerWakes; }
 // The queue() mux-wait detector's emit path; uncontended waits never reach it.
 // It also records the unrecognized cleaning notice.
 static std::string cleaningTrace, powerTrace;
@@ -957,7 +958,9 @@ void LaMarzoccoCancellationTest::manualPowerGate() {
   // Turning the setting off drops the pending manual command and aborts it.
   service.powerActive_.store(true);
   service.abortRequested_.store(false);
+  workerWakes = 0;
   service.publishManualPower(false);
+  assert(workerWakes == 1);
   service.powerActive_.store(false);
   assert(!service.desiredPower_.present && service.abortRequested_.load() &&
          !service.powerRequestCurrent(pending, 3));

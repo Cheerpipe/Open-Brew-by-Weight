@@ -68,8 +68,12 @@ The optional Micra cloud service owns a low-priority core-0 worker so HTTPS and
 signature work never enters the scale or control task bodies. HTTPS uses the
 ESP-IDF asynchronous client contract: incomplete progress yields for one tick,
 rechecks the network/scale/shot gates, and retains one absolute 10-second
-operation deadline. The network manager publishes the current gate and wakes
-the cloud worker in the same activation. Only the cloud worker accesses or
+operation deadline. The network manager publishes the current gate in every
+activation and wakes the cloud worker in the same one when the Wi-Fi, setup
+network, shot, scale-connecting or scale-connected state changed. Requests,
+account and setting changes, maintenance and physical starts wake it
+themselves; what only the worker can notice (clock synchronization, the end of
+maintenance, a retry that comes due) waits at most for its 250 ms idle pass. Only the cloud worker accesses or
 destroys its HTTP/TLS client; cancellation is checked before and after each
 asynchronous progress call, so teardown cannot race an in-flight TLS read.
 The API-mode observer is due nominally every 30 seconds, and its four-attempt cycle
@@ -113,7 +117,9 @@ participate in scale acquisition/setup/quiet admission.
 
 The scale worker blocks on a task notification with a 1 ms timeout while
 connecting or while unlinked with queued commands, and 10 ms while linked or
-idle. Commands, policy changes and sound mailboxes notify it immediately. The
+idle. While it searches, it publishes a lost link on its next tick and then
+refreshes the published counters every 50 ms, as it does while linked.
+Commands, policy changes and sound mailboxes notify it immediately. The
 timeout remains the compatibility path for NimBLE frames and GAP/GATT state until
 the backend
 publishes its asynchronous wake edge; no protocol timeout depends solely on a

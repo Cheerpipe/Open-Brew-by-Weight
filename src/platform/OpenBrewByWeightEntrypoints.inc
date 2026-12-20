@@ -295,46 +295,50 @@ bool initializeHealthWorker() {
   return true;
 }
 
-void serviceHealthWorkerSample() {
+void receiveHealthWorkerSample() {
   HealthWorkerSample sample;
-  if (healthSampleQueue != nullptr &&
-      xQueueReceive(healthSampleQueue, &sample, 0) == pdTRUE) {
-    healthSnapshotVersion = sample.version;
-    healthSnapshotAtMs = sample.sampledAtMs;
-    healthSnapshotValid = sample.heapValid && sample.version != 0 &&
-        elapsedMs(sample.sampledAtMs) <= HEALTH_SAMPLE_STALE_MS;
-    freeHeapBytes = sample.heap.internalFree;
-    minimumFreeHeapBytes = sample.heap.internalMinimum;
-    largestFreeHeapBlockBytes = sample.heap.internalLargest;
-    internalHeapAllocatedBlocks = sample.heap.internalAllocatedBlocks;
-    internalHeapFreeBlocks = sample.heap.internalFreeBlocks;
-    internalHeapFragmentationPermille = sample.heap.internalFragmentationPermille;
-    psramSizeBytes = sample.heap.psramTotal;
-    psramFreeBytes = sample.heap.psramFree;
-    psramMinimumFreeBytes = sample.heap.psramMinimum;
-    psramLargestFreeBlockBytes = sample.heap.psramLargest;
-    bleRuntimeState = sample.bleRuntimeState;
-    bleRuntimeLastError = sample.bleRuntimeLastError;
-    bleRuntimeLastResetReason = sample.bleRuntimeLastResetReason;
-    bleRuntimeSyncGeneration = sample.bleRuntimeSyncGeneration;
-    bleRuntimeResetCount = sample.bleRuntimeResetCount;
-    bleRuntimeHostStackMinBytes = sample.bleRuntimeHostStackMinBytes;
-    hwmonSnapshot = sample.hwmon;
-    loopStackMinBytes =
-        static_cast<uint32_t>(uxTaskGetStackHighWaterMark(nullptr));
-    serviceHealthThresholdAlerts(healthIntervalMaxGapMs);
-    loopIntervalGapMs = healthIntervalMaxGapMs;
-    loopPhaseProfiler.publishIntervalGap(loopIntervalGapMs);
-    healthIntervalMaxGapMs = 0;
-    if (healthSnapshotValid && sample.restartRequested && !healthHeapRestartLatched &&
-        controlAllowsConfigurationNow() && !relayCircuitClosed()) {
-      healthHeapRestartLatched = true;
-      addDebugEvent(DebugCategory::SYSTEM, DebugCode::HEALTH_HEAP_RESTART,
-                    static_cast<int32_t>(freeHeapBytes),
-                    static_cast<int32_t>(largestFreeHeapBlockBytes));
-      requestSafeRestart();
-    }
+  if (xQueueReceive(healthSampleQueue, &sample, 0) != pdTRUE) return;
+  healthSnapshotVersion = sample.version;
+  healthSnapshotAtMs = sample.sampledAtMs;
+  healthSnapshotValid = sample.heapValid && sample.version != 0 &&
+      elapsedMs(sample.sampledAtMs) <= HEALTH_SAMPLE_STALE_MS;
+  freeHeapBytes = sample.heap.internalFree;
+  minimumFreeHeapBytes = sample.heap.internalMinimum;
+  largestFreeHeapBlockBytes = sample.heap.internalLargest;
+  internalHeapAllocatedBlocks = sample.heap.internalAllocatedBlocks;
+  internalHeapFreeBlocks = sample.heap.internalFreeBlocks;
+  internalHeapFragmentationPermille = sample.heap.internalFragmentationPermille;
+  psramSizeBytes = sample.heap.psramTotal;
+  psramFreeBytes = sample.heap.psramFree;
+  psramMinimumFreeBytes = sample.heap.psramMinimum;
+  psramLargestFreeBlockBytes = sample.heap.psramLargest;
+  bleRuntimeState = sample.bleRuntimeState;
+  bleRuntimeLastError = sample.bleRuntimeLastError;
+  bleRuntimeLastResetReason = sample.bleRuntimeLastResetReason;
+  bleRuntimeSyncGeneration = sample.bleRuntimeSyncGeneration;
+  bleRuntimeResetCount = sample.bleRuntimeResetCount;
+  bleRuntimeHostStackMinBytes = sample.bleRuntimeHostStackMinBytes;
+  hwmonSnapshot = sample.hwmon;
+  loopStackMinBytes =
+      static_cast<uint32_t>(uxTaskGetStackHighWaterMark(nullptr));
+  serviceHealthThresholdAlerts(healthIntervalMaxGapMs);
+  loopIntervalGapMs = healthIntervalMaxGapMs;
+  loopPhaseProfiler.publishIntervalGap(loopIntervalGapMs);
+  healthIntervalMaxGapMs = 0;
+  if (healthSnapshotValid && sample.restartRequested && !healthHeapRestartLatched &&
+      controlAllowsConfigurationNow() && !relayCircuitClosed()) {
+    healthHeapRestartLatched = true;
+    addDebugEvent(DebugCategory::SYSTEM, DebugCode::HEALTH_HEAP_RESTART,
+                  static_cast<int32_t>(freeHeapBytes),
+                  static_cast<int32_t>(largestFreeHeapBlockBytes));
+    requestSafeRestart();
   }
+}
+
+void serviceHealthWorkerSample() {
+  // One sample arrives every few seconds: the other loops build none.
+  if (healthSampleQueue != nullptr && uxQueueMessagesWaiting(healthSampleQueue) != 0)
+    receiveHealthWorkerSample();
   healthSnapshotValid =
       healthSnapshotValid &&
       elapsedMs(healthSnapshotAtMs) <= HEALTH_SAMPLE_STALE_MS;
@@ -1189,7 +1193,7 @@ void loop() {
   publishScaleKeepAwake(runtimeConfig.bookooKeepAwakeWhileMachineOn &&
                         !loopMachineBusy && !session.active &&
                         machineRunState() == MachineRunState::IDLE &&
-                        machineIntegrationConfirmedOn());
+                        machineIntegrationConfirmedOn(true));
   finishLoopPhase(LoopPhase::MACHINE_INTEGRATION);
   stateMachineTask();
   finishLoopPhase(LoopPhase::CONTROL_STATE_MACHINE);
@@ -1214,10 +1218,12 @@ void loop() {
   serviceControlCommandResult();
   serviceMaintenanceLease();
   finishLoopPhase(LoopPhase::COMMANDS_WEB);
-  // The iteration's link snapshot: it only selects the CPU power profile.
+  // The iteration's link snapshot and machine status: they only select the
+  // CPU power profile.
   servicePowerManagement(
       !wakeGestureConsumed &&
-      (powerIntention.turnedOn || powerIntention.turnedOff), loopScaleLink);
+      (powerIntention.turnedOn || powerIntention.turnedOff), loopScaleLink,
+      machineIntegrationPowerState(true));
   servicePendingResetHistoryClear();
   servicePendingPlannedRestart();
   serviceScheduledRestart();

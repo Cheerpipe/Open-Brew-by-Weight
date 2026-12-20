@@ -1558,8 +1558,9 @@ bool takeScaleBrewBeep(uint32_t &cycleId) {
     scaleBeepConnectionGeneration = 0;
   }
   portEXIT_CRITICAL(&scaleBeepMux);
+  if (!pending) return false;
   const ScaleLinkSnapshot link = getScaleLinkSnapshot();
-  return pending && link.state == ScaleLinkState::CONNECTED &&
+  return link.state == ScaleLinkState::CONNECTED &&
          connectionGeneration != 0 &&
          connectionGeneration == link.connectionGeneration &&
          !scalePowerOffBlocksGeneration(connectionGeneration);
@@ -1596,8 +1597,9 @@ bool takeScalePaddleReturnReminderBeep() {
     scalePaddleReturnReminderBeepConnectionGeneration = 0;
   }
   portEXIT_CRITICAL(&scaleBeepMux);
+  if (!pending) return false;
   const ScaleLinkSnapshot link = getScaleLinkSnapshot();
-  return pending && link.state == ScaleLinkState::CONNECTED &&
+  return link.state == ScaleLinkState::CONNECTED &&
          connectionGeneration != 0 &&
          connectionGeneration == link.connectionGeneration &&
          !scalePowerOffBlocksGeneration(connectionGeneration);
@@ -1631,8 +1633,9 @@ bool takeScaleCompletionBeep() {
     scaleCompletionBeepConnectionGeneration = 0;
   }
   portEXIT_CRITICAL(&scaleBeepMux);
+  if (!pending) return false;
   const ScaleLinkSnapshot link = getScaleLinkSnapshot();
-  return pending && link.state == ScaleLinkState::CONNECTED &&
+  return link.state == ScaleLinkState::CONNECTED &&
          connectionGeneration != 0 &&
          connectionGeneration == link.connectionGeneration &&
          !scalePowerOffBlocksGeneration(connectionGeneration);
@@ -1684,8 +1687,9 @@ bool takeScalePowerOff() {
     scalePowerOffConnectionGeneration = 0;
   }
   portEXIT_CRITICAL(&scaleBeepMux);
+  if (!pending) return false;
   const ScaleLinkSnapshot link = getScaleLinkSnapshot();
-  return pending && link.state == ScaleLinkState::CONNECTED &&
+  return link.state == ScaleLinkState::CONNECTED &&
          connectionGeneration != 0 &&
          connectionGeneration == link.connectionGeneration;
 }
@@ -2468,11 +2472,25 @@ struct ScaleDiscoveryState {
   bool connectAttemptSeriesActive = false;
   uint32_t scanSessionAtMs = 0;
   uint32_t scanLastAdvertAtMs = 0;
+  uint32_t linkPublishedAtMs = 0;
 };
+
+// Publishes the link while nothing is linked: at once while the last
+// publication still reads connected or connecting (a drop on a beep or command
+// path never refreshed it), otherwise at the linked snapshot's cadence, which
+// keeps the counters and BLE diagnostics of the Web UI fresh.
+static void publishIdleScaleLink(uint32_t &publishedAtMs) {
+  portENTER_CRITICAL(&scaleLinkMux);
+  const bool stale = scaleConnecting || scaleLinkState != ScaleLinkState::DISCONNECTED;
+  portEXIT_CRITICAL(&scaleLinkMux);
+  if (!stale && elapsedMs(publishedAtMs) < SCALE_LINK_SNAPSHOT_INTERVAL_MS) return;
+  publishedAtMs = millis();
+  updateWorkerLinkState();
+}
 
 void serviceScaleWorkerDiscovery(ScaleDiscoveryState &discovery) {
   auto &[lastScanCycleMs, lastConnectLogMs, connectAttemptSeriesActive, scanSessionAtMs,
-         scanLastAdvertAtMs] = discovery;
+         scanLastAdvertAtMs, linkPublishedAtMs] = discovery;
   const bool preferenceRestarted = applyScalePreferenceReset();
   if (preferenceRestarted) {
     connectAttemptSeriesActive = false;
@@ -2480,15 +2498,11 @@ void serviceScaleWorkerDiscovery(ScaleDiscoveryState &discovery) {
     scanLastAdvertAtMs = 0;
   }
   if (scale.communicationSilenced()) {
-    updateWorkerLinkState();
+    publishIdleScaleLink(linkPublishedAtMs);
     return;
   }
-  // Library drop can happen on a beep/command path that never refreshed the
-  // link snapshot. Clear CONNECTED before idle scan work so the UI cannot sit
-  // on "BLE connected" for the whole (indefinite) discovery session.
   if (!scale.isConnected() && !scale.isConnecting()) {
-    updateWorkerLinkState();
-    setScaleLinkState(ScaleLinkState::DISCONNECTED);
+    publishIdleScaleLink(linkPublishedAtMs);
   }
   if (applyScaleDiscoveryPause()) {
     return;
@@ -2522,7 +2536,6 @@ void serviceScaleWorkerDiscovery(ScaleDiscoveryState &discovery) {
   }
 
   if (scale.isScanning()) {
-    feedOrTripCurrentTaskWatchdog();
     const bool connected = scale.pollScan();
     char seenMac[PREFERRED_SCALE_MAC_CAPACITY] = {};
     char seenName[PREFERRED_SCALE_NAME_CAPACITY] = {};

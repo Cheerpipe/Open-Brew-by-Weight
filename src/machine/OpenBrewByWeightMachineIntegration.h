@@ -51,9 +51,9 @@ inline void noteMachineIntegrationActivity(uint32_t, HistoryType type, bool empt
 }
 inline void serviceMachineIntegrationMachinePower(uint32_t, bool, bool, bool, bool) {}
 inline MachinePower hostMachinePowerState = MachinePower::UNKNOWN;
-inline MachinePower machineIntegrationPowerState() { return hostMachinePowerState; }
+inline MachinePower machineIntegrationPowerState(bool = false) { return hostMachinePowerState; }
 inline bool hostMachineConfirmedOn = false;
-inline bool machineIntegrationConfirmedOn() { return hostMachineConfirmedOn; }
+inline bool machineIntegrationConfirmedOn(bool = false) { return hostMachineConfirmedOn; }
 inline bool hostMachineReportsPower = false;
 inline bool machineIntegrationReportsPower() { return hostMachineReportsPower; }
 inline uint32_t hostMachineTemperatureRequestCount = 0;
@@ -132,10 +132,12 @@ void serviceMachineIntegrationMachinePower(uint32_t now, bool scaleLinkUp,
 // The machine's assumed power state (confirmed state under any live
 // optimistic overlay) for the control task's power policy; UNKNOWN when the
 // integration cannot tell. Reads the cached status poll, never blocks.
-MachinePower machineIntegrationPowerState();
+// `alreadyPolled` reuses what serviceMachineIntegrationMachinePower() read in
+// this same loop; anything before it, or outside the loop, reads afresh.
+MachinePower machineIntegrationPowerState(bool alreadyPolled = false);
 // True only for a current ON observation: never stale, optimistic or
 // assumed. Control task only, like machineIntegrationPowerState().
-bool machineIntegrationConfirmedOn();
+bool machineIntegrationConfirmedOn(bool alreadyPolled = false);
 // Whether the integration is set up to observe the machine's power at all
 // (and so can ever confirm ON). Any task.
 bool machineIntegrationReportsPower();

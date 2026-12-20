@@ -656,6 +656,7 @@ void OpenBrewByWeightLaMarzoccoService::publishManualPower(bool enabled) {
   if (!cancel) return;
   if (powerActive_.load(std::memory_order_acquire))
     abortRequested_.store(true, std::memory_order_release);
+  if (task_ != nullptr) xTaskNotifyGive(task_);
   serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
                        "La Marzocco manual power request canceled: Machine control turned off");
 }
@@ -722,7 +723,13 @@ void OpenBrewByWeightLaMarzoccoService::publishNetworkState(bool staConnected,
       desiredPower_.retryAtMs = millis();
     }
   }
-  if (task_ != nullptr) xTaskNotifyGive(task_);
+  // Called every 50 ms: only a change wakes the worker. What it notices by
+  // itself (clock sync, the end of maintenance, retry deadlines) waits for its
+  // own idle pass.
+  const bool changed = wasSta != staConnected || wasAp != apActive || wasActive != shotActive ||
+      wasScale != scaleConnecting || publishedScaleConnected_ != scaleConnected;
+  publishedScaleConnected_ = scaleConnected;
+  if (changed && task_ != nullptr) xTaskNotifyGive(task_);
 }
 
 bool OpenBrewByWeightLaMarzoccoService::queueConnect(uint32_t requestId,
@@ -1213,6 +1220,8 @@ MachinePhysicalStartDisposition OpenBrewByWeightLaMarzoccoService::physicalStart
     applyPostedLocked();
     const auto disposition = physicalStartLocked(permit);
     mux_.unlock();
+    // It may have canceled a command or asked for a reading.
+    if (task_ != nullptr) xTaskNotifyGive(task_);
     return disposition;
   }
   // Contended edge, decided from the last locked backflush resolution
@@ -1225,6 +1234,7 @@ MachinePhysicalStartDisposition OpenBrewByWeightLaMarzoccoService::physicalStart
   if (!lastPollSnapshot_.busy()) return MachinePhysicalStartDisposition::NORMAL;
   if (powerActive_.load() || temperatureActive_.load())
     abortRequested_.store(true, std::memory_order_release);
+  if (task_ != nullptr) xTaskNotifyGive(task_);
   return MachinePhysicalStartDisposition::BLOCKED_CLEANING;
 }
 

@@ -13,6 +13,7 @@
 #include "OpenBrewByWeightBuildProfile.h"
 #include "OpenBrewByWeightCleaning.h"
 #include "OpenBrewByWeightShotCurveRecord.h"
+#include "OpenBrewByWeightResetHistory.h"
 #include "OpenBrewByWeightSafety.h"
 #include "OpenBrewByWeightHwmon.h"
 #include "OpenBrewByWeightBbwTypes.h"
