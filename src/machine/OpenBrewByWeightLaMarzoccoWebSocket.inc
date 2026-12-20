@@ -421,14 +421,14 @@ void OpenBrewByWeightLaMarzoccoService::websocketEvent(void *context, const char
 
 void OpenBrewByWeightLaMarzoccoService::serviceWebSocket() {
   static_assert(sizeof(WebSocketBuffer) <= 24 * 1024);
-  LaMarzoccoPersistedSettings settings;
+  // The account is copied only to connect or renew, not on every pass.
+  bool observing, selected;
   {
     TaskLockGuard lock(mux_);
-    settings = config_;
+    observing = config_.accountConfigured && (config_.options & LA_MARZOCCO_OBSERVE_STATE) != 0;
+    selected = observing &&
+        config_.connectionType == static_cast<uint8_t>(LaMarzoccoConnectionType::WEBSOCKET);
   }
-  const bool selected = settings.accountConfigured &&
-      (settings.options & LA_MARZOCCO_OBSERVE_STATE) != 0 &&
-      settings.connectionType == static_cast<uint8_t>(LaMarzoccoConnectionType::WEBSOCKET);
   LaMarzoccoError gate = LaMarzoccoError::NONE;
   const bool maintenance = outboundMaintenance.load();
   const bool admitted = selected && websocketAdmitted() && networkEligible(gate, true);
@@ -436,8 +436,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceWebSocket() {
     {
       TaskLockGuard lock(mux_);
       if (maintenance) {
-        powerState_.hold(published_, settings.accountConfigured &&
-            (settings.options & LA_MARZOCCO_OBSERVE_STATE) != 0, millis());
+        powerState_.hold(published_, observing, millis());
         if (websocket_ && websocket_->client && websocket_->stamp.epoch == observationFence_.epoch)
           ++observationFence_.epoch;
         if (!websocketStatus_.pauseAtMs) websocketStatus_.pauseAtMs =
@@ -455,7 +454,6 @@ void OpenBrewByWeightLaMarzoccoService::serviceWebSocket() {
     // A network that comes back is retried at once, from the first delay.
     websocketStatus_.retryAtMs = 0;
     if (websocket_) websocket_->attempts = 0;
-    wipeLaMarzoccoSettings(settings);
     return;
   }
   uint32_t now = millis();
@@ -500,14 +498,20 @@ void OpenBrewByWeightLaMarzoccoService::serviceWebSocket() {
       // The open subscription survives token renewal: only HTTPS needs the new
       // token, so renew in place instead of reconnecting and re-reading.
       if (!park && work_ && la_marzocco_timing::accessTokenRefreshDue(now - work_->accessTokenIssuedAtMs) &&
-          tickReached(now, websocket_->renewRetryAtMs) &&
-          !ensureSession(settings, false))
-        websocket_->renewRetryAtMs = millis() + la_marzocco_timing::kExhaustedCooldownMs;
+          tickReached(now, websocket_->renewRetryAtMs)) {
+        LaMarzoccoPersistedSettings settings;
+        {
+          TaskLockGuard lock(mux_);
+          settings = config_;
+        }
+        if (!ensureSession(settings, false))
+          websocket_->renewRetryAtMs = millis() + la_marzocco_timing::kExhaustedCooldownMs;
+        wipeLaMarzoccoSettings(settings);
+      }
       if (streaming && now - connectedAtMs >= 30000) {
         websocket_->attempts = 0;
         websocketAuthRecoveries_ = 0;
       }
-      wipeLaMarzoccoSettings(settings);
       return;
     }
     const bool auth = websocket_->authFailed.load(std::memory_order_acquire);
@@ -543,18 +547,13 @@ void OpenBrewByWeightLaMarzoccoService::serviceWebSocket() {
     TaskLockGuard lock(mux_);
     websocketStatus_.state = LaMarzoccoSocketState::AUTH_ERROR;
     websocketStatus_.reason = "authentication";
-    wipeLaMarzoccoSettings(settings);
     return;
   }
-  if (retryAtMs && !tickReached(now, retryAtMs)) {
-    wipeLaMarzoccoSettings(settings);
-    return;
-  }
+  if (retryAtMs && !tickReached(now, retryAtMs)) return;
   if (!websocketAdmitted(true)) {
     TaskLockGuard lock(mux_);
     websocketStatus_.state = LaMarzoccoSocketState::PAUSED;
     websocketStatus_.reason = shotTransportPaused() ? "shot" : "scale";
-    wipeLaMarzoccoSettings(settings);
     return;
   }
   if (!websocket_) {
@@ -565,7 +564,6 @@ void OpenBrewByWeightLaMarzoccoService::serviceWebSocket() {
       websocketStatus_.state = LaMarzoccoSocketState::BACKOFF;
       websocketStatus_.reason = "allocation_failed";
       websocketStatus_.retryAtMs = millis() + la_marzocco_timing::kExhaustedCooldownMs;
-      wipeLaMarzoccoSettings(settings);
       return;
     }
     new (buffer) WebSocketBuffer{};
@@ -574,8 +572,10 @@ void OpenBrewByWeightLaMarzoccoService::serviceWebSocket() {
     websocketStatus_.retainedBytes = sizeof(WebSocketBuffer);
     websocketStatus_.workspaceExternal = pointerIsExternal(buffer);
   }
+  LaMarzoccoPersistedSettings settings;
   {
     TaskLockGuard lock(mux_);
+    settings = config_;
     websocketStatus_.state = LaMarzoccoSocketState::AUTHENTICATING;
   }
   bool renewed = false;

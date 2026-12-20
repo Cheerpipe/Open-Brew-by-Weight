@@ -101,6 +101,27 @@ struct LaMarzoccoAdmissionTest {
                              (service.desiredPower_.present ? 4 : 0) + (retried ? 8 : 0));
   }
 
+  // Published every 50 ms, the facts wake the worker when one of them changed
+  // and never again for the same ones. Bits 0-4: the new Wi-Fi, setup network,
+  // shot, scale connecting and scale connected; 5-9: the previous ones.
+  static void wakesOnChangesOnly() {
+    for (unsigned i = 0; i < 1U << 10; ++i) {
+      Service service;
+      account(service);
+      const auto publish = [&service](unsigned facts) {
+        outboundScaleConnected.store(bit(facts, 4));
+        workerWakes = 0;
+        service.publishNetworkState(bit(facts, 0), bit(facts, 1), bit(facts, 2), bit(facts, 3));
+        return workerWakes;
+      };
+      (void)publish(i >> 5);
+      assert(publish(i >> 5) == 0);
+      assert(publish(i & 31U) == ((i & 31U) != i >> 5 ? 1U : 0U));
+      assert(publish(i & 31U) == 0);
+      clearGates();
+    }
+  }
+
   // What the worker starts with everything queued that bits 9-11 name: an
   // owner read, a preset setting, a power command. Bits 0-8 are the facts.
   static char starts(unsigned i, bool cleaning) {
@@ -175,6 +196,7 @@ struct LaMarzoccoAdmissionTest {
   }
 
   static void run() {
+    wakesOnChangesOnly();
     table("command eligibility", 1U << 10, [](unsigned i) { return eligible(i, false); });
     table("observation eligibility", 1U << 10, [](unsigned i) { return eligible(i, true); });
     table("network change effects", 1U << 11, cancels);

@@ -446,6 +446,7 @@ class OpenBrewByWeightLaMarzoccoService {
   std::atomic<bool> apActive_{false};
   std::atomic<bool> shotActive_{false};
   std::atomic<bool> scaleConnecting_{false};
+  bool publishedScaleConnected_ = false;  // Network task only: what it last published.
   std::atomic<bool> observationActive_{false};
   std::atomic<bool> temperatureActive_{false};
   std::atomic<bool> powerActive_{false};

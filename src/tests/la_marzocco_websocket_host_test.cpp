@@ -22,7 +22,8 @@ static std::atomic<uint64_t> now{1000};
 static std::atomic<unsigned> timerReads{0};
 uint32_t millis() { return static_cast<uint32_t>(now); }
 int64_t esp_timer_get_time() { ++timerReads; return static_cast<int64_t>(now * 1000); }
-void xTaskNotifyGive(TaskHandle_t) {}
+static unsigned workerWakes = 0;
+void xTaskNotifyGive(TaskHandle_t) { ++workerWakes; }
 static bool callback = false, locked = false;
 static unsigned stops = 0, destroys = 0;
 static std::string transmitted;
@@ -1470,6 +1471,30 @@ struct LaMarzoccoWebSocketTest {
     assert(service.physicalStart(nullptr) == MachinePhysicalStartDisposition::NORMAL);
     assert(service.currentStatus().assumedPower == LaMarzoccoAssumedPower::ON_STALE);
   }
+  // A paddle press may cancel a command or ask for a reading: the worker hears
+  // of it at once, also when the press could not take the lock.
+  static void physicalStartWakesWorker() {
+    OpenBrewByWeightLaMarzoccoService service;
+    service.task_ = &service;
+    workerWakes = 0;
+    (void)service.physicalStart(nullptr);
+    assert(workerWakes == 1);
+    service.lastPollSnapshot_.valid = true;
+    service.lastPollSnapshot_.phase = MachineBackflushPhase::ACTIVE;
+    assert(service.lastPollSnapshot_.busy());
+    service.powerActive_.store(true);
+    std::atomic<bool> held{false}, release{false};
+    std::thread holder([&] {
+      TaskLockGuard lock(service.mux_);
+      held.store(true);
+      while (!release.load()) std::this_thread::yield();
+    });
+    while (!held.load()) std::this_thread::yield();
+    assert(service.physicalStart(nullptr) == MachinePhysicalStartDisposition::BLOCKED_CLEANING);
+    assert(workerWakes == 2 && service.abortRequested_.load());
+    release.store(true);
+    holder.join();
+  }
   static void statusPollCache() {
     now = 1000;
     OpenBrewByWeightLaMarzoccoService service;
@@ -2769,6 +2794,7 @@ int main() {
   openbrewbyweight::LaMarzoccoWebSocketTest::setupAdmissionAndBackoff();
   openbrewbyweight::LaMarzoccoWebSocketTest::backflushWaitAttribution();
   openbrewbyweight::LaMarzoccoWebSocketTest::statusPollCache();
+  openbrewbyweight::LaMarzoccoWebSocketTest::physicalStartWakesWorker();
   openbrewbyweight::LaMarzoccoWebSocketTest::apiFailureHoldsLastReading();
   openbrewbyweight::LaMarzoccoWebSocketTest::backflushForcedMissDuringEpisode();
   openbrewbyweight::LaMarzoccoWebSocketTest::backflushForcedMissAfterConsume();
