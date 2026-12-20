@@ -92,6 +92,9 @@
       'The network task persists access state only through the shared flash-write gate');
   assert.ok(service.includes('webAccessRetryAtMs_ != 0 &&') && service.includes('webAccessRetryAtMs_ = 0;'),
       'A save retry must not stall saving once millis() passes 2^31');
+  assert.ok(service.indexOf('if (!dirty) {') > 0 &&
+      service.indexOf('if (!dirty) {') < service.indexOf('WebAccessStored stored;'),
+      'A pass with nothing to save must not copy the sessions');
   assert.ok(network.includes('passwordKeepRequestId_ == command.requestId'),
       'Only the request that captured a session keeps it');
   assert.ok(fs.readFileSync(path.join(sketchDir, 'OpenBrewByWeightDurableStores.h'), 'utf8')
