@@ -1471,6 +1471,32 @@ struct LaMarzoccoWebSocketTest {
     assert(service.physicalStart(nullptr) == MachinePhysicalStartDisposition::NORMAL);
     assert(service.currentStatus().assumedPower == LaMarzoccoAssumedPower::ON_STALE);
   }
+  // The companion's refusal of the account and each state it forwards can end a
+  // command's wait, so they wake the worker like a socket event; nothing else
+  // would before that wait's 10 s deadline.
+  static void companionNewsWakesWorker() {
+    now = 1000;
+    OpenBrewByWeightLaMarzoccoService service;
+    direct(service);
+    link(service);
+    route(service);
+    service.task_ = &service;
+    workerWakes = 0;
+    assert(frame(service, LaMarzoccoCompanionStateKind::PUSH, kStandby));
+    assert(workerWakes == 1);
+    assert(!frame(service, LaMarzoccoCompanionStateKind::PUSH, "{}") && workerWakes == 1);
+    // A command waiting for its answer ends with the route, not at its deadline.
+    service.ensureWorkBuffer();
+    notifyHook = [&] {
+      if (!service.companionOutbox().commandId) return;
+      notifyHook = nullptr;
+      service.companionCredentials(service.companionOutbox().credentialsGeneration, false);
+      assert(workerWakes == 2);
+    };
+    assert(!service.companionCommand(LaMarzoccoCompanionCommandOp::STEAM, 1) && !notifyHook);
+    assert(service.companionRouteStatus().route == LaMarzoccoCompanionRoute::DIRECT);
+    finish(service);
+  }
   // A paddle press may cancel a command or ask for a reading: the worker hears
   // of it at once, also when the press could not take the lock.
   static void physicalStartWakesWorker() {
@@ -2795,6 +2821,7 @@ int main() {
   openbrewbyweight::LaMarzoccoWebSocketTest::backflushWaitAttribution();
   openbrewbyweight::LaMarzoccoWebSocketTest::statusPollCache();
   openbrewbyweight::LaMarzoccoWebSocketTest::physicalStartWakesWorker();
+  openbrewbyweight::LaMarzoccoWebSocketTest::companionNewsWakesWorker();
   openbrewbyweight::LaMarzoccoWebSocketTest::apiFailureHoldsLastReading();
   openbrewbyweight::LaMarzoccoWebSocketTest::backflushForcedMissDuringEpisode();
   openbrewbyweight::LaMarzoccoWebSocketTest::backflushForcedMissAfterConsume();

@@ -509,6 +509,14 @@ for (const id of ['laMarzoccoSignIn', 'laMarzoccoBusy', 'laMarzoccoSteps', 'laMa
           quality === 'current' && policy !== 'connection' ? 'stale' : quality);
     }
   }
+  // A poll renews the sample every 30 s, its freshness; the page learns the new
+  // age up to 4 s later and must not call that sample stale meanwhile.
+  for (const [sinceMs, shown] of [[33000, 'current'], [34000, 'stale']]) {
+    context.laMarzoccoDiagnosticStatus = {sampleValid: true, sampleAgeMs: 0,
+      receivedAtMs: 3600100 - sinceMs, freshnessMs: 30000, freshnessPolicy: 'time', quality: 'current'};
+    vm.runInContext('renderLaMarzoccoDiagnostic()', context);
+    assert.strictEqual(nodes.get('dLaMarzoccoQuality').textContent, shown);
+  }
   // Boiler readiness rendering: raw state, qualifier, locally computed
   // remaining estimate, and derived water. Date.now() is fixed at 3600100 ms,
   // so a readyAt 3720100 ms is 120 s ahead.

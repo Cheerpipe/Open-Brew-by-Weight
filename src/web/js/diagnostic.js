@@ -807,8 +807,12 @@ function renderLaMarzoccoDiagnostic() {
   const age = lm.sampleValid
       ? (lm.sampleAgeMs || 0) + Math.max(0, Date.now() - lm.receivedAtMs)
       : 0,
+    // The firmware marks an old sample itself; this covers frames that stopped
+    // coming, past the 4 s a new sample's age takes to arrive.
     stale =
-      lm.freshnessPolicy !== "connection" && lm.quality === "current" && age >= lm.freshnessMs,
+      lm.freshnessPolicy !== "connection" &&
+      lm.quality === "current" &&
+      age >= lm.freshnessMs + 4e3,
     power = lm.powerState,
     source = {
       api: "API",

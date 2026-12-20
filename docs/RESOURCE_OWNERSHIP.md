@@ -204,8 +204,10 @@ The webhook worker keeps a dequeued event pending while the configured shot
 gate is closed; stop-after-drain includes that locally held event. The worker
 reads its queue and state under the state mutex and takes the lifecycle mutex
 only to end a disabled test drain, so a control enqueue never fails on worker
-contention. An empty 50 ms queue wait is followed by the drain check without
-an additional 25 ms delay. The 25 ms gated wait and the gate check before starting delivery remain;
+contention. With nothing queued it waits up to 250 ms on the queue, whether the
+gate is open or closed, and an event ends that wait; the drain check follows
+without an additional delay. An event held by the gate or a retry is checked
+every 25 ms, and the gate check before starting delivery remains;
 delivery checks admission between asynchronous progress calls and after the
 final call. Each call blocks at most 25 ms, except before the request headers
 are sent: ESP-IDF 6.1 reports a plain-HTTP asynchronous connect as established
