@@ -320,6 +320,7 @@ class OpenBrewByWeightOta {
   // A discarded or failed session's journal awaits erasure: discard and
   // SAFETY_LOST can happen during a pour, when flash erases are not allowed.
   bool journalStale_ OBBW_GUARDED_BY(mutex_) = false;
+  uint32_t journalRetryAtMs_ OBBW_GUARDED_BY(mutex_) = 0;  // 0: at once.
   OtaBootStatus bootStatus_ OBBW_GUARDED_BY(mutex_);
   uint32_t bootLastAttemptMs_ OBBW_GUARDED_BY(mutex_) = 0;
   bool bootAttempted_ OBBW_GUARDED_BY(mutex_) = false;

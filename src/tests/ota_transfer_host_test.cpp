@@ -227,6 +227,37 @@ void testAbandonedSessionExpiresAndErasesLazily() {
   CHECK(persistence_host::records.empty());
 }
 
+// A removal that fails is tried again every 5 s, not on every network pass; a
+// new session still clears the record at once.
+void testFailedJournalRemovalWaitsBeforeRetrying() {
+  for (const bool wraps : {false, true}) {
+    reset();
+    auto ota = OtaHostTestAccess::fresh();
+    Image image;
+    uint32_t now = wraps ? UINT32_MAX - 2000U : hostMillis;
+    CHECK(ota->createSession(image.identity, now) == OtaResult::OK);
+    ota->discard();
+    g_hostFlashIoMutexAvailable = false;
+    const uint32_t before = ota->snapshot().journalFailures;
+    for (uint32_t pass = 0; pass < 100; ++pass, now += 50)
+      ota->expireSession(now, true, false);
+    CHECK(ota->snapshot().journalFailures == before + 1);
+    now += 50;
+    ota->expireSession(now, true, false);
+    CHECK(ota->snapshot().journalFailures == before + 2);
+    g_hostFlashIoMutexAvailable = true;
+    ota->expireSession(now + 50, true, false);
+    CHECK(!persistence_host::records.empty());
+    ota->expireSession(now + 5050, true, false);
+    CHECK(persistence_host::records.empty());
+    // A later leftover is removed on its first pass again.
+    CHECK(ota->createSession(image.identity, now) == OtaResult::OK);
+    ota->discard();
+    ota->expireSession(now + 5100, true, false);
+    CHECK(persistence_host::records.empty());
+  }
+}
+
 void testStaleTickDoesNotExpireFreshSession() {
   // The network task samples `now` before a range ends and refreshes activity.
   reset();
@@ -394,6 +425,7 @@ int main() {
   testSafetyAndFatalFailures();
   testCheckpointRecovery();
   testAbandonedSessionExpiresAndErasesLazily();
+  testFailedJournalRemovalWaitsBeforeRetrying();
   testStaleTickDoesNotExpireFreshSession();
   testNewSessionClearsStaleJournal();
   testJournalFailureHasDistinctResult();
