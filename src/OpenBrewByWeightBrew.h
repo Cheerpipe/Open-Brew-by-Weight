@@ -114,7 +114,6 @@ void updateCutPrediction(WeightSample sample) {
   shot.expectedEndS = NO_CUT_PREDICTION_S;
   int32_t shotMs = 0;
   corridor::CorridorState &cut = session.cut;
-  cut.crossingValid = false;
   const int32_t weightDg = gramsToDg(sample.weightG);
   if (!shotTimeAtMs(sample.atMs, shotMs) ||
       cut.rate.push({shotMs, weightDg}) !=
@@ -128,12 +127,13 @@ void updateCutPrediction(WeightSample sample) {
     addDebugEvent(DebugCategory::SCALE, DebugCode::CHANNELING_DETECTED,
                   cut.rate.rawX100, shotMs);
   }
-  cut.crossingValid = corridor::crossingMs(cut.params, {shotMs, weightDg},
-                                          cut.lead(cut.rate.rateX100), cut.crossingMs);
-  if (cut.crossingValid && cut.crossingMs < cut.params.wallMs) {
-    shot.expectedEndS = static_cast<float>(cut.crossingMs) / 1000.0f;
+  int32_t crossingMs = 0;
+  if (corridor::crossingMs(cut.params, {shotMs, weightDg}, cut.lead(cut.rate.rateX100),
+                           crossingMs) &&
+      crossingMs < cut.params.wallMs) {
+    shot.expectedEndS = static_cast<float>(crossingMs) / 1000.0f;
   }
-  // Read-only shot-end prediction for the hero tint (never actuates).
+  // Shot-end prediction: the hero tint, and the arrival a scale loss acts on.
   {
     const uint32_t uptime = millis();
     predictor::PredictorInputs in;
@@ -837,7 +837,6 @@ corridor::LossDeadline idleScaleLossDeadline(const ShotPreset &preset) {
   p.wallMs = static_cast<int32_t>(preset.operationalWallMs);
   corridor::LossInputs in;
   in.fixedMs = preset.scaleLossFixedMs;
-  in.beforeFirstDrops = true;
   in.history = session.active ? session.cut.history : presetShotHistory(preset).arrivals;
   return corridor::lossDeadline(p, in);
 }
@@ -857,8 +856,8 @@ void armAutoToManualGuardForAutomaticBrew() {
     enforceScaleLossBackup();
 }
 
-// First applicable: the preset's fixed time, cut now, a projection from the
-// last valid flow (<= 3 s ahead), recent shots, or the window midpoint;
+// The preset's fixed time, or else recent shots (the window midpoint without
+// them) giving way to the predictor's last trusted arrival as the cup fills;
 // clamped to [max(last sample, delay), wall] and fired at that command time.
 void enforceScaleLossBackup() {
   if (!session.autoToManualGuardArmed || session.autoToManualGuardEnforced) return;
@@ -870,13 +869,12 @@ void enforceScaleLossBackup() {
   in.lastSampleMs = nowMs;
   if (session.hasWeightAnchor) shotTimeAtMs(session.lastAcceptedWeightAtMs, in.lastSampleMs);
   in.fixedMs = session.config.scaleLossFixedMs;
-  in.beforeFirstDrops = !session.firstDropObserved;
-  in.crossingValid = cut.crossingValid;
-  in.crossingMs = cut.crossingMs;
+  in.arrivalMs = session.predictor.arrivalMs;
+  in.arrivalWeightDg = session.predictor.arrivalWeightDg;
   in.history = cut.history;
   const corridor::LossDeadline deadline = corridor::lossDeadline(cut.params, in);
   session.scaleLossSource = static_cast<uint8_t>(deadline.source);
-  session.scaleLossBlind = !cut.crossingValid;
+  session.scaleLossBlind = in.arrivalMs < 0;
   session.autoToManualGuardDeadlineAtMs =
       millis() + static_cast<uint32_t>(deadline.deadlineMs - nowMs);
   session.autoToManualGuardEnforced = true;

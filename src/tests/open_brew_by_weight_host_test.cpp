@@ -22590,6 +22590,112 @@ void sp16_display_waits_for_the_first_learned_node() {
   CHECK(learnedFrom >= 90 && learnedFrom < 110);  // 25 % and the seeding second
 }
 
+// The arrival the scale-loss backup acts on: the live forecast once it can be
+// trusted, kept while nothing newer can.
+void sp17_trusted_arrival_is_latched() {
+  corridor::CorridorState cut = spArmed();
+  predictor::ShotPredictor pr;
+  predictor::PredictorInputs in;
+  in.cut = &cut;
+  in.autoMode = in.scaleOk = true;
+  in.firstDropMs = 5200;
+  const auto feed = [&](int32_t t, int32_t w) {
+    CHECK(cut.rate.push({t, w}) == corridor::RateEstimator::Result::ACCEPTED);
+    in.nowMs = t;
+    in.weightDg = w;
+    predictor::updateShotPredictor(pr, in);
+  };
+  // Young: a forecast for display may exist, a trusted arrival does not.
+  for (int t = 5200; t < 7200; t += 100) {
+    feed(t, spGreenW(t));
+    CHECK(pr.arrivalMs == -1);
+  }
+  for (int t = 7200; t <= 16000; t += 100) feed(t, spGreenW(t));
+  CHECK(pr.fcTms > 16000 && pr.arrivalMs == pr.fcTms && pr.arrivalWeightDg == spGreenW(16000));
+  // A manual or suspended shot updates nothing.
+  const int32_t trusted = pr.arrivalMs, weight = pr.arrivalWeightDg;
+  in.autoMode = false;
+  feed(16100, spGreenW(16100));
+  CHECK(pr.arrivalMs == trusted && pr.arrivalWeightDg == weight);
+  in.autoMode = true;
+  feed(16200, spGreenW(16200));
+  CHECK(pr.arrivalWeightDg == spGreenW(16200));
+  // A step no flow explains makes it young again: the last one stays.
+  const int32_t before = pr.arrivalMs;
+  predictor::ShotPredictor lifted = pr;
+  in.nowMs = 16300;
+  in.weightDg = spGreenW(16200) - 30;
+  predictor::updateShotPredictor(lifted, in);
+  CHECK(lifted.arrivalMs == before && lifted.arrivalWeightDg == spGreenW(16200));
+  // So does a flow that stalls, once it is too slow to predict anything.
+  const int stalledAt = spGreenW(16200);
+  for (int t = 16300; t <= 25000; t += 100) feed(t, stalledAt);
+  CHECK(cut.rate.rateX100 < corridor::MIN_PREDICTION_RATE_X100 && pr.fcTms == -1);
+  CHECK(pr.arrivalMs >= before && pr.arrivalMs <= cut.params.wallMs);
+  predictor::armShotPredictor(pr);
+  CHECK(pr.arrivalMs == -1 && pr.arrivalWeightDg == 0);
+
+  // Two readings a second of a fast pour: 1.9 g between them is coffee, not an
+  // artifact, while 2.5 g is more than any flow pours.
+  corridor::CorridorState sparse = spArmed();
+  in.cut = &sparse;
+  int32_t updatedAt = 5000;
+  for (int t = 5500; t <= 11000; t += 500) {
+    const int32_t w = (t - 5200) * 38 / 1000;
+    if (sparse.rate.push({t, w}) != corridor::RateEstimator::Result::ACCEPTED) continue;
+    in.nowMs = t;
+    in.weightDg = w;
+    in.sampleDtMs = t - updatedAt;
+    updatedAt = t;
+    predictor::updateShotPredictor(pr, in);
+  }
+  CHECK(updatedAt > 10000 && pr.guardOkSinceMs != 0);
+  CHECK(pr.arrivalMs > 11000 && pr.arrivalMs < 16000);
+  const int32_t steady = pr.arrivalMs;
+  in.nowMs = updatedAt + 500;
+  in.weightDg += 25;
+  in.sampleDtMs = 500;
+  predictor::updateShotPredictor(pr, in);
+  CHECK(pr.guardOkSinceMs == 0 && pr.arrivalMs == steady);
+}
+
+// "Never arrives" needs the cut law's own crossing to agree.
+void sp18_never_arriving_needs_the_linear_crossing() {
+  predictor::PredictorInputs in;
+  in.autoMode = in.scaleOk = true;
+  in.firstDropMs = 5200;
+  // 2.2 g/s falling by 0.15 g/s each second: the acceleration says the target
+  // is out of reach, while at the flow of the moment it is seconds away.
+  corridor::CorridorState cut = spArmed();
+  predictor::ShotPredictor pr;
+  in.cut = &cut;
+  int refuted = 0;
+  for (int t = 5200; t <= 14500; t += 100) {
+    const double s = (t - 5200) / 1000.0;
+    in.nowMs = t;
+    in.weightDg = static_cast<int32_t>(lround(10 * (2.2 * s - 0.075 * s * s)));
+    CHECK(cut.rate.push({t, in.weightDg}) == corridor::RateEstimator::Result::ACCEPTED);
+    predictor::updateShotPredictor(pr, in);
+    if (pr.arrivalMs < 0 || pr.fcTms >= 0) continue;
+    int32_t linear = 0;
+    CHECK(corridor::crossingMs(cut.params, {t, in.weightDg}, cut.lead(cut.rate.rateX100), linear));
+    CHECK(pr.arrivalMs == linear);
+    if (linear < cut.params.wallMs) ++refuted;
+  }
+  CHECK(refuted > 0);
+  // A steady 0.5 g/s is out of reach either way.
+  corridor::CorridorState slow = spArmed();
+  predictor::ShotPredictor never;
+  in.cut = &slow;
+  for (int t = 5200; t <= 20000; t += 100) {
+    in.nowMs = t;
+    in.weightDg = (t - 5200) / 200;
+    CHECK(slow.rate.push({t, in.weightDg}) == corridor::RateEstimator::Result::ACCEPTED);
+    predictor::updateShotPredictor(never, in);
+  }
+  CHECK(never.fcTms == -1 && never.arrivalMs == slow.params.wallMs);
+}
+
 void fw01_median_final_weight_filters_dip() {
   // Post-stop drip tail with one -1.9 g dip constituent: the median of the
   // last five plausible samples swallows it, and learning consumes the
@@ -25873,54 +25979,72 @@ void ch01_channeling_caps_the_cut_line_at_the_target() {
   CHECK(cutLineNowDg() == session.cut.params.goalDg);
 }
 
-// Scale-loss backup v2 (plan §4.9): the deadline regime chosen at the loss.
+// Scale-loss backup (plan §4.9): the deadline chosen at the loss.
 int32_t scaleLossDeadlineShotMsForTest() {
   int32_t nowMs = 0;
   shotTimeAtMs(millis(), nowMs);
   return nowMs + static_cast<int32_t>(session.autoToManualGuardDeadlineAtMs - millis());
 }
 
-void sl01_scale_loss_regimes() {
-  // R1: a valid flow projects the cut at most 3 s ahead.
+void startScaleLossShot() {
   resetHarness(false, true);
   reachReadyFromBoot();
   startCycle();
   advanceToBrew();
-  session.firstDropObserved = true;
-  float weight = 10.0f;
-  for (unsigned i = 0; i < 40; ++i) {
-    hostMillis += 100;
-    markScaleWorkerProgress();
-    publishWeight(weight += 0.5f);  // 5 g/s, ends at 30 g
-  }
-  const bool projectable = session.cut.crossingValid;
-  const int32_t projected = session.cut.crossingMs;
+}
+
+// Pours at a steady flow, ten readings a second, until the cup holds weightG.
+void pourTo(float weightG, float gPerS = 1.6f) {
+  float weight = session.hasWeightAnchor ? fmaxf(session.lastAcceptedWeightG, 0.0f) : 0.0f;
+  while (weight < weightG - 0.001f) idleWeight(weight = fminf(weight + gPerS / 10.0f, weightG), 100);
+  CHECK(session.active && session.weightControlState == WeightControlState::ACTIVE);
+}
+
+void loseScaleForTest() {
   setScaleConnected(false);
   loop();
+  CHECK(session.weightControlState == WeightControlState::SUSPENDED);
   CHECK(session.autoToManualGuardEnforced);
-  CHECK(projectable);
-  CHECK(session.scaleLossSource == static_cast<uint8_t>(corridor::LossSource::PROJECTION));
+}
+
+bool scaleLossSourceIs(corridor::LossSource source) {
+  return session.scaleLossSource == static_cast<uint8_t>(source);
+}
+
+int32_t windowMidpointForTest() {
+  return (session.cut.params.fastBeforeMs + session.cut.params.slowAfterMs) / 2;
+}
+
+void sl01_scale_loss_regimes() {
+  // Most of the coffee in the cup: the shot's own forecast, however far ahead,
+  // and the machine stops then.
+  startScaleLossShot();
+  pourTo(14.0f);
+  const int32_t projected = session.predictor.arrivalMs;
+  int32_t lostAtMs = 0;
+  CHECK(shotTimeAtMs(millis(), lostAtMs) && projected > lostAtMs + 5000);
+  CHECK(session.predictorShape.kPermille[0] == 0);  // Nothing learned yet.
+  loseScaleForTest();
+  CHECK(scaleLossSourceIs(corridor::LossSource::PROJECTION));
   CHECK(!session.scaleLossBlind);
   CHECK(scaleLossDeadlineShotMsForTest() == projected);
+  reachSessionElapsed(static_cast<uint32_t>(projected) - 50);
+  CHECK(session.active && getRelaySafetySnapshot().closed);
   reachSessionElapsed(static_cast<uint32_t>(projected) + 50);
   CHECK(session.endReason == EndReason::AUTO_TO_MANUAL_GUARD);
+  CHECK(!getRelaySafetySnapshot().closed);
   CHECK(pendingFinalize.scaleLossSource ==
         static_cast<uint8_t>(corridor::LossSource::PROJECTION));
 
-  // R3: lost before the first drops and no history: the window midpoint.
-  resetHarness(false, true);
-  reachReadyFromBoot();
-  startCycle();
-  advanceToBrew();
-  setScaleConnected(false);
-  loop();
-  CHECK(session.scaleLossSource == static_cast<uint8_t>(corridor::LossSource::WINDOW));
+  // Lost before the first drops and no history: the window midpoint.
+  startScaleLossShot();
+  loseScaleForTest();
+  CHECK(scaleLossSourceIs(corridor::LossSource::WINDOW));
   CHECK(session.scaleLossBlind);
-  CHECK(scaleLossDeadlineShotMsForTest() ==
-        (session.cut.params.fastBeforeMs + session.cut.params.slowAfterMs) / 2);
+  CHECK(scaleLossDeadlineShotMsForTest() == windowMidpointForTest());
 
-  // R2: three recent arrivals of this preset since its epoch, judged against
-  // its current window and target.
+  // Three recent arrivals of this preset since its epoch, judged against its
+  // current window and target.
   resetHarness(false, true);
   reachReadyFromBoot();
   shotLog.clear(false);
@@ -25956,6 +26080,123 @@ void sl01_scale_loss_regimes() {
   loop();
   CHECK(session.scaleLossSource == static_cast<uint8_t>(corridor::LossSource::FIXED));
   CHECK(scaleLossDeadlineShotMsForTest() >= session.cut.params.delayMs);
+}
+
+// Between a fifth and three tenths of the target the usual time gives way to
+// the shot's forecast; below it the time alone decides.
+void sl03_scale_loss_trusts_the_forecast_as_the_cup_fills() {
+  struct Case { float weightG; int32_t trustPermille; corridor::LossSource source; };
+  for (const Case &c : std::initializer_list<Case>{
+           {7.0f, 0, corridor::LossSource::WINDOW},
+           {8.1f, 250, corridor::LossSource::WINDOW},
+           {9.0f, 500, corridor::LossSource::PROJECTION},
+           {11.0f, 1000, corridor::LossSource::PROJECTION}}) {
+    startScaleLossShot();
+    CHECK(session.cut.params.goalDg == 360);
+    pourTo(c.weightG);
+    const int32_t arrival = session.predictor.arrivalMs, time = windowMidpointForTest();
+    CHECK(arrival > 0 && arrival < session.cut.params.wallMs);
+    CHECK(std::abs(arrival - time) > 2000);
+    CHECK(session.predictor.arrivalWeightDg == gramsToDg(c.weightG));
+    loseScaleForTest();
+    CHECK(scaleLossDeadlineShotMsForTest() == time + (arrival - time) * c.trustPermille / 1000);
+    CHECK(scaleLossSourceIs(c.source) && !session.scaleLossBlind);
+  }
+
+  // The preset's fixed time always wins.
+  resetHarness(false, true);
+  runtimeConfig.scaleLossFixedMs = 33000;
+  reachReadyFromBoot();
+  startCycle();
+  advanceToBrew();
+  pourTo(25.0f);
+  CHECK(session.predictor.arrivalMs > 0 && session.predictor.arrivalMs < 33000);
+  loseScaleForTest();
+  CHECK(scaleLossSourceIs(corridor::LossSource::FIXED));
+  CHECK(scaleLossDeadlineShotMsForTest() == 33000);
+}
+
+// A shot too slow for its target runs to the maximum, as with the scale
+// connected, once enough coffee is in the cup to say so.
+void sl04_scale_loss_on_a_shot_that_never_arrives() {
+  for (const bool trusted : {false, true}) {
+    startScaleLossShot();
+    pourTo(6.0f);
+    pourTo(trusted ? 12.0f : 10.0f, 0.4f);
+    const int32_t wall = session.cut.params.wallMs;
+    CHECK(session.predictor.arrivalMs == wall);
+    loseScaleForTest();
+    CHECK(scaleLossDeadlineShotMsForTest() == (trusted ? wall : windowMidpointForTest()));
+    CHECK(scaleLossSourceIs(trusted ? corridor::LossSource::PROJECTION
+                                    : corridor::LossSource::WINDOW));
+    if (!trusted) continue;
+    reachSessionElapsed(static_cast<uint32_t>(wall) + 50);
+    CHECK(!session.active && !getRelaySafetySnapshot().closed);
+    // Max shot time ended it, so no estimated yield is claimed for it.
+    CHECK(session.endReason == EndReason::CONFIGURED_WALL_LIMIT);
+  }
+}
+
+// Whatever disturbs the last readings, the last trusted arrival still stands;
+// a recovery resumes weight control, and a second loss decides again.
+void sl05_scale_loss_keeps_the_last_trusted_arrival() {
+  // A cup lifted, or one wild reading, right before the loss.
+  for (const float reading : {-15.0f, 70.0f}) {
+    startScaleLossShot();
+    pourTo(16.0f);
+    const int32_t arrival = session.predictor.arrivalMs;
+    idleWeight(reading, 100);
+    CHECK(session.weightControlState == WeightControlState::VALIDATING);
+    loseScaleForTest();
+    CHECK(scaleLossSourceIs(corridor::LossSource::PROJECTION) && !session.scaleLossBlind);
+    CHECK(scaleLossDeadlineShotMsForTest() == arrival);
+  }
+
+  startScaleLossShot();
+  pourTo(16.0f);
+  const int32_t first = session.predictor.arrivalMs;
+  loseScaleForTest();
+  CHECK(scaleLossDeadlineShotMsForTest() == first);
+  setScaleConnected(true);
+  for (int i = 1; i <= 3; ++i) idleWeight(16.0f + 0.16f * i, 100);
+  CHECK(session.weightControlState == WeightControlState::ACTIVE);
+  CHECK(!session.autoToManualGuardEnforced);
+  // Lost again before a new forecast: the first one still stands.
+  CHECK(session.predictor.arrivalMs == first);
+  loseScaleForTest();
+  CHECK(scaleLossDeadlineShotMsForTest() == first);
+  // Back for good and pouring slower: the deadline passes without a stop, and
+  // the next loss follows the new forecast.
+  setScaleConnected(true);
+  for (int i = 4; i <= 6; ++i) idleWeight(16.0f + 0.16f * i, 100);
+  CHECK(session.weightControlState == WeightControlState::ACTIVE);
+  pourTo(24.0f, 1.0f);
+  const int32_t second = session.predictor.arrivalMs;
+  CHECK(second > first + 2000);
+  loseScaleForTest();
+  CHECK(scaleLossDeadlineShotMsForTest() == second);
+  CHECK(scaleLossSourceIs(corridor::LossSource::PROJECTION));
+}
+
+// A load the scale took for coffee for seconds, then tared: the new zero ends
+// what it taught, and the coffee poured after it forecasts again.
+void sl06_scale_loss_after_a_tared_load() {
+  startScaleLossShot();
+  for (int i = 0; i < 30; ++i) idleWeight(30.0f, 100);
+  CHECK(session.lastAcceptedWeightG == 30.0f && session.predictor.maxWDg == 300);
+  orchestratePostTareBaselineArm();
+  CHECK(session.predictor.arrivalMs == -1 && session.predictor.maxWDg < 0);
+  establishPostTareBaseline();
+  CHECK(!session.awaitingPostTareBaseline && session.lastAcceptedWeightG == 0.0f);
+  session.firstDropMs = 0;
+  session.firstDropObserved = false;
+  resetFirstFlowDetector();
+  pourTo(20.0f);
+  const int32_t arrival = session.predictor.arrivalMs;
+  CHECK(arrival > 0 && session.predictor.arrivalWeightDg == 200);
+  loseScaleForTest();
+  CHECK(scaleLossSourceIs(corridor::LossSource::PROJECTION));
+  CHECK(scaleLossDeadlineShotMsForTest() == arrival);
 }
 
 void sl02_new_coffee_restarts_the_statistics_epoch() {
@@ -28288,6 +28529,10 @@ const TestCase testCases[] = {
     {"CH01", ch01_channeling_caps_the_cut_line_at_the_target},
     {"SL01", sl01_scale_loss_regimes},
     {"SL02", sl02_new_coffee_restarts_the_statistics_epoch},
+    {"SL03", sl03_scale_loss_trusts_the_forecast_as_the_cup_fills},
+    {"SL04", sl04_scale_loss_on_a_shot_that_never_arrives},
+    {"SL05", sl05_scale_loss_keeps_the_last_trusted_arrival},
+    {"SL06", sl06_scale_loss_after_a_tared_load},
     {"R61c", r61c_extended_pulse_resumes_after_scale_lost_alert},
     {"R61e", r61e_extension_shares_the_cut_law},
     {"R61d", r61d_extended_pulse_pending_cleared_when_unwanted},
@@ -28370,6 +28615,8 @@ const TestCase testCases[] = {
     {"SP14", sp14_learned_shape_replaces_the_acceleration},
     {"SP15", sp15_learned_shape_narrows_the_tint_bands},
     {"SP16", sp16_display_waits_for_the_first_learned_node},
+    {"SP17", sp17_trusted_arrival_is_latched},
+    {"SP18", sp18_never_arriving_needs_the_linear_crossing},
     {"FW01", fw01_median_final_weight_filters_dip},
     {"FW02", fw02_offset_learns_below_sensor_lag},
     {"FW03", fw03_dense_tail_decimates_to_reachable_median},

@@ -336,9 +336,14 @@ only by Relearn (the `new_coffee` command), create, duplicate, the full restore 
 learning speed) and the reset-guard-samples command). Arrival statistics also require each shot's stored window and a
 target within 1 g of the preset's; the first-drop median ignores both and
 falls back to the other presets' shots while the preset has none. The live
-forecast of a running shot (`src/OpenBrewByWeightShotPredictor.h`, display
-only: it never stops a shot) reads how the preset's flow evolves as the cup
-fills from the stored curves of its newest five weight cuts since the epoch
+forecast of a running shot (`src/OpenBrewByWeightShotPredictor.h`) never stops a
+shot while the scale is connected. It latches its last trusted arrival and the
+weight it was made at, which only a tare or a new shot clears, and at a scale
+loss `corridor::lossDeadline` blends the history or window time into it: the
+time alone below 20 % of the target, the arrival alone from 30 %, and a shot
+that never arrives held to max shot time only from 30 %. A fixed scale-loss
+time bypasses the blend. The forecast reads how the preset's flow evolves as the
+cup fills from the stored curves of its newest five weight cuts since the epoch
 (three at least), whatever their window and without channeling
 (`predictor::flowShapeOf`); below a quarter of the target, or with fewer shots,
 it extrapolates the flow's own acceleration. Nothing of it is stored: the

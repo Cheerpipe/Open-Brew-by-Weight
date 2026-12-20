@@ -41,6 +41,7 @@ void armPostTareBaselineWindow() {
   session.recoveryLastAtMs = 0;
   session.recoveryLastPacketSequence = 0;
   resetWeightTrend();
+  predictor::armShotPredictor(session.predictor);
   if (session.weightControlState == WeightControlState::VALIDATING) {
     setWeightControlState(WeightControlState::ACTIVE);
   }

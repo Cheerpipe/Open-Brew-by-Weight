@@ -47,7 +47,10 @@ constexpr uint8_t CHANNELING_CONFIRM_SAMPLES = 2;
 constexpr uint8_t STATS_MAX_SHOTS = 10;
 constexpr int32_t STATS_SIGMA_FLOOR_MS = 750;
 constexpr uint8_t SCALE_LOSS_MIN_SHOTS = 3;
-constexpr int32_t PROJECTION_HORIZON_MS = 3000;
+// Share of the target in the cup from which a scale loss begins to trust the
+// shot's own forecast over the usual time, and from which it trusts it fully.
+constexpr int32_t LOSS_TRUST_FROM_PERMILLE = 200;
+constexpr int32_t LOSS_TRUST_FULL_PERMILLE = 300;
 constexpr int32_t HISTORY_MARGIN_MS = 500;
 // Grind hint (times in ms, ratios in permille): the level averages the newest
 // HINT_LEVEL_SHOTS of a segment; F_n is its standard error per sigma and
@@ -521,7 +524,7 @@ inline ArrivalVerdict extendedVerdict(ArrivalVerdict v, bool fastExtended,
 }
 
 // Persisted verdict byte: bits 0-1 verdict, bit 2 channeling, bits 3-4
-// scale-loss source, bit 5 blind (scale-loss shot without a valid weight).
+// scale-loss source, bit 5 blind (scale-loss shot without a trusted arrival).
 enum class LossSource : uint8_t { PROJECTION = 0, HISTORY = 1, WINDOW = 2, FIXED = 3 };
 constexpr uint8_t VERDICT_CHANNELING_BIT = 0x04;
 constexpr uint8_t VERDICT_BLIND_BIT = 0x20;
@@ -1112,11 +1115,10 @@ inline GrindHintV2 grindHintOf(size_t count, RowAt rowAt, const StatsScope &scop
 
 struct LossInputs {
   int32_t nowMs = 0;
-  int32_t lastSampleMs = 0;  // t_p
-  uint32_t fixedMs = 0;      // 0 = none
-  bool beforeFirstDrops = false;
-  bool crossingValid = false;
-  int32_t crossingMs = 0;    // t* from the last accepted sample
+  int32_t lastSampleMs = 0;     // t_p
+  uint32_t fixedMs = 0;         // 0 = none
+  int32_t arrivalMs = -1;       // last trusted forecast, the wall if never; -1 = none
+  int32_t arrivalWeightDg = 0;  // weight it was made at
   ArrivalStats history;
 };
 
@@ -1132,8 +1134,6 @@ struct CorridorState {
   RateEstimator rate;
   int32_t tauMs = 0;           // sensor lag + stop latency (+ stop pulse)
   int32_t offsetDg = 0;        // learned drip offset r
-  bool crossingValid = false;  // t* from the last accepted sample
-  int32_t crossingMs = 0;
   int32_t stopMs = 0;          // the weight cut that fired: shot time and line
   int32_t stopLineDg = 0;
   ArrivalStats history;        // this preset's recent arrivals (shot start)
@@ -1142,20 +1142,16 @@ struct CorridorState {
 };
 static_assert(sizeof(CorridorState) <= 512, "corridor state RAM budget");
 
-// Scale-loss deadline, first applicable: fixed time, R0 cut now, R1 projection,
-// R2 history, R3 window midpoint; clamped to [max(t_p, delay), wall].
+// Scale-loss deadline: the fixed time, always; otherwise the usual time (recent
+// shots, or the window midpoint) giving way to the shot's own forecast as the
+// cup fills; clamped to [max(t_p, delay), wall]. A shot forecast never to
+// arrive runs to the wall only at full trust: early on every slow start looks
+// like one.
 inline LossDeadline lossDeadline(const Params &p, const LossInputs &in) {
   LossDeadline out;
-  const bool project = !in.beforeFirstDrops && in.crossingValid;
   if (in.fixedMs != 0) {
     out.source = LossSource::FIXED;
     out.deadlineMs = static_cast<int32_t>(in.fixedMs);
-  } else if (project && in.crossingMs <= in.nowMs) {
-    out.source = LossSource::PROJECTION;
-    out.deadlineMs = in.nowMs;
-  } else if (project && in.crossingMs - in.lastSampleMs <= PROJECTION_HORIZON_MS) {
-    out.source = LossSource::PROJECTION;
-    out.deadlineMs = in.crossingMs;
   } else if (in.history.n >= SCALE_LOSS_MIN_SHOTS) {
     out.source = LossSource::HISTORY;
     const int32_t fromHistory =
@@ -1164,6 +1160,15 @@ inline LossDeadline lossDeadline(const Params &p, const LossInputs &in) {
   } else {
     out.source = LossSource::WINDOW;
     out.deadlineMs = (p.fastBeforeMs + p.slowAfterMs) / 2;
+  }
+  const int32_t share = p.goalDg > 0 ? in.arrivalWeightDg * 1000 / p.goalDg : 0;
+  const int32_t trust =
+      std::clamp<int32_t>((share - LOSS_TRUST_FROM_PERMILLE) * 1000 /
+                              (LOSS_TRUST_FULL_PERMILLE - LOSS_TRUST_FROM_PERMILLE),
+                          0, 1000);
+  if (in.fixedMs == 0 && in.arrivalMs >= 0 && (in.arrivalMs < p.wallMs || trust == 1000)) {
+    out.deadlineMs += (in.arrivalMs - out.deadlineMs) * trust / 1000;
+    if (trust >= 500) out.source = LossSource::PROJECTION;
   }
   const int32_t floor = in.lastSampleMs > p.delayMs ? in.lastSampleMs : p.delayMs;
   if (out.deadlineMs < floor) out.deadlineMs = floor;

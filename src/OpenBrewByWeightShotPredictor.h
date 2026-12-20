@@ -1,9 +1,11 @@
 #pragma once
 
 // Shot Arrival Predictor (SAP) — read-only live prediction of how the shot
-// will end, consumed by the Web UI hero tint and any future consumer
-// (projected curve, projected-time indicator). It never actuates: the stop
-// command path (corridor::crossingMs in the brew control) stays untouched.
+// will end, consumed by the Web UI hero tint and landing point. While the
+// scale is connected it never actuates: the stop command path
+// (corridor::crossingMs in the brew control) stays untouched. Once the scale
+// is lost, its last trusted arrival sets when the scale-loss backup stops the
+// shot (corridor::lossDeadline).
 // Its mean forecast follows the flow shape learned from the preset's shots
 // (OpenBrewByWeightFlowShape.h), or the flow's acceleration without one.
 //
@@ -55,7 +57,7 @@ constexpr int32_t A_CLAMP_LO_X100 = -50;       // -0.05 g/s^2
 constexpr int32_t A_CLAMP_HI_X100 = 150;       // +0.15 g/s^2
 constexpr int32_t LEVER_CAP_MS = 2500;
 constexpr int32_t MONO_GUARD_DG = 5;           // 0.5 g
-constexpr int32_t MONO_SPIKE_DG = 15;          // 1.5 g single-sample artifact
+constexpr int32_t MONO_SPIKE_DG = 15;          // least single-sample artifact
 constexpr int32_t YOUNG_SPAN_MS = 2000;
 constexpr int32_t PLATEAU_MIN_MS = 10000;      // absolute floor (bloom guard)
 constexpr int32_t V_FLOOR_DGPS = 2;            // 0.2 g/s
@@ -110,7 +112,8 @@ inline int32_t phiPermille(int32_t zMilli) {
 }
 
 // Per-shot predictor state, owned beside corridor::CorridorState in the
-// cycle session; reset at shot start by armShotPredictor.
+// cycle session; reset by armShotPredictor at shot start and by every tare,
+// whose new zero ends what the old weights told.
 struct ShotPredictor {
   // Guards and phase tracking.
   int32_t maxWDg = INT32_MIN;
@@ -136,6 +139,11 @@ struct ShotPredictor {
   // the plateau on, and no earlier than a learned flow shape starts, so the
   // dot glides instead of jumping on the early ramp.
   eta::Smoother fcSmoother;
+  // The last trusted arrival, for the scale-loss backup: shot clock, the wall
+  // if the shot never arrives, -1 = none yet; and the weight it was made at.
+  // Kept through rejected samples, a lifted cup and a lost scale.
+  int32_t arrivalMs = -1;
+  int32_t arrivalWeightDg = 0;
 };
 
 // Inputs assembled by the brew integration per accepted scale sample.
@@ -342,10 +350,12 @@ inline void updateShotPredictor(ShotPredictor &pr, const PredictorInputs &in) {
   const int32_t now = in.nowMs;
 
   // --- Guards and phase ----------------------------------------------------
-  // Mass cannot jump: a >1.5 g single-sample step is a scale artifact in
-  // either direction (max physical flow is 0.4 g per 10 Hz sample).
+  // Mass cannot jump: a step of more than 1.5 g, and more than the fastest
+  // flow pours between two samples of a slow scale, is a scale artifact.
   const bool spike =
-      pr.prevWDg != INT32_MIN && in.weightDg - pr.prevWDg > MONO_SPIKE_DG;
+      pr.prevWDg != INT32_MIN &&
+      in.weightDg - pr.prevWDg >
+          std::max(MONO_SPIKE_DG, corridor::MAX_RATE_X100 * in.sampleDtMs / 100000);
   if (spike)
     pr.guardOkSinceMs = 0;  // artifact: young until 2 s clean
   else if (in.weightDg > pr.maxWDg)
@@ -419,6 +429,12 @@ inline void updateShotPredictor(ShotPredictor &pr, const PredictorInputs &in) {
                     plateau && (shaped || in.shape.kPermille[0] == 0), in.sampleDtMs);
   const Forecast red = qOk ? forecastBasis(cut, {now, in.weightDg}, 1, {0, 0})
                            : Forecast{};
+  // A deceleration that never arrives may be noise: the cut law's own crossing
+  // (red) then decides. A stalled flow keeps the arrival it had.
+  if (!young && qOk) {
+    pr.arrivalMs = pr.fcTms >= 0 ? pr.fcTms : red.tMs;
+    pr.arrivalWeightDg = in.weightDg;
+  }
   const corridor::ArrivalStats &h = cut.history;
   int32_t tHat = live.tMs, sigmaF = live.sigmaMs;
   if (!live.censored && live.tMs >= 0 && h.n >= PRIOR_MIN_N &&

@@ -176,9 +176,8 @@ void testVectors() {
     in.nowMs = num(item, "nowMs");
     in.lastSampleMs = num(item, "lastSampleMs");
     in.fixedMs = static_cast<uint32_t>(num(item, "fixedMs"));
-    in.beforeFirstDrops = flag(item, "beforeFirstDrops");
-    in.crossingValid = flag(item, "crossingValid");
-    in.crossingMs = num(item, "crossingMs");
+    in.arrivalMs = num(item, "arrivalMs");
+    in.arrivalWeightDg = num(item, "arrivalWeightDg");
     in.history.n = static_cast<uint8_t>(num(item, "historyN"));
     in.history.medianMs = num(item, "historyMedianMs");
     in.history.sigmaMs = num(item, "historySigmaMs");

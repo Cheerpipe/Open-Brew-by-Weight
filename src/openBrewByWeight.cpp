@@ -292,7 +292,7 @@ struct CycleSession {
   ControlSource source = ControlSource::NONE;
   CycleConfigSnapshot config = {};
   corridor::CorridorState cut = {};  // Smooth-cut parameters and flow estimator.
-  // Read-only shot-end prediction (hero tint and future consumers).
+  // Shot-end prediction: hero tint and the scale-loss deadline.
   predictor::ShotPredictor predictor = {};
   int32_t predictorQpX100 = 0;  // Preset plateau flow; 0 = no history.
   predictor::FlowShape predictorShape = {};  // Preset's learned flow shape.
@@ -305,7 +305,7 @@ struct CycleSession {
   bool autoToManualGuardArmed = false;
   bool autoToManualGuardEnforced = false;
   uint32_t autoToManualGuardDeadlineAtMs = 0;
-  uint8_t scaleLossSource = 0; bool scaleLossBlind = false;  // deadline source; no valid flow
+  uint8_t scaleLossSource = 0; bool scaleLossBlind = false;  // deadline source; no trusted arrival
   uint8_t activePresetId = 0;
   char activePresetName[SHOT_PRESET_NAME_CAPACITY] = {};
   uint16_t activePresetDoseDg = 0;  // Snapshot at cycle start; 0 = unknown.

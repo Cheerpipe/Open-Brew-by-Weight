@@ -285,10 +285,10 @@ void syntheticReplay() {
   CHECK(timed.falseChannel * 50 <= timed.normalShots);
   CHECK(timed.channelFlagged * 10 >= timed.channelShots * 3);
 
-  // Injected scale losses: R1 projection vs R2 history against the
+  // Injected scale losses: the forecast vs the history against the
   // uncensored cut; the deadline the firmware would pick must be accurate.
   std::vector<ArrivalRecord> history;
-  std::vector<double> r1Error, r2Error, chosenError, projectedError;
+  std::vector<double> forecastError, historyError, chosenError, projectedError;
   Rng rng{77};
   int outside = 0;
   for (size_t i = 0; i < shots.size(); ++i) {
@@ -306,10 +306,10 @@ void syntheticReplay() {
       LossInputs in;
       in.nowMs = lossAt;
       in.lastSampleMs = last.atMs;
-      in.beforeFirstDrops = last.weightDg < 5;
-      in.crossingValid = state.valid &&
+      if (state.valid &&
           crossingMs(p, {last.atMs, last.weightDg},
-                     {state.rateX100, tauMs(c.shot.scale.lagMs, 0), 10}, in.crossingMs);
+                     {state.rateX100, tauMs(c.shot.scale.lagMs, 0), 10}, in.arrivalMs))
+        in.arrivalWeightDg = last.weightDg;
       in.history = stats;
       const LossDeadline chosen = lossDeadline(p, in);
       if (chosen.deadlineMs < p.delayMs || chosen.deadlineMs > p.wallMs) ++outside;
@@ -317,21 +317,21 @@ void syntheticReplay() {
       if (chosen.source == LossSource::PROJECTION) projectedError.push_back(chosenError.back());
       if (chosen.source == LossSource::PROJECTION && stats.n >= SCALE_LOSS_MIN_SHOTS) {
         LossInputs noProjection = in;
-        noProjection.crossingValid = false;
-        r1Error.push_back(std::fabs(chosen.deadlineMs - truth.cutMs) / 1000.0);
-        r2Error.push_back(std::fabs(lossDeadline(p, noProjection).deadlineMs - truth.cutMs) / 1000.0);
+        noProjection.arrivalMs = -1;
+        forecastError.push_back(std::fabs(chosen.deadlineMs - truth.cutMs) / 1000.0);
+        historyError.push_back(std::fabs(lossDeadline(p, noProjection).deadlineMs - truth.cutMs) / 1000.0);
       }
     }
     if (truth.arrivalValid)
       history.push_back({static_cast<uint32_t>(i + 1), presetId, 3, 0, truth.arrivalMs});
   }
   std::printf("scale loss: all regimes median %.2f s p95 %.2f s (n=%zu); projection median %.2f s "
-              "p95 %.2f s (n=%zu); R1 median %.2f s vs R2 %.2f s (n=%zu)\n",
+              "p95 %.2f s (n=%zu); forecast median %.2f s vs history %.2f s (n=%zu)\n",
               percentile(chosenError, 0.5), percentile(chosenError, 0.95), chosenError.size(),
               percentile(projectedError, 0.5), percentile(projectedError, 0.95), projectedError.size(),
-              percentile(r1Error, 0.5), percentile(r2Error, 0.5), r1Error.size());
+              percentile(forecastError, 0.5), percentile(historyError, 0.5), forecastError.size());
   CHECK(outside == 0);
-  CHECK(!r1Error.empty() && percentile(r1Error, 0.5) <= percentile(r2Error, 0.5));
+  CHECK(!forecastError.empty() && percentile(forecastError, 0.5) <= percentile(historyError, 0.5));
   CHECK(percentile(chosenError, 0.5) <= 0.5);
   // Accuracy targets hold where the shot itself is observed (projection);
   // the history and window regimes cannot know an off-recipe shot's pace.

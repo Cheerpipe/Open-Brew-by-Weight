@@ -30,36 +30,54 @@ drops again later, a new backup time is chosen from what is known then.
 
 ## Choosing the backup time
 
-The controller uses the first of these that applies:
+If the preset has a time in **Backup stop time (s)**, the shot always stops at
+that time.
 
-1. **Fixed time.** If the preset has a time in **Backup stop time
-   (s)**, the shot stops at that time.
-2. **The shot was about to stop.** If the shot had already reached its cut
-   line, it stops right away.
-3. **The flow it just saw.** If the coffee was flowing steadily and would have
-   reached the cut line within the next 3 seconds, the shot stops when it
-   would have.
-4. **Your recent shots.** With at least three recent shots on this preset, the
-   shot stops a little after their typical finish time, never later than the
-   end of your window.
-5. **Your window.** Otherwise, the shot stops in the middle of your shot window.
+Otherwise it depends on how much coffee was in the cup when the scale dropped.
+The fuller the cup, the better the controller knows where *this* shot is
+heading:
+
+| In the cup | For a 36 g target | The shot stops |
+| --- | --- | --- |
+| Less than 20% of your target | Under about 7 g | At your **usual time**. It is too early to tell this shot apart from any other. |
+| From 20% to 30% | About 7–11 g | Somewhere between the two, closer to the forecast the fuller the cup. |
+| 30% or more | About 11 g and up | When **this shot** was going to reach its stop weight, judging by its own flow. |
+
+Your **usual time** is a little after the typical finish of your recent shots on
+this preset, never later than the end of your window. With fewer than three
+recent shots, it is the middle of your window.
+
+The forecast is the one that moves the landing point on Home's
+[shot card](../settings/theme.md#hero-card). It works from the first shot of a
+new preset, and gets closer after three shots stopped by weight.
+
+A few situations worth knowing:
+
+- **The shot was about to finish.** If it should already have stopped by the
+  time the controller notices the loss, it stops right away.
+- **The shot is far too slow.** If 30% or more is in the cup and the flow is too
+  weak to reach the stop weight in time, the shot runs until **Max shot time**,
+  as it would with the scale connected.
+- **The cup was lifted or bumped just before the loss.** The controller ignores
+  those last readings and keeps the forecast it had.
 
 The backup time is never earlier than the last reading the scale sent or the
-weight-cut delay, and never later than the max shot time. A scale that drops
-before the first drops of coffee uses your recent shots or your window.
+weight-cut delay, and never later than the max shot time.
 
 ## Parameters
 
 | Setting | Default | Range / notes | Effect on the shot |
 | --- | --- | --- | --- |
 | **Finish by time if the scale drops** (**Settings → Shared settings → Scale-loss backup**) | ON | ON / OFF, shared by every preset; turn it off for now from the header's [guard panel](brew-by-weight.md#change-how-shots-stop-for-now) | OFF: if the scale never returns, the shot runs until paddle OFF or the machine circuit / max shot time. |
-| **Backup stop time (s)** (**Settings → Presets → Time limits**) | empty | Empty, or Earliest weight stop … Max shot time, per preset | Empty picks the backup time as described above. A time always stops the shot then. |
+| **Backup stop time (s)** (**Settings → Presets → Time limits**) | empty | Empty, or Earliest weight stop … Max shot time, per preset | Empty picks the backup time as described above. A time you set always wins, however the shot is going. |
 
 The Diagnostic page's guard panel shows `Off` / `Idle` / `Armed` / `Scale lost · Ns`. Shot history records
 `stop_detail = auto_to_manual` and `cut_type = limit`, along with how the
 backup time was chosen.
 
 ## Recent shots
+
+These set your usual time, the one used while there is little coffee in the cup.
 
 Recent shots are the newest ten weight-stopped shots on the same preset.
 Shots stopped by this backup, by the max shot time or by hand do not count,
@@ -74,12 +92,14 @@ automatically; going back to the earlier values counts those shots again.
 
 ## Example
 
-An automatic Double with a 27–36 s window loses Bluetooth at 12 s, before the
-coffee is near its target. The last three shots finished around 30 s, so the
-backup time is about 31.5 s. The controller keeps reconnecting; if the scale
-comes back at 20 s with three good readings, weight stop resumes and the backup
-time is cancelled. If the scale is lost at 29 s while the coffee is flowing
-toward the target, the shot stops when the flow says it would have reached it.
+An automatic 36 g Double with a 27–36 s window loses Bluetooth at 12 s, with 4 g
+in the cup. The last three shots finished around 30 s, so the backup time is
+about 31 s. The controller keeps reconnecting; if the scale comes back at 20 s
+with three good readings, weight stop resumes and the backup time is cancelled.
+
+Now suppose you ground finer and the scale drops at 22 s, with 14 g in the cup.
+This shot is running slower than the last ones and is heading for 35 s, so it
+stops at about 35 s instead of 31 s, which would have left the cup short.
 
 Related: [Brew by weight](brew-by-weight.md), [Presets](presets.md),
 [Alerts](../alerts.md) (Shot finished by backup time).

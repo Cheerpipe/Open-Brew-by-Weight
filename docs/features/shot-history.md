@@ -811,7 +811,9 @@ transition: `fast_ramp_s` and `slow_ramp_s` (its length), `fast_curve` and
 and `verdict` is `fast`, `on_recipe` or `slow` for shots stopped by weight;
 other endings leave it empty. `channeling` is `1` when a flow surge was
 detected, and `scale_loss_source` names how the scale-loss backup chose its
-stop time (`projection`, `history`, `window` or `fixed`).
+stop time: mostly the shot's own flow (`projection`), mostly your recent shots
+(`history`) or the middle of your window (`window`), or the preset's fixed time
+(`fixed`).
 Spreadsheets using the former `ext_guard`, `ext`, `slow_guard`, `slow_ext`,
 `max_rec_g`, `min_bbw_brew_s` and `early_s` columns must switch to these
 names.

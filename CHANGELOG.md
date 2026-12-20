@@ -21,8 +21,16 @@ Web UI footer.
   a preset, Home knows how their flow usually develops, so the shot card's color
   and the landing point on its graph settle earlier and closer to the real
   result. It keeps up when you change the grind, and **Relearn** starts it over.
-  How the machine stops does not change. See
+  While the scale is connected, how the machine stops does not change. See
   [Hero card](docs/settings/theme.md#hero-card).
+- **A better stop when the scale drops out:** the scale-loss backup now follows
+  the shot you are pulling instead of the time your shots usually take. With
+  less than 20% of the target in the cup it still uses that usual time; from 30%
+  it stops when this shot's own flow would have reached its weight, even if you
+  just changed the grind or lifted the cup, and in between it mixes both. A
+  shot too slow to get there runs until **Max shot time**. A fixed **Backup stop
+  time** still always wins. See
+  [Scale-loss backup](docs/features/auto-to-manual.md#choosing-the-backup-time).
 - **Longer default Max shot time:** new and factory-reset presets now start at
   60 s instead of 50 s. Presets you already have keep their value.
   A weighted shot stopped at 60 s is recorded as reaching **Max shot time**,
