@@ -575,7 +575,6 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
              scaleBleCommandName(ble.command), static_cast<long>(ble.commandStatus),
              static_cast<unsigned long>(ble.commandElapsedMs));
   }
-  delta.field("scale.lastDisconnect.summary", "\"%s\"", disconnectSummary);
   delta.field("scale.lastCommandFailure.summary", "\"%s\"", commandSummary);
   delta.field("scale.model", "\"%s\"", scaleModelName(control.scaleModel));
   delta.field("scale.supportedCommandsKnown",
@@ -614,7 +613,10 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
                  actions[1] != '\0' ? "," : "", SCALE_DEBUG_ACTION_NAMES[i]);
     delta.field("scale.actions", "%s]", actions);
   }
-  int32_t linkAgeS = -1;
+  // Ages tick out of step, so each would cost a frame of its own here: they
+  // ride the sampled frame below.
+  int32_t linkAgeS = -1, logFlushS = -1, archiveSyncS = -1, pushLastS = -1;
+  [[maybe_unused]] uint32_t sampleAgeMs = 0, boilerAgeMs = 0;
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION == OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD
   {
     const auto micra = machineIntegrationStatus();
@@ -624,20 +626,15 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
          micra.quality == LaMarzoccoObservationQuality::UNSUPPORTED);
     delta.field("laMarzocco.observedMode", "\"%s\"", laMarzoccoObservedModeName(micra.observedMode));
     delta.field("laMarzocco.sampleValid", bool(sampleValid));
-    // Whole seconds: the UI renders integer age and interpolates locally, so
-    // a raw millisecond age would force one frame every dispatch tick.
-    delta.field("laMarzocco.sampleAgeMs",
-                static_cast<unsigned long>(micra.sampleAtMs == 0 ? 0 : static_cast<uint32_t>(millis() - micra.sampleAtMs) / 1000 * 1000));
+    // Whole seconds: the UI renders integer ages and counts them locally.
+    if (micra.sampleAtMs != 0)
+      sampleAgeMs = static_cast<uint32_t>(millis() - micra.sampleAtMs) / 1000 * 1000;
+    if (micra.temperatureAtMs != 0)
+      boilerAgeMs = static_cast<uint32_t>(millis() - micra.temperatureAtMs) / 1000 * 1000;
     delta.field("laMarzocco.freshnessPolicy", "\"%s\"",
                 micra.connectionFreshness ? "connection" : "time");
     delta.field("laMarzocco.freshnessMs",
                 static_cast<unsigned long>(la_marzocco_timing::kStateFreshnessMs));
-    // Whole seconds, like sampleAgeMs: the browser interpolates the boiler
-    // age and estimate countdowns locally instead of costing delta frames.
-    delta.field("laMarzocco.boiler.sampleAgeMs",
-                static_cast<unsigned long>(micra.temperatureAtMs == 0
-                    ? 0
-                    : static_cast<uint32_t>(millis() - micra.temperatureAtMs) / 1000 * 1000));
     delta.field("laMarzocco.powerSource", "\"%s\"", laMarzoccoPowerSourceName(micra.powerSource));
     // Settings owns these four while subscribed; compatibility mode has no
     // Settings stream, so the slots stay and only their emission is skipped.
@@ -687,13 +684,15 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
 #endif
   {
     // Companion: the pairing, its link, the relay and (Linea Micra) the La
-    // Marzocco route details. The link age rides the sampled frame below. The
-    // fields the shared header paints — identity, link and, on Micra, the
-    // route — ride the Home stream instead; the page merges them with this
-    // report.
+    // Marzocco route details. The fields the shared header paints — identity,
+    // link and, on Micra, the route — ride the Home stream instead; the page
+    // merges them with this report.
     CompanionSnapshot companion;
     companionSnapshot(companion);
     linkAgeS = companion.linkAgeS;
+    logFlushS = companion.logFlushS;
+    archiveSyncS = companion.archiveSyncS;
+    pushLastS = companion.pushLastS;
     delta.field("companion.address", "\"%s\"", companion.address);
     delta.field("companion.version", "\"%s\"", companion.version);
     delta.field("companion.protocol", static_cast<unsigned long>(companion.protocol));
@@ -702,16 +701,13 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
     delta.field("companion.ui", bool(companion.ui));
     delta.field("companion.log", bool(companion.logSwitch));
     delta.field("companion.logCursor", static_cast<unsigned long>(companion.logCursor));
-    delta.field("companion.logFlushS", "%ld", static_cast<long>(companion.logFlushS));
     delta.field("companion.logGaps", static_cast<unsigned long>(companion.logGaps));
     delta.field("companion.archiveSwitch", bool(companion.archiveSwitch));
     delta.field("companion.bcSwitch", bool(companion.bcSwitch));
-    delta.field("companion.archiveSyncS", "%ld", static_cast<long>(companion.archiveSyncS));
     delta.field("companion.pushWanted", bool(companion.pushWanted));
     delta.field("companion.pushSent", static_cast<unsigned long>(companion.pushSent));
     delta.field("companion.pushSkipped", static_cast<unsigned long>(companion.pushSkipped));
     delta.field("companion.pushLastId", static_cast<unsigned long>(companion.pushLastId));
-    delta.field("companion.pushLastS", "%ld", static_cast<long>(companion.pushLastS));
     delta.field("companion.pushSkip", "\"%s\"", companion.pushSkip);
     delta.field("companion.relay", "\"%s\"", companion.relayReady ? "ready" : "down");
     delta.field("companion.relayRejects", static_cast<unsigned long>(companion.relayRejects));
@@ -869,6 +865,10 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
                     static_cast<unsigned long>(control.psramLargestFreeBlockBytes));
     telemetry.field("safety.resetReasonCode", static_cast<unsigned long>(control.resetReasonCode));
     telemetry.field("companion.linkAgeS", "%ld", static_cast<long>(linkAgeS));
+    telemetry.field("companion.logFlushS", "%ld", static_cast<long>(logFlushS));
+    telemetry.field("companion.archiveSyncS", "%ld", static_cast<long>(archiveSyncS));
+    telemetry.field("companion.pushLastS", "%ld", static_cast<long>(pushLastS));
+    telemetry.field("scale.lastDisconnect.summary", "\"%s\"", disconnectSummary);
     {
       const NetworkHeapTelemetrySnapshot networkHeap = heapTelemetrySnapshot();
       const HeapLifecycleAggregate webhookHeap = webhooks_.heapTelemetry();
@@ -981,6 +981,8 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
       const LaMarzoccoWebSocketStatus ws = machineIntegrationWebSocketStatus();
       char safeReason[48] = {};
       sanitizeJsonEmbed(ws.reason, safeReason, sizeof(safeReason));
+      telemetry.field("laMarzocco.sampleAgeMs", static_cast<unsigned long>(sampleAgeMs));
+      telemetry.field("laMarzocco.boiler.sampleAgeMs", static_cast<unsigned long>(boilerAgeMs));
       // Whole seconds: the UI derives ages from nowMs locally.
       telemetry.field("laMarzocco.websocket.nowMs", static_cast<unsigned long>(now) / 1000 * 1000);
       telemetry.field("laMarzocco.websocket.state", "\"%s\"", laMarzoccoSocketStateName(ws.state));

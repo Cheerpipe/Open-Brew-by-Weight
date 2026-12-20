@@ -170,7 +170,8 @@ The Diagnostic stream carries `companion.paired`, `name`, `address`, `version`,
 `archiveSyncS` (age of the last `rec` or `trc` frame, `-1` never this boot),
 `pushWanted` (this session's `ps`), `pushSent` and `pushSkipped` (this boot),
 `pushLastId`, `pushLastS` (age of the last `ev`, `-1` never this boot),
-`pushSkip` (why the last shot was not sent: `bad`, `stale`, or empty),
+`pushSkip` (why the last shot was not sent: `bad`, `stale`, or empty; the ages
+arrive with the sampled telemetry, every 4 s),
 `relay`, `relayRejects` and,
 on Linea Micra builds, `route`, `reason` (why the
 route is direct; `protocol` while `peerProtocol` is set), `lm`, `upstream`,

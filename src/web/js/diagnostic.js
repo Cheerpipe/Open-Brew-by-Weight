@@ -546,6 +546,8 @@ function renderDiagClock() {
   renderLaMarzoccoDiagnostic();
 }
 let laMarzoccoDiagnosticStatus = null,
+  agesUptimeMs = null,
+  agesReceivedAtMs = 0,
   companionDiagnosticStatus = null;
 // Facts about this browser, not the controller. The firmware serves plain HTTP
 // only, so an https: page always came through a reverse proxy, and only there
@@ -802,7 +804,9 @@ function renderCompanionDiagnostic(c) {
 function renderLaMarzoccoDiagnostic() {
   const lm = __LA_MARZOCCO__ && laMarzoccoDiagnosticStatus;
   if (!lm || !$("dLaMarzoccoPowerValue")) return;
-  const age = lm.sampleValid ? lm.sampleAgeMs + Math.max(0, Date.now() - lm.receivedAtMs) : 0,
+  const age = lm.sampleValid
+      ? (lm.sampleAgeMs || 0) + Math.max(0, Date.now() - lm.receivedAtMs)
+      : 0,
     stale =
       lm.freshnessPolicy !== "connection" && lm.quality === "current" && age >= lm.freshnessMs,
     power = lm.powerState,
@@ -902,7 +906,13 @@ function applyDiagnosticLive(s) {
   t("dMachine", s.machineState);
   const lm = s.laMarzocco;
   if (lm) {
-    laMarzoccoDiagnosticStatus = { ...lm, receivedAtMs: Date.now() };
+    // The ages come with the sampled telemetry, whose uptime always moves; until
+    // the next one this page counts them.
+    if (agesUptimeMs !== s.health?.uptimeMs) {
+      agesUptimeMs = s.health?.uptimeMs;
+      agesReceivedAtMs = Date.now();
+    }
+    laMarzoccoDiagnosticStatus = { ...lm, receivedAtMs: agesReceivedAtMs };
     renderLaMarzoccoDiagnostic();
   }
   t("dBrew", R.formatBackflushState(s) || s.state);

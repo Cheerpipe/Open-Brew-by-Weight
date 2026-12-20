@@ -357,7 +357,7 @@
       `Diagnostic projection ${diagCalls} fields exceeds ${diagSlots} fingerprint slots`);
   for (const field of ['"backflush.remainingMs"', '"relayClosed"', '"controlSource"',
       '"safety.taskWatchdogReady"', '"scale.maxPacketGapMs"',
-      '"scale.lastDisconnect.summary"',
+      '"scale.lastDisconnectReasonName"',
       '"scale.lastCommandFailure.summary"', '"scale.connectedMac"']) {
     assert(diagRegion.includes('delta.field(' + field), 'missing diagnostic field ' + field);
   }
@@ -368,9 +368,15 @@
   assert(homeStream.includes('control.scaleAvailable && control.currentTimerValid') &&
       homeStream.includes('control.currentTimerMs) / 100 * 100'),
       'the timer keeps the Home projection 0.1 s quantization');
+  // Values that tick by themselves ride the sampled frame: out of step, each
+  // would cost the idle page a frame of its own on the per-dispatch path.
+  for (const field of ['"laMarzocco.sampleAgeMs"', '"laMarzocco.boiler.sampleAgeMs"',
+      '"companion.linkAgeS"', '"companion.logFlushS"', '"companion.archiveSyncS"',
+      '"companion.pushLastS"', '"scale.lastDisconnect.summary"', '"health.uptimeMs"'])
+    assert(diagRegion.includes('telemetry.field(' + field) && !diagRegion.includes('delta.field(' + field),
+        'an age must be sampled: ' + field);
   assert(diagRegion.includes('static_cast<uint32_t>(millis() - micra.sampleAtMs) / 1000 * 1000'),
-      'the Micra sample age must quantize to whole seconds so an idle stream'
-      + ' does not emit one frame per dispatch tick');
+      'the Micra sample age stays in whole seconds');
   assert(diagRegion.includes('session.diagBoot = control.bootId'));
   assert(codeIncludes(viewJs.diagnostic, "t('dScaleTimer',R.formatScaleTimer(s))") &&
          codeIncludes(viewJs.diagnostic, "t('dScaleWeight',R.formatScaleWeight(s))"),

@@ -1477,9 +1477,9 @@ existing power activity window), during a live shot only after 20 seconds
 without frames, and otherwise at least every 2 minutes. These messages do not
 request or repeat Home data. A hidden page sends `activity` with
 `hidden: true` at once; the firmware then holds that session's frames outside a
-live shot (an owed snapshot still goes out) and keeps their fingerprints, so
-the visible `activity` (`hidden: false`) is followed by one catch-up delta
-instead of every intermediate change. Clock synchronization
+live shot (an owed snapshot still goes out), gathers nothing for it and keeps
+its fingerprints, so the visible `activity` (`hidden: false`) is followed by
+one catch-up delta instead of every intermediate change. Clock synchronization
 supplies a new time anchor; the browser advances relative time locally.
 Home also carries `scaleRecording` for the Home recording card:
 `"recording"` while a capture runs, `"held"` for a stopped or saved capture
@@ -1574,12 +1574,18 @@ traffic and other live measurements can still change on an otherwise idle device
 Event-driven state (control, safety, guards, maintenance, crash count, NTP
 and Wi-Fi link state, machine integration) is evaluated on every dispatch
 tick and lands within one tick (about 200 ms with a 10 Hz scale, at most
-300 ms). Countdowns and ages are quantized to whole seconds (the no-scale
+300 ms). Countdowns are quantized to whole seconds (the no-scale
 cooldown to whole minutes) so a ticking value costs at most one small frame
 per second. Sampled telemetry (heap and CPU health, hardware monitor, NVS
 statistics, steady-state Wi-Fi RSSI and signal quality, task profiler, scale
 profiler, machine-integration traffic counters) shares a four-second
 evaluation gate, so its producers cost no more than the retired status poll.
+Ages ride that gate too, in whole seconds: the companion's link, log, archive
+and notification ages, the machine and boiler sample ages, and the last scale
+disconnect's summary, so an idle Diagnostic page receives about one frame every
+four seconds. Ages sent together belong to the frame whose `health.uptimeMs`
+moved: a page that counts them between frames starts from that one, since an
+age that reads the same is not repeated.
 NTP synchronization age/retry countdowns and raw Micra subscription/reconnect
 counters are not sent to this view. The task-profiler projection includes
 the displayed CPU, stack and loop-gap measurements; the full debug export
