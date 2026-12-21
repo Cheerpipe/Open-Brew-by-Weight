@@ -6,6 +6,20 @@ Web UI footer.
 
 ## Unreleased
 
+- **The machine still answers when the cloud is down:** if your internet or La
+  Marzocco's cloud fails, the controller now talks straight to your Linea Micra
+  over Bluetooth, even without Wi-Fi. You still see whether it is on, turn it
+  on and off, and get each preset's brew temperature; steam settings, boiler
+  readiness and the automatic backflush wait for the cloud. There is nothing to
+  pair, it is on by default, and your scale always comes first. The machine
+  accepts one Bluetooth connection at a time: to use the La Marzocco app during
+  an outage, choose **Free Bluetooth for 5 minutes**, or turn off **Use Bluetooth
+  when the cloud is down**. See
+  [When the cloud is down](docs/settings/linea-micra.md#when-the-cloud-is-down).
+- **A late power command no longer surprises you:** an on or off sent from Home
+  or Home Assistant while the connection was down could wait without limit, turn
+  the machine on hours later, and block the next one. It now expires after two
+  minutes, and your latest command always replaces the one before.
 - **La Marzocco Connected Scale, untested:** the controller now looks for the
   scale La Marzocco sells for its own brew by weight. Nobody has tried it with a
   real one yet. If you have it, or a Lunar with La Marzocco's firmware, your
@@ -59,6 +73,22 @@ Web UI footer.
   button is always there; the ones your scale doesn't support stay greyed, and
   all of them do while no scale is connected. See
   [Scale commands for diagnosis](docs/settings/scales.md#scale-commands-for-diagnosis).
+- **DiFluid Microbalance and Ti:** switching the scale to ounces no longer makes
+  the weight jump, its battery now shows, and the controller can switch it off.
+  The Ti's shorter Bluetooth name is recognized too. The name and the switch-off
+  are not confirmed on a real scale yet.
+- **Automatic tare on scales without a timer:** DiFluid, Decent, MyScale and
+  WeighMyBru scales now get the tare at the start of a shot, as the guide
+  already said.
+- **Lifting the cup no longer adds coffee:** the push of your hand as you take the
+  cup, once the last drops have fallen, could be saved as extra weight and as a
+  false flow spike at the end of the graph.
+- **The same flow everywhere:** Live and the shot card on Home now draw the
+  measured flow exactly as **Shots** does. They used to smooth it once more, which
+  lowered the peaks and added a false step at the stop.
+- **Stats keeps your choices on phones:** after using a list filter, choosing how
+  many shots Stats covers could go back to Last 10, clear the filters and drop the
+  live connection.
 - **Slow shots stay on the Stats charts:** a shot that Max shot time stopped
   before it reached its target now shows on the Stats charts instead of
   quietly dropping out, drawn in gray with a dashed outline and labelled
@@ -110,6 +140,9 @@ Web UI footer.
   the log from the start; an updated one keeps its **Kept in memory** level,
   which stays at **None** unless you changed it. See
   [Power entries in the log](docs/settings/linea-micra.md#power-entries-in-the-log).
+- **An audit log that tells the whole story:** it now keeps the steps of each
+  update and what asked for each restart, and dates each start. Downloading it no
+  longer needs Admin; deleting it still does.
 - **A log that reaches further back:** at the Debug level, a scale left off no
   longer fills the log with the same Bluetooth lines every minute, so older
   entries stay for hours instead of about 50 minutes. With a companion, the log
