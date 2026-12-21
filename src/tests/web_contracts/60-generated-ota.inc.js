@@ -1256,12 +1256,12 @@ if (!codeIncludes(js, 'withPollGate(async()=>{if(scanBusy||!webUiPollingActive()
     throw new Error(
         'Web UI must say the paddle aborts OTA and that restart waits for the shot');
   }
-  if (!codeIncludes(js, "Flashed. Restart waits until the shot ends.") ||
+  if (!codeIncludes(js, "Flashed. Waiting for the controller to restart when idle.") ||
       codeIncludes(runtimeJs, 'Locked while the machine is busy') ||
       !codeIncludes(js, 'Waiting for idle (') ||
       !codeIncludes(runtimeJs, 'Restart after the shot.')) {
     throw new Error(
-        'OTA status must wait for the shot, not claim the machine is locked');
+        'OTA status must wait for idle, not name a shot or claim the machine is locked');
   }
   {
     const applyOta = runtimeJs.slice(

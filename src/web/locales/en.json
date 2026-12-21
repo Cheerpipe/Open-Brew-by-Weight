@@ -1888,7 +1888,6 @@
     "runtime.first_available_does_not_save_a_preferred": "With Any scale, no scale is saved as yours.",
     "runtime.first_detected": "First detected",
     "runtime.first_detected_is_shown_until_a_compatible": "First detected is shown until a scale connects and becomes yours.",
-    "runtime.flashed_restart_waits_until_the_shot_ends": "Flashed. Restart waits until the shot ends.",
     "runtime.flashed_waiting_for_the_controller_to_restart": "Flashed. Waiting for the controller to restart when idle.",
     "runtime.flow_rate_g_s": "Flow rate (g/s)",
     "runtime.flow_rose": "Flow rose",

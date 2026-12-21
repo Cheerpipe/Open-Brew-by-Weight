@@ -1261,7 +1261,8 @@ function otaStatusText(o) {
   const pending = otaCommitStored();
   if (pending) return otaCheckBoot(pending, o);
   if (!o.available) return __WEBUI_TEXT__("runtime.this_controller_has_no_spare_firmware_slot");
-  if (o.restartPending) return __WEBUI_TEXT__("runtime.flashed_restart_waits_until_the_shot_ends");
+  if (o.restartPending)
+    return __WEBUI_TEXT__("runtime.flashed_waiting_for_the_controller_to_restart");
   if (!o.confirmed)
     return otaUnconfirmed(
       __WEBUI_TEXT__("runtime.firmware_confirmation_pending"),
