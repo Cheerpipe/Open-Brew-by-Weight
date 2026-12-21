@@ -287,23 +287,6 @@ void quietIdfWifiDriverWarnings() {
   esp_log_level_set("ui_stream", ESP_LOG_INFO);
 }
 
-LogLevel networkTextLogLevel(const char *message) {
-  if (message == nullptr) {
-    return LogLevel::INFO;
-  }
-  if (strncmp(message, "ERR ", 4) == 0) {
-    return LogLevel::ERROR;
-  }
-  if (strstr(message, " failed") != nullptr ||
-      strstr(message, " mismatch") != nullptr ||
-      strstr(message, "timed out") != nullptr ||
-      strstr(message, "rollback impossible") != nullptr ||
-      strstr(message, "rolling back") != nullptr) {
-    return LogLevel::WARNING;
-  }
-  return LogLevel::INFO;
-}
-
 void formatWifiMac(const uint8_t mac[6], char *output, size_t outputCapacity) {
   if (mac == nullptr || output == nullptr || outputCapacity < 18) {
     return;

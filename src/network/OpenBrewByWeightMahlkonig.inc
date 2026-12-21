@@ -250,7 +250,8 @@ void OpenBrewByWeightNetwork::mahlkonigShots(uint32_t now) {
   } else {
     note = report.success ? "will be sent with its time and yield" : "will be sent as cancelled";
   }
-  lifecycleLogf("Mahlkönig: shot %lu %s", static_cast<unsigned long>(shot.id), note);
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::INTEGRATION,
+                       "Mahlkönig: shot %lu %s", static_cast<unsigned long>(shot.id), note);
 }
 
 // Network task: one async step of the direct push client. A sync hold tears
@@ -339,21 +340,24 @@ void OpenBrewByWeightNetwork::mahlkonigFinishRequest(uint32_t now, esp_err_t per
     memcpy(work.identity.pin, g_gbsPin.seen, sizeof(work.identity.pin));
     work.identity.pinned = 1;
     work.identityDirty = true;
-    lifecycleLog("Mahlkönig: the grinder's certificate is now trusted");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::INTEGRATION,
+                        "Mahlkönig: the grinder's certificate is now trusted");
   }
   const bool delivered = !mismatch && gbsPushDelivers(work.push, request, transportOk, reply);
   if (gbsPushReply(work.push, work.identity, request, transportOk, mismatch, reply, now)) work.identityDirty = true;
   if (delivered) work.lastDelivered = work.lastId != 0;
   if (delivered && request == GbsRequest::BREW_ACCEPT)
-    lifecycleLog("Mahlkönig: the shot reached the grinder on a try whose reply was lost");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::INTEGRATION,
+                        "Mahlkönig: the shot reached the grinder on a try whose reply was lost");
   // A job seen after its shot: the shot that just ended may be its.
   uint8_t randomBytes[16];
   esp_fill_random(randomBytes, sizeof(randomBytes));
   if (request == GbsRequest::BREW_JOBS && work.lastUnclaimed &&
       gbsPushShot(work.push, work.lastReport, work.lastStartMs, work.lastEndMs, randomBytes, now)) {
     work.lastUnclaimed = false;
-    lifecycleLogf("Mahlkönig: shot %lu matched a grinder job seen after it",
-                  static_cast<unsigned long>(work.lastId));
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::INTEGRATION,
+                         "Mahlkönig: shot %lu matched a grinder job seen after it",
+                         static_cast<unsigned long>(work.lastId));
   }
   if (!transportOk || mismatch) ++work.failures;
   gbsJournal(dataMux_, work, now, static_cast<uint8_t>(request),
@@ -361,10 +365,11 @@ void OpenBrewByWeightNetwork::mahlkonigFinishRequest(uint32_t now, esp_err_t per
              work.httpStatus, transportOk ? 0 : performed, work.used);
   // The first failure of a run names its codes; the transition log does the rest.
   if ((!transportOk || mismatch) && work.push.failures <= 1)
-    lifecycleLogf("Mahlkönig: %s to %s failed (%s, err=0x%lx errno=%d tls=0x%x/0x%x)", gbsRequestName(request),
-                  work.identity.host, mismatch ? "another certificate" : "no answer",
-                  static_cast<unsigned long>(performed), socketErrno, static_cast<unsigned>(-tlsError),
-                  static_cast<unsigned>(tlsFlags));
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::INTEGRATION,
+                         "Mahlkönig: %s to %s failed (%s, err=0x%lx errno=%d tls=0x%x/0x%x)", gbsRequestName(request),
+                         work.identity.host, mismatch ? "another certificate" : "no answer",
+                         static_cast<unsigned long>(performed), socketErrno, static_cast<unsigned>(-tlsError),
+                         static_cast<unsigned>(tlsFlags));
 }
 
 // Network task: what the Web UI log says about the grinder, transitions only
@@ -375,19 +380,23 @@ void OpenBrewByWeightNetwork::mahlkonigLogTransitions(uint32_t now) {
     const uint32_t seenAt = g_gbsCounters.seenAtMs.load(std::memory_order_acquire);
     const bool seen = seenAt != 0 && ticksSince(now, seenAt) < static_cast<int32_t>(GBS_SEEN_MS);
     if (seen != work.loggedSeen)
-      lifecycleLog(seen ? "Mahlkönig: the E64 WS checked in"
-                        : "Mahlkönig: the E64 WS has not checked in for 30 s");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::INTEGRATION,
+                          seen ? "Mahlkönig: the E64 WS checked in"
+                               : "Mahlkönig: the E64 WS has not checked in for 30 s");
     work.loggedSeen = seen;
     if (work.pull.state != work.loggedPull) {
       const GbsPull &p = work.pull;
       if (p.state == GbsPullState::ARMED && work.loggedPull != GbsPullState::BREWING)
-        lifecycleLog("Mahlkönig: the grinder ground for a shot; waiting up to 3 min for it");
+        serialTraceCategory(LogLevel::INFO, DebugCategory::INTEGRATION,
+                            "Mahlkönig: the grinder ground for a shot; waiting up to 3 min for it");
       else if (p.state == GbsPullState::FINISHING)
-        lifecycleLogf("Mahlkönig: shot reported to the grinder (%lu.%lu s, %lu.%lu g)",
-                      static_cast<unsigned long>(p.timeMs / 1000U), static_cast<unsigned long>(p.timeMs % 1000U / 100U),
-                      static_cast<unsigned long>(p.volumeDg / 10U), static_cast<unsigned long>(p.volumeDg % 10U));
+        serialTraceCategoryf(LogLevel::INFO, DebugCategory::INTEGRATION,
+                             "Mahlkönig: shot reported to the grinder (%lu.%lu s, %lu.%lu g)",
+                             static_cast<unsigned long>(p.timeMs / 1000U), static_cast<unsigned long>(p.timeMs % 1000U / 100U),
+                             static_cast<unsigned long>(p.volumeDg / 10U), static_cast<unsigned long>(p.volumeDg % 10U));
       else if (p.state == GbsPullState::ABORTED)
-        lifecycleLog("Mahlkönig: reported to the grinder as cancelled");
+        serialTraceCategory(LogLevel::INFO, DebugCategory::INTEGRATION,
+                            "Mahlkönig: reported to the grinder as cancelled");
       work.loggedPull = p.state;
     }
     return;
@@ -398,14 +407,16 @@ void OpenBrewByWeightNetwork::mahlkonigLogTransitions(uint32_t now) {
                                          "waiting for the code to be accepted on the grinder",
                                          "the grinder is already paired; its Pairing ID is needed",
                                          "pairing did not complete"};
-    lifecycleLogf("Mahlkönig: %s", phases[static_cast<uint8_t>(push.phase)]);
+    serialTraceCategoryf(push.phase == GbsPairPhase::FAILED ? LogLevel::WARNING : LogLevel::INFO, DebugCategory::INTEGRATION,
+                         "Mahlkönig: %s", phases[static_cast<uint8_t>(push.phase)]);
     work.loggedPhase = push.phase;
   }
   if (push.link != work.loggedLink && push.link != GbsLink::UNKNOWN) {
     static const char *const links[] = {"", "the grinder answers", "the grinder does not answer",
                                         "the grinder no longer accepts this controller",
                                         "the grinder presented another certificate"};
-    lifecycleLogf("Mahlkönig: %s", links[static_cast<uint8_t>(push.link)]);
+    serialTraceCategoryf(push.link >= GbsLink::UNPAIRED ? LogLevel::WARNING : LogLevel::INFO, DebugCategory::INTEGRATION,
+                         "Mahlkönig: %s", links[static_cast<uint8_t>(push.link)]);
   }
   work.loggedLink = push.link;
 }
@@ -436,7 +447,8 @@ void OpenBrewByWeightNetwork::serviceMahlkonig(uint32_t now) {
         const GbsIdentity identity = g_gbs->identity;
         if (!(g_gbs->identityErase ? eraseGbsIdentity() : saveGbsIdentity(identity))) return;
       }
-      lifecycleLog(enabled ? "Mahlkönig: grinder model changed" : "Mahlkönig: integration stopped");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::INTEGRATION,
+                          enabled ? "Mahlkönig: grinder model changed" : "Mahlkönig: integration stopped");
       TaskLockGuard lock(dataMux_);
       g_gbs->~GbsWork();
       heapCapsFree(g_gbs);
@@ -452,7 +464,8 @@ void OpenBrewByWeightNetwork::serviceMahlkonig(uint32_t now) {
     if (g_gbs == nullptr) return;
     g_gbs->model = model;
     g_gbs->executesSeen = g_gbsCounters.executes.load(std::memory_order_acquire);
-    lifecycleLogf("Mahlkönig: integration started (%s)", gbsModelName(model));
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::INTEGRATION,
+                         "Mahlkönig: integration started (%s)", gbsModelName(model));
   }
   GbsWork &work = *g_gbs;
   // A new cadence counts from the next poll.
@@ -462,7 +475,8 @@ void OpenBrewByWeightNetwork::serviceMahlkonig(uint32_t now) {
   if (!work.identityLoaded && flash) {
     GbsIdentity identity;
     if (loadGbsIdentity(identity) == SettingsBlobLoad::INVALID)
-      lifecycleLog("Mahlkönig: the stored pairing could not be read; pair again");
+      serialTraceCategory(LogLevel::WARNING, DebugCategory::INTEGRATION,
+                          "Mahlkönig: the stored pairing could not be read; pair again");
     work.identity = identity;
     work.identityLoaded = true;
   }
@@ -491,8 +505,9 @@ void OpenBrewByWeightNetwork::serviceMahlkonig(uint32_t now) {
     work.companionRoute = companion.own && companionWanted && mahlkonigCompanionConfig(config, sizeof(config)) != 0;
   }
   if (work.companionRoute != work.loggedRoute)
-    lifecycleLog(work.companionRoute ? "Mahlkönig: the companion now talks to the grinder"
-                                     : "Mahlkönig: the controller talks to the grinder itself");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::INTEGRATION,
+                        work.companionRoute ? "Mahlkönig: the companion now talks to the grinder"
+                                            : "Mahlkönig: the controller talks to the grinder itself");
   work.loggedRoute = work.companionRoute;
   // Settings actions.
   GbsAction action;
@@ -549,10 +564,12 @@ void OpenBrewByWeightNetwork::serviceMahlkonig(uint32_t now) {
       work.push.pollMs = cadenceS * 1000U;
       work.identityErase = true;
       work.identityDirty = false;
-      lifecycleLog("Mahlkönig: grinder pairing forgotten");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::INTEGRATION,
+                          "Mahlkönig: grinder pairing forgotten");
       break;
     case GbsAction::RELEASE:
-      if (gbsPullRelease(work.pull, {now, polls})) lifecycleLog("Mahlkönig: grinder released from its shot");
+      if (gbsPullRelease(work.pull, {now, polls})) serialTraceCategory(LogLevel::INFO, DebugCategory::INTEGRATION,
+                                                                       "Mahlkönig: grinder released from its shot");
       break;
     default: break;
   }
@@ -592,7 +609,8 @@ void OpenBrewByWeightNetwork::serviceMahlkonig(uint32_t now) {
     uint8_t randomBytes[16];
     esp_fill_random(randomBytes, sizeof(randomBytes));
     if (gbsPushExpire(work.push, randomBytes, now))
-      lifecycleLog("Mahlkönig: no shot followed the grind; it is reported as cancelled");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::INTEGRATION,
+                          "Mahlkönig: no shot followed the grind; it is reported as cancelled");
     mahlkonigClientStep(now, companionSyncHold(), !work.companionRoute);
   }
   mahlkonigLogTransitions(now);

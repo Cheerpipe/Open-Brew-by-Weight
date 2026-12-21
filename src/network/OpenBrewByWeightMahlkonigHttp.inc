@@ -18,8 +18,9 @@ esp_err_t OpenBrewByWeightNetwork::mahlkonigPullHandler(httpd_req_t *request) {
     g_gbsCounters.refused.fetch_add(1, std::memory_order_relaxed);
     static RefusalLog refusals;
     if (const uint32_t count = refusals.due())
-      lifecycleLogf("Mahlkönig: refused %lu grinder request(s) from a browser or another network",
-                    static_cast<unsigned long>(count));
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::INTEGRATION,
+                           "Mahlkönig: refused %lu grinder request(s) from a browser or another network",
+                           static_cast<unsigned long>(count));
     return sendError(request, STATUS_FORBIDDEN, "MAHLKONIG_PEER"_api, nullptr, "MAHLKONIG_PEER"_api);
   }
   // /api/v2/<route>, query and a trailing slash ignored.

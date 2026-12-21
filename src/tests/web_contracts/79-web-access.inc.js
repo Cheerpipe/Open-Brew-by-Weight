@@ -101,7 +101,7 @@
       .includes('!eraseWebAccessStored()'), 'Every factory reset erases the access record');
 
   // Tokens stay out of logs and URLs.
-  assert.ok(!access.includes('lifecycleLogf('), 'Access logs never format values');
+  assert.ok(!access.includes('serialTraceCategoryf('), 'Access logs never format values');
   assert.ok(!/session=|token=/.test(rawRuntimeJs), 'Session tokens never travel in a URL');
   assert.ok(core.includes('static_assert(sizeof(WebAccessStored) == 388'));
 

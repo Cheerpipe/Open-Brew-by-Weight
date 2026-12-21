@@ -22,7 +22,7 @@ def definition(name, text=text, source=source):
 
 names = ["secureWipe", "secureCopy", "powerAllowed", "automaticStandby", "powerValidityMs",
          "sameSessionIdentity",
-         "sameCommandRequest", "laMarzoccoCloudCallResult"]
+         "sameCommandRequest", "powerCommandName", "laMarzoccoCloudCallResult"]
 names += ["OpenBrewByWeightLaMarzoccoService::" + name for name in
           ["WorkBuffer", "publishConfig", "publishManualPower", "publishNetworkState", "queue",
            "queueLocked", "muxWaitAnomalyDue", "reportMuxWaitAnomaly",
@@ -50,7 +50,8 @@ output.mkdir(parents=True, exist_ok=True)
                "fail")) + "\n")
 (output / "la_marzocco_websocket_commands.inc").write_text(
     "\n".join([definition("sameCommandRequest"), definition("commandFailure"),
-               definition("presetSettingName"), definition("logPresetSettingsSkipped")] +
+               definition("presetSettingName"), definition("powerCommandName"),
+               definition("logPresetSettingsSkipped")] +
               [definition("OpenBrewByWeightLaMarzoccoService::" + name) for name in
               ("temperatureRequestCurrent", "powerRequestCurrent", "pushConfirms",
                "refusedLocked", "takeRefusals",

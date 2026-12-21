@@ -14,6 +14,7 @@
 #include "la_marzocco_power_test_helpers.h"
 #include "OpenBrewByWeightAuditLog.h"
 #include "OpenBrewByWeightOutboundAdmission.h"
+#include "debug_event_line.h"
 
 // Only scheduling and transport are simulated; extracted service code is unchanged.
 static uint32_t testNowMs = 1000, performAdvanceMs = 0, lastWaitTicks = 0;
@@ -31,13 +32,21 @@ void serialTraceCategoryf(openbrewbyweight::LogLevel, openbrewbyweight::DebugCat
   va_start(args, format);
   vsnprintf(line, sizeof(line), format, args);
   va_end(args);
-  if (std::strstr(line, "La Marzocco") && std::strstr(line, "power")) powerTrace = line;
+  if (std::strstr(line, "Power command: ")) powerTrace = line;
   if (!std::strstr(line, "cleaning status")) return;
   cleaningTrace = line;
   ++cleaningTraces;
 }
-void addDebugEventDetail(openbrewbyweight::DebugCategory, openbrewbyweight::DebugCode,
-                         int32_t, int32_t, const char *) {}
+void addDebugEventDetail(openbrewbyweight::DebugCategory, openbrewbyweight::DebugCode code,
+                         int32_t argument1, int32_t argument2, const char *detail) {
+  if (code == openbrewbyweight::DebugCode::MACHINE_POWER_STATE)
+    powerTrace = debugEventLine(code, argument1, argument2, detail);
+}
+static std::vector<std::string> reachableTrace;
+void addDebugEvent(openbrewbyweight::DebugCategory, openbrewbyweight::DebugCode code,
+                   int32_t argument1, int32_t argument2) {
+  reachableTrace.push_back(debugEventLine(code, argument1, argument2));
+}
 void shotTraceNoteLaMarzoccoRx(uint32_t) {}
 void shotTraceNoteLaMarzoccoSubscribed(bool) {}
 constexpr int ESP_OK = 0, ESP_FAIL = -1, ESP_ERR_HTTP_EAGAIN = 1;
@@ -1016,9 +1025,9 @@ void LaMarzoccoCancellationTest::automaticPowerValidity() {
     powerTrace.clear();
     loop();
     assert(!service.desiredPower_.present);
-    assert(powerTrace == std::string("La Marzocco ") + laMarzoccoRequestOriginName(item.origin) +
-           " power request dropped type=" +
-           (item.type == LaMarzoccoRequestType::SET_STANDBY ? "standby" : "power_on") + " reason=expired");
+    assert(powerTrace == std::string("Power command: ") +
+           (item.type == LaMarzoccoRequestType::SET_STANDBY ? "standby" : "on") + " dropped (" +
+           laMarzoccoRequestOriginName(item.origin) + "): expired");
   }
   // A manual command the cloud accepted is delivered: it never expires.
   assert(service.queue(request(LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_STANDBY)));
@@ -1041,7 +1050,7 @@ void LaMarzoccoCancellationTest::automaticPowerValidity() {
   assert(!service.powerRequestCurrent(pending, 1));
   loop();
   assert(!service.desiredPower_.present &&
-         powerTrace == "La Marzocco auto_shot power request dropped type=standby reason=activity");
+         powerTrace == "Power command: standby dropped (auto_shot): activity");
   assert(service.queue(request(LaMarzoccoRequestOrigin::SCALE, LaMarzoccoRequestType::SET_STANDBY)));
   service.withdrawAutomaticStandby();
   loop();
@@ -1053,17 +1062,17 @@ void LaMarzoccoCancellationTest::automaticPowerValidity() {
   assert(!service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_STANDBY)));
   assert(service.desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL);
   loop();
-  assert(powerTrace == "La Marzocco auto_idle power request dropped type=standby reason=refused");
+  assert(powerTrace == "Power command: standby dropped (auto_idle): refused");
   service.desiredPower_ = {};
   assert(service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_STANDBY)));
   assert(service.queue(request(LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_POWER_ON)));
   loop();
-  assert(powerTrace == "La Marzocco auto_idle power request dropped type=standby reason=replaced");
+  assert(powerTrace == "Power command: standby dropped (auto_idle): replaced");
   assert(service.queue(request(LaMarzoccoRequestOrigin::MANUAL, LaMarzoccoRequestType::SET_STANDBY)));
   assert(service.desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL &&
          service.desiredPower_.request.type == LaMarzoccoRequestType::SET_STANDBY);
   loop();
-  assert(powerTrace == "La Marzocco manual power request dropped type=power_on reason=replaced");
+  assert(powerTrace == "Power command: on dropped (manual): replaced");
   service.desiredPower_ = {};
   // A rule never powers the machine on, and needs its own switch.
   assert(!service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_POWER_ON)));
@@ -1072,7 +1081,7 @@ void LaMarzoccoCancellationTest::automaticPowerValidity() {
   service.publishConfig(settings, 2);
   loop();
   assert(!service.desiredPower_.present &&
-         powerTrace == "La Marzocco auto_idle power request dropped type=standby reason=disabled");
+         powerTrace == "Power command: standby dropped (auto_idle): disabled");
   assert(!service.queue(request(LaMarzoccoRequestOrigin::AUTO_IDLE, LaMarzoccoRequestType::SET_STANDBY)));
   assert(service.queue(request(LaMarzoccoRequestOrigin::AUTO_SHOT, LaMarzoccoRequestType::SET_STANDBY)));
   // Show power state off ends the rules like their own switches.
@@ -1080,31 +1089,50 @@ void LaMarzoccoCancellationTest::automaticPowerValidity() {
   service.publishConfig(settings, 3);
   loop();
   assert(!service.desiredPower_.present &&
-         powerTrace == "La Marzocco auto_shot power request dropped type=standby reason=disabled");
+         powerTrace == "Power command: standby dropped (auto_shot): disabled");
   assert(!service.queue(request(LaMarzoccoRequestOrigin::AUTO_SHOT, LaMarzoccoRequestType::SET_STANDBY)));
   loop();
-  assert(powerTrace == "La Marzocco auto_shot power request dropped type=standby reason=refused");
+  assert(powerTrace == "Power command: standby dropped (auto_shot): refused");
   settings.options |= LA_MARZOCCO_OBSERVE_STATE;
   service.publishConfig(settings, 4);
-  // Confirmed power changes: the first state is no change; a change names
-  // what asked for it, or comes from outside.
+  // Confirmed power: the first reading says where it starts; a change names
+  // what asked for it and how long ago, or comes from outside.
   service.published_.quality = LaMarzoccoObservationQuality::CURRENT;
   service.published_.powerState = LaMarzoccoPowerState::ON;
+  service.published_.powerSource = LaMarzoccoObservationSource::WEBSOCKET;
   powerTrace.clear();
   loop();
-  assert(powerTrace.empty());
-  service.powerLog_.wantedBy = "auto_idle";
+  assert(powerTrace == "Power state: on, cause=first_reading source=websocket");
+  service.powerLog_.wantedBy = MachinePowerCause::AUTO_IDLE;
   service.powerLog_.wanted = LaMarzoccoPowerState::OFF;
-  service.powerLog_.wantedAtMs = millis();
+  service.powerLog_.wantedAtMs = testNowMs;
+  testNowMs += 4000;
   service.published_.powerState = LaMarzoccoPowerState::OFF;
   loop();
-  assert(powerTrace == "La Marzocco power ON -> OFF cause=auto_idle");
+  assert(powerTrace == "Power state: on -> standby, cause=auto_idle, 4 s after it source=websocket");
   service.published_.powerState = LaMarzoccoPowerState::ON;
   loop();
-  assert(powerTrace == "La Marzocco power OFF -> ON cause=external");
+  assert(powerTrace == "Power state: standby -> on, cause=external source=websocket");
   powerTrace.clear();
   loop();
   assert(powerTrace.empty());
+  // The machine leaving and rejoining the cloud: once each, and a new
+  // subscription that knows nothing yet is neither.
+  auto &socket = service.websocketStatus_;
+  reachableTrace.clear();
+  socket.machineConnectedKnown = true;
+  socket.machineConnected = false;
+  loop();
+  loop();
+  assert(reachableTrace == std::vector<std::string>{"machine unreachable"});
+  socket.machineConnectedKnown = false;
+  testNowMs += 90 * 1000;
+  loop();
+  assert(reachableTrace.size() == 1);
+  socket.machineConnectedKnown = socket.machineConnected = true;
+  loop();
+  loop();
+  assert(reachableTrace.size() == 2 && reachableTrace.back() == "machine reachable again after 90 s");
 }
 
 int main() {

@@ -90,4 +90,26 @@ inline const char *machineRunStateName(MachineRunState state) {
   return "UNKNOWN";
 }
 
+// What moved the machine's power, for MACHINE_POWER_STATE. Stored in audit
+// records: append only.
+enum class MachinePowerCause : uint8_t {
+  NONE, FIRST_READING, EXTERNAL, SCALE, MANUAL, AUTO_SHOT, AUTO_IDLE, WAKE_GESTURE
+};
+inline const char *machinePowerCauseName(MachinePowerCause cause) {
+  switch (cause) {
+    case MachinePowerCause::NONE: break;
+    case MachinePowerCause::FIRST_READING: return "first_reading";
+    case MachinePowerCause::EXTERNAL: return "external";
+    case MachinePowerCause::SCALE: return "scale";
+    case MachinePowerCause::MANUAL: return "manual";
+    case MachinePowerCause::AUTO_SHOT: return "auto_shot";
+    case MachinePowerCause::AUTO_IDLE: return "auto_idle";
+    case MachinePowerCause::WAKE_GESTURE: return "wake_gesture";
+  }
+  return "unknown";
+}
+constexpr int32_t packMachinePower(bool on, MachinePowerCause cause) {
+  return static_cast<int32_t>(static_cast<uint8_t>(cause)) << 8 | (on ? 1 : 0);
+}
+
 }  // namespace openbrewbyweight

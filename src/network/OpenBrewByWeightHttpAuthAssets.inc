@@ -289,9 +289,10 @@ bool OpenBrewByWeightNetwork::requireAdminUnlock(httpd_req_t *request) {
     // Field diagnosis reads the Web UI log: one line per quiet window.
     static RefusalLog refusals;
     if (const uint32_t count = refusals.due())
-      lifecycleLogf("Admin is locked: refused %lu request(s), the last to %.*s",
-                    static_cast<unsigned long>(count),
-                    static_cast<int>(strcspn(request->uri, "?")), request->uri);
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::SECURITY,
+                           "Admin is locked: refused %lu request(s), the last to %.*s",
+                           static_cast<unsigned long>(count),
+                           static_cast<int>(strcspn(request->uri, "?")), request->uri);
     sendError(request, STATUS_UNAUTHORIZED, "ADMIN_LOCKED"_api,
               nullptr, "ADMIN_LOCKED"_api);
     return false;
@@ -530,8 +531,9 @@ esp_err_t OpenBrewByWeightNetwork::ownedApiHandler(httpd_req_t *request) {
       !self.requireAdminUnlock(request)) {
     static RefusalLog log;
     if (const uint32_t count = log.due())
-      self.lifecycleLogf("Refused %lu Diagnostic action(s): Admin is locked and the page is hidden",
-                         static_cast<unsigned long>(count));
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::SECURITY,
+                           "Refused %lu Diagnostic action(s): Admin is locked and the page is hidden",
+                           static_cast<unsigned long>(count));
     return ESP_OK;
   }
   return matched->handler(request);
@@ -797,7 +799,7 @@ esp_err_t serveProbeSuccess(httpd_req_t *request, const char *host) {
 void logRefusedHost(const char *name, const char *mdnsHost) {
   static RefusalLog log;
   if (const uint32_t count = log.due())
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::SECURITY,
                          "http: refused %lu request(s) for \"%.32s\"; use the IP or %.24s.local",
                          static_cast<unsigned long>(count), name, mdnsHost);
 }

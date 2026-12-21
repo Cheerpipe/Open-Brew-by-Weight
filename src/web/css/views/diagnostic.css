@@ -141,6 +141,31 @@ small {
   background: var(--sf);
 }
 
+#logFind {
+  flex: 1 1 8rem;
+  min-width: 0;
+  min-height: 1.75rem;
+  margin: 0;
+  padding: 0 0.7rem;
+  border-radius: 2rem;
+  font-size: 0.72rem;
+}
+
+/* The subsystem list is long: its menu scrolls under its own head instead of
+   growing past the page's navigation. */
+.histFilterPanel:has(input[name="kind"]) {
+  max-height: min(28rem, calc(100vh - 1rem));
+  padding-top: 0;
+}
+
+.histFilterPanel:has(input[name="kind"]) .histFilterHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-top: 0.75rem;
+  background: var(--sf);
+}
+
 .logNav {
   display: inline-flex;
   align-items: center;
@@ -188,6 +213,10 @@ small {
   .logBar > .logChip {
     flex: 1 1 0;
     min-width: 0;
+  }
+
+  #logFind {
+    flex-basis: 100%;
   }
 
   .logBar > .logChip > :is(.cv, .x) {
@@ -245,7 +274,7 @@ small {
   opacity: 0.6;
 }
 
-.logChip > select {
+.logChip > :is(select, #logFilterButton) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -309,7 +338,7 @@ small {
   color: var(--wn);
 }
 
-.logChip:has(> select:focus-visible) {
+.logChip:has(> :is(select, #logFilterButton):focus-visible) {
   outline: 2px solid var(--ac);
   outline-offset: 2px;
 }
@@ -433,7 +462,12 @@ small {
   cursor: pointer;
 }
 
-#logWrapButton[aria-pressed="true"]::before {
+.logMeta > span:last-child {
+  display: flex;
+  gap: 1rem;
+}
+
+.logMeta [aria-pressed="true"]::before {
   content: "✓ ";
 }
 

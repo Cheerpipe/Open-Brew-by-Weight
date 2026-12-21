@@ -113,6 +113,9 @@ esp_err_t sendJson(httpd_req_t *, int status, const char *) {
 }
 #define OBBW_GUARDED_BY(mutex)
 #define OBBW_REQUIRES(...)
+enum class LogLevel{INFO,WARNING};
+enum class DebugCategory{NETWORK,SECURITY};
+void serialTraceCategory(LogLevel,DebugCategory,const char *){}
 struct TaskMutex { void lock() {} void unlock() {} };
 struct TaskLockGuard { explicit TaskLockGuard(TaskMutex &) {} };
 
@@ -168,7 +171,6 @@ ${between(header, '  struct WebUiClaim {', 'relayed ? companionClaim_ : directCl
   static esp_err_t sendPasswordCheckError(httpd_req_t *, PasswordCheck) { return ESP_FAIL; }
   esp_err_t lockJsonBody(httpd_req_t *, void *, const char *) { return ESP_OK; }
   void unlockJsonBody() {}
-  void lifecycleLog(const char *) {}
   static esp_err_t claimHandler(httpd_req_t *request);
   static esp_err_t adminLockHandler(httpd_req_t *request);
   static esp_err_t authLoginHandler(httpd_req_t *request);

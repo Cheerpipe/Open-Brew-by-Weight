@@ -639,10 +639,10 @@ if (snapshotStart < 0 || snapshotEnd < 0 ||
   throw new Error(
       'CLI action snapshot must refresh holds after the mutation');
 }
-if (!network.includes('void OpenBrewByWeightNetwork::lifecycleLog(') ||
+if (/\b(?:action|lifecycle)Logf?\(|networkTextLogLevel/.test(network) ||
     network.includes('serialDebugEnabled()')) {
   throw new Error(
-      'Network lifecycle logs must use the shared serial/ring logger');
+      'Network logs must state their level and subsystem to the shared logger');
 }
 if (network.includes('raising SoftAP and retrying STA') ||
     network.includes('retrying STA before SoftAP')) {

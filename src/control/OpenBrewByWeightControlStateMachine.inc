@@ -132,7 +132,7 @@ void beginCycle(ControlSource source = ControlSource::PHYSICAL) {
         // normal momentary tap. Keep the hold latched until release so the
         // same physical activation cannot close K1 after Armed clears.
         consumeNoScaleShotGuard();
-        addDebugEvent(DebugCategory::STATE,
+        addDebugEvent(DebugCategory::SHOT,
                       DebugCode::NO_SCALE_SHOT_GUARD_BLOCKED);
       }
       return;
@@ -149,7 +149,7 @@ void beginCycle(ControlSource source = ControlSource::PHYSICAL) {
       return;
     }
     cupStartGuardHold = false;
-    addDebugEvent(DebugCategory::STATE, DebugCode::CUP_START_GUARD_BLOCKED,
+    addDebugEvent(DebugCategory::SHOT, DebugCode::CUP_START_GUARD_BLOCKED,
                   weightToCentigrams(currentWeight));
     emitAlert(AlertEvent::CUP_START_BLOCKED);
     return;
@@ -247,7 +247,7 @@ void beginCycle(ControlSource source = ControlSource::PHYSICAL) {
     if (!requestRemoteTimerStart()) {
       session.automaticEnabled = false;
       session.scaleWasLost = true;
-      serialTraceCategory(LogLevel::WARNING, DebugCategory::SCALE,
+      serialTraceCategory(LogLevel::WARNING, DebugCategory::SHOT,
                           "Scale start command unavailable; cycle marked manual");
     }
   }
@@ -263,7 +263,7 @@ void beginCycle(ControlSource source = ControlSource::PHYSICAL) {
   }
 #endif
 
-  addDebugEvent(DebugCategory::STATE, DebugCode::CYCLE_STARTED,
+  addDebugEvent(DebugCategory::SHOT, DebugCode::CYCLE_STARTED,
                 weightToCentigrams(
                     goalWeightDgToGrams(session.config.goalWeightDg)),
                 weightToCentigrams(session.config.weightOffsetG));
@@ -441,7 +441,7 @@ bool finalizeCycle(EndReason reason, StopperState nextState,
   virtualHoldOn = false;
   machineSetPreferBleAirtime(false);
   machineEndCycle();
-  addDebugEvent(DebugCategory::STATE, DebugCode::CYCLE_ENDED,
+  addDebugEvent(DebugCategory::SHOT, DebugCode::CYCLE_ENDED,
                 static_cast<int32_t>(reason));
   scaleProfileNoteEvent(ScaleProfileEvent::SHOT_END, millis(),
                         {.connectionGeneration = scaleConnectionGenerationNow(),
@@ -479,7 +479,7 @@ bool beginRinseCycle(ControlSource source) {
     if (source == ControlSource::WEB) {
       maybeEmitManualNoScaleBeep(loopGuardInputs);
     }
-    addDebugEvent(DebugCategory::STATE, DebugCode::NO_SCALE_SHOT_GUARD_BLOCKED);
+    addDebugEvent(DebugCategory::SHOT, DebugCode::NO_SCALE_SHOT_GUARD_BLOCKED);
     return false;
   }
   if (noScaleArmedRinseIsBlocked(source)) {
@@ -541,7 +541,7 @@ bool beginRinseCycle(ControlSource source) {
       session.startedWithScale = false;
       session.automaticEnabled = false;
       session.scaleWasLost = true;
-      serialTraceCategory(LogLevel::WARNING, DebugCategory::SCALE,
+      serialTraceCategory(LogLevel::WARNING, DebugCategory::SHOT,
                           "Scale start command unavailable; rinse marked manual");
     }
   }
@@ -589,7 +589,7 @@ bool enterRinse() {
   if (session.awaitingPostTareBaseline && session.appliedTareRequestId == 0) markCupTareReferenceUncertain();
   session.awaitingPostTareBaseline = false;
   holdCupPresenceTransitions(false);
-  addDebugEvent(DebugCategory::STATE, DebugCode::RINSE_CLASSIFIED);
+  addDebugEvent(DebugCategory::SHOT, DebugCode::RINSE_CLASSIFIED);
   // A rinse is never a shot; the next trace notes the discarded one.
   shotTrace().discard(static_cast<uint8_t>(EndReason::RINSE_COMPLETE), millis());
   transitionTo(StopperState::RINSE);
@@ -608,27 +608,27 @@ void promoteRinseToManualShot() {
   session.bbwProtectionEnded = true;
   outboundShotActive.store(true, std::memory_order_release);
   interruptMachineIntegration();
-  addDebugEvent(DebugCategory::STATE, DebugCode::MANUAL_CYCLE_STARTED);
+  addDebugEvent(DebugCategory::SHOT, DebugCode::MANUAL_CYCLE_STARTED);
   transitionTo(StopperState::MANUAL_NO_SCALE);
 }
 
 void enterBrewOrManualFromStart() {
   if (session.config.timerOnly && session.startedWithScale) {
-    addDebugEvent(DebugCategory::STATE, DebugCode::TIMER_ONLY_BREW_STARTED);
+    addDebugEvent(DebugCategory::SHOT, DebugCode::TIMER_ONLY_BREW_STARTED);
     transitionTo(StopperState::BREW);
     return;
   }
   if (session.automaticEnabled) {
     shot.automaticBrew = true;
     armAutoToManualGuardForAutomaticBrew();
-    addDebugEvent(DebugCategory::STATE, DebugCode::BREW_STARTED);
+    addDebugEvent(DebugCategory::SHOT, DebugCode::BREW_STARTED);
     transitionTo(StopperState::BREW);
     return;
   }
   session.automaticEnabled = false;
   session.retareEnded = true;
   session.bbwProtectionEnded = true;
-  addDebugEvent(DebugCategory::STATE, DebugCode::MANUAL_CYCLE_STARTED);
+  addDebugEvent(DebugCategory::SHOT, DebugCode::MANUAL_CYCLE_STARTED);
   transitionTo(StopperState::MANUAL_NO_SCALE);
 }
 
@@ -668,7 +668,7 @@ void handleOperationalLimitTrip() {
   if (wasAlreadyOpenedByTimer) {
     addDebugEvent(DebugCategory::RELAY, DebugCode::RELAY_OPENED);
   }
-  addDebugEvent(DebugCategory::SECURITY, DebugCode::OPERATIONAL_LIMIT);
+  addDebugEvent(DebugCategory::RELAY, DebugCode::OPERATIONAL_LIMIT);
   if (!session.active) {
     transitionTo(StopperState::REQUIRES_OFF);
     return;
@@ -704,7 +704,7 @@ void stateMachineTask() {
   if (relay.tripped ||
       (relay.closed && relay.hardLimitMs != 0 &&
        elapsedMs(relay.closedAtMs) >= relay.hardLimitMs)) {
-    addDebugEvent(DebugCategory::SECURITY, DebugCode::HARD_LIMIT);
+    addDebugEvent(DebugCategory::RELAY, DebugCode::HARD_LIMIT);
     handleGlobalLimitTrip();
     return;
   }
@@ -771,7 +771,7 @@ void stateMachineTask() {
           maintenanceLease = MaintenanceLease{};
           outboundMaintenance.store(false, std::memory_order_release);
         } else {
-          addDebugEvent(DebugCategory::SECURITY,
+          addDebugEvent(DebugCategory::SYSTEM,
                         DebugCode::MAINTENANCE_CANCELED,
                         static_cast<int32_t>(maintenanceLease.id));
           maintenanceCancellationCommand = WebCommand{};
@@ -884,8 +884,6 @@ void stateMachineTask() {
         suspendWeightControl(DripLearnNote::SCALE_LOST);
         weightStreamState = WeightStreamState::STALE;
         addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_STREAM_STALE);
-        serialTraceCategory(LogLevel::WARNING, DebugCategory::SCALE,
-                            "Scale stream suspended during brew");
       }
 
       // Paddle original mode holds automation stops while the paddle is on.
@@ -899,7 +897,7 @@ void stateMachineTask() {
       if (machineAllowsAutomationStop()) {
         const StopperState afterAutomation = nextStateForUserHold(intent);
         if (autoToManualGuardDeadlineDue()) {
-          addDebugEvent(DebugCategory::SCALE,
+          addDebugEvent(DebugCategory::SHOT,
                         DebugCode::AUTO_TO_MANUAL_GUARD_FIRED,
                         static_cast<int32_t>(elapsedMs(session.startedAtMs)));
           finalizeCycle(EndReason::AUTO_TO_MANUAL_GUARD, afterAutomation);

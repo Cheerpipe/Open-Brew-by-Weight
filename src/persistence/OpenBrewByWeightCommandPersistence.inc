@@ -186,7 +186,7 @@ bool beginMaintenanceLease(const WebCommand &networkCommand,
   maintenanceLease.command = networkCommand;
   maintenanceLease.command.requestId = maintenanceLease.id;
   maintenanceLease.command.maintenanceLeaseId = maintenanceLease.id;
-  addDebugEvent(DebugCategory::SECURITY, DebugCode::MAINTENANCE_RESERVED,
+  addDebugEvent(DebugCategory::SYSTEM, DebugCode::MAINTENANCE_RESERVED,
                 static_cast<int32_t>(maintenanceLease.id),
                 static_cast<int32_t>(networkCommand.type));
   return true;
@@ -1228,7 +1228,7 @@ void completeMaintenanceLease(const WebCommand &result) {
     runtimePersistIoRetryMs = nextPersistenceIoRetry<RUNTIME_PERSIST_RETRY_MS>(runtimePersistIoRetryMs);
     runtimePersistRetryAtMs = millis() + runtimePersistIoRetryMs;
   }
-  addDebugEvent(DebugCategory::SECURITY,
+  addDebugEvent(DebugCategory::SYSTEM,
                 result.succeeded ? DebugCode::MAINTENANCE_COMPLETED
                                  : DebugCode::COMMAND_FAILED,
                 static_cast<int32_t>(maintenanceLease.id));

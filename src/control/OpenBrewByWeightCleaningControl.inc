@@ -46,7 +46,7 @@ void endCleaning(CleaningEnd end) {
                         cleaningRinseNeeded ? HISTORY_FLAG_CLEANER_LEFT : 0);
   }
   cleaningLastEnd = end;
-  serialTraceCategoryf(LogLevel::INFO, DebugCategory::STATE, "Guided cleaning ended: %s",
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT, "Guided cleaning ended: %s",
                        cleaningEndName(end));
   if (stopperState == StopperState::CLEANING) transitionTo(StopperState::REQUIRES_OFF);
 }
@@ -76,7 +76,7 @@ bool beginCleaning(bool rinseOnly) {
   cleaningLastEnd = CleaningEnd::NONE;
   cleaningLoggedView = CleaningView::IDLE;
   transitionTo(StopperState::CLEANING);
-  serialTraceCategoryf(LogLevel::INFO, DebugCategory::STATE, "Guided cleaning started%s",
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT, "Guided cleaning started%s",
                        rinseOnly ? " (rinse only)" : "");
   return true;
 }
@@ -95,7 +95,7 @@ void serviceCleaning(const MachineIntention &intent) {
   cleaningForward = out.forward;
   machineSetActivatorRestExpected(cleaning.status(now).view == CleaningView::REST);
   if (out.stopPress && !machineCleaningStopPress()) {
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::RELAY, "Guided cleaning stop press failed");
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::SHOT, "Guided cleaning stop press failed");
   }
   if (latch && out.pump && !relay.closed) {
     machineSetActivatorDriveAllowed(true);
@@ -124,7 +124,7 @@ void serviceCleaning(const MachineIntention &intent) {
   if (status.stage != cleaningLoggedStage ||
       (status.view != cleaningLoggedView && status.view != CleaningView::PUMP &&
        status.view != CleaningView::REST)) {
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::STATE, "Guided cleaning stage %u cycle %u: %s",
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT, "Guided cleaning stage %u cycle %u: %s",
                          status.stage + 1U, status.cycle + 1U, cleaningViewName(status.view));
   }
   cleaningLoggedStage = status.stage;

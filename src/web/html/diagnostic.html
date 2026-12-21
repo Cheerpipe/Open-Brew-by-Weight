@@ -1219,28 +1219,28 @@
         <div class="logChip">
           <span class="k">{{webui:diagnostic.subsystem}}</span><span class="v"></span
           ><span class="cv" aria-hidden="true">▾</span
-          ><select id="logFilter" class="diagCtl" aria-label="{{webui:diagnostic.subsystem}}">
-            <option value="">{{webui:diagnostic.all}}</option>
-            <option value="boot">{{webui:diagnostic.boot_2}}</option>
-            <option value="system">{{webui:diagnostic.system}}</option>
-            <option value="scale">{{webui:diagnostic.scale_2}}</option>
-            <option value="ble">{{webui:diagnostic.ble}}</option>
-            <option value="state">{{webui:diagnostic.state_2}}</option>
-            <option value="relay">{{webui:diagnostic.relay_2}}</option>
-            <option value="activator">{{webui:diagnostic.activator}}</option>
-            <option value="network">{{webui:diagnostic.network}}</option>
-            <option value="config">{{webui:diagnostic.config}}</option>
-            <option value="web">{{webui:diagnostic.web}}</option>
-            <option value="security">{{webui:diagnostic.security}}</option></select
           ><button
+            id="logFilterButton"
+            type="button"
+            aria-label="{{webui:diagnostic.subsystem}}"
+            aria-haspopup="true"
+            aria-expanded="false"
+          ></button
+          ><button
+            id="logFilterClear"
             class="x"
             type="button"
-            value=""
             aria-label="{{webui:diagnostic.log_all_subsystems}}"
           >
             ×
           </button>
         </div>
+        <input
+          id="logFind"
+          type="search"
+          placeholder="{{webui:diagnostic.log_search}}"
+          aria-label="{{webui:diagnostic.log_search}}"
+        />
         <span id="logNav" class="logNav" hidden>
           <span class="logStep" role="group" aria-label="{{webui:diagnostic.log_day}}"
             ><button type="button" value="day:-1" aria-label="{{webui:diagnostic.log_prev_day}}">
@@ -1284,9 +1284,13 @@
     </div>
     <div class="logMeta">
       <span id="logCount"></span
-      ><button id="logWrapButton" type="button" aria-pressed="false">
-        {{webui:diagnostic.log_wrap}}
-      </button>
+      ><span
+        ><button id="logUptimeButton" type="button" aria-pressed="false">
+          {{webui:diagnostic.log_uptime}}</button
+        ><button id="logWrapButton" type="button" aria-pressed="false">
+          {{webui:diagnostic.log_wrap}}
+        </button></span
+      >
     </div>
     <p id="logDropped" class="fieldHint" hidden></p>
     <div class="btnBar glassBar">

@@ -162,12 +162,14 @@ class OpenBrewByWeightLaMarzoccoService {
     bool sentOverBle = false;   // It left over Bluetooth and was not confirmed.
   };
   // What the worker logs after its lock: a power command dropped before it
-  // finished, and each confirmed power change with what asked for it.
+  // finished, each confirmed power change with what asked for it, and the
+  // machine leaving or rejoining the cloud.
   struct PowerLog {
     LaMarzoccoRequest dropped = {};
     const char *droppedReason = nullptr;
-    const char *wantedBy = nullptr;
-    uint32_t wantedAtMs = 0;
+    MachinePowerCause wantedBy = MachinePowerCause::NONE;
+    uint32_t wantedAtMs = 0, unreachableAtMs = 0;
+    bool unreachable = false;
     LaMarzoccoPowerState wanted = LaMarzoccoPowerState::UNKNOWN;
     LaMarzoccoPowerState confirmed = LaMarzoccoPowerState::UNKNOWN;
   };

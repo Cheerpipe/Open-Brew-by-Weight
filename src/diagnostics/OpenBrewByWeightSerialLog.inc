@@ -67,24 +67,38 @@ void retainLogText(LogLevel level, DebugCategory category, const char *message) 
                    __ATOMIC_RELAXED);
 }
 
-// Bluetooth stack tags go to ble and the Wi-Fi driver's to network; every
-// other ESP-IDF component stays system. body is the retained "TAG: text"; the
-// colon keeps prefixes from colliding.
+// Where an ESP-IDF component's line belongs; the others stay system. body is
+// the retained "TAG: text". An entry with its colon is one tag, one without is
+// a family of tags.
 DebugCategory espLogCategory(const char *body) {
-  if (strncmp(body, "wifidrv:", 8) == 0) return DebugCategory::NETWORK;
-  static const char *const bleTags[] = {
-      "NimBLE", "BLE_INIT", "BT_INIT", "BLE_LOG", "ble_log", "bt_hci_log",
-      "HCI_UTIL", "hci_uart", "bt_osi_config", "ble_svc_gap", "scale.nimble"};
-  for (const char *tag : bleTags) {
-    const size_t length = strlen(tag);
-    if (strncmp(body, tag, length) == 0 && body[length] == ':') {
-      return DebugCategory::BLE;
-    }
+  static constexpr struct {
+    const char *tag;
+    DebugCategory category;
+  } tags[] = {
+      {"NimBLE:", DebugCategory::BLE}, {"BLE_INIT:", DebugCategory::BLE},
+      {"BT_INIT:", DebugCategory::BLE}, {"BLE_LOG:", DebugCategory::BLE},
+      {"ble_log:", DebugCategory::BLE}, {"bt_hci_log:", DebugCategory::BLE},
+      {"HCI_UTIL:", DebugCategory::BLE}, {"hci_uart:", DebugCategory::BLE},
+      {"bt_osi_config:", DebugCategory::BLE}, {"ble_svc_gap:", DebugCategory::BLE},
+      {"scale.nimble:", DebugCategory::BLE},
+      {"websocket_client:", DebugCategory::MACHINE_LINK},  // its only user
+      {"wifidrv:", DebugCategory::NETWORK}, {"wifi:", DebugCategory::NETWORK},
+      {"wifi_init", DebugCategory::NETWORK}, {"ui_stream:", DebugCategory::NETWORK},
+      {"HTTP_CLIENT:", DebugCategory::NETWORK}, {"httpd", DebugCategory::NETWORK},
+      {"esp-tls", DebugCategory::NETWORK}, {"transport_", DebugCategory::NETWORK},
+      {"esp_netif", DebugCategory::NETWORK}, {"mdns", DebugCategory::NETWORK}};
+  for (const auto &entry : tags) {
+    if (strncmp(body, entry.tag, strlen(entry.tag)) == 0) return entry.category;
   }
   return DebugCategory::SYSTEM;
 }
 
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
+constexpr size_t ESP_LOG_TAG_CAPACITY = 24;
+void espLogTag(DebugCategory category, char (&tag)[ESP_LOG_TAG_CAPACITY]) {
+  snprintf(tag, sizeof(tag), "obbw.%s", debugCategoryName(category));
+}
+
 esp_log_level_t espLogLevel(LogLevel level) {
   switch (level) {
     // ESP-IDF has no critical/fatal level. Keep that distinction in the
@@ -110,6 +124,7 @@ void retainEspLogLine(const char *text) {
   }
   char message[DEBUG_EVENT_TEXT_CAPACITY];
   copyCString(message, sizeof(message), body + 2);
+  if (strcspn(body + 2, "\r\n") >= sizeof(message)) markCutText(message, sizeof(message));
   message[strcspn(message, "\r\n")] = '\0';
   retainLogText(text[0] == 'E'   ? LogLevel::ERROR
                 : text[0] == 'W' ? LogLevel::WARNING
@@ -253,11 +268,9 @@ void configureEspLogRuntime() {
     __atomic_store_n(&serialLogSinkEnabled, false, __ATOMIC_RELEASE);
   }
   const esp_log_level_t level = espLogLevel(applicationLevel);
-  static const char *const tags[] = {
-      "obbw.activator", "obbw.relay", "obbw.state", "obbw.scale", "obbw.config",
-      "obbw.network", "obbw.security", "obbw.web", "obbw.boot", "obbw.system",
-      "obbw.ble"};
-  for (const char *tag : tags) {
+  for (size_t category = 0; category < DEBUG_CATEGORY_COUNT; ++category) {
+    char tag[ESP_LOG_TAG_CAPACITY];
+    espLogTag(static_cast<DebugCategory>(category), tag);
     esp_log_level_set(tag, level);
   }
   if (enabled) {
@@ -297,11 +310,8 @@ void emitEspLog(LogLevel level, DebugCategory category, const char *message) {
     return;
   }
 #if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
-  // espLogTag was removed: the tag is debugCategoryName() prefixed with
-  // "obbw.". Derive it here so the category names have a single source.
-  char tag[24];
-  copyCString(tag, sizeof(tag), "obbw.");
-  copyCString(tag + 5, sizeof(tag) - 5, debugCategoryName(category));
+  char tag[ESP_LOG_TAG_CAPACITY];
+  espLogTag(category, tag);
   const char *criticalPrefix =
       level == LogLevel::CRITICAL ? "[CRITICAL] " : "";
   // ESP_LOG_LEVEL accepts a runtime level without the ESP_LOGx local-level
@@ -330,13 +340,8 @@ void logText(LogLevel level, DebugCategory category, const char *message) {
   }
 }
 
-// Ad-hoc diagnostics are application logs too: retain them in the WebUI ring
-// and forward them to esp_log. Keep this compatibility wrapper for existing
-// call sites while they are gradually made category-specific.
-void serialTrace(LogLevel level, const char *message) {
-  logText(level, DebugCategory::SYSTEM, message);
-}
-
+// Ad-hoc diagnostics are application logs too: retained in the WebUI ring and
+// forwarded to esp_log.
 void serialTraceCategory(LogLevel level, DebugCategory category,
                          const char *message) {
   logText(level, category, message);
@@ -361,21 +366,15 @@ extern "C" void openBrewByWeightScaleLog(uint8_t severity, bool transport,
 void logTextv(LogLevel level, DebugCategory category, const char *fmt,
               va_list args) {
   if (fmt == nullptr ||
-      (!logLevelAtMost(level, currentRingRetainLogLevel()) &&
+      (!logLevelAtMost(level, currentRingRetainLogLevel()) && !lastWordsWorthy(level) &&
        !(logLevelAtMost(level, currentSerialLogLevel()) &&
          serialApplicationLogAllowed()))) {
     return;
   }
   char line[DEBUG_EVENT_TEXT_CAPACITY];
-  vsnprintf(line, sizeof(line), fmt, args);
+  if (vsnprintf(line, sizeof(line), fmt, args) >= static_cast<int>(sizeof(line)))
+    markCutText(line, sizeof(line));
   logText(level, category, line);
-}
-
-void serialTracef(LogLevel level, const char *fmt, ...) {
-  va_list args;
-  va_start(args, fmt);
-  logTextv(level, DebugCategory::SYSTEM, fmt, args);
-  va_end(args);
 }
 
 void serialTraceCategoryf(LogLevel level, DebugCategory category,

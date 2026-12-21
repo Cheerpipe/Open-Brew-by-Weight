@@ -7,17 +7,14 @@ import {
   archiveListNote,
   archiveMark,
   armListSentinel,
-  closeRecordSheet,
-  createFilterMenu,
   deleteItem,
   downloadCsv,
   recordCount,
-  refreshRecordSheet,
   removeRecord,
   streamArchive,
   streamArchives,
 } from "./records.js?v=__FW_ASSET_TAG__";
-// createFilterMenu, actionMenu, downloadCsv, armListSentinel and ICON_TRASH come
+// actionMenu, downloadCsv, armListSentinel and ICON_TRASH come
 // from the records bundle prelude (records.js).
 const $ = R.$;
 const historyTypeLabel = (t) =>
@@ -173,7 +170,7 @@ function renderHistory() {
   }
   for (const [th, n] of days) th.append(dayTally(n));
   R.lockControls(body);
-  refreshRecordSheet();
+  R.refreshRecordSheet();
   archiveListNote("historyArchiveNote", R.uiState.historyData.hasMore);
   R.setEmptyState(
     "historyTableState",
@@ -500,7 +497,7 @@ const historyStream = {
     historySynced = false;
   },
   leave() {
-    closeRecordSheet();
+    R.closeRecordSheet();
     historyResolve?.(false);
     historyResolve = null;
   },
@@ -521,7 +518,7 @@ export function init() {
       __WEBUI_TEXT__("runtime.delete_this_history_record"),
     ),
   );
-  historyFilterReset = createFilterMenu(
+  historyFilterReset = R.createFilterMenu(
     "historyFilterButton",
     __WEBUI_TEXT__("history.filter_types"),
     () => [

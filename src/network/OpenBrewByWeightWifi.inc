@@ -76,7 +76,8 @@ void OpenBrewByWeightNetwork::serviceSoftApTeardown(
       dataMux_.lock();
       status_.apTeardownAtMs = now + SOFTAP_TEARDOWN_GRACE_MS;
       dataMux_.unlock();
-      lifecycleLog("WiFi STA up; SoftAP closes after grace (clients associated)");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                          "WiFi STA up; SoftAP closes after grace (clients associated)");
       break;
     case SoftApTeardown::STOP: stopSoftApKeepStation(); break;
     case SoftApTeardown::KEEP: break;
@@ -111,8 +112,9 @@ bool OpenBrewByWeightNetwork::startNetwork() {
     startStation(settings, now);
     startupComplete_ = true;
   } else if (apAutoRaiseExhausted_ || apStartHeld_) {
-    lifecycleLog(apStartHeld_ ? "SoftAP raise held at boot"
-                              : "SoftAP auto-raise exhausted at boot");
+    serialTraceCategory(apStartHeld_ ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
+                        apStartHeld_ ? "SoftAP raise held at boot"
+                                     : "SoftAP auto-raise exhausted at boot");
     startupComplete_ = false;
     // The startNetwork retry that actually raises Wi-Fi runs ensureMdns().
     return false;
@@ -362,8 +364,9 @@ bool OpenBrewByWeightNetwork::revertPendingNetwork(const char *reason) {
     status_.apTeardownAtMs = 0;
     clearStaLinkMetrics();
     dataMux_.unlock();
-    lifecycleLog(
-        "WiFi STA cleared after prior connect; SoftAP suppressed (AP_START or reboot)");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                        
+               "WiFi STA cleared after prior connect; SoftAP suppressed (AP_START or reboot)");
     return true;
   }
   startupComplete_ = false;
@@ -478,7 +481,8 @@ void OpenBrewByWeightNetwork::applyWifiPowerSave(bool apStarting) {
   if (psError != ESP_OK || esp_wifi_get_ps(&verified) != ESP_OK || verified != desiredPs) {
     lastAppliedWifiPsValid_ = false;
     wifiPsNextWriteAtMs_ = now + WIFI_PS_RETRY_MS;
-    lifecycleLogf("WiFi power save set failed (0x%x)", static_cast<unsigned>(psError));
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+                         "WiFi power save set failed (0x%x)", static_cast<unsigned>(psError));
     return;
   }
   lastAppliedWifiPs_ = desiredPs;
@@ -497,7 +501,8 @@ bool OpenBrewByWeightNetwork::ensureMdns() {
   const esp_err_t err = mdns_init();
   if (err != ESP_OK) {
     recordBootHeap(BootHeapStage::MDNS_READY, BootHeapResult::FAILED, millis());
-    lifecycleLogf("mDNS init failed (0x%x)", static_cast<unsigned>(err));
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+                         "mDNS init failed (0x%x)", static_cast<unsigned>(err));
     return false;
   }
   mdnsActive_ = true;
@@ -535,7 +540,8 @@ void OpenBrewByWeightNetwork::applyMdnsName() {
   }
   if (strcmp(host, activeMdnsHost_) != 0) {
     if (mdns_hostname_set(host) != ESP_OK) {
-      lifecycleLog("mDNS hostname set failed");
+      serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                          "mDNS hostname set failed");
       return;
     }
     copyCString(activeMdnsHost_, sizeof(activeMdnsHost_), host);
@@ -549,10 +555,12 @@ void OpenBrewByWeightNetwork::applyMdnsName() {
     // advertised service. Best-effort; failure only disables discovery.
     (void)mdns_service_txt_item_set("_http", "_tcp", "obbw", "1");
   } else {
-    lifecycleLog("mDNS service add failed");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                        "mDNS service add failed");
     return;
   }
-  lifecycleLogf("mDNS announcing %s.local", host);
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                       "mDNS announcing %s.local", host);
 }
 
 void OpenBrewByWeightNetwork::stopMdns() {
@@ -568,12 +576,14 @@ void OpenBrewByWeightNetwork::stopMdns() {
 bool OpenBrewByWeightNetwork::beginStationConnect(const NetworkSettingsSnapshot &settings,
                                              uint32_t now) {
   if (brewRfActive()) {
-    lifecycleLog("WiFi STA associate deferred; brew RF active");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                        "WiFi STA associate deferred; brew RF active");
     return false;
   }
   if (scaleDefersStation(scaleConnecting_.load(std::memory_order_relaxed),
                          staDownSinceMs_, now)) {
-    lifecycleLog("WiFi STA associate deferred; scale connecting");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                        "WiFi STA associate deferred; scale connecting");
     return false;
   }
   beginOwnedHeapLifecycle(wifiHeap_, HeapLifecycleEvent::WIFI_CONNECT);
@@ -591,13 +601,16 @@ bool OpenBrewByWeightNetwork::beginStationConnect(const NetworkSettingsSnapshot 
   dataMux_.unlock();
   log(DebugCategory::NETWORK, DebugCode::STA_CONNECTING);
   if (apActive) {
-    lifecycleLog(settings.staIpMode == static_cast<uint8_t>(StaIpMode::STATIC)
-                     ? "WiFi STA retrying with static IP; SoftAP stays up"
-                     : "WiFi STA retrying; SoftAP stays up");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                        settings.staIpMode == static_cast<uint8_t>(StaIpMode::STATIC)
+                            ? "WiFi STA retrying with static IP; SoftAP stays up"
+                            : "WiFi STA retrying; SoftAP stays up");
   } else if (settings.staIpMode == static_cast<uint8_t>(StaIpMode::STATIC)) {
-    lifecycleLog("WiFi STA connecting with static IP; AP disabled");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                        "WiFi STA connecting with static IP; AP disabled");
   } else {
-    lifecycleLog("WiFi STA connecting; AP disabled");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                        "WiFi STA connecting; AP disabled");
   }
   if (!feedCurrentTaskWatchdog()) {
     callbacks_.reportTaskWatchdogFault();
@@ -610,12 +623,14 @@ bool OpenBrewByWeightNetwork::beginStationConnect(const NetworkSettingsSnapshot 
   // No BSSID pre-scan lock: an incomplete scan (BLE coexistence) often sees only
   // the weak BSS and forces sticky association; the driver scans all channels
   // and sorts by RSSI.
-  lifecycleLog("WiFi STA associating with all-channel RSSI sort");
+  serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                      "WiFi STA associating with all-channel RSSI sort");
   // Enable STA and wait for STA_START before connecting: a connect while the
   // start handler runs can fail with ESP_ERR_WIFI_STOP_STATE (12308).
   if (!wifidrv::staBegin()) {
     finishOwnedHeapLifecycle(wifiHeap_, HeapLifecycleResult::FAILURE);
-    lifecycleLog("WiFi STA enable failed");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                        "WiFi STA enable failed");
     return false;
   }
   applyWifiPowerSave();
@@ -634,7 +649,8 @@ bool OpenBrewByWeightNetwork::beginStationConnect(const NetworkSettingsSnapshot 
                            staticIp ? &address : nullptr)) {
     setStaState(StaState::DISCONNECTED);
     finishOwnedHeapLifecycle(wifiHeap_, HeapLifecycleResult::FAILURE);
-    lifecycleLog("WiFi STA connect request failed");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                        "WiFi STA connect request failed");
     return false;
   }
   return true;
@@ -712,8 +728,9 @@ void OpenBrewByWeightNetwork::stopSoftAp(bool stopHttp) {
   if (setupRestartPending_.load(std::memory_order_acquire)) {
     requestSetupRestart();
   }
-  lifecycleLog(stopHttp ? "WiFi SoftAP stopped; HTTP stopped"
-                        : "WiFi SoftAP stopped; HTTP kept");
+  serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                      stopHttp ? "WiFi SoftAP stopped; HTTP stopped"
+                               : "WiFi SoftAP stopped; HTTP kept");
   applyWifiPowerSave();
   finishOwnedHeapLifecycle(wifiHeap_, HeapLifecycleResult::SUCCESS);
 }
@@ -776,8 +793,9 @@ void OpenBrewByWeightNetwork::serviceSoftApIdle(uint32_t now, bool apActive,
 
   apAutoRaiseExhausted_ = true;
   clearSoftApIdleState();
-  lifecycleLog(brewing ? "WiFi SoftAP closed: machine turned on; down for rest of boot"
-                       : "WiFi SoftAP idle timeout; SoftAP down for rest of boot");
+  serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                      brewing ? "WiFi SoftAP closed: machine turned on; down for rest of boot"
+                              : "WiFi SoftAP idle timeout; SoftAP down for rest of boot");
   dataMux_.lock();
   const bool staConnected = status_.staState == StaState::CONNECTED;
   dataMux_.unlock();
@@ -842,8 +860,9 @@ bool OpenBrewByWeightNetwork::ensureAccessPoint(uint32_t now, bool force) {
     return true;
   }
   if (!force && (apAutoRaiseExhausted_ || apStartHeld_)) {
-    lifecycleLog(apStartHeld_ ? "SoftAP raise held"
-                              : "SoftAP auto-raise exhausted");
+    serialTraceCategory(apStartHeld_ ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
+                        apStartHeld_ ? "SoftAP raise held"
+                                     : "SoftAP auto-raise exhausted");
     return false;
   }
   beginOwnedHeapLifecycle(wifiHeap_, HeapLifecycleEvent::AP_START);
@@ -901,10 +920,11 @@ bool OpenBrewByWeightNetwork::ensureAccessPoint(uint32_t now, bool force) {
   status_.apTeardownAtMs = 0;
   dataMux_.unlock();
   log(DebugCategory::NETWORK, DebugCode::AP_STARTED, apReady, httpReady);
-  lifecycleLogf("%s%s at %s",
-                keepStation ? "WiFi recovery SoftAP " : "WiFi SoftAP ",
-                apReady && (httpReady || !wantHttp) ? "ready" : "failed",
-                AP_IP);
+  serialTraceCategoryf(apReady && (httpReady || !wantHttp) ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
+                       "%s%s at %s",
+                       keepStation ? "WiFi recovery SoftAP " : "WiFi SoftAP ",
+                       apReady && (httpReady || !wantHttp) ? "ready" : "failed",
+                       AP_IP);
   if (!apReady || (wantHttp && !httpReady)) {
     if (!keepHttp) {
       stopHttpServer();
@@ -935,11 +955,13 @@ void OpenBrewByWeightNetwork::startCaptivePortalDns() {
   // even if this DNS start attempt ends up failing.
   portalExitRequested_.store(false, std::memory_order_release);
   if (!wifidrv::captiveDnsStart(SOFTAP_ADDRESS)) {
-    lifecycleLog("Captive portal DNS start failed");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                        "Captive portal DNS start failed");
     return;
   }
   captiveDnsActive_ = true;
-  lifecycleLog("Captive portal DNS up (UDP/53)");
+  serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                      "Captive portal DNS up (UDP/53)");
 }
 
 void OpenBrewByWeightNetwork::stopCaptivePortalDns() {
@@ -948,7 +970,8 @@ void OpenBrewByWeightNetwork::stopCaptivePortalDns() {
   }
   wifidrv::captiveDnsStop();
   captiveDnsActive_ = false;
-  lifecycleLog("Captive portal DNS down");
+  serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                      "Captive portal DNS down");
 }
 
 void OpenBrewByWeightNetwork::stopNetwork() {
@@ -1000,9 +1023,11 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
       // must not enter the 10 s reconnect loop (it aborts every UI scan and
       // flip-flops the state the /setup page is polling).
       advanceSetupPhase(SetupEvent::ATTEMPT_FAILED);
-      lifecycleLog("WiFi STA onboarding attempt aborted; retry from the page");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                          "WiFi STA onboarding attempt aborted; retry from the page");
     }
-    lifecycleLog("WiFi STA associate aborted; brew RF active");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                        "WiFi STA associate aborted; brew RF active");
     applyWifiPowerSave();
     finishOwnedHeapLifecycle(wifiHeap_, HeapLifecycleResult::CANCELLED);
     return;
@@ -1026,18 +1051,22 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
       // After a prior successful STA join this session, never auto-raise SoftAP
       // on link loss — only retry station (SoftAP via AP_START or reboot).
       staConnectStartedAtMs_ = staReconnectAttemptAtMs_ = staDownSinceMs_ = now;
-      lifecycleLog("WiFi STA disconnected; retrying STA (no SoftAP after prior connect)");
+      serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                          "WiFi STA disconnected; retrying STA (no SoftAP after prior connect)");
       applyWifiPowerSave();
       finishOwnedHeapLifecycle(wifiHeap_, HeapLifecycleResult::SUCCESS);
       if (!reconnectHeld && !wifiScanInProgress() && !brewRf &&
           !scaleConnecting) {
         beginStationConnect(networkSettingsSnapshot(), now);
       } else if (reconnectHeld) {
-        lifecycleLog("STA reconnect held; skipping retry");
+        serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                            "STA reconnect held; skipping retry");
       } else if (brewRf) {
-        lifecycleLog("STA reconnect deferred; brew RF active");
+        serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                            "STA reconnect deferred; brew RF active");
       } else if (scaleConnecting) {
-        lifecycleLog("STA reconnect deferred; scale connecting");
+        serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                            "STA reconnect deferred; scale connecting");
       }
       return;
     }
@@ -1062,7 +1091,8 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
       status_.networkActive = httpReady;
       dataMux_.unlock();
       if (!httpReady) {
-        lifecycleLog("HTTP start retry failed on STA");
+        serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                            "HTTP start retry failed on STA");
       }
     }
     if (pendingConfirmExpired(now) &&
@@ -1118,10 +1148,11 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
       }
       staRssiSampledAtMs_ = now;
       log(DebugCategory::NETWORK, DebugCode::STA_CONNECTED);
-      lifecycleLogf("WiFi STA connected; IP: %s bssid=%s rssi=%ld http=%s",
-                    address, bssidText[0] != '\0' ? bssidText : "-",
-                    static_cast<long>(rssi),
-                    httpReady ? "up" : (httpStartHeld_ ? "held" : "down"));
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                           "WiFi STA connected; IP: %s bssid=%s rssi=%ld http=%s",
+                           address, bssidText[0] != '\0' ? bssidText : "-",
+                           static_cast<long>(rssi),
+                           httpReady ? "up" : (httpStartHeld_ ? "held" : "down"));
     }
     staNtpEligibleAtMs_ = now + NTP_STA_SETTLE_MS;
     ntpRearmPending_ = true;
@@ -1185,7 +1216,8 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
     const bool pending = staJoinHints().staConfigState ==
                          static_cast<uint8_t>(StaConfigState::PENDING);
     if (pending) {
-      lifecycleLog("WiFi STA failed; reverting pending config");
+      serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                          "WiFi STA failed; reverting pending config");
       if (!revertPendingNetwork("connect timeout")) {
         noteNetworkRetryBackoff(true);
       } else {
@@ -1194,15 +1226,18 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
       return;
     }
     if (staEverConnected_) {
-      lifecycleLog("WiFi STA failed; SoftAP suppressed after prior connect");
+      serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                          "WiFi STA failed; SoftAP suppressed after prior connect");
       clearNetworkFailureStatus(true);
       staReconnectAttemptAtMs_ = now;
       return;
     }
-    lifecycleLog("WiFi STA failed; SoftAP up, STA retry continues");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                        "WiFi STA failed; SoftAP up, STA retry continues");
     if (apStartHeld_ || apAutoRaiseExhausted_) {
-      lifecycleLog(apStartHeld_ ? "SoftAP raise held after STA fail"
-                                : "SoftAP auto-raise exhausted after STA fail");
+      serialTraceCategory(apStartHeld_ ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
+                          apStartHeld_ ? "SoftAP raise held after STA fail"
+                                       : "SoftAP auto-raise exhausted after STA fail");
       clearNetworkFailureStatus(true);
     } else if (!ensureAccessPoint(now)) {
       noteNetworkRetryBackoff(true);
@@ -1250,11 +1285,13 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
         // failed onboarding connect). A new save, confirm, or the 180 s
         // window revert releases the hold.
         advanceSetupPhase(SetupEvent::ATTEMPT_FAILED);
-        lifecycleLog(terminalFail
-                         ? "WiFi STA onboarding attempt failed; retry from the page"
-                         : "WiFi STA onboarding attempt timed out; retry from the page");
+        serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                            terminalFail
+                                ? "WiFi STA onboarding attempt failed; retry from the page"
+                                : "WiFi STA onboarding attempt timed out; retry from the page");
       } else if (terminalFail) {
-        lifecycleLog("WiFi STA recovery attempt ended; will retry");
+        serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                            "WiFi STA recovery attempt ended; will retry");
       }
       return;
     }

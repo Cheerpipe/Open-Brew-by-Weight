@@ -64,8 +64,10 @@ OpenBrewByWeightNetwork::PasswordCheck OpenBrewByWeightNetwork::checkDevicePassw
   dataMux_.lock();
   const bool paused = webAccessPasswordAttempt(*slot, matches, now);
   dataMux_.unlock();
-  if (paused) lifecycleLog("Device password rejected; attempts from this device paused for 30 s");
-  else if (!matches) lifecycleLog("Device password rejected");
+  if (paused) serialTraceCategory(LogLevel::WARNING, DebugCategory::SECURITY,
+                                  "Device password rejected; attempts from this device paused for 30 s");
+  else if (!matches) serialTraceCategory(LogLevel::WARNING, DebugCategory::SECURITY,
+                                         "Device password rejected");
   return matches ? PasswordCheck::OK : PasswordCheck::WRONG;
 }
 
@@ -166,7 +168,8 @@ void OpenBrewByWeightNetwork::serviceWebAccess() {
     g_webAccess.dirty = true;
   }
   webAccessRetryAtMs_ = (now + 30000U) | 1U;
-  lifecycleLog("Web UI access settings could not be saved; retrying");
+  serialTraceCategory(LogLevel::WARNING, DebugCategory::SECURITY,
+                      "Web UI access settings could not be saved; retrying");
 }
 
 bool OpenBrewByWeightNetwork::readWebAccessBody(httpd_req_t *request,
@@ -284,8 +287,9 @@ esp_err_t OpenBrewByWeightNetwork::authLoginHandler(httpd_req_t *request) {
            firmwareCompatibilityMode() ? "true" : "false");
   memset(token, 0, sizeof(token));
   memset(text, 0, sizeof(text));
-  self.lifecycleLog(body.remember ? "Web UI signed in (remembered device)"
-                                  : "Web UI signed in");
+  serialTraceCategory(LogLevel::INFO, DebugCategory::SECURITY,
+                      body.remember ? "Web UI signed in (remembered device)"
+                                    : "Web UI signed in");
   const esp_err_t result = sendJson(request, STATUS_OK, json);
   memset(json, 0, sizeof(json));
   return result;
@@ -361,14 +365,16 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
     snprintf(json, sizeof(json), "{\"enabled\":true,\"token\":\"%s\"}", text);
     memset(token, 0, sizeof(token));
     memset(text, 0, sizeof(text));
-    self.lifecycleLog("Web UI login turned on");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::SECURITY,
+                        "Web UI login turned on");
     const esp_err_t result = sendJson(request, STATUS_OK, json);
     memset(json, 0, sizeof(json));
     return result;
   }
   if (disable) {
     self.webAccessSignOut(nullptr, true);
-    self.lifecycleLog("Web UI login turned off");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::SECURITY,
+                        "Web UI login turned off");
     return sendJson(request, STATUS_OK, "{\"enabled\":false}");
   }
   if (strcmp(body.action, "rename") == 0) {
@@ -391,7 +397,8 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
       return sendError(request, STATUS_CONFLICT, "SESSION_NOT_FOUND"_api,
                        nullptr, "SESSION_NOT_FOUND"_api);
     }
-    self.lifecycleLog("Web UI signed out one device");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::SECURITY,
+                        "Web UI signed out one device");
     return sendJson(request, STATUS_OK, "{\"ok\":true}");
   }
   if (strcmp(body.action, "signOutOthers") == 0) {
@@ -402,7 +409,8 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
       webAccessRevokeSessions(g_webAccess, own ? token : nullptr);
     }
     memset(token, 0, sizeof(token));
-    self.lifecycleLog("Web UI signed out on other devices");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::SECURITY,
+                        "Web UI signed out on other devices");
     return sendJson(request, STATUS_OK, "{\"ok\":true}");
   }
   if (strcmp(body.action, "forgetHomeAssistant") == 0) {
@@ -410,7 +418,8 @@ esp_err_t OpenBrewByWeightNetwork::authAccessHandler(httpd_req_t *request) {
       TaskLockGuard lock(dataMux_);
       webAccessForgetHomeAssistant(g_webAccess);
     }
-    self.lifecycleLog("Home Assistant disconnected");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::SECURITY,
+                        "Home Assistant disconnected");
     return sendJson(request, STATUS_OK, "{\"ok\":true}");
   }
   return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST"_api,
@@ -436,8 +445,9 @@ esp_err_t OpenBrewByWeightNetwork::authPairingHandler(httpd_req_t *request) {
     return sendError(request, STATUS_CONFLICT, "PAIRING_NOT_PENDING"_api,
                      nullptr, "INTEGRATION_REQUEST_EXPIRED"_api);
   }
-  self.lifecycleLog(body.allow ? "Home Assistant pairing approved"
-                               : "Home Assistant pairing denied");
+  serialTraceCategory(LogLevel::INFO, DebugCategory::SECURITY,
+                      body.allow ? "Home Assistant pairing approved"
+                                 : "Home Assistant pairing denied");
   return sendJson(request, STATUS_OK, "{\"ok\":true}");
 }
 
@@ -541,7 +551,8 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::integrationAccessRoute(
     snprintf(json, sizeof(json), "{\"apiVersion\":1,\"token\":\"%s\"}", text);
     memset(token, 0, sizeof(token));
     memset(text, 0, sizeof(text));
-    lifecycleLog("Home Assistant connected with the device password");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::SECURITY,
+                        "Home Assistant connected with the device password");
     result = sendJson(request, STATUS_OK, json);
     memset(json, 0, sizeof(json));
     return true;
@@ -570,7 +581,8 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::integrationAccessRoute(
              "{\"apiVersion\":1,\"id\":%lu,\"code\":\"%s\",\"expiresInS\":%lu}",
              static_cast<unsigned long>(id), code,
              static_cast<unsigned long>(WEB_ACCESS_PAIRING_MS / 1000U));
-    lifecycleLog("Home Assistant asked to pair; waiting for approval in the Web UI");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::SECURITY,
+                        "Home Assistant asked to pair; waiting for approval in the Web UI");
     result = sendJson(request, STATUS_OK, json);
     return true;
   }

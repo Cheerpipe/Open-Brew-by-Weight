@@ -48,6 +48,10 @@ uint32_t millis(){return now;}
 struct TaskLockGuard {explicit TaskLockGuard(int){}};
 struct httpd_ws_frame_t{int type;uint8_t *payload;size_t len;};
 std::vector<std::string> frames,logLines;
+void serialTraceCategoryf(LogLevel,DebugCategory,const char *fmt,...){
+  char line[160];va_list args;va_start(args,fmt);vsnprintf(line,sizeof(line),fmt,args);va_end(args);
+  logLines.emplace_back(line);
+}
 int httpd_ws_send_frame_async(int,int,httpd_ws_frame_t *frame){
   if(sendResult==ESP_OK)frames.emplace_back(reinterpret_cast<char *>(frame->payload),frame->len);
   return sendResult;
@@ -194,10 +198,6 @@ ${deltaTypes}
   bool sendRecordsIndex(UiStreamSession &,const ControlStatusSnapshot &);
   bool freshShotSnapshot(uint32_t);
   static void buildStatsHeader(StatsStreamCache &,uint32_t,size_t,uint8_t);
-  static void actionLogf(const char *fmt,...){
-    char line[160];va_list args;va_start(args,fmt);vsnprintf(line,sizeof(line),fmt,args);va_end(args);
-    logLines.emplace_back(line);
-  }
 };
 ${body(headerSource, 'uint8_t statsGuardStop(')}
 ${body(headerSource, 'bool statsTimeLimit(')}

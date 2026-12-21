@@ -527,10 +527,11 @@ kept until the controller restarts, including after Disconnect.
 
 Each request logs its method and route when it starts, then its API name,
 matching request ID, duration, HTTP status, and result when it finishes. These
-entries use the existing serial and Web logs and respect their configured log
-levels. Successful calls use **Info**; cancellations and temporary connection,
-session, rate-limit, or server failures use **Warning**. Permanent rejections,
-invalid or oversized responses, and request setup failures use **Error**.
+entries are under **machine_link** in the serial and Web logs and respect their
+configured log levels. Request starts, successful calls and cancellations use
+**Debug**; temporary connection, session, rate-limit, or server failures use
+**Warning**. Permanent rejections, invalid or oversized responses, and request
+setup failures use **Error** and are also kept in the audit log.
 Routes replace the machine serial with `{serial}`; logs never contain account
 credentials, tokens, or response bodies. The transient `HTTP_CLIENT` header-wait
 warning is hidden from serial output. Use the final result to tell whether the
@@ -817,15 +818,33 @@ you switch off the rule. You can also
 
 ### Power entries in the log
 
-Every power command appears in the Web UI log with where it came from —
-**scale** (the scale options above), **manual** (Home or Home Assistant),
-**auto_shot** (Standby after a shot) or **auto_idle** (Standby when idle) —
-when it is sent, accepted, retried later, or dropped, with the reason (for
-example `expired`, `shot`, `cleaning` or `activity`). Each confirmed change of
-the machine's power, such as `ON -> OFF`, appears once and names what caused
-it: one of those commands, the paddle **wake_gesture**, or **external** when
-it came from outside the controller (the machine's own timer, the La Marzocco
-app or the power switch).
+To see only when the machine went on and off, open **Diagnostic → Log**, tap
+**Subsystem** and pick **machine**. Three kinds of line tell the asking, the
+sending and the result apart, and typing the first words in **Search the log**
+shows just that kind:
+
+| Line | What it tells you |
+| --- | --- |
+| **Power request:** | Someone or something asked: the Web UI, Home Assistant, the scale, or a standby rule |
+| **Power command:** | What happened to that order: sent (over the cloud, the companion or Bluetooth), accepted, confirmed, not needed, retried later, or dropped with the reason (for example `expired`, `shot`, `cleaning` or `activity`) |
+| **Power state:** | What the machine itself reports, such as `on -> standby`, once per change |
+
+Commands and changes name their origin: **scale** (the scale options above),
+**manual** (Home or Home Assistant), **auto_shot** (Standby after a shot) or
+**auto_idle** (Standby when idle). A change can also come from the paddle
+(**wake_gesture**) or be **external**, from outside the controller: the
+machine's own timer, the La Marzocco app or the power switch. It says how long
+after the order it was seen, and where it was read. After each start the first
+reading says whether the machine was already on (**first_reading**).
+
+**machine unreachable** and **machine reachable again after … s** mark when the
+machine itself lost its connection to La Marzocco. A change that happened in
+between is dated when the controller could see it again.
+
+Changes, first readings and returns also go to the
+[audit log](../FAQ.md#safety-and-diagnostics), so the history of your machine turning on and off
+survives restarts. How the controller reaches the machine (cloud calls,
+sign-in, Bluetooth, the companion's route) is under **machine_link**.
 
 La Marzocco's cloud can accept a command that the machine then refuses. With
 live updates, the controller notices within moments, writes

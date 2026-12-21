@@ -1091,9 +1091,10 @@ void OpenBrewByWeightNetwork::otaTransferProgress(void *context, uint32_t receiv
       expected != 0 ? static_cast<uint32_t>(uint64_t{received} * 4U / expected) : 0;
   if (quarter != transfer->loggedQuarter) {
     transfer->loggedQuarter = quarter;
-    transfer->network->actionLogf("ota: received %lu/%lu KiB",
-                                  static_cast<unsigned long>(received / 1024U),
-                                  static_cast<unsigned long>(expected / 1024U));
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::UPDATE,
+                         "ota: received %lu/%lu KiB",
+                         static_cast<unsigned long>(received / 1024U),
+                         static_cast<unsigned long>(expected / 1024U));
   }
   transfer->network->touchAdminUnlock();
 }
@@ -1202,7 +1203,7 @@ esp_err_t OpenBrewByWeightNetwork::otaSessionWork(httpd_req_t *request) {
   }
   // A client that reconnects to its own session starts nothing.
   if (!before.busy && !before.imagePending)
-    self.log(DebugCategory::NETWORK, DebugCode::OTA_UPLOAD_STARTED,
+    self.log(DebugCategory::UPDATE, DebugCode::OTA_UPLOAD_STARTED,
              static_cast<int32_t>(identity.size / 1024U));
   return self.sendOtaSnapshot(request, STATUS_OK);
 }
@@ -1262,7 +1263,7 @@ esp_err_t OpenBrewByWeightNetwork::otaPatchWork(httpd_req_t *request) {
   if (strncmp(snapshot.session.transferId, transferId, sizeof(transferId)) != 0 ||
       snapshot.expectedBytes != declaredTotal) {
     // Field evidence of why the client's session vanished (expiry, failure).
-    self.log(DebugCategory::NETWORK, DebugCode::OTA_UPLOAD_REJECTED,
+    self.log(DebugCategory::UPDATE, DebugCode::OTA_UPLOAD_REJECTED,
              static_cast<int32_t>(snapshot.lastResult),
              static_cast<int32_t>(snapshot.lastReceivedBytes / 1024U));
     return rejectRange(STATUS_CONFLICT, "OTA_SESSION_IDENTITY_MISMATCH"_api,
@@ -1284,7 +1285,7 @@ esp_err_t OpenBrewByWeightNetwork::otaPatchWork(httpd_req_t *request) {
   const OtaResult result = ota.writeRange(transferId, offset, rangeLength, io, millis());
   if (result != OtaResult::OK) {
     snapshot = ota.snapshot();
-    self.log(DebugCategory::NETWORK, DebugCode::OTA_UPLOAD_REJECTED,
+    self.log(DebugCategory::UPDATE, DebugCode::OTA_UPLOAD_REJECTED,
              static_cast<int32_t>(result),
              static_cast<int32_t>(snapshot.lastReceivedBytes / 1024U));
     return rejectRange(otaResultHttpStatus(result), ApiToken::named(otaResultName(result)),
@@ -1292,7 +1293,7 @@ esp_err_t OpenBrewByWeightNetwork::otaPatchWork(httpd_req_t *request) {
   }
   snapshot = ota.snapshot();
   if (snapshot.stagedValid) {
-    self.log(DebugCategory::NETWORK, DebugCode::OTA_IMAGE_STAGED,
+    self.log(DebugCategory::UPDATE, DebugCode::OTA_IMAGE_STAGED,
              static_cast<int32_t>(snapshot.receivedBytes / 1024U),
              static_cast<int32_t>(snapshot.staged.packed));
   }
@@ -1330,7 +1331,7 @@ esp_err_t OpenBrewByWeightNetwork::otaFlashWork(httpd_req_t *request) {
                      nullptr, ApiToken::named(otaResultName(result)));
   }
   if (result == OtaResult::OK) {
-    self.log(DebugCategory::NETWORK, DebugCode::OTA_FLASH_COMMITTED,
+    self.log(DebugCategory::UPDATE, DebugCode::OTA_FLASH_COMMITTED,
              static_cast<int32_t>(staged.packed));
   }
 
@@ -1382,14 +1383,16 @@ void OpenBrewByWeightNetwork::serviceOtaRollback(uint32_t now) {
           now - otaRestartRequestedAtMs_.load(std::memory_order_relaxed)) >=
           OTA_RESTART_GIVE_UP_MS) {
     otaRestartPending_.store(false, std::memory_order_release);
-    actionLog("ota: the restart never happened; restart manually to use the "
-              "flashed image");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::UPDATE,
+                        "ota: the restart never happened; restart manually to use the "
+                        "flashed image");
   }
 
   OpenBrewByWeightOta &ota = OpenBrewByWeightOta::instance();
   if (!otaRollbackLogged_ && ota.rolledBackImage()[0] != '\0') {
     otaRollbackLogged_ = true;
-    actionLogf("ota: the last update failed and rolled back: image=%.16s", ota.rolledBackImage());
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::UPDATE,
+                         "ota: the last update failed and rolled back: image=%.16s", ota.rolledBackImage());
   }
   const ControlGateSnapshot control = controlGate();
   // Never wait behind an HTTP upload's OTA mutex in this watchdog task.
@@ -1403,21 +1406,23 @@ void OpenBrewByWeightNetwork::serviceOtaRollback(uint32_t now) {
       scaleConnectingOrUp_.load(std::memory_order_relaxed),
       {OTA_CONFIRM_MIN_UPTIME_MS, OTA_CONFIRM_DEADLINE_MS});
   if (strcmp(otaBootReason_, boot.reason) != 0 || otaBootLastError_ != boot.lastError) {
-    actionLogf("ota: boot=%ld reason=%s attempts=%lu error=%ld",
-        static_cast<long>(boot.state), boot.reason,
-        static_cast<unsigned long>(boot.attempts), static_cast<long>(boot.lastError));
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::UPDATE,
+                         "ota: boot=%ld reason=%s attempts=%lu error=%ld",
+                  static_cast<long>(boot.state), boot.reason,
+                  static_cast<unsigned long>(boot.attempts), static_cast<long>(boot.lastError));
     otaBootReason_ = boot.reason;
     otaBootLastError_ = boot.lastError;
   }
   if (ota.runningImageConfirmed()) {
-    log(DebugCategory::NETWORK, strcmp(boot.reason, "NO_ROLLBACK") == 0
+    log(DebugCategory::UPDATE, strcmp(boot.reason, "NO_ROLLBACK") == 0
         ? DebugCode::OTA_ROLLBACK_FAILED : DebugCode::OTA_IMAGE_CONFIRMED);
     return;
   }
   if (!ota.runningImageRejected()) return;
-  log(DebugCategory::NETWORK, DebugCode::OTA_ROLLBACK_ARMED,
+  log(DebugCategory::UPDATE, DebugCode::OTA_ROLLBACK_ARMED,
       static_cast<int32_t>(now / 1000U));
-  actionLog("ota: no Web UI after the update; rolling back on restart");
+  serialTraceCategory(LogLevel::WARNING, DebugCategory::UPDATE,
+                      "ota: no Web UI after the update; rolling back on restart");
   noteRestartCause(RestartCause::ROLLBACK);
   otaRollbackRestartPending_ = true;
   restartPending_ = true;

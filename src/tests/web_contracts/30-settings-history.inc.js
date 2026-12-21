@@ -999,7 +999,7 @@ if (!codeIncludes(viewJs.stats, 'SHOTS_PAGE_SIZE=10') ||
     // Navigation must settle a pending cold record entry so the serialized
     // poll gate never waits on an abandoned view's page.
     !codeIncludes(runtimeJs, 'if(activeView!==name)eachStream(leave)') ||
-    !codeIncludes(viewJs.stats, 'leave(){closeRecordSheet();statsResolve?.(false);statsResolve=null;}') ||
+    !codeIncludes(viewJs.stats, 'leave(){R.closeRecordSheet();statsResolve?.(false);statsResolve=null;}') ||
     !codeIncludes(viewJs.stats, 'function statsStreamFrame(') ||
     !codeIncludes(viewJs.stats, 'function applyStatsStream(') ||
     !codeIncludes(viewJs.stats, 'subscribe:()=>(statsStreamWanted?statsSubscribeOp():null)') ||
@@ -1275,12 +1275,12 @@ if (!shellHtml.includes('href="/history" data-route="/history"') ||
     !partialHtml.history.includes('id="exportHistoryButton"') ||
     !shellHtml.includes('id="hFl"') ||
     !codeIncludes(viewJs.history, 'R.exportActivationHistory') ||
-    !codeIncludes(viewJs.history, 'historyFilterReset=createFilterMenu("historyFilterButton"') ||
+    !codeIncludes(viewJs.history, 'historyFilterReset=R.createFilterMenu("historyFilterButton"') ||
     !codeIncludes(viewJs.history, 'R.uiState.historyTypes=sel.type||[];historySendSubscribe();') ||
     !codeIncludes(viewJs.history, '...(uiState.historyTypes.length&&{types:uiState.historyTypes}),') ||
     !codeIncludes(viewJs.history, 'offset,types:[],') ||
     !codeIncludes(js, 'function exportActivationHistory(') ||
-    !codeIncludes(viewJs.records, 'function createFilterMenu(') ||
+    !codeIncludes(runtimeJs, 'function createFilterMenu(') ||
     codeIncludes(viewJs.history, 'loadMoreHistory()') ||
     !codeIncludes(js, 'function fetchHistoryWindow(') ||
     !codeIncludes(viewJs.history, 'historyExportWindow?.resolve(null)') ||
@@ -1866,7 +1866,7 @@ if (!/<fieldset[^>]*><legend>Log<\/legend>/.test(html) ||
     !html.includes('<span>Diagnostic</span></a>') ||
     !codeIncludes(ui, 'id="logLevelFilter"') ||
     !codeIncludes(ui, 'e.level') ||
-    !codeIncludes(ui, 'value="boot"') ||
+    !codeIncludes(viewJs.diagnostic, 'R.createFilterMenu("logFilterButton"') ||
     html.indexOf('id="ringRetainLogLevel"') < html.indexOf('id="view-diagnostic"') ||
     html.indexOf('id="ringRetainLogLevel"') > html.indexOf('id="view-settings"') ||
     html.indexOf('id="serialLogLevel"') < html.indexOf('id="view-diagnostic"') ||

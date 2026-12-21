@@ -94,8 +94,9 @@ esp_err_t OpenBrewByWeightNetwork::companionPairHandler(httpd_req_t *request) {
              static_cast<unsigned long>((pending.untilMs - now + 999U) / 1000U));
   }
   if (denied)
-    self.lifecycleLogf("Companion pairing request from '%s' denied: its key did not match its request",
-                       label);
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::COMPANION,
+                         "Companion pairing request from '%s' denied: its key did not match its request",
+                         label);
   if (!accepted)
     return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
                      nullptr, "PAIRING_KEY_MISMATCH"_api);
@@ -115,7 +116,8 @@ esp_err_t OpenBrewByWeightNetwork::companionPairHandler(httpd_req_t *request) {
     case CompanionPairResult::NEW:
       // The network task makes this request's key pair.
       self.companionAwake_.store(true, std::memory_order_release);
-      self.lifecycleLogf("Companion pairing request from '%s' at %s", label, address);
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::COMPANION,
+                           "Companion pairing request from '%s' at %s", label, address);
       if (self.taskHandle_ != nullptr) xTaskNotifyGive(self.taskHandle_);
       break;
     case CompanionPairResult::PENDING:
@@ -196,7 +198,8 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
         return sendError(request, STATUS_UNPROCESSABLE, "COMPANION_CODE"_api,
                          nullptr, "COMPANION_CODE_MISMATCH"_api);
       case CompanionApproveResult::DENIED:
-        self.lifecycleLogf("Companion pairing request from '%s' denied after three wrong codes", name);
+        serialTraceCategoryf(LogLevel::WARNING, DebugCategory::COMPANION,
+                             "Companion pairing request from '%s' denied after three wrong codes", name);
         return sendError(request, STATUS_UNPROCESSABLE, "COMPANION_CODE"_api,
                          nullptr, "COMPANION_CODE_DENIED"_api);
       case CompanionApproveResult::NOT_READY:
@@ -218,7 +221,8 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
     if (!ignored)
       return sendError(request, STATUS_CONFLICT, "PAIRING_NOT_PENDING"_api,
                        nullptr, "PAIRING_NOT_PENDING"_api);
-    self.lifecycleLogf("Companion pairing request from '%s' ignored", name);
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::COMPANION,
+                         "Companion pairing request from '%s' ignored", name);
   } else if (!strcmp(action, "unignore")) {
     {
       TaskLockGuard lock(dataMux_);
@@ -227,7 +231,8 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
     }
     // An unpaired controller sleeps the companion task that saves the list.
     self.companionAwake_.store(true, std::memory_order_release);
-    self.lifecycleLog("Ignored companions may ask to pair again");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::COMPANION,
+                        "Ignored companions may ask to pair again");
   } else if (!strcmp(action, "forget")) {
     int fds[2] = {-1, -1};
     bool forgotten;
@@ -254,7 +259,8 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
     for (const int fd : fds)
       if (fd >= 0) (void)httpd_sess_trigger_close(request->handle, fd);
     self.closeRelayedUiStreams();
-    self.lifecycleLogf("Companion '%s' forgotten", name);
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::COMPANION,
+                         "Companion '%s' forgotten", name);
   } else if (!strcmp(action, "switches") && (hasLm || hasUi || hasLog || hasArchive || hasBc || hasGbs) &&
              (kCompanionLm || !hasLm)) {
     bool paired, lmChanged = false, uiChanged = false, logChanged = false, archiveChanged = false,
@@ -289,31 +295,37 @@ esp_err_t OpenBrewByWeightNetwork::companionAdminHandler(httpd_req_t *request) {
                        nullptr, "COMPANION_NOT_PAIRED"_api);
     if (lmChanged) {
       machineIntegrationCompanionLink(linkUp, lm);
-      self.lifecycleLog(lm ? "Companion: La Marzocco through the companion turned on"
-                           : "Companion: La Marzocco through the companion turned off");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::COMPANION,
+                          lm ? "Companion: La Marzocco through the companion turned on"
+                             : "Companion: La Marzocco through the companion turned off");
     }
     if (uiChanged) {
       // An open link learns it from the next cfg frame.
       companionOutboxChanged();
       if (!ui) self.closeRelayedUiStreams();
-      self.lifecycleLog(ui ? "Companion: Web UI through the companion turned on"
-                           : "Companion: Web UI through the companion turned off");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::COMPANION,
+                          ui ? "Companion: Web UI through the companion turned on"
+                             : "Companion: Web UI through the companion turned off");
     }
     // An open link learns these from the next cfg frame; the relay handshake
     // re-answers whether the link is needed at all.
     if (logChanged || archiveChanged || bcChanged || gbsChanged) companionOutboxChanged();
     if (gbsChanged)
-      self.lifecycleLog(gbs ? "Companion: Mahlkönig through the companion turned on"
-                            : "Companion: Mahlkönig through the companion turned off");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::COMPANION,
+                          gbs ? "Companion: Mahlkönig through the companion turned on"
+                              : "Companion: Mahlkönig through the companion turned off");
     if (logChanged)
-      self.lifecycleLog(log ? "Companion: Diagnostic log through the companion turned on"
-                            : "Companion: Diagnostic log through the companion turned off");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::COMPANION,
+                          log ? "Companion: Diagnostic log through the companion turned on"
+                              : "Companion: Diagnostic log through the companion turned off");
     if (archiveChanged)
-      self.lifecycleLog(archive ? "Companion: Shot archive in the companion turned on"
-                                : "Companion: Shot archive in the companion turned off");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::COMPANION,
+                          archive ? "Companion: Shot archive in the companion turned on"
+                                  : "Companion: Shot archive in the companion turned off");
     if (bcChanged)
-      self.lifecycleLog(bc ? "Companion: Beanconqueror through the companion turned on"
-                           : "Companion: Beanconqueror through the companion turned off");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::COMPANION,
+                          bc ? "Companion: Beanconqueror through the companion turned on"
+                             : "Companion: Beanconqueror through the companion turned off");
   } else {
     return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
                      nullptr, "UNKNOWN_COMPANION_ACTION"_api);

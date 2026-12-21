@@ -800,10 +800,6 @@ class OpenBrewByWeightNetwork {
     status_.staState = state;
     dataMux_.unlock();
   }
-  static void actionLog(const char *message);
-  static void actionLogf(const char *fmt, ...);
-  static void lifecycleLog(const char *message);
-  static void lifecycleLogf(const char *fmt, ...);
   void refreshExtendedStatus(uint32_t now);
   bool handleCliNetworkAction(const WebCommand &command, uint32_t now);
   bool handleCliWifiAction(const WebCommand &command, uint32_t now);

@@ -433,6 +433,9 @@ ControlGateSnapshot controlGateNow;
 struct UiStreamSession{int fd=-1;bool bound=true,paused=false,relayed=false,homeResync=false,resync=false;
   char clientId[8]="page";uint32_t openedAtMs=0,heardAtMs=0;};
 struct Claim{char clientId[8]="page";int token=0;bool tokenValid=true;};
+enum class LogLevel{INFO,WARNING};
+enum class DebugCategory{NETWORK,SECURITY};
+void serialTraceCategory(LogLevel,DebugCategory,const char *){}
 struct OpenBrewByWeightNetwork{
   struct{int get(){return 0;}} statusResponseMux_;
   struct{void(*refreshControlStatus)()=[]{++gathered;};
@@ -447,7 +450,6 @@ struct OpenBrewByWeightNetwork{
   ControlGateSnapshot controlGate()const{return controlGateNow;}
   NetworkStatusSnapshot snapshot()const{return {};}
   const Claim &webUiClaim(bool relayed)const{return relayed?companionClaim_:directClaim_;}
-  void lifecycleLog(const char *){}
   void unlockWorkBuf(){}
   void sendUiStream(UiStreamSession &s,const ControlStatusSnapshot &,const NetworkStatusSnapshot &,
                     const ShotLogRecord &,bool eligible){assert(eligible);++sent;s.homeResync=s.resync=false;}

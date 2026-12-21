@@ -151,9 +151,10 @@ void OpenBrewByWeightNetwork::buildStatsHeader(StatsStreamCache &cache, uint32_t
                       cache.headerWindow == scope && cache.headerPresetId == presetId;
   cache.statsOk = formatStatsHeader(cache, scope, presetId);
   if (!cache.statsOk && !logged)
-    actionLogf("Stats header failed: over %u bytes for %u shots of preset %u; charts not sent",
-               static_cast<unsigned>(sizeof(cache.header)),
-               static_cast<unsigned>(shotLogStatsWindow(scope)), static_cast<unsigned>(presetId));
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+                         "Stats header failed: over %u bytes for %u shots of preset %u; charts not sent",
+                         static_cast<unsigned>(sizeof(cache.header)),
+                         static_cast<unsigned>(shotLogStatsWindow(scope)), static_cast<unsigned>(presetId));
   cache.headerEpoch = epoch;
   cache.headerWindow = scope;
   cache.headerPresetId = presetId;
@@ -432,7 +433,8 @@ OpenBrewByWeightNetwork::RecordIndexWork *OpenBrewByWeightNetwork::recordIndexWo
     return recordIndexWork_ = std::construct_at(static_cast<RecordIndexWork *>(memory));
   static RefusalLog noMemory;
   if (noMemory.due() != 0)
-    lifecycleLog("Record index: no memory for deltas; the companion gets whole indexes");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::COMPANION,
+                        "Record index: no memory for deltas; the companion gets whole indexes");
   return nullptr;
 }
 

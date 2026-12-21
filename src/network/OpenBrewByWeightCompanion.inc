@@ -297,11 +297,13 @@ void OpenBrewByWeightNetwork::beginCompanion() {
   CompanionStored stored;
   const CompanionLoad loaded = loadCompanionStored(stored);
   if (loaded == CompanionLoad::INVALID)
-    lifecycleLog("Companion pairing unreadable; pair the companion again");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::COMPANION,
+                        "Companion pairing unreadable; pair the companion again");
   CompanionIgnoredIds ignored;
   if (loadSettingsBlob(NvsSubsystem::COMPANION, COMPANION_IGNORED_KEY, ignored,
                        validCompanionIgnored) == SettingsBlobLoad::INVALID)
-    lifecycleLog("Ignored companions unreadable; they may ask to pair again");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::COMPANION,
+                        "Ignored companions unreadable; they may ask to pair again");
   {
     TaskLockGuard lock(dataMux_);
     g_companion = CompanionState{};
@@ -360,7 +362,7 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkHandshake(httpd_req_t *request) 
   if (!companionPeer(fd, address)) {
     static RefusalLog peer;
     if (const uint32_t count = peer.due())
-      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::COMPANION,
                            "companion link: refused %lu handshake(s) from outside the local network",
                            static_cast<unsigned long>(count));
     sendError(request, STATUS_FORBIDDEN, "COMPANION_PEER"_api,
@@ -384,7 +386,7 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkHandshake(httpd_req_t *request) 
   if (!known) {
     static RefusalLog unpaired;
     if (const uint32_t count = unpaired.due())
-      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::COMPANION,
                            "companion link: refused %lu handshake(s): not paired",
                            static_cast<unsigned long>(count));
     sendError(request, STATUS_NOT_FOUND, "COMPANION_NOT_PAIRED"_api,
@@ -394,7 +396,7 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkHandshake(httpd_req_t *request) 
   if (slot == nullptr) {
     static RefusalLog busy;
     if (const uint32_t count = busy.due())
-      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::COMPANION,
                            "companion link: refused %lu handshake(s): another link is being opened",
                            static_cast<unsigned long>(count));
     sendError(request, STATUS_CONFLICT, "COMPANION_BUSY"_api,
@@ -412,7 +414,7 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkHandshake(httpd_req_t *request) 
       }
       static RefusalLog memory;
       if (const uint32_t count = memory.due())
-        serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+        serialTraceCategoryf(LogLevel::WARNING, DebugCategory::COMPANION,
                              "companion link: refused %lu handshake(s): no memory for a link",
                              static_cast<unsigned long>(count));
       sendError(request, STATUS_UNAVAILABLE, "COMPANION_MEMORY"_api,
@@ -431,7 +433,8 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkHandshake(httpd_req_t *request) 
     } else {
       static RefusalLog noArchive;
       if (noArchive.due() != 0)
-        self.lifecycleLog("Companion archive: no memory for its record sync; it retries at the next link");
+        serialTraceCategory(LogLevel::WARNING, DebugCategory::COMPANION,
+                            "Companion archive: no memory for its record sync; it retries at the next link");
     }
   }
   request->sess_ctx = slot;
@@ -464,7 +467,8 @@ void OpenBrewByWeightNetwork::companionLinkFree(void *context) {
   if (!down) return;
   self.companionLinkUp_.store(false, std::memory_order_release);
   machineIntegrationCompanionLink(false, lm);
-  self.lifecycleLogf("Companion link down: %s", reason);
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::COMPANION,
+                       "Companion link down: %s", reason);
 }
 
 // Closes the socket (the caller returns ESP_FAIL). An authenticated link logs
@@ -483,7 +487,8 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkRefuse(CompanionLinkSlot &slot,
   static RefusalLog refusals;
   if (!ready || authentication)
     if (const uint32_t count = refusals.due())
-      lifecycleLogf("Companion link refused %lu time(s): %s", static_cast<unsigned long>(count), reason);
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::COMPANION,
+                           "Companion link refused %lu time(s): %s", static_cast<unsigned long>(count), reason);
   return ESP_FAIL;
 }
 
@@ -690,7 +695,8 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkProof(httpd_req_t *request,
   // The network task sends the whole outbox snapshot to the new session.
   companionNotified_.store(true, std::memory_order_release);
   if (taskHandle_ != nullptr) xTaskNotifyGive(taskHandle_);
-  lifecycleLogf("Companion link up: '%s' at %s", name, address);
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::COMPANION,
+                       "Companion link up: '%s' at %s", name, address);
   return ESP_OK;
 }
 
@@ -720,8 +726,9 @@ esp_err_t OpenBrewByWeightNetwork::companionLinkInbound(
                          strcmp(type, "res") != 0 && strcmp(type, "st") != 0))) {
     static RefusalLog unknown;
     if (const uint32_t count = unknown.due())
-      lifecycleLogf("Companion link ignored %lu frame(s) of a type this controller does not know",
-                    static_cast<unsigned long>(count));
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::COMPANION,
+                           "Companion link ignored %lu frame(s) of a type this controller does not know",
+                           static_cast<unsigned long>(count));
     return ESP_OK;
   }
   [[maybe_unused]] bool flag = false;
@@ -847,7 +854,8 @@ void OpenBrewByWeightNetwork::serviceCompanion(uint32_t now) {
       }
     }
     if (!kept) companionDropRequestKey();
-    if (!made) lifecycleLog("Companion pairing request failed: the controller could not make its key");
+    if (!made) serialTraceCategory(LogLevel::WARNING, DebugCategory::COMPANION,
+                                   "Companion pairing request failed: the controller could not make its key");
   }
   if (derive != 0) {
     uint8_t shared[32], secret[COMPANION_SECRET_BYTES];
@@ -877,7 +885,8 @@ void OpenBrewByWeightNetwork::serviceCompanion(uint32_t now) {
     memset(shared, 0, sizeof(shared));
     memset(secret, 0, sizeof(secret));
     if (name[0] != '\0')
-      lifecycleLogf(derived ? "Companion '%s' paired" : "Companion '%s' could not be paired", name);
+      serialTraceCategoryf(derived ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::COMPANION,
+                           derived ? "Companion '%s' paired" : "Companion '%s' could not be paired", name);
   }
   if (linkOpen && server_ != nullptr) {
     const LaMarzoccoCompanionRoute route = machineIntegrationCompanionRouteStatus().route;
@@ -962,7 +971,8 @@ void OpenBrewByWeightNetwork::serviceCompanion(uint32_t now) {
         g_companion.ignoredDirty |= ignoredDirty;
       }
       companionRetryAtMs_ = (now + 30000U) | 1U;
-      lifecycleLog("Companion pairing could not be saved; retrying");
+      serialTraceCategory(LogLevel::WARNING, DebugCategory::COMPANION,
+                          "Companion pairing could not be saved; retrying");
     }
   }
 }
@@ -1183,8 +1193,9 @@ void OpenBrewByWeightNetwork::companionPrepareSends() {
   if (stateEvent != CompanionStateEvent::NONE) {
     job.eventBody = static_cast<uint8_t>(count - 1);
     job.stateEvent = stateEvent;
-    lifecycleLogf("Notifications: La Marzocco %s sent to the companion",
-                  stateEvent == CompanionStateEvent::POLICY ? "terms" : "standby problem");
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::COMPANION,
+                         "Notifications: La Marzocco %s sent to the companion",
+                         stateEvent == CompanionStateEvent::POLICY ? "terms" : "standby problem");
   }
   // A body that could not be built stays due and is tried on the next pass.
   const bool complete = built == due;

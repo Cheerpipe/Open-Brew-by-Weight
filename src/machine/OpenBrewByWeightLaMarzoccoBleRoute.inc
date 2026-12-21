@@ -37,7 +37,7 @@ void OpenBrewByWeightLaMarzoccoService::loadBleRecord() {
   }
   record.forgetMachine();
   if (loaded == SettingsBlobLoad::INVALID)
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                          "La Marzocco Bluetooth record unreadable; it is requested again");
 }
 
@@ -50,7 +50,7 @@ bool OpenBrewByWeightLaMarzoccoService::setBleFallback(bool allowed) {
     bleRecordDirty_ = true;
   }
   if (task_ != nullptr) xTaskNotifyGive(task_);
-  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth when the cloud is down: %s",
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK, "La Marzocco Bluetooth when the cloud is down: %s",
                        allowed ? "on" : "off");
   return true;
 }
@@ -76,7 +76,7 @@ void OpenBrewByWeightLaMarzoccoService::saveBleRecord() {
     bleRecordDirty_ = true;
     bleRecordRetryAtMs_ = (millis() + la_marzocco_timing::kExhaustedCooldownMs) | 1U;
   }
-  serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+  serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                        "La Marzocco Bluetooth record not saved; trying again in a minute");
 }
 
@@ -140,7 +140,7 @@ void OpenBrewByWeightLaMarzoccoService::requestBleToken() {
   const bool missing = bleRecord_.token[0] == '\0';
   lock.unlock();
   if (missing)
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                          "La Marzocco Bluetooth token not available: no Bluetooth fallback yet, "
                          "trying again in a day");
 }
@@ -161,7 +161,7 @@ void OpenBrewByWeightLaMarzoccoService::storeBleToken(const cJSON *things, const
   }
   secureWipe(token, sizeof(token));
   if (stored)
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth token received");
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK, "La Marzocco Bluetooth token received");
 }
 
 // Learns the machine's address from what the scale's search hears anyway. The
@@ -202,7 +202,7 @@ void OpenBrewByWeightLaMarzoccoService::learnBleAddress() {
   }
   if (known) bleTokenRefused_ = false;  // It was another machine that refused it.
   const OpenBrewByWeightLaMarzoccoBle::Heard heard = ble_.heard();
-  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK,
                        "La Marzocco Bluetooth address learned by its %s after %lu advertisements, %lu of a La Marzocco, rssi=%d",
                        named ? "name" : "service", static_cast<unsigned long>(heard.all),
                        static_cast<unsigned long>(heard.machines), static_cast<int>(heard.rssi));
@@ -217,13 +217,13 @@ void OpenBrewByWeightLaMarzoccoService::logBleSearch(bool searching) {
   } else if (bleSearchLogMs_ == 0) {
     bleSearchLogMs_ = la_marzocco_timing::kBleRetryMaxMs;
     bleSearchLoggedAtMs_ = now;
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK,
                          "La Marzocco Bluetooth: looking for the machine while the scale is searched for");
   } else if (now - bleSearchLoggedAtMs_ >= bleSearchLogMs_) {
     bleSearchLogMs_ = std::min(2 * bleSearchLogMs_, la_marzocco_timing::kBleLogCountMs);
     bleSearchLoggedAtMs_ = now;
     const OpenBrewByWeightLaMarzoccoBle::Heard heard = ble_.heard();
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK,
                          "La Marzocco Bluetooth: machine not found yet, %lu advertisements heard, %lu of a La Marzocco",
                          static_cast<unsigned long>(heard.all), static_cast<unsigned long>(heard.machines));
   }
@@ -270,7 +270,7 @@ void OpenBrewByWeightLaMarzoccoService::releaseBle() {
   bleReleased_ = true;
   bleReleasedAtMs_ = millis();
   ble_.close();
-  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth left free for %lu minutes",
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK, "La Marzocco Bluetooth left free for %lu minutes",
                        static_cast<unsigned long>(la_marzocco_timing::kBleReleaseMs / 60000));
 }
 
@@ -323,7 +323,7 @@ OpenBrewByWeightLaMarzoccoService::BleStep OpenBrewByWeightLaMarzoccoService::st
         named = (bleRecord_.serial[0] != '\0' && strstr(ble_.orderAnswer(), bleRecord_.serial) != nullptr) ||
             (bleRecord_.token[0] != '\0' && strstr(ble_.orderAnswer(), bleRecord_.token) != nullptr);
       }
-      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth order answered: %.80s",
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK, "La Marzocco Bluetooth order answered: %.80s",
                            named ? "(hidden: it names the machine)" : ble_.orderAnswer());
     }
     order.phase = order.phase == Phase::START ? Phase::READING : Phase::CONFIRMING;
@@ -398,7 +398,8 @@ void OpenBrewByWeightLaMarzoccoService::serviceDisagreement(const LaMarzoccoRout
     if (!facts.bleCurrent || lasted >= la_marzocco_timing::kDisagreementEndMs) {
       observationFence_.endDisagreement(published_, powerState_, now);
       mirrorPowerLocked();
-      news = observationFence_.refusesOff ? "unknown: the cloud's off could not be confirmed" : "taken from the cloud";
+      news = observationFence_.refusesOff ? "state unknown, the cloud's off could not be confirmed"
+                                          : "settled with the cloud's state";
     } else if (!pending_.present && disagreementReads_ < std::size(la_marzocco_timing::kDisagreementReadMs) &&
                lasted >= la_marzocco_timing::kDisagreementReadMs[disagreementReads_]) {
       ++disagreementReads_;
@@ -411,7 +412,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceDisagreement(const LaMarzoccoRout
     }
   }
   if (news != nullptr)
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK, "La Marzocco power state: %s", news);
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE, "Power conflict: %s", news);
 }
 
 // Holds the link while the policy wants it, and keeps the state read over it.
@@ -421,7 +422,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
   const LaMarzoccoRoute before = routePolicy_.route();
   const LaMarzoccoRoute route = routePolicy_.update(facts, now);
   if (route != before && (route == LaMarzoccoRoute::BLUETOOTH || before == LaMarzoccoRoute::BLUETOOTH))
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco state route: %s -> %s",
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK, "La Marzocco state route: %s -> %s",
                          laMarzoccoRouteName(before), laMarzoccoRouteName(route));
   serviceDisagreement(facts, now);
   bleUsable_ = facts.usable;
@@ -468,7 +469,7 @@ void OpenBrewByWeightLaMarzoccoService::logBleStay(uint32_t now) {
   if (!bleStay_.active || (wanted && now - bleStay_.countedAtMs < la_marzocco_timing::kBleLogCountMs)) return;
   if (wanted) {
     if (bleStay_.thisHour != 0)
-      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK, "La Marzocco Bluetooth: %u failures in the last hour",
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK, "La Marzocco Bluetooth: %u failures in the last hour",
                            static_cast<unsigned>(bleStay_.thisHour));
     bleStay_.countedAtMs = now;
     bleStay_.told = bleStay_.thisHour = 0;
@@ -483,7 +484,7 @@ void OpenBrewByWeightLaMarzoccoService::logBleStay(uint32_t now) {
                        laMarzoccoBleErrorName(static_cast<LaMarzoccoBleError>(error)),
                        static_cast<unsigned>(bleStay_.failures[error]));
   if (used == 0 && bleStay_.reads == 0 && bleStay_.commands == 0) return;
-  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK,
                        "La Marzocco Bluetooth no longer needed after %lu s: reads=%lu commands=%lu failures: %s",
                        static_cast<unsigned long>((now - bleStay_.startedAtMs) / 1000),
                        static_cast<unsigned long>(bleStay_.reads), static_cast<unsigned long>(bleStay_.commands), failures);
@@ -515,7 +516,7 @@ void OpenBrewByWeightLaMarzoccoService::noteBleLinkLost(const LaMarzoccoRouteFac
     bleTokenRefused_ = true;
     bleTokenRetryAtMs_ = 0;
     bleAddressProven_ = false;
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                          "La Marzocco machine refused the Bluetooth token: no Bluetooth until the cloud gives another");
     return;
   }
@@ -523,7 +524,7 @@ void OpenBrewByWeightLaMarzoccoService::noteBleLinkLost(const LaMarzoccoRouteFac
   if (bleFailures_ <= kBleRelearnFailures && (error != LaMarzoccoBleError::RADIO_BUSY || bleFailures_ == 0))
     ++bleFailures_;
   if (told) return;
-  serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+  serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                        "La Marzocco Bluetooth %s (%s, code %ld), next attempt in %lu s",
                        bleRouteLink_ ? "link lost" : "connection failed", laMarzoccoBleErrorName(error),
                        static_cast<long>(ble_.lastCode()),
@@ -548,7 +549,7 @@ bool OpenBrewByWeightLaMarzoccoService::handOverToBle(const LaMarzoccoRequest &r
       return false;
     }
   }
-  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK,
                        "La Marzocco cloud not reached: the command goes over Bluetooth");
   return true;
 }
@@ -571,20 +572,20 @@ bool OpenBrewByWeightLaMarzoccoService::orderPowerOverBle(uint32_t now) {
     bleOrdering_ = true;
   }
   const bool standby = bleOrder_.wanted == LaMarzoccoPowerState::OFF;
-  const char *origin = laMarzoccoRequestOriginName(bleRequest_.origin), *type = standby ? "standby" : "power-on";
+  const char *origin = laMarzoccoRequestOriginName(bleRequest_.origin), *type = standby ? "standby" : "on";
   const bool reading = bleOrder_.phase == BleOrder::Phase::READING;
   const BleStep step = stepBle(bleOrder_, true, bleMayOrder() && powerRequestCurrent(bleRequest_, bleRequestGeneration_));
   if (reading && bleOrder_.phase == BleOrder::Phase::ORDERING) {
     {
       TaskLockGuard lock(mux_);
-      powerLog_.wantedBy = origin;
+      powerLog_.wantedBy = laMarzoccoPowerCause(bleRequest_.origin);
       powerLog_.wanted = bleOrder_.wanted;
       powerLog_.wantedAtMs = now;
       if (desiredPower_.present)
         (sameCommandRequest(desiredPower_.request, bleRequest_) ? desiredPower_.sentOverBle
                                                                 : desiredPower_.canceledInFlight) = true;
     }
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco %s %s command sent over Bluetooth", origin, type);
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE, "Power command: %s sent over Bluetooth (%s)", type, origin);
   }
   if (step == BleStep::PENDING) return true;
   bleOrdering_ = false;
@@ -599,17 +600,17 @@ bool OpenBrewByWeightLaMarzoccoService::orderPowerOverBle(uint32_t now) {
         TaskLockGuard lock(mux_);
         if (desiredPower_.present && sameCommandRequest(desiredPower_.request, bleRequest_)) desiredPower_ = {};
       }
-      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco %s %s %s over Bluetooth: machine is %s",
-                           origin, type, step == BleStep::ALREADY ? "not needed" : "confirmed", standby ? "off" : "on");
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE, "Power command: %s %s over Bluetooth (%s)", type,
+                           step == BleStep::ALREADY ? "not needed" : "confirmed", origin);
       break;
     }
     case BleStep::UNCONFIRMED:
       deferPower(bleRequest_, LaMarzoccoError::UNCONFIRMED, la_marzocco_timing::kExhaustedCooldownMs, true, true);
       break;
     default:
-      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco %s %s over Bluetooth %s%s", origin, type,
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE, "Power command: %s over Bluetooth %s%s (%s)", type,
                            step == BleStep::CANCELED ? "withdrawn" : "interrupted",
-                           bleOrder_.orderedAtMs != 0 ? " after it was sent" : "");
+                           bleOrder_.orderedAtMs != 0 ? " after it was sent" : "", origin);
   }
   return true;
 }
@@ -636,7 +637,7 @@ bool OpenBrewByWeightLaMarzoccoService::orderTargetOverBle(uint32_t now) {
     }
   }
   if (!bleOrdering_) {
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE,
                          "La Marzocco temperature not sent: the machine has reported no brew range");
     deferTemperature(bleRequest_, LaMarzoccoError::REJECTED, la_marzocco_timing::kExhaustedCooldownMs, true, true);
     return false;
@@ -660,7 +661,7 @@ bool OpenBrewByWeightLaMarzoccoService::orderTargetOverBle(uint32_t now) {
       published_.temperatureCommandAccepted = step == BleStep::DONE;
       published_.temperatureRetryable = false;
     }
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE,
                          "La Marzocco preset=%u temperature %u.%u %s over Bluetooth; steam is set only through the cloud",
                          static_cast<unsigned>(bleRequest_.presetId), static_cast<unsigned>(bleOrder_.target / 10U),
                          static_cast<unsigned>(bleOrder_.target % 10U),

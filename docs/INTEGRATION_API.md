@@ -697,8 +697,9 @@ access:
 | `lastPhase`, `lastCancellation` | Request phase reached (`prepare` … `response`) and why it was cancelled, if it was |
 | `sent`, `dropped`, `staleConfigDropped`, `workerStartFailures` | Counters since boot |
 
-Each failed delivery is also logged at Error level in the network category of
-the Diagnostic log ring.
+Each failed attempt is also logged at Warning level in the `integration`
+category of the Diagnostic log ring; a delivery given up on is logged once at
+Error level (`webhook dropped`) and kept in the audit log.
 
 ### `PUT /api/v1/integration/webhook`
 

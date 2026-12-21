@@ -3262,7 +3262,7 @@ void w01_default_runtime_configuration_is_valid() {
   CHECK(config.lastShotCooldownMs == DEFAULT_LAST_SHOT_COOLDOWN_MS);
   CHECK(config.dripDelayMs == DEFAULT_DRIP_DELAY_MS);
   CHECK(serialLogLevelFromRuntime(config) == LogLevel::NONE);
-  CHECK(config.ringRetainLogLevel == static_cast<uint8_t>(LogLevel::NONE));
+  CHECK(config.ringRetainLogLevel == static_cast<uint8_t>(LogLevel::INFO));
   CHECK(config.paddleMode == static_cast<uint8_t>(PaddleMode::NATURAL));
   CHECK(runtimeStopPulseMs(config) == COMPILED_STOP_PULSE_MS);
   CHECK(runtimeMaxSinglePressMs(config) == COMPILED_MAX_SINGLE_PRESS_MS);
@@ -9286,7 +9286,7 @@ void w25c_ring_retain_none_skips_ring_and_error_filters() {
   debugLog.clear();
   ringRetainLogLevel = LogLevel::NONE;
   serialLogLevel = LogLevel::NONE;
-  addDebugEvent(DebugCategory::STATE, DebugCode::CYCLE_STARTED);
+  addDebugEvent(DebugCategory::SHOT, DebugCode::CYCLE_STARTED);
   addDebugEvent(DebugCategory::RELAY, DebugCode::CIRCUIT_ARM_FAILED,
                 static_cast<int32_t>(CircuitArmFailReason::SAFETY_LOCKOUT));
   DebugEvent noneEvents[DEBUG_EVENT_CAPACITY] = {};
@@ -9294,7 +9294,7 @@ void w25c_ring_retain_none_skips_ring_and_error_filters() {
 
   debugLog.clear();
   ringRetainLogLevel = LogLevel::ERROR;
-  addDebugEvent(DebugCategory::STATE, DebugCode::CYCLE_STARTED);
+  addDebugEvent(DebugCategory::SHOT, DebugCode::CYCLE_STARTED);
   addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_CONNECTING);
   addDebugEvent(DebugCategory::RELAY, DebugCode::CIRCUIT_ARM_FAILED,
                 static_cast<int32_t>(CircuitArmFailReason::SAFETY_LOCKOUT));
@@ -9320,7 +9320,10 @@ void w25d_ble_and_scale_lines_use_their_categories() {
         DebugCategory::BLE);
   CHECK(espLogCategory("NimBLEx: same prefix") == DebugCategory::SYSTEM);
   CHECK(espLogCategory("phy_init: phy_version 700") == DebugCategory::SYSTEM);
-  CHECK(espLogCategory("wifi:connected") == DebugCategory::SYSTEM);
+  CHECK(espLogCategory("wifi:connected") == DebugCategory::NETWORK);
+  CHECK(espLogCategory("esp-tls-mbedtls: handshake failed") == DebugCategory::NETWORK);
+  CHECK(espLogCategory("httpd_txrx: error") == DebugCategory::NETWORK);
+  CHECK(espLogCategory("websocket_client: closed") == DebugCategory::MACHINE_LINK);
   CHECK(espLogCategory("wifidrv: esp_wifi_connect failed: 0x3002") ==
         DebugCategory::NETWORK);
   CHECK(espLogCategory("wifidrvx: same prefix") == DebugCategory::SYSTEM);
@@ -9339,6 +9342,19 @@ void w25d_ble_and_scale_lines_use_their_categories() {
     return -1;
   };
   CHECK(categoryOf("ble teardown") == static_cast<int>(DebugCategory::BLE));
+  // Every subsystem has a name, and a USB tag that fits the 24-byte buffer.
+  for (size_t i = 0; i < DEBUG_CATEGORY_COUNT; ++i) {
+    const char *name = debugCategoryName(static_cast<DebugCategory>(i));
+    CHECK(strcmp(name, "unknown") != 0 && strlen(name) + sizeof("obbw.") <= 24);
+  }
+  char cut[DEBUG_EVENT_TEXT_CAPACITY + 40];
+  memset(cut, 'x', sizeof(cut) - 1);
+  cut[sizeof(cut) - 1] = '\0';
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE, "long %s", cut);
+  DebugEvent last[1] = {};
+  CHECK(copyDebugEvents(debugLogLatestSequence() - 1, last, 1) == 1);
+  CHECK(strlen(last[0].text) == DEBUG_EVENT_TEXT_CAPACITY - 1 &&
+        strcmp(last[0].text + DEBUG_EVENT_TEXT_CAPACITY - 4, "...") == 0);
   CHECK(categoryOf("ready: acaia") == static_cast<int>(DebugCategory::SCALE));
   CHECK(categoryOf("Preferred scale selected") ==
         static_cast<int>(DebugCategory::SCALE));
@@ -16524,11 +16540,14 @@ void n01d_last_words_outlive_a_restart() {
   snprintf(longLine, sizeof(longLine), "esp-tls: handshake failed %0100d|", 7);
   serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK, longLine);
   serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK, "an info line");
+  ringRetainLogLevel = LogLevel::NONE;
+  serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE, "formatted %d", 7);
   const uint32_t before = debugLog.latestSequence();
   restoreLastWords(3);  // software restart
   DebugEvent events[4];
   const size_t restored = debugLog.copyAfter(before, events, 4);
-  CHECK(restored == 1);
+  CHECK(restored == 2);
+  CHECK(events[1].category == DebugCategory::MACHINE && strstr(events[1].text, "formatted 7") != nullptr);
   CHECK(events[0].level == LogLevel::WARNING && events[0].category == DebugCategory::NETWORK);
   // The restored line fills the ring's width; only the line's tail is cut.
   CHECK(strstr(events[0].text, "Before restart, ") == events[0].text &&
@@ -17135,7 +17154,7 @@ void sc09_serial_debug_toggles_without_ready() {
   CHECK(serialLogLevel == LogLevel::NONE);
   Serial.tx.clear();
   addDebugEvent(DebugCategory::CONFIG, DebugCode::CONFIG_ACCEPTED);
-  serialTrace(LogLevel::WARNING, "Scale name scan: no advertisement");
+  serialTraceCategory(LogLevel::WARNING, DebugCategory::SYSTEM, "Scale name scan: no advertisement");
   CHECK(!serialTxContains("configuration accepted"));
   CHECK(!serialTxContains("Scale name scan: no advertisement"));
   feedSerial("SERIAL_DEBUG_ON\n");
@@ -17145,7 +17164,7 @@ void sc09_serial_debug_toggles_without_ready() {
   CHECK(runtimePersistPending);
   Serial.tx.clear();
   addDebugEvent(DebugCategory::CONFIG, DebugCode::CONFIG_ACCEPTED);
-  serialTrace(LogLevel::WARNING, "Scale name scan: no advertisement");
+  serialTraceCategory(LogLevel::WARNING, DebugCategory::SYSTEM, "Scale name scan: no advertisement");
   CHECK(!serialTxContains("configuration accepted"));
   CHECK(!serialTxContains("Scale name scan: no advertisement"));
   DebugEvent events[DEBUG_EVENT_CAPACITY] = {};
@@ -17163,7 +17182,7 @@ void sc09_serial_debug_toggles_without_ready() {
   CHECK(serialLogLevel == LogLevel::NONE);
   Serial.tx.clear();
   addDebugEvent(DebugCategory::CONFIG, DebugCode::CONFIG_ACCEPTED);
-  serialTrace(LogLevel::WARNING, "Scale name scan: no advertisement");
+  serialTraceCategory(LogLevel::WARNING, DebugCategory::SYSTEM, "Scale name scan: no advertisement");
   CHECK(!serialTxContains("configuration accepted"));
   CHECK(!serialTxContains("Scale name scan: no advertisement"));
 }
@@ -26792,11 +26811,11 @@ void trc04_verbose_events_truncate_first_and_time_passes_65_s() {
   shotTrace().note(ShotTraceKind::STOP_REQUESTED, 500 + 9000000, 3, 0);
   const size_t decisionRoom = SHOT_TRACE_EVENT_CAPACITY - SHOT_TRACE_VERBOSE_LIMIT - 3;
   for (size_t i = 0; i + 1 < decisionRoom; ++i)
-    addDebugEvent(DebugCategory::STATE, DebugCode::STATE_TRANSITION, 1, 2);
+    addDebugEvent(DebugCategory::SHOT, DebugCode::STATE_TRANSITION, 1, 2);
   // A continuation never splits: with one slot left the pair is dropped whole.
   addDebugEvent(DebugCategory::SCALE, DebugCode::AUTO_TO_MANUAL_GUARD_FIRED, 70123, 0);
   for (size_t i = 0; i < 8; ++i)
-    addDebugEvent(DebugCategory::STATE, DebugCode::STATE_TRANSITION, 1, 2);
+    addDebugEvent(DebugCategory::SHOT, DebugCode::STATE_TRANSITION, 1, 2);
   shotTrace().complete(1, 1, 1, 1);
   Trace trace;
   CHECK(shot_trace_test::decodeCompleted(trace));
@@ -26819,9 +26838,9 @@ void trc04_verbose_events_truncate_first_and_time_passes_65_s() {
   hostMillis = 500;
   shotTrace().begin(500);
   shotTrace().attachStart(ShotTraceSnapshot{}, 1);
-  addDebugEvent(DebugCategory::STATE, DebugCode::CYCLE_ENDED, 1, 0);
+  addDebugEvent(DebugCategory::SHOT, DebugCode::CYCLE_ENDED, 1, 0);
   hostMillis = 500 + 70000;
-  addDebugEvent(DebugCategory::STATE, DebugCode::CYCLE_ENDED, 2, 0);
+  addDebugEvent(DebugCategory::SHOT, DebugCode::CYCLE_ENDED, 2, 0);
   shotTrace().complete(2, 1, 1, 1);
   CHECK(shot_trace_test::decodeCompleted(trace));
   CHECK(trace.events.size() == 2 && trace.events[0].ms == 0 && trace.events[1].ms == 70000);

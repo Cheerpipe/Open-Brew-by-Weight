@@ -992,7 +992,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
         !session.config.timerOnly && session.config.cupProtectionEnabled &&
         session.config.stopIfCupRemoved && session.startedWithScale) {
       session.cupRemovedPending = true;
-      addDebugEvent(DebugCategory::SCALE, DebugCode::CUP_REMOVED_CONFIRMED,
+      addDebugEvent(DebugCategory::SHOT, DebugCode::CUP_REMOVED_CONFIRMED,
                     weightToCentigrams(weight),
                     static_cast<int32_t>(elapsedMs(session.startedAtMs)));
     }
@@ -1037,7 +1037,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
         profileDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_SLEW, ceilingG);
         if (!pendingFinalize.tailRefusalLogged) {
           pendingFinalize.tailRefusalLogged = true;
-          serialTracef(LogLevel::INFO,
+          serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT,
                        "Post-stop reading %.1fg ignored: above the %.1fg drip ceiling",
                        static_cast<double>(weight), static_cast<double>(ceilingG));
         }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "OpenBrewByWeightLaMarzoccoSettings.h"
+#include "../OpenBrewByWeightMachineTypes.h"
 
 #include <cstdint>
 #include <type_traits>
@@ -266,6 +267,13 @@ inline const char *laMarzoccoRequestOriginName(LaMarzoccoRequestOrigin origin) {
   }
   return "scale";
 }
+
+constexpr MachinePowerCause laMarzoccoPowerCause(LaMarzoccoRequestOrigin origin) {
+  return static_cast<MachinePowerCause>(static_cast<uint8_t>(MachinePowerCause::SCALE) +
+                                        static_cast<uint8_t>(origin));
+}
+static_assert(laMarzoccoPowerCause(LaMarzoccoRequestOrigin::AUTO_IDLE) == MachinePowerCause::AUTO_IDLE,
+              "MachinePowerCause must follow LaMarzoccoRequestOrigin");
 
 struct LaMarzoccoRequest {
   uint32_t requestId = 0;

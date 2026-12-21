@@ -1388,7 +1388,7 @@ void setWeightControlState(WeightControlState state) {
   session.automaticEnabled = state == WeightControlState::ACTIVE;
   if (state == WeightControlState::SUSPENDED) {
     session.scaleWasLost = true;
-    addDebugEvent(DebugCategory::SCALE,
+    addDebugEvent(DebugCategory::SHOT,
                   DebugCode::SCALE_CONTROL_SUSPENDED,
                   static_cast<int32_t>(previous));
     scaleProfileNoteEvent(ScaleProfileEvent::CONTROL_SUSPENDED, millis(),
@@ -1398,7 +1398,7 @@ void setWeightControlState(WeightControlState state) {
   } else if (state == WeightControlState::ACTIVE &&
              (previous == WeightControlState::SUSPENDED ||
               previous == WeightControlState::VALIDATING)) {
-    addDebugEvent(DebugCategory::SCALE,
+    addDebugEvent(DebugCategory::SHOT,
                   DebugCode::SCALE_CONTROL_RECOVERED);
     scaleProfileNoteEvent(ScaleProfileEvent::CONTROL_RECOVERED, millis(),
                           {.connectionGeneration = scaleConnectionGenerationNow(),
@@ -1406,7 +1406,7 @@ void setWeightControlState(WeightControlState state) {
     if (session.autoToManualGuardEnforced) {
       session.autoToManualGuardEnforced = false;
       shotCurveSampler.latchAtmCleared(millis());
-      addDebugEvent(DebugCategory::SCALE,
+      addDebugEvent(DebugCategory::SHOT,
                     DebugCode::AUTO_TO_MANUAL_GUARD_CLEARED);
     }
   }
@@ -1492,7 +1492,7 @@ void transitionTo(StopperState nextState) {
 
   const StopperState previousState = stopperState;
   stopperState = nextState;
-  addDebugEvent(DebugCategory::STATE, DebugCode::STATE_TRANSITION,
+  addDebugEvent(DebugCategory::SHOT, DebugCode::STATE_TRANSITION,
                 static_cast<int32_t>(previousState),
                 static_cast<int32_t>(nextState));
 }

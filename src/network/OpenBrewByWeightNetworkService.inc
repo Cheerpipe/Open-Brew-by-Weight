@@ -22,7 +22,8 @@ bool OpenBrewByWeightNetwork::begin(const PersistedSettings &settings,
   // the login and every session go before the first request.
   WebAccessStored access;
   if (loadWebAccessStored(access) == WebAccessLoad::INVALID) {
-    lifecycleLog("Web UI access settings unreadable; the Web UI password is off");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::SECURITY,
+                        "Web UI access settings unreadable; the Web UI password is off");
   }
   {
     TaskLockGuard lock(dataMux_);
@@ -34,7 +35,8 @@ bool OpenBrewByWeightNetwork::begin(const PersistedSettings &settings,
   }
   memset(&access, 0, sizeof(access));
   if (!eraseStaleCardDismissals()) {
-    lifecycleLog("Old record of dismissed Home cards not removed; retrying at the next restart");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                        "Old record of dismissed Home cards not removed; retrying at the next restart");
   }
   beginCompanion();
   stopRequested_.store(false, std::memory_order_release);
@@ -76,7 +78,8 @@ bool OpenBrewByWeightNetwork::begin(const PersistedSettings &settings,
   instance_ = this;
   initJsonParser();
   if (g_wallClock.synced())
-    lifecycleLog("Clock resumed from before the restart; NTP will confirm it");
+    serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                        "Clock resumed from before the restart; NTP will confirm it");
   if (!ensureRfCoexBt()) {
     log(DebugCategory::NETWORK, DebugCode::INITIALIZATION_FAILED,
         BOOT_SUBSYSTEM_NETWORK, rfCoexLastError());
@@ -199,8 +202,9 @@ bool OpenBrewByWeightNetwork::lockConfirmedBody(httpd_req_t *request,
 }
 
 esp_err_t OpenBrewByWeightNetwork::workBufBusy(httpd_req_t *request) {
-  actionLogf("http: %.*s answered busy: response workspace unavailable",
-             static_cast<int>(strcspn(request->uri, "?")), request->uri);
+  serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+                       "http: %.*s answered busy: response workspace unavailable",
+                       static_cast<int>(strcspn(request->uri, "?")), request->uri);
   return sendError(request, STATUS_UNAVAILABLE, "STATUS_BUSY"_api,
                    nullptr, "STATUS_BUSY"_api);
 }

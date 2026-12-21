@@ -20,7 +20,7 @@
         'A relay-only companion is not reported as connected');
   }
   const companionAdmin = readSources(['network/OpenBrewByWeightCompanionAdmin.inc']);
-  assert.ok(codeIncludes(companionAdmin, 'self.closeRelayedUiStreams();self.lifecycleLogf("Companion\'%s\'forgotten",name);') &&
+  assert.ok(codeIncludes(companionAdmin, 'self.closeRelayedUiStreams();serialTraceCategoryf(LogLevel::INFO,DebugCategory::COMPANION,"Companion\'%s\'forgotten",name);') &&
       codeIncludes(companionAdmin, 'if(!ui)self.closeRelayedUiStreams();') &&
       codeIncludes(blockAt(readSources(['network/OpenBrewByWeightCompanionRelay.inc']),
           'void OpenBrewByWeightNetwork::closeRelayedUiStreams('), 'companionRelayedStreamsEnd(uiStreams_'),

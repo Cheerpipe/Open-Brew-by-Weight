@@ -528,11 +528,11 @@
   // On a phone every record menu rises in the runtime's page sheet; wider,
   // it stays anchored to its trigger. A delete is confirmed once, by the
   // menu: in the sheet itself on a phone, with the confirm dialog elsewhere.
-  const popup = blockAt(viewJs.records, 'function createPopup(');
+  const popup = blockAt(runtimeJs, 'function createPopup(');
   assert.ok(codeIncludes(popup, 'const narrow = matchMedia("(width < 700px)")') &&
       codeIncludes(popup, 'if (narrow.matches) return openSheet(...args);') &&
-      codeIncludes(popup, 'const s = R.openPageSheet(label, done),') &&
-      codeIncludes(popup, 'if (mode === "sheet") return R.closePageSheet(focus);') &&
+      codeIncludes(popup, 'const s = openPageSheet(label, done),') &&
+      codeIncludes(popup, 'if (mode === "sheet") return closePageSheet(focus);') &&
       codeIncludes(popup, 'narrow.addEventListener("change", () => close())'));
   const pageSheet = blockAt(runtimeJs, 'function openPageSheet(');
   assert.ok(codeIncludes(pageSheet, 'sheetGrip(box, [pageSheet.grab], () => closePageSheet(true))') &&
@@ -624,7 +624,7 @@
   const statsRow = blockAt(viewJs.stats, 'function renderShots(');
   assert.ok(codeIncludes(statsRow, 'maxFlow = m && !bad ? m.maxFlow : null,') &&
       codeIncludes(statsRow, 'cut = bad ? {} : shotCut(r, m, actual),'));
-  assert.ok(codeIncludes(blockAt(viewJs.records, 'function createFilterMenu('), 'createPopup('));
+  assert.ok(codeIncludes(blockAt(runtimeJs, 'function createFilterMenu('), 'createPopup('));
   assert.ok(codeIncludes(blockAt(viewJs.stats, 'function downloadJson('), 'R.saveFile('));
 })().catch((error) => {
   console.error(error);

@@ -69,12 +69,13 @@ esp_err_t OpenBrewByWeightNetwork::machinePowerRequest(httpd_req_t *request, boo
   accountConfigured = settings_.laMarzocco.accountConfigured;
   dataMux_.unlock();
   const ControlGateSnapshot gate = controlGate();
-  const char *const turn = powerOn ? "on" : "off";
+  const char *const turn = powerOn ? "on" : "standby";
   const auto refused = [turn, source](const char *reason) {
     static RefusalLog refusals;
     if (const uint32_t count = refusals.due())
-      lifecycleLogf("Machine power: refused %lu manual request(s), the last from %s to turn %s (%s)",
-                    static_cast<unsigned long>(count), source, turn, reason);
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE,
+                           "Power request: %lu refused, the last from %s to turn %s (%s)",
+                           static_cast<unsigned long>(count), source, turn, reason);
   };
   if (!powerControl) {
     refused("Machine control is off");
@@ -108,7 +109,8 @@ esp_err_t OpenBrewByWeightNetwork::machinePowerRequest(httpd_req_t *request, boo
     return sendError(request, STATUS_UNAVAILABLE, "LA_MARZOCCO_BUSY"_api,
                      nullptr, "LA_MARZOCCO_BUSY"_api);
   }
-  lifecycleLogf("Machine power: manual request from %s to turn %s accepted", source, turn);
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE,
+                       "Power request: %s, by %s", turn, source);
   return sendAccepted(request, integrationRequest.requestId);
 #endif
 }
@@ -125,8 +127,9 @@ esp_err_t OpenBrewByWeightNetwork::laMarzoccoHandler(httpd_req_t *request) {
     // logged here rather than by its own refusal line.
     static RefusalLog refusals;
     if (const uint32_t count = refusals.due())
-      lifecycleLogf("La Marzocco: refused %lu request(s) while a cycle is active",
-                    static_cast<unsigned long>(count));
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE,
+                           "La Marzocco: refused %lu request(s) while a cycle is active",
+                           static_cast<unsigned long>(count));
     return sendError(request, STATUS_CONFLICT,
                      "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api,
                      nullptr, "LA_MARZOCCO_REQUIRES_READY"_api);

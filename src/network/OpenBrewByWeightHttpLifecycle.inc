@@ -41,14 +41,15 @@ void OpenBrewByWeightNetwork::processAcceptedCommands() {
       if (acceptedCommandAttempts_ < COMMAND_MAX_ATTEMPTS) {
         acceptedCommandRetryAtMs_ =
             now + COMMAND_RETRY_MIN_MS * acceptedCommandAttempts_;
-        log(DebugCategory::SECURITY, DebugCode::COMMAND_RETRY,
+        log(DebugCategory::SYSTEM, DebugCode::COMMAND_RETRY,
             static_cast<int32_t>(acceptedCommand_.requestId), acceptedCommandAttempts_);
         return;
       }
       recordCommandResult(acceptedCommand_.requestId,
                           CommandResultState::FAILED);
-      actionLogf("ERR %s failed after retries",
-                 webCommandTypeName(acceptedCommand_.type));
+      serialTraceCategoryf(LogLevel::ERROR, DebugCategory::NETWORK,
+                           "ERR %s failed after retries",
+                           webCommandTypeName(acceptedCommand_.type));
       acceptedCommandPending_ = false;
       acceptedCommand_ = WebCommand{};
       return;
@@ -131,12 +132,12 @@ void OpenBrewByWeightNetwork::processAcceptedMaintenanceCommand(uint32_t now) {
       const uint32_t backoff =
           COMMAND_RETRY_MIN_MS * acceptedCommandAttempts_;
       acceptedCommandRetryAtMs_ = now + backoff;
-      log(DebugCategory::SECURITY, DebugCode::COMMAND_RETRY,
+      log(DebugCategory::SYSTEM, DebugCode::COMMAND_RETRY,
           static_cast<int32_t>(acceptedCommand_.requestId), acceptedCommandAttempts_);
       return;
     }
     (void)enqueueMaintenanceCompletion(acceptedCommand_, false);
-    log(DebugCategory::SECURITY, DebugCode::COMMAND_FAILED,
+    log(DebugCategory::SYSTEM, DebugCode::COMMAND_FAILED,
         static_cast<int32_t>(acceptedCommand_.requestId), acceptedCommandAttempts_);
     acceptedCommandPending_ = false;
     acceptedCommand_ = WebCommand{};
@@ -218,8 +219,9 @@ bool OpenBrewByWeightNetwork::processPersistedCommand(const WebCommand &command)
       {
         const RuntimeConfig composed =
             composeEffectiveConfig(command.config, next.presets);
-        if (validateRuntimeConfig(composed) != ConfigValidationError::NONE) {
-          log(DebugCategory::CONFIG, DebugCode::CONFIG_REJECTED);
+        const ConfigValidationError invalid = validateRuntimeConfig(composed);
+        if (invalid != ConfigValidationError::NONE) {
+          log(DebugCategory::CONFIG, DebugCode::CONFIG_REJECTED, static_cast<int32_t>(invalid));
           return false;
         }
       }
@@ -400,7 +402,7 @@ bool OpenBrewByWeightNetwork::processPersistedCommand(const WebCommand &command)
       persist = true;
       noteRestartCause(RestartCause::SETTINGS);
       restartPending_ = true;
-      log(DebugCategory::SECURITY, DebugCode::NETWORK_RESET);
+      log(DebugCategory::SYSTEM, DebugCode::NETWORK_RESET);
       break;
 
     case WebCommandType::FACTORY_RESET:
@@ -423,13 +425,13 @@ bool OpenBrewByWeightNetwork::processPersistedCommand(const WebCommand &command)
       factoryReset = true;
       noteRestartCause(RestartCause::FACTORY_RESET);
       restartPending_ = true;
-      log(DebugCategory::SECURITY, DebugCode::FACTORY_RESET);
+      log(DebugCategory::SYSTEM, DebugCode::FACTORY_RESET);
       break;
 
     case WebCommandType::RESTART:
       persist = true;
       restartPending_ = true;
-      log(DebugCategory::SECURITY, DebugCode::RESTART_REQUESTED);
+      log(DebugCategory::SYSTEM, DebugCode::RESTART_REQUESTED);
       break;
 
     default:
@@ -508,7 +510,8 @@ bool OpenBrewByWeightNetwork::processPersistedCommand(const WebCommand &command)
           loginTurnedOn = true;
         }
       }
-      if (loginTurnedOn) lifecycleLog("Web UI login turned on");
+      if (loginTurnedOn) serialTraceCategory(LogLevel::INFO, DebugCategory::SECURITY,
+                                             "Web UI login turned on");
       webAccessSignOut(keepValid ? keep : nullptr, false);
       memset(keep, 0, sizeof(keep));
     } else if (command.type == WebCommandType::RESET_DEVICE_PASSWORD ||
@@ -567,23 +570,27 @@ bool OpenBrewByWeightNetwork::handleCliWifiAction(const WebCommand &command,
     case WebCommandType::WIFI_CONNECT: {
       const NetworkSettingsSnapshot settings = networkSettingsSnapshot();
       if (!settings.staConfigured) {
-        actionLog("ERR no STA configured; use SET_WIFI");
+        serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                            "ERR no STA configured; use SET_WIFI");
         printActionSnapshot("WIFI_CONNECT", false);
         return true;
       }
       const NetworkStatusSnapshot status = snapshot();
       if (status.staState == StaState::CONNECTED && wifidrv::staConnected()) {
-        actionLog("OK already connected");
+        serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                            "OK already connected");
         printActionSnapshot("WIFI_CONNECT", true);
         return true;
       }
       staReconnectHeld_ = false;
       if (!beginStationConnect(settings, now)) {
-        actionLog("WIFI_CONNECT deferred; brew RF active");
+        serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                            "WIFI_CONNECT deferred; brew RF active");
         printActionSnapshot("WIFI_CONNECT", false);
         return true;
       }
-      actionLog("WIFI_CONNECT associating saved STA");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                          "WIFI_CONNECT associating saved STA");
       printActionSnapshot("WIFI_CONNECT", true);
       return true;
     }
@@ -599,14 +606,16 @@ bool OpenBrewByWeightNetwork::handleCliWifiAction(const WebCommand &command,
       status_.iface.staIp[0] = '\0';
       clearStaLinkMetrics();
       dataMux_.unlock();
-      actionLog("WIFI_DISCONNECT STA down; reconnect held");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                          "WIFI_DISCONNECT STA down; reconnect held");
       printActionSnapshot("WIFI_DISCONNECT", true);
       return true;
     }
     case WebCommandType::WIFI_RESTART: {
       const NetworkSettingsSnapshot settings = networkSettingsSnapshot();
       if (!settings.staConfigured) {
-        actionLog("ERR no STA configured; use SET_WIFI");
+        serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                            "ERR no STA configured; use SET_WIFI");
         printActionSnapshot("WIFI_RESTART", false);
         return true;
       }
@@ -620,11 +629,13 @@ bool OpenBrewByWeightNetwork::handleCliWifiAction(const WebCommand &command,
       clearStaLinkMetrics();
       dataMux_.unlock();
       if (!beginStationConnect(settings, now)) {
-        actionLog("WIFI_RESTART deferred; brew RF active");
+        serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                            "WIFI_RESTART deferred; brew RF active");
         printActionSnapshot("WIFI_RESTART", false);
         return true;
       }
-      actionLog("WIFI_RESTART reconnecting saved STA");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                          "WIFI_RESTART reconnecting saved STA");
       printActionSnapshot("WIFI_RESTART", true);
       return true;
     }
@@ -643,7 +654,8 @@ bool OpenBrewByWeightNetwork::handleCliApAction(const WebCommand &command,
       if (!ok && kept == SetupPhase::KEEP) {
         advanceSetupPhase(SetupEvent::KEEP_RELEASED);
       }
-      actionLog(ok ? "AP_START SoftAP requested" : "ERR AP_START failed");
+      serialTraceCategory(ok ? LogLevel::INFO : LogLevel::ERROR, DebugCategory::NETWORK,
+                          ok ? "AP_START SoftAP requested" : "ERR AP_START failed");
       printActionSnapshot("AP_START", ok);
       return true;
     }
@@ -657,7 +669,8 @@ bool OpenBrewByWeightNetwork::handleCliApAction(const WebCommand &command,
       } else {
         stopSoftAp(true);
       }
-      actionLog("AP_STOP SoftAP down; auto-raise held");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                          "AP_STOP SoftAP down; auto-raise held");
       printActionSnapshot("AP_STOP", true);
       return true;
     }
@@ -673,7 +686,8 @@ bool OpenBrewByWeightNetwork::handleCliWebUiAction(const WebCommand &command,
     case WebCommandType::WEBUI_START: {
       httpStartHeld_ = false;
       if (server_ != nullptr) {
-        actionLog("OK already running");
+        serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                            "OK already running");
         printActionSnapshot("WEBUI_START", true);
         return true;
       }
@@ -683,10 +697,12 @@ bool OpenBrewByWeightNetwork::handleCliWebUiAction(const WebCommand &command,
                                      status_.staState == StaState::CONNECTED);
       status_.httpActive = ok;
       dataMux_.unlock();
-      actionLog(ok ? "WEBUI_START httpd up" : "ERR WEBUI_START httpd_start failed");
+      serialTraceCategory(ok ? LogLevel::INFO : LogLevel::ERROR, DebugCategory::NETWORK,
+                          ok ? "WEBUI_START httpd up" : "ERR WEBUI_START httpd_start failed");
       if (!ok) {
-        actionLogf("WEBUI_START heap hint free=%u",
-                   static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
+        serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                             "WEBUI_START heap hint free=%u",
+                             static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
       }
       printActionSnapshot("WEBUI_START", ok);
       return true;
@@ -698,7 +714,8 @@ bool OpenBrewByWeightNetwork::handleCliWebUiAction(const WebCommand &command,
       status_.networkActive = false;
       status_.httpActive = false;
       dataMux_.unlock();
-      actionLog("WEBUI_STOP httpd down; auto-start held");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                          "WEBUI_STOP httpd down; auto-start held");
       printActionSnapshot("WEBUI_STOP", true);
       return true;
     }
@@ -711,10 +728,12 @@ bool OpenBrewByWeightNetwork::handleCliWebUiAction(const WebCommand &command,
                                      status_.staState == StaState::CONNECTED);
       status_.httpActive = ok;
       dataMux_.unlock();
-      actionLog(ok ? "WEBUI_RESTART httpd up" : "ERR WEBUI_RESTART failed");
+      serialTraceCategory(ok ? LogLevel::INFO : LogLevel::ERROR, DebugCategory::NETWORK,
+                          ok ? "WEBUI_RESTART httpd up" : "ERR WEBUI_RESTART failed");
       if (!ok) {
-        actionLogf("WEBUI_RESTART heap hint free=%u",
-                   static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
+        serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                             "WEBUI_RESTART heap hint free=%u",
+                             static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
       }
       printActionSnapshot("WEBUI_RESTART", ok);
       return true;
@@ -731,67 +750,28 @@ void OpenBrewByWeightNetwork::log(DebugCategory category, DebugCode code,
   }
 }
 
-void OpenBrewByWeightNetwork::actionLog(const char *message) {
-  if (message != nullptr) {
-    ::serialTraceCategory(networkTextLogLevel(message), DebugCategory::NETWORK,
-                          message);
-  }
-}
-
-void OpenBrewByWeightNetwork::actionLogf(const char *fmt, ...) {
-  if (fmt == nullptr) {
-    return;
-  }
-  char line[DEBUG_EVENT_TEXT_CAPACITY] = {};
-  va_list args;
-  va_start(args, fmt);
-  vsnprintf(line, sizeof(line), fmt, args);
-  va_end(args);
-  ::serialTraceCategory(networkTextLogLevel(line), DebugCategory::NETWORK,
-                        line);
-}
-
-void OpenBrewByWeightNetwork::lifecycleLog(const char *message) {
-  if (message != nullptr) {
-    ::serialTraceCategory(networkTextLogLevel(message), DebugCategory::NETWORK,
-                          message);
-  }
-}
-
-void OpenBrewByWeightNetwork::lifecycleLogf(const char *fmt, ...) {
-  if (fmt == nullptr) {
-    return;
-  }
-  char line[DEBUG_EVENT_TEXT_CAPACITY] = {};
-  va_list args;
-  va_start(args, fmt);
-  vsnprintf(line, sizeof(line), fmt, args);
-  va_end(args);
-  ::serialTraceCategory(networkTextLogLevel(line), DebugCategory::NETWORK,
-                        line);
-}
-
 void OpenBrewByWeightNetwork::printActionSnapshot(const char *command, bool ok) {
   refreshExtendedStatus(millis());
   const NetworkStatusSnapshot status = snapshot();
-  actionLogf("%s %s ssid=%s mode=%s wifiStatus=%ld %s sta=%s ip=%s rssi=%d "
-             "ap=%s apIp=%s clients=%u http=%s holds sta/ap/http=%d/%d/%d",
-             command != nullptr ? command : "NETWORK",
-             ok ? "OK" : "ERR",
-             status.iface.staSsid[0] != '\0' ? status.iface.staSsid : "-",
-             serialCliWifiModeName(status.wifiMode),
-             static_cast<long>(status.wifiStatus),
-             serialCliWlStatusName(status.wifiStatus),
-             staStateName(status.staState),
-             status.iface.staIp[0] != '\0' ? status.iface.staIp : "-",
-             status.staLinkMetricsValid ? static_cast<int>(status.staRssi) : 0,
-             status.apActive ? "up" : "down",
-             status.iface.apIp,
-             static_cast<unsigned>(status.apClients),
-             status.httpActive ? "up" : "down",
-             status.staReconnectHeld ? 1 : 0,
-             status.apStartHeld ? 1 : 0,
-             status.httpStartHeld ? 1 : 0);
+  serialTraceCategoryf(ok ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
+                       "%s %s ssid=%s mode=%s wifiStatus=%ld %s sta=%s ip=%s rssi=%d "
+                       "ap=%s apIp=%s clients=%u http=%s holds sta/ap/http=%d/%d/%d",
+                       command != nullptr ? command : "NETWORK",
+                       ok ? "OK" : "ERR",
+                       status.iface.staSsid[0] != '\0' ? status.iface.staSsid : "-",
+                       serialCliWifiModeName(status.wifiMode),
+                       static_cast<long>(status.wifiStatus),
+                       serialCliWlStatusName(status.wifiStatus),
+                       staStateName(status.staState),
+                       status.iface.staIp[0] != '\0' ? status.iface.staIp : "-",
+                       status.staLinkMetricsValid ? static_cast<int>(status.staRssi) : 0,
+                       status.apActive ? "up" : "down",
+                       status.iface.apIp,
+                       static_cast<unsigned>(status.apClients),
+                       status.httpActive ? "up" : "down",
+                       status.staReconnectHeld ? 1 : 0,
+                       status.apStartHeld ? 1 : 0,
+                       status.httpStartHeld ? 1 : 0);
 }
 
 void OpenBrewByWeightNetwork::noteCliNetworkProgress() {
@@ -1196,7 +1176,8 @@ bool OpenBrewByWeightNetwork::startHttpServer() {
     server_ = nullptr;
     finishOwnedHeapLifecycle(httpHeap_, HeapLifecycleResult::FAILURE);
     recordBootHeap(BootHeapStage::HTTP_READY, BootHeapResult::FAILED, millis());
-    lifecycleLog("httpd_start failed");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
+                        "httpd_start failed");
     return false;
   }
 
@@ -1301,20 +1282,23 @@ esp_err_t OpenBrewByWeightNetwork::runOnOtaWorker(httpd_req_t *request,
   job.work = work;
   if (otaJobs_ == nullptr ||
       httpd_req_async_handler_begin(request, &job.request) != ESP_OK) {
-    actionLog("ota: worker memory unavailable; request ran on httpd");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::UPDATE,
+                        "ota: worker memory unavailable; request ran on httpd");
     const esp_err_t result = work(request);
     otaJobsPending_.fetch_sub(1);
     return result;
   }
   httpBatchRelease(httpd_req_to_sockfd(request));
   if (xQueueSend(otaJobs_, &job, 0) != pdTRUE) {
-    actionLog("ota: worker queue full; request ran on httpd");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::UPDATE,
+                        "ota: worker queue full; request ran on httpd");
     runOtaJob(job);
   } else if (!otaWorkerRunning_.exchange(true) &&
              xTaskCreatePinnedToCore(otaWorkerTask, "ota_worker",
                                      HTTP_SERVER_TASK_STACK_SIZE, this,
                                      tskIDLE_PRIORITY + 1, nullptr, 0) != pdPASS) {
-    actionLog("ota: worker task did not start; requests ran on httpd");
+    serialTraceCategory(LogLevel::WARNING, DebugCategory::UPDATE,
+                        "ota: worker task did not start; requests ran on httpd");
     drainOtaJobs();
     otaWorkerRunning_.store(false);
   }

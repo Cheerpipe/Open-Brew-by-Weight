@@ -24,7 +24,7 @@ void OpenBrewByWeightLaMarzoccoService::logCompanionRoute(LaMarzoccoCompanionRou
   char silent[24] = "";
   if (silentMs != 0) snprintf(silent, sizeof(silent), " silent=%lums", static_cast<unsigned long>(silentMs));
   serialTraceCategoryf(lost ? LogLevel::WARNING : LogLevel::INFO,
-                       DebugCategory::NETWORK, "La Marzocco route %s -> %s reason=%s%s",
+                       DebugCategory::MACHINE_LINK, "La Marzocco route %s -> %s reason=%s%s",
                        names[static_cast<uint8_t>(from)], names[static_cast<uint8_t>(to)],
                        reason, silent);
 }
@@ -183,7 +183,7 @@ bool OpenBrewByWeightLaMarzoccoService::companionCommand(LaMarzoccoCompanionComm
     lastLogAtMs = millis();
     // A shot, a scale connection or a newer request canceled it: no fault.
     const bool fault = done || !routed || !canceled;
-    serialTraceCategoryf(fault ? LogLevel::WARNING : LogLevel::INFO, DebugCategory::NETWORK,
+    serialTraceCategoryf(fault ? LogLevel::WARNING : LogLevel::INFO, DebugCategory::MACHINE_LINK,
                          "La Marzocco companion command %s %s http=%u",
                          names[static_cast<uint8_t>(op)],
                          done ? "failed" : !routed ? "lost" : canceled ? "canceled" : "unanswered",
@@ -342,7 +342,7 @@ void OpenBrewByWeightLaMarzoccoService::companionPing(bool upstreamAlive) {
     feed.up = upstreamAlive;
   }
   if (lateMs != 0)
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK,
                          "La Marzocco companion ping late: %lu ms since the previous one",
                          static_cast<unsigned long>(lateMs));
 }
@@ -381,7 +381,7 @@ void OpenBrewByWeightLaMarzoccoService::companionUpstream(
   // La Marzocco ends each upstream session after about 30 min; the next full
   // frame rebuilds the basis, so a reset is routine.
   if (reset)
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK,
                          "La Marzocco companion feed reset subscribed=%u epoch=%lu",
                          static_cast<unsigned>(subscribed), static_cast<unsigned long>(epoch));
 }
@@ -400,7 +400,7 @@ void OpenBrewByWeightLaMarzoccoService::companionCredentials(uint32_t generation
     to = feed.status.route;
   }
   if (!ok)
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                          "La Marzocco companion: La Marzocco rejected the account");
   if (task_ != nullptr) xTaskNotifyGive(task_);  // Ends a command wait at once.
   if (from == to) return;
@@ -435,7 +435,7 @@ bool OpenBrewByWeightLaMarzoccoService::companionState(LaMarzoccoCompanionStateK
     const uint32_t now = millis();
     if (now - lastRejectAtMs.load() >= kCompanionLogPeriodMs) {
       lastRejectAtMs.store(now);
-      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                            "La Marzocco companion state rejected kind=%s",
                            push ? "push" : kind == LaMarzoccoCompanionStateKind::FULL ? "full" : "read");
     }
@@ -517,7 +517,7 @@ bool OpenBrewByWeightLaMarzoccoService::companionState(LaMarzoccoCompanionStateK
     reason = feed.status.reason;
   }
   if (restored)
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK,
                          "La Marzocco companion feed restored after %lu ms epoch=%lu",
                          static_cast<unsigned long>(gapMs), static_cast<unsigned long>(epoch));
   if (from != to) {

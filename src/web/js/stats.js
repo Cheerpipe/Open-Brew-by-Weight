@@ -10,21 +10,18 @@ import {
   archiveStatsReady,
   armListSentinel,
   choiceMenu,
-  closeRecordSheet,
   companionArchive,
   copyTrace,
   copyVocabulary,
-  createFilterMenu,
   deleteItem,
   downloadCsv,
   openOfflineCopy,
   recordCount,
-  refreshRecordSheet,
   removeRecord,
   streamArchive,
   streamArchives,
 } from "./records.js?v=__FW_ASSET_TAG__";
-// createFilterMenu, actionMenu, choiceMenu, downloadCsv, armListSentinel and ICON_TRASH come
+// actionMenu, choiceMenu, downloadCsv, armListSentinel and ICON_TRASH come
 // from the records bundle prelude (records.js).
 const $ = R.$;
 function formatShotTime(r) {
@@ -1928,7 +1925,7 @@ function renderShots() {
     }
   }
   R.lockControls(body);
-  refreshRecordSheet();
+  R.refreshRecordSheet();
   pushedShotShow(list);
   archiveListNote("shotArchiveNote", R.uiState.shotHistory.hasMore);
   R.setEmptyState(
@@ -3449,7 +3446,7 @@ const statsStream = {
   // Navigation settles a pending cold entry so the poll gate never waits on
   // an abandoned view's page, and closes an open menu sheet.
   leave() {
-    closeRecordSheet();
+    R.closeRecordSheet();
     statsResolve?.(false);
     statsResolve = null;
   },
@@ -3829,7 +3826,7 @@ export function init() {
       ),
     };
   for (const [id, menu] of Object.entries(menus)) $(id).onclick = () => menu.open($(id));
-  shotFilterReset = createFilterMenu(
+  shotFilterReset = R.createFilterMenu(
     "shotFilterButton",
     __WEBUI_TEXT__("history.filter_types"),
     shotFilterGroups,

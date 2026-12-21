@@ -593,7 +593,7 @@ void startAfterBootRecovery() {
           DebugCategory::BOOT, DebugCode::BOOT_SUBSYSTEM, BOOT_SUBSYSTEM_CPU,
           platformClockReady ? 1 : 0);
   if (!platformClockReady) {
-    addDebugEvent(DebugCategory::SECURITY, DebugCode::INITIALIZATION_FAILED,
+    addDebugEvent(DebugCategory::BOOT, DebugCode::INITIALIZATION_FAILED,
                   BOOT_SUBSYSTEM_CPU);
   }
   logEmit(taskWatchdogReady ? LogLevel::INFO : LogLevel::CRITICAL,

@@ -124,7 +124,7 @@ void updateCutPrediction(WeightSample sample) {
   // Channeling: f := min(f, target) for the rest of the shot.
   if (cut.rate.channeling && cut.params.fastOn) {
     cut.params.fastOn = false;
-    addDebugEvent(DebugCategory::SCALE, DebugCode::CHANNELING_DETECTED,
+    addDebugEvent(DebugCategory::SHOT, DebugCode::CHANNELING_DETECTED,
                   cut.rate.rawX100, shotMs);
   }
   int32_t crossingMs = 0;
@@ -192,7 +192,7 @@ void notifyRetareFlowDetected(uint32_t receivedAtMs) {
   }
   if (session.retareFlowFirstDetectedAtMs == 0) {
     session.retareFlowFirstDetectedAtMs = receivedAtMs;
-    addDebugEvent(DebugCategory::SCALE, DebugCode::FIRST_DROP_DURING_RETARE,
+    addDebugEvent(DebugCategory::SHOT, DebugCode::FIRST_DROP_DURING_RETARE,
                   static_cast<int32_t>(session.id),
                   static_cast<int32_t>(elapsedMs(session.startedAtMs)));
   }
@@ -270,7 +270,7 @@ void noteAccidentalTouchClass(AccidentalTouchClass classified, WeightSample samp
     }
     if (!wasHolding) {
       session.accidentalTouchHeldSinceMs = sample.atMs;
-      addDebugEvent(DebugCategory::SCALE, DebugCode::ACCIDENTAL_TOUCH_HOLD,
+      addDebugEvent(DebugCategory::SHOT, DebugCode::ACCIDENTAL_TOUCH_HOLD,
                     weightToCentigrams(sample.weightG));
       scaleProfileNoteEvent(ScaleProfileEvent::TOUCH_HOLD, millis(),
                             {.weightG = sample.weightG,
@@ -287,13 +287,13 @@ void noteAccidentalTouchClass(AccidentalTouchClass classified, WeightSample samp
         static_cast<float>(ticksSince(sample.atMs, shot.startMs)) / 1000.0f;
     shotCurveSampler.markBreak();
     loseCalibration(DripLearnNote::LEVEL_SHIFT);
-    addDebugEvent(DebugCategory::SCALE, DebugCode::ACCIDENTAL_TOUCH_SUSTAINED,
+    addDebugEvent(DebugCategory::SHOT, DebugCode::ACCIDENTAL_TOUCH_SUSTAINED,
                   weightToCentigrams(sample.weightG));
     scaleProfileNoteEvent(ScaleProfileEvent::TOUCH_SUSTAINED, millis(),
                           {.weightG = sample.weightG,
                            .arg1 = static_cast<uint32_t>(classified)});
   } else if (wasHolding) {
-    addDebugEvent(DebugCategory::SCALE, DebugCode::ACCIDENTAL_TOUCH_RELEASE,
+    addDebugEvent(DebugCategory::SHOT, DebugCode::ACCIDENTAL_TOUCH_RELEASE,
                   weightToCentigrams(sample.weightG));
     scaleProfileNoteEvent(ScaleProfileEvent::TOUCH_RELEASE, millis(),
                           {.weightG = sample.weightG,
@@ -318,7 +318,7 @@ AccidentalTouchClass evaluateAccidentalTouchSample(float weight,
                                          : AccidentalTouchPhase::STARTUP;
   if (phase == AccidentalTouchPhase::TREND &&
       session.accidentalTouchPhase == AccidentalTouchPhase::STARTUP) {
-    addDebugEvent(DebugCategory::SCALE, DebugCode::ACCIDENTAL_TOUCH_HANDOFF,
+    addDebugEvent(DebugCategory::SHOT, DebugCode::ACCIDENTAL_TOUCH_HANDOFF,
                   static_cast<int32_t>(shot.datapoints));
   }
   session.accidentalTouchPhase = phase;
@@ -483,7 +483,7 @@ void noteExtension(int32_t shotMs, bool targetDue, uint32_t atMs, int32_t weight
     session.targetReachedEarly = true;
     session.targetReachedAtMs = atMs;
     shotCurveSampler.latchExtended(atMs, static_cast<float>(weightDg) / 10.0f);
-    addDebugEvent(DebugCategory::SCALE, DebugCode::FAST_EXTRACTION_ENTERED,
+    addDebugEvent(DebugCategory::SHOT, DebugCode::FAST_EXTRACTION_ENTERED,
                   weightDg * 10, shotMs);
     if (runtimeConfig.buzzerExtendedPulseRate !=
         static_cast<uint8_t>(ExtendedPulseRate::OFF)) {
@@ -493,7 +493,7 @@ void noteExtension(int32_t shotMs, bool targetDue, uint32_t atMs, int32_t weight
              line < p.goalDg) {
     session.slowExtractionExtended = true;
     shotCurveSampler.latchExtended(atMs, static_cast<float>(weightDg) / 10.0f);
-    addDebugEvent(DebugCategory::SCALE, DebugCode::SLOW_EXTRACTION_ENTERED,
+    addDebugEvent(DebugCategory::SHOT, DebugCode::SLOW_EXTRACTION_ENTERED,
                   weightDg * 10, shotMs);
     if (runtimeConfig.buzzerSlowExtendedPulseRate !=
         static_cast<uint8_t>(ExtendedPulseRate::OFF)) {
@@ -596,7 +596,7 @@ void considerDirectStopSample(float weight, uint32_t receivedAtMs,
     weightStreamState = WeightStreamState::OVERLOAD;
     loseCalibration(DripLearnNote::OVERLOAD);
     setWeightControlState(WeightControlState::FAULT_STOPPED);
-    addDebugEvent(DebugCategory::SCALE,
+    addDebugEvent(DebugCategory::SHOT,
                   DebugCode::SCALE_OVERLOAD_CONFIRMED,
                   static_cast<int32_t>(weight));
     return;
@@ -606,7 +606,7 @@ void considerDirectStopSample(float weight, uint32_t receivedAtMs,
   session.directStopReason = weightCutReasonNow();
   // Arg2 is the firing law: 1 = confirmed weight samples (direct),
   // 2 = predicted end time.
-  addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_THRESHOLD_CONFIRMED,
+  addDebugEvent(DebugCategory::SHOT, DebugCode::SCALE_THRESHOLD_CONFIRMED,
                 weightDg * 10, 1);
 }
 void armNoScaleShotGuard() {
@@ -614,7 +614,7 @@ void armNoScaleShotGuard() {
     return;
   }
   noScaleShotGuardArmed = true;
-  addDebugEvent(DebugCategory::STATE, DebugCode::NO_SCALE_SHOT_GUARD_ARMED);
+  addDebugEvent(DebugCategory::SHOT, DebugCode::NO_SCALE_SHOT_GUARD_ARMED);
 }
 
 void consumeNoScaleShotGuard() {
@@ -624,7 +624,7 @@ void consumeNoScaleShotGuard() {
   }
   noScaleShotGuardArmed = false;
   noScaleShotGuardActivityAtMs = millis();
-  addDebugEvent(DebugCategory::STATE, DebugCode::NO_SCALE_SHOT_GUARD_CONSUMED);
+  addDebugEvent(DebugCategory::SHOT, DebugCode::NO_SCALE_SHOT_GUARD_CONSUMED);
 }
 
 bool noScaleShotGuardWouldBlock(const GuardInputs &inputs) {
@@ -647,7 +647,7 @@ void blockNoScaleShotGuard() {
   if (!noScaleBbwRequiresScale(runtimeConfig.noScaleBbwMode)) {
     consumeNoScaleShotGuard();
   }
-  addDebugEvent(DebugCategory::STATE, DebugCode::NO_SCALE_SHOT_GUARD_BLOCKED);
+  addDebugEvent(DebugCategory::SHOT, DebugCode::NO_SCALE_SHOT_GUARD_BLOCKED);
 }
 
 constexpr uint8_t NO_SCALE_REQUIRE_BYPASS_CYCLES = 3;
@@ -673,7 +673,7 @@ void temporarilyAllowNoScaleRequireMode() {
   localBuzzer.stopIfCue(BuzzerCue::SCALE_LOST);
   localBuzzer.stopIfCue(BuzzerCue::NO_SCALE);
   emitAlert(AlertEvent::SCALE_CONNECTED);
-  addDebugEvent(DebugCategory::STATE, DebugCode::NO_SCALE_SHOT_GUARD_CONSUMED);
+  addDebugEvent(DebugCategory::SHOT, DebugCode::NO_SCALE_SHOT_GUARD_CONSUMED);
   resetNoScaleRequireBypassGesture();
 }
 
@@ -777,7 +777,7 @@ void serviceCupStartGuard(const GuardInputs &inputs) {
   if (inputs.holdActive &&
       elapsedMs(cupStartGuardHoldAtMs) > inputs.blockedHoldTimeoutMs) {
     cupStartGuardHold = false;
-    addDebugEvent(DebugCategory::STATE, DebugCode::CUP_START_GUARD_BLOCKED,
+    addDebugEvent(DebugCategory::SHOT, DebugCode::CUP_START_GUARD_BLOCKED,
                   weightToCentigrams(inputs.currentWeightG));
     emitAlert(AlertEvent::CUP_START_BLOCKED);
   }
@@ -839,7 +839,7 @@ void armAutoToManualGuardForAutomaticBrew() {
     return;
   }
   session.autoToManualGuardArmed = true;
-  addDebugEvent(DebugCategory::SCALE, DebugCode::AUTO_TO_MANUAL_GUARD_ARMED,
+  addDebugEvent(DebugCategory::SHOT, DebugCode::AUTO_TO_MANUAL_GUARD_ARMED,
                 static_cast<int32_t>(session.config.scaleLossFixedMs));
   if (session.weightControlState == WeightControlState::SUSPENDED)
     enforceScaleLossBackup();
@@ -868,7 +868,7 @@ void enforceScaleLossBackup() {
       millis() + static_cast<uint32_t>(deadline.deadlineMs - nowMs);
   session.autoToManualGuardEnforced = true;
   latchAtmCurveFromSession(millis());
-  addDebugEvent(DebugCategory::SCALE, DebugCode::AUTO_TO_MANUAL_GUARD_ENFORCED,
+  addDebugEvent(DebugCategory::SHOT, DebugCode::AUTO_TO_MANUAL_GUARD_ENFORCED,
                 nowMs, deadline.deadlineMs);
 }
 
@@ -940,7 +940,7 @@ bool automaticScaleStopDue() {
   }
   session.directStopPending = true;
   session.directStopReason = weightCutReasonNow();
-  addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_THRESHOLD_CONFIRMED,
+  addDebugEvent(DebugCategory::SHOT, DebugCode::SCALE_THRESHOLD_CONFIRMED,
                 gramsToDg(session.lastAcceptedWeightG) * 10, 2);
   return true;
 }

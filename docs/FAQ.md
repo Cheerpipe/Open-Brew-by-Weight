@@ -357,7 +357,16 @@ every other section refreshes every few seconds. The page finishes loading
 when those sections have arrived. New log entries appear automatically while
 Diagnostic is open, and leaving the page stops its live updates. Each time you
 open the page, the log starts over with its newest 500 lines; scrolling up
-brings in older stored history 500 lines at a time. The log also
+brings in older stored history 500 lines at a time.
+
+Tap **Subsystem** to follow one topic, or several at once: the list says what
+each covers, such as **machine** for the machine's power and boilers or **shot**
+for everything a shot goes through. **Search the log** keeps the lines with that
+text, and **Time since start** shows each line's time since the controller
+started, in thousandths of a second, to compare events that fall in the same
+second. The controller keeps events from **Info** up; pick **Debug** in **Logging
+settings** before reproducing a problem. A line that ends in `...` was longer than
+the log keeps. The log also
 shows warnings and errors from the device's built-in system components — for
 example, the exact reason a secure connection to the La Marzocco cloud
 failed — so you can troubleshoot from the browser without opening the machine
@@ -507,7 +516,9 @@ asked for the restart (a firmware update, the Restart button, low memory and so
 on, with the chip's own reset cause in parentheses) and how
 long the previous run lasted, to the minute. A firmware update also adds a row
 for each step: upload started, image staged, boot image switched and image
-confirmed. Phone screens leave out the level column; the unfolded detail still
+confirmed. On a connected La Marzocco, rows also date each time the machine
+turned on or went to standby, what caused it, and each return after losing its
+connection. Phone screens leave out the level column; the unfolded detail still
 shows it. A missing time means the device clock was not yet set, as happens
 after a power cut; the next `clock set` row tells you when that start was.
 **Download**

@@ -112,8 +112,9 @@ esp_err_t OpenBrewByWeightNetwork::companionRelayHandler(httpd_req_t *request) {
     }
     static RefusalLog log;
     if (const uint32_t count = log.due())
-      self.lifecycleLogf("Companion relay refused %lu handshake(s): authentication failed",
-                         static_cast<unsigned long>(count));
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::COMPANION,
+                           "Companion relay refused %lu handshake(s): authentication failed",
+                           static_cast<unsigned long>(count));
     return sendError(request, STATUS_UNAUTHORIZED, "COMPANION_AUTH"_api,
                      nullptr, "COMPANION_AUTH"_api);
   }
@@ -141,7 +142,8 @@ esp_err_t OpenBrewByWeightNetwork::companionRelayHandler(httpd_req_t *request) {
   (void)appendBase64(json, sizeof(json), used, mac, sizeof(mac));
   snprintf(json + used, sizeof(json) - used, "\",\"ui\":%s,\"link\":%s}", ui ? "true" : "false",
            link ? "true" : "false");
-  if (first) self.lifecycleLogf("Companion relay ready at %s", address);
+  if (first) serialTraceCategoryf(LogLevel::INFO, DebugCategory::COMPANION,
+                                  "Companion relay ready at %s", address);
   return sendJson(request, STATUS_OK, json);
 }
 
@@ -275,7 +277,7 @@ __attribute__((noinline)) bool OpenBrewByWeightNetwork::relayAdmit(httpd_req_t *
   }
   static RefusalLog log;
   if (const uint32_t count = log.due())
-    serialTraceCategoryf(early ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(early ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::COMPANION,
                          "Companion relay refused %lu request(s): %s",
                          static_cast<unsigned long>(count), reason);
   sendError(request, status, code, nullptr, "RELAY_INVALID"_api);
@@ -439,8 +441,9 @@ esp_err_t OpenBrewByWeightNetwork::relayEnvelopeReject(httpd_req_t *request) con
   }
   static RefusalLog refusals;
   if (const uint32_t count = refusals.due())
-    lifecycleLogf("Companion relay refused %lu request(s): a body seal that did not open",
-                  static_cast<unsigned long>(count));
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::COMPANION,
+                         "Companion relay refused %lu request(s): a body seal that did not open",
+                         static_cast<unsigned long>(count));
   return sendError(request, STATUS_BAD_REQUEST, "RELAY_INVALID"_api,
                    nullptr, "RELAY_INVALID"_api);
 }

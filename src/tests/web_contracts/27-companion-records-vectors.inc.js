@@ -191,6 +191,7 @@ ShotTraceRead streamTrace(ShotKey shot, uint32_t, uint8_t *chunk, size_t capacit
 std::vector<std::string> frames;
 uint32_t sequence = 0;
 const uint8_t key[32] = {};
+void serialTraceCategoryf(LogLevel, DebugCategory, const char *, ...) { assert(!"every header here fits"); }
 struct OpenBrewByWeightNetwork {
   static constexpr size_t WEB_UI_CLIENT_ID_CAPACITY = 25;
 ${nested(header, '  struct UiStreamSession {')}
@@ -241,7 +242,6 @@ ${header.slice(header.indexOf('  struct RecordIndexBaseline {'), header.indexOf(
   bool sendRecordsIndex(UiStreamSession &, const ControlStatusSnapshot &);
   bool freshShotSnapshot(uint32_t);
   static void buildStatsHeader(StatsStreamCache &, uint32_t, size_t, uint8_t);
-  static void actionLogf(const char *, ...) { assert(!"every header here fits"); }
   bool companionTraceFrame();
 };
 // sendUiStreamFrame's browser path, which no link case reaches.

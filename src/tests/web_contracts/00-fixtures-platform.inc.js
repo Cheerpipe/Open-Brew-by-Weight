@@ -157,6 +157,7 @@ const domainCore = fs.readFileSync(path.join(sketchDir, 'OpenBrewByWeightDomain.
 const domain = [
   domainCore,
   fs.readFileSync(path.join(sketchDir, 'domain/OpenBrewByWeightControlStatusTypes.inc'), 'utf8'),
+  fs.readFileSync(path.join(sketchDir, 'domain/OpenBrewByWeightDebugEventText.inc'), 'utf8'),
   fs.readFileSync(path.join(sketchDir, 'OpenBrewByWeightMachineTypes.h'), 'utf8'),
   fs.readFileSync(path.join(sketchDir, 'OpenBrewByWeightScaleTypes.h'), 'utf8'),
   fs.readFileSync(path.join(sketchDir, 'OpenBrewByWeightBrewTypes.h'), 'utf8'),

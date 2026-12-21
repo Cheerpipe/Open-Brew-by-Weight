@@ -176,8 +176,9 @@ bool OpenBrewByWeightNetwork::companionShotEventBody(uint8_t &count, bool syncHo
   if (verdict == CompanionShotEventVerdict::SEND) {
     char text[256];
     if (companionShotEventText(shot, text, sizeof(text)) && companionAddBody(count, "%s", text)) {
-      lifecycleLogf("Notifications: shot %lu sent to the companion",
-                    static_cast<unsigned long>(shot.id));
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::COMPANION,
+                           "Notifications: shot %lu sent to the companion",
+                           static_cast<unsigned long>(shot.id));
       return true;
     }
     companionNotified_.store(true, std::memory_order_release);
@@ -196,8 +197,9 @@ bool OpenBrewByWeightNetwork::companionShotEventBody(uint8_t &count, bool syncHo
     }
   }
   if (skipped)
-    lifecycleLogf("Notifications: shot %lu not sent (%s)", static_cast<unsigned long>(shot.id),
-                  reason);
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::COMPANION,
+                         "Notifications: shot %lu not sent (%s)", static_cast<unsigned long>(shot.id),
+                         reason);
   return false;
 }
 
@@ -388,8 +390,9 @@ void OpenBrewByWeightNetwork::companionRecordsWork(void *context) {
       }
       static RefusalLog failed;
       if (const uint32_t count = failed.due())
-        self.lifecycleLogf("Companion archive: %lu record request(s) could not be answered",
-                           static_cast<unsigned long>(count));
+        serialTraceCategoryf(LogLevel::WARNING, DebugCategory::COMPANION,
+                             "Companion archive: %lu record request(s) could not be answered",
+                             static_cast<unsigned long>(count));
     }
     more = records.trace || session.recordsShots || session.recordsHistory ||
            session.historyFetch || session.statsFetch;

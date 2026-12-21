@@ -1841,6 +1841,226 @@ function closePageSheet(focus) {
   showSheet(pageSheet.box, pageSheet.backdrop, false);
   done(focus);
 }
+// A list's filter menu on the shared popup: checkbox groups under a
+// Reset header. An empty group does not restrict and the button carries the
+// selected count. The firmware filters the pages, so onChange(selection)
+// only re-subscribes; groups() returns
+// [{key, label?, options: [[value, text, iconHtml?, hint?]]}] and is read on every
+// open, so the options follow the data. In the phone sheet, Reset sits beside
+// a head that reads matches(), the list's count, refreshed with the list.
+// Returns the menu's Reset, which the view also runs when the firmware rejects
+// a list subscription.
+function createFilterMenu(buttonId, title, groups, onChange, matches) {
+  const sel = {};
+  let panel = null;
+  const count = () => Object.values(sel).reduce((n, s) => n + s.size, 0);
+  const sync = () => {
+    const b = $(buttonId),
+      n = count(),
+      chip = b?.querySelector(".histFilterCount");
+    if (!b) return;
+    b.setAttribute("aria-pressed", !!n);
+    b.classList.toggle("btnFilterOn", !!n);
+    if (chip) Object.assign(chip, { textContent: n, hidden: !n });
+  };
+  const changed = () => {
+    if (panel)
+      for (const box of panel.querySelectorAll("input"))
+        box.checked = !!sel[box.name]?.has(box.value);
+    sync();
+    refreshRecordSheet();
+    onChange(Object.fromEntries(Object.entries(sel).map(([k, s]) => [k, [...s]])));
+  };
+  const clear = () => {
+    for (const k in sel) sel[k].clear();
+    changed();
+  };
+  const popup = createPopup(title, (p, ui) => {
+    const reset = document.createElement("button");
+    panel = p;
+    reset.type = "button";
+    reset.className = "histFilterReset";
+    reset.textContent = __WEBUI_TEXT__("history.filter_reset");
+    reset.onclick = clear;
+    if (ui.sheet) {
+      ui.aside(reset);
+      ui.refresh = () => {
+        ui.head(matches());
+        reset.disabled = !count();
+      };
+    } else {
+      const head = document.createElement("div");
+      head.className = "histFilterHead";
+      head.append(Object.assign(document.createElement("span"), { textContent: title }), reset);
+      p.append(head);
+    }
+    for (const g of groups()) {
+      if (g.label)
+        p.append(
+          Object.assign(document.createElement("div"), {
+            className: "histFilterGroup",
+            textContent: g.label,
+          }),
+        );
+      for (const [value, text, icon, hint] of g.options) {
+        const item = document.createElement("label"),
+          box = document.createElement("input");
+        item.className = "histFilterItem";
+        box.type = "checkbox";
+        box.name = g.key;
+        box.value = value;
+        box.checked = !!sel[g.key]?.has(box.value);
+        box.setAttribute("role", "menuitemcheckbox");
+        item.append(box);
+        if (icon != null) {
+          const i = document.createElement("span");
+          i.className = "histFilterIcon";
+          i.setAttribute("aria-hidden", "true");
+          i.innerHTML = icon;
+          item.append(i);
+        }
+        const name = Object.assign(document.createElement("span"), { textContent: text });
+        if (hint) {
+          name.className = "menuText";
+          name.innerHTML = "<b></b><small></small>";
+          name.firstChild.textContent = text;
+          name.lastChild.textContent = hint;
+        }
+        item.append(name);
+        p.append(item);
+      }
+    }
+    // Picks are the shown boxes, so a stale one never filters unseen.
+    const pick = () => {
+      for (const k in sel) sel[k].clear();
+      for (const b of p.querySelectorAll(":checked")) (sel[b.name] ??= new Set()).add(b.value);
+    };
+    p.onchange = () => (pick(), changed());
+    const n = count();
+    pick();
+    ui.refresh?.();
+    count() < n && changed();
+  });
+  $(buttonId).onclick = () => popup.open($(buttonId));
+  sync();
+  return clear;
+}
+// Below 700 px the record menus rise in the runtime's page sheet; wider,
+// each anchors to its trigger. sheetMenu is the open sheet's {close, ui}.
+let sheetMenu = null;
+// The open sheet's head follows its list: the views call this as they render.
+const refreshRecordSheet = () => sheetMenu?.ui.refresh?.();
+// Leaving the page closes an open sheet, which would otherwise cover the next.
+const closeRecordSheet = () => sheetMenu?.close();
+// The popup shared by the filter and action menus, built by fill(host, ui,
+// ...args) on every open. In the sheet, ui.sheet is set, ui.head() and
+// ui.aside() fill its head, and ui.ask() swaps in a confirmation; the head
+// starts as the trigger's data-sheet-head after a data-sheet-tag pill. The
+// panel sits below its trigger (above when that fits better). Either closes
+// by Escape or crossing the breakpoint; the panel also by a second click on
+// the trigger, a click elsewhere or its trigger leaving the page, the sheet
+// by a drag down or a tap outside.
+function createPopup(label, fill) {
+  const narrow = matchMedia("(width < 700px)");
+  let panel = null,
+    anchor = null,
+    mode = "";
+  const place = () => {
+    const r = anchor.getBoundingClientRect(),
+      below = innerHeight - r.bottom;
+    panel.style.top =
+      Math.max(
+        8,
+        Math.min(
+          below >= panel.offsetHeight || below >= r.top
+            ? r.bottom + 8
+            : r.top - panel.offsetHeight - 8,
+          innerHeight - panel.offsetHeight - 8,
+        ),
+      ) + "px";
+    panel.style.left =
+      Math.min(
+        Math.max(8, r.left + r.width / 2 - panel.offsetWidth / 2),
+        innerWidth - panel.offsetWidth - 8,
+      ) + "px";
+  };
+  const done = (focus) => {
+    mode = "";
+    sheetMenu = null;
+    anchor.setAttribute("aria-expanded", "false");
+    if (focus) anchor.focus();
+  };
+  const close = (focus) => {
+    if (mode === "sheet") return closePageSheet(focus);
+    if (!mode) return;
+    panel.hidden = true;
+    done(focus);
+  };
+  const openSheet = (...args) => {
+    const s = openPageSheet(label, done),
+      d = anchor.dataset,
+      ui = {
+        sheet: true,
+        head: (...nodes) => s.head.replaceChildren(...nodes),
+        aside: (node) => s.grab.append(node),
+        ask: (text, ok, run) => {
+          const step = document.createElement("div"),
+            yes = document.createElement("button"),
+            no = document.createElement("button");
+          step.className = "sheetAsk";
+          step.append(Object.assign(document.createElement("p"), { textContent: text }), yes, no);
+          yes.type = no.type = "button";
+          yes.className = "sheetYes";
+          yes.textContent = ok;
+          no.textContent = __WEBUI_TEXT__("shell.cancel");
+          yes.onclick = () => (close(), run());
+          no.onclick = () => close(true);
+          s.body.removeAttribute("role");
+          s.body.replaceChildren(step);
+          no.focus();
+        },
+      };
+    const tag = d.sheetTag && document.createElement("span");
+    if (tag) Object.assign(tag, { className: "sheetTag", textContent: d.sheetTag });
+    tag?.classList.toggle("muted", !!d.sheetTagMuted);
+    ui.head(...(tag ? [tag, " "] : []), d.sheetHead || "");
+    s.body.setAttribute("role", "menu");
+    s.body.setAttribute("aria-label", label);
+    fill(s.body, ui, ...args);
+    mode = "sheet";
+    sheetMenu = { close, ui };
+  };
+  const open = (trigger, ...args) => {
+    const again = mode && anchor === trigger;
+    close();
+    if (again) return;
+    anchor = trigger;
+    anchor.setAttribute("aria-expanded", "true");
+    if (narrow.matches) return openSheet(...args);
+    panel?.remove();
+    panel = document.createElement("div");
+    panel.className = "histFilterPanel";
+    panel.setAttribute("role", "menu");
+    panel.setAttribute("aria-label", label);
+    fill(panel, {}, ...args);
+    document.body.append(panel);
+    mode = "panel";
+    place();
+    // Focus the panel host, not an item: an item focused by script matches
+    // :focus-visible after any keyboard use, ringing a pointer-opened menu.
+    panel.tabIndex = -1;
+    panel.focus();
+  };
+  document.addEventListener("click", (e) => {
+    if (mode === "panel" && !panel.contains(e.target) && !anchor.contains(e.target)) close();
+  });
+  document.addEventListener("keydown", (e) => e.key === "Escape" && close(true));
+  const reposition = () => mode === "panel" && (anchor.isConnected ? place() : close());
+  window.addEventListener("scroll", reposition, { passive: true });
+  window.addEventListener("resize", reposition, { passive: true });
+  narrow.addEventListener("change", () => close());
+  return { open, close };
+}
 // A modal <dialog> that rises as a bottom sheet on phones, set up on its first
 // opening: its grab handle drags it closed, a tap outside closes it unless it
 // must be answered (keep), and it rides on the on-screen keyboard.
@@ -9635,8 +9855,10 @@ export {
   pointerDrag,
   showSheet,
   sheetGrip,
-  openPageSheet,
-  closePageSheet,
+  createFilterMenu,
+  createPopup,
+  refreshRecordSheet,
+  closeRecordSheet,
   sheetDialog,
   setStatsRenderers,
   registerStream,

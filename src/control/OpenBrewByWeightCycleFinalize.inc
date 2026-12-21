@@ -52,7 +52,7 @@ void logBadShot(const PendingShotFinalize &snapshot, float weightG, bool valid,
   const bool measured = valid && std::isfinite(weightG);
   const bool stored = measured && !shotLogWeightIsMissing(shotLogWeightToCentigrams(weightG));
   serialTraceCategoryf(
-      LogLevel::INFO, DebugCategory::STATE,
+      LogLevel::INFO, DebugCategory::SHOT,
       "Shot stored as bad: %s (%.1fs, yield %.1fg %s, stop %s, zero %.1fg)",
       !snapshot.logEligible ? "short" : stored ? "low_yield" : "no_yield",
       static_cast<double>(snapshot.durationDs) / 10.0,
@@ -707,7 +707,7 @@ void playBullseyeIfOnTarget(const PendingShotFinalize &snapshot, float yieldG,
     return;
   }
   (void)localBuzzer.requestBullseye();
-  serialTracef(LogLevel::INFO, "Bullseye: %.1fg settled on target",
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT, "Bullseye: %.1fg settled on target",
                static_cast<double>(yieldG));
 }
 
@@ -724,7 +724,7 @@ void cancelPendingFinalize(const char *reason, uint32_t profileReason) {
   snapshot = pendingFinalize;
   pendingFinalize.pending = false;
   outboundDripActive.store(false, std::memory_order_release);
-  serialTrace(LogLevel::INFO, reason != nullptr
+  serialTraceCategory(LogLevel::INFO, DebugCategory::SHOT, reason != nullptr
                                   ? reason
                                   : "Previous drip analysis cancelled");
   ActualWeightSource source = ActualWeightSource::NONE;
@@ -754,7 +754,7 @@ void cancelPendingFinalize(const char *reason, uint32_t profileReason) {
     snapshot.bbwLearningApplied = learnPendingBbw(snapshot, weightG, true);
   } else if (good && snapshot.offsetAnalysis) {
     snapshot.dripLearnNote = DripLearnNote::CUT_SHORT;
-    addDebugEvent(DebugCategory::CONFIG, DebugCode::DRIP_LEARN_SKIPPED,
+    addDebugEvent(DebugCategory::SHOT, DebugCode::DRIP_LEARN_SKIPPED,
                   static_cast<int32_t>(DripLearnNote::CUT_SHORT), INT32_MIN);
   }
   // Keep the internal completed-cycle snapshot for linked metadata.
@@ -798,7 +798,7 @@ void pendingShotFinalizeTask() {
     if (brewWeightCutSettlesMachineOff(pendingFinalize.endReason)) machineNoteSettledWeightCutOff();
     pendingFinalize.dripSettleAtMs = pendingFinalize.tailPlateauAtMs;
     ++pendingFinalize.dripSettles;
-    serialTracef(LogLevel::INFO, "Drip settled at %.1fg after %.1f s; waiting for the cup",
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT, "Drip settled at %.1fg after %.1f s; waiting for the cup",
                  static_cast<double>(postStopFinalWeightG(pendingFinalize, NAN)),
                  static_cast<double>(elapsedMs(pendingFinalize.endedAtMs)) / 1000.0);
   }
@@ -854,7 +854,7 @@ void pendingShotFinalizeTask() {
                          .arg2 = static_cast<uint32_t>(holdEnd)});
   char yieldText[16] = "no final weight";
   if (logWeightValid) snprintf(yieldText, sizeof(yieldText), "%.1fg", static_cast<double>(logWeightG));
-  serialTracef(LogLevel::INFO, "Drip wait ended after %.1f s (%s): %s",
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT, "Drip wait ended after %.1f s (%s): %s",
                static_cast<double>(heldMs) / 1000.0,
                dripHoldEndName(static_cast<uint32_t>(holdEnd)), yieldText);
   // Keep the cutoff time and settled-yield annotation separate from observations.

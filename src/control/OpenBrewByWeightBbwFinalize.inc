@@ -13,7 +13,7 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
   // place of the drip it would have needed, which it never measured.
   const auto skip = [&snapshot](DripLearnNote note, int32_t neededCg = INT32_MIN) {
     snapshot.dripLearnNote = note;
-    addDebugEvent(DebugCategory::CONFIG, DebugCode::DRIP_LEARN_SKIPPED,
+    addDebugEvent(DebugCategory::SHOT, DebugCode::DRIP_LEARN_SKIPPED,
                   static_cast<int32_t>(note), neededCg);
     return false;
   };
@@ -38,7 +38,7 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
   const float cutLineG = static_cast<float>(pendingCutLineDg(snapshot)) / 10.0f;
   const float observation = snapshot.weightOffsetG + (finalWeightG - cutLineG);
   const int32_t neededCg = lroundf(observation * 100.0f);
-  serialTracef(LogLevel::INFO,
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT,
                "Final weight: %.2fg; cut line: %.2fg; cycle offset: %.2fg",
                static_cast<double>(finalWeightG), static_cast<double>(cutLineG),
                static_cast<double>(snapshot.weightOffsetG));
@@ -87,7 +87,7 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
           (observation + static_cast<float>(learning.pendingCg) / 100.0f) * 0.5f);
       bbwLearningBank.invalidate(preset->id, presetBank);
       stepConfirmed = true;
-      serialTracef(LogLevel::INFO,
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT,
                    "Drip step: two shots agree on %.2fg; evidence restarted",
                    static_cast<double>(updatedOffset));
     } else {
@@ -114,7 +114,7 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
                                jumpCg)) {
     if (jumpCg >= 0) updatedOffset = static_cast<float>(jumpCg) / 100.0f;
     if (quick->count == QUICK_START_SHOTS)
-      serialTraceCategoryf(LogLevel::INFO, DebugCategory::CONFIG,
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT,
                            jumpCg >= 0 ? "Quick start: three shots agree; drip correction %.2f g"
                                        : "Quick start: shots disagree; learning goes on from %.2f g",
                            static_cast<double>(updatedOffset));
@@ -137,7 +137,7 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
     candidate.revision = 1;
   }
   commitLiveRuntimeConfig(candidate, RUNTIME_PERSIST_REASON_OFFSET);
-  serialTracef(LogLevel::INFO, "New offset pending durable commit: %.2f",
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT, "New offset pending durable commit: %.2f",
                static_cast<double>(updatedOffset));
   return true;
 }

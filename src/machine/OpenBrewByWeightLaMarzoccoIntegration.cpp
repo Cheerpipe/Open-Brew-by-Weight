@@ -119,8 +119,8 @@ void serviceMachineIntegrationScaleLink(uint32_t now, bool scaleLinkUp,
   if (scaleShutdown.service(now, shutdownSnapshot, options,
                             accountConfigured) &&
       !machineEffectivelyOff()) {
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
-                         "La Marzocco scale shutdown: scale powered off, requesting StandBy");
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE,
+                         "Power request: standby, the scale was switched off");
     LaMarzoccoRequest request;
     request.type = LaMarzoccoRequestType::SET_STANDBY;
     service.post(request);
@@ -128,8 +128,8 @@ void serviceMachineIntegrationScaleLink(uint32_t now, bool scaleLinkUp,
   const LaMarzoccoScalePowerOnTracker::Snapshot powerOnSnapshot{
       scaleLinkUp, scaleDisconnectReason, machineBusy};
   if (scalePowerOn.service(powerOnSnapshot, options, accountConfigured)) {
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
-                         "La Marzocco scale power-on: scale powered on, requesting BrewingMode");
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE,
+                         "Power request: on, the scale was switched on");
     LaMarzoccoRequest request;
     request.type = LaMarzoccoRequestType::SET_POWER_ON;
     service.post(request);
@@ -179,13 +179,13 @@ void serviceMachineIntegrationMachinePower(uint32_t now, bool scaleLinkUp,
       afterShotMinutes, idleMinutes, rule);
   if (action != LaMarzoccoAutoStandbyTracker::Action::NONE) {
     const bool sending = action == LaMarzoccoAutoStandbyTracker::Action::SEND;
-    serialTraceCategoryf(sending ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
-                         "La Marzocco %s after %u min: %s", laMarzoccoRequestOriginName(rule),
+    serialTraceCategoryf(sending ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::MACHINE,
+                         "Power request: standby, %s after %u min%s", laMarzoccoRequestOriginName(rule),
                          static_cast<unsigned>(rule == LaMarzoccoRequestOrigin::AUTO_SHOT
                                                    ? afterShotMinutes : idleMinutes),
-                         !sending ? "machine power unknown, standby waits until it is seen on"
-                         : autoStandby.retrying() ? "still on, requesting StandBy again"
-                                                  : "requesting StandBy");
+                         !sending ? "; it waits until the machine is seen on"
+                         : autoStandby.retrying() ? "; still on, asked again"
+                                                  : "");
     if (sending) {
       LaMarzoccoRequest request;
       request.type = LaMarzoccoRequestType::SET_STANDBY;
@@ -197,8 +197,8 @@ void serviceMachineIntegrationMachinePower(uint32_t now, bool scaleLinkUp,
     standbyUndelivered.store(0, std::memory_order_relaxed);
   } else if (standbyUndelivered.load(std::memory_order_relaxed) == 0) {
     standbyUndelivered.store(++standbyEpisodes, std::memory_order_relaxed);
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
-                         "La Marzocco standby could not be confirmed: the machine may still be on");
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE,
+                         "Power command: standby not confirmed, the machine may still be on");
   }
   // Refresh the discovery override every loop before any scale power-off
   // early return: eligibility changes (option, identity, observation, or

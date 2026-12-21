@@ -403,7 +403,7 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
       const unsigned reads = blesim::called("read setting");
       t.run(70000);
       assert(!blesim::link.connected && blesim::called("read setting") == reads && t.fromCloud());
-      assert(host::logged("power state: ") == 0);
+      assert(host::logged("Power conflict: ") == 0);
       machine.on = false;
       t.run(35000);
       assert(t.status().assumedPower == LaMarzoccoAssumedPower::OFF && t.fromCloud());
@@ -452,7 +452,7 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
       assert(t.fromCloud() && t.status().assumedPower == LaMarzoccoAssumedPower::OFF);
       t.run(600000);
       assert(t.status().assumedPower == LaMarzoccoAssumedPower::OFF && !blesim::link.connected);
-      assert(host::logged("power state: ") == 1);
+      assert(host::logged("Power conflict: ") == 1);
     }
   }
   static void anOnThatLastsIsAccepted() {
@@ -511,7 +511,7 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     }
     assert(t.bluetooth() && t.status().assumedPower == LaMarzoccoAssumedPower::ON);
     assert(t.service.physicalStart() == MachinePhysicalStartDisposition::NORMAL);  // The next one is a shot.
-    assert(host::logged("power OFF -> ON cause=wake_gesture") == 1);
+    assert(host::logged("Power state: standby -> on, cause=wake_gesture") == 1);
   }
   // What the control task derives from the state: the scale goes off once per
   // real standby, and its search follows the machine.
@@ -749,7 +749,7 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     t.cut();
     assert(t.ask(false));
     t.run(20 * 60000);
-    assert(!t.waiting() && machine.on && host::logged("power request dropped") == 1);
+    assert(!t.waiting() && machine.on && host::logged("standby dropped (manual)") == 1);
     LaMarzoccoBleRouteTest u;
     u.service.publishManualPower(true);
     u.cut();

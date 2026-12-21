@@ -19,6 +19,9 @@
 void serialTraceCategoryf(openbrewbyweight::LogLevel level,
                           openbrewbyweight::DebugCategory category,
                           const char *fmt, ...);
+void addDebugEventDetail(openbrewbyweight::DebugCategory category,
+                         openbrewbyweight::DebugCode code, int32_t argument1,
+                         int32_t argument2, const char *detail);
 
 namespace openbrewbyweight {
 namespace {
@@ -531,7 +534,7 @@ void WebhookDispatcher::task() {
       if (haveQueued) (void)queuedStates(queued.event.type, -1);
     }
     if (haveQueued && failures != 0 && queuedStates(queued.event.type, 0) > 0) {
-      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::INTEGRATION,
                            "webhook %s superseded by a newer queued copy after %u/%u attempts",
                            eventName(queued.event.type), static_cast<unsigned>(failures),
                            static_cast<unsigned>(kWebhookAttempts));
@@ -849,20 +852,27 @@ WebhookDispatcher::SendOutcome WebhookDispatcher::send(
       : permanent || attempt + 1 >= kWebhookAttempts ? SendOutcome::DROPPED
                                                      : SendOutcome::RETRY;
   // Ring + serial, so release images surface failures in Diagnostic → Log.
-  if (!ok) {
+  if (outcome == SendOutcome::DROPPED) {
+    // The audit log keeps the first characters: the event leads.
+    char detail[DEBUG_EVENT_TEXT_CAPACITY];
+    snprintf(detail, sizeof(detail), "%s try %u/%u phase=%s cancel=%s errno=%d",
+             eventName(event.type), attempt + 1U, static_cast<unsigned>(kWebhookAttempts),
+             webhookRequestPhaseName(phase), webhookCancellationReasonName(cancellation),
+             transportErrno);
+    addDebugEventDetail(DebugCategory::INTEGRATION, DebugCode::WEBHOOK_DROPPED, statusCode,
+                        static_cast<int32_t>(error), detail);
+  } else if (!ok) {
     serialTraceCategoryf(
-        outcome == SendOutcome::DROPPED ? LogLevel::ERROR : LogLevel::WARNING,
-        DebugCategory::NETWORK,
+        LogLevel::WARNING, DebugCategory::INTEGRATION,
         "webhook %s attempt %u/%u failed phase=%s cancel=%s http=%d err=0x%x errno=%d next=%s retryInS=%lu",
         eventName(event.type), attempt + 1U, static_cast<unsigned>(kWebhookAttempts),
         webhookRequestPhaseName(phase), webhookCancellationReasonName(cancellation),
         statusCode, static_cast<unsigned>(error), transportErrno,
-        outcome == SendOutcome::RETRY ? "retry"
-            : outcome == SendOutcome::HELD ? "held" : "drop",
+        outcome == SendOutcome::RETRY ? "retry" : "held",
         outcome == SendOutcome::RETRY
             ? static_cast<unsigned long>(kWebhookRetryDelaysMs[attempt] / 1000) : 0UL);
   } else if (attempt != 0) {
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::INTEGRATION,
                          "webhook %s delivered on attempt %u/%u",
                          eventName(event.type), attempt + 1U,
                          static_cast<unsigned>(kWebhookAttempts));

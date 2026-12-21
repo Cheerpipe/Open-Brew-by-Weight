@@ -28,11 +28,14 @@ static bool callback = false, locked = false;
 static unsigned stops = 0, destroys = 0;
 static std::string transmitted;
 static std::string disconnectLog;
+static bool machineCategory(openbrewbyweight::DebugCategory category) {
+  return category == openbrewbyweight::DebugCategory::MACHINE ||
+         category == openbrewbyweight::DebugCategory::MACHINE_LINK;
+}
 void serialTraceCategoryf(openbrewbyweight::LogLevel level, openbrewbyweight::DebugCategory category,
                           const char *format, ...) {
-  assert(!locked && (level == openbrewbyweight::LogLevel::WARNING ||
-                     level == openbrewbyweight::LogLevel::INFO) &&
-         category == openbrewbyweight::DebugCategory::NETWORK);
+  assert(!locked && level >= openbrewbyweight::LogLevel::WARNING &&
+         machineCategory(category));
   char line[160];
   va_list args;
   va_start(args, format);
@@ -51,7 +54,7 @@ static int muxWaitDepthAtEvent = -1;
 void addDebugEvent(openbrewbyweight::DebugCategory category,
                    openbrewbyweight::DebugCode code, int32_t argument1,
                    int32_t argument2) {
-  assert(!locked && category == openbrewbyweight::DebugCategory::NETWORK);
+  assert(!locked && machineCategory(category));
   if (code == openbrewbyweight::DebugCode::MACHINE_MUX_WAIT) {
     ++muxWaitEvents;
     lastMuxWaitArgs[0] = argument1;
@@ -61,7 +64,7 @@ void addDebugEvent(openbrewbyweight::DebugCategory category,
 void addDebugEventDetail(openbrewbyweight::DebugCategory category,
                          openbrewbyweight::DebugCode code, int32_t argument1,
                          int32_t argument2, const char *detail) {
-  assert(!locked && category == openbrewbyweight::DebugCategory::NETWORK);
+  assert(!locked && machineCategory(category));
   if (code == openbrewbyweight::DebugCode::MACHINE_MUX_WAIT) {
     ++muxWaitEvents;
     lastMuxWaitArgs[0] = argument1;

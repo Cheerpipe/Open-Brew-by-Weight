@@ -332,8 +332,12 @@ const char *presetSettingName(uint8_t setting) {
       : setting == LA_MARZOCCO_SET_STEAM_LEVEL ? "steam_level" : "brew_target_deci_c";
 }
 
+const char *powerCommandName(const LaMarzoccoRequest &request) {
+  return request.type == LaMarzoccoRequestType::SET_POWER_ON ? "on" : "standby";
+}
+
 void logPresetSettingsSkipped(const LaMarzoccoRequest &request, uint16_t target) {
-  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE,
                        "La Marzocco preset=%u settings already set (temperature %u.%u, "
                        "steam %s), command skipped",
                        static_cast<unsigned>(request.presetId),
@@ -657,8 +661,8 @@ void OpenBrewByWeightLaMarzoccoService::publishManualPower(bool enabled) {
   if (powerActive_.load(std::memory_order_acquire))
     abortRequested_.store(true, std::memory_order_release);
   if (task_ != nullptr) xTaskNotifyGive(task_);
-  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
-                       "La Marzocco manual power request canceled: Machine control turned off");
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE,
+                       "Power command: canceled (manual), Machine control was turned off");
 }
 
 void OpenBrewByWeightLaMarzoccoService::publishNetworkState(bool staConnected,
@@ -1002,7 +1006,7 @@ uint8_t OpenBrewByWeightLaMarzoccoService::takeRefusals(RefusalQuery query) {
     }
     commandKeys_[slot] = 0;
     refused |= command;
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE,
                          "La Marzocco machine refused the %s command (%s), %s",
                          command == kPowerCommand ? "power" : presetSettingName(command),
                          refusal.reason, (query.refusedBefore & command) ? "giving up" : "sending it once more");
@@ -1185,7 +1189,7 @@ void OpenBrewByWeightLaMarzoccoService::reportMuxWaitAnomaly(
   // Must run after unlock(): the logging path takes locks of its own, and
   // the longest-hold attribution was copied while mux_ was held (the waiter
   // resets it there, so each report covers the holds since its last lock).
-  serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+  serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                        "La Marzocco mux wait=%lu us holder=%s hold=%lu us",
                        static_cast<unsigned long>(waitedUs), holder,
                        static_cast<unsigned long>(holdUs));
@@ -1193,7 +1197,7 @@ void OpenBrewByWeightLaMarzoccoService::reportMuxWaitAnomaly(
   // the lock. Magnitudes rebuild from the arguments at the JSON surface.
   char excerpt[AUDIT_EXCERPT_BYTES] = {};
   snprintf(excerpt, sizeof(excerpt), "holder=%s", holder);
-  addDebugEventDetail(DebugCategory::NETWORK, DebugCode::MACHINE_MUX_WAIT,
+  addDebugEventDetail(DebugCategory::MACHINE_LINK, DebugCode::MACHINE_MUX_WAIT,
                       static_cast<int32_t>(waitedUs),
                       static_cast<int32_t>(holdUs), excerpt);
 }
@@ -1293,7 +1297,7 @@ MachinePhysicalStartDisposition OpenBrewByWeightLaMarzoccoService::physicalStart
       published_, observing, (config_.options & LA_MARZOCCO_RECOGNIZE_WAKE) != 0, now);
   powerState_.notePhysicalEvidence(published_, observing, now);
   if (!wake) return MachinePhysicalStartDisposition::NORMAL;
-  powerLog_.wantedBy = "wake_gesture";
+  powerLog_.wantedBy = MachinePowerCause::WAKE_GESTURE;
   powerLog_.wanted = LaMarzoccoPowerState::ON;
   powerLog_.wantedAtMs = now;
   observationSchedule_.armPostEvent(now);
@@ -1377,8 +1381,9 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
     bool boilersChanged, cleaningChanged;
     char cleaning[sizeof(loggedCleaning_)] = {};
     LaMarzoccoRequest dropped;
-    const char *droppedReason = nullptr, *powerCause = nullptr;
-    LaMarzoccoPowerState powerFrom = LaMarzoccoPowerState::UNKNOWN;
+    const char *droppedReason = nullptr, *powerSource = nullptr;
+    int32_t powerChange = 0, powerDelayS = -1, unreachableS = -1;
+    bool reachableChanged = false, reachable = true;
     {
       TaskLockGuard lock(mux_);
       // Boiler readiness is gathered here and logged after the lock, once per
@@ -1426,17 +1431,31 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
           dropPowerLocked("expired");
       }
       // A confirmed power change names the command or gesture that asked for
-      // it within the retention window; anything else came from outside.
+      // it within the retention window; anything else came from outside. The
+      // first reading since a start or a machine change has no cause.
       if (published_.quality == LaMarzoccoObservationQuality::CURRENT &&
           published_.powerState != LaMarzoccoPowerState::UNKNOWN &&
           published_.powerState != powerLog_.confirmed) {
-        const bool asked = powerLog_.wantedBy != nullptr &&
+        const bool asked = powerLog_.wantedBy != MachinePowerCause::NONE &&
             powerLog_.wanted == published_.powerState &&
             now - powerLog_.wantedAtMs < la_marzocco_timing::kStaleRetentionMs;
-        powerCause = asked ? powerLog_.wantedBy : "external";
-        powerFrom = powerLog_.confirmed;
+        const MachinePowerCause cause =
+            powerLog_.confirmed == LaMarzoccoPowerState::UNKNOWN ? MachinePowerCause::FIRST_READING
+            : asked ? powerLog_.wantedBy : MachinePowerCause::EXTERNAL;
+        powerChange = packMachinePower(published_.powerState == LaMarzoccoPowerState::ON, cause);
+        if (asked && cause != MachinePowerCause::FIRST_READING)
+          powerDelayS = static_cast<int32_t>((now - powerLog_.wantedAtMs) / 1000U);
+        powerSource = laMarzoccoPowerSourceName(published_.powerSource);
         powerLog_.confirmed = published_.powerState;
-        powerLog_.wantedBy = nullptr;
+        powerLog_.wantedBy = MachinePowerCause::NONE;
+      }
+      // Only the cloud's own word counts: a new subscription knows nothing yet.
+      reachable = websocketStatus_.machineConnected;
+      reachableChanged = websocketStatus_.machineConnectedKnown && reachable == powerLog_.unreachable;
+      if (reachableChanged) {
+        if (reachable) unreachableS = static_cast<int32_t>((now - powerLog_.unreachableAtMs) / 1000U);
+        powerLog_.unreachable = !reachable;
+        powerLog_.unreachableAtMs = now;
       }
       dropped = powerLog_.dropped;
       droppedReason = powerLog_.droppedReason;
@@ -1511,22 +1530,22 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       }
     }
     if (settledFromPush)
-      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK,
                            "La Marzocco post-wake state settled from WebSocket, read skipped");
     if (droppedReason != nullptr)
       serialTraceCategoryf(strcmp(droppedReason, "expired") == 0 ? LogLevel::WARNING : LogLevel::INFO,
-                           DebugCategory::NETWORK, "La Marzocco %s power request dropped type=%s reason=%s",
-                           laMarzoccoRequestOriginName(dropped.origin),
-                           dropped.type == LaMarzoccoRequestType::SET_POWER_ON ? "power_on" : "standby",
+                           DebugCategory::MACHINE, "Power command: %s dropped (%s): %s",
+                           powerCommandName(dropped), laMarzoccoRequestOriginName(dropped.origin),
                            droppedReason);
-    // The first state seen after a start or a machine change is no change.
-    if (powerCause != nullptr && powerFrom != LaMarzoccoPowerState::UNKNOWN)
-      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco power %s -> %s cause=%s",
-                           laMarzoccoPowerStateName(powerFrom),
-                           laMarzoccoPowerStateName(powerFrom == LaMarzoccoPowerState::ON
-                                                        ? LaMarzoccoPowerState::OFF
-                                                        : LaMarzoccoPowerState::ON),
-                           powerCause);
+    if (reachableChanged)
+      addDebugEvent(DebugCategory::MACHINE, reachable ? DebugCode::MACHINE_REACHABLE
+                                                      : DebugCode::MACHINE_UNREACHABLE, unreachableS, 0);
+    if (powerSource != nullptr) {
+      char source[24];
+      snprintf(source, sizeof(source), "source=%s", powerSource);
+      addDebugEventDetail(DebugCategory::MACHINE, DebugCode::MACHINE_POWER_STATE, powerChange,
+                          powerDelayS, source);
+    }
     if (boilersChanged) {
       // Seconds until each cloud estimate; "none" without one or a clock.
       const time_t utcNow = time(nullptr);
@@ -1542,12 +1561,12 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
                laMarzoccoBoilerStateName(steam), steamEta);
       if (strcmp(line, loggedBoilers_) != 0) {
         memcpy(loggedBoilers_, line, sizeof(line));
-        serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "%s", line);
+        serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE, "%s", line);
       }
     }
     if (cleaningChanged && cleaning[0]) {
       const bool removed = strcmp(cleaning, "(removed)") == 0;
-      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE,
                            "La Marzocco cleaning status %s%s%s: paddle starts refused for up to 3 min",
                            removed ? "" : "\"", removed ? "no longer reported" : cleaning,
                            removed ? "" : "\" not recognized");
@@ -1670,7 +1689,7 @@ void OpenBrewByWeightLaMarzoccoService::execute(PendingRequest &pending) {
       scheduleAutomatic(millis(), true);
       return;
     }
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK,
                          "La Marzocco policy accepted (profiling and marketing declined)");
     pending.request.type = LaMarzoccoRequestType::OBSERVE_STATE;
   }
@@ -1750,7 +1769,7 @@ void OpenBrewByWeightLaMarzoccoService::deferTemperature(
   published_.temperatureHttpStatus = httpStatus;
   lock.unlock();  // logging takes its own locks; never nest them in mux_
   if (error != LaMarzoccoError::CANCELED) {
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE,
                          "La Marzocco preset settings request failed preset=%u target=%u.%u error=%s http=%u raw=%ld",
                          static_cast<unsigned>(request.presetId),
                          static_cast<unsigned>(request.targetDeciC / 10U),
@@ -1790,13 +1809,10 @@ void OpenBrewByWeightLaMarzoccoService::deferPower(
   lock.unlock();  // logging takes its own locks; never nest them in mux_
   serialTraceCategoryf(error == LaMarzoccoError::CANCELED ? LogLevel::INFO
                                                           : LogLevel::WARNING,
-                       DebugCategory::NETWORK,
-                       "La Marzocco %s power request %s type=%s error=%s http=%u raw=%ld",
+                       DebugCategory::MACHINE,
+                       "Power command: %s %s (%s): error=%s http=%u raw=%ld",
+                       powerCommandName(request), retryable ? "deferred" : "dropped",
                        laMarzoccoRequestOriginName(request.origin),
-                       retryable ? "deferred" : "dropped",
-                       request.type == LaMarzoccoRequestType::SET_POWER_ON
-                           ? "power_on"
-                           : "standby",
                        laMarzoccoErrorName(error),
                        static_cast<unsigned>(httpStatus),
                        static_cast<long>(transportStatus));
@@ -1938,7 +1954,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
         const uint16_t value = setting == LA_MARZOCCO_SET_STEAM ? request.steamEnabled
             : setting == LA_MARZOCCO_SET_STEAM_LEVEL ? request.steamLevel : target;
         if (setting == LA_MARZOCCO_SET_BREW_TARGET && target != request.targetDeciC)
-          serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+          serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE,
                                "La Marzocco temperature preset=%u asks %u.%u outside the "
                                "machine's range: sending %u.%u",
                                static_cast<unsigned>(request.presetId),
@@ -1946,7 +1962,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
                                static_cast<unsigned>(request.targetDeciC % 10U),
                                static_cast<unsigned>(target / 10U),
                                static_cast<unsigned>(target % 10U));
-        serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+        serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE,
                              "La Marzocco preset=%u sets %s=%u",
                              static_cast<unsigned>(request.presetId),
                              presetSettingName(setting), static_cast<unsigned>(value));
@@ -2041,7 +2057,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeTemperatureApplication(
   if (resolved && target == 0 && (pending & ~accepted) == 0) {
     // The target was not sent: the machine has not reported the range it
     // accepts. The request waits a bounded number of cycles for that report.
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE,
                          "La Marzocco temperature not sent: the machine has reported no "
                          "brew range");
     deferTemperature(request, LaMarzoccoError::REJECTED,
@@ -2086,10 +2102,10 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
         observationFence_.powerTrusted && current.powerState == wantedState)) {
       desiredPower_ = {};
       lock.unlock();  // logging takes its own locks; never nest them in mux_
-      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
-                           offline ? "La Marzocco offline, power command dropped"
-                           : standby ? "La Marzocco already in StandBy, command skipped"
-                                     : "La Marzocco already in BrewingMode, command skipped");
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE,
+                           "Power command: %s %s (%s)", powerCommandName(request),
+                           offline ? "dropped, the machine is offline" : "not needed, already there",
+                           laMarzoccoRequestOriginName(request.origin));
       return !offline;
     }
     settings = config_;
@@ -2150,9 +2166,9 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
       readFirst = false;
       if (!success && !commandAccepted && powerRequestCurrent(request, machineConfigGeneration)) {
         commandAttempted = true;
-        serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco %s %s command sent",
-                             laMarzoccoRequestOriginName(request.origin),
-                             standby ? "standby" : "power-on");
+        serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE, "Power command: %s sent over the %s (%s)",
+                             powerCommandName(request), companion ? "companion" : "cloud",
+                             laMarzoccoRequestOriginName(request.origin));
         commandAccepted = companion
             ? companionCommand(standby ? LaMarzoccoCompanionCommandOp::STANDBY
                                        : LaMarzoccoCompanionCommandOp::POWER_ON, 0)
@@ -2167,7 +2183,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
               sameCommandRequest(desiredPower_.request, request)) {
             desiredPower_.commandAccepted = true;
             observationFence_.trustCloudPower(published_);
-            powerLog_.wantedBy = laMarzoccoRequestOriginName(request.origin);
+            powerLog_.wantedBy = laMarzoccoPowerCause(request.origin);
             powerLog_.wanted = wantedState;
             powerLog_.wantedAtMs = millis();
             // The cloud accepted the mode change: assert the optimistic
@@ -2189,9 +2205,9 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
             }
           }
           lock.unlock();  // logging takes its own locks; never nest them in mux_
-          serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
-                               "La Marzocco %s %s command accepted", laMarzoccoRequestOriginName(request.origin),
-                               standby ? "standby" : "power-on");
+          serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE,
+                               "Power command: %s accepted (%s)", powerCommandName(request),
+                               laMarzoccoRequestOriginName(request.origin));
         }
       }
       success = success || (commandAccepted &&
@@ -2211,7 +2227,7 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
       commandHttpStatus = 0;
       TaskLockGuard lock(mux_);
       powerState_.noteCommandRefused(standby ? OptimisticDirection::OFF : OptimisticDirection::ON);
-      if (powerLog_.wanted == wantedState) powerLog_.wantedBy = nullptr;
+      if (powerLog_.wanted == wantedState) powerLog_.wantedBy = MachinePowerCause::NONE;
       if (desiredPower_.present && sameCommandRequest(desiredPower_.request, request)) {
         desiredPower_.commandAccepted = false;
         desiredPower_.commandRefused = true;
@@ -2225,11 +2241,9 @@ bool OpenBrewByWeightLaMarzoccoService::executePowerApplication(
         desiredPower_ = {};
       }
       lock.unlock();  // logging takes its own locks; never nest them in mux_
-      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
-                           "La Marzocco %s %s confirmed: machine is in %s",
-                           laMarzoccoRequestOriginName(request.origin),
-                           standby ? "shutdown" : "power-on",
-                           standby ? "StandBy" : "BrewingMode");
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE,
+                           "Power command: %s confirmed (%s)", powerCommandName(request),
+                           laMarzoccoRequestOriginName(request.origin));
       return true;
     }
 
@@ -2539,7 +2553,7 @@ void OpenBrewByWeightLaMarzoccoService::fail(LaMarzoccoStatus &status,
                        millis());
     }
   }
-  serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+  serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                        "La Marzocco cloud request failed stage=%s error=%s http=%u raw=%ld",
                        laMarzoccoPhaseName(failedStage),
                        laMarzoccoErrorName(error),
@@ -2608,7 +2622,7 @@ void OpenBrewByWeightLaMarzoccoService::discardAccessToken() {
   tokenAvailable_.store(false, std::memory_order_release);
   secureWipe(work_->accessToken, sizeof(work_->accessToken));
   work_->accessTokenIssuedAtMs = 0;
-  serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+  serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                        "La Marzocco access token discarded http=%u age=%lu ms",
                        static_cast<unsigned>(work_->httpStatus),
                        static_cast<unsigned long>(ageMs));
@@ -2651,7 +2665,7 @@ bool OpenBrewByWeightLaMarzoccoService::signIn(
     // Reads as the refusal it repeats, so both lanes keep their auth latch.
     work_->httpStatus = 401;
     work_->transportFailure = work_->policyRequired = false;
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                          "La Marzocco sign-in skipped: La Marzocco refused this account; "
                          "edit it or refresh to try again");
     return false;
@@ -2720,7 +2734,7 @@ void OpenBrewByWeightLaMarzoccoService::rememberSignIn(uint32_t account, bool re
   }
   rejectedAccount_ = next;
   if (!saved)
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                          "La Marzocco sign-in result not saved; a restart may sign in again");
 }
 
@@ -2778,10 +2792,10 @@ bool OpenBrewByWeightLaMarzoccoService::listMachines(
   const bool listed = decodeLaMarzoccoThings(
       root, OPEN_BREW_BY_WEIGHT_MACHINE_CLOUD_MODEL, result, [](const char *model) {
         if (model == nullptr)
-          serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+          serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK,
                                "La Marzocco account machine skipped: serial not usable");
         else
-          serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+          serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK,
                                "La Marzocco account machine skipped: model %.23s, "
                                "firmware built for %s",
                                model, OPEN_BREW_BY_WEIGHT_MACHINE_CLOUD_MODEL);
@@ -2823,7 +2837,7 @@ bool OpenBrewByWeightLaMarzoccoService::readDashboard(
   // A transport-level success with no observation sample means the payload
   // was rejected; the excerpt names the offending shape on the serial log.
   if (!decoded)
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                          "La Marzocco dashboard decode rejected: %.96s",
                          io_->response);
   work_->responseUsed = 0;
@@ -3168,7 +3182,7 @@ bool OpenBrewByWeightLaMarzoccoService::cloudRequest(
     beginHeapLifecycle(tlsHeap_, HeapLifecycleEvent::TLS_REQUEST, heapBefore);
   }
   const uint32_t requestStartedAtMs = millis();
-  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+  serialTraceCategoryf(LogLevel::DEBUG, DebugCategory::MACHINE_LINK,
                        "La Marzocco HTTP start id=%lu %s %s",
                        static_cast<unsigned long>(pendingCloudCall_.startedAtMs),
                        pendingCloudCall_.method, call.endpoint);
@@ -3315,24 +3329,34 @@ void OpenBrewByWeightLaMarzoccoService::releaseIoBuffer(bool responseValid) {
     const bool transient = strcmp(call.result, "transport_error") == 0 ||
         (strcmp(call.result, "http_error") == 0 &&
          laMarzoccoHttpRetryable(call.httpStatus));
-    // The ESP-IDF error behind a transport failure, by name.
-    char raw[48];
-    snprintf(raw, sizeof(raw), "%s", call.transportStatus == 0 ? "0"
-                 : esp_err_to_name(static_cast<esp_err_t>(call.transportStatus)));
-    serialTraceCategoryf(quiet ? LogLevel::INFO
-                               : transient ? LogLevel::WARNING : LogLevel::ERROR,
-                         DebugCategory::NETWORK,
-                         "La Marzocco id=%lu %s %s %s http=%u raw=%s ms=%lu "
-                         "errno=%ld tls=%ld/0x%lx reused=%u idle=%lu",
-                         static_cast<unsigned long>(call.startedAtMs),
-                         call.method, call.api, call.result,
-                         static_cast<unsigned>(call.httpStatus), raw,
-                         static_cast<unsigned long>(call.durationMs),
-                         static_cast<long>(call.socketErrno),
-                         static_cast<long>(call.tlsError),
-                         static_cast<unsigned long>(call.tlsFlags),
-                         static_cast<unsigned>(call.clientReused),
-                         static_cast<unsigned long>(call.idleMs));
+    if (!quiet && !transient) {
+      // The audit log keeps the first characters: the call and its result lead.
+      char detail[DEBUG_EVENT_TEXT_CAPACITY];
+      snprintf(detail, sizeof(detail), "%s %s id=%lu ms=%lu errno=%ld tls=%ld/0x%lx", call.api,
+               call.result, static_cast<unsigned long>(call.startedAtMs),
+               static_cast<unsigned long>(call.durationMs), static_cast<long>(call.socketErrno),
+               static_cast<long>(call.tlsError), static_cast<unsigned long>(call.tlsFlags));
+      addDebugEventDetail(DebugCategory::MACHINE_LINK, DebugCode::MACHINE_CLOUD_FAILED,
+                          call.httpStatus, call.transportStatus, detail);
+    } else {
+      // The ESP-IDF error behind a transport failure, by name.
+      char raw[48];
+      snprintf(raw, sizeof(raw), "%s", call.transportStatus == 0 ? "0"
+                   : esp_err_to_name(static_cast<esp_err_t>(call.transportStatus)));
+      serialTraceCategoryf(quiet ? LogLevel::DEBUG : LogLevel::WARNING,
+                           DebugCategory::MACHINE_LINK,
+                           "La Marzocco id=%lu %s %s %s http=%u raw=%s ms=%lu "
+                           "errno=%ld tls=%ld/0x%lx reused=%u idle=%lu",
+                           static_cast<unsigned long>(call.startedAtMs),
+                           call.method, call.api, call.result,
+                           static_cast<unsigned>(call.httpStatus), raw,
+                           static_cast<unsigned long>(call.durationMs),
+                           static_cast<long>(call.socketErrno),
+                           static_cast<long>(call.tlsError),
+                           static_cast<unsigned long>(call.tlsFlags),
+                           static_cast<unsigned>(call.clientReused),
+                           static_cast<unsigned long>(call.idleMs));
+    }
   }
   if (io_ == nullptr) return;
   secureWipe(io_->response, sizeof(io_->response));

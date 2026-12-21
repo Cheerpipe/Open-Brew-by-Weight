@@ -100,7 +100,7 @@ esp_err_t OpenBrewByWeightNetwork::beanconquerorHandler(httpd_req_t *request) {
     // A served shot is an export people look for in the Web UI log.
     if (result != ESP_OK || id)
       serialTraceCategoryf(result == ESP_OK ? LogLevel::INFO : LogLevel::WARNING,
-                           DebugCategory::NETWORK, "Beanconqueror: %s %lu %s", id ? "shot" : "index",
+                           DebugCategory::INTEGRATION, "Beanconqueror: %s %lu %s", id ? "shot" : "index",
                            static_cast<unsigned long>(id),
                            result != ESP_OK ? "could not be sent"
                            : gaggiuino      ? "sent as a Gaggiuino shot"

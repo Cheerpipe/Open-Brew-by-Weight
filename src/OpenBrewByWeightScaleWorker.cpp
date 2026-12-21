@@ -666,13 +666,18 @@ void setScaleLinkState(ScaleLinkState state) {
         {.connectionGeneration = state == ScaleLinkState::CONNECTED ? connectedGeneration
                                                                     : disconnectedGeneration,
          .arg1 = state == ScaleLinkState::CONNECTED ? 0U : disconnectReason});
-    addDebugEvent(DebugCategory::SCALE,
-                  state == ScaleLinkState::CONNECTED
-                      ? DebugCode::SCALE_CONNECTED
-                      : DebugCode::SCALE_DISCONNECTED,
-                  state == ScaleLinkState::CONNECTED
-                      ? 0
-                      : static_cast<int32_t>(disconnectReason));
+    if (state == ScaleLinkState::CONNECTED) {
+      const char *const name = scale.localName(), *const address = scale.address();
+      char detail[DEBUG_EVENT_TEXT_CAPACITY];
+      snprintf(detail, sizeof(detail), "Scale connected: %s @ %s (%s)",
+               name != nullptr && name[0] != '\0' ? name : "(unknown)",
+               address != nullptr && address[0] != '\0' ? address : "(no address)",
+               scale.connectedProtocolName());
+      addDebugEventDetail(DebugCategory::SCALE, DebugCode::SCALE_CONNECTED, 0, 0, detail);
+    } else {
+      addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_DISCONNECTED,
+                    static_cast<int32_t>(disconnectReason));
+    }
   }
 }
 
@@ -2533,12 +2538,6 @@ void serviceScaleWorkerDiscovery(ScaleDiscoveryState &discovery) {
       const char *address = scale.address();
       const char *name = scale.localName();
       notePreferredScale(address, name);
-      serialTraceCategoryf(LogLevel::INFO, DebugCategory::SCALE,
-                           "Scale connected: %s @ %s (%s)",
-                           name != nullptr && name[0] != '\0' ? name : "(unknown)",
-                           address != nullptr && address[0] != '\0' ? address
-                                                                     : "(no address)",
-                           scale.connectedProtocolName());
       updateWorkerLinkState();
       setScaleLinkState(ScaleLinkState::CONNECTED);
       armBookooConnectBeepPolicy();
@@ -2564,12 +2563,6 @@ void serviceScaleWorkerDiscovery(ScaleDiscoveryState &discovery) {
       const char *address = scale.address();
       const char *name = scale.localName();
       notePreferredScale(address, name);
-      serialTraceCategoryf(LogLevel::INFO, DebugCategory::SCALE,
-                           "Scale connected: %s @ %s (%s)",
-                           name != nullptr && name[0] != '\0' ? name : "(unknown)",
-                           address != nullptr && address[0] != '\0' ? address
-                                                                     : "(no address)",
-                           scale.connectedProtocolName());
       updateWorkerLinkState();
       setScaleLinkState(ScaleLinkState::CONNECTED);
       armBookooConnectBeepPolicy();

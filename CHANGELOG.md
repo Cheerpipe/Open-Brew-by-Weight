@@ -94,6 +94,16 @@ Web UI footer.
   and forth after you change them, and changing any setting twice in a row keeps
   your last choice. The scale-connect preset, the grinder model and the log
   levels now wait for a short pause and save once.
+- **A log you can follow:** **Diagnostic → Log** now files events by what they
+  are about. The machine turning on and off has its own subsystem, **machine**,
+  apart from Wi-Fi, updates, the companion and webhooks, and shows separately who
+  asked, what happened to the order and what the machine reports. You can pick
+  several subsystems at once, search the text and see times to the
+  thousandth of a second. The audit log keeps the machine's on and off history
+  across restarts. Faults that used to pass as information, such as a rejected
+  password or a lost Wi-Fi connection, are now warnings. New controllers record
+  the log from the start; yours keeps the level you chose. See
+  [Power entries in the log](docs/settings/linea-micra.md#power-entries-in-the-log).
 - **A log that reaches further back:** at the Debug level, a scale left off no
   longer fills the log with the same Bluetooth lines every minute, so older
   entries stay for hours instead of about 50 minutes. With a companion, the log

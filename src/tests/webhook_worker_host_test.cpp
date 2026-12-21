@@ -19,6 +19,7 @@ static openbrewbyweight::HeapCapSnapshot injectedHeapSample() {
 #include "../OpenBrewByWeightWebhook.cpp"
 #undef sampleHeapCaps
 #include <cstdarg>
+#include "debug_event_line.h"
 
 static std::vector<std::string> logLines;
 void serialTraceCategoryf(openbrewbyweight::LogLevel, openbrewbyweight::DebugCategory,
@@ -29,6 +30,10 @@ void serialTraceCategoryf(openbrewbyweight::LogLevel, openbrewbyweight::DebugCat
   vsnprintf(line, sizeof(line), fmt, args);
   va_end(args);
   logLines.emplace_back(line);
+}
+void addDebugEventDetail(openbrewbyweight::DebugCategory, openbrewbyweight::DebugCode code,
+                         int32_t argument1, int32_t argument2, const char *detail) {
+  logLines.push_back(debugEventLine(code, argument1, argument2, detail));
 }
 
 namespace openbrewbyweight {
@@ -528,11 +533,11 @@ static void testFailedDeliveryRetriesWithBackoff() {
     assert(d.status().sent == (scenario == 0 ? 1U : 0U));
     assert(d.status().dropped == (scenario == 0 ? 0U : 1U));
     assert(logLines.size() == (scenario == 2 ? 1U : 4U));
-    assert(logLines.front().find("attempt 1/4") != std::string::npos);
+    assert(logLines.front().find(scenario == 2 ? "try 1/4" : "attempt 1/4") != std::string::npos);
     const char *last = scenario == 0 ? "delivered on attempt 4/4"
-        : scenario == 1 ? "attempt 4/4 failed" : "http=404";
+        : scenario == 1 ? "try 4/4" : "http=404";
     assert(logLines.back().find(last) != std::string::npos);
-    if (scenario != 0) assert(logLines.back().find("next=drop") != std::string::npos);
+    if (scenario != 0) assert(logLines.back().find("webhook dropped: ") != std::string::npos);
     if (scenario != 2) assert(logLines.front().find("next=retry retryInS=3") != std::string::npos);
     assert(d.stop());
   }

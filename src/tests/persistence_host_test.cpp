@@ -144,7 +144,7 @@ void p01_defaults_are_valid() {
         DEFAULT_POST_TARE_BASELINE_GRACE_MS);
   CHECK(serialLogLevelFromRuntime(settings.runtime) == LogLevel::NONE);
   CHECK(settings.runtime.ringRetainLogLevel ==
-        static_cast<uint8_t>(LogLevel::NONE));
+        static_cast<uint8_t>(LogLevel::INFO));
   CHECK(settings.runtime.buzzerScaleConnectedBeep);
   CHECK(settings.runtime.buzzerScaleConnectedStockTone);
   CHECK(settings.runtime.buzzerScaleLostStockTone);
@@ -1126,14 +1126,14 @@ void p46_ring_retain_log_level_persists_round_trip() {
   PersistedSettings settings;
   CHECK(initializeDefaultSettings(settings));
   CHECK(settings.runtime.ringRetainLogLevel ==
-        static_cast<uint8_t>(LogLevel::NONE));
-  settings.runtime.ringRetainLogLevel = static_cast<uint8_t>(LogLevel::INFO);
+        static_cast<uint8_t>(LogLevel::INFO));
+  settings.runtime.ringRetainLogLevel = static_cast<uint8_t>(LogLevel::WARNING);
   CHECK(savePersistedSettings(settings));
 
   PersistedSettings loaded;
   CHECK(loadPersistedSettings(loaded));
   CHECK(loaded.runtime.ringRetainLogLevel ==
-        static_cast<uint8_t>(LogLevel::INFO));
+        static_cast<uint8_t>(LogLevel::WARNING));
 }
 
 void p43_scale_history_upsert_and_lru() {

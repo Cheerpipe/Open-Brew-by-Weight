@@ -48,7 +48,7 @@ void OpenBrewByWeightLaMarzoccoService::finishBleTest(const char *result) {
     status = bleTestStatus_;
   }
   bleTestHoldAtMs_ = millis();
-  serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK, "La Marzocco Bluetooth test %s: %s in %lu ms",
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE_LINK, "La Marzocco Bluetooth test %s: %s in %lu ms",
                        laMarzoccoBleTestName(status.test), result,
                        static_cast<unsigned long>(status.durationMs));
 }

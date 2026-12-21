@@ -382,8 +382,10 @@ void processWebCommand(const WebCommand &command) {
       }
 #endif
       RuntimeConfig composed = composeEffectiveConfig(candidate, presetBank);
-      if (validateRuntimeConfig(composed) != ConfigValidationError::NONE) {
-        addDebugEvent(DebugCategory::CONFIG, DebugCode::CONFIG_REJECTED);
+      const ConfigValidationError invalid = validateRuntimeConfig(composed);
+      if (invalid != ConfigValidationError::NONE) {
+        addDebugEvent(DebugCategory::CONFIG, DebugCode::CONFIG_REJECTED,
+                      static_cast<int32_t>(invalid));
         rejectWebCommand(command);
         return;
       }
@@ -653,7 +655,7 @@ void processWebCommand(const WebCommand &command) {
         }
       }
       if (!ok) {
-        addDebugEvent(DebugCategory::CONFIG, DebugCode::CONFIG_REJECTED,
+        addDebugEvent(DebugCategory::CONFIG, DebugCode::CONFIG_REJECTED, 0,
                       static_cast<int32_t>(command.presetAction));
         rejectWebCommand(command);
         return;
@@ -895,8 +897,7 @@ void processWebCommand(const WebCommand &command) {
       pendingBleScanRequestIds[pendingBleScanRequestIdCount++] =
           command.requestId;
       bleScanPersistMux.unlock();
-      addDebugEvent(DebugCategory::CONFIG, DebugCode::CONFIG_ACCEPTED,
-                    static_cast<int32_t>(command.bleScan.intensity));
+      addDebugEvent(DebugCategory::CONFIG, DebugCode::CONFIG_ACCEPTED);
       return;
     }
 

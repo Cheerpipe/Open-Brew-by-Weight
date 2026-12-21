@@ -9,7 +9,8 @@ namespace openbrewbyweight {
 
 // Curated audit classification for the durable audit latch: rare, high-signal
 // events that must survive common-ring rotation while hunting unattended
-// anomalies. Every ERROR/CRITICAL is audit-worthy; WARNING codes enter through
+// anomalies. Every coded ERROR/CRITICAL is audit-worthy (free text never enters:
+// the record keeps 23 of its characters); WARNING codes enter through
 // the allowlist below; marked DEBUG codes join only while a verbose audit
 // session is active (rate limits still apply).
 constexpr DebugCode AUDIT_WARNING_ALLOWLIST[] = {
@@ -37,8 +38,9 @@ constexpr DebugCode AUDIT_WARNING_ALLOWLIST[] = {
     DebugCode::SCHEDULED_RESTART_SKIPPED,
 };
 
-// Milestones that date and explain the records around them: each boot and the
-// steps of an update. They are ordinary INFO events, a few per boot at most.
+// Milestones that date and explain the records around them: each boot, the
+// steps of an update, and the machine turning on, off or coming back. They
+// are ordinary INFO events, a few per boot or per day.
 constexpr DebugCode AUDIT_MILESTONES[] = {
     DebugCode::BOOT_BANNER,
     DebugCode::BOOT_CLOCK_SET,
@@ -46,6 +48,8 @@ constexpr DebugCode AUDIT_MILESTONES[] = {
     DebugCode::OTA_IMAGE_STAGED,
     DebugCode::OTA_FLASH_COMMITTED,
     DebugCode::OTA_IMAGE_CONFIRMED,
+    DebugCode::MACHINE_POWER_STATE,
+    DebugCode::MACHINE_REACHABLE,
 };
 
 // Rare DEBUG events admitted only during an opt-in verbose audit session:

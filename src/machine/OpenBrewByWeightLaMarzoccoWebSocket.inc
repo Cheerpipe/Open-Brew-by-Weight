@@ -235,7 +235,7 @@ bool OpenBrewByWeightLaMarzoccoService::stompFrame(void *context, const LaMarzoc
     const size_t excerptLength = frame.bodyLength < 96 ? frame.bodyLength : 96;
     memcpy(excerpt, frame.body, excerptLength);
     excerpt[excerptLength] = '\0';
-    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
                          "La Marzocco dashboard push rejected: %s", excerpt);
     return false;
   }
@@ -319,7 +319,7 @@ void OpenBrewByWeightLaMarzoccoService::websocketEvent(void *context, const char
       event == WEBSOCKET_EVENT_ERROR) {
     // A close that fails midway arrives as CLOSED with code 1006 since client 1.9.0.
     if (event != WEBSOCKET_EVENT_ERROR)
-      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE_LINK,
           "La Marzocco WS %s close=%d http=%d tls=%d stack=%d verify=%u errno=%d",
           event == WEBSOCKET_EVENT_CLOSED ? "closed" : "disconnected", message.close_status_code,
           message.error_handle.esp_ws_handshake_status_code,

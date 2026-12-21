@@ -231,8 +231,10 @@ continuous history:
   at the top while you read its lines; the reset reason is in the log
   itself) and through gaps named as such when events could not be copied
   while the companion was away. A divider marks each new day, and the
-  **Level** and **Subsystem** filters apply to the whole history, so every
-  page that loads shows matching lines.
+  **Level** and **Subsystem** filters and the search apply to the whole
+  history. Events stored before the subsystems were reorganized keep their old
+  names: earlier machine power events are under **network**, and earlier shots
+  show only with every subsystem on.
 - The bar on top of the log moves through time: **‹ Day ›** and **‹ Boot ›**
   open the previous or next day or boot on its first line, and the clock
   (**Jump to a time**) shows the log up to a date and time, read on the

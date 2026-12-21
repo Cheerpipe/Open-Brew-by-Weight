@@ -411,19 +411,22 @@
     set innerHTML(v) { this.rows = rows(v); this.sets++; },
     insertAdjacentHTML(at, v) { this.rows[at === 'afterbegin' ? 'unshift' : 'push'](...rows(v)); }};
   const ui = {logEvents: []}, count = {}, state = {shown: []},
-    nodes = {log: box, logLines: box, logCount: count, logFilter: {value: ''}, logLevelFilter: {value: '4'}};
+    nodes = {log: box, logLines: box, logCount: count, logLevelFilter: {value: '4'}};
   const lineOf = viewJs.diagnostic.slice(viewJs.diagnostic.indexOf('const logLineOf'),
       viewJs.diagnostic.indexOf('];\n', viewJs.diagnostic.indexOf('const logLineOf')) + 2);
+  const logPicks = viewJs.diagnostic.slice(viewJs.diagnostic.indexOf('const logKeeps'),
+      viewJs.diagnostic.indexOf('const logLineOf'));
   const makeRender = (logHistory, logBootId, zoneOffset = () => 0, diagConfig = null,
                       logJumpAt = null, logAnchor = null, logScrolled = () => {}, logMarks = []) =>
       new Function('$', 'R', 'logHistory', 'logBootId', 'logZoneOffsetMinutes', 'diagConfig',
       '__WEBUI_TEXT__', 'logJumpAt', 'logAnchor', 'logScrolled', 'logMarks', 'state',
       `${blockAt(viewJs.diagnostic, 'function logWallText(')};${lineOf};let logShown=state.shown;
+      const logKinds=state.kinds||[],logFind=state.find||'',logUptime=!!state.uptime;${logPicks};
       ${blockAt(viewJs.diagnostic, 'function logAtEnd(')};
       const logPast=()=>logJumpAt!=null;
       ${blockAt(viewJs.diagnostic, 'function renderLog(')};
       return () => { renderLog(); state.shown = logShown; };`)(
-      (id) => nodes[id], {...formatting, uiState: ui, formatWallTimeLocal: String,
+      (id) => nodes[id], {...formatting, uiState: ui, refreshRecordSheet() {}, formatWallTimeLocal: String,
                           escHtml: (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;')},
       logHistory, logBootId, zoneOffset, diagConfig, (key) => key, logJumpAt, logAnchor,
       logScrolled, logMarks, state);
@@ -469,6 +472,25 @@
   ui.logEvents = [{...ev(6, 'error'), message: '<b>x</b>'}];
   renderLog();
   assert.equal(box.rows.at(-1), '<div>+6.000s <b class="lve">ERROR</b> [web] &lt;b>x&lt;/b></div>');
+  // Several subsystems at once, a search over subsystem and message, and the
+  // uptime in milliseconds in place of the clock.
+  ui.logEvents = [{...ev(6), category: 'machine', message: 'Power state: on'},
+    {...ev(7), category: 'relay'}, {...ev(8), wallSec: 5, localSec: 'clock'}];
+  state.kinds = ['machine', 'relay'];
+  makeRender([], 0)();
+  assert.equal(text(), '+6.000s INFO [machine] Power state: on\n+7.000s INFO [relay] m7');
+  state.kinds = [];
+  state.find = 'power state';
+  makeRender([], 0)();
+  assert.equal(text(), '+6.000s INFO [machine] Power state: on');
+  state.find = 'web';
+  makeRender([], 0)();
+  assert.equal(text(), 'clock INFO [web] m8');
+  delete ui.logEvents[2].v;
+  state.uptime = true;
+  makeRender([], 0)();
+  assert.equal(text(), '+8.000s INFO [web] m8');
+  Object.assign(state, {find: '', uptime: false});
   // A mark sits after the newest event when it was made, in this boot only,
   // and Copy takes its text; it does not count as a log line.
   ui.logEvents = [ev(5), ev(6)];
@@ -665,12 +687,14 @@
       'older history loads near the top: Show older is gone');
   // D16: pages carry the level and subsystem filters and the jump, and
   // the cap points to Export.
-  const query = (c, page, next, at, boot = null) => new Function('$', 'LOG_HISTORY_PAGE',
-      'logHistoryNext', 'logJumpAt', 'logJumpBoot',
-      `${blockAt(viewJs.diagnostic, 'function logHistoryQuery(')};return logHistoryQuery;`)(c, page, next, at, boot);
-  const controls = {logLevelFilter: {value: '2'}, logFilter: {value: 'ble'}};
+  const query = (c, page, next, at, boot = null, kinds = ['ble']) => new Function('$', 'LOG_HISTORY_PAGE',
+      'logHistoryNext', 'logJumpAt', 'logJumpBoot', 'logKinds',
+      `${blockAt(viewJs.diagnostic, 'function logHistoryQuery(')};return logHistoryQuery;`)(c, page, next, at, boot, kinds);
+  const controls = {logLevelFilter: {value: '2'}};
   assert.equal(query((id) => controls[id], 500, null, 1793380832)(),
       '/__companion/log?limit=500&level=cew&category=ble&at=1793380832');
+  assert.equal(query((id) => controls[id], 500, null, 1793380832, null, ['relay', 'machine'])(),
+      '/__companion/log?limit=500&level=cew&at=1793380832', 'the page picks several subsystems itself');
   assert.equal(query((id) => controls[id], 500, {boot: 3, before: 9}, 1793380832)(),
       '/__companion/log?limit=500&level=cew&category=ble&boot=3&before=9', 'a cursor continues the jump');
   assert.equal(query((id) => controls[id], 500, null, 1793380832, {end: {boot: 4, before: 4294967295}})(),

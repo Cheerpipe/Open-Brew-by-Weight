@@ -35,6 +35,7 @@ inline unsigned logged(const std::string &text) {
 #include "machine/OpenBrewByWeightLaMarzoccoService.cpp"
 #undef gettimeofday
 #include "machine/OpenBrewByWeightLaMarzoccoObservation.cpp"
+#include "debug_event_line.h"
 #include "la_marzocco_ble_sim.h"
 #include "../../idf/components/OpenBrewByWeightBleRuntime/OpenBrewByWeightBleLease.cpp"
 #include "machine/OpenBrewByWeightLaMarzoccoBle.cpp"
@@ -57,8 +58,14 @@ void serialTraceCategoryf(openbrewbyweight::LogLevel, openbrewbyweight::DebugCat
   va_end(args);
   host::logs.push_back(line);
 }
-void addDebugEvent(openbrewbyweight::DebugCategory, openbrewbyweight::DebugCode, int32_t, int32_t) {}
-void addDebugEventDetail(openbrewbyweight::DebugCategory, openbrewbyweight::DebugCode, int32_t, int32_t, const char *) {}
+void addDebugEvent(openbrewbyweight::DebugCategory, openbrewbyweight::DebugCode code, int32_t argument1,
+                   int32_t argument2) {
+  host::logs.push_back(debugEventLine(code, argument1, argument2));
+}
+void addDebugEventDetail(openbrewbyweight::DebugCategory, openbrewbyweight::DebugCode code, int32_t argument1,
+                         int32_t argument2, const char *detail) {
+  host::logs.push_back(debugEventLine(code, argument1, argument2, detail));
+}
 void shotTraceNoteLaMarzoccoRx(uint32_t) {}
 void shotTraceNoteLaMarzoccoSubscribed(bool) {}
 

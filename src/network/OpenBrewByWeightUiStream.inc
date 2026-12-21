@@ -95,7 +95,7 @@ esp_err_t OpenBrewByWeightNetwork::uiStreamHandshake(httpd_req_t *request) {
     // ws_pre_handshake_cb failed; each reason names itself, rate-limited.
     static RefusalLog log;
     if (const uint32_t count = log.due())
-      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::SECURITY,
                            "ui-stream: refused %lu upgrade(s) without a usable Origin header",
                            static_cast<unsigned long>(count));
     return ESP_FAIL;
@@ -498,8 +498,9 @@ esp_err_t OpenBrewByWeightNetwork::uiStreamHandler(httpd_req_t *request) {
   }
   const bool bindRejected = bindOp && !bound;
   if (!accepted && !bindRejected && owner)
-    self.lifecycleLogf("UI stream op %.12s failed validation; the page resets its list views",
-                       cJSON_IsString(op) ? op->valuestring : "?");
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
+                         "UI stream op %.12s failed validation; the page resets its list views",
+                         cJSON_IsString(op) ? op->valuestring : "?");
   cJSON_Delete(document);
   memset(body, 0, sizeof(body));
   if (superseded >= 0) httpd_sess_trigger_close(request->handle, superseded);
@@ -635,7 +636,8 @@ void OpenBrewByWeightNetwork::uiStreamDispatch(void *context) {
       if (silent) session.bound = false;
     }
     if (silent) {
-      self.lifecycleLog("UI stream closed: page silent for 5 minutes");
+      serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
+                          "UI stream closed: page silent for 5 minutes");
       uiStreamSendKind = "close";
       sendUiStreamClose(self.server_, session.fd, kUiStreamCloseSilent);
       httpd_sess_trigger_close(self.server_, session.fd);

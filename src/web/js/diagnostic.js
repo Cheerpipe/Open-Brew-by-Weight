@@ -1800,6 +1800,7 @@ function startLogStream() {
   return false;
 }
 function stopLogStream() {
+  R.closeRecordSheet();
   // The view is still on screen here: route teardown runs before it hides.
   // Hold the history paging until the next entry restarts the log, so the
   // hidden view's dropped scroll never reads as a reader at the top.
@@ -1893,7 +1894,34 @@ function logWallText(w) {
 }
 // Each shown line is its text (what Copy takes, and what tells lines apart)
 // and its markup, with the severity as a tag; an event keeps its pair.
-let logShown = [];
+// The subsystems as the log's lines name them, and what each covers.
+const logKindOptions = () =>
+  [
+    ["machine", __WEBUI_TEXT__("diagnostic.log_about_machine")],
+    ["machine_link", __WEBUI_TEXT__("diagnostic.log_about_machine_link")],
+    ["shot", __WEBUI_TEXT__("diagnostic.log_about_shot")],
+    ["activator", __WEBUI_TEXT__("diagnostic.log_about_activator")],
+    ["relay", __WEBUI_TEXT__("diagnostic.log_about_relay")],
+    ["scale", __WEBUI_TEXT__("diagnostic.log_about_scale")],
+    ["ble", __WEBUI_TEXT__("diagnostic.log_about_ble")],
+    ["network", __WEBUI_TEXT__("diagnostic.log_about_network")],
+    ["companion", __WEBUI_TEXT__("diagnostic.log_about_companion")],
+    ["integration", __WEBUI_TEXT__("diagnostic.log_about_integration")],
+    ["web", __WEBUI_TEXT__("diagnostic.log_about_web")],
+    ["config", __WEBUI_TEXT__("diagnostic.log_about_config")],
+    ["security", __WEBUI_TEXT__("diagnostic.log_about_security")],
+    ["update", __WEBUI_TEXT__("diagnostic.log_about_update")],
+    ["boot", __WEBUI_TEXT__("diagnostic.log_about_boot")],
+    ["system", __WEBUI_TEXT__("diagnostic.log_about_system")],
+  ].map(([kind, hint]) => [kind, kind, null, hint]);
+let logShown = [],
+  logKinds = [], // The subsystems shown; none picked shows them all.
+  logFind = "",
+  logUptime = false;
+const logKeeps = (category, message) =>
+  (!logKinds.length || logKinds.includes(category)) &&
+  (!logFind || (category + " " + message).toLowerCase().includes(logFind));
+const logTime = (wall, ms) => (wall && !logUptime ? wall : "+" + (ms / 1000).toFixed(3) + "s");
 const logLineOf = (at, level, rest) => [
   at + " " + level + " " + rest,
   `<div>${at} <b class="lv${level[0].toLowerCase()}">${R.escHtml(level)}</b> ${R.escHtml(rest)}</div>`,
@@ -1902,8 +1930,7 @@ function logAtEnd(el) {
   return el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
 }
 function renderLog() {
-  const f = $("logFilter").value,
-    m = +$("logLevelFilter").value,
+  const m = +$("logLevelFilter").value,
     r = { critical: 0, error: 1, warning: 2, info: 3, debug: 4 },
     hr = { c: 0, e: 1, w: 2, i: 3, d: 4 },
     hn = { c: "CRITICAL", e: "ERROR", w: "WARNING", i: "INFO", d: "DEBUG" },
@@ -1940,12 +1967,12 @@ function renderLog() {
       );
       continue;
     }
-    if (f && e.c !== f) continue;
+    if (!logKeeps(e.c, e.m)) continue;
     if ((hr[e.l] ?? 3) > m) continue;
     if (!logPast() && e.b === logBootId && live.has(e.s)) continue;
     line(
       (e.v ??= logLineOf(
-        e.w ? logWallText(e.w) : "+" + (e.ms / 1000).toFixed(3) + "s",
+        logTime(e.w && logWallText(e.w), e.ms),
         hn[e.l] || "INFO",
         "[" + e.c + "] " + e.m,
       )),
@@ -1963,11 +1990,11 @@ function renderLog() {
   for (const e of logPast() ? [] : R.uiState.logEvents) {
     while (marks.length && ((e.sequence - marks[0].after) | 0) > 0)
       marker(marks.shift().text, "logMark");
-    if (f && e.category !== f) continue;
+    if (!logKeeps(e.category, e.message)) continue;
     if ((r[e.level] ?? 3) > m) continue;
     line(
       (e.v ??= logLineOf(
-        e.wallSec ? R.formatWallTimeLocal(e.localSec) : "+" + (e.atMs / 1000).toFixed(3) + "s",
+        logTime(e.wallSec && R.formatWallTimeLocal(e.localSec), e.atMs),
         e.level.toUpperCase(),
         "[" + e.category + "] " + e.message,
       )),
@@ -2013,6 +2040,7 @@ function renderLog() {
     else if (!logHistoryDone && !logHistoryFull()) el.scrollTop = el.scrollHeight;
   } else if (stick || anchor) el.scrollTop = el.scrollHeight;
   $("logCount").textContent = R.plural(__WEBUI_TEXT__("diagnostic.log_lines"), t.length - markers);
+  R.refreshRecordSheet();
   logScrolled();
 }
 function updateLogHealth(d) {
@@ -2082,7 +2110,8 @@ function logHistoryQuery() {
     limit: LOG_HISTORY_PAGE,
     level: "cewid".slice(0, +$("logLevelFilter").value + 1),
   });
-  if ($("logFilter").value) q.set("category", $("logFilter").value);
+  // The companion filters by one subsystem; several, or a search, are picked here.
+  if (logKinds.length === 1) q.set("category", logKinds[0]);
   if (logHistoryNext) {
     q.set("boot", logHistoryNext.boot);
     q.set("before", logHistoryNext.before);
@@ -2111,7 +2140,8 @@ async function loadLogOlder() {
   // answer belongs to the old view.
   const run = logHistoryRun,
     live = new Set(R.uiState.logEvents.map((e) => e.sequence)),
-    shown = (e) => e.g || logPast() || !(e.b === logBootId && live.has(e.s)),
+    shown = (e) =>
+      e.g || (logKeeps(e.c, e.m) && (logPast() || !(e.b === logBootId && live.has(e.s)))),
     jumped = logPast() && !logHistory.length,
     boot = jumped && logJumpBoot?.boot,
     day = jumped && logJumpDay,
@@ -2273,15 +2303,23 @@ function logHistoryControls() {
 // A chip shows its filter's choice; away from the default (its × button's
 // value) it is highlighted and its × brings the default back.
 function renderLogChips() {
-  for (const s of [$("logLevelFilter"), $("logFilter")]) {
-    const chip = s.parentElement;
-    const o = s.selectedOptions[0];
-    chip.querySelector(".v").textContent = o?.dataset.label || o?.text || "";
-    chip.className =
-      "logChip" +
-      (s.id === "logFilter" ? "" : " lv" + "cewid"[s.value]) +
-      (s.value === chip.lastElementChild.value ? "" : " on");
-  }
+  const show = (chip, text, cls, on) => {
+    chip.querySelector(".v").textContent = text;
+    chip.className = "logChip" + cls + (on ? " on" : "");
+  };
+  const s = $("logLevelFilter"),
+    chip = s.parentElement,
+    o = s.selectedOptions[0],
+    b = $("logFilterButton"),
+    text = logKinds.join(" · ") || __WEBUI_TEXT__("diagnostic.all");
+  show(
+    chip,
+    o?.dataset.label || o?.text || "",
+    " lv" + "cewid"[s.value],
+    s.value !== chip.lastElementChild.value,
+  );
+  show(b.parentElement, text, "", logKinds.length);
+  b.setAttribute("aria-label", __WEBUI_TEXT__("diagnostic.subsystem") + ": " + text);
 }
 // Marks are this screen's own dividers in the live log, each after the
 // newest event when it was made, kept with the boot it was made in.
@@ -2464,15 +2502,35 @@ export function init() {
     title.onclick = (e) => void (copied && e.preventDefault());
   }
   for (const id of LOG_LEVELS) $(id).onchange = () => R.noteEdit(autosave.logLevels, 300);
-  $("logFilter").onchange = $("logLevelFilter").onchange = () => {
+  const refilter = ($("logLevelFilter").onchange = () => {
     renderLogChips();
     logHistoryAvailable() ? restartLogHistory() : renderLog();
+  });
+  $("logLevelFilter").nextElementSibling.onclick = (e) => {
+    $("logLevelFilter").value = e.currentTarget.value;
+    refilter();
   };
-  for (const x of $("logPanel").querySelectorAll(".logChip > .x"))
-    x.onclick = () => {
-      x.previousElementSibling.value = x.value;
-      x.previousElementSibling.onchange();
-    };
+  $("logFilterClear").onclick = R.createFilterMenu(
+    "logFilterButton",
+    __WEBUI_TEXT__("diagnostic.subsystem"),
+    () => [{ key: "kind", options: logKindOptions() }],
+    (sel) => {
+      logKinds = sel.kind || [];
+      refilter();
+    },
+    () => $("logCount").textContent,
+  );
+  $("logFind").oninput = (e) => {
+    logFind = e.currentTarget.value.trim().toLowerCase();
+    logAnchor = "end";
+    R.paint(renderLog);
+  };
+  $("logUptimeButton").onclick = (e) => {
+    logUptime = !logUptime;
+    e.currentTarget.setAttribute("aria-pressed", logUptime);
+    for (const x of logHistory.concat(R.uiState.logEvents)) delete x.v;
+    renderLog();
+  };
   renderLogChips();
   $("log").onscroll = logScrolled;
   $("logEndButton").onclick = () => {
