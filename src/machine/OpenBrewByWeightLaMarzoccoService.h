@@ -102,8 +102,8 @@ class OpenBrewByWeightLaMarzoccoService {
     bleReleaseRequested_.store(true, std::memory_order_release);
     if (task_ != nullptr) xTaskNotifyGive(task_);
   }
-  LaMarzoccoBleTestRefusal startBleTest(LaMarzoccoBleTest test);  // Temporary.
-  LaMarzoccoBleTestStatus bleTestStatus() const;                  // Temporary.
+  LaMarzoccoBleTestRefusal startBleTest(LaMarzoccoBleTest test);
+  LaMarzoccoBleTestStatus bleTestStatus() const;
   bool companionCopyCredentials(uint32_t generation, char *email, size_t emailCapacity,
                                 char *password, size_t passwordCapacity, char *serial,
                                 size_t serialCapacity) const;
@@ -261,7 +261,7 @@ class OpenBrewByWeightLaMarzoccoService {
   uint32_t idleWaitMs() const {
     return ble_.state() == LaMarzoccoBleState::IDLE || ble_.state() == LaMarzoccoBleState::READY ? 250 : 10;
   }
-  void serviceBleTest();                   // Temporary, with the members below.
+  void serviceBleTest();
   void finishBleTest(const char *result);
   LaMarzoccoBleTestStatus bleTestStatus_ OBBW_GUARDED_BY(mux_);
   bool bleTestRequested_ = false, bleTestLink_ = false;

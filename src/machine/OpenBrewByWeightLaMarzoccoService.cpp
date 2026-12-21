@@ -438,7 +438,7 @@ struct OpenBrewByWeightLaMarzoccoService::RequestStateGuard {
 #include "OpenBrewByWeightLaMarzoccoWebSocket.inc"
 #include "OpenBrewByWeightLaMarzoccoCompanionRoute.inc"
 #include "OpenBrewByWeightLaMarzoccoBleRoute.inc"
-#include "OpenBrewByWeightLaMarzoccoBleTest.inc"  // Temporary.
+#include "OpenBrewByWeightLaMarzoccoBleTest.inc"
 
 bool OpenBrewByWeightLaMarzoccoService::begin() {
   initJsonParser();

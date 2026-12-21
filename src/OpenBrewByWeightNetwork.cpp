@@ -1336,7 +1336,7 @@ OpenBrewByWeightNetwork *OpenBrewByWeightNetwork::instance_ = nullptr;
 #include "network/OpenBrewByWeightConfiguration.inc"
 #include "network/OpenBrewByWeightControlRoutes.inc"
 #include "network/OpenBrewByWeightLaMarzoccoWeb.inc"
-#include "network/OpenBrewByWeightBleTestWeb.inc"  // Temporary.
+#include "network/OpenBrewByWeightBleTestWeb.inc"
 #include "network/OpenBrewByWeightIntegrationApi.inc"
 #include "network/OpenBrewByWeightBeanconquerorHttp.inc"
 #include "network/OpenBrewByWeightNetworkOta.inc"

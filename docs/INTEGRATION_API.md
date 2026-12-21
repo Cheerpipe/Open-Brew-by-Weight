@@ -1904,6 +1904,17 @@ options. The scale automations (`powerOnWithScale`,
 `shutdownWithScale`) are separate: they keep their own options and never
 depend on this switch. Every accepted request, and refusals at most once per
 10 seconds with their count, leave a line in the Web UI log.
+`POST /api/v1/machine/la-marzocco/ble-test` runs one Bluetooth test, like the
+**Tests** buttons of **Diagnostic → La Marzocco Bluetooth**. The body is `{"action":"<name>"}` with
+one of `connect`, `disconnect`, `on`, `off`, `read` or `setup`; it needs Admin or
+the public Diagnostic page. It never uses the cloud and is never retried. An
+unknown action answers `422 INVALID_LA_MARZOCCO_CONFIG`; a request during a shot
+or another cycle, `409 MACHINE_POWER_REQUIRES_READY`; `on` and `off` with
+**Admin → Machine control** off, `403 MACHINE_POWER_DISABLED`; a machine not
+yet set up for Bluetooth, `409 LA_MARZOCCO_NOT_READY`; and a test or command
+still running, `503 LA_MARZOCCO_BUSY`. `202` means started: `laMarzocco.bleTest`
+in the Diagnostic stream reports `action`, `running`, `result` (such as
+`not_connected` without an open connection), `durationMs` and the last `power`.
 `machinePowerControlEnabled` is an Admin setting of `POST /api/v1/config`:
 changing it needs the Admin unlock like the other Admin-only fields, and
 `GET /api/v1/status/admin` returns it under `config` once unlocked.

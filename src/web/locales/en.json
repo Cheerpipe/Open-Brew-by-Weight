@@ -447,7 +447,7 @@
     "diagnostic.avg": "Avg",
     "diagnostic.backflush_limit": "{0} s max · {1} s left",
     "diagnostic.battery": "Battery",
-    "diagnostic.ble_test": "Temporary tests",
+    "diagnostic.ble_test": "Tests",
     "diagnostic.ble_test_action_connect": "Connect",
     "diagnostic.ble_test_action_disconnect": "Disconnect",
     "diagnostic.ble_test_action_off": "Turn machine off",

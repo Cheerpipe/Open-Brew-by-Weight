@@ -1252,7 +1252,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   const field = laMarzoccoStatusSource.slice(laMarzoccoStatusSource.indexOf('"laMarzocco.bluetooth"'));
   assert(/link\.tokenPresent \? "true" : "false"/.test(field.slice(0, 1200)) && !/bleRecord|\.token\b/.test(field.slice(0, 1200)));
 }
-// Temporary: the Bluetooth test buttons, enabled only where the firmware
+// The Bluetooth test buttons, enabled only where the firmware
 // would take the request, with every result it names shown as text.
 {
   const assert = require('assert');
@@ -1305,4 +1305,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   for (const action of actions) assert(laMarzoccoDiagnosticHtml.includes(`data-ble-test="${action}"`) &&
       laMarzoccoDiagnosticHtml.includes(`{{webui:diagnostic.ble_test_action_${action}}}`), action);
   assert(source.includes('"/api/v1/machine/la-marzocco/ble-test"'));
+  // The firmware gates the route like the buttons' .diagGate.
+  assert(/la-marzocco\/ble-test", HTTP_POST, bleTestHandler, false, false,\s+true}/.test(
+      read('network/OpenBrewByWeightHttpAuthAssets.inc')));
 }

@@ -549,6 +549,19 @@ last problem. **Connections since the start** counts the ones made and the ones
 lost or failed. Under **Side effects since the start**, both figures stay at 0
 while the cloud works; include them in a report if your scale behaves differently after an outage.
 
+The **Tests** buttons there let you try that connection without
+waiting for an outage. They use Bluetooth only, one step at a time, and never
+during a shot:
+
+- **Connect** and **Disconnect** open and close the connection. One you leave
+  unused closes by itself after 10 minutes.
+- **Read state** asks the machine whether it is on.
+- **Turn machine on** and **Turn machine off** need **Admin → Machine control**.
+- **Setup** forgets the machine's Bluetooth address and finds the machine again.
+  It needs La Marzocco's cloud working. Keep your scale off until it finishes.
+
+The buttons need Admin unlocked, unless the Diagnostic page is open to everyone.
+
 ## Machine-aware scale search
 
 Two switches directly under **Show power state** tie scale

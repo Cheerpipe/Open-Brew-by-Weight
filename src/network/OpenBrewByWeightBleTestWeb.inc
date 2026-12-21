@@ -1,4 +1,4 @@
-// Temporary: the endpoint of the Bluetooth test buttons in Diagnostics. Its
+// The endpoint of the Bluetooth test buttons in Diagnostics. Its
 // result travels in the diagnostic stream. See OpenBrewByWeightLaMarzoccoBleTest.h.
 esp_err_t OpenBrewByWeightNetwork::bleTestHandler(httpd_req_t *request) {
 #if OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION != OPEN_BREW_BY_WEIGHT_MACHINE_INTEGRATION_LA_MARZOCCO_CLOUD

@@ -1,4 +1,4 @@
-// Temporary: the Bluetooth test buttons, over the whole machine service.
+// The Bluetooth test buttons, over the whole machine service.
 #include "la_marzocco_service_harness.h"
 
 namespace openbrewbyweight {

@@ -3178,7 +3178,8 @@ function pollFirmwareRestart() {
     });
 }
 // The old boot's answer: the next poll's delay. With Admin still unlocked it
-// says when no restart is coming; without, the wait simply runs on.
+// says when no restart is coming; without, the wait simply runs on. The lock
+// "maintenance" is the restart's own.
 function firmwareStillOnOldBoot(s) {
   if (s.ota && !s.ota.restartPending) {
     const flashed = s.ota.state === "committed";
@@ -3194,7 +3195,6 @@ function firmwareStillOnOldBoot(s) {
     );
     return 0;
   }
-  // The restart itself locks the settings: "maintenance", not a shot.
   firmwareRestart.shot = s.configMutable === false && s.configLockReason !== "maintenance";
   if (!firmwareRestart.shot) return 2e3;
   // The restart waits for the pour; so does the count, and the radio stays quiet.

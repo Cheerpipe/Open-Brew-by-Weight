@@ -123,7 +123,7 @@ function renderLaMarzoccoBluetooth(route, ble) {
   ];
 }
 
-// Temporary: the Bluetooth test buttons. A test runs over Bluetooth alone.
+// The Bluetooth test buttons.
 function renderBleTest(s) {
   const test = s.laMarzocco.bleTest,
     ble = s.laMarzocco.bluetooth;

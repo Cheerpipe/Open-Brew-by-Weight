@@ -1,7 +1,6 @@
-// Temporary: the Bluetooth test buttons in Diagnostics, included after the
-// Bluetooth route. A test uses the route's own functions, never the cloud,
-// and is never retried. Deleting this file, its header, its web endpoint and
-// the lines named bleTest removes them all.
+// The Bluetooth test buttons in Diagnostics, included after the Bluetooth
+// route. A test uses the route's own functions, never the cloud, and is never
+// retried.
 namespace {
 constexpr uint32_t kBleTestHoldMs = 10U * 60U * 1000U;  // A link opened by hand, unused.
 constexpr uint32_t kBleTestTurnMs = 15000;              // For the scale to lend the radio.

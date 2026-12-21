@@ -429,13 +429,13 @@ void OpenBrewByWeightLaMarzoccoService::serviceBleRoute() {
   bleCommands_ = routePolicy_.carriesCommands(facts);
   logBleStay(now);
   if (!routePolicy_.wantsLink()) {
-    if (bleTestLink_) bleRouteLink_ = bleOpening_ = false;  // Temporary: that link outlives the route.
+    if (bleTestLink_) bleRouteLink_ = bleOpening_ = false;  // A test's link outlives the route.
     if (bleRouteLink_ || bleOpening_) ble_.close();
     bleRouteLink_ = bleOpening_ = bleReading_ = bleOrdering_ = bleSuspended_ = false;
     if (now - bleLostAtMs_ >= la_marzocco_timing::kBleRetryMaxMs) bleFailures_ = 0;
     return;
   }
-  if (bleTestStatus().running) return;  // Temporary.
+  if (bleTestStatus().running) return;
   if (ble_.linked()) {
     if (!bleRouteLink_) {
       bleNextAtMs_ = now;
@@ -709,7 +709,7 @@ void OpenBrewByWeightLaMarzoccoService::serviceBluetooth() {
   if (bleReleaseRequested_.exchange(false, std::memory_order_acq_rel)) releaseBle();
   ble_.service();  // After whatever closes it, so nothing more is asked.
   if (bleReleased_ && millis() - bleReleasedAtMs_ >= la_marzocco_timing::kBleReleaseMs) bleReleased_ = false;
-  serviceBleTest();  // Temporary.
+  serviceBleTest();
   serviceBleRoute();
   learnBleAddress();
   {

@@ -19,8 +19,8 @@ LaMarzoccoCloudCall machineIntegrationCloudCall();
 LaMarzoccoBleStatus machineIntegrationBleStatus();
 bool setMachineIntegrationBluetooth(bool allowed);
 void releaseMachineIntegrationBluetooth();
-LaMarzoccoBleTestRefusal startMachineIntegrationBleTest(LaMarzoccoBleTest test);  // Temporary.
-LaMarzoccoBleTestStatus machineIntegrationBleTestStatus();                        // Temporary.
+LaMarzoccoBleTestRefusal startMachineIntegrationBleTest(LaMarzoccoBleTest test);
+LaMarzoccoBleTestStatus machineIntegrationBleTestStatus();
 LaMarzoccoWebSocketStatus machineIntegrationWebSocketStatus(bool includeTraffic = true);
 HeapLifecycleAggregate machineIntegrationHeapTelemetry();
 LaMarzoccoDiscoverySnapshot machineIntegrationDiscovery();

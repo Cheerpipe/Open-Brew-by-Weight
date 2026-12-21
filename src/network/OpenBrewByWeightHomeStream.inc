@@ -675,7 +675,7 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
                 static_cast<unsigned long>(link.commandAtUtcSec), static_cast<unsigned long>(link.links),
                 static_cast<unsigned long>(link.failures), static_cast<unsigned long>(link.cloudUpAttempts),
                 static_cast<unsigned long>(link.scaleWaits));
-    const LaMarzoccoBleTestStatus test = machineIntegrationBleTestStatus();  // Temporary.
+    const LaMarzoccoBleTestStatus test = machineIntegrationBleTestStatus();
     delta.field("laMarzocco.bleTest",
                 "{\"action\":\"%s\",\"running\":%s,\"result\":\"%s\",\"durationMs\":%lu,\"power\":\"%s\"}",
                 laMarzoccoBleTestName(test.test), test.running ? "true" : "false", test.result,

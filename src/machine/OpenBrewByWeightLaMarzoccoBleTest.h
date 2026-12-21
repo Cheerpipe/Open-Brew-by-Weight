@@ -1,7 +1,7 @@
 #pragma once
 
-// Temporary: the Bluetooth test buttons in Diagnostics. Everything they need
-// is named bleTest and nothing else depends on it, so it can be deleted whole.
+// The Bluetooth test buttons in Diagnostics, which try the machine's Bluetooth
+// without waiting for an outage. Nothing else depends on them.
 
 #include <cstdint>
 #include <cstring>
