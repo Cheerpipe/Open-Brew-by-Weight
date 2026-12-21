@@ -15515,6 +15515,8 @@ void w91_preset_persistence_serializes_and_survives_retry() {
 void w95_default_preset_loads_on_first_scale_connect() {
   resetHarness(false, false);
   reachReadyFromBoot();
+  publishControlStatus();
+  CHECK(!publishedControlStatus.defaultPresetPending);
   const uint8_t originalActive = presetBank.activeId;
   WebCommand save;
   save.type = WebCommandType::APPLY_CONFIG;
@@ -15538,10 +15540,16 @@ void w95_default_preset_loads_on_first_scale_connect() {
 
   // Each connect edge syncs the active preset's machine settings, so the
   // count starts here; the applied default must overtake them below.
+  // Home names the change only while it is still ahead: from the save to the
+  // first connect, never on the reconnects that leave the preset alone.
   const uint32_t machineRequestsAtConnect = hostMachineTemperatureRequestCount;
+  publishControlStatus();
+  CHECK(publishedControlStatus.defaultPresetPending);
   setScaleConnected(true);
   loop();
   CHECK(presetBank.activeId == FACTORY_PRESET_ID_RISTRETTO);
+  publishControlStatus();
+  CHECK(!publishedControlStatus.defaultPresetPending);
   setScaleConnected(false);
   loop();
   setScaleConnected(true);

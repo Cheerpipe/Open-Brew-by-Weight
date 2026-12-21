@@ -1791,6 +1791,7 @@
     "runtime.dbm": "dBm",
     "runtime.default_preset_chip": "On connect",
     "runtime.default_preset_chip_title": "Loads when the scale connects for the first time",
+    "runtime.default_preset_replaces": "Replaces {0} on scale connect",
     "runtime.delete_this_history_record": "Delete this entry? This can't be undone.",
     "runtime.delete_this_shot_record": "Delete this shot? This can't be undone.",
     "runtime.device_did_not_apply_the_change": "Device did not apply the change.",

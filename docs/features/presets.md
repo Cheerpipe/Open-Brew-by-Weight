@@ -120,6 +120,11 @@ refused. The preset cards mark the chosen recipe with an **On connect** badge.
 Deleting that preset simply turns the setting off; the preset that was active
 stays active.
 
+While that change is still ahead, Home tells you: with the scale off and another
+preset active, the chosen preset's row says which one it will take over from,
+such as "Replaces **Ristretto** on scale connect". The line goes away once the
+scale connects, and does not come back until the controller starts again.
+
 ## Lock the preset list on Home
 
 A stray tap on Home could switch your recipe, so the list of presets starts

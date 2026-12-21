@@ -116,3 +116,57 @@
   dpCardsApi.renderPresetCards('presetCards');
   dpAssert.deepEqual(dpChips(), [false, false], 'off clears the chip');
 }
+// Home: the row the next scale connection switches to names the preset it
+// replaces, only while that change is still ahead.
+{
+  const assert = require('assert').strict, vm = require('vm');
+  const node = () => ({children: [], dataset: {}, style: {setProperty() {}}, classes: new Set(),
+    get firstChild() { return this.children[0]; }, get lastChild() { return this.children.at(-1); },
+    append(...c) { this.children.push(...c); }, prepend(...c) { this.children.unshift(...c); },
+    appendChild(c) { this.children.push(c); }, replaceChildren(...c) { this.children = c; },
+    set innerHTML(html) {
+      this.html = html;
+      // The panel's markup: the folded graph holder and its chevron.
+      if (html.startsWith('<div class="presetAccMore">')) {
+        const more = node();
+        more.append(node());
+        this.children = [more, node()];
+      }
+    },
+    get innerHTML() { return this.html; },
+    setAttribute() {}, querySelectorAll: () => [], querySelector: () => node(), contains: () => false,
+    classList: {toggle: (name, on) => !!on, add() {}, remove() {}, contains: () => false}});
+  const acc = node();
+  const items = [{id: 1, name: 'Double'}, {id: 2, name: 'Single'}, {id: 5, name: 'A <b> & C'}];
+  const text = JSON.parse(fs.readFileSync(path.join(sketchDir, 'web/locales/en.json'), 'utf8')).strings;
+  const context = vm.createContext({$: (id) => id === 'homePresetAcc' ? acc : null, home: null,
+    document: {createElement: node, activeElement: null}, performance: {now: () => 0},
+    homeStatusCache: () => context.home, presetState: {activeId: 5, items, rev: 1},
+    appSetting: () => true, renderPresetLock() {}, pressAndHold() {}, presetBadge: () => '',
+    presetLabel: (name) => name, buildRuleChartModel: () => ({mode: 'timerOnly'}),
+    guardRuleRows: () => [], paceStartNote: () => '',
+    sub: (t, vals) => t.replace(/\{(\d)\}/g, (_, i) => vals[i]),
+    __WEBUI_TEXT__: (key) => text[key], __WEBUI_HTML__: (key) => text[key]});
+  vm.runInContext('let homeAccSig = "", homeAccPendingId = 0, controlsMutable = true, liveRuleModel = null, holdClickGuard = 0;' +
+      blockAt(runtimeJs, 'function escHtml(') + blockAt(runtimeJs, 'function renderHomePresetAccordion('), context);
+  const lines = (home, activeId = 5) => {
+    context.home = home;
+    context.presetState.activeId = activeId;
+    context.renderHomePresetAccordion();
+    return acc.children.map((item) => item.firstChild.children[3].innerHTML);
+  };
+  const ahead = {defaultPresetPending: true, scale: {available: false}, config: {defaultPresetId: 1}};
+  assert.deepEqual(lines(ahead), ['Replaces <b>A &#60;b&#62; &#38; C</b> on scale connect', '', ''],
+      'the coming preset names the one it replaces, escaped');
+  assert.deepEqual(lines(ahead, 2), ['Replaces <b>Single</b> on scale connect', '', ''],
+      'the line follows the active preset');
+  for (const [home, active, why] of [
+    [ahead, 1, 'the default is already active'],
+    [{...ahead, defaultPresetPending: false}, 5, 'this start already applied it'],
+    [{...ahead, scale: {available: true}}, 5, 'the scale is connected'],
+    [null, 5, 'the stream is not current']]) {
+    assert.deepEqual(lines(home, active), ['', '', ''], why);
+  }
+  assert.ok(network.includes('delta.field("defaultPresetPending"'),
+      'only the firmware knows whether this start still owes the change');
+}

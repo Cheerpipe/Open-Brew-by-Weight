@@ -4928,7 +4928,10 @@ function renderHomePresetAccordion() {
   const canSelect = controlsMutable,
     locked = !appSetting("presetUnlocked"),
     openId = homeAccPendingId || presetState.activeId,
-    sig = JSON.stringify([openId, canSelect, locked, liveRuleModel, presetState.rev]);
+    home = homeStatusCache(),
+    // The preset the next scale connection will switch to, once per start.
+    nextId = home?.defaultPresetPending && !home.scale?.available ? home.config.defaultPresetId : 0,
+    sig = JSON.stringify([openId, canSelect, locked, liveRuleModel, presetState.rev, nextId]);
   if (sig === homeAccSig) return;
   homeAccSig = sig;
   renderPresetLock(locked);
@@ -4954,7 +4957,9 @@ function renderHomePresetAccordion() {
       const badge = document.createElement("span");
       badge.className = "presetAccBadge";
       badge.setAttribute("aria-live", "polite");
-      head.append(dot, name, badge);
+      const next = document.createElement("small");
+      next.className = "presetAccNext";
+      head.append(dot, name, badge, next);
       // Locked, holding an inactive preset is how you switch to it: the row
       // fills like a progress bar, and a finished hold lands without a fade.
       pressAndHold(
@@ -5003,6 +5008,12 @@ function renderHomePresetAccordion() {
     head.classList.toggle("locked", head.disabled);
     head.children[1].textContent = presetLabel(p.name);
     head.children[2].textContent = presetBadge(p);
+    head.children[3].innerHTML =
+      p.id === nextId && !active
+        ? sub(__WEBUI_HTML__("runtime.default_preset_replaces"), [
+            `<b>${escHtml(presetLabel(presetState.items.find((x) => x.id === openId)?.name))}</b>`,
+          ])
+        : "";
     head.onclick = () => {
       if (p.id === openId || performance.now() < holdClickGuard) return;
       if (locked) presetLockHint(item);

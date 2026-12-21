@@ -270,6 +270,7 @@ void publishControlStatus() {
   next.quickOverrideMask = sessionQuickSettings.mask;
   memcpy(next.quickSaved, sessionQuickSettings.saved, sizeof(next.quickSaved));
   next.quickRevertRemainingMs = quickRevertRemainingMs(sessionQuickSettings, millis());
+  next.defaultPresetPending = !defaultPresetConnectHandled && runtimeConfig.defaultPresetId != 0;
   next.safetyState = relay.state;
   next.safetyFault = relay.fault;
   next.safetyGeneration = relay.generation;

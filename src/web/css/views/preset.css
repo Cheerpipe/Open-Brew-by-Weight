@@ -703,10 +703,11 @@
 .presetAccHead {
   position: relative;
   isolation: isolate;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   width: 100%;
   align-items: center;
-  gap: 0.55rem;
+  column-gap: 0.55rem;
   padding: 0.5rem 0.6rem;
   background: none;
   border: 0;
@@ -742,11 +743,35 @@
 }
 
 .presetAccBadge {
-  flex: none;
-  margin-inline-start: auto;
   font-size: 0.68rem;
   color: var(--mu);
   text-transform: uppercase;
+}
+
+/* Under the preset the next scale connection switches to: the one it replaces.
+   That name gives way first; only a longer language takes a second line. */
+.presetAccNext {
+  grid-column: 2/-1;
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 0.1rem;
+  color: color-mix(in srgb, var(--ac) 78%, var(--fg));
+  font-size: 0.76rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: pre;
+}
+
+.presetAccNext:empty {
+  display: none;
+}
+
+.presetAccNext b {
+  flex: 1 1 4em;
+  min-width: 0;
+  max-width: max-content;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .presetAccItem.open .presetAccBadge {

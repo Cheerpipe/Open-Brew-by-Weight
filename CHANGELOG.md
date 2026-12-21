@@ -4,6 +4,13 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## Unreleased
+
+- **Home warns you before the preset changes:** if you chose a preset to load
+  when the scale connects, its row on Home now names the one it will replace,
+  such as "Replaces Ristretto on scale connect", until that happens. See
+  [Apply a preset when the scale connects](docs/features/presets.md#apply-a-preset-when-the-scale-connects).
+
 ## 2.6.0 — 2026-12-21
 
 - **The machine still answers when the cloud is down:** if your internet or La

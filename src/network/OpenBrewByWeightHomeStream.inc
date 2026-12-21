@@ -235,6 +235,7 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
   delta.field("config.rinseEnabled", bool(config.rinseEnabled));
   delta.field("config.heroCardMode", "\"%s\"", heroCardModeId(config.heroCardMode));
   delta.field("config.defaultPresetId", "%u", static_cast<unsigned>(config.defaultPresetId));
+  delta.field("defaultPresetPending", bool(control.defaultPresetPending));
   delta.field("quickRevert.after", "\"%s\"", quickRevertPolicyId(control.quickRevertPolicy));
   delta.field("quickRevert.overrides", "%u", static_cast<unsigned>(control.quickOverrideMask));
   // Whole minutes, rounded up: the header panel shows ceil(remainingS / 60),

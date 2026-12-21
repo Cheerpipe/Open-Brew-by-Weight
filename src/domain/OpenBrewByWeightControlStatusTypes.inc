@@ -33,6 +33,7 @@ struct ControlStatusFields : ScaleLinkMetrics {
   uint8_t quickOverrideMask = 0;  // one bit per QuickSettingField
   uint8_t quickSaved[7] = {};     // saved value each override hides
   uint32_t quickRevertRemainingMs = 0;
+  bool defaultPresetPending = false;  // the next scale connect applies it
   uint32_t circuitElapsedMs = 0;
   RelaySafetyState safetyState = RelaySafetyState::BOOT_SAFE;
   RelaySafetyFault safetyFault = RelaySafetyFault::NONE;
