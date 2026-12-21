@@ -471,12 +471,15 @@ inline void formatDebugEventMessage(const DebugEvent &event, char *message,
     return;
   }
   if (event.text[0] != '\0') {
-    // A structured code keeps its headline; the emitter's detail follows it.
+    // A structured code keeps its headline; the emitter's detail follows it,
+    // as one more field after the power state's comma-separated ones.
     if (formatScaleSampleDebugMessage(event, message, capacity) ||
         formatPersistDebugMessage(event, message, capacity) ||
         formatLifecycleDebugMessage(event, message, capacity)) {
       const size_t used = strlen(message);
-      if (used + 1 < capacity) snprintf(message + used, capacity - used, " %s", event.text);
+      if (used + 1 < capacity)
+        snprintf(message + used, capacity - used,
+                 event.code == DebugCode::MACHINE_POWER_STATE ? ", %s" : " %s", event.text);
     } else {
       copyCString(message, capacity, event.text);
     }
