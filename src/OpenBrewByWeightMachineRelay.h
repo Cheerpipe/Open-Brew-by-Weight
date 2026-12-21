@@ -320,12 +320,15 @@ bool reassertCommandedRelayClosedPin() {
 }
 
 // After the circuit is open: how long it was closed, by the clock of its GPIO
-// writes, and the safety cause that opened it, NONE for a command.
-void logRelayOpened() {
+// writes, and for a safety trip its cause. A close before the task saw the trip
+// keeps the trip's cause (preserveTripFlags) but replaces its times: the trip
+// is then not logged, and the command that opens that close names no cause.
+void logRelayOpened(bool bySafety) {
   const RelaySafetySnapshot relay = getRelaySafetySnapshot();
+  if (bySafety && relay.closed) return;
   addDebugEvent(DebugCategory::RELAY, DebugCode::RELAY_OPENED,
                 static_cast<int32_t>(relay.electricalOpenedAtMs - relay.electricalClosedAtMs),
-                static_cast<int32_t>(relay.fault));
+                bySafety ? static_cast<int32_t>(relay.fault) : 0);
 }
 
 bool setMachineCircuitClosed(bool closed,
@@ -493,7 +496,7 @@ bool setMachineCircuitClosed(bool closed,
   // BLE claim is recomputed on the scale worker (connecting / GATT / closed).
   // Do not force BALANCE here: a live scale link must keep PREFER_BT.
   if (wasClosed) {
-    logRelayOpened();
+    logRelayOpened(false);
   }
   return true;
 }

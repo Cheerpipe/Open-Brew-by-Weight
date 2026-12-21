@@ -2921,12 +2921,23 @@ void r15_gptimer_opens_circuit_without_arduino_or_esp_timer_tasks() {
   CHECK(hostPinLevel[RELAY_GPIO] == RELAY_OPEN_LEVEL);
   // The task that finishes the trip logs how long it was closed and why it opened.
   ringRetainLogLevel = LogLevel::INFO;
-  logRelayOpened();
+  logRelayOpened(true);
   DebugEvent event[1] = {};
   CHECK(copyDebugEvents(debugLogLatestSequence() - 1, event, 1) == 1);
   char text[DEBUG_EVENT_TEXT_CAPACITY];
   formatDebugEventMessage(event[0], text, sizeof(text), FW_VERSION);
   CHECK(strcmp(text, "machine circuit opened after 5.0 s: OPERATIONAL_LIMIT") == 0);
+  // A momentary stop pulse can close it again before the task sees the trip:
+  // the trip's times are gone, and the pulse's own opening has no safety cause.
+  CHECK(setMachineCircuitClosed(true, HARD_MAX_CIRCUIT_CLOSED_MS));
+  const uint32_t sequence = debugLogLatestSequence();
+  logRelayOpened(true);
+  CHECK(debugLogLatestSequence() == sequence);
+  hostMillis += 300;
+  CHECK(setMachineCircuitClosed(false));
+  CHECK(copyDebugEvents(debugLogLatestSequence() - 1, event, 1) == 1);
+  formatDebugEventMessage(event[0], text, sizeof(text), FW_VERSION);
+  CHECK(strcmp(text, "machine circuit opened after 0.3 s") == 0);
 }
 
 // SAF-03: the ISR leaves RTC/timer work to the task, which must finish it
