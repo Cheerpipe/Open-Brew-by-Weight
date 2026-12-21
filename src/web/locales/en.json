@@ -206,7 +206,7 @@
     "admin.factory_reset_archive_kept": "Your companion keeps its copy of your shots and activations.",
     "admin.file_too_large": "That file is {0}, larger than the {1} update slot.",
     "admin.firmware": "Firmware",
-    "admin.firmware_bin_hint": "The -ota.bin file for your machine, from a release or your own build. Never the -full.bin file. Authorised by Admin unlock (device password).",
+    "admin.firmware_bin_hint": "Choose the file ending in -ota.bin for your machine, from a release or your own build. The -full.bin file is only for installing over USB.",
     "admin.firmware_file": "Firmware file",
     "admin.firmware_mode_disable_confirm": "Disable the firmware and restart? The relay will mirror the paddle and brewing features stop until you re-enable it.",
     "admin.firmware_mode_enable_confirm": "Enable the firmware and restart?",
