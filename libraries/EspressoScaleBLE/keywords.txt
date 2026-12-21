@@ -1,7 +1,0 @@
-EspressoScaleBLE KEYWORD1
-tare    KEYWORD2
-heartbeat   KEYWORD2
-heartbeatRequired   KEYWORD2
-isConnected KEYWORD2
-newWeightAvailable  KEYWORD2
-features    KEYWORD2

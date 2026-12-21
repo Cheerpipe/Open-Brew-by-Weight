@@ -142,7 +142,7 @@ CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM=y
 # CONFIG_MDNS_ENABLE_CONSOLE_CLI is not set
 # CONFIG_MDNS_ENABLE_BROWSE is not set
 # CONFIG_MDNS_MULTIPLE_INSTANCE is not set
-# SoftAP is WPA2-PSK (WiFi.softAP); STA may still join WPA3-SAE networks.
+# SoftAP is WPA2-PSK (wifidrv::softApStart); STA may still join WPA3-SAE networks.
 # CONFIG_ESP_WIFI_SOFTAP_SAE_SUPPORT is not set
 # CONFIG_ESP_WIFI_ENABLE_WPA3_OWE_STA is not set
 # Central (scale) + optional Companion peripheral.
@@ -168,7 +168,7 @@ CONFIG_LOG_MAXIMUM_LEVEL_INFO=y
 CONFIG_LOG_MAXIMUM_LEVEL=3
 
 # USB Serial/JTAG console stays off so the PHY is not started before setup().
-# App CDC starts only when GPIO4 is jumpered to GND at boot (HWCDC begin),
+# setup() starts it only when GPIO4 is jumpered to GND at boot,
 # unless compiled with -DOPEN_BREW_BY_WEIGHT_ENABLE_JTAG=1 (sdkconfig.defaults.jtag).
 # ROM USB download (BOOT+RST) still works. The build refreshes sdkconfig
 # when the JTAG flag changes.

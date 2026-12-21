@@ -623,7 +623,7 @@ class ScaleProfiler {
   }
 
   // ---------------------------------------------------------------------
-  // Producer interface: scale worker task and Arduino control loop only.
+  // Producer interface: scale worker task and control loop only.
   // Never call from an ISR or NimBLE callback; never while holding a scale,
   // debug or relay lock. All functions are bounded and non-blocking.
   // ---------------------------------------------------------------------

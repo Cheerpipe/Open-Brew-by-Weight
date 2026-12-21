@@ -26,9 +26,7 @@ WiFiSecrets.h
 src/OpenBrewByWeightVersion.h
 src/OpenBrewByWeightWebAssetsGzip.h
 
-# Arduino IDE and Arduino CLI generated state
-.arduinoIDE/
-.arduino/
+# Local build trees and scratch output
 .compile_stubs/
 build/
 build.*/
