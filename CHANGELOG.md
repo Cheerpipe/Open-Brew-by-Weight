@@ -32,6 +32,9 @@ Web UI footer.
   always wins; its setting is now called **Stop time if the scale drops**, links
   to the switch that turns the backup on or off, and tells you when it is off. See
   [Scale-loss backup](docs/features/auto-to-manual.md#choosing-the-backup-time).
+- **Settings keeps updating after you save a preset:** saving a preset, or
+  correcting a value it didn't accept, could stop the rest of Settings from
+  updating until you reloaded the page.
 - **Longer default Max shot time:** new and factory-reset presets now start at
   60 s instead of 50 s. Presets you already have keep their value.
   A weighted shot stopped at 60 s is recorded as reaching **Max shot time**,

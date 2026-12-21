@@ -4175,10 +4175,8 @@ function refreshFieldAria(el) {
   }
 }
 function clearBrewWarningsDom() {
-  // Quick-override notes share the look but follow the status, not the form.
-  document
-    .querySelectorAll("#workflowPanel .fieldWarning:not(.qsOverride)")
-    .forEach((e) => e.remove());
+  // Only the ones refreshBrewWarnings added: other notes share the look.
+  document.querySelectorAll('#workflowPanel [id^="brewWarn"]').forEach((e) => e.remove());
   document.querySelectorAll("#workflowPanel .fieldWarn").forEach((e) => {
     e.classList.remove("fieldWarn");
     refreshFieldAria(e);

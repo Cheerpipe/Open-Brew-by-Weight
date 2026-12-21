@@ -433,10 +433,20 @@
       'The brew save bar must carry the conflict chip');
   }
 }
-// Quick-override notes follow the status: clearing the live brew warnings
-// must not wipe them until the next poll.
-if (!codeIncludes(runtimeJs, "querySelectorAll('#workflowPanel .fieldWarning:not(.qsOverride)')")) {
-  throw new Error('Clearing brew warnings must keep the quick-override notes');
+// Quick-override notes and the Bookoo volume warning share the look of the live
+// brew warnings: clearing those must remove only what they added.
+{
+  const removed = [], node = id => ({id, remove: () => removed.push(id)});
+  const nodes = [node('brewWarn1'), node('bookooVolumeWarning'), node('')];
+  new Function('document', '$', 'refreshFieldAria',
+    blockAt(runtimeJs, 'function clearBrewWarningsDom(') + ';clearBrewWarningsDom();')(
+    {querySelectorAll: selector => {
+      const prefix = /\[id\^=["']?(\w+)["']?\]/.exec(selector);
+      if (prefix) return nodes.filter(n => n.id.startsWith(prefix[1]));
+      return /\.fieldWarning/.test(selector) ? nodes : [];
+    }}, () => null, () => {});
+  if (removed.join() !== 'brewWarn1')
+    throw new Error('Clearing brew warnings must keep the notes other code owns');
 }
 // The curve picker follows every loaded settings frame on its own: preset
 // applies and factory restores must repaint the cards and the slider even
