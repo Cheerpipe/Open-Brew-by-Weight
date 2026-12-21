@@ -364,8 +364,9 @@ each covers, such as **machine** for the machine's power and boilers or **shot**
 for everything a shot goes through. **Search the log** keeps the lines with that
 text, and **Time since start** shows each line's time since the controller
 started, in thousandths of a second, to compare events that fall in the same
-second. The controller keeps events from **Info** up; pick **Debug** in **Logging
-settings** before reproducing a problem. A line that ends in `...` was longer than
+second. A new controller keeps events from **Info** up; one updated from an
+earlier version keeps its **Kept in memory** level, so check it in **Logging
+settings**, and pick **Debug** there before reproducing a problem. A line that ends in `...` was longer than
 the log keeps. The log also
 shows warnings and errors from the device's built-in system components — for
 example, the exact reason a secure connection to the La Marzocco cloud

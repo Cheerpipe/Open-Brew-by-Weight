@@ -106,7 +106,8 @@ Web UI footer.
   thousandth of a second. The audit log keeps the machine's on and off history
   across restarts. Faults that used to pass as information, such as a rejected
   password or a lost Wi-Fi connection, are now warnings. New controllers record
-  the log from the start; yours keeps the level you chose. See
+  the log from the start; an updated one keeps its **Kept in memory** level,
+  which stays at **None** unless you changed it. See
   [Power entries in the log](docs/settings/linea-micra.md#power-entries-in-the-log).
 - **A log that reaches further back:** at the Debug level, a scale left off no
   longer fills the log with the same Bluetooth lines every minute, so older
