@@ -99,12 +99,6 @@ void OpenBrewByWeightNetwork::processAcceptedMaintenanceCommand(uint32_t now) {
         MAINTENANCE_PUBLICATION_TIMEOUT_MS;
     if (control.maintenanceLeaseActive || control.activeCycle ||
         control.physicalActivatorOn || publicationTimedOut) {
-      if (acceptedCommand_.type == WebCommandType::SAVE_WEBHOOK) {
-        clearStagedWebhook(acceptedCommand_.stagedConfigRequestId);
-      }
-      if (acceptedCommand_.type == WebCommandType::SAVE_LA_MARZOCCO) {
-        clearStagedLaMarzocco(acceptedCommand_.stagedConfigRequestId);
-      }
       if (acceptedCommand_.type == WebCommandType::START_WIFI_SCAN) {
         // The handler published an optimistic QUEUED for this command; the
         // scan itself never starts, so retire that state for the clients.
@@ -119,12 +113,6 @@ void OpenBrewByWeightNetwork::processAcceptedMaintenanceCommand(uint32_t now) {
   }
   if (control.activeCycle || control.relayClosed ||
       control.physicalActivatorOn) {
-    if (acceptedCommand_.type == WebCommandType::SAVE_WEBHOOK) {
-      clearStagedWebhook(acceptedCommand_.stagedConfigRequestId);
-    }
-    if (acceptedCommand_.type == WebCommandType::SAVE_LA_MARZOCCO) {
-      clearStagedLaMarzocco(acceptedCommand_.stagedConfigRequestId);
-    }
     if (acceptedCommand_.type == WebCommandType::START_WIFI_SCAN) {
       abortWifiScan(now, false);
     }
@@ -146,12 +134,6 @@ void OpenBrewByWeightNetwork::processAcceptedMaintenanceCommand(uint32_t now) {
       log(DebugCategory::SECURITY, DebugCode::COMMAND_RETRY,
           static_cast<int32_t>(acceptedCommand_.requestId), acceptedCommandAttempts_);
       return;
-    }
-    if (acceptedCommand_.type == WebCommandType::SAVE_WEBHOOK) {
-      clearStagedWebhook(acceptedCommand_.stagedConfigRequestId);
-    }
-    if (acceptedCommand_.type == WebCommandType::SAVE_LA_MARZOCCO) {
-      clearStagedLaMarzocco(acceptedCommand_.stagedConfigRequestId);
     }
     (void)enqueueMaintenanceCompletion(acceptedCommand_, false);
     log(DebugCategory::SECURITY, DebugCode::COMMAND_FAILED,

@@ -211,12 +211,14 @@ bool auditHoldsRestart(uint32_t sinceMs) {
   return auditLog.hasPending();
 }
 
-// A planned restart waits for the shot to end and, for a bounded time, for
-// its drip-delayed finalize and shot stores to reach flash, so a restart
-// right after a shot keeps it. A failing store never holds it.
+// A planned restart waits for the shot to end and, for a bounded time from
+// then, for its drip-delayed finalize and shot stores to reach flash, so a
+// restart asked for during or right after a shot keeps it. A failing store
+// never holds it.
 bool plannedRestartMustWait() {
   if (!controlAllowsConfigurationNow() || session.active ||
       relayCircuitClosed() || machineLastIntention().holdActive) {
+    plannedRestartHeldAtMs = millis();
     return true;
   }
   if (elapsedMs(plannedRestartHeldAtMs) >= PLANNED_RESTART_RECORD_WAIT_MS ||
@@ -981,10 +983,17 @@ void serviceBleScanPersistResult() {
   if (ok) {
     bleScanPersistFailLatched = false;
     // The combined dual-slot save covers every id accepted since the last
-    // flush; report each one, oldest first, outside the staging mutex.
+    // flush, unless a change staged since still waits for its own save: then
+    // all of them wait for it. Report each one, oldest first, outside the
+    // staging mutex.
     uint32_t reportedIds[PENDING_BLE_SCAN_REQUEST_CAPACITY];
     uint8_t reportedCount = 0;
     bleScanPersistMux.lock();
+    if (bleScanPersistPending || bleScanEnabledPersistPending ||
+        bleScanAutoScaleRecordPersistPending) {
+      bleScanPersistMux.unlock();
+      return;
+    }
     reportedCount = pendingBleScanRequestIdCount;
     for (uint8_t i = 0; i < reportedCount; ++i) {
       reportedIds[i] = pendingBleScanRequestIds[i];

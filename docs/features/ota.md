@@ -79,7 +79,7 @@ The shot always has priority. The paddle is never blocked by an update.
 - **Paddle during transfer aborts the upload** (`SAFETY_LOST`). The spare slot is discarded; the running firmware is untouched. A verified staged image is kept if you pull a shot *after* verify — flash waits until idle.
 - **Discard waits for Ready.** **Discard** and `--discard-ota-session` are refused during a shot (`CONFIG_LOCKED_DURING_ACTIVE_CYCLE`), like the other update steps.
 - **An abandoned update clears itself.** If the browser tab closes or Wi-Fi drops mid-upload and nothing resumes it, the partial update is dropped after 15 minutes without activity. Until then the controller keeps the radio at full power; afterwards it returns to normal on its own.
-- **No planned restart during a shot.** Flash, Admin Restart, and serial `REBOOT` wait until the pour ends and the circuit is open. They do not open the relay to make way for the reset. The restart can also take a few seconds to begin while the audit log saves its last entries.
+- **No planned restart during a shot.** Flash, Admin Restart, and serial `REBOOT` wait until the pour ends and the circuit is open. They do not open the relay to make way for the reset. The shot is kept: the restart also waits, up to 30 seconds, for its drip and its record to be saved. The restart can also take a few seconds to begin while the audit log saves its last entries.
 - Confirming or rolling back a `PENDING_VERIFY` image writes otadata (flash cache off). That write is deferred while a shot is pouring or GATT is up.
 
 Updates use a dual slot. After reboot, the new image boots as

@@ -7832,6 +7832,10 @@ void w20c_scheduled_restart_uses_the_planned_restart_lease() {
   CHECK(!maintenanceLease.active && !plannedRestartHeld);
 }
 
+void prepareIdleTare();
+void idleCup(float weight);
+void idleWeight(float weight, uint32_t dtMs = 150);
+
 void r23_maintenance_is_canceled_fail_open_by_physical_paddle() {
   resetHarness(false, false);
   reachReadyFromBoot();
@@ -7913,6 +7917,36 @@ void r23f_restart_waits_for_pending_audit_records() {
     CHECK(!plannedRestartHeld && maintenanceLease.active);
   }
   hostAuditStoreStatus.state = AuditStoreState::READY;
+}
+
+// The time a restart waits for a shot's records counts from the end of the
+// shot, however early in it the restart was asked for.
+void r23g_restart_asked_early_in_a_long_shot_keeps_the_shot() {
+  prepareIdleTare();
+  shotLog.clear(false);
+  idleCup(300.0f);
+  CHECK(executeNextScaleCommand());
+  idleCup(0.0f);
+  startCycle();
+  while (executeNextScaleCommand()) {}
+  establishPostTareBaseline();
+  advanceToBrew();
+  WebCommand command;
+  command.type = WebCommandType::RESTART;
+  command.requestId = 82;
+  processWebCommand(command);
+  CHECK(session.active && plannedRestartHeld);
+  for (int i = 1; i <= 36; ++i) idleWeight(static_cast<float>(i), 1000);
+  CHECK(finalizeCycle(EndReason::SCALE_THRESHOLD, StopperState::READY));
+  setRawPaddle(false);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  CHECK(pendingFinalize.pending && plannedRestartHeld && !maintenanceLease.active);
+  for (int i = 0; i < 300 && !maintenanceLease.active; ++i) {
+    idleWeight(37.0f, 100);
+    runLoopAfter(0);
+  }
+  CHECK(maintenanceLease.active && !plannedRestartHeld);
+  CHECK(!pendingFinalize.pending && shotLog.count() == 1 && !shotLog.dirty());
 }
 
 // A paused shot-store image must be acknowledged before maintenance (factory
@@ -8294,9 +8328,6 @@ void r24_web_control_is_available_without_session_owner() {
   CHECK(!getRelaySafetySnapshot().closed);
 }
 
-void prepareIdleTare();
-void idleCup(float weight);
-void idleWeight(float weight, uint32_t dtMs = 150);
 
 void race01_idle_tare_validates_after_command_spacing() {
   for (bool expire : {false, true}) {
@@ -16923,6 +16954,25 @@ void bc08_ble_scan_superseded_requests_all_report_persisted() {
   CHECK(hostLastForwardedNetworkCommand.resultState ==
         CommandResultState::PERSISTED);
   CHECK(!bleScanPersistPending);
+}
+
+// A change staged while the worker was saving an older one is not covered by
+// that save: its request, and the older one with it, wait for the next.
+void bc08b_ble_scan_change_during_a_save_waits_for_its_own() {
+  resetHarness(false, false);
+  reachReadyFromBoot();
+  WebCommand command = webControlCommand(WebCommandType::BLE_SCAN_INTENSITY);
+  command.bleScan.specified |= BleScanCommandPayload::INTENSITY;
+  command.bleScan.intensity = static_cast<uint8_t>(BleScanIntensity::AGGRESSIVE);
+  processWebCommand(command);
+  // The older save lands with this value still staged.
+  bleScanPersistResultOk = true;
+  bleScanPersistResultReady = true;
+  serviceBleScanPersistResult();
+  CHECK(hostLastForwardedNetworkCommand.requestId == 0 && bleScanPersistPending);
+  runLoopAfter(CONTROL_HOUSEKEEPING_INTERVAL_MS);
+  CHECK(!bleScanPersistPending && hostLastForwardedNetworkCommand.requestId == 1);
+  CHECK(hostLastForwardedNetworkCommand.resultState == CommandResultState::PERSISTED);
 }
 
 void bc10_ble_master_switch_quiesces_scale_link() {
@@ -28760,6 +28810,7 @@ const TestCase testCases[] = {
     {"R23d", r23d_restart_waits_for_unpersisted_shot_records},
     {"R23e", r23e_crash_test_restart_waits_for_its_audit_record},
     {"R23f", r23f_restart_waits_for_pending_audit_records},
+    {"R23g", r23g_restart_asked_early_in_a_long_shot_keeps_the_shot},
     {"R23c", r23c_la_marzocco_settings_save_without_a_lease},
     {"R24", r24_web_control_is_available_without_session_owner},
     {"R25", r25_critical_scale_mailbox_never_blocks_and_keeps_latest},
@@ -29531,6 +29582,7 @@ const TestCase testCases[] = {
     {"BC06", bc06_la_marzocco_scan_override_selects_discovery_duty},
     {"BC07", bc07_ble_scan_relaxed_with_disabled_switch_is_api_valid},
     {"BC08", bc08_ble_scan_superseded_requests_all_report_persisted},
+    {"BC08b", bc08b_ble_scan_change_during_a_save_waits_for_its_own},
     {"BC10", bc10_ble_master_switch_quiesces_scale_link},
     {"BC11", bc11_ble_master_switch_command_persists_live_without_restart},
     {"BC12", bc12_auto_scale_record_applies_live_and_persists},

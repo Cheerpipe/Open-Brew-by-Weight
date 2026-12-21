@@ -446,6 +446,12 @@ void OpenBrewByWeightNetwork::recordCommandResult(
   if (requestId == 0 || requestId >= 0x80000000UL) {
     return;
   }
+  // A refused save frees its staged slot whoever refused it: a slot left taken
+  // would answer busy to every later save until a restart.
+  if (state == CommandResultState::FAILED || state == CommandResultState::CANCELED) {
+    clearStagedWebhook(requestId);
+    clearStagedLaMarzocco(requestId);
+  }
   dataMux_.lock();
   if (stagedPresetRequestId_ == requestId &&
       (state == CommandResultState::PERSISTED ||

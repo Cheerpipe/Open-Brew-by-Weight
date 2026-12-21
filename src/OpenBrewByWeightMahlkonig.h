@@ -516,7 +516,8 @@ inline bool gbsUint(const cJSON *object, const char *key, uint32_t &out) {
   if (!cJSON_IsNumber(item) || !std::isfinite(item->valuedouble) || item->valuedouble < 0 ||
       item->valuedouble > 4294967295.0)
     return false;
-  out = static_cast<uint32_t>(lround(item->valuedouble));
+  // Not lround(): its long holds only 31 bits of an id on the ESP32.
+  out = static_cast<uint32_t>(llround(item->valuedouble));
   return true;
 }
 }  // namespace detail

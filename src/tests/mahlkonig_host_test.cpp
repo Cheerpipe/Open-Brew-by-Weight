@@ -347,6 +347,10 @@ void testPushPairing() {
   CHECK(id.paired && id.pairingId == 4821 && push.phase == GbsPairPhase::IDLE);
   CHECK(gbsPushNext(push, id, false, true, 100200) == GbsRequest::BREW_JOBS);
 
+  // Ids use the whole unsigned range, past a 32-bit long (the ESP32's).
+  CHECK(reply(GbsRequest::PAIR_STATUS, 200, "{\"accepted\":true,\"pairingId\":4294967295}").pairingId ==
+        4294967295U);
+
   // Already paired: the person types the Pairing ID.
   GbsPush other;
   GbsIdentity fresh = id;

@@ -35,6 +35,12 @@ Web UI footer.
 - **Settings keeps updating after you save a preset:** saving a preset, or
   correcting a value it didn't accept, could stop the rest of Settings from
   updating until you reloaded the page.
+- **Restarting early in a shot no longer loses it:** if you asked for a restart or
+  flashed an update just after a shot began, the controller could restart before
+  saving that shot. It now waits for the shot to be saved, however early you ask.
+- **A save that is refused no longer blocks the next ones:** when the machine was
+  used right as you saved the webhook or La Marzocco settings, every later try
+  could answer that another change was pending until the controller restarted.
 - **Longer default Max shot time:** new and factory-reset presets now start at
   60 s instead of 50 s. Presets you already have keep their value.
   A weighted shot stopped at 60 s is recorded as reaching **Max shot time**,
