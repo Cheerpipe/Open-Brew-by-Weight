@@ -207,6 +207,12 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
       snprintf(message, capacity, "%s (limit %ld s)", debugCodeName(event.code),
                static_cast<long>(event.argument1 / 1000));
       return true;
+    case DebugCode::RELAY_OPENED:
+      snprintf(message, capacity, "%s after %.1f s%s%s", debugCodeName(event.code),
+               event.argument1 / 1000.0, event.argument2 != 0 ? ": " : "",
+               event.argument2 != 0
+                   ? relaySafetyFaultName(static_cast<RelaySafetyFault>(event.argument2)) : "");
+      return true;
     case DebugCode::CONFIG_ACCEPTED:
     case DebugCode::CONFIG_PERSISTED:
       if (event.argument1 == 0) return false;

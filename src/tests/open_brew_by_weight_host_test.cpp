@@ -2904,6 +2904,14 @@ void r15_gptimer_opens_circuit_without_arduino_or_esp_timer_tasks() {
   CHECK(relay.state == RelaySafetyState::TRIPPED);
   CHECK(relay.fault == RelaySafetyFault::OPERATIONAL_LIMIT);
   CHECK(hostPinLevel[RELAY_GPIO] == RELAY_OPEN_LEVEL);
+  // The task that finishes the trip logs how long it was closed and why it opened.
+  ringRetainLogLevel = LogLevel::INFO;
+  logRelayOpened();
+  DebugEvent event[1] = {};
+  CHECK(copyDebugEvents(debugLogLatestSequence() - 1, event, 1) == 1);
+  char text[DEBUG_EVENT_TEXT_CAPACITY];
+  formatDebugEventMessage(event[0], text, sizeof(text), FW_VERSION);
+  CHECK(strcmp(text, "machine circuit opened after 5.0 s: OPERATIONAL_LIMIT") == 0);
 }
 
 // SAF-03: the ISR leaves RTC/timer work to the task, which must finish it
@@ -26654,6 +26662,10 @@ void trc01_scale_shot_is_traced_from_cycle_start_to_drip_finalize() {
   CHECK(stop != nullptr && stop->a == static_cast<int16_t>(EndReason::ACTIVATOR) && stop->b == 0);
   const Event *opened = shot_trace_test::find(trace, DebugCode::RELAY_OPENED);
   CHECK(opened != nullptr && opened < stop);
+  // How long it was closed, and no safety cause: a command opened it.
+  const Event *closed = shot_trace_test::find(trace, DebugCode::RELAY_CLOSED);
+  CHECK(opened->argument1() == static_cast<int32_t>(opened->ms - closed->ms) &&
+        opened->argument2() == 0);
   const Event *running = shot_trace_test::find(trace, ShotTraceKind::MACHINE_RUNNING);
   CHECK(running != nullptr && running->a == 1);
   const Event *idle = shot_trace_test::find(trace, ShotTraceKind::MACHINE_RUNNING, 1);

@@ -638,7 +638,7 @@ void handleGlobalLimitTrip() {
   machineWakePassthroughActive = false;
   const bool wasAlreadyOpenedByTimer = consumeRelaySafetyTrip();
   if (wasAlreadyOpenedByTimer) {
-    addDebugEvent(DebugCategory::RELAY, DebugCode::RELAY_OPENED);
+    logRelayOpened();
   }
   if (!wasAlreadyOpenedByTimer && relayCircuitClosed()) {
     machineRequestStop();
@@ -666,7 +666,7 @@ void handleOperationalLimitTrip() {
   machineWakePassthroughActive = false;
   const bool wasAlreadyOpenedByTimer = consumeOperationalLimitTrip();
   if (wasAlreadyOpenedByTimer) {
-    addDebugEvent(DebugCategory::RELAY, DebugCode::RELAY_OPENED);
+    logRelayOpened();
   }
   addDebugEvent(DebugCategory::RELAY, DebugCode::OPERATIONAL_LIMIT);
   if (!session.active) {

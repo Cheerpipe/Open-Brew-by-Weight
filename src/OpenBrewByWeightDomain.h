@@ -2086,7 +2086,7 @@ enum class DebugCode : uint8_t {
   ACTIVATOR_ON,
   ACTIVATOR_OFF,
   RELAY_CLOSED,
-  RELAY_OPENED,
+  RELAY_OPENED,  // argument1: ms it was closed; argument2: RelaySafetyFault, 0 for a command
   HARD_LIMIT,
   OPERATIONAL_LIMIT,
   STATE_TRANSITION,
