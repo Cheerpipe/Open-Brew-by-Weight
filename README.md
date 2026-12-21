@@ -240,6 +240,13 @@ Thanks to **[AtomHeart-Lang](https://github.com/AtomHeart-Lang)** for the
 AtomHeart Eclair protocol information that keeps Eclair in the supported scale
 set.
 
+Thanks to **[Skamba](https://github.com/Skamba)**, author of
+[gbs-anywhere](https://github.com/Skamba/gbs-anywhere), and
+**[zpmdd](https://github.com/zpmdd)**, author of
+[gbs-anywhere-esp32](https://github.com/zpmdd/gbs-anywhere-esp32). Thank you for
+the knowledge and the research on Mahlkönig Grind-by-Sync that you made public.
+No code was copied from either project.
+
 The EspressoScaleBLE library also credits:
 
 - [LunarGateway](https://github.com/frowin/LunarGateway/) (frowin)
