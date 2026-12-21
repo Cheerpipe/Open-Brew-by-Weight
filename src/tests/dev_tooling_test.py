@@ -1196,10 +1196,10 @@ assert len(r2_release) == len(dev_module["BUILD_PROFILES"]) and all(
     argv[-1] == "--flags=" and "--development" not in argv and "--jtag" not in argv
     for argv in r2_release), r2_release
 
-# Each host preset, the Web checks, and each build tree run as parallel lanes:
+# Each host preset, the Web and OTA checks, and each build tree run as parallel lanes:
 # route capacity before Web contracts, and per tree its build before the stack
 # and Cppcheck steps that read it.
-host_lane, asan_lane, tsan_lane, web_lane, *pair_lanes, dead_code_lane = validate_language_steps(
+host_lane, asan_lane, tsan_lane, web_lane, ota_lane, *pair_lanes, dead_code_lane = validate_language_steps(
     ["src/web/app.js"], lanes=True)
 assert [name for name, _ in host_lane] == [
     f"{stage}-normal" for stage in ("configure", "build", "test")] + ["architecture"], host_lane
@@ -1210,6 +1210,7 @@ for preset, lane in (("asan-ubsan", asan_lane), ("tsan", tsan_lane)):
 assert "--no-tests=error" in dev_module["cmake_steps"]("normal", "ota")[-1][1]
 assert [name for name, _ in web_lane] == ["http-route-capacity", "web-locales", "web-budgets",
                                           "web-contracts"], web_lane
+assert [name for name, _ in ota_lane] == ["ota-cli", "ota-web"], ota_lane
 assert [[name for name, _ in lane] for lane in pair_lanes] == [
     [f"{kind}-{hardware}--{machine}" for kind in kinds]
     for hardware, machine in dev_module["BUILD_PROFILES"]
@@ -1820,6 +1821,7 @@ profile_common = [
     '# CONFIG_SPI_SLAVE_ISR_IN_IRAM is not set',
     '# CONFIG_GDMA_CTRL_FUNC_IN_IRAM is not set',
     '# CONFIG_GDMA_ISR_HANDLER_IN_IRAM is not set',
+    '# CONFIG_HTTPD_ENABLE_EVENTS is not set',
     'CONFIG_LWIP_IPV6=y',
     'CONFIG_LWIP_MAX_SOCKETS=18',
     'CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y',

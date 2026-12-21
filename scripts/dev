@@ -70,6 +70,8 @@ WEB_BUDGETS_STEP = ("web-budgets", ["node", "src/tests/check_web_budgets.js"])
 # The contracts rewrite the Web UI header under src/, so one checkout runs
 # them one at a time; IDF builds generate their own copy in each tree.
 WEB_HEADER_LOCK = "build-idf/.locks/web-ui-header.lock"
+OTA_STEPS = [("ota-cli", ["bash", "src/tests/ota_cli_resilience_test.sh"]),
+             ("ota-web", ["node", "src/tests/ota_web_resilience_test.js"])]
 WEB_CONTRACTS_STEP = ("web-contracts", ["python3", "scripts/internal/with-flock",
                                         WEB_HEADER_LOCK, "node", "src/tests/check_web_assets.js"])
 # The design preview slices live Web UI sources, so Web UI changes must keep it rendering.
@@ -820,9 +822,7 @@ def main() -> int:
             elif profile == "ble":
                 steps = cmake_steps("normal", "ble")
             elif profile == "ota":
-                steps = cmake_steps("normal", "ota") + [
-                    ("ota-cli", ["bash", "src/tests/ota_cli_resilience_test.sh"]),
-                    ("ota-web", ["node", "src/tests/ota_web_resilience_test.js"])]
+                steps = cmake_steps("normal", "ota") + OTA_STEPS
             elif profile in {"web", "budgets"}:
                 deps = [ROOT / "node_modules" / name for name in
                         ["terser", "html-minifier-terser", "clean-css", "lightningcss", "prettier", "@gfx/zopfli"]]
@@ -955,7 +955,7 @@ def main() -> int:
                 return record(command, risk, verbosity, doc_errors, 1, "docs-and-paths")
             if risk == "R0":
                 return record(command, risk, verbosity, prelude + ["documentation links and context paths: OK"])
-            # Host presets, Web checks, and each build tree share no outputs, so
+            # Host presets, Web and OTA checks, and each build tree share no outputs, so
             # they run as parallel lanes: a tree's stack and Cppcheck steps wait
             # only for that tree's build.
             lanes = [cmake_steps("normal")]
@@ -963,7 +963,7 @@ def main() -> int:
                 lanes[0].append(("architecture", ["python3", "scripts/check_architecture.py"]))
                 lanes += [cmake_steps("asan-ubsan"), cmake_steps("tsan"),
                           [HTTP_ROUTE_CAPACITY_STEP, WEB_LOCALES_STEP, WEB_BUDGETS_STEP,
-                           WEB_CONTRACTS_STEP]]
+                           WEB_CONTRACTS_STEP], OTA_STEPS]
                 # R3 checks only Cppcheck's warning category, over the units the
                 # change reaches; the quality gate runs the full analysis.
                 changed = ":".join(paths or changed_paths())

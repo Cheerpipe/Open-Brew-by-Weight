@@ -272,7 +272,8 @@ fails on an overrun.
 
 R2 and R3 run parallel lanes: one per host test preset (normal with the
 architecture check, ASan/UBSan, TSAN); the Web checks (route capacity, translations, Web UI
-budgets, Web contracts); and, for each profile pair, a
+budgets, Web contracts); the OTA checks (command line and Web UI update
+resilience); and, for each profile pair, a
 development lane (build, stack depth, thread-safety analysis, Cppcheck on R3) and a release lane
 (build, stack depth); R3 adds the `dead-code-compile` lane. The quality gate runs the Web UI budgets with the design
 preview, the dead-code check, and the same two lanes per pair (build and
