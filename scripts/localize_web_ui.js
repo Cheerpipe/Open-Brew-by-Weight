@@ -480,7 +480,7 @@ const CSS_SOURCES = [
   'views/settings.css', 'views/home.css', 'views/admin.css', 'views/live.css',
   'views/diagnostic.css', 'views/stats.css',
   'components/bars.css', 'components/toolbars.css', 'components/sheet.css',
-  'views/history.css', 'views/trace.css', 'views/preset.css',
+  'views/history.css', 'components/menus.css', 'views/trace.css', 'views/preset.css',
   'global.css', 'views/setup.css',
 ];
 

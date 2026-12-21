@@ -170,7 +170,7 @@ function renderHistory() {
   }
   for (const [th, n] of days) th.append(dayTally(n));
   R.lockControls(body);
-  R.refreshRecordSheet();
+  R.refreshMenuSheet();
   archiveListNote("historyArchiveNote", R.uiState.historyData.hasMore);
   R.setEmptyState(
     "historyTableState",
@@ -497,7 +497,7 @@ const historyStream = {
     historySynced = false;
   },
   leave() {
-    R.closeRecordSheet();
+    R.closeMenuSheet();
     historyResolve?.(false);
     historyResolve = null;
   },

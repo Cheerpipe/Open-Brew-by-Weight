@@ -426,7 +426,7 @@
       const logPast=()=>logJumpAt!=null;
       ${blockAt(viewJs.diagnostic, 'function renderLog(')};
       return () => { renderLog(); state.shown = logShown; };`)(
-      (id) => nodes[id], {...formatting, uiState: ui, refreshRecordSheet() {}, formatWallTimeLocal: String,
+      (id) => nodes[id], {...formatting, uiState: ui, refreshMenuSheet() {}, formatWallTimeLocal: String,
                           escHtml: (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;')},
       logHistory, logBootId, zoneOffset, diagConfig, (key) => key, logJumpAt, logAnchor,
       logScrolled, logMarks, state);

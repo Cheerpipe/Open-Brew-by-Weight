@@ -573,7 +573,7 @@
       codeIncludes(viewJs.history, 'btn.dataset.sheetHead = historyTypeLabel(r.type) + " · " + time.textContent;'));
   for (const [source, marker] of [[viewJs.stats, 'function renderShots('],
     [viewJs.history, 'function renderHistory(']])
-    assert.ok(codeIncludes(blockAt(source, marker), 'refreshRecordSheet();'), marker + ' must refresh the sheet head');
+    assert.ok(codeIncludes(blockAt(source, marker), 'refreshMenuSheet();'), marker + ' must refresh the sheet head');
   assert.ok(codeIncludes(viewJs.history, 'if (R.adminUnlockedHere()) {'), 'locked History rows show no button');
   assert.ok(codeIncludes(viewJs.stats, 'admin: () => shotStatsViewActive() && R.paint(renderShots)') &&
             codeIncludes(viewJs.history, 'admin: () => historyViewActive() && R.paint(renderHistory)') &&

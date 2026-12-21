@@ -1843,8 +1843,8 @@ function closePageSheet(focus) {
 }
 // A list's filter menu on the shared popup: checkbox groups under a
 // Reset header. An empty group does not restrict and the button carries the
-// selected count. The firmware filters the pages, so onChange(selection)
-// only re-subscribes; groups() returns
+// selected count. onChange(selection) re-filters the list (Shots and History
+// re-subscribe, the log filters the lines it holds); groups() returns
 // [{key, label?, options: [[value, text, iconHtml?, hint?]]}] and is read on every
 // open, so the options follow the data. In the phone sheet, Reset sits beside
 // a head that reads matches(), the list's count, refreshed with the list.
@@ -1868,7 +1868,7 @@ function createFilterMenu(buttonId, title, groups, onChange, matches) {
       for (const box of panel.querySelectorAll("input"))
         box.checked = !!sel[box.name]?.has(box.value);
     sync();
-    refreshRecordSheet();
+    refreshMenuSheet();
     onChange(Object.fromEntries(Object.entries(sel).map(([k, s]) => [k, [...s]])));
   };
   const clear = () => {
@@ -1945,13 +1945,13 @@ function createFilterMenu(buttonId, title, groups, onChange, matches) {
   sync();
   return clear;
 }
-// Below 700 px the record menus rise in the runtime's page sheet; wider,
+// Below 700 px these menus rise in the runtime's page sheet; wider,
 // each anchors to its trigger. sheetMenu is the open sheet's {close, ui}.
 let sheetMenu = null;
 // The open sheet's head follows its list: the views call this as they render.
-const refreshRecordSheet = () => sheetMenu?.ui.refresh?.();
+const refreshMenuSheet = () => sheetMenu?.ui.refresh?.();
 // Leaving the page closes an open sheet, which would otherwise cover the next.
-const closeRecordSheet = () => sheetMenu?.close();
+const closeMenuSheet = () => sheetMenu?.close();
 // The popup shared by the filter and action menus, built by fill(host, ui,
 // ...args) on every open. In the sheet, ui.sheet is set, ui.head() and
 // ui.aside() fill its head, and ui.ask() swaps in a confirmation; the head
@@ -9857,8 +9857,8 @@ export {
   sheetGrip,
   createFilterMenu,
   createPopup,
-  refreshRecordSheet,
-  closeRecordSheet,
+  refreshMenuSheet,
+  closeMenuSheet,
   sheetDialog,
   setStatsRenderers,
   registerStream,

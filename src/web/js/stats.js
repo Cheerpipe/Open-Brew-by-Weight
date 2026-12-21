@@ -1925,7 +1925,7 @@ function renderShots() {
     }
   }
   R.lockControls(body);
-  R.refreshRecordSheet();
+  R.refreshMenuSheet();
   pushedShotShow(list);
   archiveListNote("shotArchiveNote", R.uiState.shotHistory.hasMore);
   R.setEmptyState(
@@ -3446,7 +3446,7 @@ const statsStream = {
   // Navigation settles a pending cold entry so the poll gate never waits on
   // an abandoned view's page, and closes an open menu sheet.
   leave() {
-    R.closeRecordSheet();
+    R.closeMenuSheet();
     statsResolve?.(false);
     statsResolve = null;
   },

@@ -1800,7 +1800,7 @@ function startLogStream() {
   return false;
 }
 function stopLogStream() {
-  R.closeRecordSheet();
+  R.closeMenuSheet();
   // The view is still on screen here: route teardown runs before it hides.
   // Hold the history paging until the next entry restarts the log, so the
   // hidden view's dropped scroll never reads as a reader at the top.
@@ -2040,7 +2040,7 @@ function renderLog() {
     else if (!logHistoryDone && !logHistoryFull()) el.scrollTop = el.scrollHeight;
   } else if (stick || anchor) el.scrollTop = el.scrollHeight;
   $("logCount").textContent = R.plural(__WEBUI_TEXT__("diagnostic.log_lines"), t.length - markers);
-  R.refreshRecordSheet();
+  R.refreshMenuSheet();
   logScrolled();
 }
 function updateLogHealth(d) {
