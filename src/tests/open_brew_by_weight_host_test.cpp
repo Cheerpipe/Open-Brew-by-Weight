@@ -7177,10 +7177,16 @@ void d16_scale_connect_debug_reports_phases() {
   DebugEvent failed = {};
   failed.code = DebugCode::SCALE_CONNECT_FAILED;
   failed.argument1 = 4;
-  failed.argument2 = 2;
-  CHECK(formatLifecycleDebugMessage(failed, message, sizeof(message)));
-  CHECK(std::string(message).find("connect failed") != std::string::npos);
-  CHECK(std::string(message).find("step=connect") != std::string::npos);
+  const std::pair<int32_t, const char *> steps[] = {
+      {1, "step=scan)"}, {3, "step=settle)"}, {4, "step=connect)"}, {5, "step=discover)"},
+      {7, "step=discover)"}, {8, "step=subscribe)"}, {9, "step=init writes)"},
+      {11, "step=idle)"}, {12, "step=mtu)"}};
+  for (const auto &step : steps) {
+    failed.argument2 = step.first;
+    CHECK(formatLifecycleDebugMessage(failed, message, sizeof(message)));
+    CHECK(std::string(message).find("connect failed") != std::string::npos);
+    CHECK(std::string(message).find(step.second) != std::string::npos);
+  }
   DebugEvent otaRejected = {};
   otaRejected.code = DebugCode::OTA_UPLOAD_REJECTED;
   otaRejected.argument1 = static_cast<int32_t>(OtaResult::SESSION_EXPIRED);

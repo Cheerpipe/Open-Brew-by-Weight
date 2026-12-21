@@ -103,14 +103,19 @@ inline bool formatPersistDebugMessage(const DebugEvent &event, char *message,
   }
 }
 
+// EspressoScaleBLE::connectStepId(): the client's State, in its order.
 inline const char *scaleConnectStepDebugName(int32_t step) {
   switch (step) {
-    case 1: return "settle";
-    case 2: return "connect";
-    case 3: return "discover";
-    case 4: return "configure";
-    case 5: return "subscribe";
-    case 6: return "init writes";
+    case 1: return "scan";
+    case 2:
+    case 3: return "settle";
+    case 4: return "connect";
+    case 5:
+    case 6:
+    case 7: return "discover";
+    case 8: return "subscribe";
+    case 9: return "init writes";
+    case 12: return "mtu";
     default: return "idle";
   }
 }

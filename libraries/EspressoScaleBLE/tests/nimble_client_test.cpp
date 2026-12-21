@@ -517,6 +517,10 @@ static void run() {
     CHECK(c.rejectedPackets()==0);
   }
   {
+    // The firmware's scaleConnectStepDebugName() names these numbers in its log.
+    using State=NimbleScaleClient::State;
+    CHECK(int(State::Scanning)==1 && int(State::Connecting)==4 && int(State::DiscoveringServices)==5 &&
+          int(State::Subscribing)==8 && int(State::Initializing)==9 && int(State::ExchangingMtu)==12);
     // The LMZ scale: same characteristics as a 2021 Acaia, told apart
     // by its name alone.
     const auto select=[](NimbleScaleClient &c, const char *name) {
