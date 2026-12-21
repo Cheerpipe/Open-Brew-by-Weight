@@ -148,6 +148,9 @@ Web UI footer.
   entries stay for hours instead of about 50 minutes. With a companion, the log
   also says when the La Marzocco updates came back after a reset and how long
   they were missing.
+- **An update that doesn't wait for a shot that isn't there:** after **Flash and
+  restart** with the machine idle, the page could say that the controller would
+  restart as soon as the shot ended. It now says so only during a shot.
 
 ## 2.5.0 — 2026-12-15
 

@@ -60,6 +60,7 @@ async function harness(mode) {
     beginFirmwareRestartWait: (...args) => waits.push(args), noteFirmwareFlash: note => flashes.push(note),
     formatCommandError: (text, error) => text + ' ' + error.message, refreshStatus() {},
     sleep: async (ms) => { delays.push(ms); },
+    num: String, withUnit: (value, unit) => value + ' ' + unit, UNIT: {kib: 'KiB'},
     sub: (text, values) => text.replace(/\{(\d)\}/g, (_, i) => values[i])};
   const context = vm.createContext({console, crypto: crypto.webcrypto,
   __WEBUI_TEXT__: key => locale[key] || key, localStorage: {
@@ -187,6 +188,10 @@ async function restartWaitChecks() {
   w = restartContext([ok({bootId: 7, configMutable: false})]);
   await w.poll();
   assert.equal(vm.runInContext('peek().shot', w.context), true);
+  // The restart itself locks the settings for a moment: no shot is pouring.
+  w = restartContext([ok({bootId: 7, configMutable: false, configLockReason: 'maintenance'})]);
+  await w.poll();
+  assert.equal(vm.runInContext('peek().shot', w.context), false);
   // No restart coming: back to the panel, saying which case it is.
   for (const [state, text] of [['committed', 'never_came'], ['staged', 'was_not_installed']]) {
     w = restartContext([ok({bootId: 7, configMutable: true, ota: {restartPending: false, state}})]);
@@ -204,7 +209,8 @@ function firmwareResultChecks() {
   const context = vm.createContext({JSON, Number, __WEBUI_TEXT__: key => key,
     localStorage: {getItem: key => store.get(key) ?? null,
       setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key)},
-    renderHomeCards() {}, sub: (text, values) => text + ':' + values.join(',')});
+    renderHomeCards() {}, sub: (text, values) => text + ':' + values.join(','),
+    formatDate: (at, options) => new Date(at).toLocaleString('en', options)});
   vm.runInContext('let firmwareRestart = null, fwReloading = false;' + restartSource + wifiSource, context);
   const result = status => {
     context.status = status;

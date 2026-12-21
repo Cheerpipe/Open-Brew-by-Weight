@@ -3194,7 +3194,8 @@ function firmwareStillOnOldBoot(s) {
     );
     return 0;
   }
-  firmwareRestart.shot = s.configMutable === false;
+  // The restart itself locks the settings: "maintenance", not a shot.
+  firmwareRestart.shot = s.configMutable === false && s.configLockReason !== "maintenance";
   if (!firmwareRestart.shot) return 2e3;
   // The restart waits for the pour; so does the count, and the radio stays quiet.
   networkReconnectDeadline = Date.now() + FIRMWARE_RESTART_WAIT_MS;
