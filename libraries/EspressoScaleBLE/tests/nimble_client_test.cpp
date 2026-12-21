@@ -593,8 +593,8 @@ static void run() {
       testGattTerminal(testTake(TestProcedureKind::Mtu),0); c.service();  // Too late.
       CHECK(!c.isConnected() && !testPending(TestProcedureKind::Write));
     }
-    // What an LMZ or a LUNAR scale offers is logged; other scales' logs do not change.
-    for (const char *name : {"LMZ-1A2B3C","LUNAR-1A2B3C","PEARLS-1A2B",""}) {
+    // What an LMZ or an Acaia scale offers is logged; other scales' logs do not change.
+    for (const char *name : {"LMZ-1A2B3C","LUNAR-1A2B3C","PEARLS-1A2B","BOOKOO_SC 123",""}) {
       NimbleScaleClient c(false); ready(c);
       testGattDiscoveryStatus=0;
       strcpy(c.name_,name);
@@ -609,7 +609,7 @@ static void run() {
       discovery.characteristic(1,&more,&readable,discovery.arg);
       if (strncmp(name,"LMZ-",4)==0) {
         CHECK(capturedScaleLogs.size()==1 && capturedScaleLogs[0].second=="lmz chr fe42 props=10");
-      } else if (strncmp(name,"LUNAR",5)==0) {
+      } else if (strncmp(name,"LUNAR",5)==0 || strncmp(name,"PEARL",5)==0) {
         CHECK(capturedScaleLogs.size()==1 && capturedScaleLogs[0].second=="acaia chr fe42 props=10");
       } else {
         CHECK(capturedScaleLogs.empty());
@@ -651,6 +651,14 @@ static void run() {
     }
     CHECK(capturedScaleLogs.size()==2);
     CHECK(capturedScaleLogs[0].second=="lmz rx len=9 bytes=EFDD0C040B0080048B");
+    // A status with the timer running is a kind of its own (aioacaia
+    // captures); the battery level is not.
+    capturedScaleLogs.clear();
+    for (const uint8_t battery : {0x4a,0x49,0x48,0xca}) {
+      send({0xef,0xdd,8,9,battery,2,1,1,0,1,1,1,0x0e,static_cast<uint8_t>(battery+2)});
+    }
+    CHECK(!c.newWeightAvailable() && capturedScaleLogs.size()==3);
+    CHECK(capturedScaleLogs[2].second=="lmz rx len=14 bytes=EFDD0809CA020101000101010ECC");
     // An endless unknown stream still ends the link, with nothing left of it.
     for (unsigned repeat=0; repeat<8; ++repeat) send({9,9,9,9,9,0xef});
     CHECK(!c.newWeightAvailable());
@@ -658,9 +666,9 @@ static void run() {
     CHECK(c.streamLength_==0 && c.frameShapes_[0]==0);
   }
   {
-    // A regular Acaia named LUNAR, or reached without a name, may run the LMZ
-    // firmware: its frames and its own timer are logged, and nothing else
-    // changes. A PEARLS is the control.
+    // Every regular Acaia, named or reached without a name, logs its frames
+    // and its own timer, and nothing else changes: the writes, decisions and
+    // other lines are those this sequence gave before it logged anything.
     struct Run { std::vector<std::string> other; uint32_t rejected, writes, timerMs; float weight; };
     std::vector<std::string> evidence[3];
     Run runs[3];
@@ -687,6 +695,9 @@ static void run() {
       }
       // Each shot reports the scale's timer since its own start.
       c.writeOp(ScaleOp::StartTimer);
+      for (unsigned repeat=0; repeat<2; ++repeat) {  // Status: timer running.
+        send({0xef,0xdd,8,9,0xca,2,1,1,0,1,1,1,0x0e,0xcc});
+      }
       send({0xef,0xdd,0x0c,0x0c,5,0,0,0,0,1,0,7,0,0,2,0x14,7});  // Running: 0.2 s.
       c.writeOp(ScaleOp::StopTimer);
       c.writeOp(ScaleOp::StartTimer);
@@ -712,7 +723,7 @@ static void run() {
       run.timerMs=c.timerMs(); run.weight=c.currentWeightSample_.weightG;
       CHECK(c.isConnected());
     }
-    for (int index=0; index<2; ++index) {
+    for (int index=0; index<3; ++index) {
       const std::vector<std::string> &lines=evidence[index];
       const std::string name=names[index];
       CHECK(lines.size()==1+3+24);  // Ready, three stops, two frames of twelve kinds.
@@ -723,20 +734,63 @@ static void run() {
       CHECK(has("acaia rx len=12 bytes=EFDD07070219010005012108"));
       CHECK(has("acaia rx len=12 bytes=EFDD0707021901000B01210E"));
       CHECK(has("acaia rx len=14 bytes=EFDD08094A020101000101010E4C"));
+      CHECK(has("acaia rx len=14 bytes=EFDD0809CA020101000101010ECC"));
       CHECK(has("acaia rx len=17 bytes=0100000000000000000000000000000000"));  // Junk is apart from whole frames.
       CHECK(has("acaia rx len=17 bytes=EFDD0C0C05000000000100070000021407"));
       std::vector<std::string> stops;
       for (const auto &line : lines) if (line.find("timer at stop")!=std::string::npos) stops.push_back(line);
-      CHECK(stops==(std::vector<std::string>{"acaia timer at stop ms=200","acaia timer at stop ms=none",
-                                             "acaia timer at stop ms=0"}));
+      CHECK(stops==(std::vector<std::string>{"acaia timer at stop ms=200 rejected_total=6",
+                                             "acaia timer at stop ms=none rejected_total=6",
+                                             "acaia timer at stop ms=0 rejected_total=6"}));
     }
-    CHECK(evidence[2].empty());
-    for (int index=0; index<2; ++index) {
-      CHECK(runs[index].other==runs[2].other && runs[index].rejected==runs[2].rejected);
-      CHECK(runs[index].writes==runs[2].writes && runs[index].timerMs==runs[2].timerMs);
-      CHECK(runs[index].weight==runs[2].weight);
+    for (const Run &run : runs) {
+      CHECK(run.other.size()==12 && run.other==runs[0].other);
+      CHECK(run.rejected==86 && run.writes==6 && run.timerMs==420000 && run.weight==0.0f);
     }
-    CHECK(runs[2].writes==6);
+  }
+  {
+    // Once per connection, a weight the regular parser misreads or rejects.
+    const auto connect=[](NimbleScaleClient &c, const ScaleProtocol *protocol) {
+      ready(c); strcpy(c.name_,"PEARLS-1A2B"); c.protocol_=protocol; c.finishReady();
+      capturedScaleLogs.clear();
+    };
+    const auto send=[](NimbleScaleClient &c, std::initializer_list<uint8_t> bytes) {
+      os_mbuf b={}; b.length=static_cast<uint16_t>(bytes.size());
+      std::copy(bytes.begin(),bytes.end(),b.data);
+      c.onNotification(1,10,&b,c.linkOperationId_);
+      c.newWeightAvailable();
+    };
+    const auto differs=[] {
+      std::vector<std::string> lines;
+      for (const auto &line : capturedScaleLogs) {
+        if (line.second.find("weight differs")!=std::string::npos) lines.push_back(line.second);
+      }
+      return lines;
+    };
+    NimbleScaleClient c(false); connect(c,&kScaleProtocolAcaia);
+    for (unsigned repeat=0; repeat<2; ++repeat) send(c,{0xef,0xdd,0x0c,8,5,0x70,0x11,1,0,2,0,0x7b,0x16});
+    CHECK(differs()==std::vector<std::string>{
+        "acaia weight differs regular_cg=4464 full_cg=70000 bytes=EFDD0C08057011010002007B16"});
+    CHECK(fabsf(c.currentWeightSample_.weightG-44.64f)<0.001f);  // Unchanged: a known defect.
+    connect(c,&kScaleProtocolAcaia);
+    send(c,{0xef,0xdd,0x0c,8,5,0xa0,0x86,1,0,5,0,0xae,0x8b});  // Five decimals: ounces.
+    CHECK(differs()==std::vector<std::string>{
+        "acaia weight differs regular_cg=rejected full_cg=2835 bytes=EFDD0C0805A08601000500AE8B"});
+    // A silent Acaia is not identified again: that retry is the LMZ one.
+    {
+      NimbleScaleClient silent(false); connect(silent,&kScaleProtocolAcaia);
+      testWrites=0; testNowMs+=1500;
+      CHECK(!silent.newWeightAvailable() && testWrites==0);
+    }
+    // The legacy protocol logs too; its frames carry no timer the client reads.
+    connect(c,&kScaleProtocolAcaiaLegacy);
+    c.writeProperties_=BLE_GATT_CHR_PROP_WRITE_NO_RSP;
+    c.writeOp(ScaleOp::StartTimer); c.writeOp(ScaleOp::StopTimer);
+    bool stopped=false;
+    for (const auto &line : capturedScaleLogs) {
+      stopped|=line.second.find("acaia_legacy timer at stop ms=none rejected_total=")==0;
+    }
+    CHECK(stopped && differs().empty());
   }
   {
     // Timer commands count up and keep 250 ms apart, whatever is sent between

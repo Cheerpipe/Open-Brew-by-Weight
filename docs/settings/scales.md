@@ -27,6 +27,9 @@ are also supported through the vendored EspressoScaleBLE library. Compatibility
 details:
 [Scale compatibility](../../libraries/EspressoScaleBLE/README.md#scale-compatibility).
 
+If something seems off with an Acaia, a log from one shot is enough for us to
+check it; see [how to send one](#la-marzocco-connected-scale-untested).
+
 The **La Marzocco Connected Scale** (made by Acaia; its Bluetooth name should
 start with `LMZ-`) has support that nobody has tried with a real scale yet. If you
 have one, [help us finish it](#la-marzocco-connected-scale-untested).
@@ -50,7 +53,9 @@ shot stops by weight either way.
 If a La Marzocco machine or grinder is already connected to the scale, the
 controller probably won't find it. Disconnect it there first.
 
-Whether it works or not, your log can help us complete the support:
+Whether it works or not, your log can help us complete the support. The same
+log helps with any Acaia scale: it records what the controller needs to show
+whether your scale works as it should, so you only have to export it:
 
 1. In **Diagnostic → Log**, open **Logging settings** and check that **Kept in
    memory** is **Info** or **Debug**.
