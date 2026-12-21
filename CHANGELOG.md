@@ -94,6 +94,11 @@ Web UI footer.
   and forth after you change them, and changing any setting twice in a row keeps
   your last choice. The scale-connect preset, the grinder model and the log
   levels now wait for a short pause and save once.
+- **A log that reaches further back:** at the Debug level, a scale left off no
+  longer fills the log with the same Bluetooth lines every minute, so older
+  entries stay for hours instead of about 50 minutes. With a companion, the log
+  also says when the La Marzocco updates came back after a reset and how long
+  they were missing.
 
 ## 2.5.0 — 2026-12-15
 

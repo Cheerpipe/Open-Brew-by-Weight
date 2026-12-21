@@ -6425,6 +6425,34 @@ void w97_eclair_buzzer_only_never_queues_scale_beeps() {
   CHECK(scale.setBeepLevelCalls == 0);
 }
 
+// A long search logs why it waits once per scan session, not every 10 s.
+void r12b3_a_quiet_search_logs_its_wait_once_per_session() {
+  resetHarness(false, false);
+  reachReadyFromBoot();
+  ringRetainLogLevel = LogLevel::DEBUG;
+  debugLog.clear();
+  const auto waits = [] {
+    static DebugEvent events[DEBUG_EVENT_CAPACITY];
+    const size_t count = debugLog.copyAfter(0, events, DEBUG_EVENT_CAPACITY);
+    return std::count_if(events, events + count, [](const DebugEvent &event) {
+      return event.code == DebugCode::SCALE_SCAN_WAITING;
+    });
+  };
+  ScaleDiscoveryState discovery;
+  serviceScaleWorkerDiscovery(discovery);
+  const auto search = [&](uint32_t durationMs) {
+    for (uint32_t elapsed = 0; elapsed < durationMs; elapsed += SCALE_DISCOVERY_TICK_MS) {
+      hostMillis += SCALE_DISCOVERY_TICK_MS;
+      serviceScaleWorkerDiscovery(discovery);
+    }
+  };
+  search(SCALE_SCAN_HCI_RESTART_MS - SCALE_DISCOVERY_TICK_MS);
+  CHECK(scale.startScanCalls == 1 && waits() == 1);
+  // The restart of a quiet scan opens a new session, with its own line.
+  search(SCALE_SCAN_HCI_RESTART_MS);
+  CHECK(scale.startScanCalls == 2 && waits() == 2);
+}
+
 void setHostPreferredScaleMac(const char *mac) {
   strncpy(scalePreferredMac, mac, PREFERRED_SCALE_MAC_CAPACITY - 1);
   scalePreferredMac[PREFERRED_SCALE_MAC_CAPACITY - 1] = '\0';
@@ -28779,6 +28807,7 @@ const TestCase testCases[] = {
     {"R12d", r12d_command_does_not_drain_buffered_weight},
     {"R12b", r12b_discovery_clears_stale_connected_link_snapshot},
     {"R12b2", r12b2_searching_publishes_the_idle_link_once},
+    {"R12b3", r12b3_a_quiet_search_logs_its_wait_once_per_session},
     {"R12c", r12c_connected_link_rssi_samples_and_clears},
     {"R12k", r12k_scale_battery_publishes_steps_and_clears},
     {"R12d", r12d_scale_signal_level_keeps_hysteresis_across_publishes},

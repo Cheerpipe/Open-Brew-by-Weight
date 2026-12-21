@@ -70,7 +70,7 @@ void reportNimbleRuntimeHealth(bool force) {
   static uint32_t previousSyncGeneration = 0;
   static uint32_t previousStaleCallbacks = 0;
   static uint32_t previousContextFaults = 0;
-  static uint32_t previousCleanupCount = 0;
+  static uint32_t previousCleanups = 0;
   static uint32_t previousTotalDrops = 0;
   static uint8_t previousClientState = 0xff;
   OpenBrewByWeightBleHealth health = openBrewByWeightBleRuntimeHealth(false);
@@ -79,13 +79,16 @@ void reportNimbleRuntimeHealth(bool force) {
                               client.controlEventDrops + client.rxDrops;
   const uint32_t contextFaults =
       client.callbackContextExhausted + client.callbackContextViolations;
+  // A quiet search restarts its scan every minute and each restart cleans up
+  // the previous one: routine, so those pairs never count as a change.
+  const uint32_t cleanups = client.cleanupCount - client.scanRestarts;
   if (!force && reported && health.state == previousState &&
       health.lastError == previousError &&
       health.lastResetReason == previousResetReason &&
       health.syncGeneration == previousSyncGeneration &&
       client.staleCallbacks == previousStaleCallbacks &&
       contextFaults == previousContextFaults &&
-      client.cleanupCount == previousCleanupCount &&
+      cleanups == previousCleanups &&
       totalDrops == previousTotalDrops && client.state == previousClientState) {
     return;
   }
@@ -97,7 +100,7 @@ void reportNimbleRuntimeHealth(bool force) {
   previousSyncGeneration = health.syncGeneration;
   previousStaleCallbacks = client.staleCallbacks;
   previousContextFaults = contextFaults;
-  previousCleanupCount = client.cleanupCount;
+  previousCleanups = cleanups;
   previousTotalDrops = totalDrops;
   previousClientState = client.state;
   serialTraceCategoryf(
@@ -2481,6 +2484,7 @@ struct ScaleDiscoveryState {
   uint32_t scanSessionAtMs = 0;
   uint32_t scanLastAdvertAtMs = 0;
   uint32_t linkPublishedAtMs = 0;
+  uint8_t waitsLogged = 0;  // Wait reasons this scan session already logged, one bit each.
 };
 
 // Publishes the link while nothing is linked: at once while the last
@@ -2498,12 +2502,13 @@ static void publishIdleScaleLink(uint32_t &publishedAtMs) {
 
 void serviceScaleWorkerDiscovery(ScaleDiscoveryState &discovery) {
   auto &[lastScanCycleMs, lastConnectLogMs, connectAttemptSeriesActive, scanSessionAtMs,
-         scanLastAdvertAtMs, linkPublishedAtMs] = discovery;
+         scanLastAdvertAtMs, linkPublishedAtMs, waitsLogged] = discovery;
   const bool preferenceRestarted = applyScalePreferenceReset();
   if (preferenceRestarted) {
     connectAttemptSeriesActive = false;
     scanSessionAtMs = millis();
     scanLastAdvertAtMs = 0;
+    waitsLogged = 0;
   }
   if (scale.communicationSilenced()) {
     publishIdleScaleLink(linkPublishedAtMs);
@@ -2584,12 +2589,15 @@ void serviceScaleWorkerDiscovery(ScaleDiscoveryState &discovery) {
       const bool logAttempt =
           !connectAttemptSeriesActive ||
           elapsedMs(lastConnectLogMs) >= SCALE_CONNECT_LOG_MS;
-      // The debug event is the log line: a second trace would only repeat it.
-      if (logAttempt && (!sawCompatibleAd || directed)) {
+      const int32_t wait =
+          sawCompatibleAd ? SCALE_SCAN_WAIT_OTHER_SCALE : SCALE_SCAN_WAIT_NO_ADVERT;
+      // Once per scan session and reason, so a long search does not fill the
+      // log. The debug event is the log line: a second trace would repeat it.
+      if (logAttempt && (waitsLogged & (1U << wait)) == 0 && (!sawCompatibleAd || directed)) {
+        waitsLogged |= 1U << wait;
         lastConnectLogMs = lastScanCycleMs;
         connectAttemptSeriesActive = true;
-        addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_SCAN_WAITING,
-                      sawCompatibleAd ? SCALE_SCAN_WAIT_OTHER_SCALE : SCALE_SCAN_WAIT_NO_ADVERT);
+        addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_SCAN_WAITING, wait);
       }
       // PREFER: after grace, drop the preferred-only filter and accept any.
       if (cacheMode == ScaleMacCacheMode::PREFER && directed &&
@@ -2620,6 +2628,7 @@ void serviceScaleWorkerDiscovery(ScaleDiscoveryState &discovery) {
         if (startScaleDiscoveryScan(useDirected ? preferredMac : nullptr, true)) {
           scanSessionAtMs = lastScanCycleMs;
           scanLastAdvertAtMs = 0;
+          waitsLogged = 0;
           logScaleScanStarted(useDirected, true);
         }
       }
@@ -2668,6 +2677,7 @@ void serviceScaleWorkerDiscovery(ScaleDiscoveryState &discovery) {
   if (startScaleDiscoveryScan(useDirected ? preferredMac : nullptr, false)) {
     scanSessionAtMs = lastScanCycleMs;
     scanLastAdvertAtMs = 0;
+    waitsLogged = 0;
     lastConnectLogMs = lastScanCycleMs;
     connectAttemptSeriesActive = true;
     if (useDirected) {

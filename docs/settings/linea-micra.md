@@ -369,6 +369,12 @@ silent=30012ms**), and if its next check-in arrives soon after, a **companion
 ping late** line shows how late it was: a slow network then looks different
 from a companion that stopped.
 
+La Marzocco ends the companion's connection now and then, and the companion
+opens a new one. The log shows this as **companion feed reset**, followed by
+**companion feed restored after 2500 ms** once the machine's state is current
+again. Both lines are informational. If the state does not come back within 30
+seconds, the controller switches to its own connection.
+
 ## Boiler readiness
 
 While the machine is on, La Marzocco's cloud reports whether each boiler is

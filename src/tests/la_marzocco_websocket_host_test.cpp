@@ -2497,8 +2497,15 @@ struct LaMarzoccoWebSocketTest {
     assert(frame(service, LaMarzoccoCompanionStateKind::PUSH, kStandby, 0, 8));
     assert(service.published_.powerState == LaMarzoccoPowerState::ON);
     assert(service.serviceCompanion());
+    assert(disconnectLog == "La Marzocco companion feed reset subscribed=1 epoch=8");
+    now += 2500;
     assert(frame(service, LaMarzoccoCompanionStateKind::FULL, kBrewing93, 0, 8));
     assert(service.currentStatus().quality == LaMarzoccoObservationQuality::CURRENT);
+    // The log says how long the state was missing, once per gap.
+    assert(disconnectLog == "La Marzocco companion feed restored after 2500 ms epoch=8");
+    disconnectLog.clear();
+    assert(frame(service, LaMarzoccoCompanionStateKind::FULL, kBrewing93, 0, 8));
+    assert(disconnectLog.empty());
     // A full frame that never comes returns the route to direct.
     service.companionUpstream({true, 9, 3000});
     now += 30000;

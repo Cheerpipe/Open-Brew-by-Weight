@@ -455,6 +455,8 @@ bool OpenBrewByWeightLaMarzoccoService::companionState(LaMarzoccoCompanionStateK
       !temperatureActive_.load() && !powerActive_.load();
   LaMarzoccoCompanionRoute from, to;
   const char *reason;
+  bool restored = false;
+  uint32_t gapMs = 0;
   {
     TaskLockGuard lock(mux_);
     auto &feed = companion_;
@@ -477,6 +479,9 @@ bool OpenBrewByWeightLaMarzoccoService::companionState(LaMarzoccoCompanionStateK
           companionRoute_.store(true, std::memory_order_release);
           ++observationFence_.epoch;
           feed.release = true;
+        } else if (!websocketStatus_.subscribed) {
+          restored = true;  // Ends the gap a feed reset opened.
+          gapMs = update.receivedAtMs - feed.requestedAtMs;
         }
         // A new subscription (as sendSubscription()) plus its initial read.
         backflush_.invalidate();
@@ -511,6 +516,10 @@ bool OpenBrewByWeightLaMarzoccoService::companionState(LaMarzoccoCompanionStateK
     to = feed.status.route;
     reason = feed.status.reason;
   }
+  if (restored)
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                         "La Marzocco companion feed restored after %lu ms epoch=%lu",
+                         static_cast<unsigned long>(gapMs), static_cast<unsigned long>(epoch));
   if (from != to) {
     logCompanionRoute(from, to, reason);
     notifyCompanion();
