@@ -1197,6 +1197,7 @@ esp_err_t OpenBrewByWeightNetwork::restartHandler(httpd_req_t *request) {
   // Shot always wins. Queue the restart even mid-cycle; the control task
   // holds it until idle instead of opening K1 to make way for the reset.
   // Override must not cut a pour.
+  noteRestartCause(RestartCause::ADMIN);
   return self.enqueueAcceptedCommand(request, WebCommandType::RESTART, false, "CONTROL_QUEUE_FULL"_api);
 }
 
@@ -1237,6 +1238,7 @@ esp_err_t OpenBrewByWeightNetwork::firmwareModeHandler(httpd_req_t *request) {
     return sendError(request, STATUS_UNAVAILABLE, "FIRMWARE_MODE_SAVE_FAILED"_api,
                      nullptr, "FIRMWARE_MODE_SAVE_FAILED"_api);
   }
+  noteRestartCause(RestartCause::SETTINGS);
   return self.enqueueAcceptedCommand(request, WebCommandType::RESTART, false, "CONTROL_QUEUE_FULL"_api);
 }
 

@@ -112,7 +112,8 @@
       !codeIncludes(networkHandlerBlock, 'command.network.applyLive=true') ||
       !codeIncludes(saveCommandBlock, 'if(command.network.applyLive){') ||
       !codeIncludes(saveCommandBlock, 'advanceSetupPhase(SetupEvent::APPLY_SAVED)') ||
-      !codeIncludes(saveCommandBlock, '}else{restartPending_=true;}')) {
+      !codeIncludes(saveCommandBlock,
+                    '}else{noteRestartCause(RestartCause::SETTINGS);restartPending_=true;}')) {
     throw new Error(
         'apply:"live" must be schema-validated, accepted only while the AP is up, and must not schedule a restart');
   }

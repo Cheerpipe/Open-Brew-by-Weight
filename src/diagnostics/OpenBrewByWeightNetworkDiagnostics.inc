@@ -820,13 +820,7 @@ esp_err_t OpenBrewByWeightNetwork::debugExportHandler(httpd_req_t *request) {
       }
       for (size_t index = 0; ok && index < count; ++index) {
         const AuditRecord &record = batch[index];
-        char detail[AUDIT_DETAIL_BYTES] = {};
-        // Escaped into the work buffer's item scratch: the detail can reach
-        // six times its size, too much for the httpd stack.
-        char *const safeDetail = work.jsonItem;
-        safeDetail[0] = '\0';
-        formatAuditRecordDetail(record, detail, sizeof(detail));
-        escapeJsonString(detail, safeDetail, sizeof(detail) * 6);
+        const char *const safeDetail = work.auditDetailJson(record);
         ok = debugExportChunkf(
             request, buf, cap,
             "%s{\"sequence\":%lu,\"atMs\":%lu,\"wallSec\":%lu,"

@@ -379,6 +379,7 @@ bool OpenBrewByWeightNetwork::processPersistedCommand(const WebCommand &command)
         advanceSetupPhase(SetupEvent::APPLY_SAVED);
         liveApplyRetryAtMs_ = 0;
       } else {
+        noteRestartCause(RestartCause::SETTINGS);
         restartPending_ = true;
       }
       break;
@@ -387,6 +388,7 @@ bool OpenBrewByWeightNetwork::processPersistedCommand(const WebCommand &command)
     case WebCommandType::FORGET_NETWORK:
       clearStaNetwork(next);
       persist = true;
+      noteRestartCause(RestartCause::SETTINGS);
       restartPending_ = true;
       break;
 
@@ -414,6 +416,7 @@ bool OpenBrewByWeightNetwork::processPersistedCommand(const WebCommand &command)
         return false;
       }
       persist = true;
+      noteRestartCause(RestartCause::SETTINGS);
       restartPending_ = true;
       log(DebugCategory::SECURITY, DebugCode::NETWORK_RESET);
       break;
@@ -436,6 +439,7 @@ bool OpenBrewByWeightNetwork::processPersistedCommand(const WebCommand &command)
       }
       (void)clearRecoveryIntent();
       factoryReset = true;
+      noteRestartCause(RestartCause::FACTORY_RESET);
       restartPending_ = true;
       log(DebugCategory::SECURITY, DebugCode::FACTORY_RESET);
       break;
@@ -1094,6 +1098,7 @@ void OpenBrewByWeightNetwork::serviceNtp(uint32_t now, bool staConnected) {
   }
 
   int32_t stepSec = 0;
+  const bool undated = !g_wallClock.synced();
   if (g_wallClock.applyPendingSync(now, &stepSec)) {
     // SNTP is one-shot at the application level. Leaving it enabled would let
     // lwIP resync periodically without consulting the shot/BLE gate.
@@ -1101,7 +1106,12 @@ void OpenBrewByWeightNetwork::serviceNtp(uint32_t now, bool staConnected) {
     ntpManualAttempt_ = false;
     ntpFailoverIndex_ = 0;
     recordBootHeap(BootHeapStage::NTP_DONE, BootHeapResult::OK, millis());
-    log(DebugCategory::NETWORK, DebugCode::TIME_SYNC_OK, stepSec);
+    if (undated && callbacks_.debugLogBootId != nullptr) {
+      log(DebugCategory::BOOT, DebugCode::BOOT_CLOCK_SET,
+          static_cast<int32_t>(callbacks_.debugLogBootId()), static_cast<int32_t>(now / 1000U));
+    } else {
+      log(DebugCategory::NETWORK, DebugCode::TIME_SYNC_OK, stepSec);
+    }
     return;
   }
 

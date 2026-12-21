@@ -49,18 +49,19 @@ struct OtaChunkBuffer {
   bool ok() const { return bytes != nullptr; }
 };
 
-// `verify` marks a full image verification for loop-gap records: ESP-IDF
-// keeps every flash write in the system waiting until it ends.
+// `work` names the long steps for loop-gap records: a sector write, or a full
+// image verification, during which ESP-IDF keeps every flash write waiting.
 struct FlashIoGuard {
   bool locked = false;
-  bool verify = false;
+  GapActivity work;
 
-  explicit FlashIoGuard(uint32_t timeoutMs = FLASH_IO_LOCK_TIMEOUT_MS, bool verifying = false)
-      : locked(tryLockFlashIo(timeoutMs)), verify(locked && verifying) {
-    if (verify) noteGapActivity(GapActivity::OTA_VERIFY, true, millis());
+  explicit FlashIoGuard(uint32_t timeoutMs = FLASH_IO_LOCK_TIMEOUT_MS,
+                        GapActivity activity = GapActivity::COUNT)
+      : locked(tryLockFlashIo(timeoutMs)), work(locked ? activity : GapActivity::COUNT) {
+    if (work != GapActivity::COUNT) noteGapActivity(work, true, millis());
   }
   ~FlashIoGuard() {
-    if (verify) noteGapActivity(GapActivity::OTA_VERIFY, false, millis());
+    if (work != GapActivity::COUNT) noteGapActivity(work, false, millis());
     if (locked) unlockFlashIo();
   }
   FlashIoGuard(const FlashIoGuard &) = delete;
@@ -846,7 +847,7 @@ OtaResult OpenBrewByWeightOta::writeRange(const char *transferId, uint32_t offse
       otaHandle_.reset(static_cast<uint32_t>(handle));
     }
     {
-      FlashIoGuard flash;
+      FlashIoGuard flash(FLASH_IO_LOCK_TIMEOUT_MS, GapActivity::OTA_WRITE);
       if (!io.stillSafe(io.context)) {
         failure = OtaResult::SAFETY_LOST;
         break;
@@ -967,7 +968,7 @@ OtaResult OpenBrewByWeightOta::writeRange(const char *transferId, uint32_t offse
   // a transfer that was silently corrupted in flight fails here.
   esp_err_t endStatus = ESP_FAIL;
   {
-    FlashIoGuard flash(FLASH_IO_LOCK_TIMEOUT_MS, true);
+    FlashIoGuard flash(FLASH_IO_LOCK_TIMEOUT_MS, GapActivity::OTA_VERIFY);
     if (flash.ok()) {
       // IDF consumes the handle even when validation fails. Keep ownership
       // until the call actually happens (a lock failure still needs abort).
@@ -1053,7 +1054,7 @@ OtaResult OpenBrewByWeightOta::commit() {
       static_cast<const esp_partition_t *>(targetPartition_);
   // esp_ota_set_boot_partition runs a full image verification of its own and
   // refuses to select a slot that would not boot.
-  FlashIoGuard flash(FLASH_IO_LOCK_TIMEOUT_MS, true);
+  FlashIoGuard flash(FLASH_IO_LOCK_TIMEOUT_MS, GapActivity::OTA_VERIFY);
   if (!flash.ok() || esp_ota_set_boot_partition(target) != ESP_OK) {
     return finishFailure(OtaResult::COMMIT_FAILED);
   }

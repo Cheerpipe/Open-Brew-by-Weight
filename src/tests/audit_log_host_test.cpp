@@ -19,7 +19,17 @@ static void testClassification() {
   assert(auditWorthy(LogLevel::WARNING, DebugCode::HEALTH_HEAP_LOW));
   assert(auditWorthy(LogLevel::WARNING, DebugCode::RELAY_GPIO_DESYNC));
   assert(!auditWorthy(LogLevel::WARNING, DebugCode::WEB_COMMAND_REJECTED));
-  // INFO never qualifies; DEBUG only when marked and verbose is active.
+  // Every listed code qualifies at the level its emitters log it with, or the
+  // entry is dead. BOOT_RECOVERY_STACK alone picks its level when it is logged.
+  for (const DebugCode code : AUDIT_WARNING_ALLOWLIST) {
+    if (code != DebugCode::BOOT_RECOVERY_STACK)
+      assert(auditWorthy(debugCodeDefaultLevel(code), code));
+  }
+  for (const DebugCode code : AUDIT_MILESTONES)
+    assert(auditWorthy(debugCodeDefaultLevel(code), code));
+  assert(auditWorthy(LogLevel::INFO, DebugCode::OTA_FLASH_COMMITTED));
+  assert(!auditWorthy(LogLevel::NONE, DebugCode::OTA_FLASH_COMMITTED));
+  // Any other INFO never qualifies; DEBUG only when marked and verbose is active.
   assert(!auditWorthy(LogLevel::INFO, DebugCode::MACHINE_MUX_WAIT));
   assert(!auditWorthy(LogLevel::DEBUG, DebugCode::MAINTENANCE_RESERVED));
   assert(auditWorthy(LogLevel::DEBUG, DebugCode::MAINTENANCE_RESERVED, true));
@@ -226,10 +236,12 @@ static void testTickOccupancy() {
   static const char loop[] = "loopTask", wifi[] = "wifi", idle[] = "IDLE1",
                     httpd[] = "httpd", unknown[] = "my_new_task";
   TickOccupancyCore core;
+  uint32_t us = 0;
+  const auto tick = [&us] { return us += 1000; };
   // Epoch 4: the loop holds the core for 3 ticks, Wi-Fi for 5, idle for 2.
-  for (int i = 0; i < 3; ++i) core.note(4, loop, countingTaskName);
-  for (int i = 0; i < 5; ++i) core.note(4, wifi, countingTaskName);
-  for (int i = 0; i < 2; ++i) core.note(4, idle, countingTaskName);
+  for (int i = 0; i < 3; ++i) core.note(4, loop, countingTaskName, tick());
+  for (int i = 0; i < 5; ++i) core.note(4, wifi, countingTaskName, tick());
+  for (int i = 0; i < 2; ++i) core.note(4, idle, countingTaskName, tick());
   // The handle cache reads each name once while its task is current.
   assert(fakeNameLookups == 3);
   const TickOccupancyWindow window = core.read(4);
@@ -238,24 +250,36 @@ static void testTickOccupancy() {
   // The control loop and idle never count as the busiest other task.
   assert(summary.topTask == static_cast<uint8_t>(GapTask::WIFI));
   assert(summary.topTicks == 5 && summary.idleTicks == 2 && summary.ticks == 10);
+  assert(summary.replayed == 0);
   // An unknown name maps to OTHER and keeps its own slot.
-  core.note(4, unknown, fakeTaskName);
+  core.note(4, unknown, fakeTaskName, tick());
   assert(gapTaskForHash(core.read(4).slots[3].hash) == GapTask::OTHER);
   // The next epoch writes the other buffer: the closed window stays readable.
-  core.note(5, httpd, fakeTaskName);
+  core.note(5, httpd, fakeTaskName, tick());
   assert(core.read(4).ticks == 11 && core.read(5).ticks == 1);
   // Epoch 6 reuses epoch 4's buffer and starts empty; epoch 4 now reads empty.
-  core.note(6, httpd, fakeTaskName);
+  core.note(6, httpd, fakeTaskName, tick());
   assert(core.read(6).ticks == 1 && core.read(4).ticks == 0);
   // A window with no tick reads empty instead of returning stale counts.
   assert(core.read(9).ticks == 0 && core.read(9).used == 0);
+
+  // A core that masks its tick for 300 ms gets the 299 late ones in a burst:
+  // the window has every tick, and counts them as missed all the same.
+  TickOccupancyCore masked;
+  masked.note(8, wifi, fakeTaskName, us);
+  us += 300000;
+  for (int i = 0; i < 300; ++i) masked.note(8, wifi, fakeTaskName, us += 12);
+  summary = summarizeTickOccupancy(masked.read(8));
+  assert(summary.ticks == 301 && summary.replayed == 299);
+  masked.note(10, wifi, fakeTaskName, tick());  // the buffer starts over
+  assert(masked.read(10).replayed == 0);
 
   // More distinct tasks than slots overflow into otherTicks.
   static const char *const names[] = {"mdns", "httpd", "ota_worker", "webhook",
                                       "lm_cloud", "serial_log", "tiT", "sys_evt"};
   TickOccupancyCore busy;
-  for (const char *name : names) busy.note(1, name, fakeTaskName);
-  for (int i = 0; i < 4; ++i) busy.note(1, names[7], fakeTaskName);
+  for (const char *name : names) busy.note(1, name, fakeTaskName, tick());
+  for (int i = 0; i < 4; ++i) busy.note(1, names[7], fakeTaskName, tick());
   const TickOccupancyWindow full = busy.read(1);
   assert(full.used == TICK_OCCUPANCY_SLOTS && full.ticks == 12);
   assert(full.otherTicks == 12 - TICK_OCCUPANCY_SLOTS);
@@ -305,31 +329,59 @@ static void testLoopGapEpisodes() {
   assert(latched && decision.detail);
 }
 
-// A loop-gap record carries the longest detail: its export line must hold
-// all of it, past the 256 characters that once ended the export.
+// The id below 255 whose label is the longest.
+static uint8_t longestLabel(const char *(*labelOf)(uint8_t)) {
+  uint8_t longest = 0;
+  for (uint8_t id = 0; id < 255; ++id) {
+    if (strlen(labelOf(id)) > strlen(labelOf(longest))) longest = id;
+  }
+  return longest;
+}
+
+// A loop-gap record carries the longest detail: no record may lose its end,
+// whatever it holds, and its export line must hold all of it, past the 256
+// characters that once ended the export.
 void testExportLineHoldsTheLongestDetail() {
   LoopGapAudit gap;
   gap.idleMs = gap.delayMs = gap.dispatchMs = gap.core0IdleMs = 65535;
-  gap.powerProfile = gap.cpuMhz = 240;
+  gap.powerProfile = longestLabel([](uint8_t id) {
+    return id <= static_cast<uint8_t>(PowerProfile::MACHINE_ON)
+               ? powerProfileName(static_cast<PowerProfile>(id)) : "unknown";
+  });
+  gap.cpuMhz = 240;
   for (size_t i = 0; i < GAP_TOP_PHASES; ++i) {
-    gap.phase[i] = static_cast<uint8_t>(i + 1);
+    gap.phase[i] = longestLabel(loopPhaseNameFor);
     gap.phase100us[i] = 65535;
   }
-  gap.activity = 0xffff;
-  gap.mutex = 1;
+  const uint8_t miss = longestLabel([](uint8_t id) {
+    return id <= (GAP_STACK_MISS_MASK >> GAP_STACK_MISS_SHIFT)
+               ? loopStackMissLabel(static_cast<LoopStackMiss>(id)) : "";
+  });
+  gap.activity = static_cast<uint16_t>((0xffff & ~GAP_STACK_MISS_MASK) |
+                                       (miss << GAP_STACK_MISS_SHIFT));
+  gap.mutex = longestLabel(gapMutexLabel);
   gap.mutex100us = gap.core0TaskMs = gap.core1TaskMs = 65535;
-  gap.core0Task = gap.core1Task = 1;
+  gap.core0Task = gap.core1Task = longestLabel(gapTaskLabel);
   gap.context = 0xff;
   gap.rssi = -128;
-  gap.wifi = 1;
+  gap.wifi = static_cast<uint8_t>(longestLabel([](uint8_t id) {
+    return id < 16 ? gapWifiLinkLabel(id) : "";
+  }) | longestLabel([](uint8_t id) {
+    return (id & 0x0F) == 0 ? gapWifiPsLabel(id) : "";
+  }));
   gap.windowHighGaps = gap.core1MissedTicks4ms = gap.core0MissedTicks4ms = 255;
   AuditRecord record;
   record.code = static_cast<uint8_t>(DebugCode::HEALTH_LOOP_GAP);
   record.level = static_cast<uint8_t>(LogLevel::WARNING);
-  record.argument1 = 65535;
+  record.argument1 = INT32_MIN;
+  record.argument2 = INT32_MAX;
   encodeLoopGapAudit(gap, record.extension);
   char detail[AUDIT_DETAIL_BYTES];
   formatAuditRecordDetail(record, detail, sizeof(detail));
+  char unbounded[2 * AUDIT_DETAIL_BYTES];
+  formatAuditRecordDetail(record, unbounded, sizeof(unbounded));
+  assert(strlen(unbounded) > 700 && strcmp(detail, unbounded) == 0);
+  assert(strstr(detail, "; gaps this window 255") != nullptr);
   char line[AUDIT_EXPORT_LINE_BYTES];
   const size_t length = formatAuditExportLine(record, line, sizeof(line));
   assert(length > 256 && length == strlen(line));
@@ -359,11 +411,28 @@ void testBootAndCrashRecordDetail() {
   assert(strstr(detail, "firmware boot (bootId=342)") != nullptr);
   assert(strstr(detail, "reset reason Interrupt WDT (chip: TIMG1 watchdog, core) after "
                         "7h 18m 1s, idle saving on") != nullptr);
+  // A software restart names what asked for it.
+  boot.resetReason = 3 | static_cast<uint8_t>(RestartCause::UPDATE) << 4;
+  boot.settings = 0x0C;
+  encodeBootAudit(boot, record.extension);
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  assert(strstr(detail, "reset reason Software: firmware update (chip: software, CPU) after "
+                        "7h 18m 1s, idle saving off") != nullptr);
+  boot.resetReason = 5;
+  boot.settings = GAP_CONTEXT_IDLE_SAVING | 0x08;
+  encodeBootAudit(boot, record.extension);
   record.extension[0] = AUDIT_LAYOUT_BOOT;
   record.argument2 = 0x00020100;
   formatAuditRecordDetail(record, detail, sizeof(detail));
   assert(strstr(detail, "reset reason Interrupt WDT (chip: TIMG1 watchdog, core), idle") !=
          nullptr);
+
+  record = AuditRecord{};
+  record.code = static_cast<uint8_t>(DebugCode::BOOT_CLOCK_SET);
+  record.argument1 = 383;
+  record.argument2 = 14;
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  assert(strcmp(detail, "clock set 14 s after boot 383") == 0);
 
   record = AuditRecord{};
   record.code = static_cast<uint8_t>(DebugCode::CRASH_CAPTURE);
@@ -440,6 +509,22 @@ void testBootAndCrashRecordDetail() {
   encodeLoopGapAudit(gap, record.extension);
   formatAuditRecordDetail(record, detail, sizeof(detail));
   assert(strstr(detail, "during OTA verify") != nullptr);
+  // So is a sector write, and a gap without a stack record says why. Tasks
+  // that held no tick and phases under 1 ms after the longest are left out.
+  gap.activity = GAP_ACTIVITY_OTA_WRITE |
+                 static_cast<uint16_t>(LoopStackMiss::NOT_SAMPLED) << GAP_STACK_MISS_SHIFT;
+  gap.phase[0] = gap.phase[1] = 0;
+  gap.phase100us[0] = 3125;
+  gap.phase100us[1] = 2;
+  encodeLoopGapAudit(gap, record.extension);
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  assert(strstr(detail, "; phases safety/health 312.5 ms; during OTA write; "
+                        "no stack: health task never ran; machine") != nullptr);
+  gap.activity = static_cast<uint16_t>(LoopStackMiss::RUNNING) << GAP_STACK_MISS_SHIFT;
+  encodeLoopGapAudit(gap, record.extension);
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  assert(strstr(detail, "during") == nullptr);
+  assert(strstr(detail, "; no stack: loop was running; ") != nullptr);
 
   AuditRecord test{};
   test.code = static_cast<uint8_t>(DebugCode::CRASH_TEST);

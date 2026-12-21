@@ -988,12 +988,15 @@ stored arguments and excerpt — for example
 `health heap low free=31000 largest=12000 (limits 49152/16384 bytes)`. Loop-gap
 (`health loop gap high`, `health loop gap episode`, `health loop gap stack`), boot (`firmware boot`)
 and crash (`crash capture`) records store a binary context instead of an
-excerpt, and their `text` renders it after the headline, up to 383 characters;
+excerpt, and their `text` renders it after the headline, up to 767 characters
+in all;
 see [loop-gap audit records](SCHEDULABILITY.md#loop-gap-audit-records). A
 `firmware boot` record's `argument2` is the uptime, in seconds, at which the
 previous run ended (records from earlier firmware hold the packed firmware
 version there); a `crash capture` record's `argument1` is the crashed boot id
 (0 when unknown) and `argument2` the crash PC (0 when unknown); a
+`clock set` record's `argument1` is the boot id and `argument2` the uptime, in
+seconds, of its first time sync; a
 `health loop gap stack` record's `argument1` is the gap and `argument2` the
 time the loop iteration had run when its stack was read, both in ms. The
 debug export's `audit` section carries the same records for the whole

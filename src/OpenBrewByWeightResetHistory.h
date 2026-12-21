@@ -54,6 +54,31 @@ inline const char *safetyResetReasonName(uint32_t code) {
   }
 }
 
+// What asked for a software restart, carried across it in RTC memory. The
+// audit log stores it in four bits: append only, 15 at most.
+enum class RestartCause : uint8_t {
+  NONE, UPDATE, ADMIN, INTEGRATION, SCHEDULED, USB_COMMAND, SETTINGS,
+  FACTORY_RESET, ROLLBACK, LOW_MEMORY, FAULT, RECOVERY
+};
+
+inline const char *restartCauseName(uint8_t cause) {
+  switch (static_cast<RestartCause>(cause)) {
+    case RestartCause::NONE: break;
+    case RestartCause::UPDATE: return "firmware update";
+    case RestartCause::ADMIN: return "requested in Admin";
+    case RestartCause::INTEGRATION: return "requested by an integration";
+    case RestartCause::SCHEDULED: return "scheduled restart";
+    case RestartCause::USB_COMMAND: return "USB command";
+    case RestartCause::SETTINGS: return "settings change";
+    case RestartCause::FACTORY_RESET: return "factory reset";
+    case RestartCause::ROLLBACK: return "firmware rollback";
+    case RestartCause::LOW_MEMORY: return "low memory";
+    case RestartCause::FAULT: return "internal fault";
+    case RestartCause::RECOVERY: return "boot recovery";
+  }
+  return "unknown cause";
+}
+
 // The ESP32-S3 chip reset cause behind esp_reset_reason(): it tells a
 // software restart after a finished panic (3, 12) from a watchdog that reset
 // the chip in hardware. 0 when unknown.
@@ -92,14 +117,17 @@ inline void formatResetUptime(uint32_t seconds, char *output, size_t capacity) {
 }
 
 // "reset reason Interrupt WDT (chip: TIMG1 watchdog, core) after 7h 18m 1s".
-// packed: reason | chip cause << 8; a zero cause or uptime (s) is left out.
+// or "reset reason Software: firmware update (chip: software, CPU) after 18m 1s".
+// packed: reason | chip cause << 8 | RestartCause << 16; zeros are left out.
 inline void formatResetReasonLine(int32_t packed, int32_t uptimeSec, char *output,
                                   size_t capacity) {
   char uptime[24] = {};
   formatResetUptime(static_cast<uint32_t>(uptimeSec), uptime, sizeof(uptime));
   const uint8_t rom = static_cast<uint8_t>(packed >> 8);
-  snprintf(output, capacity, "reset reason %s%s%s%s%s%s",
+  const uint8_t cause = static_cast<uint8_t>(packed >> 16);
+  snprintf(output, capacity, "reset reason %s%s%s%s%s%s%s%s",
            safetyResetReasonName(static_cast<uint32_t>(packed & 0xFF)),
+           cause != 0 ? ": " : "", cause != 0 ? restartCauseName(cause) : "",
            rom != 0 ? " (chip: " : "", rom != 0 ? romResetReasonName(rom) : "",
            rom != 0 ? ")" : "", uptimeSec > 0 ? " after " : "", uptimeSec > 0 ? uptime : "");
 }

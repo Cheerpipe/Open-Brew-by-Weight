@@ -310,11 +310,12 @@ rendered as one line in the audit table, the downloads and `AUDIT_DUMP`:
 | Part | Meaning |
 | --- | --- |
 | `idle`, `core 0`, `delay`, `dispatch` | Loop core idle time inside the gap, core 0 idle ticks over the same interval, the delay call, and the time from its return to the next loop start |
-| `missed ticks` | Gap time a core's tick interrupt did not cover, in 4 ms steps; shown only when nonzero |
+| `missed ticks` | Gap time a core took no tick interrupt when it was due, in 4 ms steps; shown only when nonzero. ESP-IDF replays late ticks in a burst, and the hook counts a tick within 250 µs of the last one as missed |
 | `CPU`, `profile` | CPU frequency and power profile at capture |
-| `phases` | The three longest phases of the iteration that closed the gap, 0.1 ms resolution |
-| `core 0 ran`, `core 1 ran` | The task other than idle and the control loop that held each core for the most ticks inside the gap, and for how long |
-| `during` | Work that overlapped the gap: flash I/O, an audit write, a heap walk, a task snapshot, an OTA image verification, an active profiler or hunt session |
+| `phases` | The longest phase of the iteration that closed the gap and up to two more of at least 1 ms, 0.1 ms resolution |
+| `core 0 ran`, `core 1 ran` | The task other than idle and the control loop that held each core for the most ticks inside the gap, and for how long; left out when there was none |
+| `during` | Work that overlapped the gap: flash I/O, an audit write, a heap walk, a task snapshot, an OTA sector write or image verification, an active profiler or hunt session |
+| `no stack` | Why no `health loop gap stack` record follows; shown only when the iteration ran long enough to expect one |
 | `last wait` | The longest of the loop's last mutex waits, when one was recorded |
 | `machine`, `relay`, `scale` | Machine, relay, shot, backflush, scale link, open web clients, idle saving and boost at capture |
 | `Wi-Fi`, `power save`, `gaps this window` | Station link, RSSI, Wi-Fi power-save mode, and the window's gaps at or above the limit |
@@ -340,8 +341,15 @@ record: `argument1` is the gap, `argument2` how long the iteration had run at
 the read, and the text lists the addresses newest first, marking a walk cut at
 eight frames or stopped at an implausible frame. Decode the addresses with
 `xtensa-esp32s3-elf-addr2line -pfiaC -e <elf>` against the ELF of the build
-that wrote the record. A gap spent running rather than blocked, a long phase with little `idle`, gets
-no stack record.
+that wrote the record. A gap without a stack record says why under `no stack`:
+
+- `loop was running`: the loop held its core instead of waiting.
+- `loop was kept off its core`: it could run, but another task had core 1.
+- `loop moved on`: it resumed during the read.
+- `health task never ran`: the health task got no time on core 0 while the
+  iteration lasted. `ota_worker` shares its priority there and cannot starve
+  it alone, unless it inherited the loop's priority by holding a lock the loop
+  waited for.
 
 Reading a record: a named task with most of the gap on the loop core means it
 preempted the loop; `idle` close to the gap with a long `delay` means the loop
@@ -349,16 +357,26 @@ slept past its wake-up, which `missed ticks` on core 0 ties to a tick held off
 there; a long phase with little idle means the loop's own work; `during` and
 `last wait` name a lock or flash contender, and `OTA verify` in `during`
 means ESP-IDF held every flash write in the system while it verified the new
-image. Every boot also writes one
+image; `flash` without `OTA verify` or `OTA write` is another flash user, such
+as the update's resume record. Every boot also writes one
 `firmware boot` audit record with the firmware version, machine build, reset
 reason and the chip's raw reset cause (`esp_rom_get_reset_reason`, which tells
 a software restart after a finished panic from a watchdog that reset the chip
-in hardware), the uptime the previous run ended at, and the idle-saving and
+in hardware), what asked for a software restart (kept across it in RTC
+memory), the uptime the previous run ended at, and the idle-saving and
 boost settings, so later records can be read against the configuration that
 produced them. A boot that follows a crash adds `crash capture` records: the
 fate of the core dump and, when none was kept, the panic callback's crash
 address, backtrace (up to 21 frames, 7 per record) and ELF fingerprint prefix
 from RTC memory.
+
+The boot record is dated from the RTC, which keeps the time across every reset
+except a power loss or a brownout. After one of those, a `clock set` record
+marks the first time sync and how long after the boot it came, which dates the
+undated records before it. An update leaves `OTA upload started`, `OTA image
+staged`, `OTA boot image switched` and, on the new firmware, `OTA image
+confirmed`. A planned restart waits up to 10 s for pending audit records to
+reach flash.
 
 Older firmware reads these records too: the slot keeps its version and
 checksum, so a downgrade lists them with an empty detail instead of

@@ -916,7 +916,8 @@ static void IRAM_ATTR tickOccupancyHook() {
   const BaseType_t core = xPortGetCoreID();
   if (core < 0 || core > 1) return;
   tickOccupancy[core].note(tickOccupancyEpoch.load(std::memory_order_relaxed),
-                           xTaskGetCurrentTaskHandle(), &tickOccupancyTaskName);
+                           xTaskGetCurrentTaskHandle(), &tickOccupancyTaskName,
+                           static_cast<uint32_t>(esp_timer_get_time()));
 }
 
 static bool registerTickOccupancyHooks() {

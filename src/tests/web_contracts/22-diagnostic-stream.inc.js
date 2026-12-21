@@ -131,7 +131,10 @@
   // on flash render with meaningful text; the UI adds a per-row viewer and a
   // full-log export backed by the text download endpoint.
   const diagnosticSrc = fs.readFileSync(path.join(sketchDir, 'web/js/diagnostic.js'), 'utf8');
-  assert(auditSrc.includes('formatAuditRecordDetail'),
+  const networkSrc = fs.readFileSync(path.join(sketchDir, 'OpenBrewByWeightNetwork.cpp'), 'utf8');
+  assert(auditSrc.includes('g_work->auditDetailJson(record)') &&
+      /auditDetailJson\([^{]*\{[^}]*formatAuditRecordDetail\(record, plain, AUDIT_DETAIL_BYTES\);\s*escapeJsonString\(plain, jsonItem/
+        .test(networkSrc),
       'the audit frame must serialize the composed record detail');
   assert(diagnosticSrc.includes('function toggleAuditDetail') &&
          diagnosticSrc.includes('auditDetailRow'),

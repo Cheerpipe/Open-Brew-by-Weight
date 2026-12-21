@@ -24,6 +24,7 @@ bool servicePowerManagement(bool physicalEdge = false,
   if (applyPowerProfile(desired, inputs.performanceBoost)) return true;
   platformClockReady = false;
   tripRelaySafety(RelaySafetyFault::INITIALIZATION_FAILED);
+  noteRestartCause(RestartCause::FAULT);
   requestSafeRestart();
   return false;
 }

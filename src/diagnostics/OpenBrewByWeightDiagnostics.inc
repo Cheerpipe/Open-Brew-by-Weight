@@ -794,18 +794,18 @@ void serialCliPrintAuditDump(const char *countArg) {
            static_cast<unsigned long>(losses.dropped),
            static_cast<unsigned long>(losses.rateLimited));
   serialCliReply(line);
-  static OPEN_BREW_BY_WEIGHT_PSRAM_BSS char detail[AUDIT_DETAIL_BYTES];
-  static OPEN_BREW_BY_WEIGHT_PSRAM_BSS char recordLine[AUDIT_DETAIL_BYTES + 96];
+  static OPEN_BREW_BY_WEIGHT_PSRAM_BSS char recordLine[160 + AUDIT_DETAIL_BYTES];
   visitNewestFirst([&](const AuditRecord &record) {
-    formatAuditRecordDetail(record, detail, sizeof(detail));
-    snprintf(recordLine, sizeof(recordLine),
-             "seq=%lu wall=%lu level=%s code=%s arg1=%ld arg2=%ld %s",
-             static_cast<unsigned long>(record.sequence),
-             static_cast<unsigned long>(record.wallSec),
-             logLevelName(static_cast<LogLevel>(record.level)),
-             debugCodeName(static_cast<DebugCode>(record.code)),
-             static_cast<long>(record.argument1),
-             static_cast<long>(record.argument2), detail);
+    const int used = snprintf(recordLine, sizeof(recordLine) - AUDIT_DETAIL_BYTES,
+                              "seq=%lu wall=%lu level=%s code=%s arg1=%ld arg2=%ld ",
+                              static_cast<unsigned long>(record.sequence),
+                              static_cast<unsigned long>(record.wallSec),
+                              logLevelName(static_cast<LogLevel>(record.level)),
+                              debugCodeName(static_cast<DebugCode>(record.code)),
+                              static_cast<long>(record.argument1),
+                              static_cast<long>(record.argument2));
+    if (used <= 0 || static_cast<size_t>(used) >= sizeof(recordLine) - AUDIT_DETAIL_BYTES) return;
+    formatAuditRecordDetail(record, recordLine + used, AUDIT_DETAIL_BYTES);
     serialCliReply(recordLine);
   });
 }
@@ -1047,6 +1047,7 @@ void dispatchSerialCliRequest(SerialCliRequest &request) {
     case SerialCliVerb::REBOOT: {
       WebCommand command;
       command.type = WebCommandType::RESTART;
+      noteRestartCause(RestartCause::USB_COMMAND);
       serialCliQueueCommand(command, request.verb);
       return;
     }
@@ -1354,6 +1355,7 @@ void completeBootRecovery(RecoveryOperation operation) {
     return;
   }
   recordResetUptime(millis(), true);
+  noteRestartCause(RestartCause::RECOVERY);
   esp_restart();
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(10));

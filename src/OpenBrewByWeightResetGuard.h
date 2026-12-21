@@ -19,6 +19,8 @@ constexpr uint32_t SAFETY_RELAY_OPEN_MARKER = 0x4F50454EUL;
 constexpr uint32_t SAFETY_RELAY_CLOSED_MARKER = 0x434C5344UL;
 constexpr uint32_t SAFETY_BOOT_LOOP_THRESHOLD = 3;
 constexpr uint32_t RESET_UPTIME_CHECKPOINT_INTERVAL_MS = 60000UL;
+constexpr uint32_t RESTART_CAUSE_MAGIC = 0x52435300UL;  // "RCS", cause in the low byte
+constexpr uint32_t RESET_REASON_SOFTWARE = 3;  // ESP_RST_SW
 struct SafetyResetRecord {
   uint32_t magic;
   uint32_t magicInverse;
@@ -41,6 +43,7 @@ struct SafetyResetSnapshot {
   uint32_t reasonCode = 0;
   // The chip's own reset cause (soc_reset_reason_t, CPU 0); 0 when unknown.
   uint8_t romReasonCode = 0;
+  RestartCause restartCause = RestartCause::NONE;  // software resets only
   uint32_t unsafeResetCount = 0;
   bool resetDuringClose = false;
   bool unsafeReset = false;
@@ -56,9 +59,11 @@ namespace detail {
 // provide the same one-instance semantics to header-only host harnesses.
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
 extern volatile SafetyResetRecord safetyResetRecord;
+extern volatile uint32_t restartCauseNote;
 extern uint32_t resetUptimeLastCheckpointMs;
 #else
 inline volatile SafetyResetRecord safetyResetRecord = {};
+inline volatile uint32_t restartCauseNote = 0;
 inline uint32_t resetUptimeLastCheckpointMs = 0;
 #endif
 
@@ -147,6 +152,21 @@ inline void recordResetUptime(uint32_t uptimeMs, bool force = false) {
   detail::resetUptimeLastCheckpointMs = uptimeMs;
 }
 
+// Diagnostic only, apart from the safety record: the last request before the
+// restart wins, and the next boot reads it once.
+inline void noteRestartCause(RestartCause cause) {
+  detail::restartCauseNote = RESTART_CAUSE_MAGIC | static_cast<uint32_t>(cause);
+}
+
+inline RestartCause takeRestartCause(uint32_t resetReasonCode) {
+  const uint32_t note = detail::restartCauseNote;
+  detail::restartCauseNote = 0;
+  const uint32_t cause = note ^ RESTART_CAUSE_MAGIC;
+  return resetReasonCode == RESET_REASON_SOFTWARE &&
+                 cause <= static_cast<uint32_t>(RestartCause::RECOVERY)
+             ? static_cast<RestartCause>(cause) : RestartCause::NONE;
+}
+
 inline uint32_t currentSafetyResetReasonCode() {
 #ifdef OPEN_BREW_BY_WEIGHT_HOST_TEST
   return hostSafetyResetReasonCode;
@@ -208,6 +228,7 @@ inline SafetyResetSnapshot beginSafetyResetGuard() {
       valid ? safetyResetRecord.unsafeResetCount : 0;
 
   snapshot.reasonCode = currentSafetyResetReasonCode();
+  snapshot.restartCause = takeRestartCause(snapshot.reasonCode);
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
   snapshot.romReasonCode = static_cast<uint8_t>(esp_rom_get_reset_reason(0));
 #endif

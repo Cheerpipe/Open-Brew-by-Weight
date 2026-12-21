@@ -663,6 +663,9 @@ void reachReadyFromBoot() {
   runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
   CHECK(stopperState == StopperState::READY);
   CHECK(!getRelaySafetySnapshot().closed);
+  // By now the worker, which host builds do not run, wrote the boot record.
+  TaskLockGuard lock(debugLogMutex);
+  auditLog.markFlushedThrough(auditLog.latestSequence());
 }
 
 uint32_t startCycle() {
@@ -3086,6 +3089,25 @@ void r20b_reset_history_keeps_reason_and_previous_uptime() {
   CHECK(reset.resetHistory[0].reasonCode == 4);
   CHECK(reset.resetHistory[0].uptimeMs == 123456);
   CHECK(reset.resetHistory[1].reasonCode == 1);
+}
+
+void r20i_restart_cause_survives_one_software_reset_only() {
+  resetHarness(false, false);
+  hostSafetyResetReasonCode = RESET_REASON_SOFTWARE;
+  noteRestartCause(RestartCause::ADMIN);
+  noteRestartCause(RestartCause::UPDATE);  // the last request wins
+  CHECK(beginSafetyResetGuard().restartCause == RestartCause::UPDATE);
+  CHECK(beginSafetyResetGuard().restartCause == RestartCause::NONE);
+  // A crash after the request is not the restart that was asked for.
+  noteRestartCause(RestartCause::SCHEDULED);
+  hostSafetyResetReasonCode = 4;
+  CHECK(beginSafetyResetGuard().restartCause == RestartCause::NONE);
+  // Undefined RTC memory names nothing.
+  hostSafetyResetReasonCode = RESET_REASON_SOFTWARE;
+  for (const uint32_t noise : {0U, 0xFFFFFFFFU, RESTART_CAUSE_MAGIC | 0x7FU}) {
+    detail::restartCauseNote = noise;
+    CHECK(beginSafetyResetGuard().restartCause == RestartCause::NONE);
+  }
 }
 
 void r20c_reset_uptime_checkpoint_is_no_more_frequent_than_one_minute() {
@@ -7868,6 +7890,29 @@ void r23e_crash_test_restart_waits_for_its_audit_record() {
   CHECK(maintenanceLease.active);
   CHECK(crashTestTake() == CrashTestMode::HARDWARE_WATCHDOG);
   CHECK(crashTestArmed() == CrashTestMode::NONE);
+}
+
+// The records behind a restart (here an update's) reach flash before the lease
+// pauses the flush; a store that cannot write holds it 10 s at most.
+void r23f_restart_waits_for_pending_audit_records() {
+  for (const bool storeReady : {true, false}) {
+    resetHarness(false, false);
+    reachReadyFromBoot();
+    hostAuditStoreStatus.state =
+        storeReady ? AuditStoreState::READY : AuditStoreState::IO_ERROR;
+    addDebugEvent(DebugCategory::NETWORK, DebugCode::OTA_FLASH_COMMITTED, 0x00020500);
+    WebCommand command;
+    command.type = WebCommandType::RESTART;
+    command.requestId = 81;
+    processWebCommand(command);
+    CHECK(plannedRestartHeld == storeReady && maintenanceLease.active == !storeReady);
+    if (!storeReady) continue;
+    runLoopAfter(9000);
+    CHECK(plannedRestartHeld && !maintenanceLease.active);
+    runLoopAfter(1000);
+    CHECK(!plannedRestartHeld && maintenanceLease.active);
+  }
+  hostAuditStoreStatus.state = AuditStoreState::READY;
 }
 
 // A paused shot-store image must be acknowledged before maintenance (factory
@@ -19279,9 +19324,30 @@ void h01_health_threshold_alerts_fire_once_per_crossing() {
   lastLoopAtMs = 7000;
   loopStackCapture.iterationStartedAtMs = 6999;
   captureLoopGapAudit(LoopGap{}, 0);
+  const auto stackMiss = [] {
+    return static_cast<LoopStackMiss>((healthIntervalGap.activity & GAP_STACK_MISS_MASK) >>
+                                      GAP_STACK_MISS_SHIFT);
+  };
   CHECK(healthIntervalStack.iterationStartedAtMs == 0);
+  CHECK(stackMiss() == LoopStackMiss::NONE);  // too short to expect a look
+  LoopGap longGap;
+  longGap.ms = 240;
+  captureLoopGapAudit(longGap, 0);
+  CHECK(stackMiss() == LoopStackMiss::NOT_SAMPLED);
+  longGap.delayUs = 200000;  // overslept in its own delay: nothing to look at
+  captureLoopGapAudit(longGap, 0);
+  CHECK(stackMiss() == LoopStackMiss::NONE);
+  // The health task's look at a loop it found running keeps that reason.
+  hostMillis = 7120;
+  controlIterationStartedAtMs.store(7000);
+  serviceLoopStackCapture();
+  controlIterationStartedAtMs.store(0);
+  captureLoopGapAudit(longGap, 0);
+  CHECK(stackMiss() == LoopStackMiss::RUNNING &&
+        healthIntervalStack.iterationStartedAtMs == 0);
   loopStackCapture = {7000, 150, {0, 2, {0x4037a1b0, 0x4201c0de}}};
   captureLoopGapAudit(LoopGap{}, 0);
+  CHECK(stackMiss() == LoopStackMiss::NONE);
   CHECK(healthIntervalStack.iterationStartedAtMs == 7000 &&
         healthIntervalStack.stack.frames[1] == 0x4201c0de);
   {
@@ -28680,6 +28746,7 @@ const TestCase testCases[] = {
     {"R19b", r19b_panic_boot_is_ready_for_webui_and_next_circuit_cycle},
     {"R20", r20_three_unsafe_resets_are_latched_as_a_boot_loop},
     {"R20b", r20b_reset_history_keeps_reason_and_previous_uptime},
+    {"R20i", r20i_restart_cause_survives_one_software_reset_only},
     {"R20c", r20c_reset_uptime_checkpoint_is_no_more_frequent_than_one_minute},
     {"R20d", r20d_clear_reset_history_keeps_current_reset_reason},
     {"R20e", r20e_uptime_forced_invalid_and_wrapped_checkpoints},
@@ -28692,6 +28759,7 @@ const TestCase testCases[] = {
     {"R23b", r23b_maintenance_waits_for_shot_store_persist},
     {"R23d", r23d_restart_waits_for_unpersisted_shot_records},
     {"R23e", r23e_crash_test_restart_waits_for_its_audit_record},
+    {"R23f", r23f_restart_waits_for_pending_audit_records},
     {"R23c", r23c_la_marzocco_settings_save_without_a_lease},
     {"R24", r24_web_control_is_available_without_session_owner},
     {"R25", r25_critical_scale_mailbox_never_blocks_and_keeps_latest},

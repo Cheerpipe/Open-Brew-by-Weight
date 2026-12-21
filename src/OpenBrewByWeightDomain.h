@@ -2233,11 +2233,12 @@ enum class DebugCode : uint8_t {
   HEALTH_LOOP_GAP_EPISODE,
   CRASH_CAPTURE,  // OpenBrewByWeightLoopGapAudit.h layout 4; arg1: crashed bootId, arg2: PC
   CRASH_TEST,    // Admin armed a deliberate crash; arg1: CrashTestMode
-  HEALTH_LOOP_GAP_STACK  // Layout 6, after HEALTH_LOOP_GAP; arg1: gap ms, arg2: blocked ms
+  HEALTH_LOOP_GAP_STACK,  // Layout 6, after HEALTH_LOOP_GAP; arg1: gap ms, arg2: blocked ms
+  BOOT_CLOCK_SET  // First sync of a boot that began without a clock; arg1: bootId, arg2: uptime s
 };
 // Codes in use; a code appended above must move this (asserted after
 // debugCodeName).
-constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::HEALTH_LOOP_GAP_STACK) + 1U;
+constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::BOOT_CLOCK_SET) + 1U;
 
 enum class ScheduledRestartCause : uint8_t {
   NONE = 0,
@@ -2781,6 +2782,7 @@ constexpr const char *debugCodeName(DebugCode code) {
       return "workflow NVS persist failed";
     case DebugCode::BOOT_BANNER: return "firmware boot";
     case DebugCode::BOOT_RESET_REASON: return "reset reason";
+    case DebugCode::BOOT_CLOCK_SET: return "clock set";
     case DebugCode::BOOT_SUBSYSTEM: return "boot subsystem";
     case DebugCode::BOOT_RUNTIME_CONFIG: return "runtime config loaded";
     case DebugCode::BOOT_READY: return "boot ready";
@@ -3002,6 +3004,10 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
       return true;
     case DebugCode::BOOT_BANNER:
       snprintf(message, capacity, "firmware boot (bootId=%ld)", static_cast<long>(event.argument1));
+      return true;
+    case DebugCode::BOOT_CLOCK_SET:
+      snprintf(message, capacity, "clock set %ld s after boot %ld",
+               static_cast<long>(event.argument2), static_cast<long>(event.argument1));
       return true;
     case DebugCode::BOOT_RESET_REASON:
       formatResetReasonLine(event.argument1, event.argument2, message, capacity);

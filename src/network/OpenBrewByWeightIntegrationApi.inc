@@ -614,6 +614,7 @@ esp_err_t OpenBrewByWeightNetwork::integrationHandler(httpd_req_t *request) {
     if (!parsed)
       return sendError(request, STATUS_BAD_REQUEST, "INVALID_REQUEST"_api,
                        nullptr, "RESTART_REQUIRES_EMPTY_OBJECT"_api);
+    noteRestartCause(RestartCause::INTEGRATION);
     return self.enqueueAcceptedCommand(request, WebCommandType::RESTART, false,
                                   "RESTART_QUEUE_BUSY"_api, "\"apiVersion\":1");
   }

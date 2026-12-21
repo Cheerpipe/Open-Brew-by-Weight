@@ -7,7 +7,8 @@ namespace openbrewbyweight {
 
 // Work that can stall the control loop from another task, marked by its only
 // writer so a loop-gap record can say what overlapped the gap. Bits 0-7 are
-// these overlap marks; bits 8-15 are states the loop reads at capture.
+// these overlap marks; bits 8-15 are states the loop reads at capture (10-12
+// hold a LoopStackMiss, see OpenBrewByWeightLoopGapAudit.h).
 // Persisted bit positions: never renumber.
 constexpr uint16_t GAP_ACTIVITY_FLASH_IO = 1U << 0;
 constexpr uint16_t GAP_ACTIVITY_AUDIT_APPEND = 1U << 1;
@@ -15,11 +16,12 @@ constexpr uint16_t GAP_ACTIVITY_HEAP_WALK = 1U << 2;
 constexpr uint16_t GAP_ACTIVITY_TASK_SNAPSHOT = 1U << 3;
 // A full OTA image verification: ESP-IDF blocks every flash write meanwhile.
 constexpr uint16_t GAP_ACTIVITY_OTA_VERIFY = 1U << 4;
+constexpr uint16_t GAP_ACTIVITY_OTA_WRITE = 1U << 5;  // one erased and written sector
 constexpr uint16_t GAP_ACTIVITY_PROFILER_SESSION = 1U << 8;
 constexpr uint16_t GAP_ACTIVITY_HUNT_SESSION = 1U << 9;
 
 enum class GapActivity : uint8_t {
-  FLASH_IO, AUDIT_APPEND, HEAP_WALK, TASK_SNAPSHOT, OTA_VERIFY, COUNT
+  FLASH_IO, AUDIT_APPEND, HEAP_WALK, TASK_SNAPSHOT, OTA_VERIFY, OTA_WRITE, COUNT
 };
 
 // heldSinceMs is nonzero while held and releasedAtMs is the last release;

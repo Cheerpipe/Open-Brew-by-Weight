@@ -191,6 +191,16 @@ struct NetworkWorkBuf {
   // latch ring itself (64 records), so one array serves every page.
   static constexpr size_t kAuditBatchSize = AUDIT_RECORD_CAPACITY;
   AuditRecord auditBatch[kAuditBatchSize]{};
+  // One record's detail, escaped at the start of the item scratch from the
+  // plain text at its end: escaping can take six times the size, and neither
+  // fits the httpd stack.
+  const char *auditDetailJson(const AuditRecord &record) {
+    static_assert(kJsonItem >= 7 * AUDIT_DETAIL_BYTES, "the plain and escaped detail overlap");
+    char *const plain = jsonItem + kJsonItem - AUDIT_DETAIL_BYTES;
+    formatAuditRecordDetail(record, plain, AUDIT_DETAIL_BYTES);
+    escapeJsonString(plain, jsonItem, 6 * AUDIT_DETAIL_BYTES);
+    return jsonItem;
+  }
   DebugLogReadMetadata logMetadata{};
   UiStreamFingerprints uiFingerprints[UI_STREAM_SESSIONS]{};
   // Rollback copy of one session's Home, shot-card and Settings fingerprints

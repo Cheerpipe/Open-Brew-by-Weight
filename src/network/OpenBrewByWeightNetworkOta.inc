@@ -774,7 +774,9 @@ esp_err_t OpenBrewByWeightNetwork::auditLogExportHandler(httpd_req_t *request) {
       sink.linef("# when (unset = clock not synchronized at capture)"
                  "\tlevel\tcategory\tevent\tdetail");
   // Eight records per page keep the httpd stack flat now that a record can
-  // carry an extension and its detail runs longer.
+  // carry an extension; the line, which holds the longest detail, stays off it
+  // (only the httpd task runs this handler).
+  static OPEN_BREW_BY_WEIGHT_PSRAM_BSS char line[AUDIT_EXPORT_LINE_BYTES];
   AuditRecord batch[8];
   uint32_t after = 0;
   while (ok) {
@@ -783,7 +785,6 @@ esp_err_t OpenBrewByWeightNetwork::auditLogExportHandler(httpd_req_t *request) {
     if (count == 0) break;
     for (size_t index = 0; ok && index < count; ++index) {
       const AuditRecord &record = batch[index];
-      char line[AUDIT_EXPORT_LINE_BYTES];
       const size_t length = formatAuditExportLine(record, line, sizeof(line));
       ok = length != 0 && sink.line(line, length);
       after = record.sequence;
@@ -1189,6 +1190,7 @@ esp_err_t OpenBrewByWeightNetwork::otaSessionWork(httpd_req_t *request) {
   OpenBrewByWeightOta &ota = OpenBrewByWeightOta::instance();
   self.beginOwnedHeapLifecycle(self.otaHeap_,
                                HeapLifecycleEvent::OTA_SESSION_BEGIN);
+  const OtaPublishedState before = OpenBrewByWeightOta::publishedState();
   const OtaResult result = ota.createSession(identity, millis());
   self.finishOwnedHeapLifecycle(
       self.otaHeap_, result == OtaResult::OK ? HeapLifecycleResult::SUCCESS
@@ -1198,6 +1200,10 @@ esp_err_t OpenBrewByWeightNetwork::otaSessionWork(httpd_req_t *request) {
                      ApiToken::named(otaResultName(result)), nullptr,
                      ApiToken::named(otaResultName(result)));
   }
+  // A client that reconnects to its own session starts nothing.
+  if (!before.busy && !before.imagePending)
+    self.log(DebugCategory::NETWORK, DebugCode::OTA_UPLOAD_STARTED,
+             static_cast<int32_t>(identity.size / 1024U));
   return self.sendOtaSnapshot(request, STATUS_OK);
 }
 
@@ -1328,6 +1334,7 @@ esp_err_t OpenBrewByWeightNetwork::otaFlashWork(httpd_req_t *request) {
              static_cast<int32_t>(staged.packed));
   }
 
+  noteRestartCause(RestartCause::UPDATE);
   // The restart runs through the ordinary maintenance lease after the shot
   // (if any) ends. The control task will not open K1 to make way for it.
   WebCommand command;
@@ -1411,6 +1418,7 @@ void OpenBrewByWeightNetwork::serviceOtaRollback(uint32_t now) {
   log(DebugCategory::NETWORK, DebugCode::OTA_ROLLBACK_ARMED,
       static_cast<int32_t>(now / 1000U));
   actionLog("ota: no Web UI after the update; rolling back on restart");
+  noteRestartCause(RestartCause::ROLLBACK);
   otaRollbackRestartPending_ = true;
   restartPending_ = true;
   restartRequestedAtMs_ = now;

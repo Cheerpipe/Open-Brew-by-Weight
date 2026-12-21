@@ -363,6 +363,7 @@ with the machine circuit isolated before the first smooth-cut release.
 | SR-03 | Keep brewing (or keep the paddle held) from the restart time until 30 minutes past it. | No restart; the audit log shows *scheduled restart skipped* with reason `shot`, and the status returns to the next day's time. |
 | SR-04 | Set the restart time two minutes ahead and power-cycle the controller one minute before it. Separately, set it five minutes ahead, power-cycle with Wi-Fi off, and turn Wi-Fi back on ten minutes after the restart time. | Neither case restarts. The first logs a `recent_boot` skip; the second shows "Waiting for the internet clock" until NTP syncs, then plans the next day without restarting. |
 | SR-05 | Upload a firmware image and leave it staged across the restart time; then install it with **Flash and restart** shortly before the restart time. | No scheduled restart while the image is staged or before the new firmware confirms itself; the update's own restart replaces it and no second restart follows in the same window. |
+| SR-06 | Install an update over Wi-Fi, press **Restart** in Admin once it is confirmed, then power-cycle the controller. Download the audit log after each. | The update leaves *OTA upload started*, *OTA image staged*, *OTA boot image switched* and, on the new firmware, *OTA image confirmed*. Its *firmware boot* row carries a date and `firmware update`; the second one says `requested in Admin`. After the power cut the boot row has no date, and a *clock set* row follows with that boot's number. |
 
 ## Recovery
 

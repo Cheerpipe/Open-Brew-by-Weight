@@ -30,14 +30,22 @@ constexpr DebugCode AUDIT_WARNING_ALLOWLIST[] = {
     DebugCode::SAFETY_LOCKOUT_ACTIVE,
     DebugCode::CIRCUIT_ARM_FAILED,
     DebugCode::INITIALIZATION_FAILED,
-    DebugCode::OTA_UPLOAD_STARTED,
-    DebugCode::OTA_IMAGE_STAGED,
     DebugCode::OTA_UPLOAD_REJECTED,
-    DebugCode::OTA_FLASH_COMMITTED,
     DebugCode::OTA_ROLLBACK_ARMED,
     DebugCode::OTA_ROLLBACK_FAILED,
     DebugCode::SCHEDULED_RESTART_FIRED,
     DebugCode::SCHEDULED_RESTART_SKIPPED,
+};
+
+// Milestones that date and explain the records around them: each boot and the
+// steps of an update. They are ordinary INFO events, a few per boot at most.
+constexpr DebugCode AUDIT_MILESTONES[] = {
+    DebugCode::BOOT_BANNER,
+    DebugCode::BOOT_CLOCK_SET,
+    DebugCode::OTA_UPLOAD_STARTED,
+    DebugCode::OTA_IMAGE_STAGED,
+    DebugCode::OTA_FLASH_COMMITTED,
+    DebugCode::OTA_IMAGE_CONFIRMED,
 };
 
 // Rare DEBUG events admitted only during an opt-in verbose audit session:
@@ -71,14 +79,19 @@ static_assert(auditListHasNoDuplicates(
                   sizeof(AUDIT_WARNING_ALLOWLIST) / sizeof(DebugCode)),
               "audit WARNING allowlist must not repeat a code");
 static_assert(auditListHasNoDuplicates(
+                  AUDIT_MILESTONES, sizeof(AUDIT_MILESTONES) / sizeof(DebugCode)),
+              "audit milestones must not repeat a code");
+static_assert(auditListHasNoDuplicates(
                   AUDIT_VERBOSE_ALLOWLIST,
                   sizeof(AUDIT_VERBOSE_ALLOWLIST) / sizeof(DebugCode)),
               "audit verbose allowlist must not repeat a code");
 
 constexpr bool auditWorthy(LogLevel level, DebugCode code, bool verbose = false) {
   if (level == LogLevel::ERROR || level == LogLevel::CRITICAL) return true;
-  // One record per boot marks the firmware and restart behind later records.
-  if (code == DebugCode::BOOT_BANNER && level != LogLevel::NONE) return true;
+  if (level != LogLevel::NONE &&
+      auditListed(AUDIT_MILESTONES, sizeof(AUDIT_MILESTONES) / sizeof(DebugCode), code)) {
+    return true;
+  }
   if (level == LogLevel::WARNING &&
       auditListed(AUDIT_WARNING_ALLOWLIST,
                   sizeof(AUDIT_WARNING_ALLOWLIST) / sizeof(DebugCode), code)) {

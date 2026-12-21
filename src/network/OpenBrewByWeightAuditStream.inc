@@ -44,11 +44,7 @@ bool OpenBrewByWeightNetwork::sendAuditDiagFrame(UiStreamSession &session,
     // the field stays `text` so the frame shape and its closer are unchanged.
     // The sequence keeps identical records distinct for the page's change
     // detection; uptime and raw arguments stay in the text export.
-    // The escaped text goes to the PSRAM item scratch, not the httpd stack.
-    char detail[AUDIT_DETAIL_BYTES];
-    char *const safeDetail = g_work->jsonItem;
-    formatAuditRecordDetail(record, detail, sizeof(detail));
-    escapeJsonString(detail, safeDetail, sizeof(detail) * 6);
+    const char *const safeDetail = g_work->auditDetailJson(record);
     if (!statusJsonAppend(&used,
             "%s{\"sequence\":%lu,\"wallSec\":%lu,"
             "\"level\":\"%s\",\"category\":\"%s\",\"code\":\"%s\","

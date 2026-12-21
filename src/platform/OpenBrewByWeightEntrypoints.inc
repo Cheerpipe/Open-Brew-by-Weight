@@ -163,9 +163,10 @@ void serviceScaleProfiler(uint32_t now) {
 // way esp_backtrace_print_all_tasks() reads other tasks, but without stalling
 // core 1: memory reads only, each frame checked before use, and the read
 // counts only if the loop is still blocked, in the iteration that began at
-// `started`, with the same saved stack pointer afterwards.
+// `started`, with the same saved stack pointer afterwards. Returns why there
+// is no read, NONE when there is.
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
-bool readBlockedLoopStack(uint32_t started, LoopStackAudit &out) {
+LoopStackMiss readBlockedLoopStack(uint32_t started, LoopStackAudit &out) {
   const auto blockedTop = []() -> const void * {
     TaskSnapshot_t snapshot = {};
     return eTaskGetState(controlTaskHandle) == eBlocked &&
@@ -173,8 +174,13 @@ bool readBlockedLoopStack(uint32_t started, LoopStackAudit &out) {
                ? snapshot.pxTopOfStack : nullptr;
   };
   out = LoopStackAudit{};
-  const void *top = controlTaskHandle != nullptr ? blockedTop() : nullptr;
-  if (top == nullptr || !esp_stack_ptr_is_sane(reinterpret_cast<uint32_t>(top))) return false;
+  if (controlTaskHandle == nullptr) return LoopStackMiss::UNREADABLE;
+  const eTaskState state = eTaskGetState(controlTaskHandle);
+  if (state == eRunning) return LoopStackMiss::RUNNING;
+  if (state == eReady) return LoopStackMiss::READY;
+  const void *top = blockedTop();
+  if (top == nullptr || !esp_stack_ptr_is_sane(reinterpret_cast<uint32_t>(top)))
+    return LoopStackMiss::UNREADABLE;
   const XtExcFrame *saved = static_cast<const XtExcFrame *>(top);
   esp_backtrace_frame_t frame = {static_cast<uint32_t>(saved->pc),
                                  static_cast<uint32_t>(saved->a1),
@@ -189,25 +195,27 @@ bool readBlockedLoopStack(uint32_t started, LoopStackAudit &out) {
   }
   if (!sane) out.flags |= CRASH_FLAG_CORRUPT;
   return out.count > 0 && blockedTop() == top &&
-         controlIterationStartedAtMs.load(std::memory_order_acquire) == started;
+                 controlIterationStartedAtMs.load(std::memory_order_acquire) == started
+             ? LoopStackMiss::NONE : LoopStackMiss::UNREADABLE;
 }
 #else
-bool readBlockedLoopStack(uint32_t, LoopStackAudit &) { return false; }
+LoopStackMiss readBlockedLoopStack(uint32_t, LoopStackAudit &) { return LoopStackMiss::RUNNING; }
 #endif
 
 // Health task: one read per blocked iteration, LOOP_STACK_CAPTURE_MS into it,
 // so the 100 ms task period still catches a loop that blocks past the
-// 200 ms limit.
+// 200 ms limit. A look that reads nothing keeps its reason and is repeated.
 constexpr uint32_t LOOP_STACK_CAPTURE_MS = 100;
 void serviceLoopStackCapture() {
   const uint32_t started = controlIterationStartedAtMs.load(std::memory_order_acquire);
   if (started == 0 || elapsedMs(started) < LOOP_STACK_CAPTURE_MS) return;
   {
     TaskLockGuard lock(loopStackMutex);
-    if (loopStackCapture.iterationStartedAtMs == started) return;
+    if (loopStackCapture.iterationStartedAtMs == started &&
+        loopStackCapture.miss == LoopStackMiss::NONE) return;
   }
   LoopStackCapture capture;
-  if (!readBlockedLoopStack(started, capture.stack)) return;
+  capture.miss = readBlockedLoopStack(started, capture.stack);
   capture.iterationStartedAtMs = started;
   capture.elapsedMs = elapsedMs(started);
   TaskLockGuard lock(loopStackMutex);
@@ -328,6 +336,7 @@ void receiveHealthWorkerSample() {
   if (healthSnapshotValid && sample.restartRequested && !healthHeapRestartLatched &&
       controlAllowsConfigurationNow() && !relayCircuitClosed()) {
     healthHeapRestartLatched = true;
+    noteRestartCause(RestartCause::LOW_MEMORY);
     addDebugEvent(DebugCategory::SYSTEM, DebugCode::HEALTH_HEAP_RESTART,
                   static_cast<int32_t>(freeHeapBytes),
                   static_cast<int32_t>(largestFreeHeapBlockBytes));
@@ -383,6 +392,13 @@ void setup() {
 #endif
   safetyResetStatus = beginSafetyResetGuard();
   restoreLastWords(safetyResetStatus.reasonCode);
+#ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
+  // Power-on and brownout lose the RTC; the other resets keep its NTP time, so
+  // the boot's own records carry a date. NTP confirms it once Wi-Fi is up.
+  const esp_reset_reason_t reset = esp_reset_reason();
+  if (reset != ESP_RST_POWERON && reset != ESP_RST_BROWNOUT && reset != ESP_RST_UNKNOWN)
+    g_wallClock.resume({millis(), static_cast<uint32_t>(time(nullptr))});
+#endif
 
   if (SPEAKER_PRESENT) {
     localBuzzer.begin(BUZZER_GPIO);
@@ -567,7 +583,8 @@ void startAfterBootRecovery() {
   logEmit(safetyResetStatus.unsafeReset ? LogLevel::WARNING : LogLevel::INFO,
           DebugCategory::BOOT, DebugCode::BOOT_RESET_REASON,
           static_cast<int32_t>((safetyResetStatus.reasonCode & 0xFFU) |
-                               (uint32_t(safetyResetStatus.romReasonCode) << 8)),
+                               (uint32_t(safetyResetStatus.romReasonCode) << 8) |
+                               (uint32_t(safetyResetStatus.restartCause) << 16)),
           safetyResetUptimeSec(safetyResetStatus));
   logEmit(relaySafetyTimersReady ? LogLevel::INFO : LogLevel::CRITICAL,
           DebugCategory::BOOT, DebugCode::BOOT_SUBSYSTEM,
@@ -944,9 +961,15 @@ void serviceHealthThresholdAlerts(uint32_t intervalMaxGapMs) {
 // rises, never on an ordinary iteration.
 void captureLoopGapAudit(const LoopGap &gap, uint32_t epoch) {
   healthIntervalStack = LoopStackCapture{};
+  // The health task owes a look at every iteration this long; a gap spent in
+  // the loop's own delay has none to explain.
+  LoopStackMiss stackMiss = gap.ms >= gap.delayUs / 1000U + 2 * LOOP_STACK_CAPTURE_MS
+                                ? LoopStackMiss::NOT_SAMPLED : LoopStackMiss::NONE;
   if (loopStackMutex.tryLock()) {  // never waits behind the health task
-    if (loopStackCapture.iterationStartedAtMs == lastLoopAtMs)
-      healthIntervalStack = loopStackCapture;
+    if (loopStackCapture.iterationStartedAtMs == lastLoopAtMs) {
+      stackMiss = loopStackCapture.miss;
+      if (stackMiss == LoopStackMiss::NONE) healthIntervalStack = loopStackCapture;
+    }
     loopStackMutex.unlock();
   }
   LoopGapAudit &out = healthIntervalGap;
@@ -962,10 +985,14 @@ void captureLoopGapAudit(const LoopGap &gap, uint32_t epoch) {
     out.core0TaskMs = core0.topTicks;
     out.core1Task = core1.topTask;
     out.core1TaskMs = core1.topTicks;
-    // One tick per millisecond per core: fewer means that core's tick
-    // interrupt was masked (a long critical section or a flash operation).
-    out.core0MissedTicks4ms = saturate8(gap.ms > core0.ticks ? (gap.ms - core0.ticks) / 4U : 0U);
-    out.core1MissedTicks4ms = saturate8(gap.ms > core1.ticks ? (gap.ms - core1.ticks) / 4U : 0U);
+    // One tick per millisecond per core: a tick replayed late, or not here
+    // yet, means that core's tick interrupt was masked (a long critical
+    // section or a flash operation).
+    const auto missed4ms = [&gap](const TickOccupancySummary &core) {
+      return saturate8((core.replayed + (gap.ms > core.ticks ? gap.ms - core.ticks : 0U)) / 4U);
+    };
+    out.core0MissedTicks4ms = missed4ms(core0);
+    out.core1MissedTicks4ms = missed4ms(core1);
   }
   out.powerProfile = static_cast<uint8_t>(powerAppliedProfile.load(std::memory_order_relaxed));
   out.cpuMhz = saturate8(cpuFrequencyMhz());
@@ -974,6 +1001,7 @@ void captureLoopGapAudit(const LoopGap &gap, uint32_t epoch) {
   for (uint8_t i = 0; i < GAP_TOP_PHASES; ++i) out.phase100us[i] = saturate16(phaseUs[i] / 100U);
   out.activity = static_cast<uint16_t>(
       gapActivitiesSince(lastLoopAtMs) |
+      (static_cast<uint16_t>(stackMiss) << GAP_STACK_MISS_SHIFT) |
       (loopPhaseProfiler.active() ? GAP_ACTIVITY_PROFILER_SESSION : 0U) |
       (auditVerboseActive() ? GAP_ACTIVITY_HUNT_SESSION : 0U));
   const struct {
@@ -1040,7 +1068,9 @@ void emitBootAuditRecord() {
   BootAudit boot;
   copyCString(boot.version, sizeof(boot.version), FW_VERSION);
   copyCString(boot.machine, sizeof(boot.machine), FW_MACHINE_COMPAT);
-  boot.resetReason = saturate8(safetyResetStatus.reasonCode);
+  boot.resetReason = static_cast<uint8_t>(
+      (safetyResetStatus.reasonCode & 0x0FU) |
+      static_cast<uint32_t>(safetyResetStatus.restartCause) << 4);
   boot.settings = static_cast<uint8_t>(
       (safetyResetStatus.romReasonCode & BOOT_AUDIT_ROM_REASON_MASK) |
       (runtimeConfig.idlePowerSavingEnabled ? GAP_CONTEXT_IDLE_SAVING : 0U) |
@@ -1128,6 +1158,7 @@ void loop() {
         (!session.active && !cleaning.active() && !relayCircuitClosed())) {
       machineRequestStop();
       serviceSafetyHeartbeat(false);
+      if (faultRestart) noteRestartCause(RestartCause::FAULT);
 #ifndef OPEN_BREW_BY_WEIGHT_HOST_TEST
       recordResetUptime(millis(), true);
       // An Admin crash test replaces a planned restart, never a fault one.

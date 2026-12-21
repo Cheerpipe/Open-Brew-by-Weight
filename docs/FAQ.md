@@ -502,11 +502,15 @@ shows what happened in plain words (for example how low the memory fell or
 which task held a lock too long), and tapping a row unfolds the complete
 detail; a slow control-loop entry also names the CPU speed, the tasks that
 held each core and what the controller was doing at that moment, and each
-restart adds a `firmware boot` row with the version, the reset reason (with
-the chip's own reset cause in parentheses) and how
-long the previous run lasted, to the minute. Phone screens leave out the level column; the unfolded detail still
-shows it. A missing time means the device clock was not yet synchronized when it
-happened. **Download**
+restart adds a `firmware boot` row with the version, the reset reason, what
+asked for the restart (a firmware update, the Restart button, low memory and so
+on, with the chip's own reset cause in parentheses) and how
+long the previous run lasted, to the minute. A firmware update also adds a row
+for each step: upload started, image staged, boot image switched and image
+confirmed. Phone screens leave out the level column; the unfolded detail still
+shows it. A missing time means the device clock was not yet set, as happens
+after a power cut; the next `clock set` row tells you when that start was.
+**Download**
 saves the whole saved log as a text file, and **Delete** there (or the
 `AUDIT_CLEAR` USB command) removes the records permanently. When a problem is
 actively being hunted, **Hunt 30 m** admits a few extra debug events into the

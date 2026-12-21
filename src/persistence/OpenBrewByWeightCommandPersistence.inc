@@ -201,6 +201,16 @@ bool persistentConfigurationMutationAllowed(const WebCommand &command) {
          webCommandAllowsUnsafeConfiguration(command);
 }
 
+// The lease that carries a restart pauses the audit flush, so the records that
+// explain the restart are written first; a store that cannot write never holds
+// it for long.
+bool auditHoldsRestart(uint32_t sinceMs) {
+  if (elapsedMs(sinceMs) >= 10000 || auditStoreStatus().state != AuditStoreState::READY)
+    return false;
+  TaskLockGuard lock(debugLogMutex);
+  return auditLog.hasPending();
+}
+
 // A planned restart waits for the shot to end and, for a bounded time, for
 // its drip-delayed finalize and shot stores to reach flash, so a restart
 // right after a shot keeps it. A failing store never holds it.
@@ -214,11 +224,10 @@ bool plannedRestartMustWait() {
     return false;
   }
   if (pendingFinalize.pending) return true;
-  if (crashTestArmed() != CrashTestMode::NONE) {
-    // Its CRASH_TEST record must be durable first; the lease pauses the flush.
-    TaskLockGuard lock(debugLogMutex);
-    if (auditLog.hasPending()) return true;
-  }
+  // A scheduled restart waited in its planner already.
+  const bool scheduled = scheduledRestartRequestId != 0 &&
+                         pendingPlannedRestart.requestId == scheduledRestartRequestId;
+  if (!scheduled && auditHoldsRestart(plannedRestartHeldAtMs)) return true;
   TaskLockGuard lock(shotStoreMutex);
   return shotLog.dirty() || shotCurvesSavePending() || historyLog.dirty() ||
          lastShotNvsDirty;
@@ -278,10 +287,8 @@ void serviceScheduledRestart() {
     }
   }
   if (scheduledRestartPlanner.state() != ScheduledRestartState::FIRING) return;
-  if (elapsedMs(scheduledRestartFiredAtMs) < 10000) {
-    TaskLockGuard lock(debugLogMutex);
-    if (auditLog.hasPending()) return;
-  }
+  if (auditHoldsRestart(scheduledRestartFiredAtMs)) return;
+  noteRestartCause(RestartCause::SCHEDULED);
   WebCommand restart;
   restart.type = WebCommandType::RESTART;
   restart.requestId = nextInternalRequestId++;

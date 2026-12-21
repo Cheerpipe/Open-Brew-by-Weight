@@ -675,6 +675,7 @@ void OpenBrewByWeightNetwork::startStation(const NetworkSettingsSnapshot &settin
 
 // The same idle-safe restart as the Restart button: a pour finishes first.
 void OpenBrewByWeightNetwork::requestSetupRestart() {
+  noteRestartCause(RestartCause::SETTINGS);
   WebCommand restart;
   restart.type = WebCommandType::RESTART;
   restart.requestId = allocateRequestId();
