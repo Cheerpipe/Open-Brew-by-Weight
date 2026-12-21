@@ -1488,7 +1488,9 @@ function renderAuditPage() {
     page = auditItems.slice(start, start + AUDIT_PAGE_SIZE);
   for (const item of page) {
     const row = body.insertRow();
-    row.className = "auditRow";
+    // Milestones (info, and debug from a hunt) date and explain the faults
+    // around them: muted, so warnings and errors stand out.
+    row.className = ["info", "debug"].includes(item.level) ? "auditRow auditContext" : "auditRow";
     row.tabIndex = 0;
     row.title = __WEBUI_TEXT__("diagnostic.audit_view");
     const toggle = () => toggleAuditDetail(row, item);

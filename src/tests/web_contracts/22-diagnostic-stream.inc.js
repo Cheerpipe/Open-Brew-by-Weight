@@ -145,6 +145,8 @@
          codeIncludes(diagnosticSrc, '[auditTime(item.wallSec), item.level, item.code, headline]') &&
          codeIncludes(diagnosticSrc, '": " + (item.text || "—")'),
       'audit rows must show the headline and keep the full text in the detail');
+  assert(codeIncludes(diagnosticSrc, '["info", "debug"].includes(item.level) ? "auditRow auditContext" : "auditRow"'),
+      'audit milestone rows must be muted so faults stand out');
   assert(partialHtml.diagnostic.includes('id="auditExportButton"') &&
          codeIncludes(diagnosticSrc, "R.apiBinary(\"/api/v1/diagnostic/audit\")"),
       'the audit export must download the full text log');

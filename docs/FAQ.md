@@ -519,8 +519,9 @@ long the previous run lasted, to the minute. A firmware update also adds a row
 for each step: upload started, image staged, boot image switched and image
 confirmed. On a connected La Marzocco, rows also date each time the machine
 turned on or went to standby, what caused it, and each return after losing its
-connection. Phone screens leave out the level column; the unfolded detail still
-shows it. A missing time means the device clock was not yet set, as happens
+connection. These context rows appear in a lighter color, so warnings and errors
+stand out at a glance. Phone screens leave out the level column; the unfolded
+detail still shows it. A missing time means the device clock was not yet set, as happens
 after a power cut; the next `clock set` row tells you when that start was.
 **Download**
 saves the whole saved log as a text file, and **Delete** there (or the

@@ -56,6 +56,10 @@
   cursor: pointer;
 }
 
+#auditTable .auditContext td {
+  color: var(--mu);
+}
+
 #auditTable .auditDetailRow td {
   white-space: normal;
   color: var(--mu);
