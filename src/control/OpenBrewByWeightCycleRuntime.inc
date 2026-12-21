@@ -788,8 +788,10 @@ float postStopFinalWeightG(const PendingShotFinalize &pending,
 // last trusted weight by more than the rate at the stop times that weight's
 // age: the last accepted reading until the tail settles, then its highest
 // median, which trails the cup by at most the ring's coverage. Unbounded
-// without a rate that describes the flow at the stop.
+// without a rate that describes the flow at the stop. Once the hold has noted
+// a settle no flow is left to allow for; a hand taking the cup presses first.
 float postStopCeilingG(const PendingShotFinalize &pending, uint32_t atMs) {
+  if (pending.dripSettles > 0) return pending.tailSettledG + bbwEwma::DRIP_PHYSICS_ALLOWANCE_G;
   if (!pending.lastKnownWeightValid || pending.tailRateX100 <= 0) {
     return INFINITY;
   }

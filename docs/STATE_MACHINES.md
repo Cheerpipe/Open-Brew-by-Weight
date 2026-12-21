@@ -170,8 +170,10 @@ more than 2 g below the weight at the stop and no higher than a drip ceiling:
 the last trusted weight, plus the flow estimate at the stop times that
 weight's age, plus 0.5 g. Until the ring first fills, the trusted weight is the
 last accepted in-shot reading, aged from one cut lead (τ) before it;
-afterwards it is the ring's highest median at a fixed 1 s age. The ceiling
-applies only when the flow estimate describes the flow at the stop: valid,
+afterwards it is the ring's highest median at a fixed 1 s age. Once the hold
+has noted a settle, the ceiling is that median plus 0.5 g alone, whatever the
+flow estimate: the press of a hand taking the cup is not drip. Before that, the
+ceiling applies only when the flow estimate describes the flow at the stop: valid,
 between the 0.3 g/s prediction minimum and the 4 g/s clamp, no channeling, a
 full 3 s estimator window after the first drop, and a last accepted reading no
 older than 1 s. A refused reading leaves a segment break in the curve and a

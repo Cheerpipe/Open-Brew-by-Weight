@@ -24440,6 +24440,30 @@ void cd07_slow_last_step_keeps_the_hold_until_the_cup_leaves() {
   }
 }
 
+void cd08_settled_ceiling_refuses_the_press_before_a_lift() {
+  // Field recording (2026-12-21, shot 191): a hand taking the cup 12 s after
+  // the stop reads 36.5 g and 38.1 g over a settled 35.9 g before it climbs
+  // further. Neither is coffee, with or without a rate at the stop.
+  for (const int32_t rateX100 : {2000, 0}) {
+    startDripHold(false);
+    pendingFinalize.tailRateX100 = rateX100;
+    for (int i = 0; i <= 11; ++i) feedDripHold(34.8f + 0.1f * static_cast<float>(i));
+    for (int i = 0; i < 13; ++i) feedDripHold(35.8f);
+    CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 1);
+    // A late creep is still coffee, and the ceiling follows it.
+    for (int i = 0; i < 6; ++i) feedDripHold(35.9f);
+    CHECK(fabsf(postStopCeilingG(pendingFinalize, hostMillis) - 36.4f) < 0.01f);
+    const uint16_t points = pendingFinalize.curve.count;
+    for (const float pressG : {36.5f, 38.1f, 39.2f}) feedDripHold(pressG);
+    CHECK(pendingFinalize.pending && pendingFinalize.curve.count == points);
+    CHECK(pendingFinalize.curve.lastWeightCg == 3590);
+    cancelPendingFinalize("Drip wait test end", 1);
+    ShotLogRecord record[1] = {};
+    CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+    CHECK(record[0].actualWeightCg == 3590);
+  }
+}
+
 // Field recording (2026-11-16, shot 72): the tail settles at 35.59 g, then a
 // hand lifts the cup 1.6 s after the stop, inside the 3 s drip delay.
 constexpr PostStopSample POST_STOP_CUP_LIFT_TAIL[] = {
@@ -29036,6 +29060,7 @@ const TestCase testCases[] = {
     {"CD05", cd05_scale_lost_during_the_hold_keeps_the_settled_tail},
     {"CD06", cd06_slow_creep_closes_at_the_maximum_wait},
     {"CD07", cd07_slow_last_step_keeps_the_hold_until_the_cup_leaves},
+    {"CD08", cd08_settled_ceiling_refuses_the_press_before_a_lift},
     {"FW12", fw12_settled_tail_trains_after_a_cup_lift},
     {"FF13", ff13_rinse_first_drop_goes_through_stopper},
     {"FF14", ff14_no_scale_first_drop_does_not_skip_stopper},
