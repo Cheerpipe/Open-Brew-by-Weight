@@ -365,8 +365,7 @@ bool OpenBrewByWeightNetwork::revertPendingNetwork(const char *reason) {
     clearStaLinkMetrics();
     dataMux_.unlock();
     serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
-                        
-               "WiFi STA cleared after prior connect; SoftAP suppressed (AP_START or reboot)");
+                        "WiFi STA cleared after prior connect; SoftAP suppressed (AP_START or reboot)");
     return true;
   }
   startupComplete_ = false;

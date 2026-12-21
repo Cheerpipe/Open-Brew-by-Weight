@@ -196,7 +196,8 @@ compatibility.
 ## License
 
 Open Brew by Weight is licensed under the
-[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0).
+[GNU Affero General Public License](LICENSE), version 3 or later
+(AGPL-3.0-or-later).
 
 You may use, modify, and distribute it freely, including for commercial
 purposes. If you distribute a modified version, or offer one to users over a
@@ -222,7 +223,8 @@ changed the artwork.
 This applies only to the logo (`docs/images/OpenBrewByWeight.svg`), the brand
 mark (`resources/icons/brand-mark.svg`), the favicon, and the app icons in
 `resources/icons/android/`, `ios/`, and `windows/`, as listed in
-[REUSE.toml](REUSE.toml). Everything else stays under the AGPL-3.0.
+[REUSE.toml](REUSE.toml). Everything else stays under the
+AGPL-3.0-or-later.
 
 The license covers the artwork, not the name. Please don't use the name or
 logo in a way that suggests your product or fork is the official Open Brew by

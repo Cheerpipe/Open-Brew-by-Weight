@@ -517,7 +517,7 @@ on unread, and holds no notification wording and no shot rule.
   again. Devices choose it with their own `topics`, so the companion needs no change.
 - **`la_marzocco_standby`.** `d` is `{"v":1}`, `key` is always `micra-standby` and `ttl` is
   14400. It fires when a standby rule could not put the machine in standby: two standbys
-  15 minutes or more apart did not work, or a rule ran out 30 minutes ago and the
+  30 minutes or more apart did not work, or a rule ran out 30 minutes ago and the
   machine's power is still unknown. It is a state like the terms event, told once per
   episode; the episode ends when the machine is confirmed off or used again, or
   when its rule is switched off. While the terms are pending, until a machine sample
