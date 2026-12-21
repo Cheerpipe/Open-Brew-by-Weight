@@ -349,17 +349,17 @@
       lookup('shotHeroMode').hidden||lookup('shotHeroMode').textContent!=='No scale')
     throw new Error('A shot started without a scale must turn the hero into a timer');
   if(!lookup('shotHeroFlow').hidden)throw new Error('A shot without a scale must not show a flow');
-  // Flow: the mean of the chart's last second while brewing (older samples
-  // drop out); finished shows the average.
+  // Flow: the chart's latest computed point while brewing, none once it is
+  // over 1 s old; finished shows the average.
   const flowText=d=>(paint(d),lookup('shotHeroFlow').hidden?null:lookup('shotHeroFlow').textContent);
   const brewing={...card,weight:20,elapsedMs:20000,firstDropMs:6000,wAtMs:[0,500,1000,1500,2000]};
   env.model={segs:[],flowCurve:[0.4,1.2,null,1.48,null]};
-  if(flowText(brewing)!=='1.3 g/s'||flowText({...brewing,wAtMs:[0,500,1000,1500,2600]})!==null||
+  if(flowText(brewing)!=='1.5 g/s'||flowText({...brewing,wAtMs:[0,500,1000,1500,2600]})!==null||
       flowText({...brewing,touchHold:true})!==null||flowText({...brewing,firstDropMs:null})!==null||
       flowText({...brewing,weight:null})!==null||
       flowText({...done,firstDropMs:6000,averageFlowGps:1.43})!=='1.4 g/s'||
       flowText({...done,firstDropMs:6000,averageFlowGps:null})!==null)
-    throw new Error('Home must show the computed flow over its last second, and the average once finished');
+    throw new Error('Home must show the latest computed flow, and the average once finished');
   env.model={segs:[],flowCurve:[null,null,null,-0.4,null]};
   if(flowText(brewing)!=='0.0 g/s')throw new Error('Home must never show a negative flow');
   env.model={segs:[],flowCurve:[null,null,null,1.63,null]};
@@ -374,7 +374,7 @@
   flowText(brewing);
   flowText({...done,firstDropMs:6000,averageFlowGps:1.43});
   flowText({...done,firstDropMs:6000,averageFlowGps:1.61});
-  if(anims.length!==1||anims[0].o.duration!==100||anims[0].k[1].opacity!==0||fx.textContent!=='1.3 g/s')
+  if(anims.length!==1||anims[0].o.duration!==100||anims[0].k[1].opacity!==0||fx.textContent!=='1.5 g/s')
     throw new Error('Home must hold the live flow while it fades out');
   anims[0].ok();
   flowText({...done,firstDropMs:6000,averageFlowGps:1.61});
@@ -399,7 +399,7 @@
     verdict:null,averageFlowGps:null,endReason:'normal_target',holdLive:true};
   paint(finalize);
   if(heroEl().dataset.tint!=='on_recipe'||lookup('shotHeroFlow').hidden||
-      lookup('shotHeroFlow').textContent!=='1.3 g/s'||
+      lookup('shotHeroFlow').textContent!=='1.5 g/s'||
       !(lookup('shotHeroSpark').kids||[]).some(x=>x.className==='hold mid'&&x.textContent==='Target 36 g'))
     throw new Error('The finalize window must keep the end colour, flow, and chart of the live shot');
   lookup('shotHeroSpark').replaceChildren();
@@ -407,31 +407,20 @@
   if(heroEl().dataset.tint!=='neutral'||!lookup('shotHeroFlow').hidden||
       (lookup('shotHeroSpark').kids||[]).some(x=>x.textContent==='Target 36 g'))
     throw new Error('A cycle never watched live must render the bare ended card');
-  // The chart draws the computed flow as a ±1 s mean, an unoutlined area low
+  // The chart draws the computed flow unsmoothed, an unoutlined area low
   // under the weight; the drip tail is fainter.
   const chart={innerHTML:'',setAttribute(){},replaceChildren(){},append(){},prepend(){}},
     pts=a=>a.map(([t,cg])=>({t,cg}));
-  const smoothFlow=new Function(blockAt(runtimeJs,'function smoothFlow(')+';return smoothFlow;')();
-  // The sliding ±1 s window matches the direct mean over every in-range point.
-  for(let run=0;run<20;run++){
-    const p=[];for(let t=0,i=0;i<60;i++)p.push({t:t+=Math.random()*(run%3?0.4:1.6),cg:Math.random()*900});
-    const naive=p.map(q=>{const n=p.filter(r=>Math.abs(r.t-q.t)<=1);return [q.t,n.reduce((a,r)=>a+r.cg,0)/n.length/100];});
-    smoothFlow({pts:p}).forEach(([t,v],i)=>{if(t!==naive[i][0]||Math.abs(v-naive[i][1])>1e-9)throw new Error('Flow smoothing must equal the ±1 s mean');});
-  }
-  // RV-11: points exactly 1 s away are inside the window on both sides.
-  const edge=smoothFlow({pts:[{t:0,cg:100},{t:1,cg:300},{t:2,cg:800}]});
-  if(edge.length!==3||[[0,2],[1,4],[2,5.5]].some(([t,v],i)=>edge[i][0]!==t||Math.abs(edge[i][1]-v)>1e-9))
-    throw new Error('Flow smoothing must include the ±1 s window boundary');
-  new Function('fadeFill','document','h','m','smoothFlow',blockAt(runtimeJs,'function renderHeroChart(')+
+  new Function('fadeFill','document','h','m',blockAt(runtimeJs,'function renderHeroChart(')+
     ';renderHeroChart(h,m,null,36,"");')(()=>'',{createElement:()=>({style:{}})},chart,
     {segs:[{pts:pts([[6,0],[27,3500]])}],dripSegs:[{pts:pts([[27,3500],[29,3600]])}],timeMax:30,maxW:40,
       flowSegs:[{pts:pts([[10,100],[10.5,200],[11,150]])}],
-      dripFlowSegs:[{pts:pts([[27,150],[29,0]])}]},smoothFlow);
-  if(!chart.innerHTML.includes('<path d="M33.33 80.80L35.00 80.80L36.67 80.80V100H33.33Z" fill="url(#heroFlow)"/>')||
+      dripFlowSegs:[{pts:pts([[27,150],[29,0]])}]});
+  if(!chart.innerHTML.includes('<path d="M33.33 87.20L35.00 74.40L36.67 80.80V100H33.33Z" fill="url(#heroFlow)"/>')||
       !chart.innerHTML.includes('<path d="M90.00 80.80L96.67 100.00V100H90.00Z" fill="var(--on)" fill-opacity=".06"/>')||
       /stroke-opacity="\.[56]"/.test(chart.innerHTML)||
       chart.innerHTML.indexOf('url(#heroFlow)"/>')>chart.innerHTML.indexOf('stroke-width="2.4"'))
-    throw new Error('The Home chart must draw a smoothed flow area under the weight, with a fainter drip tail');
+    throw new Error('The Home chart must draw the computed flow area under the weight, with a fainter drip tail');
   env.model=null;
   if(flowText(brewing)!==null)throw new Error('Without a flow sample Home must hide the flow');
   paint({...card,scaleAvailable:true});

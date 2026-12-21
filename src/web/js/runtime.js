@@ -7722,8 +7722,8 @@ function renderShotHero(d) {
     e.textContent = v || "";
   };
   heroNum("Elapsed", (!noScale || est !== null) && ms(d.clockMs, 1), UNIT.s);
-  // Live flow: the chart's own, averaged over its last second; none during a
-  // touch hold or once stale. A finished shot shows its average.
+  // Live flow: the chart's latest point; none during a touch hold or once
+  // stale. A finished shot shows its average.
   const fi = model ? model.flowCurve.findLastIndex(Number.isFinite) : -1,
     flow =
       noScale || drop == null || (d.live && (wt === null || d.touchHold))
@@ -7731,9 +7731,7 @@ function renderShotHero(d) {
         : !d.live
           ? d.averageFlowGps
           : fi >= 0 && d.wAtMs.at(-1) - d.wAtMs[fi] <= 1000
-            ? model.flowCurve
-                .filter((v, i) => v != null && d.wAtMs[fi] - d.wAtMs[i] <= 1000)
-                .reduce((a, v, _, n) => a + v / n.length, 0)
+            ? model.flowCurve[fi]
             : null;
   // A finished card fades the live flow into its average; the finalize window,
   // with no average yet, keeps the last live flow on the card.
@@ -7977,18 +7975,6 @@ function heroStateText(d, tint, m, el, mode) {
   }
   return null;
 }
-// Drawn flow: a ±1 s mean (g/s) that evens out scale noise. Points are in time
-// order, so one sliding window keeps it linear in the curve length.
-function smoothFlow({ pts: p }) {
-  let lo = 0,
-    hi = 0,
-    sum = 0;
-  return p.map((q) => {
-    for (; hi < p.length && p[hi].t <= q.t + 1; hi++) sum += p[hi].cg;
-    for (; p[lo].t < q.t - 1; lo++) sum -= p[lo].cg;
-    return [q.t, sum / (hi - lo) / 100];
-  });
-}
 // The landing dot's end-of-shot morph: the marker animates out of the white
 // landing dot's exact state — position as a translate (animated everywhere),
 // size and colours as explicit from/to keyframes — so the dot itself becomes
@@ -8170,9 +8156,10 @@ function renderHeroChart(host, model, m, goal, label, d) {
     Y = (g) => 100 - (100 * Math.max(0, g)) / yMax,
     path = (pts, y = Y) =>
       pts.map((q, i) => (i ? "L" : "M") + X(q[0]).toFixed(2) + " " + y(q[1]).toFixed(2)).join(""),
-    curve = (s) => path(s.pts.map((q) => [q.t, q.cg / 100])),
+    xy = (s) => s.pts.map((q) => [q.t, q.cg / 100]),
+    curve = (s) => path(xy(s)),
     flows = [model.flowSegs, model.dripFlowSegs].map((a) =>
-      a.filter((s) => s.pts.length > 1).map(smoothFlow),
+      a.filter((s) => s.pts.length > 1).map(xy),
     ),
     // Flow keeps to the lower 32 % on its own scale.
     flowTop = Math.max(2.5, ...flows.flat(2).map((q) => 1.15 * q[1])),
@@ -8349,11 +8336,8 @@ function renderLiveShot(d, model, m = liveRuleModel, tint = "neutral") {
     last = model ? pts(model.segs) : [],
     // The curve's last point: the live tip while brewing, the real end after.
     end = last.at(-1)?.at(-1) || null,
-    flow = model
-      ? [model.flowSegs, model.dripFlowSegs].flatMap((a) =>
-          a.filter((s) => s.pts.length > 1).map(smoothFlow),
-        )
-      : [],
+    // The same computed flow Shots draws for the shot, unsmoothed.
+    flow = model ? pts(model.flowSegs.concat(model.dripFlowSegs)) : [],
     // The forecast lands on the cut line at the SAP's acceleration-aware
     // arrival (the UI ships inside the firmware, so fcEndMs is always native).
     at = d?.live && m.mode === "active" && d.fcEndMs ? d.fcEndMs / 1000 : 0,
