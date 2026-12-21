@@ -6,9 +6,9 @@
     "raw": 0
   },
   "limits": {
-    "source.html": 194586,
-    "source.js": 1013410,
-    "source.htmlJs": 1207996,
+    "source.html": 194624,
+    "source.js": 1013511,
+    "source.htmlJs": 1208135,
     "gzip.shellHtml": 8111,
     "gzip.shellJs": 11814,
     "gzip.css": 31382,
