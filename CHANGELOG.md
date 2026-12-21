@@ -4,7 +4,7 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
-## Unreleased
+## 2.6.0 — 2026-12-21
 
 - **The machine still answers when the cloud is down:** if your internet or La
   Marzocco's cloud fails, the controller now talks straight to your Linea Micra
