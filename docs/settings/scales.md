@@ -65,8 +65,13 @@ Whether it works or not, your log can help us complete the support:
    its timer started and stopped, and which firmware it has, if you know it.
 
 If the scale never appears, another Bluetooth app on your phone can show you its
-name. A scale whose name starts with `LUNAR-` works as a regular Acaia Lunar
-instead; we would like to hear about that too.
+name.
+
+A Lunar converted to La Marzocco's firmware, or a Connected Scale whose name
+starts with `LUNAR-`, connects as a regular Acaia Lunar. Weight and stop by
+weight should work, but its own timer may not start. Please send us its log
+too, following the same steps: the controller records the details that can
+tell it apart from a regular Lunar, which we cannot do yet.
 
 ## Rename a scale
 

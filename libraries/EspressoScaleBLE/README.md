@@ -72,6 +72,28 @@ connection, in hexadecimal) and `lmz timer at stop` (the scale's own timer when
 a shot ends: 0 means it never started, or that the scale sent no timer at all
 if `age_ms` is 4294967295).
 
+A scale with this firmware that runs on the regular `acaia` protocol cannot be
+told apart yet, so a regular Acaia whose name starts with `LUNAR`, or that was
+reached before its name, logs the same facts with an `acaia` prefix. They are
+evidence, not a verdict: a normal Lunar logs them too, and that is the baseline
+to compare with. Nothing else changes for these scales.
+
+- `acaia chr` (named `LUNAR` only: the name is the only hint before the protocol
+  is chosen) and `acaia ready`, as above. A normal Lunar 2021 offers
+  `49535343-1e4d-…` (weight), `49535343-8841-…` (commands) and
+  `49535343-4c8a-…`.
+- `acaia rx`: the first two notifications of each kind, classified like LMZ
+  frames but never joined, so a frame split across notifications shows as its
+  pieces. Look for message type `07` (`EFDD07…`), which the regular parser
+  drops. A normal Lunar 2021 sends `EFDD07070219010005012108`; bytes 7 to 9 look
+  like its firmware version (`01 00 05`), an inference the protocol does not
+  document, and it may not arrive on every connection. Compare also the length
+  and contents of the status message, type `08`.
+- `acaia timer at stop`: the scale's own timer, read from its frames the way the
+  `lmz` protocol reads it, since its last start. `none` means no frame carried
+  a timer. A timer still at 0 or `none` when the shot ends is the strongest
+  behavioral hint, though a normal Lunar can also miss one command.
+
 La Marzocco machines appear to drive the timer with message type `26`. It is
 undocumented, and Acaia warns that undocumented messages can leave a scale
 needing service, so the library does not send it.

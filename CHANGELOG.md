@@ -8,7 +8,8 @@ Web UI footer.
 
 - **La Marzocco Connected Scale, untested:** the controller now looks for the
   scale La Marzocco sells for its own brew by weight. Nobody has tried it with a
-  real one yet. If you have it, your log can help finish the support; see
+  real one yet. If you have it, or a Lunar with La Marzocco's firmware, your
+  log can help finish the support; see
   [how to help](docs/settings/scales.md#la-marzocco-connected-scale-untested).
 - **Ready for other languages:** the Web UI can now be translated with a single
   file, and one firmware can carry several languages. Each phone or computer

@@ -65,6 +65,7 @@ constexpr uint32_t kConnectCallbackMarginMs = 50;
 // Acaia's spacing of the two LMZ requests, and when to repeat them unanswered.
 constexpr uint32_t kLmzIdentifyGapMs = 150;
 constexpr uint32_t kLmzIdentifyRetryMs = 1000;
+constexpr uint16_t kNoScaleTimer = 0xffff;
 constexpr uint8_t kScaleLogInfoSeverity = 4;
 constexpr uint8_t kScaleLogWarningSeverity = 1;
 constexpr bool kBleLog = true;
@@ -794,6 +795,13 @@ class NimbleScaleClient {
       scaleLogInfo(kScaleLog, "lmz timer at stop ms=%lu age_ms=%lu",
                    static_cast<unsigned long>(timerMs()),
                    static_cast<unsigned long>(timerAgeMs()));
+    } else if (acaiaInDoubt() && op == ScaleOp::StopTimer) {
+      // The scale's own timer since the start: none if no frame carried it.
+      char ms[12] = "none";
+      if (scaleTimerTenths_ != kNoScaleTimer) snprintf(ms, sizeof(ms), "%lu", scaleTimerTenths_ * 100UL);
+      scaleLogInfo(kScaleLog, "acaia timer at stop ms=%s", ms);
+    } else if (acaiaInDoubt() && op == ScaleOp::StartTimer) {
+      scaleTimerTenths_ = kNoScaleTimer;
     }
     commandStartedAt_ = nowMs();
     if (op == ScaleOp::Heartbeat) lastHeartbeat_ = commandStartedAt_;
@@ -1769,7 +1777,7 @@ class NimbleScaleClient {
       return 0;
     }
     if (error->status == 0 && characteristic != nullptr) {
-      bool listed = false;
+      const char *listed = nullptr;  // Log prefix of a scale whose characteristics are evidence.
       for (size_t index = 0; index < scaleProtocolCount(); ++index) {
         const ScaleProtocol *protocol = scaleProtocolAt(index);
         ble_uuid_any_t uuid = {};
@@ -1786,7 +1794,8 @@ class NimbleScaleClient {
                              connectionHandle == connectionHandle_ &&
                              serviceIndex_ < serviceCount_;
         if (current) {
-          if (protocol == &kScaleProtocolLmz) listed = scaleNameMatchesProtocol(name_, protocol);
+          if (protocol == &kScaleProtocolLmz && scaleNameMatchesProtocol(name_, protocol)) listed = "lmz";
+          if (protocol == &kScaleProtocolAcaia && lunarName()) listed = "acaia";
           ProtocolHandles &handles = protocolHandles_[index];
           if (handles.read != 0 && handles.readService == serviceIndex_ &&
               characteristic->def_handle > handles.read &&
@@ -1811,13 +1820,13 @@ class NimbleScaleClient {
           return 0;
         }
       }
-      // An LMZ scale with other characteristics is rejected; the log then has
-      // to say which ones it offers.
+      // An LMZ scale with other characteristics is rejected, and a LUNAR one
+      // may run the LMZ firmware: the log has to say which ones they offer.
       constexpr uint8_t kStreamProperties = BLE_GATT_CHR_PROP_NOTIFY | BLE_GATT_CHR_PROP_INDICATE |
           BLE_GATT_CHR_PROP_WRITE | BLE_GATT_CHR_PROP_WRITE_NO_RSP;
-      if (listed && (characteristic->properties & kStreamProperties) != 0) {
+      if (listed != nullptr && (characteristic->properties & kStreamProperties) != 0) {
         char uuid[BLE_UUID_STR_LEN] = {};
-        scaleLogInfo(kBleLog, "lmz chr %s props=%02X",
+        scaleLogInfo(kBleLog, "%s chr %s props=%02X", listed,
                      ble_uuid_to_str(&characteristic->uuid.u, uuid),
                      static_cast<unsigned>(characteristic->properties));
       }
@@ -1958,6 +1967,13 @@ class NimbleScaleClient {
   // hangs from this check, so no other scale changes behavior.
   bool lmz() const { return protocol_ == &kScaleProtocolLmz; }
 
+  // A regular Acaia that may run the LMZ firmware all the same. Only its log
+  // lines differ: nothing confirms the firmware yet.
+  bool lunarName() const { return strncmp(name_, "LUNAR", 5) == 0; }
+  bool acaiaInDoubt() const {
+    return protocol_ == &kScaleProtocolAcaia && (name_[0] == '\0' || lunarName());
+  }
+
   static bool timerOp(ScaleOp op) {
     return op == ScaleOp::StartTimer || op == ScaleOp::StopTimer ||
            op == ScaleOp::ResetTimer;
@@ -1983,6 +1999,13 @@ class NimbleScaleClient {
     if (!lmz()) {
       if (!popRx(received)) return false;
       takeFrame(frame, received, received.data, received.length);
+      if (!acaiaInDoubt()) return true;
+      uint32_t timerMs = 0;
+      // Read as the LMZ protocol does: the regular parser is one byte early.
+      if (kScaleProtocolLmz.parseTimer(frame.data, frame.length, &timerMs)) {
+        scaleTimerTenths_ = static_cast<uint16_t>(std::min<uint32_t>(timerMs / 100, kNoScaleTimer - 1));
+      }
+      logFrameShape(frame);
       return true;
     }
     int span = 0;
@@ -2010,12 +2033,14 @@ class NimbleScaleClient {
   }
 
   // Logs the first two frames of every kind this connection received, so the
-  // log of a user with the real scale can complete its protocol.
+  // log of a user with the real scale can complete its protocol. Frames are
+  // classified as LMZ ones for both protocols; a regular Acaia's split frame
+  // shows as its pieces.
   void logFrameShape(const Frame &frame) {
     constexpr uint32_t kRepeated = 0x40;
     constexpr uint32_t kWhole = 0x80;
     uint32_t shape = frame.length;  // At most 32; alone it means junk.
-    if (protocol_->ignorableFrame(frame.data, frame.length)) {
+    if (kScaleProtocolLmz.ignorableFrame(frame.data, frame.length)) {
       // Message type, first event item, and the command an item acknowledges.
       const bool event = frame.data[2] == 0x0c;
       const bool acknowledgement = event && frame.data[4] == 0x0b && frame.length > 8;
@@ -2031,7 +2056,7 @@ class NimbleScaleClient {
       for (uint8_t index = 0; index < frame.length; ++index) {
         snprintf(bytes + index * 2, 3, "%02X", static_cast<unsigned>(frame.data[index]));
       }
-      scaleLogInfo(kBleLog, "lmz rx len=%u bytes=%s",
+      scaleLogInfo(kBleLog, "%s rx len=%u bytes=%s", protocol_->id,
                    static_cast<unsigned>(frame.length), bytes);
       return;
     }
@@ -2974,11 +2999,13 @@ class NimbleScaleClient {
     identifiedAt_ = connectedAt_;
     lastCommandSubmitted_ = false;
     timerCommands_ = 0;
-    if (lmz()) {
-      scaleLogInfo(kBleLog, "lmz ready name=%s mtu=%u props=%02X/%02X (untested scale)",
+    scaleTimerTenths_ = kNoScaleTimer;
+    if (lmz() || acaiaInDoubt()) {
+      scaleLogInfo(kBleLog, "%s ready name=%s mtu=%u props=%02X/%02X%s", protocol_->id,
                    name_, static_cast<unsigned>(ble_att_mtu(connectionHandle_)),
                    static_cast<unsigned>(readProperties_),
-                   static_cast<unsigned>(writeProperties_));
+                   static_cast<unsigned>(writeProperties_),
+                   lmz() ? " (untested scale)" : "");
     }
     portENTER_CRITICAL(&mux_);
     timing_.readyMs = connectedAt_;
@@ -3426,6 +3453,9 @@ class NimbleScaleClient {
   uint32_t lastCommandSubmittedAtMs_ = 0;
   uint32_t lastTimerCommandAtMs_ = 0;
   uint8_t timerCommands_ = 0;  // Counter the LMZ timer commands carry.
+  // A doubtful Acaia's own timer, in tenths. It sits in the padding after
+  // timerCommands_, so the client does not grow.
+  uint16_t scaleTimerTenths_ = 0;
   uint32_t closedCommandGeneration_ = 0;
 
   RxFrame rxFrames_[kRxFrameCount] OBBW_GUARDED_BY(mux_) = {};

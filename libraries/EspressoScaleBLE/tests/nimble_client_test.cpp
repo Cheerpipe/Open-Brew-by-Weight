@@ -593,8 +593,8 @@ static void run() {
       testGattTerminal(testTake(TestProcedureKind::Mtu),0); c.service();  // Too late.
       CHECK(!c.isConnected() && !testPending(TestProcedureKind::Write));
     }
-    // What an LMZ scale offers is logged; other scales' logs do not change.
-    for (const char *name : {"LMZ-1A2B3C","LUNAR-1A2B3C"}) {
+    // What an LMZ or a LUNAR scale offers is logged; other scales' logs do not change.
+    for (const char *name : {"LMZ-1A2B3C","LUNAR-1A2B3C","PEARLS-1A2B",""}) {
       NimbleScaleClient c(false); ready(c);
       testGattDiscoveryStatus=0;
       strcpy(c.name_,name);
@@ -609,6 +609,8 @@ static void run() {
       discovery.characteristic(1,&more,&readable,discovery.arg);
       if (strncmp(name,"LMZ-",4)==0) {
         CHECK(capturedScaleLogs.size()==1 && capturedScaleLogs[0].second=="lmz chr fe42 props=10");
+      } else if (strncmp(name,"LUNAR",5)==0) {
+        CHECK(capturedScaleLogs.size()==1 && capturedScaleLogs[0].second=="acaia chr fe42 props=10");
       } else {
         CHECK(capturedScaleLogs.empty());
       }
@@ -654,6 +656,87 @@ static void run() {
     CHECK(!c.newWeightAvailable());
     CHECK(!c.isConnected() && c.lastReason()==ScaleDisconnectReason::INVALID_PACKET_STREAM);
     CHECK(c.streamLength_==0 && c.frameShapes_[0]==0);
+  }
+  {
+    // A regular Acaia named LUNAR, or reached without a name, may run the LMZ
+    // firmware: its frames and its own timer are logged, and nothing else
+    // changes. A PEARLS is the control.
+    struct Run { std::vector<std::string> other; uint32_t rejected, writes, timerMs; float weight; };
+    std::vector<std::string> evidence[3];
+    Run runs[3];
+    const char *const names[]={"LUNAR-1A2B3C","","PEARLS-1A2B"};
+    for (int index=0; index<3; ++index) {
+      testNowMs=100;
+      NimbleScaleClient c(false); ready(c);
+      strcpy(c.name_,names[index]);
+      c.protocol_=&kScaleProtocolAcaia;
+      c.writeProperties_=BLE_GATT_CHR_PROP_WRITE_NO_RSP;
+      c.finishReady();
+      const auto send=[&c](std::initializer_list<uint8_t> bytes) {
+        os_mbuf b={}; b.length=static_cast<uint16_t>(bytes.size());
+        std::copy(bytes.begin(),bytes.end(),b.data);
+        c.onNotification(1,10,&b,c.linkOperationId_);
+        testNowMs+=10;
+        while (c.newWeightAvailable()) {}
+      };
+      // Info messages of two Lunar 2021 scales: no length the parser accepts.
+      send({0xef,0xdd,7,7,2,0x19,1,0,5,1,0x21,8});
+      send({0xef,0xdd,7,7,2,0x19,1,0,0x0b,1,0x21,0x0e});
+      for (unsigned repeat=0; repeat<2; ++repeat) {  // Status of a real one (aioacaia).
+        send({0xef,0xdd,8,9,0x4a,2,1,1,0,1,1,1,0x0e,0x4c});
+      }
+      // Each shot reports the scale's timer since its own start.
+      c.writeOp(ScaleOp::StartTimer);
+      send({0xef,0xdd,0x0c,0x0c,5,0,0,0,0,1,0,7,0,0,2,0x14,7});  // Running: 0.2 s.
+      c.writeOp(ScaleOp::StopTimer);
+      c.writeOp(ScaleOp::StartTimer);
+      send({0xef,0xdd,0x0c,8,5,0,0,0,0,1,0,9,5});  // Weight, no timer.
+      c.writeOp(ScaleOp::StopTimer);
+      c.writeOp(ScaleOp::StartTimer);
+      send({0xef,0xdd,0x0c,0x0c,5,0,0,0,0,1,0,7,0,0,0,0x14,5});  // Still at 0.0 s.
+      c.writeOp(ScaleOp::StopTimer);
+      // However much junk and however many kinds arrive, the lines stay bounded.
+      for (uint8_t length=20; length>=1; --length) {
+        for (unsigned repeat=0; repeat<4; ++repeat) {
+          os_mbuf b={}; b.length=length; b.data[0]=1;
+          c.onNotification(1,10,&b,c.linkOperationId_);
+          send({0xef,0xdd,0x0c,8,5,0,0,0,0,1,0,9,5});  // Keeps the link up.
+        }
+      }
+      testNowMs+=1000; c.newWeightAvailable();  // No identify retry: that is LMZ only.
+      Run &run=runs[index];
+      for (const auto &line : capturedScaleLogs) {
+        (line.second.compare(0,6,"acaia ")==0 ? evidence[index] : run.other).push_back(line.second);
+      }
+      run.rejected=c.rejectedPackets(); run.writes=testWrites;
+      run.timerMs=c.timerMs(); run.weight=c.currentWeightSample_.weightG;
+      CHECK(c.isConnected());
+    }
+    for (int index=0; index<2; ++index) {
+      const std::vector<std::string> &lines=evidence[index];
+      const std::string name=names[index];
+      CHECK(lines.size()==1+3+24);  // Ready, three stops, two frames of twelve kinds.
+      CHECK(lines[0]=="acaia ready name="+name+" mtu=23 props=00/04");
+      const auto has=[&lines](const std::string &line) {
+        return std::find(lines.begin(),lines.end(),line)!=lines.end();
+      };
+      CHECK(has("acaia rx len=12 bytes=EFDD07070219010005012108"));
+      CHECK(has("acaia rx len=12 bytes=EFDD0707021901000B01210E"));
+      CHECK(has("acaia rx len=14 bytes=EFDD08094A020101000101010E4C"));
+      CHECK(has("acaia rx len=17 bytes=0100000000000000000000000000000000"));  // Junk is apart from whole frames.
+      CHECK(has("acaia rx len=17 bytes=EFDD0C0C05000000000100070000021407"));
+      std::vector<std::string> stops;
+      for (const auto &line : lines) if (line.find("timer at stop")!=std::string::npos) stops.push_back(line);
+      CHECK(stops==(std::vector<std::string>{"acaia timer at stop ms=200","acaia timer at stop ms=none",
+                                             "acaia timer at stop ms=0"}));
+    }
+    CHECK(evidence[2].empty());
+    for (int index=0; index<2; ++index) {
+      CHECK(runs[index].other==runs[2].other && runs[index].rejected==runs[2].rejected);
+      CHECK(runs[index].writes==runs[2].writes && runs[index].timerMs==runs[2].timerMs);
+      CHECK(runs[index].weight==runs[2].weight);
+    }
+    CHECK(runs[2].writes==6);
   }
   {
     // Timer commands count up and keep 250 ms apart, whatever is sent between
