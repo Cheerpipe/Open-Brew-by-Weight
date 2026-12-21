@@ -253,6 +253,27 @@ The EspressoScaleBLE library also credits:
   copying source
 - Lunar 2019: jniebuhr
 
+For the La Marzocco Connected Scale, we learned from these projects; no source
+was copied:
+
+- [acaia/AcaiaSDK](https://github.com/acaia/AcaiaSDK): Acaia's official Open
+  Protocol 1.0, whose example frames are in our tests (protocol document under
+  [CC BY 4.0](https://github.com/acaia/AcaiaSDK/blob/main/protocol/LICENSE))
+- [kaspizzo/lamarzocco](https://github.com/kaspizzo/lamarzocco): what a La
+  Marzocco machine asks of its scale
+- [tatemazer/AcaiaArduinoBLE issue 40](https://github.com/tatemazer/AcaiaArduinoBLE/issues/40)
+  by [logimon23](https://github.com/logimon23): the only public report of a
+  scale with La Marzocco firmware
+- [mrecachinas/acaiaarduinoble issue 2](https://github.com/mrecachinas/acaiaarduinoble/issues/2):
+  real Lunar 2021 captures, one of them in our tests
+- [zweckj/pylamarzocco](https://github.com/zweckj/pylamarzocco),
+  [home-assistant/core](https://github.com/home-assistant/core) and
+  [pacificsky/angstrom](https://github.com/pacificsky/angstrom): the `LMZ-` name
+- [jeffsf/pyDE1](https://github.com/jeffsf/pyDE1): the characteristics and info
+  message of a normal Lunar 2021
+- [zweckj/aioacaia](https://github.com/zweckj/aioacaia): real Lunar 2021 status
+  messages
+
 See the [library acknowledgement](libraries/EspressoScaleBLE/README.md#acknowledgement).
 
 Runtime and tooling:

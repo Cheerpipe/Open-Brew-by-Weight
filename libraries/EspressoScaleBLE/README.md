@@ -460,8 +460,21 @@ Decent, DiFluid, MyScale, Varia, Eureka, and WeighMyBru protocol knowledge from
 by [jniebuhr](https://github.com/jniebuhr) and contributors. Those protocols
 were reimplemented here from that public reference; no source was copied.
 
-La Marzocco Connected Scale: frames from Acaia's
-[Open Protocol](https://github.com/acaia/AcaiaSDK), and behavior observed by
-[kaspizzo/lamarzocco](https://github.com/kaspizzo/lamarzocco). No source was copied.
+La Marzocco Connected Scale, studied without copying any source:
+
+- [acaia/AcaiaSDK](https://github.com/acaia/AcaiaSDK): Acaia's official Open
+  Protocol 1.0 (frames, commands, timer counter and spacing, MTU). Its example
+  frames appear in the tests; the protocol document is licensed
+  [CC BY 4.0](https://github.com/acaia/AcaiaSDK/blob/main/protocol/LICENSE).
+- [kaspizzo/lamarzocco](https://github.com/kaspizzo/lamarzocco): what a La
+  Marzocco machine asks of its scale.
+- [zweckj/pylamarzocco](https://github.com/zweckj/pylamarzocco),
+  [home-assistant/core](https://github.com/home-assistant/core) and
+  [pacificsky/angstrom](https://github.com/pacificsky/angstrom): the `LMZ-`
+  name, the last one on a grinder.
+- [jeffsf/pyDE1](https://github.com/jeffsf/pyDE1): the characteristics and the
+  info message of a normal Lunar 2021, one of which is in the tests.
+- [zweckj/aioacaia](https://github.com/zweckj/aioacaia): real Lunar 2021 status
+  messages, one of which is in the tests.
 
 lunar 2019 contributions from jniebuhr
