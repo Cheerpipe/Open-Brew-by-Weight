@@ -359,7 +359,7 @@ function firmwareResultChecks() {
     const h = await harness(mode);
     await vm.runInContext('otaUpload()', h.context);
     assert.equal(h.payloads.length, 1);
-    assert.match(h.messages.at(-1), /Firmware verified/);
+    assert.match(h.messages.at(-1), /is uploaded and checked/);
     assert.deepEqual(h.patches, mode === 'rewind' ? [0, 65536, 4096, 69632] : [0, 65536, 131072]);
     const saved = JSON.parse(h.items.get('obbwOtaSession'));
     assert.equal(saved.imageSha256, h.identity.imageSha256);
@@ -422,7 +422,7 @@ function firmwareResultChecks() {
     h.context.identity = {...h.identity, machine: 'other-machine'};
     h.context.remote = h.status();
     assert.throws(() => vm.runInContext('otaSessionIdentity(identity,remote)', h.context),
-        /built for legacy on other-machine, but this controller runs legacy on legacy/);
+        /for legacy on other-machine, but this controller runs legacy on legacy/);
   }
   for (const mode of ['lost-commit', 'wrong-commit', 'booted-commit']) {
     const h = await harness(mode);
@@ -433,7 +433,7 @@ function firmwareResultChecks() {
     assert.equal(h.commits(), 1);
     assert.equal(h.items.has('obbwOtaCommit'), mode !== 'booted-commit');
     if (mode === 'wrong-commit') {
-      assert.match(h.messages.at(-1), /unverified/);
+      assert.match(h.messages.at(-1), /isn't clear whether the update was installed/);
       assert.equal(h.waits.length, 0);
       assert.equal(h.flashes.at(-1), null);
     } else {
@@ -447,14 +447,14 @@ function firmwareResultChecks() {
   // A boot into another image settles the commit expectation after one report.
   h.items.set('obbwOtaCommit', JSON.stringify(h.context.expected));
   h.context.remote = {...h.status(), bootId: 8, running: {...h.status().running, imageSha256: 'b'.repeat(64)}};
-  assert.match(vm.runInContext('otaCheckBoot(expected,remote)', h.context), /another image/);
+  assert.match(vm.runInContext('otaCheckBoot(expected,remote)', h.context), /isn't running the version you installed/);
   assert.equal(h.items.has('obbwOtaCommit'), false);
   for (const [change, pattern] of [
-    [{bootId: 7}, /not yet verified/],
-    [{bootId: 8, confirmed: false, confirmBlockReason: 'ble-active'}, /confirmation pending \(ble-active\)/],
-    [{bootId: 8, running: {...h.status().running, imageSha256: 'a'.repeat(64)}}, /another image/],
-    [{bootId: undefined}, /unverified/],
-    [{bootId: 8}, /OTA confirmed/],
+    [{bootId: 7}, /isn't clear yet whether the update was installed/],
+    [{bootId: 8, confirmed: false, confirmBlockReason: 'ble-active'}, /still checking that it works \(ble-active\)/],
+    [{bootId: 8, running: {...h.status().running, imageSha256: 'a'.repeat(64)}}, /isn't running the version you installed/],
+    [{bootId: undefined}, /can't confirm the update/],
+    [{bootId: 8}, /installed and working/],
   ]) {
     h.context.remote = {...h.status(), ...change};
     assert.match(vm.runInContext('otaCheckBoot(expected,remote)', h.context), pattern);
@@ -462,7 +462,7 @@ function firmwareResultChecks() {
   // Reload/unlock uses the persisted expectation when Admin applies OTA status.
   h.items.set('obbwOtaCommit', JSON.stringify({...h.session, bootId: 7}));
   h.context.remote = {...h.status(), bootId: 8};
-  assert.match(vm.runInContext('otaStatusText(remote)', h.context), /OTA confirmed/);
+  assert.match(vm.runInContext('otaStatusText(remote)', h.context), /installed and working/);
   assert.equal(h.items.has('obbwOtaCommit'), false);
   await restartWaitChecks();
   firmwareResultChecks();

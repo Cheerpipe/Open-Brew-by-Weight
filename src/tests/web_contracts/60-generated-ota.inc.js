@@ -425,7 +425,7 @@ for (const badBody of [
   try {
     await otaParser.otaFileIdentity(browserFile(corrupt));
   } catch (error) {
-    rejected = /truncated or corrupt/.test(String(error && error.message));
+    rejected = /damaged or incomplete/.test(String(error && error.message));
   }
   if (!rejected) {
     throw new Error('Web OTA parser must reject a corrupt appended image hash');
@@ -446,7 +446,7 @@ for (const project of ['some-other-project', 'openbrewbyweightx', 'arduino-lib-b
   try {
     await otaParser.otaFileIdentity(browserFile(foreign));
   } catch (error) {
-    rejected = /does not belong/.test(String(error && error.message));
+    rejected = /for a different product/.test(String(error && error.message));
   }
   if (!rejected || !hostProblems.some((problem) => problem.startsWith('unexpected project_name'))) {
     throw new Error(`OTA parsers must reject project name ${project}`);
@@ -463,7 +463,7 @@ for (const project of ['some-other-project', 'openbrewbyweightx', 'arduino-lib-b
   try {
     await otaParser.otaFileIdentity(browserFile(older));
   } catch (error) {
-    rejected = /does not contain a valid/.test(String(error && error.message));
+    rejected = /isn't an Open Brew by Weight/.test(String(error && error.message));
   }
   if (!rejected || imageTag.findImageTag(older)) {
     throw new Error('OTA parsers must not accept a different image tag version');
@@ -1251,14 +1251,14 @@ if (!codeIncludes(js, 'withPollGate(async()=>{if(scanBusy||!webUiPollingActive()
           'OTA confirm/rollback must not write otadata while machine activity is present');
     }
   }
-  if (!html.includes('Paddle during upload cancels it') ||
+  if (!html.includes('Moving the paddle cancels the upload') ||
       !html.includes('A running shot finishes first')) {
     throw new Error(
         'Web UI must say the paddle aborts OTA and that restart waits for the shot');
   }
-  if (!codeIncludes(js, "Flashed. Waiting for the controller to restart when idle.") ||
+  if (!codeIncludes(js, "Update installed. The controller restarts as soon as the machine is idle.") ||
       codeIncludes(runtimeJs, 'Locked while the machine is busy') ||
-      !codeIncludes(js, 'Waiting for idle (') ||
+      !codeIncludes(js, 'Updates wait until the machine is idle (') ||
       !codeIncludes(runtimeJs, 'Restart after the shot.')) {
     throw new Error(
         'OTA status must wait for idle, not name a shot or claim the machine is locked');

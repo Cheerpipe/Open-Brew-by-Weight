@@ -151,6 +151,9 @@ Web UI footer.
 - **An update that doesn't wait for a shot that isn't there:** after **Flash and
   restart** with the machine idle, the page could say that the controller would
   restart as soon as the shot ended. It now says so only during a shot.
+- **Firmware update in plain words:** the messages under **Admin → Firmware
+  update** now say what is happening and what to do next, instead of naming
+  images, slots and transfers.
 
 ## 2.5.0 — 2026-12-15
 

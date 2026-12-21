@@ -1303,7 +1303,6 @@ function applyOtaStatus(o) {
     ? R.sub(__WEBUI_TEXT__("runtime.verified_image"), [otaTagText(staged), otaKib(o.receivedBytes)])
     : active
       ? R.sub(__WEBUI_TEXT__("admin.transfer_expires"), [
-          o.transferId || "",
           Math.ceil((o.sessionExpiresInMs || 0) / 6e4),
         ])
       : __WEBUI_TEXT__("runtime.no_verified_image");
