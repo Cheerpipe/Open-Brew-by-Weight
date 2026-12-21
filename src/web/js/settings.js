@@ -2971,7 +2971,7 @@ export function init() {
       __WEBUI_TEXT__("settings.could_not_play_rtttl_test"),
     );
   };
-  // The device backup's per-preset fixed time lives in Shot limits.
+  // Links between related settings that live in different groups.
   document.querySelectorAll("[data-jump]").forEach((link) => {
     link.onclick = () => {
       const field = $(link.dataset.jump);

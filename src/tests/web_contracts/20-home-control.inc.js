@@ -1126,6 +1126,7 @@ if (!codeIncludes(ui, 'id="autoToManualGuardEnabled"') ||
     html.includes('Added after the scale timer catches up to circuit whole seconds') ||
     !codeIncludes(ui, 'id="dripDelayS" type="number" min="0" max="10" step="0.1"') ||
     !codeIncludes(ui, 'id="scaleLossFixedLink"') ||
+    !codeIncludes(ui, 'data-jump="autoToManualGuardEnabled"') ||
     html.indexOf('<summary>Scale guard</summary>') >
         html.indexOf('<summary>Scale-loss backup</summary>') ||
     html.indexOf('<summary>Scale-loss backup</summary>') >

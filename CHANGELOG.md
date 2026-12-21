@@ -28,8 +28,9 @@ Web UI footer.
   less than 20% of the target in the cup it still uses that usual time; from 30%
   it stops when this shot's own flow would have reached its weight, even if you
   just changed the grind or lifted the cup, and in between it mixes both. A
-  shot too slow to get there runs until **Max shot time**. A fixed **Backup stop
-  time** still always wins. See
+  shot too slow to get there runs until **Max shot time**. A fixed time still
+  always wins; its setting is now called **Stop time if the scale drops**, links
+  to the switch that turns the backup on or off, and tells you when it is off. See
   [Scale-loss backup](docs/features/auto-to-manual.md#choosing-the-backup-time).
 - **Longer default Max shot time:** new and factory-reset presets now start at
   60 s instead of 50 s. Presets you already have keep their value.

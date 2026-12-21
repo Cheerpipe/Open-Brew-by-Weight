@@ -46,6 +46,7 @@
       get('avoidAccidentalTouchEnabled').checked = parent;
       get(childId).checked = saved;
       get('brewByWeight').checked = bbw;
+      get('autoToManualGuardEnabled').checked = saved;
       for (const key of ['cupProtectionEnabled', 'stopIfCupRemoved', 'requireCupToStart'])
         get(key).checked = saved;
       const document = {
@@ -65,6 +66,8 @@
           get(childId).disabled !== (!mutable || !parent || !bbw)) {
         throw new Error('Inactive touch fallback must retain its saved checkbox value');
       }
+      if (get('scaleLossOffNote').hidden !== saved)
+        throw new Error('The scale-loss stop time must say when the backup is off');
       const result = new Function('$', 'R', 'document',
         payload + ';return brewPayload();')(get, {number: () => 36, sToMs: () => 1000, bbwFormPresetId: 1}, document);
       if (result.brewByWeight !== bbw ||

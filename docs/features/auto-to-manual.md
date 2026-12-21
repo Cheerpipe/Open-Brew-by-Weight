@@ -30,7 +30,7 @@ drops again later, a new backup time is chosen from what is known then.
 
 ## Choosing the backup time
 
-If the preset has a time in **Backup stop time (s)**, the shot always stops at
+If the preset has a time in **Stop time if the scale drops (s)**, the shot always stops at
 that time.
 
 Otherwise it depends on how much coffee was in the cup when the scale dropped.
@@ -69,7 +69,7 @@ weight-cut delay, and never later than the max shot time.
 | Setting | Default | Range / notes | Effect on the shot |
 | --- | --- | --- | --- |
 | **Finish by time if the scale drops** (**Settings → Shared settings → Scale-loss backup**) | ON | ON / OFF, shared by every preset; turn it off for now from the header's [guard panel](brew-by-weight.md#change-how-shots-stop-for-now) | OFF: if the scale never returns, the shot runs until paddle OFF or the machine circuit / max shot time. |
-| **Backup stop time (s)** (**Settings → Presets → Time limits**) | empty | Empty, or Earliest weight stop … Max shot time, per preset | Empty picks the backup time as described above. A time you set always wins, however the shot is going. |
+| **Stop time if the scale drops (s)** (**Settings → Presets → Time limits**) | empty | Empty, or Earliest weight stop … Max shot time, per preset | Empty picks the backup time as described above. A time you set always wins, however the shot is going. It has no effect while **Finish by time if the scale drops** is off, and Settings says so next to the field. |
 
 The Diagnostic page's guard panel shows `Off` / `Idle` / `Armed` / `Scale lost · Ns`. Shot history records
 `stop_detail = auto_to_manual` and `cut_type = limit`, along with how the

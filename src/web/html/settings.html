@@ -533,8 +533,13 @@
           max="60"
           step="0.1"
           data-unit="s"
-        /><small class="fieldHint">{{webui:settings.scale_loss_override_hint}}</small></label
-      >
+        /><small class="fieldHint">{{webui:settings.scale_loss_override_hint}}</small
+        ><small id="scaleLossOffNote" class="warn" role="status" hidden
+          >{{webui:settings.scale_loss_off}}</small
+        ></label
+      ><button class="linkAction" type="button" data-jump="autoToManualGuardEnabled">
+        {{webui:settings.scale_loss_switch_link}}
+      </button>
     </details>
     <details data-g="drip" class="cfgGroup">
       <summary>{{webui:settings.drip_compensation}}</summary>

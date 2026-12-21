@@ -4313,6 +4313,7 @@ function updateConfigGroups() {
   apply("slowGuardOpt", !$("slowExtractionGuardEnabled").checked);
   apply("noScaleGuardOpt", $("noScaleBbwMode").value === "off");
   apply("cupProtectOpt", !$("cupProtectionEnabled") || !$("cupProtectionEnabled").checked);
+  $("scaleLossOffNote").hidden = $("autoToManualGuardEnabled").checked;
   updateBullseyeControls();
   updateBbwControls();
 }
