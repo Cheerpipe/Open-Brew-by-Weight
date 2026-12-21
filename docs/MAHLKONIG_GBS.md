@@ -15,8 +15,11 @@ Sources: `src/OpenBrewByWeightMahlkonig.h` (the pure protocol core),
 `docs/schemas/mahlkonig-gbs-v1.vectors.json` and the `gbs` cases of
 `docs/schemas/companion-link-v1.vectors.json`, reproduced byte for byte by
 the firmware (`mahlkonig_host_test`) and the companion (`tests/test_gbs.py`).
-Protocol knowledge comes from the public `gbs-anywhere` projects (AGPL); no
-code, test or fixture was taken from them.
+Protocol knowledge comes from the research that
+[Skamba](https://github.com/Skamba/gbs-anywhere) (`gbs-anywhere`) and
+[zpmdd](https://github.com/zpmdd/gbs-anywhere-esp32) (`gbs-anywhere-esp32`)
+made public under the AGPL; thank you both. No code, test or fixture was taken
+from them.
 
 Grinder input is a signal only. The start-brew request (`execute`) never
 reaches the relay, a machine command or the control queue; a host test checks
