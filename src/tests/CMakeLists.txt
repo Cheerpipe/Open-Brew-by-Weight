@@ -192,6 +192,7 @@ host_test(audit_store_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_AUDIT_HOST_TEST
     "${ble_dir}/src/protocols/Eclair.cpp"
     "${ble_dir}/src/protocols/Decent.cpp"
     "${ble_dir}/src/protocols/Difluid.cpp"
+    "${ble_dir}/src/protocols/Lmz.cpp"
     "${ble_dir}/src/protocols/Myscale.cpp"
     "${ble_dir}/src/protocols/WeighMyBru.cpp"
     "${ble_dir}/src/protocols/Varia.cpp"

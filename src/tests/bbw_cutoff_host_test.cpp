@@ -168,7 +168,8 @@ int main() {
            kScaleProtocolAcaia.features.sensorLagMs);
     // Every shipping protocol carries a prior: a zero would drop the
     // in-flight lead from that scale's cut.
-    for (const ScaleProtocol *protocol : {&kScaleProtocolAcaiaLegacy,
+    for (const ScaleProtocol *protocol : {&kScaleProtocolLmz,
+                                          &kScaleProtocolAcaiaLegacy,
                                           &kScaleProtocolAcaia,
                                           &kScaleProtocolGenericFf11,
                                           &kScaleProtocolFelicita,

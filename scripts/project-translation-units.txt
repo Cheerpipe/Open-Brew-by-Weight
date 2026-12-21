@@ -14,6 +14,7 @@ libraries/EspressoScaleBLE/src/protocols/Eclair.cpp
 libraries/EspressoScaleBLE/src/protocols/Eureka.cpp
 libraries/EspressoScaleBLE/src/protocols/Felicita.cpp
 libraries/EspressoScaleBLE/src/protocols/GenericFf11.cpp
+libraries/EspressoScaleBLE/src/protocols/Lmz.cpp
 libraries/EspressoScaleBLE/src/protocols/Myscale.cpp
 libraries/EspressoScaleBLE/src/protocols/Registry.cpp
 libraries/EspressoScaleBLE/src/protocols/Varia.cpp

@@ -8,6 +8,8 @@
 
 #define SCALE_MAX_PACKET_LENGTH 20
 #define SCALE_MAX_COMMAND_LENGTH 20
+// Longest frame a protocol may assemble from several notifications.
+#define SCALE_MAX_FRAME_LENGTH 32
 #define SCALE_MAX_WEIGHT_GRAMS 10000.0f
 #define SCALE_CORE_FEATURES                                                    \
     (ScaleFeatureWeight | ScaleFeatureTare | ScaleFeatureStartTimer |          \
@@ -154,6 +156,11 @@ uint32_t scaleAcaiaTimerToMs(uint8_t minutes, uint8_t seconds, uint8_t tenths);
 bool scaleValidAcaiaChecksum(const uint8_t *data, int length);
 bool scaleFelicitaAsciiTimer(const uint8_t *data, uint32_t *timerMs);
 
+// Bytes to take from the front of an LMZ byte stream: one whole valid
+// frame, or the junk before the next one. 0 waits for more bytes.
+int scaleLmzFrameSpan(const uint8_t *data, int length);
+
+extern const ScaleProtocol kScaleProtocolLmz;
 extern const ScaleProtocol kScaleProtocolAcaiaLegacy;
 extern const ScaleProtocol kScaleProtocolAcaia;
 extern const ScaleProtocol kScaleProtocolGenericFf11;

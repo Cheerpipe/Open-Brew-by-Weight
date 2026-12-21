@@ -517,6 +517,113 @@ static void run() {
     CHECK(c.rejectedPackets()==0);
   }
   {
+    // The LMZ scale: same characteristics as a 2021 Acaia, told apart
+    // by its name alone.
+    const auto select=[](NimbleScaleClient &c, const char *name) {
+      ready(c);
+      testGattDiscoveryStatus=0;
+      strcpy(c.name_,name);
+      for (size_t index=0; index<scaleProtocolCount(); ++index) {
+        const char *uuid=scaleProtocolAt(index)->readUuid;
+        c.protocolHandles_[index]={};
+        if (strcmp(uuid,kScaleProtocolAcaia.readUuid)!=0) continue;
+        c.protocolHandles_[index]={10,14,12,BLE_GATT_CHR_PROP_NOTIFY,BLE_GATT_CHR_PROP_WRITE,0};
+      }
+      c.selectProtocolAndDiscoverCccd();
+    };
+    for (const char *name : {"LUNAR-1A2B3C","PYXIS-1",""}) {
+      NimbleScaleClient c(false); select(c,name);
+      CHECK(c.protocol_==&kScaleProtocolAcaia);
+      c.cccdHandle_=11;
+      testGattTerminal(testTake(TestProcedureKind::Descriptors),BLE_HS_EDONE);
+      c.service();  // A regular Acaia subscribes at once, as before.
+      CHECK(c.state_==NimbleScaleClient::State::Subscribing && !testPending(TestProcedureKind::Mtu));
+    }
+    for (const int status : {0,BLE_HS_ATT_ERR(6),BLE_HS_EINVAL}) {
+      NimbleScaleClient c(false); select(c,"LMZ-1A2B3C");
+      CHECK(c.protocol_==&kScaleProtocolLmz);
+      c.cccdHandle_=11;
+      testGattTerminal(testTake(TestProcedureKind::Descriptors),BLE_HS_EDONE);
+      if (status==BLE_HS_EINVAL) testGattDiscoveryStatus=status;  // Not started.
+      c.service();
+      if (status!=BLE_HS_EINVAL) {
+        CHECK(c.state_==NimbleScaleClient::State::ExchangingMtu && c.isConnecting());
+        testGattTerminal(testTake(TestProcedureKind::Mtu),status);
+        c.service();
+      }
+      CHECK(c.state_==NimbleScaleClient::State::Subscribing);
+      complete(); c.service();
+      CHECK(c.state_==NimbleScaleClient::State::Initializing);
+      complete(); c.service(); complete(); c.service();
+      CHECK(c.isConnected());
+      CHECK(capturedScaleLogs.back().second.find("lmz ready name=LMZ-1A2B3C mtu=23")==0);
+    }
+  }
+  {
+    // Its frames arrive as a byte stream: split, joined, or after junk.
+    testNowMs=100;
+    NimbleScaleClient c(false); ready(c);
+    c.protocol_=&kScaleProtocolLmz;
+    const auto send=[&c](std::initializer_list<uint8_t> bytes) {
+      os_mbuf b={}; b.length=static_cast<uint16_t>(bytes.size());
+      std::copy(bytes.begin(),bytes.end(),b.data);
+      c.onNotification(1,10,&b,c.linkOperationId_);
+    };
+    send({0xef});
+    CHECK(!c.newWeightAvailable());
+    testNowMs+=30;
+    send({0xdd,0x0c,0x0c,5,0x1a,0,0,0,1,0,7,0,1,2,0x2f,7,0xef,0xdd,0x0c});
+    CHECK(c.newWeightAvailable() && c.rejectedPackets()==0);
+    CHECK(fabsf(c.currentWeightSample_.weightG-2.6f)<0.001f);
+    CHECK(c.currentWeightSample_.receivedAtMs==testNowMs && c.timerMs()==1200);
+    CHECK(!c.newWeightAvailable());
+    send({8,5,0x68,1,0,0,1,0,0x71,6});
+    CHECK(c.newWeightAvailable() && c.rejectedPackets()==0);
+    CHECK(fabsf(c.currentWeightSample_.weightG-36.0f)<0.001f);
+    // Junk costs one rejection and never the frame behind it.
+    send({1,2,3,0xef,0xdd,0x0c,8,5,0x68,1,0,0,1,0,0x71,6});
+    CHECK(c.newWeightAvailable() && c.rejectedPackets()==1);
+    CHECK(c.consecutiveRejectedPackets_==0);
+    // Each kind of frame is logged twice, however often it arrives.
+    capturedScaleLogs.clear();
+    for (unsigned repeat=0; repeat<5; ++repeat) {
+      send({0xef,0xdd,0x0c,4,0x0b,0,0x80,4,0x8b});
+      CHECK(!c.newWeightAvailable() && c.rejectedPackets()==1);
+    }
+    CHECK(capturedScaleLogs.size()==2);
+    CHECK(capturedScaleLogs[0].second=="lmz rx len=9 bytes=EFDD0C040B0080048B");
+    // An endless unknown stream still ends the link.
+    for (unsigned repeat=0; repeat<8; ++repeat) send({9,9,9,9,9,9});
+    CHECK(!c.newWeightAvailable());
+    CHECK(!c.isConnected() && c.lastReason()==ScaleDisconnectReason::INVALID_PACKET_STREAM);
+    CHECK(c.streamLength_==0);
+  }
+  {
+    // Timer commands count up and keep 250 ms apart; a tare never waits.
+    NimbleScaleClient c(false); ready(c);
+    c.protocol_=&kScaleProtocolLmz;
+    c.writeProperties_=BLE_GATT_CHR_PROP_WRITE_NO_RSP;
+    const auto run=[&c](ScaleOp op, uint32_t waitedMs, const char *bytes) {
+      capturedScaleLogs.clear();
+      const uint32_t before=testNowMs;
+      CHECK(c.writeOp(op)==ScaleCommandResult::Ok);
+      CHECK(testNowMs-before==waitedMs);
+      bool found=false;
+      for (const auto &line : capturedScaleLogs) found|=line.second.find(bytes)!=std::string::npos;
+      CHECK(found);
+    };
+    testOnDelay=[] {};
+    run(ScaleOp::ResetTimer,0,"bytes=EF DD 0D 00 01 00 01");
+    run(ScaleOp::StartTimer,250,"bytes=EF DD 0D 01 00 01 00");
+    run(ScaleOp::Tare,0,"bytes=EF DD 04 00 00 00");
+    run(ScaleOp::Heartbeat,0,"bytes=EF DD 00 02 00 02 00");
+    run(ScaleOp::StopTimer,0,"lmz timer at stop ms=0");
+    CHECK(c.timerCommands_==3);
+    c.protocol_=&kScaleProtocolAcaia;  // Unchanged: no counter and no wait.
+    run(ScaleOp::ResetTimer,0,"bytes=EF DD 0D 00 01 00 01");
+    run(ScaleOp::StartTimer,0,"bytes=EF DD 0D 00 00 00 00");
+  }
+  {
     // Bookoo carries the battery in its weight frame; without the capability
     // (WeighMyBru shares the envelope) the same frame reports none.
     NimbleScaleClient c(false); ready(c);

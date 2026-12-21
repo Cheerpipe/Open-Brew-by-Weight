@@ -12,6 +12,7 @@ set(ESPRESSO_SCALE_BLE_SRCS
   "${ESPRESSO_SCALE_BLE_DIR}/src/protocols/Eclair.cpp"
   "${ESPRESSO_SCALE_BLE_DIR}/src/protocols/Decent.cpp"
   "${ESPRESSO_SCALE_BLE_DIR}/src/protocols/Difluid.cpp"
+  "${ESPRESSO_SCALE_BLE_DIR}/src/protocols/Lmz.cpp"
   "${ESPRESSO_SCALE_BLE_DIR}/src/protocols/Myscale.cpp"
   "${ESPRESSO_SCALE_BLE_DIR}/src/protocols/WeighMyBru.cpp"
   "${ESPRESSO_SCALE_BLE_DIR}/src/protocols/Varia.cpp"

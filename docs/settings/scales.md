@@ -27,6 +27,10 @@ are also supported through the vendored EspressoScaleBLE library. Compatibility
 details:
 [Scale compatibility](../../libraries/EspressoScaleBLE/README.md#scale-compatibility).
 
+The **La Marzocco Connected Scale** (made by Acaia; its Bluetooth name starts
+with `LMZ-`) has support that nobody has tried with a real scale yet. If you
+have one, [help us finish it](#la-marzocco-connected-scale-untested).
+
 Timemore Black Mirror DUO, Timemore Dot, Acaia Umbra, and Eureka units that
 advertise no GAP name are not supported.
 
@@ -34,6 +38,30 @@ This controller connects to scales without authenticated Bluetooth pairing. Use
 weight-controlled brewing where nearby Bluetooth devices are trusted: a compatible
 transmitter could send misleading weight readings. The machine still requires
 a physical start, and implausible or stale readings suspend weight control.
+
+## La Marzocco Connected Scale (untested)
+
+This is the scale La Marzocco sells for its own brew by weight. The controller
+should find it and use it like any other scale, but it has never been tried
+with a real one, so stay by the machine for the first shots and be ready to
+stop them yourself. The scale's own timer is the part most likely to fail; the
+shot stops by weight either way.
+
+If a La Marzocco machine or grinder is already connected to the scale, the
+controller probably won't find it. Disconnect it there first.
+
+Whether it works or not, your log can help us complete the support:
+
+1. In **Diagnostic → Log**, set **Kept in memory** to **Info** or **Debug**.
+2. Turn the scale off and on, and wait for the controller to connect.
+3. Put a cup on it, tare it, and pull one shot.
+4. Download the log and attach it to a
+   [new issue](https://github.com/Cheerpipe/Open-Brew-by-Weight/issues). Say
+   whether the weight matched the scale's display, whether its timer started
+   and stopped, and which firmware the scale has, if you know it.
+
+The log includes the scale's Bluetooth name. If the scale never appears, tell
+us the name another Bluetooth app shows for it.
 
 ## Rename a scale
 
@@ -156,6 +184,7 @@ itself accepts a power-off command. The explicit support list:
 | Bookoo Themis Ultra | Yes — BooKoo's published protocol, command `0x15`, firmware 4.0.0 or later; ignored while charging |
 | Bookoo Themis Mini | Yes — BooKoo's published protocol, command `0x15`, firmware 1.4.3 or later |
 | Acaia (Lunar, Pearl S, Pyxis, Cinco, Proch) | No — no power-off command is documented for the Acaia protocol |
+| La Marzocco Connected Scale | No |
 | Felicita (Arc) | No |
 | AtomHeart Eclair | No |
 | Decent Scale | No |

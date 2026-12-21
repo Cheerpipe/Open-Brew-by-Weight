@@ -1,6 +1,9 @@
 #include "ScaleProtocol.h"
 
 static const ScaleProtocol *const kProtocols[] = {
+    // Shares its characteristics with kScaleProtocolAcaia, which has no name
+    // requirement: this name-only entry has to be tried first.
+    &kScaleProtocolLmz,
     &kScaleProtocolAcaiaLegacy,
     &kScaleProtocolAcaia,
     &kScaleProtocolGenericFf11,

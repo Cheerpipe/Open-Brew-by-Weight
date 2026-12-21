@@ -143,11 +143,12 @@ using ble_gap_event_fn = int(ble_gap_event *, void *);
 using TestWriteCallback = int(*)(uint16_t,const ble_gatt_error *,ble_gatt_attr *,void *);
 using TestServiceCallback = int(*)(uint16_t,const ble_gatt_error *,const ble_gatt_svc *,void *);
 using TestCharacteristicCallback = int(*)(uint16_t,const ble_gatt_error *,const ble_gatt_chr *,void *);
+using TestMtuCallback = int(*)(uint16_t,const ble_gatt_error *,uint16_t,void *);
 using TestDescriptorCallback = int(*)(uint16_t,const ble_gatt_error *,uint16_t,const ble_gatt_dsc *,void *);
 
 // Every procedure a start call accepted, with the cb and cb_arg NimBLE would
 // hold, until the test (or testHostReset) delivers its terminal callback.
-enum class TestProcedureKind { Discovery, Connect, Services, Characteristics, Descriptors, Write };
+enum class TestProcedureKind { Discovery, Connect, Services, Characteristics, Descriptors, Mtu, Write };
 struct TestProcedure {
   TestProcedureKind kind;
   void *arg;
@@ -155,6 +156,7 @@ struct TestProcedure {
   TestServiceCallback service;
   TestCharacteristicCallback characteristic;
   TestDescriptorCallback descriptor;
+  TestMtuCallback mtu;
   TestWriteCallback write;
   uint16_t connHandle;  // GATT target, or the link once a connect succeeded.
   bool connected;
@@ -206,6 +208,7 @@ inline void testGattTerminal(const TestProcedure &procedure, int status) {
     case TestProcedureKind::Services: procedure.service(procedure.connHandle, &error, nullptr, procedure.arg); break;
     case TestProcedureKind::Characteristics: procedure.characteristic(procedure.connHandle, &error, nullptr, procedure.arg); break;
     case TestProcedureKind::Descriptors: procedure.descriptor(procedure.connHandle, &error, 0, nullptr, procedure.arg); break;
+    case TestProcedureKind::Mtu: procedure.mtu(procedure.connHandle, &error, 23, procedure.arg); break;
     case TestProcedureKind::Write: procedure.write(procedure.connHandle, &error, nullptr, procedure.arg); break;
     default: assert(false && "not a GATT procedure");
   }
@@ -317,6 +320,15 @@ inline int ble_gattc_disc_all_dscs(uint16_t connHandle, uint16_t, uint16_t, Test
   testProcedures.push_back(procedure);
   return 0;
 }
+inline int ble_gattc_exchange_mtu(uint16_t connHandle, TestMtuCallback cb, void *arg) {
+  ++testRadioProcedures;
+  if (testGattDiscoveryStatus != 0) return testGattDiscoveryStatus;
+  TestProcedure procedure = testStarted(TestProcedureKind::Mtu, arg, connHandle);
+  procedure.mtu = cb;
+  testProcedures.push_back(procedure);
+  return 0;
+}
+inline uint16_t ble_att_mtu(uint16_t) { return 23; }
 inline ble_gap_conn_params testConnectParams = {};
 inline ble_gap_disc_params testDiscParams = {};
 inline int ble_gap_connect(uint8_t, const ble_addr_t *, int32_t, const ble_gap_conn_params *params, ble_gap_event_fn *cb, void *arg) {

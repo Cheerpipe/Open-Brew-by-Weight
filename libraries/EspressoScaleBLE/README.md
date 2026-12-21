@@ -20,6 +20,7 @@ means no result is recorded for that capability. For daily setup, use
 | Acaia  | Pearl S | USB-Micro                  | v1.0.056 | Ok    | Yes | Yes | Yes | New protocol only |
 | Acaia  | Pearl S | USB-C                      | ----     | Ok    | Yes | Yes  | Yes | New protocol only |
 | Acaia  | Pyxis   | ----                       | v1.0.022 | Good  | Not Recommended (too sensitive) | Yes | Yes | New protocol only |
+| La Marzocco | Connected Scale (`LMZ-…`, made by Acaia) | ---- | ---- | Untested | Untested | Untested | Untested | Untested |
 | Bookoo | Themis  Mini | ----                       | v1.0.5   | Great | Yes | Yes | Yes | Testing |
 | Bookoo | Themis Ultra  | ----                 | ----   | Great | Yes | Yes | Yes | Testing |
 | Felicita | Arc   | ----                       | ----   | ---- | Yes | Yes | Yes | Testing |
@@ -37,6 +38,35 @@ always reported in grams.
 
 Scales without timer or volume bits follow the Eclair-like firmware path:
 tare if present, local buzzer for alerts, no combined tare+start.
+
+## La Marzocco Connected Scale
+
+**Not tested on hardware.** `src/protocols/Lmz.cpp` is independent from
+`Acaia.cpp`, although the scale is an Acaia Lunar with La Marzocco firmware:
+completing one can never change the other. Only an advertised name that starts
+with `LMZ-` selects it, the name La Marzocco's cloud reports for this scale.
+That name has not been confirmed over Bluetooth, and a Lunar converted to La
+Marzocco's firmware may keep its `LUNAR-` name and use the regular Acaia
+protocol.
+
+Frames and commands follow the
+[Acaia Open Protocol 1.0](https://github.com/acaia/AcaiaSDK/blob/main/protocol/acaia-open-protocol.md),
+which does not mention this scale. Beyond the regular Acaia protocol, the client:
+
+- joins frames split across notifications, up to `SCALE_MAX_FRAME_LENGTH`;
+- exchanges the ATT MTU before subscribing, and continues if it is refused;
+- numbers the timer commands of each connection and keeps them 250 ms apart,
+  so a shot start holds the scale worker once for that long. Queued weights
+  keep their own reception time, and the tare does not wait.
+
+The link logs what a real scale has to confirm, at info level: `lmz ready`
+(name, MTU, characteristic properties), `lmz rx` (the first two frames of each
+kind per connection, in hexadecimal) and `lmz timer at stop` (the scale's own
+timer when a shot ends: 0 means it never started).
+
+La Marzocco machines appear to drive the timer with message type `26`. It is
+undocumented, and Acaia warns that undocumented messages can leave a scale
+needing service, so the library does not send it.
 
 ## Scale power-off command
 
@@ -348,7 +378,7 @@ still require hardware qualification.
 The client tests also run notification callbacks on a real thread against
 power-off publication using a synchronized platform double. This TSAN coverage
 is limited to that boundary. Accepted parser fixtures seed length and bit
-mutations, including repaired integrity bytes, for nine known grammars; these
+mutations, including repaired integrity bytes, for ten known grammars; these
 are parser contracts, not device captures. Legacy Acaia and MyScale framing
 still need independent device evidence.
 
@@ -399,5 +429,9 @@ Decent, DiFluid, MyScale, Varia, Eureka, and WeighMyBru protocol knowledge from
 [gaggimate/esp-arduino-ble-scales](https://github.com/gaggimate/esp-arduino-ble-scales)
 by [jniebuhr](https://github.com/jniebuhr) and contributors. Those protocols
 were reimplemented here from that public reference; no source was copied.
+
+La Marzocco Connected Scale: frames from Acaia's
+[Open Protocol](https://github.com/acaia/AcaiaSDK), and behavior observed by
+[kaspizzo/lamarzocco](https://github.com/kaspizzo/lamarzocco). No source was copied.
 
 lunar 2019 contributions from jniebuhr

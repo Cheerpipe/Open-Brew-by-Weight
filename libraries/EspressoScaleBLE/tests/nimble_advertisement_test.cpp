@@ -279,6 +279,111 @@ void testBatteryFrames() {
   CHECK(kScaleProtocolAcaiaLegacy.parseBattery == nullptr);
 }
 
+std::vector<uint8_t> lmzFrame(uint8_t type, const std::vector<uint8_t> &payload) {
+  std::vector<uint8_t> frame = {0xef, 0xdd, type};
+  uint8_t sums[2] = {0, 0};
+  for (size_t index = 0; index < payload.size(); ++index) {
+    frame.push_back(payload[index]);
+    sums[index & 1] = static_cast<uint8_t>(sums[index & 1] + payload[index]);
+  }
+  frame.push_back(sums[0]);
+  frame.push_back(sums[1]);
+  return frame;
+}
+
+// Frames follow the Acaia Open Protocol's published examples, not a capture
+// of the LMZ scale.
+void testLmzFrames() {
+  const ScaleProtocol &scale = kScaleProtocolLmz;
+  // Selected by its own name only, and never by an Acaia's.
+  CHECK(scaleNameIsCompatible("LMZ-1A2B3C") && scale.requireAdvertisedName);
+  CHECK(!scaleNameMatchesProtocol("LMZ-1A2B3C", &kScaleProtocolAcaia));
+  CHECK(!scaleNameMatchesProtocol("LMZ-1A2B3C", &kScaleProtocolAcaiaLegacy));
+  for (const char *name : {"LUNAR-1A2B3C", "LUNAR-C", "ACAIAL1", "PEARLS", "PYXIS-1", "LMZ"}) {
+    CHECK(!scaleNameMatchesProtocol(name, &scale));
+  }
+  size_t own = scaleProtocolCount();
+  size_t acaia = scaleProtocolCount();
+  for (size_t index = 0; index < scaleProtocolCount(); ++index) {
+    if (scaleProtocolAt(index) == &scale) own = index;
+    if (scaleProtocolAt(index) == &kScaleProtocolAcaia) acaia = index;
+  }
+  CHECK(own < acaia && acaia < scaleProtocolCount());
+
+  struct Weight {
+    std::vector<uint8_t> payload;
+    float grams;
+  };
+  const Weight weights[] = {
+      {{8, 5, 0x1a, 0, 0, 0, 1, 0x0c}, 2.6f},
+      {{8, 5, 0x01, 0, 0, 0, 1, 0x0e}, -0.1f},
+      {{8, 5, 0x70, 0x11, 1, 0, 2, 1}, 700.0f},               // Above 16 bits.
+      {{8, 5, 0xf6, 0x04, 0, 0, 3, 0}, 36.0f},                // 1.270 oz
+      {{12, 5, 0x1a, 0, 0, 0, 1, 0, 7, 0, 1, 2}, 2.6f},       // Then a timer.
+      {{13, 5, 0x1a, 0, 0, 0, 1, 0x0c, 7, 0, 0, 0, 0}, 2.6f},  // With a state.
+      {{11, 0x0b, 0, 0x80, 5, 0x1a, 0, 0, 0, 1, 0}, 2.6f},    // After a reply.
+      {{19, 8, 0, 0x0b, 0, 0x20, 5, 0x1a, 0, 0, 0, 1, 0, 7, 0, 1, 2, 6, 80}, 2.6f},
+  };
+  for (const Weight &item : weights) {
+    const auto frame = lmzFrame(0x0c, item.payload);
+    const int length = static_cast<int>(frame.size());
+    float grams = 0;
+    CHECK(scale.supportedPacketLength(length));
+    CHECK(scaleLmzFrameSpan(frame.data(), length) == length);
+    CHECK(scale.parseWeight(frame.data(), length, &grams));
+    CHECK(std::fabs(grams - item.grams) < 0.02f);
+    for (int cut = 1; cut < length; ++cut) {
+      CHECK(scaleLmzFrameSpan(frame.data(), cut) == 0);
+      CHECK(!scale.parseWeight(frame.data(), cut, &grams));
+    }
+  }
+
+  // A real Lunar 2021 capture published by an owner.
+  const uint8_t captured[] = {0xef, 0xdd, 0x0c, 0x0c, 5, 0, 0, 0, 0,
+                              1, 0, 7, 0, 0, 2, 0x14, 7};
+  uint32_t timerMs = 0;
+  float grams = 1;
+  CHECK(scale.parseTimer(captured, 17, &timerMs) && timerMs == 200);
+  CHECK(scale.parseWeight(captured, 17, &grams) && grams == 0.0f);
+  const auto reply = lmzFrame(0x0c, {8, 0x0b, 0, 0, 7, 0, 8, 5});
+  CHECK(scale.parseTimer(reply.data(), 13, &timerMs) && timerMs == 8500);
+  CHECK(!scale.parseWeight(reply.data(), 13, &grams));
+
+  uint8_t percent = 0;
+  const auto battery = lmzFrame(0x0c, {10, 5, 0x1a, 0, 0, 0, 1, 0, 6, 80});
+  CHECK(scale.parseBattery(battery.data(), 15, true, &percent) && percent == 80);
+  const auto invalid = lmzFrame(0x0c, {3, 6, 101});
+  CHECK(!scale.parseBattery(invalid.data(), 8, false, &percent));
+
+  // A valid frame without a reading is traffic; a corrupt one is not.
+  auto status = lmzFrame(0x08, {9, 80, 2, 16, 1, 0, 1, 1, 0});
+  CHECK(scale.ignorableFrame(status.data(), 14));
+  CHECK(!scale.parseWeight(status.data(), 14, &grams));
+  status[5] ^= 1;
+  CHECK(!scale.ignorableFrame(status.data(), 14));
+  CHECK(scaleLmzFrameSpan(status.data(), 14) == 2);
+  const auto unknown = lmzFrame(0x0c, {10, 0x55, 5, 0x1a, 0, 0, 0, 1, 0, 0});
+  CHECK(!scale.parseWeight(unknown.data(), 15, &grams));
+  const uint8_t junk[] = {1, 2, 0xef, 0x11, 0xef, 0xdd, 0x0c, 0};
+  CHECK(scaleLmzFrameSpan(junk, 8) == 2);
+  CHECK(scaleLmzFrameSpan(junk + 2, 6) == 1);
+  CHECK(scaleLmzFrameSpan(junk + 4, 4) == 2);  // Impossible length.
+
+  // Published command frames; the timer carries the connection's counter.
+  uint8_t command[SCALE_MAX_COMMAND_LENGTH] = {};
+  int length = 0;
+  const uint8_t reset[] = {0xef, 0xdd, 0x0d, 6, 1, 6, 1};
+  const uint8_t start[] = {0xef, 0xdd, 0x0d, 7, 0, 7, 0};
+  const uint8_t stop[] = {0xef, 0xdd, 0x0d, 5, 2, 5, 2};
+  CHECK(scale.encodeCommand(ScaleOp::ResetTimer, 6, command, &length) &&
+        length == 7 && std::memcmp(command, reset, 7) == 0);
+  CHECK(scale.encodeCommand(ScaleOp::StartTimer, 7, command, &length) &&
+        length == 7 && std::memcmp(command, start, 7) == 0);
+  CHECK(scale.encodeCommand(ScaleOp::StopTimer, 5, command, &length) &&
+        length == 7 && std::memcmp(command, stop, 7) == 0);
+  CHECK(!scale.encodeCommand(ScaleOp::PowerOff, 0, command, &length));
+}
+
 void fuzzProtocolPacketBounds() {
   for (size_t index = 0; index < scaleProtocolCount(); ++index) {
     const ScaleProtocol *protocol = scaleProtocolAt(index);
@@ -330,6 +435,7 @@ void mutateAcceptedProtocolFrames() {
   };
   const Seed seeds[] = {
       {&kScaleProtocolAcaia, {0xef,0xdd,0x0c,8,5,0x68,1,0,0,1,0,0x71,6}, 0},
+      {&kScaleProtocolLmz, {0xef,0xdd,0x0c,8,5,0x68,1,0,0,1,0,0x71,6}, 0},
       {&kScaleProtocolGenericFf11, {3,0x0b,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8}, 0},
       {&kScaleProtocolFelicita, {0,0,'+','0','0','3','6','0','0','0','0','0','1','0',0,0,0,0}, 2},
       {&kScaleProtocolEclair, {'W',0xa0,0x8c,0,0,0,0,0,0,0x2c}, 0},
@@ -357,7 +463,7 @@ void mutateAcceptedProtocolFrames() {
           frame[offset]^=static_cast<uint8_t>(1U<<bit);
           for (bool repairIntegrity : {false,true}) {
             if (repairIntegrity && length==originalLength) {
-              if (protocol==&kScaleProtocolAcaia) {
+              if (protocol==&kScaleProtocolAcaia || protocol==&kScaleProtocolLmz) {
                 frame[length-2]=frame[length-1]=0;
                 for (int i=3;i<length-2;++i) frame[length-2+(i-3)%2]+=frame[i];
               } else if (protocol!=&kScaleProtocolEureka && protocol!=&kScaleProtocolFelicita) {
@@ -400,6 +506,7 @@ int main() {
   testBookooFlowRateFrame();
   testDifluidFrames();
   testBatteryFrames();
+  testLmzFrames();
   fuzzProtocolPacketBounds();
   mutateAcceptedProtocolFrames();
   std::cout << "NimBLE advertisement tests passed: " << checks << " checks\n";

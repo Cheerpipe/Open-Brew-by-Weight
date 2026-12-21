@@ -56,7 +56,7 @@ constexpr size_t kServiceCount = 24;
 constexpr size_t kEventCount = 12;
 constexpr size_t kCriticalEventCount = 6;
 constexpr size_t kRxFrameCount = 16;
-constexpr size_t kProtocolCapacity = 11;
+constexpr size_t kProtocolCapacity = 12;
 constexpr uint32_t kScanCancelTimeoutMs = 1000;
 constexpr uint32_t kUnsupportedCooldownMs = 60000;
 constexpr uint8_t kFailedConnectCooldownAttempts = 3;
@@ -609,6 +609,7 @@ class NimbleScaleClient {
             state_ == State::DiscoveringServices ||
             state_ == State::DiscoveringCharacteristics ||
             state_ == State::DiscoveringDescriptors ||
+            state_ == State::ExchangingMtu ||
             state_ == State::Subscribing || state_ == State::Initializing);
   }
 
@@ -645,8 +646,8 @@ class NimbleScaleClient {
         protocol_ == nullptr || closedCommandGeneration_ == generation_) {
       return false;
     }
-    RxFrame frame = {};
-    for (size_t drained = 0; drained < kRxFrameCount && popRx(frame);
+    Frame frame = {};
+    for (size_t drained = 0; drained < kRxFrameCount && nextFrame(frame);
          ++drained) {
       const uint32_t limit = hasValidPacket_ ? maxPacketPeriodMs() : FIRST_PACKET_TIMEOUT_MS;
       const uint32_t anchor = hasValidPacket_ ? lastPacket_ : connectedAt_;
@@ -765,6 +766,8 @@ class NimbleScaleClient {
         return ScaleCommandResult::InvalidArgument;
       }
     }
+    const bool countedTimer = lmz() && timerOp(op);
+    if (countedTimer) arg = timerCommands_;
     uint8_t command[SCALE_MAX_COMMAND_LENGTH] = {};
     int length = 0;
     if (!protocol_->encodeCommand(op, arg, command, &length) || length <= 0 ||
@@ -779,12 +782,19 @@ class NimbleScaleClient {
       closedCommandGeneration_ = generation_;
       portEXIT_CRITICAL(&mux_);
     }
+    if (countedTimer && op == ScaleOp::StopTimer) {
+      // Shows from an exported log whether the scale obeyed the timer start.
+      scaleLogInfo(kScaleLog, "lmz timer at stop ms=%lu age_ms=%lu",
+                   static_cast<unsigned long>(timerMs()),
+                   static_cast<unsigned long>(timerAgeMs()));
+    }
     commandStartedAt_ = nowMs();
     if (op == ScaleOp::Heartbeat) lastHeartbeat_ = commandStartedAt_;
     activeCommand_ = static_cast<uint8_t>(op);
     const ScaleCommandResult result =
         writeCommand(command, static_cast<uint16_t>(length), admission);
     activeCommand_ = 0xff;
+    if (countedTimer && result != ScaleCommandResult::Deferred) ++timerCommands_;
     return result;
   }
 
@@ -997,7 +1007,8 @@ class NimbleScaleClient {
     Subscribing,
     Initializing,
     Ready,
-    Backoff
+    Backoff,
+    ExchangingMtu  // Last: the recorded call sequence names states by number.
   };
 
   enum class EventType : uint8_t {
@@ -1008,6 +1019,7 @@ class NimbleScaleClient {
     ServicesComplete,
     CharacteristicsComplete,
     DescriptorsComplete,
+    MtuComplete,
     WriteComplete
   };
 
@@ -1077,19 +1089,28 @@ class NimbleScaleClient {
     uint8_t readService;
   };
 
-  struct RxFrame {
+  struct FrameOrigin {
     uint32_t generation;
     uint32_t operationId;
     uint32_t receivedAtMs;
     uint32_t captureSequence;
+  };
+
+  struct RxFrame : FrameOrigin {
     uint8_t length;
     uint8_t data[MAX_BLE_PACKET_LENGTH];
+  };
+
+  // What the parsers read: one notification, or a frame joined from several.
+  struct Frame : FrameOrigin {
+    uint8_t length;
+    uint8_t data[SCALE_MAX_FRAME_LENGTH];
   };
 
   // Diagnostics-only report for frames dropped before becoming weights.
   // Pure decode for stale frames so a decodable-but-rejected reading stays
   // observable; the frame never becomes eligible for control.
-  void notifyDroppedFrame(const RxFrame &frame, ScaleFrameDropReason reason) {
+  void notifyDroppedFrame(const Frame &frame, ScaleFrameDropReason reason) {
     if (g_droppedFrameObserver == nullptr) {
       return;
     }
@@ -1325,6 +1346,21 @@ class NimbleScaleClient {
                               return client.onDescriptor(connectionHandle, error,
                                                          characteristicValueHandle,
                                                          descriptor, operationId);
+                            });
+  }
+
+  // An MTU exchange calls back exactly once, whatever its status.
+  static int mtuCallback(uint16_t connectionHandle, const ble_gatt_error *error,
+                         uint16_t, void *arg) {
+    return dispatchCallback(arg, false, true,
+                            [&](NimbleScaleClient &client, uint32_t operationId) {
+                              if (error != nullptr &&
+                                  client.callbackMatches(operationId, CallbackDomain::Gatt)) {
+                                client.pushControlEvent(
+                                    EventType::MtuComplete,
+                                    {operationId, connectionHandle, error->status});
+                              }
+                              return 0;
                             });
   }
 
@@ -1897,6 +1933,77 @@ class NimbleScaleClient {
     return present;
   }
 
+  // The LMZ scale is untested on hardware. What only its protocol needs
+  // hangs from this check, so no other scale changes behavior.
+  bool lmz() const { return protocol_ == &kScaleProtocolLmz; }
+
+  static bool timerOp(ScaleOp op) {
+    return op == ScaleOp::StartTimer || op == ScaleOp::StopTimer ||
+           op == ScaleOp::ResetTimer;
+  }
+
+  // The next frame to parse. Notifications are frames, except for the byte
+  // stream of the LMZ scale: there a frame can span several, and takes
+  // the metadata of the notification that completed it.
+  bool nextFrame(Frame &frame) {
+    RxFrame received = {};
+    if (!lmz()) {
+      if (!popRx(received)) return false;
+      takeFrame(frame, received, received.data, received.length);
+      return true;
+    }
+    int span = 0;
+    // An incomplete frame is shorter than SCALE_MAX_FRAME_LENGTH, so one more
+    // notification always fits.
+    while ((span = scaleLmzFrameSpan(stream_, streamLength_)) == 0) {
+      if (!popRx(received)) return false;
+      memcpy(stream_ + streamLength_, received.data, received.length);
+      streamLength_ = static_cast<uint8_t>(streamLength_ + received.length);
+      streamOrigin_ = received;
+    }
+    const auto taken = static_cast<uint8_t>(std::min(span, SCALE_MAX_FRAME_LENGTH));
+    takeFrame(frame, streamOrigin_, stream_, taken);
+    streamLength_ = static_cast<uint8_t>(streamLength_ - taken);
+    memmove(stream_, stream_ + taken, streamLength_);
+    logFrameShape(frame);
+    return true;
+  }
+
+  static void takeFrame(Frame &frame, const FrameOrigin &origin,
+                        const uint8_t *data, uint8_t length) {
+    static_cast<FrameOrigin &>(frame) = origin;
+    frame.length = length;
+    memcpy(frame.data, data, length);
+  }
+
+  // Logs the first two frames of every kind this connection received, so the
+  // log of a user with the real scale can complete its protocol.
+  void logFrameShape(const Frame &frame) {
+    constexpr uint32_t kRepeated = 0x40;
+    constexpr uint32_t kWhole = 0x80;
+    uint32_t shape = frame.length;  // At most 32; alone it means junk.
+    if (protocol_->ignorableFrame(frame.data, frame.length)) {
+      // Message type, first event item, and the command an item acknowledges.
+      const bool event = frame.data[2] == 0x0c;
+      const bool acknowledgement = event && frame.data[4] == 0x0b && frame.length > 8;
+      shape |= kWhole | static_cast<uint32_t>(frame.data[2]) << 24 |
+               (event ? static_cast<uint32_t>(frame.data[4]) << 16 : 0U) |
+               (acknowledgement ? static_cast<uint32_t>(frame.data[6]) << 8 : 0U);
+    }
+    for (uint32_t &seen : frameShapes_) {
+      if (seen != 0 && (seen & ~kRepeated) != shape) continue;
+      if ((seen & kRepeated) != 0) return;
+      seen = seen == 0 ? shape : shape | kRepeated;
+      char bytes[SCALE_MAX_FRAME_LENGTH * 2 + 1] = {};
+      for (uint8_t index = 0; index < frame.length; ++index) {
+        snprintf(bytes + index * 2, 3, "%02X", static_cast<unsigned>(frame.data[index]));
+      }
+      scaleLogInfo(kBleLog, "lmz rx len=%u bytes=%s",
+                   static_cast<unsigned>(frame.length), bytes);
+      return;
+    }
+  }
+
   bool popRx(RxFrame &frame) {
     portENTER_CRITICAL(&mux_);
     const bool present = rxCount_ != 0;
@@ -2257,6 +2364,7 @@ class NimbleScaleClient {
       case EventType::ServicesComplete:
       case EventType::CharacteristicsComplete:
       case EventType::DescriptorsComplete:
+      case EventType::MtuComplete:
       case EventType::WriteComplete:
         return event.operationId == gattOperationId_;
     }
@@ -2384,6 +2492,17 @@ class NimbleScaleClient {
                      cccdHandle_ == 0 ? BLE_HS_ENOENT : event.status);
           return;
         }
+        if (lmz()) beginMtuExchange();
+        else beginSubscription();
+        return;
+
+      case EventType::MtuComplete:
+        if (state_ != State::ExchangingMtu) {
+          noteStaleCallback();
+          return;
+        }
+        // The exchange matters, not its result: a refusal is only logged.
+        scaleLogError("mtu", event.status, "exchange failed");
         beginSubscription();
         return;
 
@@ -2548,6 +2667,19 @@ class NimbleScaleClient {
     }
   }
 
+  // Acaia documents that a scale can stay silent until the MTU is exchanged.
+  void beginMtuExchange() {
+    enterState(State::ExchangingMtu, BLE_DISCOVER_TIMEOUT_MS);
+    const uint32_t gattOperationId = beginOperation(CallbackDomain::Gatt);
+    const int rc = startProcedure(CallbackDomain::Gatt, gattOperationId, [&](void *arg) {
+      return ble_gattc_exchange_mtu(connectionHandle_, mtuCallback, arg);
+    });
+    if (rc != 0) {
+      scaleLogError("mtu", rc, "exchange not started");
+      beginSubscription();
+    }
+  }
+
   void beginSubscription() {
     const uint16_t value =
         (readProperties_ & BLE_GATT_CHR_PROP_NOTIFY) != 0 ? 1 : 2;
@@ -2669,9 +2801,13 @@ class NimbleScaleClient {
   }
 
   bool waitForCommandInterval(uint32_t commandGeneration) {
-    const uint16_t interval = protocol_ == nullptr
-                                  ? 0
-                                  : protocol_->features.minimumCommandIntervalMs;
+    // The LMZ interval only separates timer commands: neither the tare
+    // nor a heartbeat waits for it.
+    const bool spaced = protocol_ != nullptr &&
+        (!lmz() || (timerOp(static_cast<ScaleOp>(activeCommand_)) &&
+                           timerOp(static_cast<ScaleOp>(lastCommand_))));
+    const uint16_t interval =
+        spaced ? protocol_->features.minimumCommandIntervalMs : 0;
     while (lastCommandSubmitted_ && elapsedMs(lastCommandSubmittedAtMs_) < interval) {
       service();
       if (!commandSubmissionAllowed(commandGeneration)) return false;
@@ -2716,6 +2852,7 @@ class NimbleScaleClient {
                   ? lastCommandSubmittedAtMs_ - previousSubmittedAtMs : 0;
       logWriteTx(WritePurpose::Command, operation, data, length, withResponse);
       lastCommandSubmitted_ = true;
+      lastCommand_ = activeCommand_;
     }
     bool completed = false;
     bool interrupted = false;
@@ -2795,6 +2932,13 @@ class NimbleScaleClient {
     enterState(State::Ready);
     connectedAt_ = nowMs();
     lastCommandSubmitted_ = false;
+    timerCommands_ = 0;
+    if (lmz()) {
+      scaleLogInfo(kBleLog, "lmz ready name=%s mtu=%u props=%02X/%02X (untested scale)",
+                   name_, static_cast<unsigned>(ble_att_mtu(connectionHandle_)),
+                   static_cast<unsigned>(readProperties_),
+                   static_cast<unsigned>(writeProperties_));
+    }
     portENTER_CRITICAL(&mux_);
     timing_.readyMs = connectedAt_;
     timing_.recordedFlags |= ScaleBleTimingReady;
@@ -2954,6 +3098,8 @@ class NimbleScaleClient {
     currentTimerMs_ = 0;
     lastTimerPacket_ = 0;
     battery_ = {};
+    streamLength_ = 0;
+    memset(frameShapes_, 0, sizeof(frameShapes_));
     TaskHandle_t waiterToWake = nullptr;
     portENTER_CRITICAL(&mux_);
     invalidNotificationStreak_ = 0;
@@ -3235,6 +3381,8 @@ class NimbleScaleClient {
   int writeResult_ OBBW_GUARDED_BY(mux_) = 0;
   bool lastCommandSubmitted_ = false;
   uint32_t lastCommandSubmittedAtMs_ = 0;
+  uint8_t lastCommand_ = 0xff;
+  uint8_t timerCommands_ = 0;  // Counter the LMZ timer commands carry.
   uint32_t closedCommandGeneration_ = 0;
 
   RxFrame rxFrames_[kRxFrameCount] OBBW_GUARDED_BY(mux_) = {};
@@ -3250,6 +3398,12 @@ class NimbleScaleClient {
   uint16_t peerIntervalUnits_ OBBW_GUARDED_BY(mux_) = 0;
   uint8_t invalidNotificationStreak_ OBBW_GUARDED_BY(mux_) = 0;
   uint32_t mbufFailures_ OBBW_GUARDED_BY(mux_) = 0;
+
+  // Owned by the client task: the LMZ byte stream and its log samples.
+  uint8_t stream_[SCALE_MAX_FRAME_LENGTH + MAX_BLE_PACKET_LENGTH] = {};
+  uint8_t streamLength_ = 0;
+  FrameOrigin streamOrigin_ = {};
+  uint32_t frameShapes_[12] = {};
 
   bool identityPresent_ = false;
   char address_[SCALE_MAC_CAPACITY] OBBW_GUARDED_BY(mux_) = {};
@@ -3289,11 +3443,11 @@ NimbleScaleClient &clientFromStorage(void *storage) {
 // Placement storage keeps the facade free of NimBLE types, fixed-size, and
 // allocation-free. EXT_RAM_BSS_ATTR parks it in PSRAM on IDF builds that
 // allow external BSS, reclaiming the DRAM block; host-test builds compile the
-// attribute away and keep the storage in DRAM.
+// attribute away and keep the storage in DRAM, larger for 64-bit pointers.
 #if !defined(ESPRESSO_SCALE_BLE_HOST_TEST)
-alignas(8) EXT_RAM_BSS_ATTR uint8_t g_clientStorage[3328];
+alignas(8) EXT_RAM_BSS_ATTR uint8_t g_clientStorage[3464];
 #else
-alignas(8) uint8_t g_clientStorage[3328];
+alignas(8) uint8_t g_clientStorage[3840];
 #endif
 
 }  // namespace

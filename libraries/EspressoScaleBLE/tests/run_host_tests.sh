@@ -37,6 +37,7 @@ ASAN_OPTIONS=detect_leaks=0 "$build_dir/scale_ble_portable_test"
   "$repo_root/src/protocols/Eclair.cpp" \
   "$repo_root/src/protocols/Decent.cpp" \
   "$repo_root/src/protocols/Difluid.cpp" \
+  "$repo_root/src/protocols/Lmz.cpp" \
   "$repo_root/src/protocols/Myscale.cpp" \
   "$repo_root/src/protocols/WeighMyBru.cpp" \
   "$repo_root/src/protocols/Varia.cpp" \
