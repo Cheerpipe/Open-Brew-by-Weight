@@ -27,8 +27,8 @@ are also supported through the vendored EspressoScaleBLE library. Compatibility
 details:
 [Scale compatibility](../../libraries/EspressoScaleBLE/README.md#scale-compatibility).
 
-The **La Marzocco Connected Scale** (made by Acaia; its Bluetooth name starts
-with `LMZ-`) has support that nobody has tried with a real scale yet. If you
+The **La Marzocco Connected Scale** (made by Acaia; its Bluetooth name should
+start with `LMZ-`) has support that nobody has tried with a real scale yet. If you
 have one, [help us finish it](#la-marzocco-connected-scale-untested).
 
 Timemore Black Mirror DUO, Timemore Dot, Acaia Umbra, and Eureka units that
@@ -52,16 +52,21 @@ controller probably won't find it. Disconnect it there first.
 
 Whether it works or not, your log can help us complete the support:
 
-1. In **Diagnostic → Log**, set **Kept in memory** to **Info** or **Debug**.
+1. In **Diagnostic → Log**, open **Logging settings** and check that **Kept in
+   memory** is **Info** or **Debug**.
 2. Turn the scale off and on, and wait for the controller to connect.
 3. Put a cup on it, tare it, and pull one shot.
-4. Download the log and attach it to a
-   [new issue](https://github.com/Cheerpipe/Open-Brew-by-Weight/issues). Say
-   whether the weight matched the scale's display, whether its timer started
-   and stopped, and which firmware the scale has, if you know it.
+4. Back in the log, set **Level** to **Info and above**, leave every subsystem
+   showing, and choose **Copy**. Paste it into a text file. If you open the Web
+   UI through the companion, **Export…** downloads the file for you.
+5. Attach the file to a
+   [new issue](https://github.com/Cheerpipe/Open-Brew-by-Weight/issues). Tell us
+   the scale's Bluetooth name, whether the weight matched its display, whether
+   its timer started and stopped, and which firmware it has, if you know it.
 
-The log includes the scale's Bluetooth name. If the scale never appears, tell
-us the name another Bluetooth app shows for it.
+If the scale never appears, another Bluetooth app on your phone can show you its
+name. A scale whose name starts with `LUNAR-` works as a regular Acaia Lunar
+instead; we would like to hear about that too.
 
 ## Rename a scale
 

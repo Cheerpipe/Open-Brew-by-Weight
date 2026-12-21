@@ -96,6 +96,8 @@ inline int ble_uuid_from_str(ble_uuid_any_t *u, const char *s) {
   u->u.value = static_cast<uint16_t>(strtoul(s,nullptr,16)); return 0;
 }
 inline int ble_uuid_cmp(const ble_uuid_t *a,const ble_uuid_t *b) { return a->value != b->value; }
+#define BLE_UUID_STR_LEN 37
+inline char *ble_uuid_to_str(const ble_uuid_t *u, char *out) { snprintf(out, BLE_UUID_STR_LEN, "%04x", u->value); return out; }
 inline uint16_t ble_uuid_u16(const ble_uuid_t *u) { return u->value; }
 struct os_mbuf { uint16_t length; uint8_t data[32]; };
 inline uint16_t os_mbuf_len(const os_mbuf *b) { return b->length; }

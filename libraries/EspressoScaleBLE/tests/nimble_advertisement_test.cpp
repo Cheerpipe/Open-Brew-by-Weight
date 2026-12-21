@@ -359,8 +359,14 @@ void testLmzFrames() {
   auto status = lmzFrame(0x08, {9, 80, 2, 16, 1, 0, 1, 1, 0});
   CHECK(scale.ignorableFrame(status.data(), 14));
   CHECK(!scale.parseWeight(status.data(), 14, &grams));
+  CHECK(scale.parseBattery(status.data(), 14, false, &percent) && percent == 80);
+  const auto charging = lmzFrame(0x08, {3, 0x80 | 90, 5});
+  CHECK(scale.parseBattery(charging.data(), 8, false, &percent) && percent == 90);
+  const auto empty = lmzFrame(0x08, {1});
+  CHECK(!scale.parseBattery(empty.data(), 6, false, &percent));
   status[5] ^= 1;
   CHECK(!scale.ignorableFrame(status.data(), 14));
+  CHECK(!scale.parseBattery(status.data(), 14, false, &percent));
   CHECK(scaleLmzFrameSpan(status.data(), 14) == 2);
   const auto unknown = lmzFrame(0x0c, {10, 0x55, 5, 0x1a, 0, 0, 0, 1, 0, 0});
   CHECK(!scale.parseWeight(unknown.data(), 15, &grams));

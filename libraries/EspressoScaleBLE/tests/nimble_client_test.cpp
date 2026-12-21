@@ -558,9 +558,62 @@ static void run() {
       CHECK(c.state_==NimbleScaleClient::State::Subscribing);
       complete(); c.service();
       CHECK(c.state_==NimbleScaleClient::State::Initializing);
-      complete(); c.service(); complete(); c.service();
+      const uint32_t identifiedAt=testNowMs;
+      complete(); c.service();
+      CHECK(testWrites==3 && testNowMs-identifiedAt==150);  // Between both requests.
+      complete(); c.service();
       CHECK(c.isConnected());
       CHECK(capturedScaleLogs.back().second.find("lmz ready name=LMZ-1A2B3C mtu=23")==0);
+      // A silent scale is asked again every second, until it sends anything.
+      testWrites=0; testNowMs+=999;
+      CHECK(!c.newWeightAvailable() && testWrites==0);
+      ++testNowMs;
+      CHECK(!c.newWeightAvailable() && testWrites==2 && !testPending(TestProcedureKind::Write));
+      CHECK(!c.newWeightAvailable() && testWrites==2);
+      testNowMs+=1000;
+      CHECK(!c.newWeightAvailable() && testWrites==4);
+      os_mbuf status_message={}; status_message.length=8;
+      const uint8_t bytes[]={0xef,0xdd,8,3,80,2,5,80};
+      std::copy(bytes,bytes+8,status_message.data);
+      c.onNotification(1,10,&status_message,c.linkOperationId_);
+      testNowMs+=1000;
+      CHECK(!c.newWeightAvailable() && testWrites==4 && c.battery().percent==80);
+      CHECK(c.rejectedPackets()==0);
+    }
+    {
+      NimbleScaleClient c(false); select(c,"LMZ-1A2B3C");
+      c.cccdHandle_=11;
+      testGattTerminal(testTake(TestProcedureKind::Descriptors),BLE_HS_EDONE);
+      c.service();
+      testNowMs+=BLE_DISCOVER_TIMEOUT_MS; c.service();  // The scale never answers.
+      CHECK(!c.isConnecting() && c.lastReason()==ScaleDisconnectReason::OPERATION_TIMEOUT);
+      bool named=false;
+      for (const auto &line : capturedScaleLogs) named|=line.second.find("ble error op=mtu ")==0;
+      CHECK(named);
+      testGattTerminal(testTake(TestProcedureKind::Mtu),0); c.service();  // Too late.
+      CHECK(!c.isConnected() && !testPending(TestProcedureKind::Write));
+    }
+    // What an LMZ scale offers is logged; other scales' logs do not change.
+    for (const char *name : {"LMZ-1A2B3C","LUNAR-1A2B3C"}) {
+      NimbleScaleClient c(false); ready(c);
+      testGattDiscoveryStatus=0;
+      strcpy(c.name_,name);
+      c.serviceCount_=1; c.services_[0]={1,20};
+      c.beginCharacteristicDiscovery();
+      capturedScaleLogs.clear();
+      const ble_gatt_error more={0,0};
+      const TestProcedure discovery=testTake(TestProcedureKind::Characteristics);
+      const ble_gatt_chr stream={2,3,BLE_GATT_CHR_PROP_NOTIFY,{{0xfe42}}};
+      const ble_gatt_chr readable={4,5,2,{{0x2a26}}};
+      discovery.characteristic(1,&more,&stream,discovery.arg);
+      discovery.characteristic(1,&more,&readable,discovery.arg);
+      if (strncmp(name,"LMZ-",4)==0) {
+        CHECK(capturedScaleLogs.size()==1 && capturedScaleLogs[0].second=="lmz chr fe42 props=10");
+      } else {
+        CHECK(capturedScaleLogs.empty());
+      }
+      testGattTerminal(discovery,BLE_HS_EDONE); c.service();
+      CHECK(c.lastReason()==ScaleDisconnectReason::UNSUPPORTED_SCALE);
     }
   }
   {
@@ -596,14 +649,15 @@ static void run() {
     }
     CHECK(capturedScaleLogs.size()==2);
     CHECK(capturedScaleLogs[0].second=="lmz rx len=9 bytes=EFDD0C040B0080048B");
-    // An endless unknown stream still ends the link.
-    for (unsigned repeat=0; repeat<8; ++repeat) send({9,9,9,9,9,9});
+    // An endless unknown stream still ends the link, with nothing left of it.
+    for (unsigned repeat=0; repeat<8; ++repeat) send({9,9,9,9,9,0xef});
     CHECK(!c.newWeightAvailable());
     CHECK(!c.isConnected() && c.lastReason()==ScaleDisconnectReason::INVALID_PACKET_STREAM);
-    CHECK(c.streamLength_==0);
+    CHECK(c.streamLength_==0 && c.frameShapes_[0]==0);
   }
   {
-    // Timer commands count up and keep 250 ms apart; a tare never waits.
+    // Timer commands count up and keep 250 ms apart, whatever is sent between
+    // them; a tare never waits.
     NimbleScaleClient c(false); ready(c);
     c.protocol_=&kScaleProtocolLmz;
     c.writeProperties_=BLE_GATT_CHR_PROP_WRITE_NO_RSP;
@@ -619,11 +673,21 @@ static void run() {
     testOnDelay=[] {};
     run(ScaleOp::ResetTimer,0,"bytes=EF DD 0D 00 01 00 01");
     run(ScaleOp::StartTimer,250,"bytes=EF DD 0D 01 00 01 00");
+    CHECK(c.timerSpacingRemainingMs()==250);
+    testNowMs+=50;
     run(ScaleOp::Tare,0,"bytes=EF DD 04 00 00 00");
     run(ScaleOp::Heartbeat,0,"bytes=EF DD 00 02 00 02 00");
-    run(ScaleOp::StopTimer,0,"lmz timer at stop ms=0");
+    run(ScaleOp::StopTimer,200,"lmz timer at stop ms=0");
     CHECK(c.timerCommands_==3);
+    // Only a command that went out counts.
+    testNowMs+=250;
+    CHECK(c.timerSpacingRemainingMs()==0);
+    testSubmitStatus=BLE_HS_EBUSY;
+    CHECK(c.writeOp(ScaleOp::ResetTimer)==ScaleCommandResult::WriteFailed);
+    testSubmitStatus=0;
+    run(ScaleOp::ResetTimer,0,"bytes=EF DD 0D 03 01 03 01");
     c.protocol_=&kScaleProtocolAcaia;  // Unchanged: no counter and no wait.
+    CHECK(c.timerSpacingRemainingMs()==0);
     run(ScaleOp::ResetTimer,0,"bytes=EF DD 0D 00 01 00 01");
     run(ScaleOp::StartTimer,0,"bytes=EF DD 0D 00 00 00 00");
   }

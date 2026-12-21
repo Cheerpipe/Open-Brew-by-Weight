@@ -45,9 +45,10 @@ tare if present, local buzzer for alerts, no combined tare+start.
 `Acaia.cpp`, although the scale is an Acaia Lunar with La Marzocco firmware:
 completing one can never change the other. Only an advertised name that starts
 with `LMZ-` selects it, the name La Marzocco's cloud reports for this scale.
-That name has not been confirmed over Bluetooth, and a Lunar converted to La
+That name has not been confirmed over Bluetooth. A Lunar converted to La
 Marzocco's firmware may keep its `LUNAR-` name and use the regular Acaia
-protocol.
+protocol, and so does a preferred scale that the client reaches by its address
+before it has received the name.
 
 Frames and commands follow the
 [Acaia Open Protocol 1.0](https://github.com/acaia/AcaiaSDK/blob/main/protocol/acaia-open-protocol.md),
@@ -55,14 +56,21 @@ which does not mention this scale. Beyond the regular Acaia protocol, the client
 
 - joins frames split across notifications, up to `SCALE_MAX_FRAME_LENGTH`;
 - exchanges the ATT MTU before subscribing, and continues if it is refused;
-- numbers the timer commands of each connection and keeps them 250 ms apart,
-  so a shot start holds the scale worker once for that long. Queued weights
-  keep their own reception time, and the tare does not wait.
+- waits 150 ms between the identify and notification requests, and repeats both
+  every second until the scale sends something;
+- numbers the timer commands of each connection and keeps them 250 ms apart.
+  A shot start sends reset, start and tare in that order, so its tare goes out
+  that much later. The worker keeps reading weights during the pause.
 
-The link logs what a real scale has to confirm, at info level: `lmz ready`
-(name, MTU, characteristic properties), `lmz rx` (the first two frames of each
-kind per connection, in hexadecimal) and `lmz timer at stop` (the scale's own
-timer when a shot ends: 0 means it never started).
+Unlike the Open Protocol, which reserves it for the original Pearl, the client
+sends the heartbeat, as the regular Acaia protocol does.
+
+The link logs what a real scale has to confirm, at info level: `lmz chr` (the
+characteristics it streams or takes writes on), `lmz ready` (name, MTU,
+characteristic properties), `lmz rx` (the first two frames of each kind per
+connection, in hexadecimal) and `lmz timer at stop` (the scale's own timer when
+a shot ends: 0 means it never started, or that the scale sent no timer at all
+if `age_ms` is 4294967295).
 
 La Marzocco machines appear to drive the timer with message type `26`. It is
 undocumented, and Acaia warns that undocumented messages can leave a scale

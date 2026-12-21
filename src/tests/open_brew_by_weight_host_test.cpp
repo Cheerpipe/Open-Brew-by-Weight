@@ -2138,6 +2138,21 @@ void r04_scale_commands_execute_once_and_report_results() {
   CHECK(executeNextScaleCommand());
   CHECK(scale.stopTimerCalls == 1);
   CHECK(session.timerStopResult == TimerStopResult::WRITE_FAILED);
+
+  // A scale that spaces its timer commands: weights reach control meanwhile.
+  resetHarness(false, true);
+  reachReadyFromBoot();
+  scale.connectedFeatures.flags &= ~static_cast<uint32_t>(ScaleFeatureCombinedTareStart);
+  startCycle();
+  scale.timerSpacingPolls = 3;
+  scale.weight = 7.0f;
+  scale.beforeWeightCheck = [] { scale.newWeightAvailableValue = scale.timerSpacingPolls == 1; };
+  ScaleCommand spaced;
+  CHECK(xQueueReceive(scaleCommandQueue, &spaced, 0) == pdTRUE);
+  executeScaleCommand(spaced);
+  scale.beforeWeightCheck = nullptr;
+  CHECK(scale.timerSpacingPolls == 0 && scaleWeightEventCount != 0);
+  CHECK(scale.resetTimerCalls == 1 && scale.startTimerCalls == 1 && scale.tareCalls == 1);
 }
 
 void r05_regression_uses_last_ten_valid_samples() {

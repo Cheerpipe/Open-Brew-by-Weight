@@ -20,6 +20,7 @@ static const uint8_t HEARTBEAT[7] =
     {0xef, 0xdd, 0x00, 0x02, 0x00, 0x02, 0x00};
 static const uint8_t TARE[6] = {0xef, 0xdd, 0x04, 0x00, 0x00, 0x00};
 
+static const uint8_t STATUS_MESSAGE = 0x08;
 static const uint8_t EVENT_MESSAGE = 0x0c;
 static const uint8_t TIMER_MESSAGE = 0x0d;
 static const uint8_t ITEM_WEIGHT = 0x05;
@@ -35,6 +36,8 @@ static const ScalePayload kLmzInitWrites[] = {
      "notification_request"}
 };
 
+// Acaia reserves the heartbeat for the original Pearl, but the only client
+// known to work with a scale on this firmware sends it, so this one does too.
 static const ScaleFeatureSet kLmzFeatures = {
     SCALE_CORE_FEATURES | ScaleFeatureHeartbeat |
         ScaleFeatureCommandAudibleFeedback | ScaleFeatureBatteryLevel,
@@ -106,8 +109,13 @@ bool parseBattery(const uint8_t *data, int length, bool weightFrame,
                   uint8_t *percent) {
     (void)weightFrame;
     const uint8_t *item = findItem(data, length, ITEM_BATTERY);
-    if (item == nullptr || item[0] > 100) return false;
-    *percent = item[0];
+    uint8_t level = item != nullptr ? item[0] : 0xff;
+    // The status message carries it too, below a reserved bit.
+    if (wholeFrame(data, length) && data[2] == STATUS_MESSAGE && length > 6) {
+        level = data[4] & 0x7f;
+    }
+    if (level > 100) return false;
+    *percent = level;
     return true;
 }
 

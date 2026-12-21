@@ -125,6 +125,9 @@ class EspressoScaleBLE {
         ScaleCommandResult startTimer(const ScaleCommandAdmission *admission);
         ScaleCommandResult stopTimer(const ScaleCommandAdmission *admission);
         ScaleCommandResult resetTimer(const ScaleCommandAdmission *admission);
+        // Time a timer command sent now would hold the caller; 0 except on the
+        // LMZ scale. Wait it out first to keep reading weights.
+        uint32_t timerSpacingRemainingMs() const;
         ScaleCommandResult tareStartTimer(const ScaleCommandAdmission *admission);
         bool supportsTareStartTimer() const;
 

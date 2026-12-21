@@ -1104,6 +1104,15 @@ void yieldBetweenScaleAttOps() {
   feedOrTripCurrentTaskWatchdog();
 }
 
+// Weights keep reaching control while a scale asks for a pause between its
+// timer commands.
+void waitForScaleTimerSpacing() {
+  while (scale.timerSpacingRemainingMs() != 0) {
+    pollPendingScaleWeightEvent();
+    vTaskDelay(pdMS_TO_TICKS(SCALE_WEIGHT_POLL_INTERVAL_MS));
+  }
+}
+
 float capturePreTareWeight(const ScaleCommand &command) {
   // Include buffered notifications before comparing with control's approval.
   publishPendingScaleWeightEvent();
@@ -1200,6 +1209,7 @@ void executeScaleStartCommand(const ScaleCommand &command) {
       }
       const bool timerStart = scale.features().has(ScaleFeatureStartTimer);
       if (resetSucceeded && timerStart) {
+        waitForScaleTimerSpacing();
         event.writeSucceeded = scaleCommandOk(scale.startTimer(&admission));
         yieldBetweenScaleAttOps();
       }

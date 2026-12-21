@@ -521,6 +521,7 @@ class EspressoScaleBLE {
     ++resetTimerCalls;
     return runCommand(resetTimerSucceeds);
   }
+  uint32_t timerSpacingRemainingMs() { return timerSpacingPolls == 0 ? 0 : timerSpacingPolls--; }
   ScaleCommandResult tareStartTimer(const ScaleCommandAdmission *admission = nullptr) {
     if (features().has(ScaleFeatureCombinedTareStart) && !approveCommand(admission))
       return ScaleCommandResult::Deferred;
@@ -790,6 +791,7 @@ class EspressoScaleBLE {
   size_t startTimerCalls = 0;
   size_t stopTimerCalls = 0;
   size_t resetTimerCalls = 0;
+  uint32_t timerSpacingPolls = 0;  // Checks the pause after a timer command lasts.
   size_t tareStartTimerCalls = 0;
   size_t beepCalls = 0;
   size_t setBeepLevelCalls = 0;

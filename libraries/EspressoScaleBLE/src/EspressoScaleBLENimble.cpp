@@ -62,6 +62,9 @@ constexpr uint32_t kUnsupportedCooldownMs = 60000;
 constexpr uint8_t kFailedConnectCooldownAttempts = 3;
 constexpr uint32_t kFailedConnectCooldownMs = 30000;
 constexpr uint32_t kConnectCallbackMarginMs = 50;
+// Acaia's spacing of the two LMZ requests, and when to repeat them unanswered.
+constexpr uint32_t kLmzIdentifyGapMs = 150;
+constexpr uint32_t kLmzIdentifyRetryMs = 1000;
 constexpr uint8_t kScaleLogInfoSeverity = 4;
 constexpr uint8_t kScaleLogWarningSeverity = 1;
 constexpr bool kBleLog = true;
@@ -734,6 +737,10 @@ class NimbleScaleClient {
         return true;
       }
     }
+    // No shape noted yet: the scale has sent nothing at all.
+    if (lmz() && frameShapes_[0] == 0 && elapsedMs(identifiedAt_) >= kLmzIdentifyRetryMs) {
+      identifyAgain();
+    }
     // Timer-only frames keep a link alive but not a weight stream that went
     // silent after its first weight: that silence also times out.
     if (state_ == State::Ready &&
@@ -767,7 +774,7 @@ class NimbleScaleClient {
       }
     }
     const bool countedTimer = lmz() && timerOp(op);
-    if (countedTimer) arg = timerCommands_;
+    if (countedTimer) arg = timerCommands_;  // writeCommand() counts it once sent.
     uint8_t command[SCALE_MAX_COMMAND_LENGTH] = {};
     int length = 0;
     if (!protocol_->encodeCommand(op, arg, command, &length) || length <= 0 ||
@@ -794,7 +801,6 @@ class NimbleScaleClient {
     const ScaleCommandResult result =
         writeCommand(command, static_cast<uint16_t>(length), admission);
     activeCommand_ = 0xff;
-    if (countedTimer && result != ScaleCommandResult::Deferred) ++timerCommands_;
     return result;
   }
 
@@ -890,6 +896,9 @@ class NimbleScaleClient {
     const uint32_t result = rejectedPackets_;
     portEXIT_CRITICAL(&mux_);
     return result;
+  }
+  uint32_t timerSpacingRemainingMs() const {
+    return lmz() && state_ == State::Ready ? commandSpacingMs(true) : 0;
   }
   uint32_t reconnects() const { return reconnects_; }
   ScaleWeightSample weightSample() const { return currentWeightSample_; }
@@ -1090,13 +1099,13 @@ class NimbleScaleClient {
   };
 
   struct FrameOrigin {
-    uint32_t generation;
-    uint32_t operationId;
     uint32_t receivedAtMs;
     uint32_t captureSequence;
   };
 
   struct RxFrame : FrameOrigin {
+    uint32_t generation;
+    uint32_t operationId;
     uint8_t length;
     uint8_t data[MAX_BLE_PACKET_LENGTH];
   };
@@ -1116,7 +1125,7 @@ class NimbleScaleClient {
     }
     ScaleDroppedFrame dropped;
     dropped.data = frame.data;
-    dropped.generation = frame.generation;
+    dropped.generation = generation_;  // popRx() admits no other.
     dropped.captureSequence = frame.captureSequence;
     dropped.receivedAtMs = frame.receivedAtMs;
     dropped.length = frame.length;
@@ -1760,6 +1769,7 @@ class NimbleScaleClient {
       return 0;
     }
     if (error->status == 0 && characteristic != nullptr) {
+      bool listed = false;
       for (size_t index = 0; index < scaleProtocolCount(); ++index) {
         const ScaleProtocol *protocol = scaleProtocolAt(index);
         ble_uuid_any_t uuid = {};
@@ -1776,6 +1786,7 @@ class NimbleScaleClient {
                              connectionHandle == connectionHandle_ &&
                              serviceIndex_ < serviceCount_;
         if (current) {
+          if (protocol == &kScaleProtocolLmz) listed = scaleNameMatchesProtocol(name_, protocol);
           ProtocolHandles &handles = protocolHandles_[index];
           if (handles.read != 0 && handles.readService == serviceIndex_ &&
               characteristic->def_handle > handles.read &&
@@ -1799,6 +1810,16 @@ class NimbleScaleClient {
         if (!current) {
           return 0;
         }
+      }
+      // An LMZ scale with other characteristics is rejected; the log then has
+      // to say which ones it offers.
+      constexpr uint8_t kStreamProperties = BLE_GATT_CHR_PROP_NOTIFY | BLE_GATT_CHR_PROP_INDICATE |
+          BLE_GATT_CHR_PROP_WRITE | BLE_GATT_CHR_PROP_WRITE_NO_RSP;
+      if (listed && (characteristic->properties & kStreamProperties) != 0) {
+        char uuid[BLE_UUID_STR_LEN] = {};
+        scaleLogInfo(kBleLog, "lmz chr %s props=%02X",
+                     ble_uuid_to_str(&characteristic->uuid.u, uuid),
+                     static_cast<unsigned>(characteristic->properties));
       }
       return 0;
     }
@@ -1940,6 +1961,18 @@ class NimbleScaleClient {
   static bool timerOp(ScaleOp op) {
     return op == ScaleOp::StartTimer || op == ScaleOp::StopTimer ||
            op == ScaleOp::ResetTimer;
+  }
+
+  // A scale that was not ready for the first identify never acts on it. Acaia
+  // documents repeating both requests, unacknowledged, until something arrives.
+  void identifyAgain() {
+    for (size_t index = 0; index < protocol_->initWriteCount; ++index) {
+      if (index != 0) vTaskDelay(pdMS_TO_TICKS(kLmzIdentifyGapMs));
+      const ScalePayload &payload = protocol_->initWrites[index];
+      (void)submitWrite(writeHandle_, payload.data, static_cast<uint16_t>(payload.length),
+                        WritePurpose::Initialize, payload.label, false);
+    }
+    identifiedAt_ = nowMs();
   }
 
   // The next frame to parse. Notifications are frames, except for the byte
@@ -2710,6 +2743,7 @@ class NimbleScaleClient {
                  BLE_HS_EINVAL);
       return;
     }
+    if (lmz() && initWriteIndex_ != 0) vTaskDelay(pdMS_TO_TICKS(kLmzIdentifyGapMs));
     const bool withResponse =
         (writeProperties_ & BLE_GATT_CHR_PROP_WRITE) != 0;
     // Each initialization transaction owns a fresh bounded deadline. This is
@@ -2800,18 +2834,21 @@ class NimbleScaleClient {
     return allowed;
   }
 
+  // What is left of the protocol's minimum spacing before the next command.
+  // The LMZ scale only spaces its timer commands, whatever was sent between.
+  uint32_t commandSpacingMs(bool timer) const {
+    if (protocol_ == nullptr || !lastCommandSubmitted_ || (lmz() && !timer)) return 0;
+    const uint32_t interval = protocol_->features.minimumCommandIntervalMs;
+    const uint32_t elapsed =
+        elapsedMs(lmz() ? lastTimerCommandAtMs_ : lastCommandSubmittedAtMs_);
+    return elapsed < interval ? interval - elapsed : 0;
+  }
+
   bool waitForCommandInterval(uint32_t commandGeneration) {
-    // The LMZ interval only separates timer commands: neither the tare
-    // nor a heartbeat waits for it.
-    const bool spaced = protocol_ != nullptr &&
-        (!lmz() || (timerOp(static_cast<ScaleOp>(activeCommand_)) &&
-                           timerOp(static_cast<ScaleOp>(lastCommand_))));
-    const uint16_t interval =
-        spaced ? protocol_->features.minimumCommandIntervalMs : 0;
-    while (lastCommandSubmitted_ && elapsedMs(lastCommandSubmittedAtMs_) < interval) {
+    const bool timer = timerOp(static_cast<ScaleOp>(activeCommand_));
+    while (const uint32_t remaining = commandSpacingMs(timer)) {
       service();
       if (!commandSubmissionAllowed(commandGeneration)) return false;
-      const uint32_t remaining = interval - elapsedMs(lastCommandSubmittedAtMs_);
       vTaskDelay(pdMS_TO_TICKS(remaining < 10 ? remaining : 10));
     }
     service();
@@ -2852,7 +2889,10 @@ class NimbleScaleClient {
                   ? lastCommandSubmittedAtMs_ - previousSubmittedAtMs : 0;
       logWriteTx(WritePurpose::Command, operation, data, length, withResponse);
       lastCommandSubmitted_ = true;
-      lastCommand_ = activeCommand_;
+      if (lmz() && timerOp(static_cast<ScaleOp>(activeCommand_))) {
+        ++timerCommands_;
+        lastTimerCommandAtMs_ = lastCommandSubmittedAtMs_;
+      }
     }
     bool completed = false;
     bool interrupted = false;
@@ -2931,6 +2971,7 @@ class NimbleScaleClient {
   void finishReady() {
     enterState(State::Ready);
     connectedAt_ = nowMs();
+    identifiedAt_ = connectedAt_;
     lastCommandSubmitted_ = false;
     timerCommands_ = 0;
     if (lmz()) {
@@ -3045,6 +3086,8 @@ class NimbleScaleClient {
         operation = "connect";
       } else if (previous == State::Subscribing) {
         operation = "subscribe";
+      } else if (previous == State::ExchangingMtu) {
+        operation = "mtu";
       } else if (previous == State::Initializing) {
         operation = "initialize";
       }
@@ -3381,7 +3424,7 @@ class NimbleScaleClient {
   int writeResult_ OBBW_GUARDED_BY(mux_) = 0;
   bool lastCommandSubmitted_ = false;
   uint32_t lastCommandSubmittedAtMs_ = 0;
-  uint8_t lastCommand_ = 0xff;
+  uint32_t lastTimerCommandAtMs_ = 0;
   uint8_t timerCommands_ = 0;  // Counter the LMZ timer commands carry.
   uint32_t closedCommandGeneration_ = 0;
 
@@ -3410,6 +3453,7 @@ class NimbleScaleClient {
   char name_[SCALE_NAME_CAPACITY] = {};
   ScaleBleTimingSnapshot timing_ OBBW_GUARDED_BY(mux_) = {};
   uint32_t connectedAt_ = 0;
+  uint32_t identifiedAt_ = 0;  // Last LMZ identify, to repeat it unanswered.
   uint32_t lastHeartbeat_ = 0;
   uint32_t lastPacket_ = 0;
   uint32_t packetPeriod_ = 0;
@@ -3509,6 +3553,10 @@ ScaleCommandResult EspressoScaleBLE::tareStartTimer(const ScaleCommandAdmission 
   }
   return clientFromStorage(g_clientStorage)
       .writeOp(ScaleOp::CombinedTareStart, 0, admission);
+}
+
+uint32_t EspressoScaleBLE::timerSpacingRemainingMs() const {
+  return clientFromStorage(g_clientStorage).timerSpacingRemainingMs();
 }
 
 bool EspressoScaleBLE::supportsTareStartTimer() const {
