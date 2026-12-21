@@ -74,7 +74,7 @@ esp_err_t OpenBrewByWeightNetwork::machinePowerRequest(httpd_req_t *request, boo
     static RefusalLog refusals;
     if (const uint32_t count = refusals.due())
       serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE,
-                           "Power request: %lu refused, the last from %s to turn %s (%s)",
+                           "Power request: %lu refused, the last from %s for %s (%s)",
                            static_cast<unsigned long>(count), source, turn, reason);
   };
   if (!powerControl) {
