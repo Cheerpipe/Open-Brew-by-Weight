@@ -150,8 +150,9 @@ scale that comes back from a gap is predicted with the last q̂ until its new
 readings give one, and a tare forgets it. Such a shot doesn't train the drip.
 Once a cut is due, readings that still find it due keep the first t*. Without
 any q̂ (or below 3 dg/s) only the direct backstop acts: two consecutive fresh
-samples at or above f(t) − r. While samples are rejected (`VALIDATING`) neither
-law fires. A weight cut reports the segment of f at the stop:
+samples at or above f(t) − r. While samples are rejected (`VALIDATING`) the
+backstop has nothing to confirm, and the t* predicted before them stands. A
+weight cut reports the segment of f at the stop:
 `FAST_EXTRACTION_MAX_WEIGHT` above the target, `SCALE_THRESHOLD` on it,
 `SLOW_EXTRACTION_MIN_WEIGHT` below it; `FAST_EXTRACTION_MIN_TIME` and
 `SLOW_EXTRACTION_MAX_TIME` are no longer emitted. Late retare and scale recovery
@@ -869,8 +870,12 @@ fallback effective, that plateau stays `TOUCH` instead.
 
 A hold doesn't delay a stop that was already predicted. For its first second
 (`TOUCH_STOP_FALLBACK_MS`) the stop time predicted before the touch still ends
-the shot, as it would if those readings had been lost. A cut made that way, or
-by a hold released above the line, is ineligible for learning (`TOUCH_STOP`).
+the shot, as it would if those readings had been lost. A load heavy enough to
+trip the slew guard keeps every reading out until the guard's allowance reaches it
+(100 g per second), and gives the fallback no evidence, so there the predicted time
+stands until control recovers. A cut made that way, or
+by a hold released above the line, is ineligible for learning (`TOUCH_STOP`, or
+`WEIGHT_JUMP` after a slew).
 
 The default-on, per-preset `touchStopFallbackEnabled` option is effective only
 with `avoidAccidentalTouchEnabled`. It does not modify this classifier. A

@@ -93,6 +93,10 @@ Web UI footer.
   just as the shot was about to stop, it could run about a second longer, so you got
   around 1.6 g too much. Now it stops on time. The preset learns nothing from that shot.
   See [touch protection](docs/features/brew-by-weight.md#when-touch-protection-delays-a-stop).
+- **Something heavy on the scale no longer makes the shot run over:** if your arm or a
+  jug rested there just before the end, the shot could run a few seconds longer, and you
+  usually got 1 to 6 g too much. Now it nearly always stops on time, and the preset learns
+  nothing from that shot.
 - **Leaving the paddle on in Original no longer spoils your next shots:** the coffee
   that poured after your target was learned as drip, so the next shot stopped too
   early. Now a shot that stops late teaches the preset nothing.
