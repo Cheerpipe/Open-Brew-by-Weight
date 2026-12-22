@@ -149,6 +149,9 @@ constexpr uint16_t MAX_DRIP_SETTLE_MS = 10000;
 constexpr uint16_t DEFAULT_DRIP_MAX_WAIT_MS = 20000;
 constexpr uint16_t MIN_DRIP_MAX_WAIT_MS = 5000;
 constexpr uint16_t MAX_DRIP_MAX_WAIT_MS = 25000;  // the shot log's wait byte
+// A hand taking the cup hides its weight this long before the lift shows
+// (1.1 s in a recorded shot). Anything longer is an object left there.
+constexpr uint32_t CUP_LIFT_HAND_MS = 1500;
 // A median rise this large is still dripping; half of a 0.1 g scale step.
 constexpr float DRIP_SETTLE_RISE_G = 0.05f;
 constexpr uint32_t MAX_SCALE_TIMER_STOP_CATCHUP_MS = 2000;

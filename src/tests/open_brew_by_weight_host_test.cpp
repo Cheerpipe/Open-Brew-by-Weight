@@ -24196,9 +24196,8 @@ constexpr PostStopSample POST_STOP_SPIKE_TAIL[] = {
     {2638, 35.9f}, {2728, 35.9f}, {2848, 60.2f}, {2938, 89.2f}};
 
 void fw04_post_stop_ceiling_ignores_touches() {
-  // Flow only decays after the stop, so a reading above the last trusted
-  // weight plus the rate at the stop times that weight's age is a touch or an
-  // object, never drip.
+  // Flow only fades from a second after the stop, so a reading above the last
+  // trusted weight plus that much flow is a touch or an object, never drip.
   {
     // Field recording (2026-10-31): a fast shot still rising 1.3 s after the
     // stop. Genuine drip is never refused.
@@ -24220,8 +24219,8 @@ void fw04_post_stop_ceiling_ignores_touches() {
 
     // Field recording (2026-10-29): a hand pressing harder for the last
     // 0.8 s (38.5 g was recorded for a 35.9 g shot). Too short to own the
-    // median; only the last reading leaves the band. A press held longer
-    // inside the band would count as coffee.
+    // median, and the band, which narrows as the flow fades, refuses its last
+    // 0.4 s.
     PendingShotFinalize press = postStopPending(34.2f, 1850);
     const PostStopSample pressTail[] = {
         {60, 34.3f},    {150, 34.5f},   {300, 34.7f},   {370, 34.9f},
@@ -24232,8 +24231,8 @@ void fw04_post_stop_ceiling_ignores_touches() {
         {2110, 35.9f},  {2160, 36.0f},  {2320, 36.09f}, {2400, 36.2f},
         {2460, 36.5f},  {2610, 37.0f},  {2680, 37.4f},  {2760, 37.9f},
         {2890, 38.2f},  {2970, 38.5f}};
-    CHECK(feedPostStopTail(press, pressTail) == 1);
-    CHECK(fabsf(postStopYield(press, 0.0f).weightG - 36.0f) < 0.01f);
+    CHECK(feedPostStopTail(press, pressTail) == 5);
+    CHECK(fabsf(postStopYield(press, 0.0f).weightG - 35.8f) < 0.01f);
 
     // A tail too short to settle (1 s drip delay) has only the ceiling.
     PendingShotFinalize sparse = postStopPending(34.7f, 1900);
@@ -24337,7 +24336,7 @@ void fw04_post_stop_ceiling_ignores_touches() {
   CHECK(pendingFinalize.tailRefusalsLogged == 1);
   uint32_t ceilingCg = 0;
   CHECK(profileEventCount(ScaleProfileEvent::WEIGHT_REJECTED, &ceilingCg) == 2);
-  CHECK(ceilingCg == 3820);  // 35.8 g settled + 1.9 g/s x 1 s + 0.5 g.
+  CHECK(ceilingCg == 3679);  // 35.8 g settled + 1.9 g/s fading for 1 s + 0.5 g.
   hostMillis = pendingFinalize.endedAtMs + pendingFinalize.dripDelayMs + 1;
   pendingShotFinalizeTask();
   ShotLogRecord record[1] = {};
@@ -24762,6 +24761,27 @@ constexpr ShotScene SHOT_SCENES[] = {
     {"object left on the scale until the maximum wait",
      [](uint32_t ms) { return ms >= 2500 ? 25.0f : 0.0f; }, 25000, SceneEnd::CUP_LIFTED,
      DripLearnNote::NOT_FRESH},
+    {"1 g resting from 1.5 s to 6.5 s",
+     [](uint32_t ms) { return ms >= 1500 && ms < 6500 ? 1.0f : 0.0f; }, 12000,
+     SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"2.2 g press from 1 s to 5 s",
+     [](uint32_t ms) { return ms >= 1000 && ms < 5000 ? 2.2f : 0.0f; }, 12000,
+     SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"3 g press from 0.6 s to 5 s",
+     [](uint32_t ms) { return ms >= 600 && ms < 5000 ? 3.0f : 0.0f; }, 12000,
+     SceneEnd::CUP_LIFTED, DripLearnNote::NONE, 0, 0, 0.8f},
+    {"cup nudged 0.7 g lower at 2 s",
+     [](uint32_t ms) { return ms >= 2000 ? -0.7f : 0.0f; }, 12000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::NONE},
+    {"cup nudged 0.7 g lower at 4 s",
+     [](uint32_t ms) { return ms >= 4000 ? -0.7f : 0.0f; }, 12000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::NONE},
+    {"1.5 g press for 1.2 s before an early lift",
+     [](uint32_t ms) { return ms >= 2800 ? 1.5f : 0.0f; }, 4000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::NONE},
+    {"readings flicker 0.1 g, cup nudged 0.7 g lower at 7 s",
+     [](uint32_t ms) { return (ms % 1000 < 300 ? 0.1f : 0.0f) - (ms >= 7000 ? 0.7f : 0.0f); },
+     12000, SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
     {"scale turned off after the settle", noLoad, 8000, SceneEnd::SCALE_OFF,
      DripLearnNote::NONE},
     {"scale turned off before the settle", noLoad, 3500, SceneEnd::SCALE_OFF,
@@ -24843,8 +24863,12 @@ void checkShotScene(const ShotScene &scene) {
           (settles > 0) == (scene.endMs > 6000 && (trains || scene.reconnects)));
     if (settles > 0) {
       const auto *settled = shot_trace_test::find(trace, DebugCode::DRIP_SETTLED);
-      CHECK(settled->ms > stop->ms && settled->argument2() >= settled->argument1() &&
-            settled->argument2() <= record[0].actualWeightCg);
+      // Under a load the floor stays at the coffee from before it.
+      const int32_t yieldCg = record[0].actualWeightCg;
+      const bool loaded = settled->argument1() > yieldCg + 20;
+      CHECK(settled->ms > stop->ms && settled->argument2() <= yieldCg &&
+            settled->argument2() >= (loaded ? yieldCg - weightToCentigrams(scene.dripG)
+                                            : settled->argument1()));
     }
     // Which weight became the yield, and what the shot taught.
     const auto *chosen = shot_trace_test::find(trace, DebugCode::SHOT_YIELD_CHOSEN);

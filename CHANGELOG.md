@@ -46,10 +46,10 @@ Web UI footer.
 - **Your next shot is always timed after you stop one yourself:** on machines with a brew
   button and no brew sensor, the last drips could look like a shot still running. Your
   next press then counted as a stop, and that shot ran without a limit.
-- **A nudged cup no longer lowers your yield:** if the weight drops after the last
-  drips have settled, the shot now keeps the settled weight. Before, a small drop
-  was saved as your yield, so a shot that hit its target could look short. See
-  [Drip wait](docs/settings/drip-wait.md#when-it-applies).
+- **A nudged cup no longer lowers your yield:** if the weight drops while the last
+  drips fall or after they settle, the shot now keeps the weight from before the
+  drop. Before, a small drop was saved as your yield, so a shot that hit its target
+  could look short. See [Drip wait](docs/settings/drip-wait.md#when-it-applies).
 - **The last drips count after a mid-shot reconnect:** if the scale lost its connection
   and came back during a shot, the drips after the stop were left out, so the yield was
   about a gram short. Now they count.
@@ -58,6 +58,9 @@ Web UI footer.
   from before it and teach the preset the wrong drip. Now the wait goes on until you
   let go. If nothing arrives from the scale for a moment, the wait goes on too. See
   [Drip wait](docs/settings/drip-wait.md#when-it-applies).
+- **Something resting on the scale for a few seconds is no longer coffee:** if you put
+  a spoon or a finger there during the last drips and take it away, the shot saves
+  what's in the cup.
 - **Turning off your scale after a shot no longer stops it learning:** once the drips
   have settled, the shot teaches the preset even if the scale turns off before you lift
   the cup.

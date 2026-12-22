@@ -389,10 +389,12 @@ struct PendingShotFinalize {
   float tailMaxG = 0.0f;
   float tailMedianG = NAN;   // the ring's median; NAN until it first fills
   float tailSettledG = NAN;  // the highest of those medians
+  uint32_t tailMedianAtMs = 0;  // when the cup held tailMedianG
+  float tailFloorG = NAN;       // the highest median no load explains
   float tailPlateauG = NAN;  // the median the drip last rose to
   uint32_t tailPlateauAtMs = 0;
   uint32_t dripSettleAtMs = 0;  // tailPlateauAtMs of the last one
-  float dripSettleG = NAN;      // the highest median a settle noted
+  float dripSettleG = NAN;      // the highest yield a settle noted
   uint32_t tailRefAtMs = 0;  // when the cup held lastKnownWeightG
   int32_t tailRateX100 = 0;  // rate the drip ceiling trusts; 0 = no ceiling
   uint8_t tailRefusalsLogged = 0;  // 1 above the drip ceiling, 2 too low

@@ -840,7 +840,8 @@ void pendingShotFinalizeTask() {
     pendingFinalize.dripSettleAtMs = pendingFinalize.tailPlateauAtMs;
     ++pendingFinalize.dripSettles;
     pendingFinalize.dripSettleG =
-        fmaxf(pendingFinalize.dripSettleG, pendingFinalize.tailMedianG);
+        fmaxf(pendingFinalize.dripSettleG,
+              fminf(pendingFinalize.tailFloorG, postStopYield(pendingFinalize, NAN).weightG));
     addDebugEvent(DebugCategory::SHOT, DebugCode::DRIP_SETTLED,
                   weightToCentigrams(pendingFinalize.tailMedianG),
                   weightToCentigrams(pendingFinalize.dripSettleG));

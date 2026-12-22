@@ -23,9 +23,8 @@ on the scale, the truer its final weight:
    drip that adds one more tenth of a gram a few seconds later still counts.
 3. **Lifting the cup records the yield**: the weight the cup had at that
    moment, once the readings had time to steady (about the first second
-   after the stop). If the weight drops after it settled, because the cup or
-   the scale moved, the shot keeps the settled weight. If you leave the cup in
-   place, the yield is recorded at the **Maximum drip wait**.
+   after the stop). If the weight drops because the cup or the scale moved, the
+   shot keeps the weight from before that. If you leave the cup in place, the yield is recorded at the **Maximum drip wait**.
 
 Starting the next shot also ends the wait. If the scale switches off or loses
 its connection during the wait, the shot keeps the weight it had settled at,
@@ -37,14 +36,13 @@ wait for the maximum.
 The final weight is the weight the cup settles at during that wait, not simply
 the last reading. You might bump the cup, press on it, or rest something on the
 scale before the wait ends. Readings that the last drips couldn't explain are
-left out, and the shot keeps the weight it had settled at. If you let go before the
-weight settles, the drips that fell in the meantime still count. If something stays on
+left out, and so is anything you rest on the scale and take off again. If you let go
+before the weight settles, the drips that fell in the meantime still count. If something stays on
 the scale from before then until you lift the cup, the shot keeps the last weight
 before it and doesn't teach the drip correction.
 
-Two touches can still be counted as coffee. One starts before the weight settles
-and is held until it does, and the other is a light press still there in the
-final second. Leave the cup alone until you lift it.
+A light press can still be counted as coffee, above all if your hand is still there
+in the last seconds before you lift the cup. Leave the cup alone until you lift it.
 
 Within about the first second after the stop, before the readings steady,
 lifting the cup records the weight at the moment the machine stopped. A cup
