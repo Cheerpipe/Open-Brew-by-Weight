@@ -367,7 +367,7 @@ Config lock uses `machineIsRunning()`, which for paddle equals machine circuit c
 | `RUNNING_UNCONFIRMED` | Safety is `ARMING`: close is in flight, echo may not yet match. Reed: configured start edge (press or release), reed still off, within confirm timeout. |
 | `RUNNING` | Safety `CLOSED` or `relay.closed`. Reed: reed is on (outside an `IDLE_UNCONFIRMED` window). |
 | `IDLE_UNCONFIRMED` | Reed: configured stop edge (press or release), reed still on, within confirm timeout. Switch-only: quiet START nack (no espresso-like flow before the shot-reaction timeout), or a logical STOP still settling (pan not yet quiet). Momentary-only: cup `REMOVED` while in this state settles to `IDLE` immediately (no quiet wait). |
-| `UNKNOWN` | Paddle / momentary-only: safety TRIPPED/LOCKOUT but the contact still reads closed (should not last). Reed builds do not use this: K1 trip does not hide the reed. |
+| `UNKNOWN` | Paddle / momentary-only: safety TRIPPED/LOCKOUT but the contact still reads closed (should not last). Momentary: a stop nobody could confirm, while `machineRunning` stays true (Home warns). On reed builds that is its only use: K1 trip does not hide the reed. |
 
 ### Command vs pin vs paddle
 
@@ -400,13 +400,15 @@ nack that stays `IDLE_UNCONFIRMED` without stop-settling does **not** idle on
 quiet — late espresso-like flow still confirms ON with no extra pulse. Cup
 presence `REMOVED` while `IDLE_UNCONFIRMED` settles immediately to `IDLE`
 (no quiet wait); this does not apply from `RUNNING_UNCONFIRMED` / `RUNNING` and
-has no effect on reed builds. If
-espresso-like flow continues after an assumed user STOP, polarity is
-wrong: go to `RUNNING` without an extra pulse. Firmware-cut stop
-retries still pulse while the stop-ack window is open. Scale connect can
+has no effect on reed builds. Coffee that
+keeps arriving after a STOP means it didn't work. Drip looks the same at first,
+so the evidence is four half-second slots in a row, from 3 s after the stop,
+each gaining 0.3 to 5 g with no touch. After a user STOP, polarity is wrong: go
+to `RUNNING` without an extra pulse. After a firmware STOP, see
+[Stop pulse confirmation](#stop-pulse-confirmation). Scale connect can
 settle to `IDLE` when
-**Assume idle when the scale connects** is on and no brew cycle is active
-(no relay pulse). A successful BBW or extraction-guard cut
+**Assume idle when the scale connects** is on, no brew cycle is active and no
+orphan run is pending (no relay pulse). A successful BBW or extraction-guard cut
 (`SCALE_THRESHOLD`, `FAST_EXTRACTION_*`, `SLOW_EXTRACTION_*`) plus a quiet
 pan (live, or at the first drip settle with a plausible settled weight) settles to
 `IDLE`. A short shot that never schedules drip-delay finalize still
@@ -420,7 +422,8 @@ auto-cut does not. Max BBW time is not armed on timer-only or no-scale
 shots. The 60 s hard cap without `RUNNING` also leaves an orphan run, with or
 without a scale seen since boot: no stop pulse, `STOP_UNCONFIRMED`, and the
 state reads `UNKNOWN` while `machineRunning` stays true, which Home shows as
-its water warning. The next press is always forwarded, whatever the brew guards
+its water warning. Any other firmware stop that finds the state `UNKNOWN`,
+because the scale is gone, ends the same way. The next press is always forwarded, whatever the brew guards
 say and however long it is held, and counts as the stop. Without fresh weight
 that press, or a Web stop whose pulse was accepted, settles to `IDLE`. With it,
 a quiet pan does. The one exception is the flat-pan case above, where a live
@@ -436,9 +439,32 @@ the expected level during the window, confirm immediately. If the
 reed-confirm timeout elapses (default 1 s, setting 0.2–5 s, reed-only),
 confirm the **actual** reed: `RUNNING_UNCONFIRMED` + reed still off → `IDLE`
 (clear logical run, one-cycle `REQUEST_STOP`, no extra stop pulse);
-`IDLE_UNCONFIRMED` + reed still on → `RUNNING`. Boot with the reed already
+`IDLE_UNCONFIRMED` + reed still on → an orphan run (`UNKNOWN`, Home warns) after
+a user stop, or the retry below after a firmware one. The orphan run ends when
+the reed drops. Boot with the reed already
 on is `RUNNING`. K1 `TRIPPED`/`LOCKOUT` does not override the reed.
 Firmware auto-cut still requires a stable reed off earlier this boot.
+
+#### Stop pulse confirmation
+
+A stop pulse toggles the machine, so a second contact would start it again. The
+rules are the same on both momentary builds:
+
+- For 1.5 s after the contact opens (`MOMENTARY_STOP_ACK_MS`), a new press is
+  the same stop: it isn't forwarded and starts nothing. A press that begins
+  while the pulse is still closed only makes that contact longer, and the 1.5 s
+  count from its release. A Web stop is accepted without a pulse. On switch-only
+  builds that also covers a Web stop within 1.5 s of a user stop.
+- If the machine clearly still runs (steady coffee as above, or the reed still
+  on after both the confirm timeout and those 1.5 s), firmware sends one more
+  pulse. It waits for the button to be released.
+- If it still runs after that one, firmware sends nothing else. It becomes an
+  orphan run: `UNKNOWN`, the Home warning, and the next press or Web stop
+  reaches the machine as the stop.
+
+Each step is a line in the Web UI log. Guided cleaning confirms its own stop
+presses and doesn't use this. A switch-only build can't see a missed stop when
+the cup is taken away or the scale disconnects before the evidence is complete.
 
 `machineIsRunning()` is logical run, stop-ack, orphan, `RUNNING`, or
 `RUNNING_UNCONFIRMED`. On reed builds it is also true while the reed is on, so

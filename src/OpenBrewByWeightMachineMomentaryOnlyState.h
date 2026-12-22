@@ -37,8 +37,13 @@ constexpr float MOMENTARY_CONFIRM_DELTA_G = 1.0f;
 constexpr uint32_t MOMENTARY_FLOW_HOLD_MS = 500;
 constexpr uint32_t MOMENTARY_FLOW_GAP_SKIP_MS = 500;
 constexpr uint32_t MOMENTARY_QUIET_MS = 1000;
-constexpr uint32_t MOMENTARY_STOP_ACK_MS = 1500;
-constexpr uint32_t MOMENTARY_STOP_RETRY_AFTER_MS = 600;
+// Drip fades within about 3 s of a stop and a hand doesn't rise steadily, so
+// only a pump makes every half second of the next 2 s gain this much coffee.
+constexpr uint32_t MOMENTARY_POUR_FROM_MS = 3000;
+constexpr uint32_t MOMENTARY_POUR_SLOT_MS = 500;
+constexpr uint8_t MOMENTARY_POUR_SLOTS = 4;
+constexpr float MOMENTARY_POUR_SLOT_MIN_G = 0.3f;
+constexpr float MOMENTARY_POUR_SLOT_MAX_G = 5.0f;
 constexpr uint32_t MOMENTARY_CONFIRM_MIN_RUN_MS = 800;
 constexpr uint32_t MOMENTARY_STALE_UNKNOWN_MS = 1500;
 
@@ -57,15 +62,16 @@ uint32_t momentaryRisingSinceMs = 0;
 uint32_t momentaryLowFlowSinceMs = 0;
 bool momentaryStopAwaitingAck = false;
 uint32_t momentaryStopAwaitingSinceMs = 0;
-bool momentaryStopRetryPending = false;
 bool momentaryStartAwaitingAck = false;
 uint32_t momentaryStartBaselineSinceMs = 0;
-bool momentaryOrphanRun = false;
 uint32_t momentaryStaleSinceMs = 0;
 bool momentaryFirmwareCutPending = false;
 bool momentarySettledWeightCutArmed = false;
 bool momentaryStopSettling = false;
 bool momentaryNoFlowIdlePending = false;
+uint32_t momentaryPourSlotAtMs = 0;
+float momentaryPourSlotG = 0.0f;
+uint8_t momentaryPourSlots = 0;
 
 #if defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
 bool reedIsOn() { return false; }
@@ -89,7 +95,7 @@ void noteMomentaryLogicalStart() {
   momentaryRisingSinceMs = 0;
   momentaryLowFlowSinceMs = 0;
   momentaryStopAwaitingAck = false;
-  momentaryStopRetryPending = false;
+  clearMomentaryStopPulse();
   momentaryQuietSinceMs = 0;
   momentaryStartAwaitingAck = true;
   momentaryStartBaselineSinceMs = 0;
@@ -125,6 +131,8 @@ void noteMomentaryLogicalStop() {
   momentaryStartAwaitingAck = false;
   momentaryStartBaselineSinceMs = 0;
   momentaryStopSettling = true;
+  momentaryStopAwaitingSinceMs = millis();
+  momentaryPourSlots = 0;
   if (!machineSense.weightFresh) {
     momentaryStopAwaitingAck = false;
     if (momentarySettledWeightCutArmed) {
@@ -137,7 +145,6 @@ void noteMomentaryLogicalStop() {
     return;
   }
   momentaryStopAwaitingAck = true;
-  momentaryStopAwaitingSinceMs = millis();
   momentaryInferredState = MachineRunState::IDLE_UNCONFIRMED;
 }
 
@@ -160,7 +167,7 @@ void noteMomentaryLogicalStartCanceled() {
   momentaryRisingSinceMs = 0;
   momentaryLowFlowSinceMs = 0;
   momentaryStopAwaitingAck = false;
-  momentaryStopRetryPending = false;
+  clearMomentaryStopPulse();
   momentaryStartAwaitingAck = false;
   momentaryStartBaselineSinceMs = 0;
   momentaryOrphanRun = false;
@@ -175,7 +182,7 @@ void noteMomentaryDisqualifiedPress(bool restoreRunning) {
     return;
   }
   momentaryStopAwaitingAck = false;
-  momentaryStopRetryPending = false;
+  clearMomentaryStopPulse();
   momentaryStartAwaitingAck = false;
   momentaryStartBaselineSinceMs = 0;
   momentaryOrphanRun = false;
@@ -193,7 +200,8 @@ void settleMomentaryInferredOff() {
   momentaryRisingSinceMs = 0;
   momentaryLowFlowSinceMs = 0;
   momentaryStopAwaitingAck = false;
-  momentaryStopRetryPending = false;
+  // The pulse stays in flight: a slow drip can look quiet right away.
+  momentaryStopRetried = momentaryStopRetryPending = false;
   momentaryStartAwaitingAck = false;
   momentaryStartBaselineSinceMs = 0;
   momentaryOrphanRun = false;
@@ -272,9 +280,51 @@ bool machineTakeNoFlowIdle() {
   return true;
 }
 
+// A stop that didn't stop the machine: coffee kept arriving steadily.
+bool momentaryStillPouring(float weight, bool touched) {
+  const float gainG = weight - momentaryPourSlotG;
+  const uint32_t stoppedAtMs =
+      momentaryStopPulseAtMs != 0 ? momentaryStopPulseAtMs : momentaryStopAwaitingSinceMs;
+  if (touched || momentaryStopRetryPending || elapsedMs(stoppedAtMs) < MOMENTARY_POUR_FROM_MS) {
+    momentaryPourSlots = 0;
+  } else if (elapsedMs(momentaryPourSlotAtMs) < MOMENTARY_POUR_SLOT_MS) {
+    return false;
+  } else if (gainG >= MOMENTARY_POUR_SLOT_MIN_G && gainG <= MOMENTARY_POUR_SLOT_MAX_G) {
+    ++momentaryPourSlots;
+  } else {
+    momentaryPourSlots = 0;
+  }
+  momentaryPourSlotAtMs = millis();
+  momentaryPourSlotG = weight;
+  return momentaryPourSlots >= MOMENTARY_POUR_SLOTS;
+}
+
+void noteMomentaryStillPouring() {
+  momentaryPourSlots = 0;
+  if (momentaryStopPulseAtMs != 0 && retryMomentaryStop()) {
+    momentaryStopAwaitingSinceMs = millis();
+    return;
+  }
+  momentaryStopAwaitingAck = false;
+  momentaryStopSettling = false;
+  momentaryFirmwareCutPending = false;
+  momentarySettledWeightCutArmed = false;
+  if (momentaryOrphanRun) {
+    momentaryInferredState = MachineRunState::UNKNOWN;
+    return;
+  }
+  // Nothing was sent: the press started the machine instead of stopping it.
+  noteMomentaryEspressoConfirmed();
+  momentaryInferredState = MachineRunState::RUNNING;
+  momentaryLogicalRunActive = true;
+  if (momentaryLogicalRunStartedAtMs == 0) {
+    momentaryLogicalRunStartedAtMs = millis();
+  }
+}
+
 void serviceMomentaryRunSensors() {
   if (machineSense.scaleConnectedEdge &&
-      runtimeConfig.assumeIdleWhenScaleConnects &&
+      runtimeConfig.assumeIdleWhenScaleConnects && !momentaryOrphanRun &&
       !machineSense.brewCycleActive) {
     settleMomentaryInferredOff();
   }
@@ -385,27 +435,11 @@ void serviceMomentaryRunSensors() {
     momentaryInferredState = MachineRunState::IDLE;
   }
 
-  if (momentaryStopAwaitingAck) {
-    if (quietPan) {
-      settleMomentaryInferredOff();
-    } else if (flowGps >= MOMENTARY_FLOW_ON_G_S &&
-               elapsedMs(momentaryStopAwaitingSinceMs) >= MOMENTARY_STOP_RETRY_AFTER_MS) {
-      if (momentaryFirmwareCutPending) {
-        momentaryStopRetryPending = true;
-        momentaryStopAwaitingSinceMs = now;
-      } else if (!momentarySettledWeightCutArmed) {
-        momentaryStopAwaitingAck = false;
-        momentaryStopSettling = false;
-        noteMomentaryEspressoConfirmed();
-        momentaryInferredState = MachineRunState::RUNNING;
-        momentaryLogicalRunActive = true;
-        if (momentaryLogicalRunStartedAtMs == 0) {
-          momentaryLogicalRunStartedAtMs = now;
-        }
-      }
-    } else if (elapsedMs(momentaryStopAwaitingSinceMs) >= MOMENTARY_STOP_ACK_MS) {
-      momentaryStopAwaitingAck = false;
-    }
+  if (elapsedMs(momentaryStopAwaitingSinceMs) >= MOMENTARY_STOP_ACK_MS) {
+    momentaryStopAwaitingAck = false;
+  }
+  if (momentaryStopSettling && momentaryStillPouring(weight, finger || accidental)) {
+    noteMomentaryStillPouring();
   }
 
   if (momentaryStartAwaitingAck && !momentaryStopAwaitingAck) {
@@ -458,7 +492,7 @@ void serviceMomentaryRunSensors() {
       (momentaryLogicalRunActive ||
        momentaryInferredState == MachineRunState::RUNNING_UNCONFIRMED ||
        momentaryInferredState == MachineRunState::IDLE_UNCONFIRMED) &&
-      !finger && !accidental && !skipFlow && !momentaryStopAwaitingAck &&
+      !finger && !accidental && !skipFlow && !momentaryStopSettling &&
       !momentarySettledWeightCutArmed &&
       momentaryInferredState != MachineRunState::IDLE && inShotBand &&
       flowGps >= MOMENTARY_FLOW_ON_G_S &&

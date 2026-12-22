@@ -46,6 +46,45 @@ uint32_t pulseOutputEndsAtMs = 0;
 bool firmwarePulsePending = false;
 FirmwarePulseKind firmwarePulsePendingKind = FirmwarePulseKind::FORCED;
 uint32_t firmwarePulsePendingReadyAtMs = 0;
+constexpr uint32_t MOMENTARY_STOP_ACK_MS = 1500;
+// When the firmware's own stop press ended (0 = none), until the machine
+// confirms it. A finger on the button makes that press longer. A machine that clearly keeps pouring gets one more, then Home warns.
+uint32_t momentaryStopPulseAtMs = 0;
+bool momentaryStopRetried = false;
+bool momentaryStopRetryPending = false;
+// The last run may still be pouring, and the controller could not end it.
+bool momentaryOrphanRun = false;
+
+void clearMomentaryStopPulse() {
+  momentaryStopPulseAtMs = 0;
+  momentaryStopRetried = false;
+  momentaryStopRetryPending = false;
+}
+
+// The machine is acting on a stop pulse: one more contact would start it again.
+bool momentaryStopInFlight() {
+  return momentaryStopPulseAtMs != 0 &&
+         elapsedMs(momentaryStopPulseAtMs) < MOMENTARY_STOP_ACK_MS;
+}
+
+void noteMomentaryStopUnconfirmed() {
+  clearMomentaryStopPulse();
+  momentaryOrphanRun = true;
+  serialTraceCategory(LogLevel::WARNING, DebugCategory::ACTIVATOR,
+                      "Stop not confirmed: water may still be running");
+}
+
+// Still pouring well after a stop pulse. Returns false once both are spent.
+bool retryMomentaryStop() {
+  if (momentaryStopRetried) {
+    noteMomentaryStopUnconfirmed();
+    return false;
+  }
+  momentaryStopRetried = momentaryStopRetryPending = true;
+  serialTraceCategory(LogLevel::WARNING, DebugCategory::ACTIVATOR,
+                      "The machine still pours after the stop press: pressing once more");
+  return true;
+}
 
 inline uint32_t machineElapsedMs() {
   uint32_t elapsed = 0U;
@@ -157,6 +196,8 @@ void initializeActivatorInput() {
   firmwarePulsePending = false;
   firmwarePulsePendingKind = FirmwarePulseKind::FORCED;
   firmwarePulsePendingReadyAtMs = 0;
+  clearMomentaryStopPulse();
+  momentaryOrphanRun = false;
   momentaryRinseRequested = false;
   momentaryRinseHoldFromIdle = false;
   momentaryRinseEmittedThisHold = false;
@@ -209,6 +250,15 @@ void updateActivatorInput() {
     physicalTurnedOff = previous && !momentaryPhysicalOn;
   }
 
+  if (momentaryStopInFlight() && relayCircuitClosed()) momentaryStopPulseAtMs = millis();
+  if (physicalTurnedOn && momentaryStopInFlight()) {
+    // The same stop, not a new one. While the pulse is closed the press only
+    // lengthens that contact; afterwards the machine must not see it.
+    physicalTurnedOn = false;
+    if (!relayCircuitClosed()) machineActivatorDriveSuppressedThisHold = true;
+    serialTraceCategory(LogLevel::INFO, DebugCategory::ACTIVATOR,
+                        "Press ignored: the machine is already stopping");
+  }
   applyMomentaryRelayDrive();
 
   const bool startOnPress = runtimeConfig.momentaryStartOnPress;
