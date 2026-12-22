@@ -464,7 +464,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "What the shot did to the drip correction: trained, or why it left it unchanged (level_shift..scale_lost name the first disturbance during the shot; weight_disturbed is an older record's unnamed one). Null for a bad shot, which never trains, and for an older record without a note.",
+                  "description": "What the shot did to the drip correction: trained, or why it left it unchanged (level_shift..scale_lost name the first disturbance during the shot or its drip wait; weight_disturbed is an older record's unnamed one). Null for a bad shot, which never trains, and for an older record without a note.",
                   "enum": [
                     "trained",
                     "manual_brew",

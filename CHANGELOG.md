@@ -49,7 +49,8 @@ Web UI footer.
 - **A nudged cup no longer lowers your yield:** if the weight drops while the last
   drips fall or after they settle, the shot now keeps the weight from before the
   drop. Before, a small drop was saved as your yield, so a shot that hit its target
-  could look short. See [Drip wait](docs/settings/drip-wait.md#when-it-applies).
+  could look short. If the cup moves before the drips settle, the preset learns
+  nothing from that shot. See [Drip wait](docs/settings/drip-wait.md#when-it-applies).
 - **The last drips count after a mid-shot reconnect:** if the scale lost its connection
   and came back during a shot, the drips after the stop were left out, so the yield was
   about a gram short. Now they count.
@@ -75,7 +76,8 @@ Web UI footer.
   the shot was saved. Now it already shows what would be saved.
 - **Something resting on the scale for a few seconds is no longer coffee:** if you put
   a spoon or a finger there during the last drips and take it away, the shot saves
-  what's in the cup.
+  what's in the cup. A light finger that was already there when the machine stopped
+  can still add a gram or so, but the preset learns nothing from that shot.
 - **Pressing on the cup no longer spoils the rest of the drip wait:** after you let go,
   something light left on the scale could still count as coffee. If you then started
   your next shot while coffee was still dripping, the preset could learn too little
