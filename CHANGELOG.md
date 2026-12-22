@@ -61,6 +61,10 @@ Web UI footer.
 - **Something resting on the scale for a few seconds is no longer coffee:** if you put
   a spoon or a finger there during the last drips and take it away, the shot saves
   what's in the cup.
+- **Pressing on the cup no longer spoils the rest of the drip wait:** after you let go,
+  something light left on the scale could still count as coffee. If you then started
+  your next shot while coffee was still dripping, the preset could learn too little
+  drip. Now neither happens.
 - **Something left on the scale after a fast shot is no longer coffee:** after a very
   fast shot, or one with Brew by weight off, a spoon you left beside the cup was saved
   as part of your yield. Now the shot keeps the weight from before it.

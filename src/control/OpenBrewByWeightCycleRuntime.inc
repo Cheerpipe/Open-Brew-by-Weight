@@ -790,8 +790,9 @@ void notePostStopTailSample(PendingShotFinalize &pending, WeightSample sample) {
   const float dripG =
       afterGap ? 0.5f * postStopDripG(pending, pending.tailMedianAtMs, pending.tailAtMs[MIDDLE])
                : postStopDripG(pending, pending.tailAtMs[MIDDLE - 1U], pending.tailAtMs[MIDDLE]);
-  if (pending.tailMedianG <= pending.tailFloorG + dripG + bbwEwma::DRIP_PHYSICS_ALLOWANCE_G)
-    pending.tailFloorG = fmaxf(pending.tailFloorG, pending.tailMedianG);
+  const bool loaded =
+      pending.tailMedianG > pending.tailFloorG + dripG + bbwEwma::DRIP_PHYSICS_ALLOWANCE_G;
+  if (!loaded) pending.tailFloorG = fmaxf(pending.tailFloorG, pending.tailMedianG);
   pending.tailMedianAtMs = pending.tailAtMs[MIDDLE];
   // fmaxf ignores the NAN the highest median starts from.
   pending.tailSettledG = fmaxf(pending.tailSettledG, pending.tailMedianG);
@@ -801,6 +802,8 @@ void notePostStopTailSample(PendingShotFinalize &pending, WeightSample sample) {
     pending.tailPlateauG = pending.tailMedianG;
     pending.tailPlateauAtMs = atMs;
   }
+  // Once a load is off, the next drip rises from the coffee, not from the load.
+  if (!loaded) pending.tailPlateauG = fminf(pending.tailPlateauG, pending.tailFloorG);
 }
 
 // Settled weight of the plausible post-stop tail: its last median. Early

@@ -24787,6 +24787,16 @@ void cd09_fall_after_a_settle_keeps_the_settled_yield() {
   cancelPendingFinalize("Drip wait test end", 1);
   CHECK(shotLog.copyNewestFirst(record, 1) == 1);
   CHECK(record[0].actualWeightCg == 3570);
+
+  // Nor does it keep the cup from springing back, and its last drip counts.
+  startDripHold(false);
+  for (int i = 0; i < 6; ++i) feedDripHold(35.7f);
+  for (int i = 0; i < 10; ++i) feedDripHold(35.0f);
+  CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 1);
+  for (int i = 0; i < 6; ++i) feedDripHold(35.8f);
+  cancelPendingFinalize("Drip wait test end", 1);
+  CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+  CHECK(record[0].actualWeightCg == 3580);
 }
 
 void cd11_refused_readings_never_settle_the_drip() {
@@ -24916,6 +24926,20 @@ constexpr ShotScene SHOT_SCENES[] = {
     {"object left on the scale after a fast shot",
      [](uint32_t ms) { return ms >= 3500 ? 25.0f : 0.0f; }, 12000, SceneEnd::CUP_LIFTED,
      DripLearnNote::CUT_SHORT, 0, 0, 2.0f, 600.0f, false, 4.5f},
+    {"1 g press, then 0.8 g left on the scale after the settle",
+     [](uint32_t ms) {
+       return ms >= 1500 && ms < 3000 ? 1.0f : ms >= 9000 ? 0.8f : 0.0f;
+     },
+     12000, SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"1 g press, then a new shot while still dripping",
+     [](uint32_t ms) { return ms >= 1500 && ms < 3000 ? 1.0f : 0.0f; }, 6500,
+     SceneEnd::NEW_SHOT, DripLearnNote::CUT_SHORT, 0, 0, 1.2f, 3000.0f},
+    {"1 g resting from 0.5 s to 7 s",
+     [](uint32_t ms) { return ms >= 500 && ms < 7000 ? 1.0f : 0.0f; }, 12000,
+     SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"cup nudged 0.7 g lower for 2 s while still dripping",
+     [](uint32_t ms) { return ms >= 6000 && ms < 8000 ? -0.7f : 0.0f; }, 12000,
+     SceneEnd::CUP_LIFTED, DripLearnNote::IMPOSSIBLE, 0, 0, 2.5f, 4000.0f},
 };
 
 void checkShotScene(const ShotScene &scene) {
