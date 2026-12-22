@@ -25,8 +25,7 @@ on the scale, the truer its final weight:
    moment, once the readings had time to steady. That takes one to three seconds
    after the stop, depending on how often your scale sends its weight. If the
    cup or the scale moves and the weight drops, the shot keeps the weight from
-   before. Until the weight has settled once, that only works for drops of more
-   than half a gram. If you leave the cup in place, the yield is recorded at the
+   before. If you leave the cup in place, the yield is recorded at the
    **Maximum drip wait**.
 
 Starting the next shot also ends the wait. So does **Relearn**, because that
@@ -47,8 +46,16 @@ let go before the weight settles, the drips that fell in the meantime still
 count. If something stays on the scale from before then until you lift the cup,
 the shot keeps the last weight before it and doesn't teach the drip correction.
 
-A light press can still be counted as coffee, above all if your hand is still there
-in the last seconds before you lift the cup. Leave the cup alone until you lift it.
+Until the weight has settled once, the size of a drop decides what it means:
+
+- **Less than half a gram:** the shot takes the new weight.
+- **Half a gram to two grams:** it could be a nudged cup or a light press that
+  ended. The shot keeps the weight from before and doesn't teach the drip correction.
+- **More than two grams:** your hand let go, so the shot takes the new weight.
+
+A light press can still be counted as coffee. That's most likely if your hand is
+there when the machine stops, or just before you lift the cup. Leave the cup alone
+until you lift it.
 
 If you lift the cup before the readings steady, the shot keeps the drips the
 scale had shown until then. Its yield can still come out a little short, and it

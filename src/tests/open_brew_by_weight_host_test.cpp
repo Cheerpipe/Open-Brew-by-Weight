@@ -24952,6 +24952,32 @@ void cd09_fall_after_a_settle_keeps_the_settled_yield() {
   CHECK(record[0].actualWeightCg == 3580);
 }
 
+// F-30: a hand already on the cup when the ring first fills isn't coffee.
+void cd14_a_load_let_go_before_the_settle_never_teaches() {
+  ShotLogRecord record[1] = {};
+  const auto holdAfterLoad = [&record](float loadG) {
+    startDripHold(false);
+    pendingFinalize.tailRateX100 = 0;  // The touch left no flow to trust.
+    pendingFinalize.cutLineDg = 360;
+    pendingFinalize.weightOffsetG = 0.50f;
+    for (int i = 0; i < 8; ++i) feedDripHold(36.0f + loadG);
+    CHECK(pendingFinalize.tailFloorG > 36.4f && pendingFinalize.dripSettles == 0);
+    for (int i = 0; i < 20 && pendingFinalize.dripSettles == 0; ++i) feedDripHold(36.0f);
+    CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 1);
+    cancelPendingFinalize("Drip wait test end", 1);
+    CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+    CHECK(shotLogWeightSource(record[0]) == ActualWeightSource::POST_DRIP);
+  };
+  // Over 2 g, the fall is a hand let go: the yield is what stays, and it trains.
+  holdAfterLoad(3.0f);
+  CHECK(record[0].actualWeightCg == 3600);
+  CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::NONE));
+  // Below that, it could be a nudged cup: the shot teaches nothing.
+  holdAfterLoad(1.0f);
+  CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::LEVEL_SHIFT));
+  CHECK(strcmp(shotLogBbwLearningApplied(record[0]), "false") == 0);
+}
+
 void cd11_refused_readings_never_settle_the_drip() {
   // A hand hides the cup for 1.8 s: neither its time nor the readings before
   // it count towards the settle once the cup shows again.
@@ -25188,16 +25214,16 @@ constexpr ShotScene SHOT_SCENES[] = {
      SceneEnd::CUP_LIFTED, DripLearnNote::NONE, 0, 0, 0.8f},
     {"cup nudged 0.7 g lower at 2 s",
      [](uint32_t ms) { return ms >= 2000 ? -0.7f : 0.0f; }, 12000, SceneEnd::CUP_LIFTED,
-     DripLearnNote::NONE},
+     DripLearnNote::LEVEL_SHIFT},
     {"cup nudged 0.7 g lower at 4 s",
      [](uint32_t ms) { return ms >= 4000 ? -0.7f : 0.0f; }, 12000, SceneEnd::CUP_LIFTED,
-     DripLearnNote::NONE},
+     DripLearnNote::LEVEL_SHIFT},
     {"1.5 g press for 1.2 s before an early lift",
      [](uint32_t ms) { return ms >= 2800 ? 1.5f : 0.0f; }, 4000, SceneEnd::CUP_LIFTED,
      DripLearnNote::NONE},
     {"readings flicker 0.1 g, cup nudged 0.7 g lower at 7 s",
      [](uint32_t ms) { return (ms % 1000 < 300 ? 0.1f : 0.0f) - (ms >= 7000 ? 0.7f : 0.0f); },
-     12000, SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+     12000, SceneEnd::CUP_LIFTED, DripLearnNote::LEVEL_SHIFT},
     {"scale turned off after the settle", noLoad, 8000, SceneEnd::SCALE_OFF,
      DripLearnNote::NONE},
     {"scale turned off before the settle", noLoad, 3500, SceneEnd::SCALE_OFF,
@@ -25296,7 +25322,8 @@ void checkShotScene(const ShotScene &scene) {
     // When the drip settled and the least the yield could be from then on.
     const size_t settles = shot_trace_test::count(trace, DebugCode::DRIP_SETTLED);
     CHECK(settles == pendingFinalize.dripSettles &&
-          (settles > 0) == (scene.endMs > 6000 && (trains || scene.reconnects)));
+          (settles > 0) == (scene.endMs > 6000 && (trains || scene.reconnects ||
+                                                 scene.note == DripLearnNote::LEVEL_SHIFT)));
     if (settles > 0) {
       const auto *settled = shot_trace_test::find(trace, DebugCode::DRIP_SETTLED);
       // Under a load the floor stays at the coffee from before it.
@@ -30147,6 +30174,7 @@ const TestCase testCases[] = {
     {"CD12", cd12_another_cup_or_connection_never_reaches_the_yield},
     {"HOME06", home06_the_last_drips_show_the_yield_to_store},
     {"CD13", cd13_a_grinder_gets_no_yield_the_wait_did_not_see},
+    {"CD14", cd14_a_load_let_go_before_the_settle_never_teaches},
     {"FW12", fw12_settled_tail_trains_after_a_cup_lift},
     {"FF13", ff13_rinse_first_drop_goes_through_stopper},
     {"FF14", ff14_no_scale_first_drop_does_not_skip_stopper},

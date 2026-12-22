@@ -176,7 +176,11 @@ cup, so the hold also keeps a floor: the highest median that no load explains.
 A median more than 0.5 g above the floor, plus the drip of one step, is a load
 on the scale. The floor then stays at the weight before it, and taking the load
 off isn't a fall. If the median ends more than 0.5 g below the floor, the cup
-or the scale moved, and the floor is the yield. Once the hold has noted a
+or the scale moved, and the floor is the yield. A load already there when the
+ring first fills sets the floor, so the first settle judges the fall before it:
+over 2 g, a hand let go and the floor drops to the median; over 0.5 g, it can't
+tell a light load from a nudged cup, keeps the floor and the shot never trains
+(`LEVEL_SHIFT`, without a time). Once the hold has noted a
 settle, the yield never drops below the highest one noted, however small the
 later fall. A tail too sparse to fill the ring uses its highest accepted
 reading. A post-stop reading is accepted only from the connection that owned
@@ -246,7 +250,8 @@ drip chart, the Stats row's `dripNote` column (the JSON export's
 trace) name. A shot whose wait ended before the drip was known stores `CUT_SHORT`
 or `NOT_FRESH` whatever else kept it from training, because the grinder report
 refuses its yield by that note. Every path that makes a cycle calibration-ineligible records its
-first cause (`loseCalibration`): an accepted level shift (`LEVEL_SHIFT`), the
+first cause (`loseCalibration`): an accepted level shift (`LEVEL_SHIFT`, which
+the drip hold also stores for a fall before its first settle), the
 touch fallback or any other cut at a touch (`TOUCH_STOP`), an out-of-range reading or overload stop
 (`OVERLOAD`), an implausible slew (`WEIGHT_JUMP`), a below-empty reading or an
 undone late zero (`CUP_LIFTED`), a suspension for a new connection or a stale
@@ -255,7 +260,8 @@ stream (`SCALE_LOST`), and a weight cut still pending 0.15 s after both t* and
 (`NOT_WEIGHT_CUT`). A later cause never replaces it; a re-tare that restores
 eligibility clears it. Earlier records keep the cause-less `WEIGHT_DISTURBED`.
 For a named disturbance the debug event's second argument is its time since the
-circuit closed instead of the drip it would have needed. EWMA reuses the
+circuit closed (none for one in the drip hold) instead of the drip it would have
+needed. EWMA reuses the
 accepted final observation and additionally requires fresh weight, valid
 baseline and matching connection provenance. Control updates only the
 originating preset/algorithm generation. Reset or deletion invalidates pending

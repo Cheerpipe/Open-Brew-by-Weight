@@ -270,7 +270,7 @@ shots.
 
 The label also says how the shot counted and, if it was left out, why. For example,
 the scale may have stopped reporting before the drip wait ended. If something
-disturbed the scale during the shot, it names what happened first:
+disturbed the scale during the shot or its last drips, it names what happened first:
 
 - The cup was nudged or something was set on the scale.
 - The cup was lifted.
@@ -279,10 +279,11 @@ disturbed the scale during the shot, it names what happened first:
 - Something pressed on the scale near the end of the shot.
 - The scale lost its connection.
 
-The Web UI log keeps the same reason for every shot, and how many seconds into the
-shot the scale was disturbed. It also has a line for every change you make to the
-correction. That line says what changed, the correction and learning speed now in
-use, and whether it came from this Web UI or the companion.
+The Web UI log keeps the same reason for every shot. If the scale was disturbed
+before the machine stopped, it also says how many seconds into the shot. The log also
+has a line for every change you make to the correction. That line says what changed,
+the correction and learning speed now in use, and whether it came from this Web UI or
+the companion.
 
 The section is hidden when brew by weight is off. While your value differs from the
 one in use, a **Set** key and an **undo** key appear inside the field. **Set**

@@ -844,6 +844,18 @@ void pendingShotFinalizeTask() {
   if (holdEnd == DripHoldEnd::SETTLED) {
     // A settled weight cut lets a momentary machine infer its stop, as before.
     if (brewWeightCutSettlesMachineOff(pendingFinalize.endReason)) machineNoteSettledWeightCutOff();
+    // The first settle tells what a fall before it was. Over what a nudge
+    // leaves, a hand let go: the yield is what stays. Below that, a light load
+    // or a nudged cup: the yield can be off by it, so it never trains.
+    if (pendingFinalize.dripSettles == 0) {
+      const float fallG = pendingFinalize.tailFloorG - pendingFinalize.tailMedianG;
+      if (fallG > MAX_RECOVERY_WEIGHT_DROP_G) {
+        pendingFinalize.tailFloorG = pendingFinalize.tailMedianG;
+      } else if (fallG > bbwEwma::DRIP_PHYSICS_ALLOWANCE_G && pendingFinalize.offsetAnalysis) {
+        pendingFinalize.offsetAnalysis = false;
+        pendingFinalize.calibrationLoss = DripLearnNote::LEVEL_SHIFT;
+      }
+    }
     pendingFinalize.dripSettleAtMs = pendingFinalize.tailPlateauAtMs;
     ++pendingFinalize.dripSettles;
     pendingFinalize.dripSettleG =
