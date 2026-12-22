@@ -427,7 +427,10 @@ void publishControlStatus() {
   next.homePending = pendingFinalize.pending && !session.active &&
                      pendingFinalize.cycleId == next.homeCycle.cycleId;
   if (next.homePending && pendingFinalize.curve.count > 0) {
-    next.homeCycle.currentWeightG = static_cast<float>(pendingFinalize.curve.lastWeightCg) / 100.0f;
+    // The yield if the wait ended now, so it doesn't jump when it does.
+    next.homeCycle.currentWeightG = std::isfinite(pendingFinalize.tailSettledG)
+                                        ? postStopYield(pendingFinalize, NAN).weightG
+                                        : lastKnownYieldG(pendingFinalize);
     next.homeCycle.weightValid = weightFresh;
   }
   next.lastGoodShotHistoryLinked = statusLastGoodLinked;

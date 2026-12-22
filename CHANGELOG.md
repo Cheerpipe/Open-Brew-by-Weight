@@ -76,6 +76,9 @@ Web UI footer.
 - **Your Mahlkönig grinder no longer learns from half a drip:** if the wait for the last
   drips ended too soon, the grinder still took that yield as final. Now it gets the
   shot as cancelled and changes nothing.
+- **Home shows the yield your shot will keep:** during the last drips it followed every
+  reading, even your hand on the cup, and the number could jump by a gram or more when
+  the shot was saved. Now it already shows what would be saved.
 - **Something resting on the scale for a few seconds is no longer coffee:** if you put
   a spoon or a finger there during the last drips and take it away, the shot saves
   what's in the cup.

@@ -25131,6 +25131,32 @@ void cd14_a_grinder_gets_no_yield_the_wait_did_not_see() {
   }
 }
 
+// During the last drips Home shows the yield the shot would keep if the cup left
+// now, not a hand's reading, so the number doesn't jump when the wait ends.
+void home02_the_last_drips_show_the_yield_to_store() {
+  const std::vector<std::vector<float>> tails = {
+      {}, {35.2f}, {35.2f, 35.4f}, {35.9f, 35.2f, 35.4f},
+      {35.2f, 35.4f, 35.6f, 35.8f, 35.8f, 35.8f, 35.8f},
+      {35.2f, 35.4f, 35.6f, 35.8f, 35.8f, 35.8f, 35.8f, 36.4f},
+      {35.2f, 35.4f, 35.6f, 35.8f, 35.8f, 35.8f, 35.8f, 34.0f, 34.0f, 34.0f, 34.0f}};
+  for (const std::vector<float> &tail : tails) {
+    startDripHold(false);
+    CHECK(appendShotCurveObservation(pendingFinalize.curve, 34.8f,
+                                     hostMillis - pendingFinalize.cycleStartedAtMs, false));
+    publishWeight(34.8f);  // The reading at the stop.
+    homeCycleResult.cycleId = pendingFinalize.cycleId;
+    for (const float weightG : tail) feedDripHold(weightG);
+    publishControlStatus();
+    ControlStatusSnapshot status;
+    copyControlStatus(status);
+    CHECK(status.homePending && status.homeCycle.weightValid);
+    cancelPendingFinalize("Drip wait test end", 1);
+    ShotLogRecord record[1] = {};
+    CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+    CHECK(shotLogWeightToCentigrams(status.homeCycle.currentWeightG) == record[0].actualWeightCg);
+  }
+}
+
 // Every reading control processed was accepted, held or refused with a reason.
 bool everyReadingAccounted(const shot_trace_test::Trace &trace) {
   const ShotTraceCounters &counters = trace.counters;
@@ -30168,6 +30194,7 @@ const TestCase testCases[] = {
     {"CD10", cd10_every_reader_gets_the_true_yield},
     {"CD11", cd11_refused_readings_never_settle_the_drip},
     {"CD12", cd12_another_cup_or_connection_never_reaches_the_yield},
+    {"HOME02", home02_the_last_drips_show_the_yield_to_store},
     {"CD13", cd13_a_press_at_the_stop_is_not_the_yield},
     {"CD14", cd14_a_grinder_gets_no_yield_the_wait_did_not_see},
     {"FW12", fw12_settled_tail_trains_after_a_cup_lift},

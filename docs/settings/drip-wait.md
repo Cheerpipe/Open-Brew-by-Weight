@@ -29,12 +29,14 @@ on the scale, the truer its final weight:
    the yield is recorded at the **Maximum drip wait**.
 
 Starting the next shot also ends the wait. So does **Relearn**, because that
-shot belongs to your old coffee, and the preset learns nothing from it. If the scale switches off or loses
-its connection during the wait, the shot keeps the weight it had settled at,
-too. History and Stats show how long each shot actually waited (**Drip
-wait**), and the Web UI log says why the wait ended. Home shows **Last
-drips…** until the yield is recorded, so lift the cup when you are ready, or
-wait for the maximum.
+shot belongs to your old coffee, and the preset learns nothing from it. If the
+scale switches off or loses its connection during the wait, the shot keeps the
+weight it had settled at, too. History and Stats show how long each shot actually
+waited (**Drip wait**), and the Web UI log says why the wait ended.
+
+Home shows **Last drips…** until the yield is recorded, with the yield your shot
+would keep if you lifted the cup now. Lift it when you're ready, or wait for the
+maximum.
 
 The final weight is the weight the cup settles at during that wait, not simply
 the last reading. You might bump the cup, press on it, or rest something on the

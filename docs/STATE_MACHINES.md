@@ -218,7 +218,8 @@ ceiling; otherwise the record keeps the last-known weight. A drip hold cut
 short (cup continuity lost, a new cycle, rinse, backflush or Relearn) records the
 settled yield if the ring had filled, else the last-known weight. That is the
 second highest reading in the ring, so a single press never sets it, and never
-less than the weight at the stop; without two readings it is that weight. One function
+less than the weight at the stop; without two readings it is that weight. While the
+hold runs, Home shows the yield this rule would store at that moment. One function
 stores every hold, whatever ended it. A shot learns when its hold had noted a
 settle, even if the scale then disconnected, or when it ended with the scale
 connected and accepted readings no more than 1.5 s old, the time a hand takes
