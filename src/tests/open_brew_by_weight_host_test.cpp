@@ -27517,6 +27517,48 @@ void sl02_new_coffee_restarts_the_statistics_epoch() {
   CHECK(epoch != shotLog.nextRecordId());
 }
 
+// Relearn while the last shot still drips: that shot is the old coffee's and it
+// teaches nothing. A shot from another preset keeps its wait.
+void sl03_new_coffee_ends_the_drip_wait_without_learning() {
+  enum { ALIAS, PRESET, OTHER_PRESET };
+  for (const int path : {ALIAS, PRESET, OTHER_PRESET}) {
+    for (const bool settled : {true, false}) {
+      startShotWithKnownCupMass(200.0f);
+      shotLog.clear(false);
+      const auto read = [](float weightG) {
+        idleWeight(roundf(weightG * 10.0f) / 10.0f, 100);
+        runLoopAfter(0);
+      };
+      float coffeeG = 0.0f;
+      for (int i = 0; i < 80; ++i) read(0.0f);
+      while (session.active && coffeeG < 45.0f) read(coffeeG += 0.18f);
+      setRawPaddle(false);
+      for (int i = 0; i < (settled ? 80 : 20); ++i) read(coffeeG + 1.2f);
+      CHECK(pendingFinalize.pending && (pendingFinalize.dripSettles > 0) == settled);
+      const ShotPreset before = activeShotPreset(presetBank);
+      WebCommand command = webControlCommand(
+          path == ALIAS ? WebCommandType::RESET_AUTO_TO_MANUAL_GUARD_SAMPLES
+                        : WebCommandType::PRESET_OP);
+      command.presetAction = static_cast<uint8_t>(PresetAction::NEW_COFFEE);
+      command.presetId =
+          path == OTHER_PRESET ? uint8_t{FACTORY_PRESET_ID_SINGLE_ADAPTIVE} : before.id;
+      processWebCommand(command);
+      CHECK(mutableShotPreset(presetBank, command.presetId)->learningEpoch != 0);
+      CHECK(pendingFinalize.pending == (path == OTHER_PRESET));
+      if (path == OTHER_PRESET) continue;
+      ShotLogRecord record[1] = {};
+      CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+      const ShotPreset &after = activeShotPreset(presetBank);
+      CHECK(fabsf(static_cast<float>(record[0].actualWeightCg) / 100.0f - coffeeG - 1.2f) < 0.1f);
+      CHECK(after.learningEpoch == record[0].id + 1U);
+      CHECK(strcmp(shotLogBbwLearningApplied(record[0]), "true") != 0);
+      CHECK(shotLogDripLearnNote(record[0]) ==
+            static_cast<uint8_t>(settled ? DripLearnNote::RESTARTED : DripLearnNote::CUT_SHORT));
+      CHECK(after.bbwEwmaOffsetG == before.bbwEwmaOffsetG);
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Shot trace (plan B3): capture window, encoding, caps and export.
 // ---------------------------------------------------------------------------
@@ -29977,6 +30019,7 @@ const TestCase testCases[] = {
     {"CH01", ch01_channeling_caps_the_cut_line_at_the_target},
     {"SL01", sl01_scale_loss_regimes},
     {"SL02", sl02_new_coffee_restarts_the_statistics_epoch},
+    {"SL03", sl03_new_coffee_ends_the_drip_wait_without_learning},
     {"SL03", sl03_scale_loss_trusts_the_forecast_as_the_cup_fills},
     {"SL04", sl04_scale_loss_on_a_shot_that_never_arrives},
     {"SL05", sl05_scale_loss_keeps_the_last_trusted_arrival},

@@ -1890,7 +1890,7 @@ inline size_t formatScaleProfileRow(char *out, size_t capacity,
       snprintf(suffix, sizeof(suffix), " cycle=%lu reason=%s",
                static_cast<unsigned long>(record.arg1),
                record.arg2 == 1 ? "cup_continuity" : record.arg2 == 2 ? "new_cycle"
-                   : record.arg2 == 3 ? "rinse" : "unknown");
+                   : record.arg2 == 3 ? "rinse" : record.arg2 == 4 ? "new_coffee" : "unknown");
       break;
     case ScaleProfileEvent::WEIGHT:
       snprintf(suffix, sizeof(suffix), " seq=%lu connection=%lu%s",

@@ -561,6 +561,14 @@ void testStateObservations() {
   unknown.kind = 0xffff;
   CHECK(formatScaleProfileRow(line, sizeof(line), unknown) != 0);
   CHECK(std::string(line).find("UNKNOWN kind=65535") != std::string::npos);
+  ScaleProfileRecord cancelled;
+  cancelled.kind = static_cast<uint16_t>(ScaleProfileEvent::FINALIZE_CANCELLED);
+  const char *const reasons[] = {"unknown", "cup_continuity", "new_cycle", "rinse", "new_coffee"};
+  for (cancelled.arg2 = 0; cancelled.arg2 < 5; ++cancelled.arg2) {
+    CHECK(formatScaleProfileRow(line, sizeof(line), cancelled) != 0);
+    CHECK(std::string(line).find(std::string("reason=") + reasons[cancelled.arg2]) !=
+          std::string::npos);
+  }
   auto header = profiler.hostHeader();
   CHECK(header.schemaVersion == SCALE_PROFILE_SCHEMA_VERSION &&
         scaleProfileHeaderValid(header));

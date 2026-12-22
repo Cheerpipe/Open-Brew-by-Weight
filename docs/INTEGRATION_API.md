@@ -1192,7 +1192,7 @@ plateau rejected as off the empty reference, with its `placement` and signed
 `offset_cg`. `CUP_RESET` is a logical reset, not proof of physical
 removal. `CUP_PLACED` with `source=tare` is a cup the shot-start tare proved
 before it had time to qualify. `FINALIZE_CANCELLED` distinguishes cup
-continuity, a new cycle, and rinse. `DRIP_HOLD_END` closes every other drip
+continuity, a new cycle, rinse, and Relearn (`new_coffee`). `DRIP_HOLD_END` closes every other drip
 hold with the recorded yield as its weight, `held_ms` since the stop and a
 `reason`: `immediate` (minimum wait 0), `max_wait` or `no_reading`; `settled`
 appears only in profiles from firmware where a settle still ended the hold. A

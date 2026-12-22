@@ -755,7 +755,8 @@ bool dripIsKnown(const PendingShotFinalize &pending) {
 
 // The only way a drip wait is stored and trains, whatever ended it.
 // postDripG: its yield, NAN when only the weight at the stop is known.
-// cancelReason: 0 the hold ran its course, 1 the cup left, else the next cycle.
+// cancelReason: 0 the hold ran its course, 1 the cup left, 4 Relearn (never
+// trains), else the next cycle.
 void storePendingFinalize(PendingShotFinalize &snapshot, float postDripG, uint32_t cancelReason) {
   const bool postDrip = std::isfinite(postDripG);
   const bool valid = postDrip || snapshot.lastKnownWeightValid;
@@ -773,12 +774,14 @@ void storePendingFinalize(PendingShotFinalize &snapshot, float postDripG, uint32
   const bool good = snapshot.logEligible && shotLogWeightEligible(weightG, valid);
   // The next cycle has begun: no celebration, and only a settle trains.
   if (good && cancelReason <= 1) playBullseyeIfOnTarget(snapshot, weightG, source);
-  if (good && (cancelReason == 0 || (postDrip && (cancelReason == 1 ? dripIsKnown(snapshot)
+  if (good && (cancelReason == 0 ||
+               (postDrip && cancelReason != 4 && (cancelReason == 1 ? dripIsKnown(snapshot)
                                                                     : snapshot.dripSettles > 0)))) {
     snapshot.bbwLearningApplied = learnPendingBbw(snapshot, weightG, postDrip);
   } else if (good && snapshot.offsetAnalysis) {
     snapshot.dripLearnNote =
-        snapshot.scaleConnectionGeneration == scaleConnectionGenerationNow()
+        cancelReason == 4 && snapshot.dripSettles > 0 ? DripLearnNote::RESTARTED
+        : snapshot.scaleConnectionGeneration == scaleConnectionGenerationNow()
             ? DripLearnNote::CUT_SHORT : DripLearnNote::NOT_FRESH;
     addDebugEvent(DebugCategory::SHOT, DebugCode::DRIP_LEARN_SKIPPED,
                   static_cast<int32_t>(snapshot.dripLearnNote), INT32_MIN);

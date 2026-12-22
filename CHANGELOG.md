@@ -70,6 +70,9 @@ Web UI footer.
 - **Pressing on the cup as the shot stops no longer counts as coffee:** if your hand
   ended the shot and you let go right away, the shot was saved with your hand's weight.
   Now it keeps what's in the cup and teaches the preset nothing.
+- **Relearn leaves your last shot with the old coffee:** if you used it while the last
+  drips were falling, that shot counted for the new coffee and could change its drip
+  correction. Now the shot is saved right away and only counts for the old one.
 - **Something resting on the scale for a few seconds is no longer coffee:** if you put
   a spoon or a finger there during the last drips and take it away, the shot saves
   what's in the cup.

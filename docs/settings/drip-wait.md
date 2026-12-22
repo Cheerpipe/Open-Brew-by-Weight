@@ -28,7 +28,8 @@ on the scale, the truer its final weight:
    works for drops of more than half a gram. If you leave the cup in place,
    the yield is recorded at the **Maximum drip wait**.
 
-Starting the next shot also ends the wait. If the scale switches off or loses
+Starting the next shot also ends the wait. So does **Relearn**, because that
+shot belongs to your old coffee, and the preset learns nothing from it. If the scale switches off or loses
 its connection during the wait, the shot keeps the weight it had settled at,
 too. History and Stats show how long each shot actually waited (**Drip
 wait**), and the Web UI log says why the wait ended. Home shows **Last
