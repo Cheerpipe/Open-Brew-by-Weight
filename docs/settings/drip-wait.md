@@ -22,9 +22,11 @@ on the scale, the truer its final weight:
    controller notes a settled weight in the Web UI log, and keeps watching. A
    drip that adds one more tenth of a gram a few seconds later still counts.
 3. **Lifting the cup records the yield**: the weight the cup had at that
-   moment, once the readings had time to steady (about the first second
-   after the stop). If the weight drops because the cup or the scale moved, the
-   shot keeps the weight from before that. If you leave the cup in place, the yield is recorded at the **Maximum drip wait**.
+   moment, once the readings had time to steady (about the first second after
+   the stop). If the cup or the scale moves and the weight drops, the shot
+   keeps the weight from before. Until the weight has settled once, that only
+   works for drops of more than half a gram. If you leave the cup in place,
+   the yield is recorded at the **Maximum drip wait**.
 
 Starting the next shot also ends the wait. If the scale switches off or loses
 its connection during the wait, the shot keeps the weight it had settled at,
@@ -36,19 +38,19 @@ wait for the maximum.
 The final weight is the weight the cup settles at during that wait, not simply
 the last reading. You might bump the cup, press on it, or rest something on the
 scale before the wait ends. Readings that the last drips couldn't explain are
-left out, and so is anything you rest on the scale and take off again. If you let go
-before the weight settles, the drips that fell in the meantime still count. If something stays on
-the scale from before then until you lift the cup, the shot keeps the last weight
-before it and doesn't teach the drip correction.
+left out, and so is anything you rest on the scale and take off again. If you
+let go before the weight settles, the drips that fell in the meantime still
+count. If something stays on the scale from before then until you lift the cup,
+the shot keeps the last weight before it and doesn't teach the drip correction.
 
 A light press can still be counted as coffee, above all if your hand is still there
 in the last seconds before you lift the cup. Leave the cup alone until you lift it.
 
 Within about the first second after the stop, before the readings steady,
 lifting the cup records the weight at the moment the machine stopped. A cup
-lifted after that still teaches the drip correction. So does a wait ended by the
-next shot or by turning off the scale, but only if the weight had settled at least
-once.
+lifted after that still teaches the drip correction. So does a wait ended by
+the next shot or by turning off the scale, but only if the weight had settled
+at least once.
 
 ## Parameters
 

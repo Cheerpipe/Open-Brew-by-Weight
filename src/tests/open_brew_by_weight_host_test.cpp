@@ -21765,8 +21765,8 @@ void at23_hand_contact_is_absorbed_at_low_and_high_cup_weight() {
     CHECK(r.breaks == 0);
     CHECK(session.calibrationEligible);
   }
-  // A leading edge just under the gate is accepted once, but kept out of the
-  // trend: it must not later pose as the reference and hold clean flow.
+  // A leading edge just under the gate is accepted once, but one odd reading
+  // never sets the trend: it must not later hold clean flow.
   const float edge[] = {1.4f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f, 1.5f};
   const HandContactResult edged = runHandContact(4.0f, 0.4f, edge, 8);
   CHECK(edged.leakedSamples == 1);
@@ -21872,6 +21872,14 @@ void at28_odd_readings_never_bend_the_touch_trend() {
          .anchorG = weightG[19], .anchorS = timeS[19], .weight = 24.0f, .nowS = 12.0f});
     CHECK(trend.frozen && fabsf(trend.residualG) < 0.5f);
   }
+  // Nor does it reach behind an accepted level shift: the first readings after
+  // one are the reference as they are, not the median with those before it.
+  for (size_t i = 0; i < 20; ++i)
+    weightG[i] = 20.0f + 0.2f * static_cast<float>(i) + (i < 14 ? 4.0f : 0.0f);
+  const AccidentalTouchResidual shifted = accidentalTouchResidual(
+      {.timeS = timeS, .weightG = weightG, .datapoints = 20, .epochS = timeS[14] - 0.01f,
+       .anchorG = weightG[19], .anchorS = timeS[19], .weight = 24.0f, .nowS = 12.0f});
+  CHECK(shifted.frozen && fabsf(shifted.residualG) < 0.02f);
   const LoadedCut clean = cutUnderLoad([](int, int) { return 0.0f; }, 0);
   CHECK(clean.reason == EndReason::SCALE_THRESHOLD && clean.trains);
   const auto one = [](int reading, int at) { return reading == at ? 1.0f : 0.0f; };
@@ -24580,7 +24588,8 @@ void cd03_drip_hold_settles_until_the_cup_leaves() {
 void cd04_bullseye_is_judged_on_the_recorded_yield() {
   for (const float settledG : {36.0f, 35.9f}) {
     for (const bool eligible : {true, false}) {
-      for (const bool buzzerOnly : {true, false}) {
+      for (const uint32_t end : {0U, 1U, 2U, 3U, 4U}) {  // 4: with alerts on the scale.
+        const bool buzzerOnly = end != 4;
         startDripHold(eligible);
         bullseyeMelodyConfig.enabled = true;
         copyCString(bullseyeMelodyConfig.rtttl, sizeof(bullseyeMelodyConfig.rtttl),
@@ -24591,9 +24600,13 @@ void cd04_bullseye_is_judged_on_the_recorded_yield() {
         localBuzzer.stopAll();
         // The drip reaches the target only after the minimum hold.
         for (int i = 0; i <= 12; ++i) feedDripHold(34.8f + 0.1f * static_cast<float>(i));
-        for (int i = 0; i < 80 && pendingFinalize.pending; ++i) feedDripHold(settledG);
+        const bool cutShort = end >= 1 && end <= 3;
+        for (int i = 0; i < (cutShort ? 13 : 80) && pendingFinalize.pending; ++i)
+          feedDripHold(settledG);
+        // A new shot (2) or a rinse (3) has begun: no celebration over it.
+        if (cutShort) cancelPendingFinalize("Drip wait test end", end);
         CHECK(!pendingFinalize.pending);
-        const bool plays = settledG == 36.0f && eligible && buzzerOnly;
+        const bool plays = settledG == 36.0f && eligible && (end == 0 || end == 1);
         CHECK((localBuzzer.activeCue == BuzzerCue::BULLSEYE) == plays);
       }
     }

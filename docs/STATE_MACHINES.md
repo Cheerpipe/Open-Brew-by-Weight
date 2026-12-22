@@ -154,56 +154,57 @@ removal and A→M keep their existing authority; nothing in the smooth cut can
 suspend the wall or the circuit limit.
 
 After the drip hold, history records captured values and whether learning
-applied. The hold lasts at least `dripDelayMs` (0 finalizes at once). After
-it, each time `dripSettleMs` passes without the tail median rising by 0.05 g
-and without any accepted reading 0.05 g above that median, the hold notes a
-settle (`DRIP_SETTLED`; a momentary machine may infer its stop) and stays
-open. Only accepted readings are evidence: a gap of over a second between them
-starts the ring and the settle time over, and nothing settles once the last one
-is over 1.5 s old. The hold ends on a cup event (the cup lift is the normal end), at
+applied. The hold lasts at least `dripDelayMs` (0 finalizes at once). After it,
+each time `dripSettleMs` passes without the tail median rising by 0.05 g and
+without any accepted reading 0.05 g above that median, the hold notes a settle
+(`DRIP_SETTLED`; a momentary machine may infer its stop) and stays open. Only
+accepted readings are evidence: a gap of over a second between them starts the
+ring and the settle time over, and nothing settles once the last one is over
+1.5 s old. The hold ends on a cup event (the cup lift is the normal end), at
 `dripMaxWaitMs`, on the next cycle, when the scale disconnects, or when it
-stays silent for `dripSettleMs`.
-Bullseye is decided at that moment, on the recorded yield.
+stays silent for `dripSettleMs`. Bullseye is decided at that moment, on the
+recorded yield.
 The settled yield is the median of a ring of the last five post-stop readings
 taken at least 250 ms apart (a full ring spans 1 s). Coffee doesn't leave the
 cup, so the hold also keeps a floor: the highest median that no load explains.
 A median more than 0.5 g above the floor, plus the drip of one step, is a load
 on the scale. The floor then stays at the weight before it, and taking the load
-off isn't a fall. If the median ends more than 0.5 g below the floor, the cup or
-the scale moved, and the floor is the yield. Once the hold has noted a settle,
-the yield never drops below the highest one noted, however small the later
-fall. A tail too sparse to fill the ring uses its highest accepted reading. A post-stop reading is accepted only from the
-connection that owned the shot at the stop (a scale that reconnected mid-shot
-owns it once its readings continued the shot), and when it is no more than 2 g below the weight at the stop and no higher than a drip ceiling:
-the last trusted weight, plus the most the drip can have added since, plus
-0.5 g. That drip is the flow estimate at the stop, held for 1 s and then fading
-with a 1 s time constant. Until the ring first fills, the trusted weight is the
-last accepted in-shot reading, aged from one cut lead (τ) before it;
-afterwards it is the ring's highest median, aged from its middle sample. After
-over a second without accepted readings, the load test counts only half of the
-drip in between, because a refused load comes back as soon as the full drip
-could explain it. Once the hold
-has noted a settle, the ceiling is that median plus 0.5 g alone, whatever the
-flow estimate: the press of a hand taking the cup is not drip. Before that, the
-ceiling applies only when the flow estimate describes the flow at the stop: valid,
-between the 0.3 g/s prediction minimum and the 4 g/s clamp, no channeling, a
-full 3 s estimator window after the first drop, and a last accepted reading no
-older than 1 s. A refused reading leaves a segment break in the curve and a
-`WEIGHT_REJECTED` trace event with its reason; the first of a hold above the
-ceiling and the first below the lower limit also leave a `DRIP_READING_REFUSED` event
-with the limit (Web UI log and shot trace). The settles, the rule behind the
-yield and what the shot taught leave
-[their own events](SHOT_TRACE.md#event-records). When the hold ends with no accepted tail reading, the newest
-reading is used if it passes the same lower limit and ceiling; otherwise the record
-keeps the last-known weight. A drip hold cut short (cup continuity lost, a new
-cycle, rinse or backflush) records the settled yield if the ring had filled,
-else the last-known weight. One function stores every hold, whatever ended it.
-A shot learns when its hold had noted a settle, even if the scale then
-disconnected, or when it ended with the scale connected and accepted readings
-no more than 1.5 s old, the time a hand takes to lift the cup; a hold cut short
-by the next cycle needs the settle. So an object that rests on the scale from
-before the settle until the lift leaves the last weight before it, and teaches
-nothing.
+off isn't a fall. If the median ends more than 0.5 g below the floor, the cup
+or the scale moved, and the floor is the yield. Once the hold has noted a
+settle, the yield never drops below the highest one noted, however small the
+later fall. A tail too sparse to fill the ring uses its highest accepted
+reading. A post-stop reading is accepted only from the connection that owned
+the shot at the stop (a scale that reconnected mid-shot owns it once its
+readings continued the shot), and when it is no more than 2 g below the weight
+at the stop and no higher than a drip ceiling: the last trusted weight, plus
+the most the drip can have added since, plus 0.5 g. That drip is the flow
+estimate at the stop, held for 1 s and then fading with a 1 s time constant.
+Until the ring first fills, the trusted weight is the last accepted in-shot
+reading, aged from one cut lead (τ) before it; afterwards it is the ring's
+highest median, aged from its middle sample. After over a second without
+accepted readings, the load test counts only half of the drip in between,
+because a refused load comes back as soon as the full drip could explain it.
+Once the hold has noted a settle, the ceiling is that median plus 0.5 g alone,
+whatever the flow estimate: the press of a hand taking the cup is not drip.
+Before that, the ceiling applies only when the flow estimate describes the flow
+at the stop: valid, between the 0.3 g/s prediction minimum and the 4 g/s clamp,
+no channeling, a full 3 s estimator window after the first drop, and a last
+accepted reading no older than 1 s. A refused reading leaves a segment break in
+the curve and a `WEIGHT_REJECTED` trace event with its reason; the first of a
+hold above the ceiling and the first below the lower limit also leave a
+`DRIP_READING_REFUSED` event with the limit (Web UI log and shot trace). The
+settles, the rule behind the yield and what the shot taught leave [their own
+events](SHOT_TRACE.md#event-records). When the hold ends with no accepted tail
+reading, the newest reading is used if it passes the same lower limit and
+ceiling; otherwise the record keeps the last-known weight. A drip hold cut
+short (cup continuity lost, a new cycle, rinse or backflush) records the
+settled yield if the ring had filled, else the last-known weight. One function
+stores every hold, whatever ended it. A shot learns when its hold had noted a
+settle, even if the scale then disconnected, or when it ended with the scale
+connected and accepted readings no more than 1.5 s old, the time a hand takes
+to lift the cup; a hold cut short by the next cycle needs the settle. So an
+object that rests on the scale from before the settle until the lift leaves the
+last weight before it, and teaches nothing.
 The drip offset learns from weight cuts on any segment, against the cut line at
 the stop (observation = offset used + final − f(t_cut)); channeling, manual,
 time/safety-limit, A→M and cup-removal outcomes, and cuts without a valid flow

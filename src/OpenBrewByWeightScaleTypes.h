@@ -894,7 +894,8 @@ inline AccidentalTouchResidual accidentalTouchResidual(
 }
 
 // TOUCH holds the direct weight-stop law (automaticScaleStopDue); only the
-// touch fallback, calibration-ineligible, may end the shot from a hold. A
+// stop predicted before it, in its first second, or the touch fallback may end
+// the shot from a hold, both calibration-ineligible. A
 // hold releases on returning to the trend (hysteresis), as a SUSTAINED level
 // shift once its residual stays flat for SUSTAINED_SAMPLES, or as SUSTAINED
 // after MAX_HOLD_MS so held mass below the cut line still ends the shot. A
