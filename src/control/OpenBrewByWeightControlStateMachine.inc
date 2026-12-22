@@ -895,6 +895,13 @@ void stateMachineTask() {
                          SHOT_TRACE_BLOCKED_PADDLE |
                              (session.directStopPending ? SHOT_TRACE_BLOCKED_PENDING : 0));
       }
+      // What pours while the paddle holds a due cut back isn't drip, whatever a
+      // later reading says. The delay window holds it back by design.
+      if (!session.accidentalTouchHolding &&
+          cycleElapsedSeconds() >
+              fmaxf(shot.expectedEndS, static_cast<float>(session.config.bbwProtectionMs) / 1000.0f) +
+                  MAX_CUT_DELAY_S)
+        loseCalibration(DripLearnNote::NOT_WEIGHT_CUT);
       if (machineAllowsAutomationStop()) {
         const StopperState afterAutomation = nextStateForUserHold(intent);
         if (autoToManualGuardDeadlineDue()) {

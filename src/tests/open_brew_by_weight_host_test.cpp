@@ -21834,24 +21834,31 @@ void at26_first_drop_onset_is_flow_not_touch() {
 }
 
 // Pours 2 g/s into a known cup, with a load on the scale in chosen readings
-// (counted from the first drop), until something ends the shot.
+// (counted from the first drop), until something ends the shot. A load of NAN
+// is a reading that never arrives.
 struct LoadedCut {
   int readings;
   float coffeeG;
   EndReason reason;
   bool trains;
 };
-LoadedCut cutUnderLoad(float (*loadG)(int reading, int at), int at, bool backup = true) {
+LoadedCut cutUnderLoad(float (*loadG)(int reading, int at), int at, bool backup = true,
+                       uint32_t scaleLossFixedMs = 0) {
   startShotWithKnownCupMass(200.0f);
+  if (scaleLossFixedMs != 0) session.config.scaleLossFixedMs = scaleLossFixedMs;
   session.config.avoidAccidentalTouchEnabled = true;
   session.config.touchStopFallbackEnabled = backup;
   for (int i = 0; i < 80; ++i) idleWeight(0.0f, 100);
   int reading = 0;
   while (session.active && reading < 400) {
     ++reading;
-    idleWeight(0.2f * static_cast<float>(reading) + loadG(reading, at), 100);
+    const float loadedG = loadG(reading, at);
+    hostAutoScaleWorkerProgress = !std::isnan(loadedG);  // It fakes fresh readings.
+    if (hostAutoScaleWorkerProgress) idleWeight(0.2f * static_cast<float>(reading) + loadedG, 100);
+    else hostMillis += 100, markScaleWorkerProgress();
     runLoopAfter(0);
   }
+  hostAutoScaleWorkerProgress = true;
   return {reading, 0.2f * static_cast<float>(reading), session.endReason,
           session.calibrationEligible};
 }
@@ -21894,6 +21901,143 @@ void at28_odd_readings_never_bend_the_touch_trend() {
       CHECK(abs(cut.readings - clean.readings) <= 1);
     }
   }
+}
+
+void at30_one_odd_reading_barely_moves_the_predicted_cut() {
+  // One reading 0.8 to 1.3 g high passed as weight and ended the shot up to
+  // 1.3 g early. It may now bring the stop forward by 0.4 g, two readings.
+  const LoadedCut clean = cutUnderLoad([](int, int) { return 0.0f; }, 0);
+  constexpr float (*LOADS[])(int, int) = {
+      [](int reading, int at) { return reading == at ? 0.8f : 0.0f; },
+      [](int reading, int at) { return reading == at ? 1.0f : 0.0f; },
+      [](int reading, int at) { return reading == at ? 1.3f : 0.0f; },
+      [](int reading, int at) { return reading == at ? -1.0f : 0.0f; }};
+  for (const auto load : LOADS) {
+    for (int before = 1; before <= 60; ++before) {
+      const LoadedCut cut = cutUnderLoad(load, clean.readings - before);
+      CHECK(cut.reason == EndReason::SCALE_THRESHOLD);
+      CHECK(cut.readings >= clean.readings - 2 && cut.readings <= clean.readings + 1);
+    }
+  }
+  // Coffee that really comes sooner isn't held back: the next reading agrees.
+  const LoadedCut sooner = cutUnderLoad(
+      [](int reading, int at) { return reading >= at ? 1.0f : 0.0f; }, clean.readings - 5);
+  CHECK(sooner.readings == clean.readings - 4);
+  // A low reading doesn't hold back the good one after it, on a slow scale too.
+  startShotWithKnownCupMass(200.0f);
+  for (int i = 0; i < 80; ++i) idleWeight(0.0f, 100);
+  for (int i = 1; i <= 16; ++i) idleWeight(static_cast<float>(i) - (i == 15 ? 1.0f : 0.0f), 500);
+  const corridor::CorridorState &cut = session.cut;
+  int32_t shotMs = 0, crossingMs = 0;
+  CHECK(cut.rate.valid && shotTimeAtMs(session.lastAcceptedWeightAtMs, shotMs));
+  CHECK(corridor::crossingMs(cut.params, {shotMs, 160}, cut.lead(cut.rate.rateX100), crossingMs));
+  CHECK(fabsf(shot.expectedEndS - static_cast<float>(crossingMs) / 1000.0f) < 0.001f);
+}
+
+void at31_scale_back_from_a_gap_cuts_on_time() {
+  // The scale goes silent for 1.3 or 2 s and returns before the shot is due.
+  // The cut had to measure the flow again, which takes 2 s, so it came later
+  // than for a scale that never returned.
+  const LoadedCut clean = cutUnderLoad([](int, int) { return 0.0f; }, 0);
+  constexpr float (*GAPS[])(int, int) = {
+      [](int reading, int at) { return reading >= at && reading < at + 13 ? NAN : 0.0f; },
+      [](int reading, int at) { return reading >= at && reading < at + 20 ? NAN : 0.0f; }};
+  for (const auto gap : GAPS) {
+    for (int before = 25; before <= 45; ++before) {
+      const LoadedCut cut = cutUnderLoad(gap, clean.readings - before);
+      CHECK(cut.reason == EndReason::SCALE_THRESHOLD && cut.readings == clean.readings);
+      CHECK(!cut.trains && session.calibrationLoss == DripLearnNote::SCALE_LOST);
+      CHECK(!session.autoToManualGuardEnforced);
+    }
+  }
+  // Nor when the shot is due as the scale comes back, or just before.
+  for (int before = 14; before <= 24; ++before)
+    CHECK(cutUnderLoad(GAPS[0], clean.readings - before).readings == clean.readings);
+  // A time the user fixed for a lost scale never cuts one that is back.
+  (void)cutUnderLoad([](int, int) { return 0.0f; }, 0);
+  const uint32_t fixedMs = static_cast<uint32_t>(session.cut.stopMs) - 1000U;
+  const LoadedCut fixed = cutUnderLoad(GAPS[0], clean.readings - 40, true, fixedMs);
+  CHECK(fixed.reason == EndReason::SCALE_THRESHOLD && fixed.readings == clean.readings);
+  // The flow from before a tare says nothing about the coffee after it.
+  CHECK(session.cut.rate.rateX100 > 0);
+  armPostTareBaselineWindow();
+  CHECK(session.cut.rate.rateX100 == 0);
+}
+
+void at32_a_cut_the_paddle_held_back_teaches_no_drip() {
+  // In Original the shot waits for the paddle to go off. What poured meanwhile
+  // was learned as drip, up to three times the real one.
+  const LoadedCut clean = cutUnderLoad([](int, int) { return 0.0f; }, 0);
+  const int32_t dueMs = static_cast<int32_t>(lroundf(shot.expectedEndS * 1000.0f));
+  CHECK(clean.trains);
+  static constexpr auto original = [](int reading, int at) {
+    if (reading == 1) machineCyclePaddleMode = static_cast<uint8_t>(PaddleMode::ORIGINAL);
+    if (reading == at) setRawPaddle(false);
+    return 0.0f;
+  };
+  // Off in time: nothing held it back.
+  const LoadedCut early = cutUnderLoad(original, clean.readings - 10);
+  CHECK(early.trains && early.readings == clean.readings);
+  for (int late = 3; late <= 20; ++late) {
+    const LoadedCut held = cutUnderLoad(original, clean.readings + late);
+    CHECK(held.reason == EndReason::SCALE_THRESHOLD);
+    CHECK(held.readings >= clean.readings + late);
+    CHECK(!held.trains && session.calibrationLoss == DripLearnNote::NOT_WEIGHT_CUT);
+    CHECK(abs(static_cast<int32_t>(lroundf(shot.expectedEndS * 1000.0f)) - dueMs) <= 100);
+  }
+  // An odd low reading meanwhile makes it due again later, but late all the same.
+  for (int late = 4; late <= 20; ++late) {
+    const LoadedCut odd = cutUnderLoad([](int reading, int at) {
+      return original(reading, at) - (reading == at - 1 ? 1.0f : 0.0f);
+    }, clean.readings + late);
+    CHECK(odd.reason == EndReason::SCALE_THRESHOLD && !odd.trains);
+    CHECK(session.calibrationLoss == DripLearnNote::NOT_WEIGHT_CUT);
+  }
+  // Two readings a second leave the cut on time, and so does the end of the
+  // delay window, which holds it back by design.
+  CHECK(cutUnderLoad([](int reading, int) { return reading % 5 == 0 ? 0.0f : NAN; }, 0).trains);
+  const LoadedCut window = cutUnderLoad([](int reading, int at) {
+    if (reading == 1) {
+      session.bbwProtectionEnded = false;
+      session.config.bbwProtectionMs = elapsedMs(session.startedAtMs) + 100U * static_cast<uint32_t>(at);
+    }
+    return 0.0f;
+  }, clean.readings + 3);
+  CHECK(window.readings > clean.readings && window.trains);
+}
+
+void at33_a_missing_reading_restarts_the_stop_confirmation() {
+  // Without a flow only two readings in a row at the line stop the shot. With
+  // one lost between them they aren't in a row.
+  startShotWithKnownCupMass(200.0f);
+  endBbwProtectionForTests();
+  const uint32_t generation = scaleConnectionGenerationNow();
+  considerDirectStopSample(40.0f, hostMillis, 100, generation);
+  considerDirectStopSample(40.0f, ++hostMillis, 102, generation);
+  CHECK(session.thresholdConfirmations == 1 && !session.directStopPending);
+  considerDirectStopSample(40.0f, ++hostMillis, 103, generation);
+  CHECK(session.directStopPending);
+}
+
+void at34_scale_back_with_less_than_two_grams_missing_is_the_same_shot() {
+  // After a disconnect at 10 g the shot goes on by weight if the scale returns
+  // at most 2 g lower, and each reading is held to the one before it.
+  const auto resumes = [](float first, float second) {
+    startShotWithKnownCupMass(200.0f);
+    for (int i = 1; i <= 50; ++i) idleWeight(0.2f * static_cast<float>(i), 100);
+    const bool anchored = fabsf(session.lastAcceptedWeightG - 10.0f) < 0.01f;
+    setScaleConnected(false);
+    loop();
+    setScaleConnected(true);
+    idleWeight(first, 100);
+    idleWeight(second, 100);
+    idleWeight(second, 100);
+    return !anchored ? -1 : session.weightControlState == WeightControlState::ACTIVE ? 1 : 0;
+  };
+  CHECK(resumes(8.1f, 8.1f) == 1);
+  CHECK(resumes(7.9f, 7.9f) == 0);
+  CHECK(resumes(10.0f, 8.1f) == 1);
+  CHECK(resumes(10.0f, 7.9f) == 0);
 }
 
 void at29_touch_at_the_line_cuts_when_predicted() {
@@ -23208,7 +23352,7 @@ void fw01_median_final_weight_filters_dip() {
   session.active = false;
   pendingFinalize.dripDelayMs = 2500;
   pendingFinalize.dripMaxWaitMs = pendingFinalize.dripDelayMs;  // Fixed hold: pins the filter.
-  pendingFinalize.lastKnownWeightG = 30.0f;
+  pendingFinalize.lastKnownWeightG = 34.0f;
   pendingFinalize.lastKnownWeightValid = true;
   pendingFinalize.endedAtMs = hostMillis;
   uint32_t sequence = pendingFinalize.curveLastSequence + 1U;
@@ -23285,7 +23429,7 @@ void fw01_median_final_weight_filters_dip() {
   session.active = false;
   pendingFinalize.dripDelayMs = 800;
   pendingFinalize.dripMaxWaitMs = pendingFinalize.dripDelayMs;  // Fixed hold: pins the filter.
-  pendingFinalize.lastKnownWeightG = 30.0f;
+  pendingFinalize.lastKnownWeightG = 35.0f;
   pendingFinalize.lastKnownWeightValid = true;
   pendingFinalize.endedAtMs = hostMillis;
   sequence = pendingFinalize.curveLastSequence + 1U;
@@ -23933,6 +24077,12 @@ void fw09_learning_skips_name_their_reason() {
               [] { pendingFinalize.rateAtStopX100 = 0; }));
   CHECK(skips(DripLearnNote::NOT_WEIGHT_CUT, "not a weight cut",
               [] { pendingFinalize.endReason = EndReason::GLOBAL_LIMIT; }));
+  // A cut the paddle held back carries no "needed" amount: it isn't drip.
+  CHECK(skips(DripLearnNote::NOT_WEIGHT_CUT, "or a late one; correction unchanged", [] {
+    pendingFinalize.offsetAnalysis = false;
+    pendingFinalize.calibrationLoss = DripLearnNote::NOT_WEIGHT_CUT;
+    pendingFinalize.calibrationLostMs = 24000;
+  }));
   CHECK(skips(DripLearnNote::OTHER_ALGORITHM, "another drip algorithm version (needed 0.70g)",
               [] { ++pendingFinalize.bbwProfileVersion; }));
   CHECK(skips(DripLearnNote::RESTARTED, "drip learning restarted during the shot", [&] {
@@ -24366,13 +24516,18 @@ void fw04_post_stop_ceiling_ignores_touches() {
     CHECK(released.tailSettledG > 36.5f);  // The press did own a median.
     CHECK(fabsf(postStopYield(released, 0.0f).weightG - 35.8f) < 0.01f);
 
-    // No ceiling without a trusted rate or a last-known weight.
+    // Without a trusted rate the most the flow can be, 4 g/s, is the limit.
     PendingShotFinalize open = postStopPending(34.7f, 0);
-    CHECK(postStopCeilingG(open, open.endedAtMs + 100) == INFINITY);
+    CHECK(fabsf(postStopCeilingG(open, open.endedAtMs + 100) - 37.6f) < 0.01f);
     open.tailRateX100 = 1900;
     CHECK(fabsf(postStopCeilingG(open, open.endedAtMs + 100) - 36.34f) < 0.01f);
+    // Without a last-known weight either, the first full ring sets it.
+    open = postStopPending(34.7f, 0);
     open.lastKnownWeightValid = false;
     CHECK(postStopCeilingG(open, open.endedAtMs + 100) == INFINITY);
+    const PostStopSample still[] = {{300, 36.0f}, {600, 36.0f}, {900, 36.0f},
+                                    {1200, 36.0f}, {1500, 36.0f}, {2500, 61.0f}};
+    CHECK(feedPostStopTail(open, still) == 1);
   }
 
   // The stop trusts its rate for the ceiling only where the rate describes
@@ -24782,6 +24937,16 @@ void cd09_fall_after_a_settle_keeps_the_settled_yield() {
   cancelPendingFinalize("Drip wait test end", 1);
   CHECK(shotLog.copyNewestFirst(record, 1) == 1);
   CHECK(record[0].actualWeightCg == 3570);
+
+  // Nor does it keep the cup from springing back, and its last drip counts.
+  startDripHold(false);
+  for (int i = 0; i < 6; ++i) feedDripHold(35.7f);
+  for (int i = 0; i < 10; ++i) feedDripHold(35.0f);
+  CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 1);
+  for (int i = 0; i < 6; ++i) feedDripHold(35.8f);
+  cancelPendingFinalize("Drip wait test end", 1);
+  CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+  CHECK(record[0].actualWeightCg == 3580);
 }
 
 void cd11_refused_readings_never_settle_the_drip() {
@@ -24810,6 +24975,44 @@ void cd11_refused_readings_never_settle_the_drip() {
   CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::CUT_SHORT));
 }
 
+void cd12_another_cup_or_connection_never_reaches_the_yield() {
+  ShotLogRecord record[1] = {};
+  // Down to 2 g under the weight at the stop is a nudge. Lower isn't this cup.
+  startDripHold(false);
+  feedDripHold(32.9f);
+  CHECK(pendingFinalize.tailCount == 1);
+  feedDripHold(32.7f);
+  CHECK(pendingFinalize.tailCount == 1);
+  cancelPendingFinalize("Drip wait test end", 1);
+
+  // A cup set down while no cup was known ends the wait at the settled drip.
+  startDripHold(false);
+  for (int i = 0; i < 6; ++i) feedDripHold(35.8f);
+  resetCupPresence();
+  feedDripHold(235.8f);
+  CHECK(pendingFinalize.pending);
+  for (int i = 0; i < 10 && pendingFinalize.pending; ++i) feedDripHold(235.8f);
+  CHECK(!pendingFinalize.pending && cupPresence.state == CupPresenceState::PRESENT);
+  CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+  CHECK(record[0].actualWeightCg == 3580);
+
+  // The scale drops out and comes back between two loops: the new connection's
+  // zero is unknown, so its readings stay out and the unseen drip isn't taught.
+  startDripHold(false);
+  for (int i = 0; i < 6; ++i) feedDripHold(35.8f);
+  setScaleConnected(false);
+  setScaleConnected(true);
+  hostMillis += 300;
+  publishWeight(36.2f, hostMillis, scaleConnectionGenerationNow());
+  pendingShotFinalizeTask();
+  CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 0);
+  CHECK(fabsf(pendingFinalize.tailMaxG - 35.8f) < 0.01f);
+  cancelPendingFinalize("Drip wait test end", 1);
+  CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+  CHECK(record[0].actualWeightCg == 3580);
+  CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::CUT_SHORT));
+}
+
 // Every reading control processed was accepted, held or refused with a reason.
 bool everyReadingAccounted(const shot_trace_test::Trace &trace) {
   const ShotTraceCounters &counters = trace.counters;
@@ -24825,7 +25028,7 @@ bool everyReadingAccounted(const shot_trace_test::Trace &trace) {
 // How a scene's drip wait ends: what happens at ShotScene::endMs.
 enum class SceneEnd : uint8_t { CUP_LIFTED, NEW_SHOT, WEB_RINSE, BACKFLUSH, SCALE_OFF };
 
-// One shot from the cup's tare to its record, with synthetic coffee: 1.8 g/s
+// One shot from the cup's tare to its record, with synthetic coffee: flowGps
 // until the firmware stops it, then 1.2 g of drip. The readings are noisy until
 // the drip ends, like the field recordings. Times count from the stop.
 struct ShotScene {
@@ -24837,6 +25040,7 @@ struct ShotScene {
   uint32_t silentFromMs = 0, silentToMs = 0;  // No readings in between.
   float dripG = 1.2f, dripTauMs = 600.0f;
   bool reconnects = false;  // The scale drops out for 0.5 s during the shot.
+  float flowGps = 1.8f;
 };
 
 constexpr float noLoad(uint32_t) { return 0.0f; }
@@ -24905,6 +25109,25 @@ constexpr ShotScene SHOT_SCENES[] = {
      DripLearnNote::NOT_FRESH},
     {"1.3 s without readings while still dripping", noLoad, 16000, SceneEnd::CUP_LIFTED,
      DripLearnNote::NONE, 3000, 4300, 1.4f, 2000.0f},
+    {"fast shot over 4 g/s", noLoad, 12000, SceneEnd::CUP_LIFTED, DripLearnNote::NONE, 0, 0,
+     2.0f, 600.0f, false, 4.5f},
+    {"object left on the scale after a fast shot",
+     [](uint32_t ms) { return ms >= 3500 ? 25.0f : 0.0f; }, 12000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::CUT_SHORT, 0, 0, 2.0f, 600.0f, false, 4.5f},
+    {"1 g press, then 0.8 g left on the scale after the settle",
+     [](uint32_t ms) {
+       return ms >= 1500 && ms < 3000 ? 1.0f : ms >= 9000 ? 0.8f : 0.0f;
+     },
+     12000, SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"1 g press, then a new shot while still dripping",
+     [](uint32_t ms) { return ms >= 1500 && ms < 3000 ? 1.0f : 0.0f; }, 6500,
+     SceneEnd::NEW_SHOT, DripLearnNote::CUT_SHORT, 0, 0, 1.2f, 3000.0f},
+    {"1 g resting from 0.5 s to 7 s",
+     [](uint32_t ms) { return ms >= 500 && ms < 7000 ? 1.0f : 0.0f; }, 12000,
+     SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"cup nudged 0.7 g lower for 2 s while still dripping",
+     [](uint32_t ms) { return ms >= 6000 && ms < 8000 ? -0.7f : 0.0f; }, 12000,
+     SceneEnd::CUP_LIFTED, DripLearnNote::IMPOSSIBLE, 0, 0, 2.5f, 4000.0f},
 };
 
 void checkShotScene(const ShotScene &scene) {
@@ -24920,7 +25143,7 @@ void checkShotScene(const ShotScene &scene) {
   float coffeeG = 0.0f;
   bool reconnected = !scene.reconnects;
   while (session.active && coffeeG < 45.0f) {
-    read(coffeeG += 0.18f);
+    read(coffeeG += 0.1f * scene.flowGps);
     if (reconnected || coffeeG < 10.0f) continue;
     reconnected = true;
     setScaleConnected(false);
@@ -24971,7 +25194,8 @@ void checkShotScene(const ShotScene &scene) {
     const auto *stop = shot_trace_test::find(trace, ShotTraceKind::STOP_REQUESTED);
     const auto *forecast = shot_trace_test::find(trace, DebugCode::SHOT_STOP_FORECAST);
     CHECK(stop != nullptr && forecast != nullptr);
-    CHECK(abs(forecast->argument1() - 1800) < 200);
+    CHECK(abs(forecast->argument1() -
+              std::min<int32_t>(lroundf(scene.flowGps * 1000.0f), corridor::MAX_RATE_X100)) < 200);
     CHECK(abs(forecast->argument2() - static_cast<int32_t>(stop->ms)) < 500);
     CHECK(trace.snapshot.cutLeadMs == session.cut.tauMs);
     // When the drip settled and the least the yield could be from then on.
@@ -29711,6 +29935,11 @@ const TestCase testCases[] = {
     {"AT27", at27_first_drop_spurt_that_slows_is_flow_not_touch},
     {"AT28", at28_odd_readings_never_bend_the_touch_trend},
     {"AT29", at29_touch_at_the_line_cuts_when_predicted},
+    {"AT30", at30_one_odd_reading_barely_moves_the_predicted_cut},
+    {"AT31", at31_scale_back_from_a_gap_cuts_on_time},
+    {"AT32", at32_a_cut_the_paddle_held_back_teaches_no_drip},
+    {"AT33", at33_a_missing_reading_restarts_the_stop_confirmation},
+    {"AT34", at34_scale_back_with_less_than_two_grams_missing_is_the_same_shot},
     {"TR01", tr01_failed_start_tare_uses_software_zero},
     {"TR02", tr02_late_zero_after_grace_is_the_late_tare},
     {"TR03", tr03_failed_start_tare_cup_lift_stops},
@@ -29763,6 +29992,7 @@ const TestCase testCases[] = {
     {"CD09", cd09_fall_after_a_settle_keeps_the_settled_yield},
     {"CD10", cd10_every_reader_gets_the_true_yield},
     {"CD11", cd11_refused_readings_never_settle_the_drip},
+    {"CD12", cd12_another_cup_or_connection_never_reaches_the_yield},
     {"FW12", fw12_settled_tail_trains_after_a_cup_lift},
     {"FF13", ff13_rinse_first_drop_goes_through_stopper},
     {"FF14", ff14_no_scale_first_drop_does_not_skip_stopper},

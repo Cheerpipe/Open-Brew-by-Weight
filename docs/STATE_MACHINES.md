@@ -143,10 +143,16 @@ Two laws fire, both behind the existing BBW protection, freshness and `ACTIVE`
 gates. After each accepted sample a time-window least-squares flow estimate q̂
 (3 s, MAD-gated) predicts the earliest stop-command time t* where weight +
 q̂·(t − t_k) + q̂·τ + r reaches f(t); the timed law fires when the machine time
-reaches t*. Without a valid q̂ (or below 3 dg/s) only the direct backstop acts:
-two consecutive fresh samples at or above f(t) − r. While samples are rejected
-(`VALIDATING`) neither law fires. A weight cut reports the segment of f at the
-stop: `FAST_EXTRACTION_MAX_WEIGHT` above the target, `SCALE_THRESHOLD` on it,
+reaches t*. In that prediction W counts for at most 0.4 g over where either of
+the two readings before it leads at q̂, so one odd reading can bring the cut
+forward by no more than that, and a second one that agrees isn't held back. A
+scale that comes back from a gap is predicted with the last q̂ until its new
+readings give one, and a tare forgets it. Such a shot doesn't train the drip.
+Once a cut is due, readings that still find it due keep the first t*. Without
+any q̂ (or below 3 dg/s) only the direct backstop acts: two consecutive fresh
+samples at or above f(t) − r. While samples are rejected (`VALIDATING`) neither
+law fires. A weight cut reports the segment of f at the stop:
+`FAST_EXTRACTION_MAX_WEIGHT` above the target, `SCALE_THRESHOLD` on it,
 `SLOW_EXTRACTION_MIN_WEIGHT` below it; `FAST_EXTRACTION_MIN_TIME` and
 `SLOW_EXTRACTION_MAX_TIME` are no longer emitted. Late retare and scale recovery
 reset the estimator. Safety trips, hard/operational walls, physical stop, cup
@@ -181,15 +187,21 @@ the most the drip can have added since, plus 0.5 g. That drip is the flow
 estimate at the stop, held for 1 s and then fading with a 1 s time constant.
 Until the ring first fills, the trusted weight is the last accepted in-shot
 reading, aged from one cut lead (τ) before it; afterwards it is the ring's
-highest median, aged from its middle sample. After over a second without
+highest median, aged from its middle sample. Each settle brings it back to the
+median or the floor, whichever is higher, so a press let go before the settle no
+longer raises the ceiling and a cup nudged down can spring back. Taking a load off
+also brings the settle test back to the floor, so the drips that follow restart
+the settle time. After over a second without
 accepted readings, the load test counts only half of the drip in between,
 because a refused load comes back as soon as the full drip could explain it.
-Once the hold has noted a settle, the ceiling is that median plus 0.5 g alone,
+Once the hold has noted a settle, the ceiling is that weight plus 0.5 g alone,
 whatever the flow estimate: the press of a hand taking the cup is not drip.
-Before that, the ceiling applies only when the flow estimate describes the flow
-at the stop: valid, between the 0.3 g/s prediction minimum and the 4 g/s clamp,
-no channeling, a full 3 s estimator window after the first drop, and a last
-accepted reading no older than 1 s. A refused reading leaves a segment break in
+Before that, the flow estimate counts only when it describes the flow at the
+stop: valid, between the 0.3 g/s prediction minimum and the 4 g/s clamp, no
+channeling, a full 3 s estimator window after the first drop, and a last accepted
+reading no older than 1 s. Otherwise the ceiling uses that clamp, the most any
+flow leaves. A shot stopped without an accepted reading has no ceiling until the
+ring first fills. A refused reading leaves a segment break in
 the curve and a `WEIGHT_REJECTED` trace event with its reason; the first of a
 hold above the ceiling and the first below the lower limit also leave a
 `DRIP_READING_REFUSED` event with the limit (Web UI log and shot trace). The
@@ -231,26 +243,27 @@ trace) name. Every path that makes a cycle calibration-ineligible records its
 first cause (`loseCalibration`): an accepted level shift (`LEVEL_SHIFT`), the
 touch fallback or any other cut at a touch (`TOUCH_STOP`), an out-of-range reading or overload stop
 (`OVERLOAD`), an implausible slew (`WEIGHT_JUMP`), a below-empty reading or an
-undone late zero (`CUP_LIFTED`), and a suspension for a new connection or a
-stale stream (`SCALE_LOST`). A later cause never replaces it; a re-tare that
-restores eligibility clears it. Earlier records keep the cause-less
-`WEIGHT_DISTURBED`. For a named disturbance the debug event's second argument
-is its time since the circuit closed instead of the drip it would have
-needed.
-EWMA reuses the accepted final observation and additionally requires fresh weight,
-valid baseline and matching connection provenance. Control updates only the
+undone late zero (`CUP_LIFTED`), a suspension for a new connection or a stale
+stream (`SCALE_LOST`), and a weight cut still pending 0.15 s after both t* and
+`bbwProtectionMs`, such as one a paddle left ON in Original holds back
+(`NOT_WEIGHT_CUT`). A later cause never replaces it; a re-tare that restores
+eligibility clears it. Earlier records keep the cause-less `WEIGHT_DISTURBED`.
+For a named disturbance the debug event's second argument is its time since the
+circuit closed instead of the drip it would have needed. EWMA reuses the
+accepted final observation and additionally requires fresh weight, valid
+baseline and matching connection provenance. Control updates only the
 originating preset/algorithm generation. Reset or deletion invalidates pending
 learning while history can still finalize. The learning memory (per preset the
 held outlier and the evidence window; not the generation, which restarts with
-the session) is staged whenever it changes and saved in NVS key `bbwLearn`;
-boot restores it after the presets, so the filter decides after a restart as it
-would have without one. An absent, unreadable or other-version record, a
-deleted preset, or a drip that differs from the one saved with the entry
-(an older image learned without the record, or a power cut between the two
-writes) restores an empty memory, with one Web UI log line either way; the
-record is never a readiness dependency, and factory reset erases it. A new shot cancels old pending
-analysis through the cut-short path above. Candidate scoring never
-runs in the active cutoff or ISR path.
+the session) is staged whenever it changes and saved in NVS key `bbwLearn`; boot
+restores it after the presets, so the filter decides after a restart as it would
+have without one. An absent, unreadable or other-version record, a deleted
+preset, or a drip that differs from the one saved with the entry (an older image
+learned without the record, or a power cut between the two writes) restores an
+empty memory, with one Web UI log line either way; the record is never a
+readiness dependency, and factory reset erases it. A new shot cancels old
+pending analysis through the cut-short path above. Candidate scoring never runs
+in the active cutoff or ISR path.
 
 **Stop.** Brew policy (`SCALE_THRESHOLD`, paddle OFF, guards, Web Stop)
 or a safety trip asks to open the machine circuit. `machineRequestStop` drives safety

@@ -61,10 +61,26 @@ Web UI footer.
 - **Something resting on the scale for a few seconds is no longer coffee:** if you put
   a spoon or a finger there during the last drips and take it away, the shot saves
   what's in the cup.
+- **Pressing on the cup no longer spoils the rest of the drip wait:** after you let go,
+  something light left on the scale could still count as coffee. If you then started
+  your next shot while coffee was still dripping, the preset could learn too little
+  drip. Now neither happens.
+- **Something left on the scale after a fast shot is no longer coffee:** after a very
+  fast shot, or one with Brew by weight off, a spoon you left beside the cup was saved
+  as part of your yield. Now the shot keeps the weight from before it.
 - **Touching the cup at the end no longer makes the shot run over:** if you touched it
   just as the shot was about to stop, it could run about a second longer, so you got
   around 1.6 g too much. Now it stops on time. The preset learns nothing from that shot.
   See [touch protection](docs/features/brew-by-weight.md#when-touch-protection-delays-a-stop).
+- **Leaving the paddle on in Original no longer spoils your next shots:** the coffee
+  that poured after your target was learned as drip, so the next shot stopped too
+  early. Now a shot that stops late teaches the preset nothing.
+- **A scale that drops out for a moment no longer makes the shot run over:** if it came
+  back in the last few seconds, the shot stopped a little late and you got up to 0.6 g
+  too much. Now it stops on time.
+- **A light tap near the end no longer cuts the shot short:** a single reading about a
+  gram too high could end the shot up to a second early, so you got as much as 1.3 g
+  less. Now a tap like that usually costs you less than half a gram.
 - **A light tap no longer throws off the rest of the shot:** a tap of about a gram could
   make the coffee that followed look like a hand on the scale. The shot then stopped
   late or taught the preset nothing. Now the shot goes on as usual.

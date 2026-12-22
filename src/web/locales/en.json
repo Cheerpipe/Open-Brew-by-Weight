@@ -1835,7 +1835,7 @@
     "runtime.drip_note_no_final": "the scale sent no reading after the stop",
     "runtime.drip_note_no_rate": "the flow at the stop couldn't be measured",
     "runtime.drip_note_not_fresh": "the scale stopped reporting before the drip wait ended",
-    "runtime.drip_note_not_weight": "it didn't stop on weight",
+    "runtime.drip_note_not_weight": "it didn't stop on weight, or it stopped late",
     "runtime.drip_note_old": "pulled with an earlier version of the learning",
     "runtime.drip_note_outlier": "far from your recent shots, so it counts only if the next shot agrees",
     "runtime.drip_note_overload": "the scale read beyond its range, usually from pressing on it",

@@ -35,6 +35,7 @@ constexpr int32_t MAX_RATE_X100 = 4000;            // 40 dg/s
 constexpr int32_t MIN_PREDICTION_RATE_X100 = 300;  // 3 dg/s
 constexpr int32_t MAX_LEAD_DG = 40;
 constexpr int32_t MAD_FLOOR_DG = 3;
+constexpr int32_t MAX_READING_AHEAD_DG = 4;  // under it, noise of 0.2 g moved the cut
 constexpr uint8_t MAD_MIN_INNOVATIONS = 4;
 constexpr uint8_t MAX_CONSECUTIVE_REJECTIONS = 2;
 constexpr int32_t VERDICT_DEAD_BAND_MS = 500;
@@ -333,12 +334,15 @@ struct RateEstimator {
   int32_t rawX100 = 0;      // unclamped q-hat
   int32_t onsetMs = 0;      // first drop; surge baselines need a full window after it
 
+  // Keeps the last flow, no longer valid, for the cut to predict with until a
+  // new one exists.
   void reset() {
     const bool latched = channeling;
-    const int32_t onset = onsetMs;
+    const int32_t onset = onsetMs, lastRateX100 = rateX100;
     *this = RateEstimator{};
     channeling = latched;
     onsetMs = onset;
+    rateX100 = lastRateX100;
   }
 
   uint8_t index(uint8_t age) const {
@@ -1182,5 +1186,7 @@ inline LossDeadline lossDeadline(const Params &p, const LossInputs &in) {
 
 // Timed-law sentinel (s): past every wall, so only the direct backstop can cut.
 constexpr float NO_CUT_PREDICTION_S = HARD_MAX_CIRCUIT_CLOSED_MS / 1000.0f + 1.0f;
+// A cut later than this after it was due (s) teaches no drip.
+constexpr float MAX_CUT_DELAY_S = 0.15f;
 
 }  // namespace openbrewbyweight

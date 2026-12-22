@@ -43,7 +43,7 @@ inline bool dripLearnNoteIsDisturbance(uint8_t note) {
 inline const char *dripLearnNoteText(uint8_t note) {
   static const char *const text[DRIP_LEARN_NOTE_COUNT] = {
       "trained", "manual brew", "timer-only shot", "weight disturbed during the shot",
-      "channeling", "no valid flow rate at the stop", "not a weight cut",
+      "channeling", "no valid flow rate at the stop", "not a weight cut, or a late one",
       "final weight unavailable", "final weight below history threshold",
       "final weight not a fresh post-drip reading", "drip outside the safe range",
       "shot preset no longer exists", "shot used another drip algorithm version",

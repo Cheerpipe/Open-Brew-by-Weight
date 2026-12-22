@@ -59,7 +59,8 @@ requests rinse instead. The Linea Micra profile enables it by default.
 
 1. Move ON to start.
 2. Move OFF after the rinse window, if enabled. Weight control can now finish
-   the shot.
+   the shot. If you're still ON when it reaches your target yield, coffee keeps
+   pouring until you move OFF. That shot doesn't teach the drip correction.
 3. To stop early, move ON again, then OFF. That shot switches to Natural
    behavior; the saved mode stays Original.
 

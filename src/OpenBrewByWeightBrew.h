@@ -108,17 +108,18 @@ void armSmoothCut(uint16_t sensorLagMs) {
 }
 
 // After each accepted sample: the predicted stop-command time t* where the
-// projected weight plus in-flight lead and drip offset meets f. No valid rate
-// (or no crossing before the wall) leaves only the direct backstop.
+// projected weight plus in-flight lead and drip offset meets f. Once a lost
+// scale is back, the last flow stands in until there is a new one. Without any
+// (or no crossing before the wall) only the direct backstop is left.
 void updateCutPrediction(WeightSample sample) {
-  shot.expectedEndS = NO_CUT_PREDICTION_S;
+  const float dueS = std::exchange(shot.expectedEndS, NO_CUT_PREDICTION_S);
   int32_t shotMs = 0;
   corridor::CorridorState &cut = session.cut;
   const int32_t weightDg = gramsToDg(sample.weightG);
   if (!shotTimeAtMs(sample.atMs, shotMs) ||
       cut.rate.push({shotMs, weightDg}) !=
           corridor::RateEstimator::Result::ACCEPTED ||
-      !cut.rate.valid) {
+      (!cut.rate.valid && !session.scaleWasLost)) {
     return;
   }
   // Channeling: f := min(f, target) for the rest of the shot.
@@ -127,12 +128,24 @@ void updateCutPrediction(WeightSample sample) {
     addDebugEvent(DebugCategory::SHOT, DebugCode::CHANNELING_DETECTED,
                   cut.rate.rawX100, shotMs);
   }
-  int32_t crossingMs = 0;
-  if (corridor::crossingMs(cut.params, {shotMs, weightDg}, cut.lead(cut.rate.rateX100),
-                           crossingMs) &&
-      crossingMs < cut.params.wallMs) {
-    shot.expectedEndS = static_cast<float>(crossingMs) / 1000.0f;
+  // One odd reading must not end the shot early: each counts for no more than
+  // MAX_READING_AHEAD_DG over where either of the two before it leads.
+  int32_t limitDg = cut.rate.count > 1 ? INT32_MIN : weightDg;
+  for (uint8_t age = 1; age <= 2 && age < cut.rate.count; ++age) {
+    const uint8_t i = cut.rate.index(age);
+    limitDg = std::max(limitDg,
+                       cut.rate.weightDg[i] + corridor::MAX_READING_AHEAD_DG +
+                           corridor::leadDg(cut.rate.rateX100, shotMs - cut.rate.atMs[i]));
   }
+  int32_t crossingMs = 0;
+  if (corridor::crossingMs(cut.params, {shotMs, std::min(weightDg, limitDg)},
+                           cut.lead(cut.rate.rateX100), crossingMs) &&
+      crossingMs < cut.params.wallMs) {
+    // While something holds the cut back, it stays due since the first time.
+    shot.expectedEndS = fminf(static_cast<float>(crossingMs) / 1000.0f,
+                              crossingMs <= shotMs ? dueS : NO_CUT_PREDICTION_S);
+  }
+  if (!cut.rate.valid) return;
   // Shot-end prediction: the hero tint, and the arrival a scale loss acts on.
   {
     const uint32_t uptime = millis();

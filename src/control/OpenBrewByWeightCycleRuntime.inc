@@ -790,8 +790,9 @@ void notePostStopTailSample(PendingShotFinalize &pending, WeightSample sample) {
   const float dripG =
       afterGap ? 0.5f * postStopDripG(pending, pending.tailMedianAtMs, pending.tailAtMs[MIDDLE])
                : postStopDripG(pending, pending.tailAtMs[MIDDLE - 1U], pending.tailAtMs[MIDDLE]);
-  if (pending.tailMedianG <= pending.tailFloorG + dripG + bbwEwma::DRIP_PHYSICS_ALLOWANCE_G)
-    pending.tailFloorG = fmaxf(pending.tailFloorG, pending.tailMedianG);
+  const bool loaded =
+      pending.tailMedianG > pending.tailFloorG + dripG + bbwEwma::DRIP_PHYSICS_ALLOWANCE_G;
+  if (!loaded) pending.tailFloorG = fmaxf(pending.tailFloorG, pending.tailMedianG);
   pending.tailMedianAtMs = pending.tailAtMs[MIDDLE];
   // fmaxf ignores the NAN the highest median starts from.
   pending.tailSettledG = fmaxf(pending.tailSettledG, pending.tailMedianG);
@@ -801,6 +802,8 @@ void notePostStopTailSample(PendingShotFinalize &pending, WeightSample sample) {
     pending.tailPlateauG = pending.tailMedianG;
     pending.tailPlateauAtMs = atMs;
   }
+  // Once a load is off, the next drip rises from the coffee, not from the load.
+  if (!loaded) pending.tailPlateauG = fminf(pending.tailPlateauG, pending.tailFloorG);
 }
 
 // Settled weight of the plausible post-stop tail: its last median. Early
@@ -828,15 +831,13 @@ PostStopYield postStopYield(const PendingShotFinalize &pending, float fallbackG)
 
 // A post-stop reading cannot exceed the last trusted weight by more than the
 // drip since then: the last accepted reading until the ring first fills, then
-// its highest median. Unbounded without a rate that describes the flow at the
-// stop. Once the hold has noted a settle no flow is left to allow for; a hand
-// taking the cup presses first.
+// its highest median. Without a rate that describes the flow at the stop, the
+// drip is the most any flow leaves. Once the hold has noted a settle no flow
+// is left to allow for; a hand taking the cup presses first.
 float postStopCeilingG(const PendingShotFinalize &pending, uint32_t atMs) {
   if (pending.dripSettles > 0) return pending.tailSettledG + bbwEwma::DRIP_PHYSICS_ALLOWANCE_G;
-  if (!pending.lastKnownWeightValid || pending.tailRateX100 <= 0) {
-    return INFINITY;
-  }
   const bool settled = std::isfinite(pending.tailSettledG);
+  if (!settled && !pending.lastKnownWeightValid) return INFINITY;
   return (settled ? pending.tailSettledG : pending.lastKnownWeightG) +
          postStopDripG(pending, settled ? pending.tailMedianAtMs : pending.tailRefAtMs, atMs) +
          bbwEwma::DRIP_PHYSICS_ALLOWANCE_G;
