@@ -138,6 +138,14 @@ for (const [machineType, forbidden] of Object.entries(machineTypeExclusive)) {
   if (!variant.html.includes(expectedClass)) {
     throw new Error(`machine-type ${machineType} shell must carry ${expectedClass}`);
   }
+  // Only a brew button without a sensor can miss the stop at 60 seconds.
+  const settingsText = variant.partials.settings;
+  if ([/A shot you forget to stop ends at 60 seconds/, /If you forget to stop it, it ends at 60 seconds/]
+      .some((promise) => promise.test(settingsText) === (machineType === 'momentary')) ||
+      (settingsText.match(/can(?:'|&#39;)t end a shot you forget/g) || []).length !==
+          (machineType === 'momentary' ? 2 : 0)) {
+    throw new Error(`machine-type ${machineType} Settings must say whether a forgotten shot ends`);
+  }
   // Stripping must remove whole balanced subtrees; an unbalanced regex once
   // left stray closers that ended the diagnostic panel before Relay..Recovery.
   const machineTypePartial = variant.partials.diagnostic;

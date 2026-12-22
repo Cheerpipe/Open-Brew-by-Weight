@@ -207,8 +207,10 @@
       <summary>{{webui:settings.recipe}}</summary>
       <label
         ><input id="brewByWeight" type="checkbox" checked />
-        {{webui:settings.brew_by_weight_2}}<small class="fieldHint"
+        {{webui:settings.brew_by_weight_2}}<small class="fieldHint timedStopOnly"
           >{{webui:settings.off_keeps_tare_timer_physical_stop_and}}</small
+        ><small class="fieldHint switchOnly"
+          >{{webui:settings.brew_by_weight_switch_hint}}</small
         ></label
       >
       <div class="windowField ratioPair">
@@ -1624,9 +1626,9 @@
           </select></span
         ><small class="fieldHint"
           ><strong>{{webui:settings.allow_manual_brewing_2}}</strong>
-          {{webui:settings.brew_without_a_scale}}<br /><strong
-            >{{webui:settings.warn_once_then_allow_2}}</strong
-          >
+          <span class="timedStopOnly">{{webui:settings.brew_without_a_scale}}</span
+          ><span class="switchOnly">{{webui:settings.brew_without_a_scale_switch}}</span
+          ><br /><strong>{{webui:settings.warn_once_then_allow_2}}</strong>
           {{webui:settings.blocks_once_then_allows_brewing_for_up}}<br /><strong
             >{{webui:settings.require_a_scale_2}}</strong
           >

@@ -21,6 +21,11 @@ nor disarmed. See [Linea Micra](linea-micra.md#recognize-paddle-wake-gestures).
 | **Warn once, then allow** | First attempt is blocked and alerts; later attempts are manual | An Armed rinse runs and keeps the warning for your next shot, because **Rinse without a scale** is on by default. Turn it off and an Armed rinse does not run water; it uses up that warning so the next brew can be manual | Protection returns after the configured delay |
 | **Require a scale** | Blocked unless temporarily allowed with the physical gesture | Blocked unless temporarily allowed with the physical gesture | Protection returns after the configured delay |
 
+On most machines, a shot without a scale ends at 60 seconds if you forget to stop it.
+If yours has a brew button and no [brew sensor](momentary.md#stopping-and-time-limits),
+the shot keeps running, because only the scale can tell the controller that your
+machine is brewing. Don't walk away from it.
+
 In **Require a scale**, shots and rinses cannot start until the scale is usable.
 If the scale is unavailable and you need to brew, start with the activator OFF,
 then switch it ON and OFF three times within two seconds. The scale-connected

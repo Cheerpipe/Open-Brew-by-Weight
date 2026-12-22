@@ -29,6 +29,9 @@ Web UI footer.
   yourself, so Settings no longer draws where the preset would stop them. Their
   charts no longer have a Max shot time line either, because that limit never applied
   to them. The separate limit of 60 seconds hasn't changed, and Home now mentions it.
+- **Machines with a brew button and no brew sensor say when to stay close:** without
+  a scale, the controller can't end a shot you forget. Settings used to say that it
+  ended at 60 seconds. Home and Settings now tell you to stop it yourself.
 
 ## 2.6.0 — 2026-12-21
 

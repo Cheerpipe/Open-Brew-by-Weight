@@ -49,7 +49,9 @@ ends a button press; it does **not** necessarily stop water flow.
   confirmation window. Automatic cut also requires that a stable sensor OFF
   has been seen earlier this boot; a stuck-ON input is not blindly pulsed.
 - **BBW off / no scale:** no weight cut and no Max shot time. The 60 s logical
-  cap requests a stop only when the machine-state conditions allow it.
+  cap requests a stop only when the machine-state conditions allow it. A
+  button-only machine never meets them without a scale, so always press the button
+  yourself. Home and Settings say so on those builds.
 - **Electrical cap:** holding the relay closed for 60 s opens K1 regardless.
   This limits the contact hold, not all possible machine brew durations.
 

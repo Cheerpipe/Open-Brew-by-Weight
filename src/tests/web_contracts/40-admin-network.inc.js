@@ -87,7 +87,7 @@ if (firmware.indexOf('publishLogLevels(runtimeConfig)',
     fastCurveHardness: 'soft', slowCurveHardness: 'soft'};
   const context = vm.createContext({__WEBUI_TEXT__: key => strings[key],
     document: {createElement: node, createTextNode: text => ({textContent: text})},
-    presetState: {activeId: 1, items: [saved]}, renderHomePresetAccordion() {}});
+    presetState: {activeId: 1, items: [saved]}, renderHomePresetAccordion() {}, homeFrame: {status: {machineType: 'paddle'}}});
   vm.runInContext([formattingJs,
     ...['axisLabel', 'guardRuleRows', 'rampCurveIndex', 'buildRuleChartModel',
       'updateRuleChartFromStatus'].map((name) => blockAt(runtimeJs, 'function ' + name + '('))]
@@ -114,6 +114,10 @@ if (firmware.indexOf('publishLogLevels(runtimeConfig)',
     ['36 g · Every shot stops at 36 g.']);
   assert.deepStrictEqual(rules({...home, brewByWeight: false}),
     ['You end every shot · The controller only times the shot. If you forget to stop it, it ends at 60 seconds.']);
+  // A brew button without a sensor needs a scale to end a shot at 60 seconds.
+  context.homeFrame.status.machineType = 'momentary';
+  assert.deepStrictEqual(rules({...home, brewByWeight: false}),
+    ["You end every shot · Always stop the shot yourself. Without a scale, the controller can't end a shot you forget."]);
 }
 if (!codeIncludes(ui, 'id="staIpMode"') ||
     !codeIncludes(ui, 'id="staStaticIp"') ||

@@ -90,7 +90,8 @@ const SHELL_PATHS = [...fs.readFileSync(appJsPath, 'utf8')
 // so a build only ships the UI of the machine type it was compiled for.
 const MACHINE_TYPE_EXCLUSIONS = {
   paddle: ['momentaryOnly', 'reedOnly', 'switchOnly'],
-  momentary: ['paddleOnly', 'reedOnly'],
+  // Without a brew sensor it needs a scale to end a shot at 60 seconds.
+  momentary: ['paddleOnly', 'reedOnly', 'timedStopOnly'],
   momentary_reed: ['paddleOnly', 'switchOnly'],
 };
 // Builds without the La Marzocco cloud integration drop its markup and CSS;
