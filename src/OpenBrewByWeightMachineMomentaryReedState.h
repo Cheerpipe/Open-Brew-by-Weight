@@ -114,6 +114,9 @@ void noteMomentaryLogicalStop() {
     beginReedAssume(ReedAssume::OFF);
   }
 }
+
+void noteMomentaryUserStop() { noteMomentaryLogicalStop(); }
+bool machineStopUnconfirmed() { return false; }  // The reed always tells.
 void noteMomentaryLogicalStartCanceled() {
   momentaryStopRetryPending = false;
   momentaryFirmwareStopIssued = false;

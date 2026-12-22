@@ -139,6 +139,7 @@ bool shotCompletionGetsLongBeep(EndReason reason) {
     case EndReason::WEIGHT_ANOMALY:
     case EndReason::TOUCH_WEIGHT_FALLBACK:
     case EndReason::GLOBAL_LIMIT:
+    case EndReason::STOP_UNCONFIRMED:
     case EndReason::CONFIGURED_WALL_LIMIT:
     case EndReason::WEB_STOP:
     case EndReason::PHYSICAL_OVERRIDE:

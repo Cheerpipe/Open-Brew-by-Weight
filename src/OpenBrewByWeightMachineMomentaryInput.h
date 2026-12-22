@@ -27,6 +27,8 @@ uint32_t momentaryLogicalRunStartedAtMs = 0;
 uint32_t momentaryLogicalOperationalLimitMs = HARD_MAX_CIRCUIT_CLOSED_MS;
 bool momentaryElapsedLatched = false;
 uint32_t momentaryLatchedElapsedMs = 0;
+// This hold is the stop of a run the controller could not end.
+bool momentaryOrphanStopHold = false;
 bool momentaryGesturePending = false;
 bool momentaryPressedThisCycle = false;
 bool momentaryGestureRestoreRunning = false;
@@ -61,6 +63,8 @@ void applyMomentaryRelayDrive();
 bool machineIsRunning();
 void noteMomentaryLogicalStart();
 void noteMomentaryLogicalStop();
+void noteMomentaryUserStop();
+bool machineStopUnconfirmed();
 void noteMomentaryLogicalStartCanceled();
 void noteMomentaryDisqualifiedPress(bool restoreRunning);
 MachineRunState machineRunState();
@@ -92,7 +96,7 @@ void applyMomentaryStartStopEdge() {
     momentarySkipFirmwareStopPulse = true;
     latchMomentaryElapsed();
     momentaryLogicalRunActive = false;
-    noteMomentaryLogicalStop();
+    noteMomentaryUserStop();
     return;
   }
   activatorOn = false;
@@ -216,10 +220,13 @@ void updateActivatorInput() {
     momentaryRinseEmittedThisHold = false;
     momentaryRinseHoldFromIdle = !machineIsRunning();
     addDebugEvent(DebugCategory::ACTIVATOR, DebugCode::ACTIVATOR_ON);
-    if (startOnPress) {
+    // Any press stops an unconfirmed run, however long it is held: undoing it
+    // would open and close the relay again, a second press for the machine.
+    momentaryOrphanStopHold = machineStopUnconfirmed();
+    if (startOnPress || momentaryOrphanStopHold) {
       snapshotMomentaryGesture();
       applyMomentaryStartStopEdge();
-      momentaryGesturePending = true;
+      momentaryGesturePending = !momentaryOrphanStopHold;
     }
   }
 
@@ -246,7 +253,7 @@ void updateActivatorInput() {
     momentaryPressHeld = false;
     momentaryGesturePending = false;
     addDebugEvent(DebugCategory::ACTIVATOR, DebugCode::ACTIVATOR_OFF);
-    if (startOnPress || momentaryRinseEmittedThisHold) {
+    if (startOnPress || momentaryOrphanStopHold || momentaryRinseEmittedThisHold) {
       return;
     }
     // Idle rinse skip of maxSinglePress is only for the in-hold press-mode

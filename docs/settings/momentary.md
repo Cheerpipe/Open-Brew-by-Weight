@@ -52,6 +52,12 @@ ends a button press; it does **not** necessarily stop water flow.
   cap requests a stop only when the machine-state conditions allow it. A
   button-only machine never meets them without a scale, so always press the button
   yourself. Home and Settings say so on those builds.
+- **After 60 seconds without that stop:** Home warns that water may still be
+  running. Your next press always reaches the machine and counts as the stop,
+  even if the scale guard or cup protection would block a new shot. A long hold
+  counts too. If the machine had already stopped, choose **Mark as idle**
+  instead, because a press would start it. The shot is saved with **Stop not
+  confirmed**.
 - **Electrical cap:** holding the relay closed for 60 s opens K1 regardless.
   This limits the contact hold, not all possible machine brew durations.
 

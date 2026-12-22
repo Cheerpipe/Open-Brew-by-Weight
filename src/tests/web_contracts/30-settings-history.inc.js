@@ -8,6 +8,10 @@
     if (ended(reason) !== 'Scale touched')
       throw new Error('Ended must identify sustained-weight touch protection');
   }
+  // The controller could not stop the machine: never claim an auto-stop.
+  for (const reason of ['STOP_UNCONFIRMED', 'other'])
+    if (ended(reason) !== 'Stop not confirmed')
+      throw new Error('Ended must not claim a stop the machine never confirmed');
   for (const [reason, label] of [['extended_max_weight', 'Fast'], ['FAST_EXTRACTION_MIN_TIME', 'Fast'],
       ['slow_min_weight', 'Slow'], ['SLOW_EXTRACTION_MAX_TIME', 'Slow']]) {
     if (ended(reason, 'on_recipe') !== label)

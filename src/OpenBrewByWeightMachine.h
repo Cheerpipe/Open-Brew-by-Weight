@@ -220,6 +220,10 @@ inline MachineIntention machinePollIntention() {
   }
   return machineCaptureIntention(out);
 }
+// Brew guards never block the press that stops an unconfirmed run.
+inline bool machinePressMustStop() {
+  return machineStopUnconfirmed() || (momentaryPhysicalOn && momentaryOrphanStopHold);
+}
 // Compatibility mode is already transparent here: applyMomentaryRelayDrive
 // mirrors the switch 1:1, and every synthetic pulse source (orchestrator,
 // web commands) is gated upstream of the machine layer.
@@ -233,6 +237,8 @@ constexpr bool machineTakeNoFlowIdle() { return false; }
 #endif
 
 #if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 0
+constexpr bool machineStopUnconfirmed() { return false; }
+constexpr bool machinePressMustStop() { return false; }
 inline bool machineStartBackflush() {
   return !relayCircuitClosed() &&
       setMachineCircuitClosed(true, HARD_MAX_CIRCUIT_CLOSED_MS, RelayPurpose::BACKFLUSH_CANDIDATE);

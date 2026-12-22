@@ -244,11 +244,12 @@ enum class EndReason : uint8_t {
   AUTO_TO_MANUAL_GUARD = 17,
   CUP_REMOVED = 18,
   UNCONFIRMED_START = 19,
-  TOUCH_WEIGHT_FALLBACK = 20
+  TOUCH_WEIGHT_FALLBACK = 20,
+  STOP_UNCONFIRMED = 21
 };
 // Reasons in use (2 retired); a reason appended above must move this
 // (asserted after kEndReasonLabels).
-constexpr size_t END_REASON_COUNT = static_cast<size_t>(EndReason::TOUCH_WEIGHT_FALLBACK) + 1U;
+constexpr size_t END_REASON_COUNT = static_cast<size_t>(EndReason::STOP_UNCONFIRMED) + 1U;
 
 constexpr uint32_t TOUCH_STOP_FALLBACK_MS = 1000;
 struct TouchStopEvidence {
@@ -300,6 +301,8 @@ inline constexpr EndReasonLabel kEndReasonLabels[] = {
     {EndReason::UNCONFIRMED_START, "UNCONFIRMED_START", "unconfirmed start"},
     {EndReason::TOUCH_WEIGHT_FALLBACK, "TOUCH_WEIGHT_FALLBACK",
      "touch weight fallback"},
+    {EndReason::STOP_UNCONFIRMED, "STOP_UNCONFIRMED",
+     "60 s limit with no confirmed stop; water may still run"},
 };
 
 inline const EndReasonLabel *findEndReasonLabel(EndReason reason) {
@@ -313,9 +316,9 @@ inline const EndReasonLabel *findEndReasonLabel(EndReason reason) {
 constexpr size_t kEndReasonLabelCount =
     sizeof(kEndReasonLabels) / sizeof(kEndReasonLabels[0]);
 
-// Compile-time completeness guard: one row per enumerator (20; ordinal 2 was
+// Compile-time completeness guard: one row per enumerator (21; ordinal 2 was
 // retired). Adding an enumerator without a row breaks this assert.
-static_assert(kEndReasonLabelCount == 20,
+static_assert(kEndReasonLabelCount == 21,
               "kEndReasonLabels must cover every EndReason enumerator");
 static_assert(kEndReasonLabels[kEndReasonLabelCount - 1U].reason ==
                   static_cast<EndReason>(END_REASON_COUNT - 1U),

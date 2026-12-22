@@ -903,6 +903,7 @@ continuation. See
 | `activator` / `web_stop`                    | Stopped at the machine / in the Web UI                                                                                                                                                                     |
 | `wall_limit` / `hard_limit`                 | Operational / hard time limit                                                                                                                                                                              |
 | `cup_removed`                               | Cup-removal protection requested stop                                                                                                                                                                      |
+| `other`                                     | **Stop not confirmed**: the controller couldn't end the shot at 60 seconds, so the machine may have kept running. See [Stopping and time limits](../settings/momentary.md#stopping-and-time-limits)        |
 
 For example, 39 g against a 36 g goal with a Fast stop detail is not the same
 calibration problem as a normal target cut followed by excess drip. Check the

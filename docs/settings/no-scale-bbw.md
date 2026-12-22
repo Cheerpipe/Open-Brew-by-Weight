@@ -26,6 +26,11 @@ If yours has a brew button and no [brew sensor](momentary.md#stopping-and-time-l
 the shot keeps running, because only the scale can tell the controller that your
 machine is brewing. Don't walk away from it.
 
+If you do forget it, Home warns you after 60 seconds that water may still be running.
+Press the brew button to stop it. This guard never blocks that press. If your machine
+had already stopped, choose **Mark as idle** on Home instead, because the press would
+start the water again.
+
 In **Require a scale**, shots and rinses cannot start until the scale is usable.
 If the scale is unavailable and you need to brew, start with the activator OFF,
 then switch it ON and OFF three times within two seconds. The scale-connected

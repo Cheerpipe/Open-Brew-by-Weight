@@ -2004,7 +2004,7 @@ void t_confirmed_wall_pulses_once_and_ends_session() {
   CHECK(hostRelayClosedWrites == closedAtConfirm + 1);
 }
 
-void t_noscale_hard_cap_idles_without_pulse_and_next_press_starts() {
+void t_noscale_hard_cap_without_pulse_and_next_press_stops() {
   resetMomentaryHarness();
   runtimeConfig.operationalWallMs = 2000;
   runtimeConfig.noScaleBbwMode = static_cast<uint8_t>(NoScaleBbwMode::OFF);
@@ -2025,16 +2025,88 @@ void t_noscale_hard_cap_idles_without_pulse_and_next_press_starts() {
   }
   runLoopAfter(50);
   CHECK(!session.active);
-  CHECK(machineRunState() == MachineRunState::IDLE);
-  CHECK(!momentaryOrphanRun);
-  CHECK(!machineIsRunning());
+  CHECK(machineRunState() == MachineRunState::UNKNOWN);
+  CHECK(machineIsRunning());
   CHECK(hostRelayClosedWrites == closedBeforeWall);
-  CHECK(lastCycle.endReason == EndReason::UNCONFIRMED_START);
+  CHECK(lastCycle.endReason == EndReason::STOP_UNCONFIRMED);
+  CHECK(shotLogStopDetailFromEndReason(lastCycle.endReason, false, false) ==
+        ShotLogStopDetail::OTHER);
+  CHECK(persistedLastShot.valid);
   CHECK(stopperState == StopperState::READY);
+  shortPress(150);
+  CHECK(!session.active);
+  CHECK(hostRelayClosedWrites == closedBeforeWall + 1);
+  CHECK(machineRunState() == MachineRunState::IDLE);
+  CHECK(!machineIsRunning());
   CHECK(controlAllowsConfigurationNow());
   shortPress(150);
   CHECK(session.active);
   CHECK(machineIsRunning());
+}
+
+// The scale guard must not block the press that stops a forgotten shot, even
+// when it is already Armed, and every press is one contact for the machine.
+void t_orphan_run_press_stops_past_the_scale_guard() {
+  for (const bool sawScale : {false, true}) {
+    for (const bool startOnPress : {true, false}) {
+      for (const uint32_t heldMs : {150U, 600U, 1500U}) {
+        resetMomentaryHarness();
+        runtimeConfig.noScaleBbwMode = static_cast<uint8_t>(NoScaleBbwMode::OFF);
+        runtimeConfig.momentaryStartOnPress = startOnPress;
+        if (sawScale) {
+          seedFreshScaleWeight(0.0f);
+          dripFreshWeight(0.0f, 200);
+        }
+        scale.connected = false;
+        setScaleLinkState(ScaleLinkState::DISCONNECTED);
+        currentWeightSequence = 0;
+        runLoopAfter(2000);
+        shortPress(150);
+        CHECK(stopperState == StopperState::MANUAL_NO_SCALE);
+        while (session.active) runLoopAfter(200);
+        CHECK(lastCycle.endReason == EndReason::STOP_UNCONFIRMED);
+        runtimeConfig.noScaleBbwMode =
+            static_cast<uint8_t>(NoScaleBbwMode::REQUIRE_SCALE);
+        armNoScaleShotGuard();
+        runLoopAfter(200);
+        CHECK(machineIsRunning());
+        const size_t closedBefore = hostRelayClosedWrites;
+        setRawPaddle(true);
+        for (uint32_t t = 0; t < heldMs; t += 10) runLoopAfter(10);
+        CHECK(getRelaySafetySnapshot().closed);
+        setRawPaddle(false);
+        for (uint32_t t = 0; t < 200; t += 10) runLoopAfter(10);
+        CHECK(!getRelaySafetySnapshot().closed);
+        CHECK(hostRelayClosedWrites == closedBefore + 1);
+        CHECK(!machineIsRunning());
+        CHECK(!session.active);
+        // The machine is idle again, so the guard blocks the next shot.
+        shortPress(150);
+        CHECK(hostRelayClosedWrites == closedBefore + 1);
+        CHECK(!session.active);
+      }
+    }
+  }
+}
+
+void t_orphan_run_web_stop_pulses_once_and_idles() {
+  resetMomentaryHarness();
+  runtimeConfig.noScaleBbwMode = static_cast<uint8_t>(NoScaleBbwMode::OFF);
+  scale.connected = false;
+  setScaleLinkState(ScaleLinkState::DISCONNECTED);
+  currentWeightSequence = 0;
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS + 1);
+  shortPress(150);
+  while (session.active) runLoopAfter(200);
+  CHECK(machineIsRunning());
+  const size_t closedBefore = hostRelayClosedWrites;
+  WebCommand stop;
+  stop.type = WebCommandType::STOP;
+  processWebCommand(stop);
+  runLoopAfter(COMPILED_STOP_PULSE_MS + 80);
+  CHECK(hostRelayClosedWrites == closedBefore + 1);
+  CHECK(!machineIsRunning());
+  CHECK(machineRunState() == MachineRunState::IDLE);
 }
 
 void t_timer_only_confirmed_skips_operational_wall_pulses_at_hard_cap() {
@@ -2606,7 +2678,9 @@ const TestCase kTests[] = {
     {"P32", t_brief_stale_demotes_confirmed_not_unknown},
     {"P33", t_small_delta_does_not_confirm_on},
     {"P34", t_confirmed_wall_pulses_once_and_ends_session},
-    {"P51", t_noscale_hard_cap_idles_without_pulse_and_next_press_starts},
+    {"P51", t_noscale_hard_cap_without_pulse_and_next_press_stops},
+    {"P51B", t_orphan_run_press_stops_past_the_scale_guard},
+    {"P51C", t_orphan_run_web_stop_pulses_once_and_idles},
     {"P53", t_timer_only_confirmed_skips_operational_wall_pulses_at_hard_cap},
     {"P54", t_timer_only_unconfirmed_idles_at_hard_cap_without_pulse},
 #endif

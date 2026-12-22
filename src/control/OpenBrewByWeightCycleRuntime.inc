@@ -591,7 +591,8 @@ void pushActivatorDrivePermission(const ScaleLinkSnapshot &link) {
   machineSetActivatorDriveAllowed(
       !tripPending &&
       (machineWakePassthroughActive || backflushActive(stopperState) ||
-       session.active || !guardsWouldBlockActivatorDrive(loopGuardInputs)));
+       session.active || machinePressMustStop() ||
+       !guardsWouldBlockActivatorDrive(loopGuardInputs)));
 }
 
 // Grace ended without a zero. If the shot-start tare left the tared load on

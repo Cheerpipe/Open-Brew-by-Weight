@@ -657,8 +657,9 @@ void handleGlobalLimitTrip() {
       session.startedWithScale && !session.config.timerOnly &&
       session.config.operationalWallMs >= HARD_MAX_CIRCUIT_CLOSED_MS &&
       machineAllowsAutomationStop();
-  finalizeCycle(maxShotTime ? EndReason::CONFIGURED_WALL_LIMIT
-                            : EndReason::GLOBAL_LIMIT,
+  finalizeCycle(maxShotTime                ? EndReason::CONFIGURED_WALL_LIMIT
+                : machineStopUnconfirmed() ? EndReason::STOP_UNCONFIRMED
+                                           : EndReason::GLOBAL_LIMIT,
                 StopperState::REQUIRES_OFF);
 }
 

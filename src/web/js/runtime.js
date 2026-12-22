@@ -1241,6 +1241,9 @@ function shotEndedKind(d, verdict) {
     relay_safety: "relay_safety",
     weight_anomaly: "weight_anomaly",
     touch_weight_fallback: "sustained_weight",
+    // The log keeps this one as "other", the detail every receiver knows.
+    stop_unconfirmed: "stop_unconfirmed",
+    other: "stop_unconfirmed",
   }[k];
 }
 function formatShotEnded(d, verdict) {
@@ -1260,6 +1263,7 @@ function formatShotEnded(d, verdict) {
       relay_safety: __WEBUI_TEXT__("runtime.relay_safety"),
       weight_anomaly: __WEBUI_TEXT__("runtime.weight_anomaly"),
       sustained_weight: __WEBUI_TEXT__("runtime.sustained_weight"),
+      stop_unconfirmed: __WEBUI_TEXT__("runtime.stop_unconfirmed"),
     }[kind] || "—"
   );
 }

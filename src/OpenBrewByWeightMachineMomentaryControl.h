@@ -174,17 +174,8 @@ void serviceLogicalRunWalls() {
   const uint32_t elapsed = elapsedMs(momentaryLogicalRunStartedAtMs);
   if (elapsed >= HARD_MAX_CIRCUIT_CLOSED_MS) {
 #if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 1
-    if (machineAllowsFirmwareStopPulse()) {
-      tripRelaySafety(RelaySafetyFault::HARD_LIMIT, true, false, false);
-      endMomentaryLogicalRunForWall();
-    } else if (!momentarySawScale && !machineSense.weightFresh) {
-      latchMomentaryElapsed();
-      settleMomentaryInferredOff();
-      momentaryNoFlowIdlePending = true;
-    } else {
-      tripRelaySafety(RelaySafetyFault::HARD_LIMIT, true, false, false);
-      endMomentaryLogicalRunForWall();
-    }
+    tripRelaySafety(RelaySafetyFault::HARD_LIMIT, true, false, false);
+    endMomentaryLogicalRunForWall();
 #else
     tripRelaySafety(RelaySafetyFault::HARD_LIMIT, true, false, false);
     latchMomentaryElapsed();
@@ -263,8 +254,11 @@ inline bool machineRequestWebStop() {
   latchMomentaryElapsed();
   momentaryLogicalRunActive = false;
   momentarySkipFirmwareStopPulse = false;
-  noteMomentaryLogicalStop();
-  return queueWebFirmwarePulse(FirmwarePulseKind::STOP);
+  const bool orphan = momentaryOrphanRun;
+  noteMomentaryUserStop();
+  const bool pulsed = queueWebFirmwarePulse(FirmwarePulseKind::STOP);
+  if (!pulsed) momentaryOrphanRun = orphan;
+  return pulsed;
 #else
   return machineRequestStop();
 #endif

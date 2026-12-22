@@ -67,6 +67,7 @@ IdleTareReason idleTareEligibilityReason(const ScaleLinkSnapshot *link) {
       !brewEndIsAbandonedStart(lastCycle.endReason) &&
       lastCycle.endReason != EndReason::RINSE_COMPLETE &&
       lastCycle.endReason != EndReason::GLOBAL_LIMIT &&
+      lastCycle.endReason != EndReason::STOP_UNCONFIRMED &&
       lastCycle.endReason != EndReason::CONFIGURED_WALL_LIMIT &&
       lastCycle.endReason != EndReason::RELAY_SAFETY_FAILURE;
   if (!runtimeConfig.autoTareOutsideBrew) return IdleTareReason::FEATURE_DISABLED;
