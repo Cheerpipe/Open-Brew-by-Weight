@@ -210,7 +210,9 @@ events](SHOT_TRACE.md#event-records). When the hold ends with no accepted tail
 reading, the newest reading is used if it passes the same lower limit and
 ceiling; otherwise the record keeps the last-known weight. A drip hold cut
 short (cup continuity lost, a new cycle, rinse or backflush) records the
-settled yield if the ring had filled, else the last-known weight. One function
+settled yield if the ring had filled, else the last-known weight. That is the
+second highest reading in the ring, so a single press never sets it, and never
+less than the weight at the stop; without two readings it is that weight. One function
 stores every hold, whatever ended it. A shot learns when its hold had noted a
 settle, even if the scale then disconnected, or when it ended with the scale
 connected and accepted readings no more than 1.5 s old, the time a hand takes

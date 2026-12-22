@@ -24625,8 +24625,8 @@ void fw04_post_stop_ceiling_ignores_touches() {
   CHECK(shotLogWeightSource(record[0]) == ActualWeightSource::LAST_KNOWN);
 
   // A hold cut short by the cup leaving keeps a tail that had already
-  // settled and trains the drip with it; before the ring fills only the
-  // weight at the stop is known, and nothing trains.
+  // settled and trains the drip with it; before the ring fills it keeps what
+  // two readings show, and nothing trains.
   for (size_t published : {size_t{22}, size_t{12}}) {
     holdAfterStop(3000);
     sequence = pendingFinalize.curveLastSequence + 1U;
@@ -24638,7 +24638,7 @@ void fw04_post_stop_ceiling_ignores_touches() {
     cancelPendingFinalize("Cup continuity lost during drip analysis", 1);
     CHECK(!pendingFinalize.pending);
     CHECK(shotLog.copyNewestFirst(record, 1) == 1);
-    CHECK(fabsf(record[0].actualWeightCg / 100.0f - (settled ? 35.7f : 34.7f)) < 0.02f);
+    CHECK(fabsf(record[0].actualWeightCg / 100.0f - (settled ? 35.7f : 35.59f)) < 0.02f);
     CHECK(shotLogWeightSource(record[0]) ==
           (settled ? ActualWeightSource::POST_DRIP : ActualWeightSource::LAST_KNOWN));
     CHECK(strcmp(shotLogBbwLearningApplied(record[0]), settled ? "true" : "false") == 0);
@@ -28477,9 +28477,14 @@ void trc27_the_trace_names_the_yield_rule() {
     CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 0);
     cancelPendingFinalize("Drip wait test end", 1);
     CHECK(debugEventExists(DebugCode::SHOT_YIELD_CHOSEN, other, static_cast<int32_t>(rule)));
+    ShotLogRecord record[1] = {};
+    CHECK(shotLog.copyNewestFirst(record, 1) == 1 && record[0].actualWeightCg >= 3480);
   };
   chosen({}, INT16_MIN, YieldRule::LAST_BEFORE_STOP);
-  chosen({35.5f, 35.3f}, 3550, YieldRule::LAST_BEFORE_STOP);
+  chosen({35.5f}, 3550, YieldRule::LAST_BEFORE_STOP);  // It may be the hand's.
+  chosen({35.5f, 35.3f}, 3550, YieldRule::SECOND_HIGHEST_READING);
+  chosen({35.0f, 35.2f, 37.0f, 35.1f}, 3700, YieldRule::SECOND_HIGHEST_READING);
+  chosen({34.0f, 34.2f, 34.1f}, 3420, YieldRule::LAST_BEFORE_STOP);
   chosen({35.0f, 35.2f, 35.4f, 35.5f, 35.5f, 35.5f, 35.5f}, 3550, YieldRule::LAST_MEDIAN);
   chosen({37.0f, 37.0f, 37.0f, 37.0f, 37.0f, 34.6f, 34.6f, 34.6f, 34.6f}, 3460,
          YieldRule::HIGHEST_MEDIAN);

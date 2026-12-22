@@ -353,12 +353,13 @@ constexpr size_t ACTUAL_WEIGHT_SOURCE_COUNT = static_cast<size_t>(ActualWeightSo
 
 // Which weight became the yield (SHOT_YIELD_CHOSEN arg2); append only.
 enum class YieldRule : uint8_t {
-  NONE, LAST_BEFORE_STOP, LIVE_READING, HIGHEST_READING, LAST_MEDIAN, HIGHEST_MEDIAN, SETTLED
+  NONE, LAST_BEFORE_STOP, LIVE_READING, HIGHEST_READING, LAST_MEDIAN, HIGHEST_MEDIAN, SETTLED,
+  SECOND_HIGHEST_READING
 };
 constexpr const char *yieldRuleText(uint32_t rule) {
   constexpr const char *text[] = {
       "none", "last weight before the stop", "live reading", "highest reading",
-      "last median", "highest median", "settled weight"};
+      "last median", "highest median", "settled weight", "second highest reading"};
   return rule < sizeof(text) / sizeof(text[0]) ? text[rule] : "unknown";
 }
 

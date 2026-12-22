@@ -619,8 +619,10 @@ void completeShotTrace(const PendingShotFinalize &snapshot, uint32_t shotLogId,
     addDebugEvent(DebugCategory::SHOT, DebugCode::SHOT_YIELD_CHOSEN,
                   std::isfinite(otherG) ? weightToCentigrams(otherG) : INT16_MIN,
                   static_cast<int32_t>(settled ? tail.rule
-                                       : source == ActualWeightSource::LAST_KNOWN
-                                           ? YieldRule::LAST_BEFORE_STOP : YieldRule::NONE));
+                                       : source != ActualWeightSource::LAST_KNOWN ? YieldRule::NONE
+                                       : weightG > snapshot.lastKnownWeightG
+                                           ? YieldRule::SECOND_HIGHEST_READING
+                                           : YieldRule::LAST_BEFORE_STOP));
   }
   shotTrace().note(ShotTraceKind::FINAL_WEIGHT, millis(), shotTraceDg(valid ? weightG : NAN),
                    static_cast<uint16_t>(source));
@@ -745,7 +747,7 @@ bool dripIsKnown(const PendingShotFinalize &pending) {
 void storePendingFinalize(PendingShotFinalize &snapshot, float postDripG, uint32_t cancelReason) {
   const bool postDrip = std::isfinite(postDripG);
   const bool valid = postDrip || snapshot.lastKnownWeightValid;
-  const float weightG = postDrip ? postDripG : valid ? snapshot.lastKnownWeightG : 0.0f;
+  const float weightG = postDrip ? postDripG : valid ? lastKnownYieldG(snapshot) : 0.0f;
   const ActualWeightSource source = postDrip ? ActualWeightSource::POST_DRIP
                                     : valid  ? ActualWeightSource::LAST_KNOWN
                                              : ActualWeightSource::NONE;
@@ -878,7 +880,7 @@ void pendingShotFinalizeTask() {
 
   const uint32_t heldMs = elapsedMs(snapshot.endedAtMs);
   const float yieldG = postDripWeightValid             ? finalWeightG
-                       : snapshot.lastKnownWeightValid ? snapshot.lastKnownWeightG
+                       : snapshot.lastKnownWeightValid ? lastKnownYieldG(snapshot)
                                                        : NAN;
   scaleProfileNoteEvent(ScaleProfileEvent::DRIP_HOLD_END, millis(),
                         {.connectionGeneration = snapshot.scaleConnectionGeneration,

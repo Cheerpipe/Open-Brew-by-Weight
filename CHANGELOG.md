@@ -58,6 +58,9 @@ Web UI footer.
   from before it and teach the preset the wrong drip. Now the wait goes on until you
   let go. If nothing arrives from the scale for a moment, the wait goes on too. See
   [Drip wait](docs/settings/drip-wait.md#when-it-applies).
+- **Lifting the cup right after the shot keeps the first drips:** if you took it within
+  about a second of the stop, or the scale turned off that soon, the shot saved the
+  weight from before the drips. Now it keeps the drips the scale had already shown.
 - **Something resting on the scale for a few seconds is no longer coffee:** if you put
   a spoon or a finger there during the last drips and take it away, the shot saves
   what's in the cup.

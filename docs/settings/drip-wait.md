@@ -46,11 +46,12 @@ the shot keeps the last weight before it and doesn't teach the drip correction.
 A light press can still be counted as coffee, above all if your hand is still there
 in the last seconds before you lift the cup. Leave the cup alone until you lift it.
 
-Within about the first second after the stop, before the readings steady,
-lifting the cup records the weight at the moment the machine stopped. A cup
-lifted after that still teaches the drip correction. So does a wait ended by
-the next shot or by turning off the scale, but only if the weight had settled
-at least once.
+If you lift the cup within about the first second after the stop, before the
+readings steady, the shot keeps the drips the scale had shown until then. Its
+yield can still come out a little short, and it doesn't teach the drip
+correction. A cup lifted after that does teach it. So does a wait ended by the
+next shot or by turning off the scale, but only if the weight had settled at
+least once.
 
 ## Parameters
 
