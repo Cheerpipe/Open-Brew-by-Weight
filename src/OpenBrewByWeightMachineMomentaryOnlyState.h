@@ -79,6 +79,8 @@ void noteMomentaryEspressoConfirmed() {
   momentarySawEspresso = true;
 }
 
+void settleMomentaryInferredOff();
+
 void noteMomentaryLogicalStart() {
   momentaryInferredState = MachineRunState::RUNNING_UNCONFIRMED;
   momentaryEspressoConfirmed = false;
@@ -138,6 +140,19 @@ void noteMomentaryLogicalStop() {
   momentaryStopAwaitingSinceMs = millis();
   momentaryInferredState = MachineRunState::IDLE_UNCONFIRMED;
 }
+
+// A person's stop. After a run the controller could not end (orphan) there is
+// no weight to confirm it, so the press itself settles the machine as idle.
+void noteMomentaryUserStop() {
+  if (momentaryOrphanRun && !machineSense.weightFresh) {
+    settleMomentaryInferredOff();
+  } else {
+    noteMomentaryLogicalStop();
+  }
+}
+
+// The last run passed its time limit without a stop the machine could take.
+bool machineStopUnconfirmed() { return momentaryOrphanRun; }
 
 void noteMomentaryLogicalStartCanceled() {
   momentaryEspressoConfirmed = false;
@@ -519,8 +534,9 @@ inline MachineRunState machineRunState() {
   const RelaySafetySnapshot relay = getRelaySafetySnapshot();
   if (relay.state == RelaySafetyState::LOCKOUT ||
       relay.state == RelaySafetyState::TRIPPED) {
-    return momentaryLogicalRunActive ? MachineRunState::UNKNOWN
-                                 : MachineRunState::IDLE;
+    return momentaryLogicalRunActive || momentaryOrphanRun
+               ? MachineRunState::UNKNOWN
+               : MachineRunState::IDLE;
   }
   return momentaryInferredState;
 }

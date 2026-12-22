@@ -277,6 +277,8 @@ inline ShotLogStopDetail shotLogStopDetailFromEndReason(
     case EndReason::SHORT_SHOT:
     case EndReason::RINSE_COMPLETE:
     case EndReason::UNCONFIRMED_START:
+    // Receivers reject details they don't know, so this one stays "other".
+    case EndReason::STOP_UNCONFIRMED:
       return ShotLogStopDetail::OTHER;
   }
   return ShotLogStopDetail::OTHER;

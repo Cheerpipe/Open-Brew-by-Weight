@@ -159,6 +159,11 @@ function renderHints(s) {
       here.name,
     ]);
   for (const [id, want] of [
+    // A run the controller could not end: no shot, yet the machine may still pour.
+    [
+      "stopUnconfirmedHint",
+      s.machineState === "UNKNOWN" && s.machineRunning && s.cycle?.active === false,
+    ],
     ["companionHint", !!request],
     ["companionPairHint", !request && R.companionPairable()],
     ["accessHint", s.access?.notice],
@@ -447,6 +452,7 @@ export function init() {
   if (forcePulseButton) forcePulseButton.onclick = () => R.command("/api/v1/control/force-pulse");
   [
     ["overrideIdleLink", "off"],
+    ["stopUnconfirmedIdle", "off"],
     ["overrideBrewingLink", "on"],
   ].forEach(([i, s]) => {
     const a = $(i);

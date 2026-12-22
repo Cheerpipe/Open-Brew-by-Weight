@@ -32,6 +32,11 @@ Web UI footer.
 - **Machines with a brew button and no brew sensor say when to stay close:** without
   a scale, the controller can't end a shot you forget. Settings used to say that it
   ended at 60 seconds. Home and Settings now tell you to stop it yourself.
+- **The brew button is never blocked after a forgotten shot:** on those same machines,
+  a shot without a scale counted as over at 60 seconds even if water was still running.
+  Your next press then counted as a new shot, and the scale guard could block it. Now
+  that press always reaches your machine. Home and a sound warn you that water may
+  still be running, and the shot is saved as **Stop not confirmed**.
 
 ## 2.6.0 — 2026-12-21
 

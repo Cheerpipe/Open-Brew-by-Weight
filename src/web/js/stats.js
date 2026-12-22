@@ -2558,6 +2558,7 @@ const ENDED_NOTE = {
   relay_safety: "Safety stop",
   weight_anomaly: "Unusual weight",
   sustained_weight: "Scale touched",
+  stop_unconfirmed: "Stop not confirmed",
 };
 // One shot in the Decent JSON shape Visualizer.coffee imports by default: the
 // weighed curve, a stage change at the first drop and at the cut, the recipe,

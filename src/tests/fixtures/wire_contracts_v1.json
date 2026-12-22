@@ -19,7 +19,8 @@
     "17": "AUTO_TO_MANUAL_GUARD",
     "18": "CUP_REMOVED",
     "19": "UNCONFIRMED_START",
-    "20": "TOUCH_WEIGHT_FALLBACK"
+    "20": "TOUCH_WEIGHT_FALLBACK",
+    "21": "STOP_UNCONFIRMED"
   },
   "stopDetails": [
     "normal_target",

@@ -414,8 +414,14 @@ brewing is rejected while a firmware cut or its stop retry is pending. An
 operational wall without `RUNNING` and with a scale still leaves an
 orphan run: settings stay locked and a later user Stop may pulse; firmware
 auto-cut does not. Max BBW time is not armed on timer-only or no-scale
-shots. At the 60 s hard cap without `RUNNING`, firmware settles to
-`IDLE` with no stop pulse so the next press is Start.
+shots. The 60 s hard cap without `RUNNING` also leaves an orphan run, with or
+without a scale seen since boot: no stop pulse, `STOP_UNCONFIRMED`, and the
+state reads `UNKNOWN` while `machineRunning` stays true, which Home shows as
+its water warning. The next press is always forwarded, whatever the brew guards
+say and however long it is held, and counts as the stop. Without fresh weight
+that press, or a Web stop whose pulse was accepted, settles to `IDLE`. With it,
+a quiet pan does. The one exception is the flat-pan case above, where a live
+scale saw no coffee: it settles to `IDLE` and the next press is Start.
 
 On **momentary+reed** builds (`OPEN_BREW_BY_WEIGHT_MACHINE_TYPE=2`) the reed is
 canonical except for a short assumed window after the configured start/stop
@@ -1500,6 +1506,7 @@ ran, stored on the session, last-shot blob, and shot log.
 | `WEIGHT_ANOMALY` | Direct-stop path on a pathological sample. |
 | `TOUCH_WEIGHT_FALLBACK` | Touch protection still blocks an eligible stop after one second of fresh above-threshold evidence; no offset or duration learning. |
 | `GLOBAL_LIMIT` | 60 s hard cap. |
+| `STOP_UNCONFIRMED` | Switch-only: 60 s hard cap on a timer-only or no-scale shot whose machine could not be confirmed as running, so no stop pulse was sent. Stored and sent as `other`, because receivers reject unknown stop details. |
 | `CONFIGURED_WALL_LIMIT` | Max BBW time / operational wall on automatic BBW cycles. Not used for timer-only or no-scale shots. |
 | `SHORT_SHOT` | Reserved/legacy short-shot path. |
 | `RINSE_COMPLETE` | Rinse duration elapsed. |
