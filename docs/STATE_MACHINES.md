@@ -164,7 +164,10 @@ Bullseye is decided at that moment, on the recorded yield.
 The settled yield is the median of a ring of the last five post-stop readings
 taken at least 250 ms apart (a full ring spans 1 s). If that median is more
 than 2 g below the highest median the ring reached, the highest is used:
-coffee does not leave the cup. A tail too sparse to fill the ring uses its
+coffee does not leave the cup. Once the hold has noted a settle, the yield never
+drops below the highest median a settle noted, however small the later fall.
+Before a settle a fall of up to 2 g is followed, because it may be a light press
+let go. A tail too sparse to fill the ring uses its
 highest accepted reading. A post-stop reading is accepted only when it is no
 more than 2 g below the weight at the stop and no higher than a drip ceiling:
 the last trusted weight, plus the flow estimate at the stop times that

@@ -798,6 +798,8 @@ void pendingShotFinalizeTask() {
     if (brewWeightCutSettlesMachineOff(pendingFinalize.endReason)) machineNoteSettledWeightCutOff();
     pendingFinalize.dripSettleAtMs = pendingFinalize.tailPlateauAtMs;
     ++pendingFinalize.dripSettles;
+    pendingFinalize.dripSettleG =
+        fmaxf(pendingFinalize.dripSettleG, pendingFinalize.tailMedianG);
     serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT, "Drip settled at %.1fg after %.1f s; waiting for the cup",
                  static_cast<double>(postStopFinalWeightG(pendingFinalize, NAN)),
                  static_cast<double>(elapsedMs(pendingFinalize.endedAtMs)) / 1000.0);

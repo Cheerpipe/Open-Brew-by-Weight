@@ -771,7 +771,9 @@ void notePostStopTailSample(PendingShotFinalize &pending, WeightSample sample) {
 // samples are still rising, so a tail too sparse to settle falls back to its
 // running max. Coffee never leaves the cup, so a last median owned by dipped
 // samples yields to the highest median the tail reached, which a single
-// reading cannot move.
+// reading cannot move. Once the hold has noted a settle, any later fall is the
+// cup or the scale moving: the yield never drops below it. Before one, a small
+// fall may be a light press let go, so the last median stands.
 float postStopFinalWeightG(const PendingShotFinalize &pending,
                            float fallbackG) {
   if (pending.tailCount == 0) {
@@ -779,6 +781,9 @@ float postStopFinalWeightG(const PendingShotFinalize &pending,
   }
   if (!std::isfinite(pending.tailSettledG)) {
     return pending.tailMaxG;
+  }
+  if (std::isfinite(pending.dripSettleG)) {
+    return fmaxf(pending.dripSettleG, pending.tailMedianG);
   }
   return pending.tailMedianG < pending.tailSettledG - MAX_RECOVERY_WEIGHT_DROP_G
              ? pending.tailSettledG
