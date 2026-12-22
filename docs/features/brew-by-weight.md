@@ -161,7 +161,7 @@ uncertain shot over continuing to wait; it does not prove that the reading is
 coffee. Sampling, machine response and dripping mean the final yield can still
 overshoot. Under-reported weight or vibration repeatedly crossing below the
 threshold may prevent this backup from firing, so the existing time limits remain.
-Backup endings appear as **Sustained weight** and do not train the drip correction
+Backup endings appear as **Scale touched** and do not train the drip correction
 or the scale-loss backup's recent shots.
 
 ### One cutoff algorithm

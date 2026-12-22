@@ -168,13 +168,13 @@ and the cloud icon in the header read **Account not accepted**. A one-off
 refusal, such as an expired session, never shows the card: the controller
 signs in again first, and the card appears only if that fails too.
 
-- **La Marzocco won't sign in this account** means it turns down the saved
+- **Couldn't sign in to La Marzocco** means it turns down the saved
   email and password, usually because the password was changed. Check that
   they work in the La Marzocco app, then choose **Check account** and sign in
   again. Until you do, the controller does not try that email and password
   again, even after a restart, so La Marzocco has no reason to lock the
   account.
-- **La Marzocco is refusing this account** means the account no longer has
+- **Your La Marzocco account can't use this machine** means the account no longer has
   access to the machine. Open the La Marzocco app with the same account, make
   sure your machine is listed and nothing is waiting for you there, then
   choose **Check account**.
@@ -266,8 +266,8 @@ local control never waits for that cancellation.
 Paddle wake gestures and starts blocked by a guard keep observation connected;
 they do not count as shots or rinses.
 
-Home shows **Power** as **ON**, **OFF**, or **—** when unknown.
-An active local estimate appears as **ON - Optimistic** or **OFF - Optimistic**.
+Home shows **Power** as **On**, **Off**, or **—** when unknown.
+An active local estimate appears as **On, not confirmed yet** or **Off, not confirmed yet**.
 If observation pauses during that estimate, its effective value stays on screen
 with stale quality until a fresh power update arrives after reconnection.
 Connection or temperature updates alone cannot confirm power.

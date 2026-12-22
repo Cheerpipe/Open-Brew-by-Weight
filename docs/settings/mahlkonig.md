@@ -98,7 +98,7 @@ again until it ends, for up to 3 minutes. If you change your mind, tap
 **Release grinder** in **Shot sync**.
 
 While the grinder corrects the grind from your last shot, Home pauses its own
-**Grind hint**, **Dialling in** and **Checking your change** cards and shows
+**Grind hint**, **Dialing in** and **Checking your change** cards and shows
 one line instead, so you don't adjust twice. **Shots vary** stays. The cards
 come back by themselves after a shot the grinder didn't receive. See
 [Fast and slow shots](../features/fast-and-slow-shots.md).

@@ -4,15 +4,15 @@
     ';return formatCupState;')();
   for (const cupPresence of [{state:'ABSENT',present:false}, {state:'PRESENT',present:true}]) {
     for (const scale of [undefined, {available:false}, {available:true}]) {
-      const expected = scale?.available ? (cupPresence.present ? 'Present' : 'Absent') : 'Unknown';
+      const expected = scale?.available ? (cupPresence.present ? 'On the scale' : 'No cup') : 'Unknown';
       if (format({scale,cupPresence}) !== expected)
         throw new Error('Disconnected cup status must be Unknown; connected presence must be preserved');
     }
   }
   const required = {cupProtectionEnabled:true, requireCupToStart:true};
-  if (format({scale:{available:true}, cupPresence:{present:false}, config:required}) !== 'Absent - cup required' ||
-      format({scale:{available:true}, cupPresence:{present:false}, config:{...required, cupProtectionEnabled:false}}) !== 'Absent' ||
-      format({scale:{available:true}, cupPresence:{present:false}, config:{...required, brewByWeight:false}}) !== 'Absent')
+  if (format({scale:{available:true}, cupPresence:{present:false}, config:required}) !== 'Place a cup to start' ||
+      format({scale:{available:true}, cupPresence:{present:false}, config:{...required, cupProtectionEnabled:false}}) !== 'No cup' ||
+      format({scale:{available:true}, cupPresence:{present:false}, config:{...required, brewByWeight:false}}) !== 'No cup')
     throw new Error('An absent cup must say it is required only when cup protection requires it');
 }
 {
@@ -311,13 +311,13 @@
   if(!/^~29 s$/.test(lookup('shotHeroState').textContent))
     throw new Error('A confident green shows the landing estimate');
   paint({...card,elapsedMs:26000,tintClass:'slow',tintPct:80,weight:28,averageFlowGps:1.4,expectedEndMs:39500});
-  if(!/Slow — about 42 g at 36 s/.test(lookup('shotHeroState').textContent))
+  if(!/Slow, about 42 g at 36 s/.test(lookup('shotHeroState').textContent))
     throw new Error('A flowing slow shot shows the projected weight at the window end');
   paint({...card,elapsedMs:26000,tintClass:'slow',tintPct:80,weight:28,averageFlowGps:0.5,tintNote:'stalled'});
-  if(!/Stalled — tracking to ~45 g/.test(lookup('shotHeroState').textContent))
+  if(!/Stalled, heading for ~45 g/.test(lookup('shotHeroState').textContent))
     throw new Error('A stalled shot tracks to its projected wall weight');
   paint({...card,elapsedMs:26000,tintClass:'slow',tintPct:80,weight:28,averageFlowGps:1.4,expectedEndMs:39500,tintNote:'recovered'});
-  if(!/Slow — about 42 g at 36 s · Flow rose/.test(lookup('shotHeroState').textContent))
+  if(!/Slow, about 42 g at 36 s · Flow rose/.test(lookup('shotHeroState').textContent))
     throw new Error('A recovered slow shows the flow-rose note');
   paint({...card,elapsedMs:26000,tintClass:'fast',tintPct:100});
   if(heroEl().dataset.tint!=='fast'||lookup('shotHeroState').textContent!=='Running fast')
@@ -428,7 +428,7 @@
       lookup('shotHeroElapsed').hidden||!lookup('shotHeroMode').hidden)
     throw new Error('A scale shot must keep the weight layout and no BBW pill');
   paint({...card,touchHold:true});
-  if(lookup('shotHeroTouch').hidden||lookup('shotHeroTouch').textContent!=='touch hold')
+  if(lookup('shotHeroTouch').hidden||lookup('shotHeroTouch').textContent!=='scale touched')
     throw new Error('A live sustained touch must surface on the shot hero');
   paint({...card,touchHold:true,live:false});
   if(!lookup('shotHeroTouch').hidden)throw new Error('The touch-hold pill must be live-only');
@@ -857,7 +857,7 @@ if (!statusSection || !statusSection[1].includes('class="lamp"') ||
     !codeIncludes(ui, 'IDLE_UNCONFIRMED:') || !codeIncludes(ui, 'Stopping') ||
     !codeIncludes(ui, 'function formatCupState(') ||
     !codeIncludes(ui, 'lastDisconnectReasonName') ||
-    !codeIncludes(ui, 'Stale') || !codeIncludes(ui, 'No sample') ||
+    !codeIncludes(ui, 'Not updating') || !codeIncludes(ui, 'No reading yet') ||
     !codeIncludes(ui, 'formatScaleStatus(s)') ||
     !codeIncludes(ui, 'id="preferredScale"') ||
     !codeIncludes(ui, 'id="preferredScaleSelect"') ||
@@ -908,7 +908,7 @@ if (!statusSection || !statusSection[1].includes('class="lamp"') ||
     codeIncludes(ui, 'Always use this scale') ||
     !codeIncludes(ui, 'function selectPreferredScale(') ||
     !codeIncludes(ui, 'function forgetPairedScale(') ||
-    !codeIncludes(ui, 'It leaves the saved list (rename included)') ||
+    !codeIncludes(ui, 'Forget your scale?') ||
     !codeIncludes(ui, 'formatPreferredScale(s)') ||
     !codeIncludes(ui, 'macCachePauseRemainingMs>0') ||
     codeIncludes(ui, 'id="preferredScaleSettings"') ||
@@ -1196,7 +1196,7 @@ if (!codeIncludes(ui, 'id="autoToManualGuardEnabled"') ||
     !codeIncludes(ui, 'Shot aborted') ||
     !codeIncludes(ui, 'Brew allowed') ||
     !codeIncludes(ui, "c.state==='PRESENT'||c.present?") ||
-    !codeIncludes(ui, 'Present') || !codeIncludes(ui, 'Absent') ||
+    !codeIncludes(ui, 'On the scale') || !codeIncludes(ui, 'No cup') ||
     !network.includes('shotLogStopDetailName(') ||
     !html.includes('option value="scale_priority">Scale first') ||
     !codeIncludes(ui, 'yield_source') ||
@@ -1254,13 +1254,12 @@ if (!html.includes('<summary>Paddle</summary>') ||
         paddleHelp.indexOf('<strong>Original:</strong>') ||
     paddleHelp.indexOf('<strong>Original:</strong>') >
         paddleHelp.indexOf('<strong>Auto:</strong>') ||
-    !html.includes('ON starts, OFF stops') ||
-    !html.includes('To stop early, ON then OFF again') ||
-    !html.includes('Left ON, it runs to the 60 s safety limit') ||
-    !html.includes('wherever the paddle is') ||
-    !html.includes('After the first second, OFF lets the shot carry on; to stop it early, move the paddle ON, then OFF') ||
-    !html.includes('OFF in the first second stops it, or starts a rinse if Quick rinse is on') ||
-    !html.includes('Without weight control, OFF stops normally') ||
+    !html.includes('On starts the shot and off stops it') ||
+    !html.includes('To stop early, turn it on and off again') ||
+    !html.includes('If you leave it on, the shot runs until the 60 s limit') ||
+    !html.includes('even if you turn the paddle off after the first second') ||
+    !html.includes('To stop it early, turn the paddle on and off again') ||
+    !html.includes('Without weight control, off stops the shot') ||
     !codeIncludes(ui, "paddleMode:$('paddleMode')?['auto','natural','original']") ||
     !codeIncludes(ui, "if($('paddleMode'))$('paddleMode').value=") ||
     !network.includes('"paddleMode"') ||
@@ -1368,8 +1367,8 @@ if (!html.includes('<summary>Switch</summary>') ||
     !html.includes('a hold from idle becomes a rinse') ||
     !html.includes('Starts or stops on a short release') ||
     !html.includes('starts a rinse, never a shot') ||
-    !html.includes('brew sensor has to confirm a start or stop') ||
-    !html.includes('After that, it decides') ||
+    !html.includes('How long to wait for the sensor') ||
+    !html.includes('goes by what the sensor shows') ||
     !html.includes('Longer holds go to the machine') ||
     html.includes('<summary>Momentary</summary>') ||
     html.indexOf('<summary>Paddle</summary>') >
@@ -1482,11 +1481,11 @@ if (!html.includes('class="cfgGroup paddleOnly"><summary>Paddle</summary>') ||
     html.indexOf('<summary>Quick rinse</summary>') >
         html.indexOf('id="rinseEnabled"') ||
     !html.includes('id="rinseEnabled" type="checkbox"> Quick rinse') ||
-    !html.includes('Flick the paddle ON and straight back OFF to rinse') ||
-    !html.includes('Hold the switch from idle to rinse') ||
-    !html.includes('Hold this long from idle to start a rinse') ||
-    !html.includes('Water runs this long, then stops') ||
-    !html.includes('a long press is left to the machine') ||
+    !html.includes('Flick the paddle on and straight back off to rinse') ||
+    !html.includes('Hold the brew button while the machine is idle to rinse') ||
+    !html.includes('Hold the brew button this long to start a rinse') ||
+    !html.includes('How long the water runs') ||
+    !html.includes('a long press does what the machine normally does') ||
     !html.includes('id="rinseButton" class="btnGlyph" title="Start rinse"') ||
     html.includes('id="rinseButton" class="btnGlyph paddleOnly"') ||
     !codeIncludes(ui, 's.config.rinseEnabled===true') ||
@@ -1500,7 +1499,7 @@ if (!html.includes('class="cfgGroup paddleOnly"><summary>Paddle</summary>') ||
     !html.includes('class="cfgGroup momentaryOnly"><summary>Switch</summary>') ||
     !html.includes('Paddle-off reminder (s)<span class="selBox"><select id="paddleReturnReminder">') ||
     !html.includes('<option value="0">OFF</option><option value="15"></option><option value="30" selected></option><option value="60"></option><option value="120"></option>') ||
-    !html.includes('After an automatic stop, beeps at this interval until the paddle is back at OFF.') ||
+    !html.includes('After an automatic stop, beeps at this interval until you turn the paddle off.') ||
     html.includes('id="paddleReturnReminderBeep"') ||
     html.includes('id="paddleReturnReminderIntervalS"') ||
     !codeIncludes(js, 'paddleReturnReminderBeep:reminder?!!+reminder.value:undefined') ||
@@ -1659,8 +1658,7 @@ if (!codeIncludes(ui, "rangeCheck('dripDelayS',0,10,'Minimum drip wait',{unit:'s
   throw new Error('Drip waits must be wired through Settings, the Settings stream, and config validation');
 }
 if (!html.includes('<summary>AtomHeart Eclair</summary>') ||
-    !html.includes('Eclair uses the regular tare and timer workflow') ||
-    !html.includes('It has no extra volume or sound options') ||
+    !html.includes('Eclair has no volume or sound settings') ||
     html.indexOf('<summary>AtomHeart Eclair</summary>') <
         html.indexOf('<summary>Felicita</summary>') ||
     html.indexOf('<summary>AtomHeart Eclair</summary>') >
@@ -1675,7 +1673,7 @@ if (!html.includes('<summary>AtomHeart Eclair</summary>') ||
     ';return renderReadyMsg;')(() => msg, {reveal: (el, show) => { el.hidden = !show; }});
   const show = (mode, enabled, armed) => (render({state: 'IDLE', config: {brewByWeight: true, noScaleBbwMode: mode},
     scale: {available: false}, noScaleShotGuard: {enabled, armed}}), msg.hidden ? '' : msg.textContent);
-  if (!/blocked once/.test(show('warn_once', true, true)) || /blocked once/.test(show('warn_once', true, false)) ||
+  if (!/will be blocked/.test(show('warn_once', true, true)) || /will be blocked/.test(show('warn_once', true, false)) ||
       !/Connect a scale/.test(show('require_scale', true, true)) || /Connect a scale/.test(show('require_scale', true, false)) ||
       !/yourself/.test(show('off', false, false)))
     throw new Error('Home no-scale notice must follow the live guard: armed warns or requires, disarmed is manual');

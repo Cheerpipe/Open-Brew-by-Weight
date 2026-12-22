@@ -70,7 +70,7 @@
   assert.equal(elements.companionDetail.textContent, 'Not connected');
   context.updateHeaderSignals({connections: {wifiConnected: true, wifiLevel: 3}, companion: {paired: true, link: 'down', name: 'nas', peerProtocol: 2}});
   assert.equal(elements.companionDetail.textContent,
-      'Not connected · the companion and this controller use different link versions; update the older one',
+      'Not connected · update the companion or the controller, whichever is older',
       'A refused link version names the connection problem');
   context.updateHeaderSignals({connections: {wifiConnected: true, wifiLevel: 3}, companion: {paired: true, link: 'open', name: 'nas'}});
   assert.equal(elements.companionDetail.dataset.tone, 'on', 'An open link reads green in the phone sheet');

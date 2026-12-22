@@ -115,7 +115,7 @@ the controller's own address keeps working as before.
 
 1. Install the companion on a computer on the same network (see its README).
    It finds the controller by itself.
-2. Home shows **Open Brew by Weight Companion "…" wants to connect**, with
+2. Home shows **The companion "…" wants to connect**, with
    the companion's address. Tap **Review** to open **Admin → Companion**.
 3. Open the companion's page on that computer: it shows a six-digit code.
    Type that code in Admin. On a Linea Micra, **La Marzocco through the

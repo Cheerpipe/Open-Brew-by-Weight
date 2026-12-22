@@ -45,7 +45,7 @@
     if (helpers.formatCupWeight({...good, cupPresence: {...good.cupPresence, weightG: weight}}) !== '—')
       throw new Error('Invalid cup weight must be unavailable');
   }
-  if (helpers.formatCupWeight({...good, cupPresence: {present: false}}) !== 'Absent') throw new Error('Absent cup');
+  if (helpers.formatCupWeight({...good, cupPresence: {present: false}}) !== 'No cup') throw new Error('Absent cup');
   for (const status of [{}, {...good, cupPresence: {}},
     {...good, cupPresence: {...good.cupPresence, present: false}, scale: {available: true, streamState: 'STALE'}},
     {...good, cupPresence: {...good.cupPresence, weightValid: false}},
@@ -54,8 +54,8 @@
     if (helpers.formatCupWeight(status) !== '—') throw new Error('Unavailable cup provenance');
   }
   for (const [accessory, accessoryG, expected] of [
-    ['present', 42.2, '42.2 g'], ['absent', null, 'Absent'], ['settling', null, 'Settling…'],
-    ['not_tracked', null, 'Not tracked - lift the cup and set it down again'], ['off', null, 'Off'],
+    ['present', 42.2, '42.2 g'], ['absent', null, 'None'], ['settling', null, 'Settling…'],
+    ['not_tracked', null, 'Not tracked. Lift the cup and put it back.'], ['off', null, 'Off'],
     ['present', null, 'Unknown']]) {
     if (helpers.formatCupAccessory({...good, cupPresence: {accessory, accessoryG}}) !== expected)
       throw new Error('Accessory state: ' + expected);
@@ -65,10 +65,10 @@
   helpers.clearCupWeights();
   if (Object.values(elements).some(el => el.textContent !== '—')) throw new Error('Stale cup UI');
   for (const [state, expected] of [
-    ['empty', 'Empty scale must settle'],
+    ['empty', 'Waiting for the empty scale to settle'],
     ['ready', 'Ready for a cup'],
-    ['pending', 'Taring — waiting for zero'],
-    ['machine_not_off', 'Waiting for machine off'],
+    ['pending', 'Taring…'],
+    ['machine_not_off', 'Paused while the machine runs'],
     ['disabled', 'Off'],
     ['uncertain', 'Tare the empty scale, then reconnect it'],
   ]) {
@@ -76,12 +76,12 @@
     if (helpers.formatIdleTare(s) !== expected) throw new Error('Idle tare readiness: ' + expected);
   }
   for (const [delta, expected, waitS] of [
-    [52, 'Empty scale must settle (reads 52.0 g above empty)'],
-    [-12.04, 'Empty scale must settle (reads 12.0 g below empty)'],
-    [0.2, 'Empty scale must settle'], [null, 'Empty scale must settle'],
-    [52, 'Empty scale must settle (reads 52.0 g above empty for 4 s)', 4],
-    [-12.04, 'Empty scale must settle (reads 12.0 g below empty for 61 s)', 61],
-    [0.2, 'Empty scale must settle', 9],
+    [52, 'Waiting for the empty scale to settle. It reads 52.0 g above empty.'],
+    [-12.04, 'Waiting for the empty scale to settle. It reads 12.0 g below empty.'],
+    [0.2, 'Waiting for the empty scale to settle'], [null, 'Waiting for the empty scale to settle'],
+    [52, 'Waiting for the empty scale to settle. It has read 52.0 g above empty for 4 s.', 4],
+    [-12.04, 'Waiting for the empty scale to settle. It has read 12.0 g below empty for 61 s.', 61],
+    [0.2, 'Waiting for the empty scale to settle', 9],
   ]) {
     const s = {...good, cupPresence: {present: false, idleTare: 'empty', anchorDeltaG: delta, anchorWaitS: waitS}};
     if (helpers.formatIdleTare(s) !== expected) throw new Error('Idle tare empty offset: ' + expected);
@@ -93,11 +93,11 @@
   for (const reason of ['remove', 'retry']) {
     const s = {...good, cupPresence: {present: true, idleTare: reason}};
     const text = helpers.formatIdleTare(s);
-    if (!text.toLowerCase().includes('remove the cup')) throw new Error('Idle tare recovery');
+    if (!text.toLowerCase().includes('lift the cup')) throw new Error('Idle tare recovery');
   }
   if (helpers.formatIdleTare(good) !== '—') throw new Error('Older firmware idle tare fallback');
   for (const [available, streamState, expected] of [[false, 'FRESH', 'Disconnected'],
-    [true, 'STALE', 'Stale'], [true, 'NO_SAMPLE', 'No sample']]) {
+    [true, 'STALE', 'Not updating'], [true, 'NO_SAMPLE', 'No reading yet']]) {
     const s = {scale: {available, streamState}, cupPresence: {idleTare: 'ready'}};
     if (helpers.formatIdleTare(s) !== expected) throw new Error('Idle tare must show stream health: ' + expected);
   }
@@ -243,9 +243,9 @@
     ['0', 'scale_only', true, false, null, "won't hear any alert"],
     // Without a buzzer, Off never suggests sending alerts to one.
     ['0', 'scale_priority', true, true, null, 'Choose a volume.'],
-    ['0', 'scale_priority', true, false, null, 'while it is connected'],
+    ['0', 'scale_priority', true, false, null, "while it's connected"],
     ['0', 'buzzer_only', true, false, null, ''],
-    ['3', 'buzzer_only', true, false, null, 'the scale stays silent'],
+    ['3', 'buzzer_only', true, false, null, "this volume isn't used"],
     ['3', 'buzzer_only', true, true, null, ''],
     ['3', 'scale_only', true, false, null, ''],
     ['5', 'scale_priority', true, false, 'bookoo_ultra', 'goes up to 3'],

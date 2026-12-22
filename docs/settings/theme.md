@@ -80,7 +80,7 @@ is running:
   as the controller's confidence grows, and it reaches its full shade a few
   seconds before the shot ends, so you can read the outcome at a glance before
   the machine stops. A slow shot also shows the weight it is heading for, and
-  a stalled one tells you what it is tracking to, in case you want to stop it
+  a stalled one tells you where it is heading, in case you want to stop it
   early.
 - **By time window** instead follows the clock: green while the shot is inside
   its time window, blue once it passes it, red only when the controller is

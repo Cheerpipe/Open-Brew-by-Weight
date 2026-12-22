@@ -70,11 +70,11 @@
         await waiter(7, 'the setting', {baseRevision: 0xffffffff, [key]: value}, key);
         snapshots = [snapshot('APPLIED', 13, true, true)];
         await assert.rejects(waiter(7, 'the setting', {baseRevision: 12, [key]: value}, key),
-            /Could not save the setting/);
+            /Couldn't save the setting/);
         for (const state of ['FAILED', 'CANCELED']) {
           snapshots = [snapshot(state, 12, false)];
           await assert.rejects(waiter(7, 'the setting', {baseRevision: 12, [key]: value}, key),
-            /Could not save the setting/);
+            /Couldn't save the setting/);
         }
         snapshots = Array.from({length: 54}, () => snapshot('APPLIED', 13, true));
         await assert.rejects(waiter(7, 'the setting', {baseRevision: 12, [key]: value}, key),

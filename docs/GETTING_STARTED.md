@@ -92,7 +92,7 @@ left to warm up.
 Each row in **Equipment** shows the device's icon with a small mark: a green
 check when it's ready, an amber exclamation mark when it needs a look, and a red
 cross when it isn't ready or isn't connected. Beside it, the state is spelled out,
-such as **Connected** or **Present**, and on the right you'll see the reading that
+such as **Connected** or **On the scale**, and on the right you'll see the reading that
 matters most: the weight on the scale with its name, the weight of the cup, and,
 on a Linea Micra, the brew temperature or the minutes left to warm up. Tap a row
 for all its details.
@@ -135,7 +135,7 @@ To follow a shot from a tablet or a phone propped next to the machine, tap
 **Live** in the header, on any page. The dot on it pulses red while a shot is
 running. You can also double-tap the shot card on Home (double-click it on a
 computer, or select it and press Enter). The live view fills the screen with
-the same graph as **How this preset cuts** in Settings: you watch the shot
+the same graph as **How this preset stops a shot** in Settings: you watch the shot
 climb through the fast, on-recipe and slow corridors toward the red cut line,
 and a white circle sitting on the cut line marks where the controller expects
 the shot to land. When the shot ends, the circle glides to the shot's real end

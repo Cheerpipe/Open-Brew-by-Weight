@@ -132,8 +132,8 @@
     };
     // What a script may say in English: what other programs read (exports and
     // their notes), messages for the browser's console, selectors and columns.
-    const ENGLISH = new Set(["On recipe", "Cup removed", "Web stop", "Web connection lost", "Hard limit", "Max time",
-      "Relay safety", "Weight anomaly", "Sustained weight", "Open Brew by Weight", "Channeling detected",
+    const ENGLISH = new Set(["On recipe", "Cup removed", "Stopped in Web UI", "Web UI disconnected", "60 s limit", "Max time",
+      "Safety stop", "Unusual weight", "Scale touched", "Open Brew by Weight", "Channeling detected",
       "Yield vs target: {0} ({1} %)", "Yield estimated: {0}", "Scale lost, stop by {0}", "First drop: {0} s",
       "Cut at {0} · {1} s", "Brew by weight: {0} v{1}, offset {2}", "Shortened by the slow-shot guard",
       "Extended by the fast-shot guard", "Curve truncated", "Exported from Open Brew by Weight {0}",

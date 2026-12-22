@@ -18,7 +18,7 @@ your network.
 - Authenticate each CLI run using the hidden password prompt or
   `OPENBREWBYWEIGHT_DEVICE_PASSWORD`. Scripts never store it. Do not put secrets
   in command arguments or shared logs.
-- From **Admin → Firmware update**, unlock administration first. The Web UI
+- From **Admin → Firmware update**, choose **Unlock Admin** first. The Web UI
   does not ask for the device password again.
 - Image must match the board architecture, hardware-profile compatibility ID,
   and machine-profile compatibility ID, and must not be older than the running

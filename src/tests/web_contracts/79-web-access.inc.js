@@ -305,13 +305,13 @@
   pairable = true;
   here.companionHere = {name: 'nas', paired: false, pairing: {state: 'unpaired'}};
   assert.deepEqual(shown(fresh), ['companionPairHint', 'accessHint', 'laMarzoccoCloudHint']);
-  assert.match(nodes.companionPairHintText.textContent, /^This page comes through the companion .*:nas$/);
+  assert.match(nodes.companionPairHintText.textContent, /^Pair the companion .*:nas/);
   const asking = {...fresh, companion: {requestName: 'nas', requestAddress: '192.168.1.20'}};
   assert.deepEqual(shown(asking), ['companionHint', 'accessHint', 'laMarzoccoCloudHint']);
-  assert.match(nodes.companionHintText.textContent, /^It is asking from .*:192\.168\.1\.20$/);
+  assert.match(nodes.companionHintText.textContent, /^If it's yours, .*:192\.168\.1\.20$/);
   here.companionHere = {name: 'nas', paired: false, pairing: {state: 'pending', code: '123456'}};
   assert.deepEqual(shown(asking), ['companionHint', 'accessHint', 'laMarzoccoCloudHint']);
-  assert.match(nodes.companionHintText.textContent, /^Its code is .*:123456$/);
+  assert.match(nodes.companionHintText.textContent, /^Enter the code .*:123456$/);
   cards.set('obbwCard:companionPair', '1');
   assert.deepEqual(shown(fresh), ['accessHint', 'laMarzoccoCloudHint'], 'the pairing offer can be closed in this browser');
   pairable = false;
@@ -326,7 +326,7 @@
   shown(recording);
   assert.equal(nodes.scaleRecCard.hidden, false);
   assert.ok(!nodes.scaleRecStop.hidden && nodes.scaleRecDelete.hidden);
-  assert.equal(nodes.scaleRecTitle.textContent, 'Scale recording in progress.');
+  assert.equal(nodes.scaleRecTitle.textContent, 'Recording your scale.');
   assert.equal(nodes.scaleRecStop.disabled, true);
   assert.equal(nodes.scaleRecDownload.disabled, false);
   for (const gate of [{adminUnlocked: true}, {development: true}]) {
@@ -376,7 +376,7 @@
       codeIncludes(partialHtml.home, '<button id="scaleRecDismiss" class="cardClose" type="button" aria-label="Hide for now">×</button>') &&
       codeIncludes(viewJs.home, 'R.closeCard($("scaleRecCard"),"Hidden until your next shot.",()=>{R.dismissCard(cardKey("scaleRec"),key);renderHints(R.homeStatusCache());},()=>{R.dismissCard(cardKey("scaleRec"),"");renderHints(R.homeStatusCache());},["scaleRec","Scale recording cards are off in this browser. Recordings stay in Diagnostic."]') &&
       codeIncludes(viewJs.home, 'R.command("/api/v1/diagnostic/scale-profile",{action:"stop"})') &&
-      codeIncludes(viewJs.home, '"Delete this scale recording? It cannot be recovered.")&&handled(await R.command("/api/v1/diagnostic/scale-profile",{action:"delete"}))') &&
+      codeIncludes(viewJs.home, '"Delete this scale recording? This can\'t be undone.")&&handled(await R.command("/api/v1/diagnostic/scale-profile",{action:"delete"}))') &&
       codeIncludes(viewJs.home, '$("scaleRecDownload").onclick=async()=>handled(await R.downloadScaleProfile());') &&
       codeIncludes(rawRuntimeJs, 'apiBinary("/api/v1/diagnostic/scale-profile/download")'),
       'The recording card stops and deletes through the Diagnostic actions and downloads without stopping');
@@ -390,10 +390,10 @@
   const reminder = (s) => (shown(s), !nodes.cleanReminderHint.hidden);
   assert.ok(!reminder(cleanAt(0)), 'No reminder before the controller knows the time');
   utc = 100 * day;
-  assert.ok(reminder(cleanAt(0)) && /^No full clean on record yet\./.test(nodes.cleanReminderHintText.textContent));
+  assert.ok(reminder(cleanAt(0)) && /^No cleaning recorded yet\./.test(nodes.cleanReminderHintText.textContent));
   assert.ok(!reminder(cleanAt(utc - 7 * day + 1)), 'Six days and change is not a week');
   assert.ok(!reminder(cleanAt(utc + 60)), 'A clean the clock now puts ahead is recent, not missing');
-  assert.ok(reminder(cleanAt(utc - 7 * day)) && /^It has been \{0\} days.*:7$/.test(nodes.cleanReminderHintText.textContent));
+  assert.ok(reminder(cleanAt(utc - 7 * day)) && /^Your last cleaning was \{0\} days ago.*:7$/.test(nodes.cleanReminderHintText.textContent));
   for (const [s, why] of [[cleanAt(utc - 8 * day, {liveShot: true}), 'a shot'],
     [cleanAt(utc - 8 * day, {}, {status: {view: 'pump'}}), 'a cleaning'],
     [cleanAt(utc - 8 * day, {}, {reminder: false}), 'the Admin switch'],
@@ -408,7 +408,7 @@
   cards.set('obbwCard:never:cleanReminder', '1');
   assert.ok(!reminder(cleanAt(utc - 9 * day)), 'Don\'t show again turns it off in this browser');
   cards.delete('obbwCard:never:cleanReminder');
-  assert.ok(codeIncludes(viewJs.home, 'R.closeCard(card,"Hidden until tomorrow.",()=>R.dismissCard(key,card.dataset.day),()=>R.dismissCard(key,before),["cleanReminder","Cleaning reminders are off in this browser. Admin → Maintenance turns them off everywhere."]') &&
+  assert.ok(codeIncludes(viewJs.home, 'R.closeCard(card,"Hidden until tomorrow.",()=>R.dismissCard(key,card.dataset.day),()=>R.dismissCard(key,before),["cleanReminder","Cleaning reminders are off in this browser. To turn them off everywhere, go to Admin → Maintenance."]') &&
       codeIncludes(rawPartialHtml.home, 'href="/admin#maintenancePanel"'),
       'The reminder closes until tomorrow and sends to Admin → Maintenance');
   assert.ok(codeIncludes(rawPartialHtml.home, 'href="/settings#recipeSettings"') &&

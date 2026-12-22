@@ -33,7 +33,7 @@ levels gradually instead of jumping: over a few seconds on each side, unless you
 fraction of a second earlier or later therefore never changes your cup by more
 than a fraction of a gram.
 
-**Settings → Presets → How this preset cuts** draws this line for the selected
+**Settings → Presets → How this preset stops a shot** draws this line for the selected
 preset. Drag the dot along the cut line to see where a shot reaching the
 target at a given time would stop. On a touch screen, put your finger on the
 dot itself to grab it; anywhere else, the chart scrolls the page as usual.
@@ -183,7 +183,7 @@ one odd shot does not steer it. A shot that runs into the max shot time, or that
 you stop by hand after the window, counts as slow, so a choked shot still shows
 up. When your shots run clearly fast or slow, Home shows a card:
 
-- **Dialling in**: after **Relearn**. A single shot far outside the window is
+- **Dialing in**: after **Relearn**. A single shot far outside the window is
   enough for a first suggestion, so a new bag gets advice from its first shot.
 - **Grind hint**: the coffee was dialled in and has drifted, for example as the
   beans age. This card waits until several shots agree.
@@ -215,7 +215,7 @@ that browser at once.
 
 With a [Mahlkönig grinder](../settings/mahlkonig.md) that received your
 active preset's last shot, the grinder corrects the grind itself, so Home
-pauses **Dialling in**, **Grind hint** and **Checking your change** and shows
+pauses **Dialing in**, **Grind hint** and **Checking your change** and shows
 one line instead: adjusting by hand as well would correct twice. **Shots
 vary** stays, because a grind change can't fix a spread. The preset's
 **Grind hints** setting is not changed, and the controller keeps learning

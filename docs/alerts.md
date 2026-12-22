@@ -27,13 +27,13 @@ stop**: those two cues always play on the local buzzer at the machine circuit re
 edge (close = start, open = stop), including auto, manual, and rinse.
 They never wait for Bluetooth or for the scale timer to start or stop.
 
-During a shot, the Home shot card shows a **touch hold** capsule while the
+During a shot, the Home shot card shows a **scale touched** capsule while the
 platform reads a sustained unexpected load, such as a finger resting on it.
 It is visual only: it makes no sound and stops nothing by itself. Weight
 stops wait for the load to make sense again; see
 [BBW](features/brew-by-weight.md#when-touch-protection-delays-a-stop).
 
-A **Sustained weight** ending uses the same completion cue as other automatic
+A **Scale touched** ending uses the same completion cue as other automatic
 stops, subject to **Sound alerts** and the available sound output.
 
 [Guided cleaning](features/guided-cleaning.md) plays its own three sounds on

@@ -516,7 +516,7 @@
   ], 7)();
   assert.equal(text(),
       '+0.900s INFO [web] old9\n· Boot 7 ·\n+0.100s INFO [web] kept1\n'
-      + '· 2 events could not be copied while the companion was away ·\n'
+      + '· 2 events couldn\'t be copied while the companion was away ·\n'
       + '+0.400s INFO [web] kept4\n+5.000s INFO [web] m5\n+6.000s INFO [web] m6',
       'history pages render with markers, and the live copy of an event wins');
   assert.equal(box.rows[1], '<div class="logMk logBoot">Boot 7</div>',

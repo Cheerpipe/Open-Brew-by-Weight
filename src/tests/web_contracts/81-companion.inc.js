@@ -95,7 +95,7 @@
   assert.ok(/<div id="companionPaired"[^]*<div class="accessRow laMarzoccoOnly"><span><b>La Marzocco[^]*<input id="companionUi" type="checkbox" role="switch" checked[^]*<label class="laMarzoccoOnly"><input id="companionLm"/.test(admin),
       'Paired: the Web UI switch in every build, the La Marzocco route and switch in Micra builds');
   assert.ok(admin.includes('Connect to a companion at…') &&
-      codeIncludes(adminJs, 'That code does not match.'),
+      codeIncludes(adminJs, "That code doesn't match."),
       'A wrong code says so at the code field');
   // Turning the Web UI off from a companion screen warns and names the
   // controller's direct address.

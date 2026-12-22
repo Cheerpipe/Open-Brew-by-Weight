@@ -66,7 +66,7 @@ Either placement path triggers another tare, even if the cup contains coffee.
 If the controller sees a cup on the scale that it could not tare (for example,
 the scale was switched on with the cup already on it and shows the cup's
 weight, or the machine was still on when you placed it), Home marks the cup
-amber with **Not tared: lift it and set it back** once the scale is sending
+amber with **Not tared. Lift it and put it back.** once the scale is sending
 readings and an automatic tare would be allowed (not while the machine is
 on). Lift the cup off, wait a moment, and put it back: it is tared then.
 Some scales zero themselves when switched on; with the cup already on such a
@@ -102,9 +102,9 @@ the cup:
 | Shown | Meaning |
 | --- | --- |
 | **42.2 g** | An accessory was tared on this cup; its weight is shown. |
-| **Absent** | No cup, or the cup is tared and ready for an accessory. |
+| **None** | No cup, or the cup is tared and ready for an accessory. |
 | **Settling…** | An accessory being added or removed is waiting to settle. |
-| **Not tracked - lift the cup and set it down again** | The controller is not following accessories for this cup, for example after a shot, a settings change, a scale reconnect, or a failed tare. |
+| **Not tracked. Lift the cup and put it back.** | The controller is not following accessories for this cup, for example after a shot, a settings change, a scale reconnect, or a failed tare. |
 | **Off** | **Tare items added to a cup** or **Tare when you place a cup** is OFF. |
 | **Unknown** | No scale is connected, or its readings are not current. |
 
@@ -207,7 +207,7 @@ missing; they do not fabricate a new empty zero.
 **Home → Cup → Cup tare** shows whether the empty pan must settle, the
 controller is ready for a cup, the machine must turn off, tare is pending, or the
 cup needs removal and replacement. An uncertain reference asks you to tare the
-empty scale and reconnect it. **Stale**, **No sample**, and **Disconnected** take
+empty scale and reconnect it. **Not updating**, **No reading yet**, and **Disconnected** take
 precedence when scale data is unavailable. A smoothly displayed weight does not
 prove a qualifying placement: a gap longer than **Max sample gap** also requires
 fresh removal/placement evidence. After a successful tare, the message stays

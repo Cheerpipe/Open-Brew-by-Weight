@@ -51,31 +51,34 @@ It cannot start, stop, or rinse, and it never drives the relay.
 
 ## Status and error codes
 
-| HTTP | Code | Meaning |
-| --- | --- | --- |
-| 400 | `INVALID_REQUEST` | Malformed JSON, field, identifier, or bound |
-| 401 | `INTEGRATION_AUTH_REQUIRED` | The login is on and the bearer token is missing or no longer valid |
-| 401 | `DEVICE_PASSWORD_INVALID` | Wrong device password in an exchange |
-| 403 | `HOST_NOT_ALLOWED` | The `Host` header does not name this controller |
-| 409 | `AUTH_NOT_REQUIRED` | Exchange or pairing asked for while the login is off |
-| 429 | `AUTH_COOLDOWN` | Five wrong device passwords in a row from this client; retry after 30 s |
-| 429 | `PAIRING_BUSY` | Another pairing request is open or was just decided; retry later (at most 2.5 min) |
-| 404 | `PRESET_NOT_FOUND` | Stable preset ID does not exist |
-| 409 | `CONFIG_LOCKED_DURING_ACTIVE_CYCLE` | Existing firmware safety gate is closed |
-| 409 | `STALE_REVISION` | Quick Settings changed since the caller's snapshot |
-| 409 | `REQUEST_BUSY` | Another persistent request owns the queue/staging slot |
-| 413 | `CONTENT_TOO_LARGE` | Body exceeds the fixed request buffer |
-| 500 | `PERSISTENCE_FAILED` | The durable write failed |
-| 503 | `CONTROL_QUEUE_FULL` | The bounded control queue could not accept the command |
-| 503 | `WEBHOOK_UNAVAILABLE` | Test event could not be queued or delivered |
+| HTTP | Code                                | Meaning                                                                            |
+| ---- | ----------------------------------- | ---------------------------------------------------------------------------------- |
+| 400  | `INVALID_REQUEST`                   | Malformed JSON, field, identifier, or bound                                        |
+| 401  | `INTEGRATION_AUTH_REQUIRED`         | The login is on and the bearer token is missing or no longer valid                 |
+| 401  | `DEVICE_PASSWORD_INVALID`           | Wrong device password in an exchange                                               |
+| 403  | `HOST_NOT_ALLOWED`                  | The `Host` header does not name this controller                                    |
+| 409  | `AUTH_NOT_REQUIRED`                 | Exchange or pairing asked for while the login is off                               |
+| 429  | `AUTH_COOLDOWN`                     | Five wrong device passwords in a row from this client; retry after 30 s            |
+| 429  | `PAIRING_BUSY`                      | Another pairing request is open or was just decided; retry later (at most 2.5 min) |
+| 404  | `PRESET_NOT_FOUND`                  | Stable preset ID does not exist                                                    |
+| 409  | `CONFIG_LOCKED_DURING_ACTIVE_CYCLE` | Existing firmware safety gate is closed                                            |
+| 409  | `STALE_REVISION`                    | Quick Settings changed since the caller's snapshot                                 |
+| 409  | `REQUEST_BUSY`                      | Another persistent request owns the queue/staging slot                             |
+| 413  | `CONTENT_TOO_LARGE`                 | Body exceeds the fixed request buffer                                              |
+| 500  | `PERSISTENCE_FAILED`                | The durable write failed                                                           |
+| 503  | `CONTROL_QUEUE_FULL`                | The bounded control queue could not accept the command                             |
+| 503  | `WEBHOOK_UNAVAILABLE`               | Test event could not be queued or delivered                                        |
 
 ### Error reasons
 
 Every error body carries a third field between `error` and `message`:
 
 ```json
-{"error":"SHOT_TRACE_BUSY","reason":"SHOT_STORAGE_BUSY",
-  "message":"The controller is busy (a shot, a rinse or the scale); try again shortly."}
+{
+  "error": "SHOT_TRACE_BUSY",
+  "reason": "SHOT_STORAGE_BUSY",
+  "message": "The controller is busy with a shot, a rinse or the scale. Try again in a moment."
+}
 ```
 
 - `error` is the original code and it is **frozen**: no existing value ever
@@ -96,15 +99,20 @@ Every error body carries a third field between `error` and `message`:
   a saved config, for example, answers:
 
   ```json
-  {"error":"INVALID_CONFIG","reason":"FIELD_RANGE",
-    "params":["Max shot time","5","60 s"],
-    "message":"Max shot time must be from 5 to 60 s.","field":"operationalWallMs"}
+  {
+    "error": "INVALID_CONFIG",
+    "reason": "FIELD_RANGE",
+    "params": ["Max shot time", "5", "60 s"],
+    "message": "Max shot time must be from 5 to 60 s.",
+    "field": "operationalWallMs"
+  }
   ```
 
   `params` is purely additive: substitute it into the template when you render
   the sentence yourself, ignore it when you map `reason` to your own text.
   Parameters appear exactly as `message` shows them, without JSON escaping
   beyond the body's own quoting.
+
 - The sentence behind each `reason` lives in one editable catalog (the Web UI
   locale, `en.json`); the controller derives both its API prose and its Web
   UI text from that catalog at build time, so the two can never drift apart.
@@ -124,388 +132,389 @@ The 332 codes, grouped by the routes that answer with them.
 These codes carry a `params` array; the sentence is the template with the
 params substituted in order (see the example above).
 
-| Reason | Template | `params`, in order |
-| --- | --- | --- |
-| ``FIELD_BOOLEAN`` | {0} must be a boolean. | field |
-| ``FIELD_ENUM`` | {0} must be {1}. | field, accepted values |
-| ``FIELD_GRAMS`` | {0} must be a number of grams. | field |
-| ``FIELD_INTEGER`` | {0} must be an integer. | field |
-| ``FIELD_INTEGER_MS`` | {0} must be an integer (milliseconds). | field |
-| ``FIELD_NONZERO_INTEGER`` | {0} must be a non-zero integer. | field |
-| ``FIELD_NUMBER`` | {0} must be a number. | field |
-| ``FIELD_RANGE`` | {0} must be from {1} to {2}. | field, minimum, maximum |
-| ``FIELD_RANGE_INT`` | {0} must be an integer from {1} to {2}. | field, minimum, maximum |
-| ``FIELD_RANGE_NUMBER`` | {0} must be a number from {1} to {2}. | field, minimum, maximum |
-| ``FIELD_REQUIRED`` | {0} is required. | field |
-| ``FIELD_SECONDS`` | {0} must be a number of seconds. | field |
-| ``FIELD_STRING_MAX`` | {0} must be a string of at most {1} characters. | field, maximum |
+| Reason                  | Template                                | `params`, in order |
+| ----------------------- | --------------------------------------- | ------------------ |
+| `FIELD_BOOLEAN`         | {0} must be a boolean.                  |
+| `FIELD_ENUM`            | {0} must be {1}.                        |
+| `FIELD_GRAMS`           | {0} must be a number of grams.          |
+| `FIELD_INTEGER`         | {0} must be an integer.                 |
+| `FIELD_INTEGER_MS`      | {0} must be an integer (milliseconds).  |
+| `FIELD_NONZERO_INTEGER` | {0} must be a non-zero integer.         |
+| `FIELD_NUMBER`          | {0} must be a number.                   |
+| `FIELD_RANGE`           | {0} must be from {1} to {2}.            |
+| `FIELD_RANGE_INT`       | {0} must be an integer from {1} to {2}. |
+| `FIELD_RANGE_NUMBER`    | {0} must be a number from {1} to {2}.   |
+| `FIELD_REQUIRED`        | {0} is required.                        |
+| `FIELD_SECONDS`         | {0} must be a number of seconds.        |
+| `FIELD_STRING_MAX`      | {0} can have up to {1} characters.      |
 
 #### Sign-in, Admin unlock, and the owned Web UI routes
 
-| Reason | `message` sentence |
-| --- | --- |
-| ``ADMIN_UNLOCK_COOLDOWN`` | Too many failed unlock attempts. Try again shortly. |
-| ``AUTH_COOLDOWN`` | Too many attempts. Try again in 30 seconds. |
-| ``AUTH_NOT_REQUIRED`` | This Web UI does not ask for a password. |
-| ``CONFIRMATION_REQUIRED`` | An explicit confirmation is required. |
-| ``DEVICE_PASSWORD_INVALID`` | Device password is incorrect. |
-| ``DEVICE_PASSWORD_REQUIRED`` | Enter the device password. |
-| ``FACTORY_PASSWORD`` | Choose a new device password before turning on the login. |
-| ``INTEGRATION_REQUEST_EXPIRED`` | This Home Assistant request is no longer waiting. |
-| ``LOGIN_PASSWORD_MISSING`` | password is required. |
-| ``NEW_PASSWORD_LENGTH_INVALID`` | New device password must be 8–63 characters. |
-| ``NEW_PASSWORD_NOT_FACTORY_DEFAULT`` | New device password cannot be the factory default. |
-| ``NEW_PASSWORD_REQUIRED`` | New device password is required. |
-| ``NOTHING_SAVED`` | Nothing was saved. |
-| ``OTA_JSON_REQUEST_REQUIRED`` | A JSON request is required. |
-| ``PASSWORD_LOCKED_ACTIVE_CYCLE`` | The password cannot be changed while a cycle is active. |
-| ``SESSION_NOT_FOUND`` | That device is no longer signed in. |
-| ``UI_CLAIM_REQUIRED`` | Claim WebUI control before using this API. |
-| ``UI_CLIENT_INVALID`` | X-WebUI-Client must be a 16-24 character lowercase hex id. |
-| ``UI_TAKEN_OVER`` | This WebUI window is inactive. Reactivate to continue. |
-| ``UNKNOWN_ACCESS_ACTION`` | Unknown access action. |
-| ``UNLOCK_NOT_CONFIRMED`` | The unsafe WebUI override was not explicitly confirmed. |
+| Reason                             | `message` sentence                                            |
+| ---------------------------------- | ------------------------------------------------------------- |
+| `ADMIN_UNLOCK_COOLDOWN`            | Too many failed unlock attempts. Try again shortly.           |
+| `AUTH_COOLDOWN`                    | Too many attempts. Try again in 30 seconds.                   |
+| `AUTH_NOT_REQUIRED`                | This Web UI doesn't ask for a password.                       |
+| `CONFIRMATION_REQUIRED`            | An explicit confirmation is required.                         |
+| `DEVICE_PASSWORD_INVALID`          | That isn't the controller password. Check it and try again.   |
+| `DEVICE_PASSWORD_REQUIRED`         | Enter the controller password.                                |
+| `FACTORY_PASSWORD`                 | Choose a new controller password before turning on the login. |
+| `INTEGRATION_REQUEST_EXPIRED`      | This Home Assistant request is no longer waiting.             |
+| `LOGIN_PASSWORD_MISSING`           | password is required.                                         |
+| `NEW_PASSWORD_LENGTH_INVALID`      | The new controller password must have 8 to 63 characters.     |
+| `NEW_PASSWORD_NOT_FACTORY_DEFAULT` | The new controller password can't be the factory one.         |
+| `NEW_PASSWORD_REQUIRED`            | Enter a new controller password.                              |
+| `NOTHING_SAVED`                    | Nothing was saved.                                            |
+| `OTA_JSON_REQUEST_REQUIRED`        | A JSON request is required.                                   |
+| `PASSWORD_LOCKED_ACTIVE_CYCLE`     | You can change this once the shot ends.                       |
+| `SESSION_NOT_FOUND`                | That device is no longer signed in.                           |
+| `UI_CLAIM_REQUIRED`                | Claim WebUI control before using this API.                    |
+| `UI_CLIENT_INVALID`                | X-WebUI-Client must be a 16-24 character lowercase hex id.    |
+| `UI_TAKEN_OVER`                    | The Web UI is open somewhere else. Reload to use it here.     |
+| `UNKNOWN_ACCESS_ACTION`            | Unknown access action.                                        |
+| `UNLOCK_NOT_CONFIRMED`             | The unsafe WebUI override wasn't explicitly confirmed.        |
 
 #### Control and status routes
 
-| Reason | `message` sentence |
-| --- | --- |
-| ``ACTION_FIELD_INVALID`` | The action field must be start, rinse, confirm, or stop. |
-| ``CALIBRATION_LOCKED_ACTIVE_CYCLE`` | Calibration is locked while a cycle is active. |
-| ``CALIBRATION_RESET_BUSY`` | Control is busy; calibration was not reset. |
-| ``CONTROL_QUEUE_FULL`` | Control queue is full. |
-| ``CONTROL_STATE_CONFLICT`` | The current state does not allow that action. |
-| ``EMPTY_JSON_REQUIRED`` | An empty JSON object is required. |
-| ``FIELD_ON_MUST_BE_BOOLEAN`` | The on field must be boolean. |
-| ``FORCED_PULSE_REQUIRES_EMPTY_OBJECT`` | The forced pulse request must be an empty object. |
-| ``GUARD_SAMPLES_LOCKED_ACTIVE_CYCLE`` | Guard samples are locked while a cycle is active. |
-| ``GUARD_SAMPLES_RESET_BUSY`` | Control is busy; guard samples were not reset. |
-| ``GUARD_SAMPLES_RESET_REQUIRES_EMPTY_OBJECT`` | The guard samples reset request must be an empty object. |
-| ``JSON_BODY_REQUIRED`` | A JSON body is required. |
-| ``MACHINE_TYPE_UNSUPPORTED`` | Forced switch pulses require a momentary machine build. |
-| ``NO_ACTIVE_SHOT`` | There is no active shot to stop. |
-| ``REMOTE_CONTROL_DISABLED`` | Remote machine control actuation is disabled in this firmware build. |
-| ``RINSE_REQUIRES_READY`` | Rinse can only start from Ready. |
-| ``SCALE_ACTION_INVALID`` | The action field must name a scale action the Diagnostic page offers. |
-| ``SCALE_ACTION_REQUIRES_READY`` | Stop the cycle and wait for Ready before sending scale commands. |
-| ``STATE_FIELD_INVALID`` | The state field must be "off" or "on". |
-| ``STATE_OVERRIDE_SWITCH_ONLY`` | Inferred-state override is only available on switch-only builds. |
-| ``STATUS_PAGE_UNKNOWN`` | Unknown status page; use /api/v1/status/admin. |
-| ``STATUS_TOO_LARGE`` | Status snapshot exceeds its size limit. |
-| ``STOP_PREDICTION_FIELDS_INVALID`` | Use fullEwma, dripG (0–5 g), alpha (0.01–1.00) or quickStart alone. |
+| Reason                                      | `message` sentence                                                           |
+| ------------------------------------------- | ---------------------------------------------------------------------------- |
+| `ACTION_FIELD_INVALID`                      | The action field must be start, rinse, confirm, or stop.                     |
+| `CALIBRATION_LOCKED_ACTIVE_CYCLE`           | You can change this once the shot ends.                                      |
+| `CALIBRATION_RESET_BUSY`                    | The controller is busy, so nothing changed. Try again in a moment.           |
+| `CONTROL_QUEUE_FULL`                        | The controller is busy. Try again in a moment.                               |
+| `CONTROL_STATE_CONFLICT`                    | You can't do that right now. Wait until the machine is idle, then try again. |
+| `EMPTY_JSON_REQUIRED`                       | An empty JSON object is required.                                            |
+| `FIELD_ON_MUST_BE_BOOLEAN`                  | The on field must be boolean.                                                |
+| `FORCED_PULSE_REQUIRES_EMPTY_OBJECT`        | The forced pulse request must be an empty object.                            |
+| `GUARD_SAMPLES_LOCKED_ACTIVE_CYCLE`         | You can change this once the shot ends.                                      |
+| `GUARD_SAMPLES_RESET_BUSY`                  | The controller is busy, so nothing changed. Try again in a moment.           |
+| `GUARD_SAMPLES_RESET_REQUIRES_EMPTY_OBJECT` | The guard samples reset request must be an empty object.                     |
+| `JSON_BODY_REQUIRED`                        | A JSON body is required.                                                     |
+| `MACHINE_TYPE_UNSUPPORTED`                  | Forced switch pulses require a momentary machine build.                      |
+| `NO_ACTIVE_SHOT`                            | There is no active shot to stop.                                             |
+| `REMOTE_CONTROL_DISABLED`                   | This version can't control the machine remotely.                             |
+| `RINSE_REQUIRES_READY`                      | Wait until the machine is idle, then try again.                              |
+| `SCALE_ACTION_INVALID`                      | The action field must name a scale action the Diagnostic page offers.        |
+| `SCALE_ACTION_REQUIRES_READY`               | Wait until the machine is idle, then try again.                              |
+| `STATE_FIELD_INVALID`                       | The state field must be "off" or "on".                                       |
+| `STATE_OVERRIDE_SWITCH_ONLY`                | Inferred-state override is only available on switch-only builds.             |
+| `STATUS_PAGE_UNKNOWN`                       | Unknown status page. Use /api/v1/status/admin.                               |
+| `STATUS_TOO_LARGE`                          | Status snapshot exceeds its size limit.                                      |
+| `STOP_PREDICTION_FIELDS_INVALID`            | Use fullEwma, dripG (0–5 g), alpha (0.01–1.00) or quickStart alone.          |
 
 #### Settings, presets, and setup
 
-| Reason | `message` sentence |
-| --- | --- |
-| ``ADMIN_LOCKED`` | Unlock administration with the device password first. |
-| ``BBW_ALGORITHM_INVALID`` | bbwAlgorithm must be corridor. |
-| ``BBW_ALPHA_BASELINE_INVALID`` | bbwAlphaBaseline must be 0.01–1.00 in steps of 0.01. |
-| ``BBW_LEARNING_READ_ONLY`` | BBW learning state is read-only. |
-| ``BULLSEYE_MELODY_TUNE_REQUIRED`` | Bullseye melody needs an RTTTL tune when enabled. |
-| ``BULLSEYE_RTTTL_INVALID`` | bullseyeRtttl must be valid single-line RTTTL (up to 250 notes). |
-| ``BULLSEYE_STAGE_BUSY`` | Control is busy; the Bullseye melody was not staged. |
-| ``BULLSEYE_TEST_BUSY`` | Control is busy; the Bullseye melody was not played. |
-| ``BULLSEYE_TEST_REQUEST_REQUIRED`` | A Bullseye RTTTL test request is required. |
-| ``BULLSEYE_TEST_REQUIRES_READY`` | The Bullseye melody can be tested only while Ready. |
-| ``CLOCK_SYNC_REQUIRES_IDLE`` | Stop the cycle, switch the physical activator OFF, and wait for Ready before syncing the clock. |
-| ``CONFIG_BBW_RETARE_RELATION`` | Earliest weight stop must be at least the effective retare window + 3 s. |
-| ``CONFIG_BOOKOO_VOLUME_RANGE`` | Bookoo volume must be 0 (off) to 5, or 255 to leave the scale's volume unchanged. |
-| ``CONFIG_COMBINED_TARE_REQUIRES_AUTOTARE`` | The Bookoo combined command requires automatic tare. |
-| ``CONFIG_FAST_BEFORE_RULES`` | The shot time window must start at least 2 s after the earliest weight stop, end at least 1 s later, and use 0.5 s steps. |
-| ``CONFIG_FAST_MARGIN_RULES`` | Extra yield for fast shots must be 0.5 to 25.5 g, at most half of the target, and keep the target plus extra within 200 g. |
-| ``CONFIG_FAST_RAMP_STEPS`` | Fast transition must be from 0 to 25.5 s in 0.5 s steps. |
-| ``CONFIG_FIELDS_INVALID`` | Config must be a JSON object with known fields and correct types. |
-| ``CONFIG_DRIP_WAIT_RELATION`` | Maximum drip wait must be from 5 to 25 s and at least the minimum drip wait. |
-| ``CONFIG_INVALID`` | Invalid configuration. |
-| ``CONFIG_LOCKED_DURING_ACTIVE_CYCLE`` | Configuration is locked while a cycle is active. |
-| ``CONFIG_NTP_CUSTOM_INVALID`` | Custom NTP hostname is invalid (letters, digits, '.', '-'; max 63 chars). |
-| ``CONFIG_PADDLE_REMINDER_RELATION`` | Paddle reminder limit must be from 1 to 60 min and at least the reminder interval. |
-| ``CONFIG_PATCH_EMPTY`` | Config patch must include at least one setting field. |
-| ``CONFIG_RETARE_STABILITY_RELATION`` | Retare min stable time must be ≤ retare window and ≤ samples × sample gap. |
-| ``CONFIG_REVISION_STALE`` | Config changed; refresh and retry. |
-| ``CONFIG_SCALE_LOSS_WINDOW`` | The scale-loss stop time must be empty or between the earliest weight stop and the max shot time. |
-| ``CONFIG_SHOT_REACT_TIMEOUT_RANGE`` | Shot reaction timeout must be 0 (compiled default) or from 3 to 30 s. |
-| ``CONFIG_SLOW_AFTER_RULES`` | The shot time window must end at least 1 s before the max shot time, in 0.5 s steps. |
-| ``CONFIG_SLOW_MARGIN_RULES`` | Less yield for slow shots must be 0.5 to 25.5 g and leave at least 5 g. |
-| ``CONFIG_SLOW_RAMP_STEPS`` | Slow transition must be from 0 to 25.5 s in 0.5 s steps. |
-| ``CONFIG_TIMING_RELATION`` | Required: rinse gesture < max shot time; rinse duration, retare window, and earliest weight stop each ≤ max shot time. |
-| ``CONFIG_WEIGHT_OFFSET_INTERNAL`` | Internal offset is invalid; it cannot be edited from the Web UI. |
-| ``DATE_TIME_DISABLED`` | Date and time settings are unavailable while the firmware is disabled. |
-| ``FACTORY_RESET_BUSY`` | Control is busy; no settings were erased. |
-| ``FACTORY_RESET_CONFIRMATION_REQUIRED`` | An explicit factory-reset confirmation is required. |
-| ``FACTORY_RESET_NOT_CONFIRMED`` | The factory reset was not explicitly confirmed. |
-| ``FACTORY_RESET_REQUIRES_IDLE`` | Stop the cycle, switch the physical activator OFF, and wait for Ready before restoring factory settings. |
-| ``FIRMWARE_MODE_REQUIRES_IDLE`` | Wait until the machine is idle, then save the firmware mode again. |
-| ``FIRMWARE_MODE_SAVE_FAILED`` | Could not persist the firmware mode. |
-| ``HOST_NOT_ALLOWED`` | Open the controller by its IP address or its .local name. |
-| ``INVALID_LA_MARZOCCO_CONFIG`` | The La Marzocco settings are not valid. |
-| ``INVALID_WEBHOOK`` | Use an http:// URL without embedded credentials; HTTPS is not supported. |
-| ``JSON_TOO_LARGE`` | JSON too large for device buffer |
-| ``LA_MARZOCCO_PRESET_STEAM_INVALID`` | laMarzoccoSteamEnabled must be true or false, and laMarzoccoSteamLevel 1, 2 or 3. |
-| ``LA_MARZOCCO_PRESET_TARGET_RANGE`` | laMarzoccoBrewTargetC must be inside the range the connected machine reports, in 0.1 degree steps. |
-| ``LA_MARZOCCO_PRESET_TARGET_UNSUPPORTED`` | La Marzocco preset machine settings are not supported by this firmware. |
-| ``LA_MARZOCCO_ACTION_FIELDS_INVALID`` | action is required and all fields must be known. |
-| ``LA_MARZOCCO_ACTION_UNKNOWN`` | Unknown La Marzocco action. |
-| ``LA_MARZOCCO_BOUNDED_JSON_REQUIRED`` | A bounded La Marzocco JSON request is required. |
-| ``LA_MARZOCCO_BUSY`` | The La Marzocco integration is busy; try again shortly. |
-| ``LA_MARZOCCO_CHANGE_PENDING`` | Another La Marzocco change is still being saved. |
-| ``LA_MARZOCCO_CONNECT_FIELDS_ONLY`` | connect requires only username and password. |
-| ``LA_MARZOCCO_NOT_READY`` | Connect an account and select a machine first. |
-| ``LA_MARZOCCO_POWER_FIELDS_REQUIRED`` | power requires only the boolean on. |
-| ``LA_MARZOCCO_READONLY_ACTIONS`` | disconnect, refresh, relist, and acceptPolicy do not accept setting fields. |
-| ``LA_MARZOCCO_REQUIRES_READY`` | La Marzocco settings can be changed only while Ready. |
-| ``LA_MARZOCCO_SAVE_BUSY`` | Control is busy; La Marzocco settings were not saved. |
-| ``LA_MARZOCCO_SAVE_FIELDS_REQUIRED`` | save requires a selected machine and at least one valid machine option. |
-| ``LA_MARZOCCO_SELECT_FIELDS_REQUIRED`` | select requires serial and all machine options. |
-| ``LA_MARZOCCO_SELECT_MACHINE_UNKNOWN`` | Select a machine returned by the latest account connection. |
-| ``LA_MARZOCCO_STA_REQUIRED`` | Connect to Wi-Fi station mode and close setup AP first. |
-| ``MACHINE_POWER_DISABLED`` | Turning the machine on and off is disabled in Admin → Machine control. |
-| ``MACHINE_POWER_REQUIRES_READY`` | The machine can be turned on or off only when no shot or cycle is running. |
-| ``MAHLKONIG_ACTION_INVALID`` | action must be pair, cancel, pairing_id (with pairingId), release, trust, or forget. |
-| ``MAHLKONIG_BODY_TOO_LARGE`` | A grinder request body is at most 1024 bytes. |
-| ``MAHLKONIG_HOST_INVALID`` | pair needs host, the grinder's address: an IPv4 address without leading zeros, or a host name; other actions take none. |
-| ``MAHLKONIG_NOT_READY`` | Choose an E65 or E80 grinder and enter its address first. |
-| ``MAHLKONIG_OFF`` | The Mahlkönig integration is off in Admin → Integrations. |
-| ``MAHLKONIG_PAIRING_ID_INVALID`` | pairingId must be the number the grinder shows, from 1 to 4294967295. |
-| ``MAHLKONIG_PEER`` | Grinder requests must come from the local network and not from a browser. |
-| ``NETWORK_SETTINGS_CHANGED_RETRY`` | Network settings changed; refresh and retry. |
-| ``NETWORK_SETTINGS_LOCKED_ACTIVE_CYCLE`` | Network settings are locked while a cycle is active. |
-| ``NETWORK_SSID_PASSWORD_INVALID`` | Invalid network SSID or password. |
-| ``NOT_FOUND`` | The requested resource was not found. |
-| ``NO_SCALE_PROFILE`` | No scale profile is available to download. |
-| ``OTA_ACTION_INVALID`` | action must be start, stop, or delete. |
-| ``OTA_SERVER_STOPPING`` | The web server is restarting; retry shortly. |
-| ``PREFERRED_SCALE_CLEAR_BUSY`` | Control is busy; nothing was cleared. |
-| ``PREFERRED_SCALE_LOCKED_ACTIVE_CYCLE`` | The preferred scale cannot be changed while a cycle is active. |
-| ``PREFERRED_SCALE_MAC_INVALID`` | preferredScaleMac must be empty or a BLE address AA:BB:CC:DD:EE:FF. |
-| ``PREFERRED_SCALE_MAC_STRING`` | mac must be a string (empty clears the preferred scale). |
-| ``PREFERRED_SCALE_NAME_INVALID`` | name contains unsupported characters. |
-| ``PRESET_ACTION_UNKNOWN`` | Unknown preset action. |
-| ``PRESET_NAME_TOO_LONG`` | The preset name is too long. Shorten it: accents and non-Latin letters take up more room. |
-| ``PRESET_SAVE_FIELDS_REQUIRED`` | save requires at least one preset recipe field. |
-| ``PRESET_SAVE_FIELD_INVALID`` | save has an invalid preset recipe field. |
-| ``RELAY_INVALID`` | The companion's relay was refused. |
-| ``RESET_HISTORY_CLEAR_BUSY`` | Control is busy; reset history was not cleared. |
-| ``RESET_HISTORY_CONFIRMATION_REQUIRED`` | An explicit reset-history confirmation is required. |
-| ``RESET_HISTORY_NOT_CONFIRMED`` | Confirm reset-history clearing explicitly. |
-| ``SAVE_BUSY`` | Control is busy; nothing was saved. |
-| ``SCALE_FORGET_LOCKED_ACTIVE_CYCLE`` | The paired scale cannot be forgotten while a cycle is active. |
-| ``SCALE_JSON_BODY_REQUIRED`` | JSON body is required. |
-| ``SCALE_MAC_EMPTY_OR_BLE`` | mac must be empty or a BLE address AA:BB:CC:DD:EE:FF. |
-| ``SCALE_MAC_INVALID`` | mac must be a BLE address AA:BB:CC:DD:EE:FF. |
-| ``SCALE_MAC_STRING_REQUIRED`` | mac must be a string with the scale's BLE address. |
-| ``SCALE_NAME_LOCKED_ACTIVE_CYCLE`` | The scale name cannot be changed while a cycle is active. |
-| ``SCALE_NAME_RANGE`` | name must be 1-30 letters, digits, spaces, or hyphens (empty clears the friendly name). |
-| ``SCALE_NAME_SAVE_BUSY`` | Control is busy; the name was not saved. |
-| ``SCALE_PROFILE_BUSY`` | The scale profile is changing or already downloading. |
-| ``SCALE_PROFILE_CORRUPT`` | The saved scale profile failed its checksum. |
-| ``SCALE_PROFILE_UNCHANGED`` | Scale profile state was not changed. |
-| ``SCALE_SELECT_BUSY`` | Control is busy; nothing was selected. |
-| ``SCAN_FIELDS_INVALID`` | scanIntensity must be balanced, aggressive, or relaxed; enabled must be a boolean. |
-| ``SCAN_INTENSITY_UNCHANGED`` | Scan intensity was not changed. |
-| ``SETUP_ACTION_CONFIRM_ONLY`` | Confirm request must include only action="confirm". |
-| ``SETUP_ACTION_DISCARD_ONLY`` | Discard request must include only action="discard". |
-| ``SETUP_ACTION_FINISH_ONLY`` | Finish request must include only action="finish". |
-| ``SETUP_ACTION_FORGET_ONLY`` | Forget request must include only action="forget". |
-| ``SETUP_ACTION_INVALID`` | action must be "save", "forget", "confirm", "skip", "finish", "brew", or "discard". |
-| ``SETUP_ACTION_SKIP_ONLY`` | Skip request must include only action="skip". |
-| ``SETUP_APPLY_LIVE_ONLY`` | apply must be "live" when provided. |
-| ``SETUP_APPLY_LIVE_SETUP_ONLY`` | Live apply is available only from the setup network. |
-| ``SETUP_BREW_FIELDS_INVALID`` | brewByWeight must be a boolean, with a non-zero presetId only when true. |
-| ``SETUP_BREW_FIELDS_ONLY`` | Brew request accepts only action="brew" and the brewing choice. |
-| ``SETUP_BREW_SAVE_FAILED`` | Could not save the brewing choice. |
-| ``SETUP_BREW_SETUP_ONLY`` | The brewing choice is part of setup only while the firmware is off. |
-| ``SETUP_DHCP_NO_STATIC_FIELDS`` | DHCP save must not include static address fields. |
-| ``SETUP_NAME_INVALID`` | Device name must be 1-32 letters, digits, spaces, or hyphens, without a leading or trailing space or hyphen. |
-| ``SETUP_NAME_LENGTH`` | Save request name must be 1-32 characters. |
-| ``SETUP_NO_NETWORK_BREW`` | No setup network to save the brewing choice. |
-| ``SETUP_NO_NETWORK_DISCARD`` | No setup network to discard a test from. |
-| ``SETUP_NO_NETWORK_FINISH`` | No setup network to finish. |
-| ``SETUP_NO_NETWORK_SKIP`` | No setup network to skip. |
-| ``SETUP_NO_PENDING_CONFIG`` | No pending network configuration to confirm. |
-| ``SETUP_PASSWORD_OPEN_EMPTY`` | Open network password must be empty. |
-| ``SETUP_PASSWORD_REQUIRED`` | Choose your own device password before finishing setup. |
-| ``SETUP_PASSWORD_SAVED_OR_EMPTY`` | Wi-Fi password must be 8–63 characters, or empty to keep the saved password. |
-| ``SETUP_PASSWORD_SECURED`` | Wi-Fi password must be 8–63 characters for a secured network. |
-| ``SETUP_SAVE_FIELDS_REQUIRED`` | Save request requires action, ssid, password, open, wifiSleep, and ipMode. |
-| ``SETUP_SSID_LENGTH`` | SSID must be 1–32 characters. |
-| ``SETUP_STATIC_FIELDS_INVALID`` | Static IP save requires valid ip, netmask, gateway, and dns1. |
-| ``SETUP_STATIC_SUBNET_INVALID`` | Static IP, netmask, gateway, and DNS must be valid and on the same subnet (not 192.168.4.x). |
-| ``SHOT_REACT_TIMEOUT_FIELD_INVALID`` | shotReactTimeoutS must be 0 (compiled default) or an integer from 3 to 30. |
-| ``STATUS_BUSY`` | Status snapshot is busy; retry shortly. |
-| ``TASK_PROFILER_UNCHANGED`` | Task profiler state was not changed. |
-| ``TIMEZONE_ALREADY_SET`` | The time zone was already saved. |
-| ``TIMEZONE_ID_CHOOSE`` | Choose a supported IANA time zone. |
-| ``TIMEZONE_ID_INVALID`` | timezoneId must be a supported IANA zone name. |
-| ``TIME_SYNC_DISABLED`` | Time sync is unavailable while the firmware is disabled. |
-| ``UNKNOWN_ROUTE`` | Unknown API route. |
-| ``UNKNOWN_SCALE`` | mac is not a known scale. |
-| ``UNSUPPORTED_MACHINE`` | La Marzocco integration is not compiled in this firmware. |
-| ``WEBHOOK_CONFIG_SAVE_PENDING`` | Another webhook configuration save is still pending. |
-| ``WEBHOOK_REQUIRES_READY`` | Webhooks can be changed or tested only while Ready. |
-| ``WEBHOOK_SETTINGS_CHANGED_RETRY`` | Webhook settings changed; refresh and retry. |
-| ``WEBHOOK_UNAVAILABLE`` | The webhook worker is unavailable or its queue is full. |
-| ``WIFI_SCAN_BUSY`` | Control is busy; scan was not started. |
-| ``WIFI_SCAN_REQUIRES_READY`` | Wi-Fi scanning is available only while Ready. |
-| ``ZONE_DETECTION_REQUIRES_TIMEZONE_ID`` | Zone detection requires timezoneId. |
+| Reason                                   | `message` sentence                                                                                                         |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN_LOCKED`                           | Unlock Admin with the controller password first.                                                                           |
+| `BBW_ALGORITHM_INVALID`                  | bbwAlgorithm must be corridor.                                                                                             |
+| `BBW_ALPHA_BASELINE_INVALID`             | bbwAlphaBaseline must be 0.01–1.00 in steps of 0.01.                                                                       |
+| `BBW_LEARNING_READ_ONLY`                 | BBW learning state is read-only.                                                                                           |
+| `BULLSEYE_MELODY_TUNE_REQUIRED`          | The Bullseye melody needs a tune in RTTTL format.                                                                          |
+| `BULLSEYE_RTTTL_INVALID`                 | That tune isn't valid. Paste one in RTTTL format, with up to 250 notes.                                                    |
+| `BULLSEYE_STAGE_BUSY`                    | The controller is busy, so nothing changed. Try again in a moment.                                                         |
+| `BULLSEYE_TEST_BUSY`                     | The controller is busy, so nothing changed. Try again in a moment.                                                         |
+| `BULLSEYE_TEST_REQUEST_REQUIRED`         | A Bullseye RTTTL test request is required.                                                                                 |
+| `BULLSEYE_TEST_REQUIRES_READY`           | Wait until the machine is idle, then try again.                                                                            |
+| `CLOCK_SYNC_REQUIRES_IDLE`               | Wait until the machine is idle, then try again.                                                                            |
+| `CONFIG_BBW_RETARE_RELATION`             | Earliest weight stop must be at least 3 s longer than Late cup time.                                                       |
+| `CONFIG_BOOKOO_VOLUME_RANGE`             | Bookoo volume must be 0 (off) to 5, or 255 to leave the scale's volume unchanged.                                          |
+| `CONFIG_COMBINED_TARE_REQUIRES_AUTOTARE` | To use the Bookoo combined command, turn on Tare when the shot starts.                                                     |
+| `CONFIG_FAST_BEFORE_RULES`               | The shot time window must start at least 2 s after the earliest weight stop, end at least 1 s later, and use 0.5 s steps.  |
+| `CONFIG_FAST_MARGIN_RULES`               | Extra yield for fast shots must be 0.5 to 25.5 g, at most half of the target, and keep the target plus extra within 200 g. |
+| `CONFIG_FAST_RAMP_STEPS`                 | Fast transition must be from 0 to 25.5 s in 0.5 s steps.                                                                   |
+| `CONFIG_FIELDS_INVALID`                  | Config must be a JSON object with known fields and correct types.                                                          |
+| `CONFIG_DRIP_WAIT_RELATION`              | Maximum drip wait must be from 5 to 25 s and at least the minimum drip wait.                                               |
+| `CONFIG_INVALID`                         | Invalid configuration.                                                                                                     |
+| `CONFIG_LOCKED_DURING_ACTIVE_CYCLE`      | You can change this once the shot ends.                                                                                    |
+| `CONFIG_NTP_CUSTOM_INVALID`              | The custom NTP server can have only letters, digits, dots and hyphens, up to 63 characters.                                |
+| `CONFIG_PADDLE_REMINDER_RELATION`        | Paddle reminder limit must be from 1 to 60 min and at least the reminder interval.                                         |
+| `CONFIG_PATCH_EMPTY`                     | Config patch must include at least one setting field.                                                                      |
+| `CONFIG_RETARE_STABILITY_RELATION`       | Stable time is too long. Lower it, or raise the samples or the gap between them.                                           |
+| `CONFIG_REVISION_STALE`                  | These settings changed on another screen. Reload and try again.                                                            |
+| `CONFIG_SCALE_LOSS_WINDOW`               | The scale-loss stop time must be empty or between the earliest weight stop and the max shot time.                          |
+| `CONFIG_SHOT_REACT_TIMEOUT_RANGE`        | Shot reaction timeout must be 0 (compiled default) or from 3 to 30 s.                                                      |
+| `CONFIG_SLOW_AFTER_RULES`                | The shot time window must end at least 1 s before the max shot time, in 0.5 s steps.                                       |
+| `CONFIG_SLOW_MARGIN_RULES`               | Less yield for slow shots must be 0.5 to 25.5 g and leave at least 5 g.                                                    |
+| `CONFIG_SLOW_RAMP_STEPS`                 | Slow transition must be from 0 to 25.5 s in 0.5 s steps.                                                                   |
+| `CONFIG_TIMING_RELATION`                 | Rinse, late cup and earliest weight stop times can't be longer than Max shot time.                                         |
+| `CONFIG_WEIGHT_OFFSET_INTERNAL`          | The internal offset isn't valid, and it can't be changed from the Web UI.                                                  |
+| `DATE_TIME_DISABLED`                     | You can't change the date and time while Open Brew by Weight is off.                                                       |
+| `FACTORY_RESET_BUSY`                     | The controller is busy, so nothing changed. Try again in a moment.                                                         |
+| `FACTORY_RESET_CONFIRMATION_REQUIRED`    | An explicit factory-reset confirmation is required.                                                                        |
+| `FACTORY_RESET_NOT_CONFIRMED`            | The factory reset wasn't explicitly confirmed.                                                                             |
+| `FACTORY_RESET_REQUIRES_IDLE`            | Wait until the machine is idle, then try again.                                                                            |
+| `FIRMWARE_MODE_REQUIRES_IDLE`            | Wait until the machine is idle, then try again.                                                                            |
+| `FIRMWARE_MODE_SAVE_FAILED`              | Couldn't save the firmware mode. Try again.                                                                                |
+| `HOST_NOT_ALLOWED`                       | Open the controller by its IP address or its .local name.                                                                  |
+| `INVALID_LA_MARZOCCO_CONFIG`             | Some La Marzocco settings aren't valid. Check them and try again.                                                          |
+| `INVALID_WEBHOOK`                        | Use an http:// address without a user name or password in it. HTTPS isn't supported.                                       |
+| `JSON_TOO_LARGE`                         | JSON too large for device buffer                                                                                           |
+| `LA_MARZOCCO_PRESET_STEAM_INVALID`       | laMarzoccoSteamEnabled must be true or false, and laMarzoccoSteamLevel 1, 2 or 3.                                          |
+| `LA_MARZOCCO_PRESET_TARGET_RANGE`        | That temperature is outside the range your machine accepts.                                                                |
+| `LA_MARZOCCO_PRESET_TARGET_UNSUPPORTED`  | This version can't change the machine settings in presets.                                                                 |
+| `LA_MARZOCCO_ACTION_FIELDS_INVALID`      | action is required and all fields must be known.                                                                           |
+| `LA_MARZOCCO_ACTION_UNKNOWN`             | Unknown La Marzocco action.                                                                                                |
+| `LA_MARZOCCO_BOUNDED_JSON_REQUIRED`      | A bounded La Marzocco JSON request is required.                                                                            |
+| `LA_MARZOCCO_BUSY`                       | La Marzocco is busy with another change. Try again in a moment.                                                            |
+| `LA_MARZOCCO_CHANGE_PENDING`             | Your last change is still being saved. Try again in a moment.                                                              |
+| `LA_MARZOCCO_CONNECT_FIELDS_ONLY`        | connect requires only username and password.                                                                               |
+| `LA_MARZOCCO_NOT_READY`                  | Sign in to La Marzocco and choose a machine first.                                                                         |
+| `LA_MARZOCCO_POWER_FIELDS_REQUIRED`      | power requires only the boolean on.                                                                                        |
+| `LA_MARZOCCO_READONLY_ACTIONS`           | disconnect, refresh, relist, and acceptPolicy don't accept setting fields.                                                 |
+| `LA_MARZOCCO_REQUIRES_READY`             | Wait until the machine is idle, then try again.                                                                            |
+| `LA_MARZOCCO_SAVE_BUSY`                  | The controller is busy, so nothing changed. Try again in a moment.                                                         |
+| `LA_MARZOCCO_SAVE_FIELDS_REQUIRED`       | save requires a selected machine and at least one valid machine option.                                                    |
+| `LA_MARZOCCO_SELECT_FIELDS_REQUIRED`     | select requires serial and all machine options.                                                                            |
+| `LA_MARZOCCO_SELECT_MACHINE_UNKNOWN`     | Select a machine returned by the latest account connection.                                                                |
+| `LA_MARZOCCO_STA_REQUIRED`               | Connect the controller to your home Wi-Fi first.                                                                           |
+| `MACHINE_POWER_DISABLED`                 | To turn the machine on or off here, allow it in Admin → Machine control.                                                   |
+| `MACHINE_POWER_REQUIRES_READY`           | Wait until the machine is idle, then try again.                                                                            |
+| `MAHLKONIG_ACTION_INVALID`               | action must be pair, cancel, pairing_id (with pairingId), release, trust, or forget.                                       |
+| `MAHLKONIG_BODY_TOO_LARGE`               | A grinder request body is at most 1024 bytes.                                                                              |
+| `MAHLKONIG_HOST_INVALID`                 | pair needs host, the grinder's IPv4 address without leading zeros, or a host name. Other actions take none.                |
+| `MAHLKONIG_NOT_READY`                    | Choose an E65 or E80 grinder and enter its address first.                                                                  |
+| `MAHLKONIG_OFF`                          | The Mahlkönig integration is off in Admin → Integrations.                                                                  |
+| `MAHLKONIG_PAIRING_ID_INVALID`           | pairingId must be the number the grinder shows, from 1 to 4294967295.                                                      |
+| `MAHLKONIG_PEER`                         | Grinder requests must come from the local network and not from a browser.                                                  |
+| `NETWORK_SETTINGS_CHANGED_RETRY`         | These settings changed on another screen. Reload and try again.                                                            |
+| `NETWORK_SETTINGS_LOCKED_ACTIVE_CYCLE`   | You can change this once the shot ends.                                                                                    |
+| `NETWORK_SSID_PASSWORD_INVALID`          | Check the network name and the password.                                                                                   |
+| `NOT_FOUND`                              | The controller doesn't have what was asked for.                                                                            |
+| `NO_SCALE_PROFILE`                       | No scale profile is available to download.                                                                                 |
+| `OTA_ACTION_INVALID`                     | action must be start, stop, or delete.                                                                                     |
+| `OTA_SERVER_STOPPING`                    | The web server is restarting. Try again in a moment.                                                                       |
+| `PREFERRED_SCALE_CLEAR_BUSY`             | The controller is busy, so nothing changed. Try again in a moment.                                                         |
+| `PREFERRED_SCALE_LOCKED_ACTIVE_CYCLE`    | You can change this once the shot ends.                                                                                    |
+| `PREFERRED_SCALE_MAC_INVALID`            | preferredScaleMac must be empty or a BLE address AA:BB:CC:DD:EE:FF.                                                        |
+| `PREFERRED_SCALE_MAC_STRING`             | mac must be a string (empty clears the preferred scale).                                                                   |
+| `PREFERRED_SCALE_NAME_INVALID`           | name contains unsupported characters.                                                                                      |
+| `PRESET_ACTION_UNKNOWN`                  | Unknown preset action.                                                                                                     |
+| `PRESET_NAME_TOO_LONG`                   | The preset name is too long. Shorten it: accents and non-Latin letters take up more room.                                  |
+| `PRESET_SAVE_FIELDS_REQUIRED`            | save requires at least one preset recipe field.                                                                            |
+| `PRESET_SAVE_FIELD_INVALID`              | save has an invalid preset recipe field.                                                                                   |
+| `RELAY_INVALID`                          | The companion's relay was refused.                                                                                         |
+| `RESET_HISTORY_CLEAR_BUSY`               | The controller is busy, so nothing changed. Try again in a moment.                                                         |
+| `RESET_HISTORY_CONFIRMATION_REQUIRED`    | An explicit reset-history confirmation is required.                                                                        |
+| `RESET_HISTORY_NOT_CONFIRMED`            | Confirm reset-history clearing explicitly.                                                                                 |
+| `SAVE_BUSY`                              | The controller is busy, so nothing changed. Try again in a moment.                                                         |
+| `SCALE_FORGET_LOCKED_ACTIVE_CYCLE`       | You can change this once the shot ends.                                                                                    |
+| `SCALE_JSON_BODY_REQUIRED`               | JSON body is required.                                                                                                     |
+| `SCALE_MAC_EMPTY_OR_BLE`                 | mac must be empty or a BLE address AA:BB:CC:DD:EE:FF.                                                                      |
+| `SCALE_MAC_INVALID`                      | mac must be a BLE address AA:BB:CC:DD:EE:FF.                                                                               |
+| `SCALE_MAC_STRING_REQUIRED`              | mac must be a string with the scale's BLE address.                                                                         |
+| `SCALE_NAME_LOCKED_ACTIVE_CYCLE`         | You can change this once the shot ends.                                                                                    |
+| `SCALE_NAME_RANGE`                       | name must be 1-30 letters, digits, spaces, or hyphens (empty clears the friendly name).                                    |
+| `SCALE_NAME_SAVE_BUSY`                   | The controller is busy, so nothing changed. Try again in a moment.                                                         |
+| `SCALE_PROFILE_BUSY`                     | The scale profile is changing or already downloading.                                                                      |
+| `SCALE_PROFILE_CORRUPT`                  | The saved scale profile failed its checksum.                                                                               |
+| `SCALE_PROFILE_UNCHANGED`                | The scale recording didn't change. Try again.                                                                              |
+| `SCALE_SELECT_BUSY`                      | The controller is busy, so nothing changed. Try again in a moment.                                                         |
+| `SCAN_FIELDS_INVALID`                    | scanIntensity must be balanced, aggressive, or relaxed. enabled must be a boolean.                                         |
+| `SCAN_INTENSITY_UNCHANGED`               | The Bluetooth search setting didn't change. Try again.                                                                     |
+| `SETUP_ACTION_CONFIRM_ONLY`              | Confirm request must include only action="confirm".                                                                        |
+| `SETUP_ACTION_DISCARD_ONLY`              | Discard request must include only action="discard".                                                                        |
+| `SETUP_ACTION_FINISH_ONLY`               | Finish request must include only action="finish".                                                                          |
+| `SETUP_ACTION_FORGET_ONLY`               | Forget request must include only action="forget".                                                                          |
+| `SETUP_ACTION_INVALID`                   | action must be "save", "forget", "confirm", "skip", "finish", "brew", or "discard".                                        |
+| `SETUP_ACTION_SKIP_ONLY`                 | Skip request must include only action="skip".                                                                              |
+| `SETUP_APPLY_LIVE_ONLY`                  | apply must be "live" when provided.                                                                                        |
+| `SETUP_APPLY_LIVE_SETUP_ONLY`            | Live apply is available only from the setup network.                                                                       |
+| `SETUP_BREW_FIELDS_INVALID`              | brewByWeight must be a boolean, with a non-zero presetId only when true.                                                   |
+| `SETUP_BREW_FIELDS_ONLY`                 | Brew request accepts only action="brew" and the brewing choice.                                                            |
+| `SETUP_BREW_SAVE_FAILED`                 | Couldn't save how you want to brew. Try again.                                                                             |
+| `SETUP_BREW_SETUP_ONLY`                  | The brewing choice is part of setup only while the firmware is off.                                                        |
+| `SETUP_DHCP_NO_STATIC_FIELDS`            | DHCP save must not include static address fields.                                                                          |
+| `SETUP_NAME_INVALID`                     | Use 1 to 32 letters, numbers, spaces or hyphens, without accents. It can't start or end with a space or a hyphen.          |
+| `SETUP_NAME_LENGTH`                      | Save request name must be 1-32 characters.                                                                                 |
+| `SETUP_NO_NETWORK_BREW`                  | No setup network to save the brewing choice.                                                                               |
+| `SETUP_NO_NETWORK_DISCARD`               | No setup network to discard a test from.                                                                                   |
+| `SETUP_NO_NETWORK_FINISH`                | No setup network to finish.                                                                                                |
+| `SETUP_NO_NETWORK_SKIP`                  | No setup network to skip.                                                                                                  |
+| `SETUP_NO_PENDING_CONFIG`                | No pending network configuration to confirm.                                                                               |
+| `SETUP_PASSWORD_OPEN_EMPTY`              | Open network password must be empty.                                                                                       |
+| `SETUP_PASSWORD_REQUIRED`                | Choose your own controller password before finishing setup.                                                                |
+| `SETUP_PASSWORD_SAVED_OR_EMPTY`          | Wi-Fi password must be 8–63 characters, or empty to keep the saved password.                                               |
+| `SETUP_PASSWORD_SECURED`                 | Wi-Fi password must be 8–63 characters for a secured network.                                                              |
+| `SETUP_SAVE_FIELDS_REQUIRED`             | Save request requires action, ssid, password, open, wifiSleep, and ipMode.                                                 |
+| `SETUP_SSID_LENGTH`                      | SSID must be 1–32 characters.                                                                                              |
+| `SETUP_STATIC_FIELDS_INVALID`            | Static IP save requires valid ip, netmask, gateway, and dns1.                                                              |
+| `SETUP_STATIC_SUBNET_INVALID`            | Static IP, netmask, gateway, and DNS must be valid and on the same subnet (not 192.168.4.x).                               |
+| `SHOT_REACT_TIMEOUT_FIELD_INVALID`       | shotReactTimeoutS must be 0 (compiled default) or an integer from 3 to 30.                                                 |
+| `STATUS_BUSY`                            | The controller is busy. Try again in a moment.                                                                             |
+| `TASK_PROFILER_UNCHANGED`                | The task profiler didn't change. Try again.                                                                                |
+| `TIMEZONE_ALREADY_SET`                   | The time zone was already saved.                                                                                           |
+| `TIMEZONE_ID_CHOOSE`                     | Choose a supported IANA time zone.                                                                                         |
+| `TIMEZONE_ID_INVALID`                    | timezoneId must be a supported IANA zone name.                                                                             |
+| `TIME_SYNC_DISABLED`                     | You can't set the clock while Open Brew by Weight is off.                                                                  |
+| `UNKNOWN_ROUTE`                          | Unknown API route.                                                                                                         |
+| `UNKNOWN_SCALE`                          | mac isn't a known scale.                                                                                                   |
+| `UNSUPPORTED_MACHINE`                    | This version doesn't include La Marzocco.                                                                                  |
+| `WEBHOOK_CONFIG_SAVE_PENDING`            | Your last change is still being saved. Try again in a moment.                                                              |
+| `WEBHOOK_REQUIRES_READY`                 | Wait until the machine is idle, then try again.                                                                            |
+| `WEBHOOK_SETTINGS_CHANGED_RETRY`         | These settings changed on another screen. Reload and try again.                                                            |
+| `WEBHOOK_UNAVAILABLE`                    | The webhook worker is unavailable or its queue is full.                                                                    |
+| `WIFI_SCAN_BUSY`                         | The controller is busy, so nothing changed. Try again in a moment.                                                         |
+| `WIFI_SCAN_REQUIRES_READY`               | Wait until the machine is idle, then try again.                                                                            |
+| `ZONE_DETECTION_REQUIRES_TIMEZONE_ID`    | Zone detection requires timezoneId.                                                                                        |
+
 #### Companion pairing and relay
 
-| Reason | `message` sentence |
-| --- | --- |
-| ``ALREADY_PAIRED`` | This controller is already paired with a companion. |
-| ``AUTH_FIELDS_INVALID`` | The request fields are invalid. |
-| ``COMPANION_AUTH`` | The relay handshake did not authenticate. |
-| ``COMPANION_BUSY`` | Another companion link is being opened. |
-| ``COMPANION_CODE_DENIED`` | Three wrong codes: the request was denied. |
-| ``COMPANION_CODE_MISMATCH`` | That is not the code the companion shows. |
-| ``COMPANION_CODE`` | Enter the six-digit code the companion shows. |
-| ``COMPANION_ID_INVALID`` | The id is invalid. |
-| ``COMPANION_IGNORED`` | This companion was ignored on this controller. |
-| ``COMPANION_MEMORY`` | The controller has no memory for a companion link right now. |
-| ``COMPANION_NOT_PAIRED_WITH_PEER`` | This controller is not paired with this companion. |
-| ``COMPANION_NOT_PAIRED`` | This controller is not paired with a companion. |
-| ``COMPANION_PEER`` | Companions connect only from the local network. |
-| ``PAIRING_BUSY`` | Another companion's request is waiting. |
-| ``PAIRING_FIELDS_INVALID`` | The pairing request fields are invalid. |
-| ``PAIRING_KEY_MISMATCH`` | The key does not match an open pairing request. |
-| ``PAIRING_LOCAL_NETWORK_ONLY`` | Companions pair only from the local network. |
-| ``PAIRING_NOT_PENDING`` | No companion request is waiting. |
-| ``PAIRING_NOT_READY`` | The controller is still preparing this request. |
-| ``PAIRING_RATE_LIMITED`` | Wait a few seconds before asking again. |
-| ``RELAY_CONTENT_TYPE_REQUIRED`` | Send the relay request as application/json. |
-| ``RELAY_FIELDS_INVALID`` | The relay request fields are invalid. |
-| ``RELAY_LOCAL_NETWORK_ONLY`` | Companions relay only from the local network. |
-| ``UNKNOWN_COMPANION_ACTION`` | Unknown companion action. |
-| ``UNSUPPORTED_MEDIA_TYPE`` | Send the pairing request as application/json. |
+| Reason                           | `message` sentence                                           |
+| -------------------------------- | ------------------------------------------------------------ |
+| `ALREADY_PAIRED`                 | This controller is already paired with a companion.          |
+| `AUTH_FIELDS_INVALID`            | The request fields are invalid.                              |
+| `COMPANION_AUTH`                 | The relay handshake didn't authenticate.                     |
+| `COMPANION_BUSY`                 | Another companion link is being opened.                      |
+| `COMPANION_CODE_DENIED`          | Three wrong codes: the request was denied.                   |
+| `COMPANION_CODE_MISMATCH`        | That isn't the code the companion shows.                     |
+| `COMPANION_CODE`                 | Enter the six-digit code the companion shows.                |
+| `COMPANION_ID_INVALID`           | The id is invalid.                                           |
+| `COMPANION_IGNORED`              | This companion was ignored on this controller.               |
+| `COMPANION_MEMORY`               | The controller has no memory for a companion link right now. |
+| `COMPANION_NOT_PAIRED_WITH_PEER` | This controller isn't paired with this companion.            |
+| `COMPANION_NOT_PAIRED`           | This controller isn't paired with a companion.               |
+| `COMPANION_PEER`                 | Companions connect only from the local network.              |
+| `PAIRING_BUSY`                   | Another companion's request is waiting.                      |
+| `PAIRING_FIELDS_INVALID`         | The pairing request fields are invalid.                      |
+| `PAIRING_KEY_MISMATCH`           | The key doesn't match an open pairing request.               |
+| `PAIRING_LOCAL_NETWORK_ONLY`     | Companions pair only from the local network.                 |
+| `PAIRING_NOT_PENDING`            | No companion request is waiting.                             |
+| `PAIRING_NOT_READY`              | The controller is still preparing this request.              |
+| `PAIRING_RATE_LIMITED`           | Wait a few seconds before asking again.                      |
+| `RELAY_CONTENT_TYPE_REQUIRED`    | Send the relay request as application/json.                  |
+| `RELAY_FIELDS_INVALID`           | The relay request fields are invalid.                        |
+| `RELAY_LOCAL_NETWORK_ONLY`       | Companions relay only from the local network.                |
+| `UNKNOWN_COMPANION_ACTION`       | Unknown companion action.                                    |
+| `UNSUPPORTED_MEDIA_TYPE`         | Send the pairing request as application/json.                |
 
 #### The public integration routes
 
-| Reason | `message` sentence |
-| --- | --- |
-| ``ACCESS_PAIRING_BUSY`` | Another pairing request is open. Try again shortly. |
-| ``AUTH_REQUIRED`` | Sign in with the device password. |
-| ``BOUNDED_JSON_REQUIRED`` | A bounded JSON request is required. |
-| ``CONTROLLER_AUTH_NOT_REQUIRED`` | This controller does not ask for a password. |
-| ``CORRELATION_ID_INVALID`` | correlationId must be 1-64 URL-safe characters. |
-| ``EMPTY_BOUNDED_JSON_REQUIRED`` | An empty bounded JSON object is required. |
-| ``INTEGRATION_AUTH_REQUIRED`` | Connect with the device password or approve this request in the Web UI. |
-| ``INTEGRATION_SNAPSHOT_OVERFLOW`` | The integration snapshot exceeded its fixed buffer. |
-| ``LAST_SHOT_OVERFLOW`` | The last shot exceeded its fixed buffer. |
-| ``PRESETS_LOCKED_ACTIVE_CYCLE`` | Presets are locked while a cycle is active. |
-| ``PRESET_CHANGE_BUSY`` | Control is busy; the preset was not changed. |
-| ``PRESET_ID_INVALID`` | id must be a non-zero preset ID. |
-| ``PRESET_NOT_FOUND`` | The requested preset does not exist. |
-| ``PRESET_SNAPSHOT_OVERFLOW`` | The preset snapshot exceeded its fixed buffer. |
-| ``PRESET_UPDATE_PENDING`` | Another preset update is pending. |
-| ``QUICK_SETTINGS_BOUNDED_JSON_REQUIRED`` | A bounded Quick Settings JSON request is required. |
-| ``QUICK_SETTINGS_BUSY`` | Control is busy; Quick Settings were not changed. |
-| ``QUICK_SETTINGS_CHANGED_RETRY`` | Quick Settings changed; refresh and retry. |
-| ``QUICK_SETTINGS_FIELDS_INVALID`` | Provide baseRevision and one or more valid Quick Settings fields, or revertAfter or revertNow alone. |
-| ``QUICK_SETTINGS_LOCKED_ACTIVE_CYCLE`` | Quick Settings are locked while a cycle is active. |
-| ``RESTART_QUEUE_BUSY`` | Control is busy; restart was not queued. |
-| ``RESTART_REQUIRES_EMPTY_OBJECT`` | Restart requires an empty JSON object. |
-| ``SETTINGS_UPDATE_PENDING`` | Another settings update is pending. |
-| ``SHOT_CURVE_BUSY`` | The last shot's curve is not loaded yet; retry shortly. |
-| ``SHOT_STORAGE_BUSY`` | The controller is busy (a shot, a rinse or the scale); try again shortly. |
-| ``STATS_HEADER_OVERFLOW`` | The stats charts exceeded their fixed buffer. |
-| ``STATS_QUERY_INVALID`` | window must be 10, 25, 50 or 100 and preset a preset ID from 0 (All) to 255. |
-| ``UNKNOWN_INTEGRATION_ROUTE`` | Unknown integration API route. |
-| ``WEBHOOK_BOUNDED_JSON_REQUIRED`` | A bounded webhook JSON request is required. |
-| ``WEBHOOK_CONFIG_INVALID`` | A valid bounded http:// webhook configuration is required. |
-| ``WEBHOOK_SAVE_BUSY`` | Control is busy; webhook settings were not saved. |
-| ``WEBHOOK_SETTINGS_LOCKED_ACTIVE_CYCLE`` | Webhook settings are locked while a cycle is active. |
-| ``WEBHOOK_STATUS_OVERFLOW`` | The webhook status exceeded its fixed buffer. |
-| ``WEBHOOK_TEST_NOT_QUEUED`` | The test event could not be queued. |
-| ``WEBHOOK_UPDATE_PENDING`` | Another webhook update is pending. |
+| Reason                                 | `message` sentence                                                                                   |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `ACCESS_PAIRING_BUSY`                  | Another pairing request is open. Try again shortly.                                                  |
+| `AUTH_REQUIRED`                        | Sign in with the controller password.                                                                |
+| `BOUNDED_JSON_REQUIRED`                | A bounded JSON request is required.                                                                  |
+| `CONTROLLER_AUTH_NOT_REQUIRED`         | This controller doesn't ask for a password.                                                          |
+| `CORRELATION_ID_INVALID`               | correlationId must be 1-64 URL-safe characters.                                                      |
+| `EMPTY_BOUNDED_JSON_REQUIRED`          | An empty bounded JSON object is required.                                                            |
+| `INTEGRATION_AUTH_REQUIRED`            | Connect with the controller password or approve this request in the Web UI.                          |
+| `INTEGRATION_SNAPSHOT_OVERFLOW`        | The integration snapshot exceeded its fixed buffer.                                                  |
+| `LAST_SHOT_OVERFLOW`                   | The last shot exceeded its fixed buffer.                                                             |
+| `PRESETS_LOCKED_ACTIVE_CYCLE`          | You can change this once the shot ends.                                                              |
+| `PRESET_CHANGE_BUSY`                   | The controller is busy, so nothing changed. Try again in a moment.                                   |
+| `PRESET_ID_INVALID`                    | id must be a non-zero preset ID.                                                                     |
+| `PRESET_NOT_FOUND`                     | That preset doesn't exist anymore.                                                                   |
+| `PRESET_SNAPSHOT_OVERFLOW`             | The preset snapshot exceeded its fixed buffer.                                                       |
+| `PRESET_UPDATE_PENDING`                | Your last change is still being saved. Try again in a moment.                                        |
+| `QUICK_SETTINGS_BOUNDED_JSON_REQUIRED` | A bounded Quick Settings JSON request is required.                                                   |
+| `QUICK_SETTINGS_BUSY`                  | The controller is busy, so nothing changed. Try again in a moment.                                   |
+| `QUICK_SETTINGS_CHANGED_RETRY`         | These settings changed on another screen. Reload and try again.                                      |
+| `QUICK_SETTINGS_FIELDS_INVALID`        | Provide baseRevision and one or more valid Quick Settings fields, or revertAfter or revertNow alone. |
+| `QUICK_SETTINGS_LOCKED_ACTIVE_CYCLE`   | You can change this once the shot ends.                                                              |
+| `RESTART_QUEUE_BUSY`                   | The controller is busy, so nothing changed. Try again in a moment.                                   |
+| `RESTART_REQUIRES_EMPTY_OBJECT`        | Restart requires an empty JSON object.                                                               |
+| `SETTINGS_UPDATE_PENDING`              | Your last change is still being saved. Try again in a moment.                                        |
+| `SHOT_CURVE_BUSY`                      | The last shot's curve is still loading. Try again in a moment.                                       |
+| `SHOT_STORAGE_BUSY`                    | The controller is busy with a shot, a rinse or the scale. Try again in a moment.                     |
+| `STATS_HEADER_OVERFLOW`                | The stats charts exceeded their fixed buffer.                                                        |
+| `STATS_QUERY_INVALID`                  | window must be 10, 25, 50 or 100 and preset a preset ID from 0 (All) to 255.                         |
+| `UNKNOWN_INTEGRATION_ROUTE`            | Unknown integration API route.                                                                       |
+| `WEBHOOK_BOUNDED_JSON_REQUIRED`        | A bounded webhook JSON request is required.                                                          |
+| `WEBHOOK_CONFIG_INVALID`               | A valid bounded http:// webhook configuration is required.                                           |
+| `WEBHOOK_SAVE_BUSY`                    | The controller is busy, so nothing changed. Try again in a moment.                                   |
+| `WEBHOOK_SETTINGS_LOCKED_ACTIVE_CYCLE` | You can change this once the shot ends.                                                              |
+| `WEBHOOK_STATUS_OVERFLOW`              | The webhook status exceeded its fixed buffer.                                                        |
+| `WEBHOOK_TEST_NOT_QUEUED`              | Couldn't send the test message. Try again.                                                           |
+| `WEBHOOK_UPDATE_PENDING`               | Your last change is still being saved. Try again in a moment.                                        |
 
 #### Firmware updates (OTA)
 
-| Reason | `message` sentence |
-| --- | --- |
-| ``ARCH_MISMATCH`` | This image targets a different architecture, hardware profile, or machine profile. |
-| ``BAD_IMAGE`` | This file is not an ESP32-S3 application image. |
-| ``BAD_LENGTH`` | The upload is too small to be a firmware image. |
-| ``BUSY`` | Another firmware update is already running. |
-| ``COMMIT_FAILED`` | The bootloader refused the staged image. Nothing was changed. |
-| ``DEVICE_PASSWORD_OR_UNLOCK_REQUIRED`` | Send the device password, or unlock administration first. |
-| ``DOWNGRADE`` | This image is older than the running firmware. |
-| ``INTERNAL`` | This firmware cannot verify updates. Reflash over USB. |
-| ``NOTHING_STAGED`` | Upload and verify a firmware image first. |
-| ``NO_IDENTITY`` | The running firmware has no complete hardware and machine identity, so no image can be checked against it. Reflash once over USB before using Wi-Fi updates again. |
-| ``NO_MEMORY`` | Not enough memory to receive a firmware image right now. |
-| ``NO_TAG`` | This image is not an Open Brew by Weight build. |
-| ``OK`` | The firmware image was verified. |
-| ``OTA_ALREADY_FLASHED`` | A new firmware image is already flashed. Restart the controller to start it. |
-| ``OTA_FLASHED_WAITING_RESTART`` | The flashed image is already waiting for the restart. |
-| ``OTA_FLASH_REQUIRES_READY`` | Stop the cycle and wait for Ready before flashing. |
-| ``OTA_IMAGE_FLASHED_RESTART`` | The image is flashed. Restart the controller to use it. |
-| ``OTA_IMAGE_IDENTITY_FIELDS_INVALID`` | size, sha256, arch, hardware, machine, version, and transferId must identify one image. |
-| ``OTA_INVALID_RANGE`` | Range headers must agree; offsets and non-final lengths must be aligned to 4096 bytes. |
-| ``OTA_JOURNAL_FAILED`` | The OTA recovery journal could not be saved. Check Diagnostic → NVS; the running firmware was not replaced. |
-| ``OTA_OFFSET_MISMATCH`` | This range is not the next confirmed firmware range. |
-| ``OTA_PATCH_RANGE_MISMATCH`` | PATCH must contain matching offset, length, and Content-Range headers. |
-| ``OTA_RANGE_NOT_IN_SESSION`` | This range does not belong to the active OTA session. |
-| ``OTA_RESTART_PENDING`` | A firmware image is already flashed and waiting for restart. |
-| ``OTA_SESSION_CONFLICT`` | Another firmware transfer owns the update slot. Abort it before choosing another image. |
-| ``OTA_SESSION_CREATE_FIRST`` | Create /api/v1/ota/session, then upload PATCH ranges. |
-| ``OTA_SESSION_EXPIRED`` | The inactive firmware transfer expired. Create a new session. |
-| ``OTA_SESSION_IDENTITY_MISMATCH`` | The transfer identity does not match the declared image. |
-| ``OTA_SESSION_IDENTITY_REQUIRED`` | A JSON OTA session identity is required. |
-| ``OTA_SHA256_MISMATCH`` | The received firmware does not match its declared SHA-256. |
-| ``OTA_UPDATE_REQUIRES_READY`` | Stop the cycle and wait for Ready before updating firmware. |
-| ``PENDING_VERIFY`` | The running firmware awaits boot confirmation. Check confirmBlockReason and confirmLastError in OTA status. |
-| ``RECEIVE_FAILED`` | The upload was interrupted. Resume this session from nextOffset; the accepted firmware prefix was preserved. |
-| ``SAFETY_LOST`` | The paddle moved or a shot started during the upload, so the update was cancelled. The verified image was not kept. |
-| ``SESSION_REQUIRED`` | Create an OTA session before sending image ranges. |
-| ``TOO_LARGE`` | The firmware image does not fit in the update slot. |
-| ``UNAVAILABLE`` | This controller has no second firmware slot, so it cannot be updated over Wi-Fi. |
-| ``UNKNOWN`` | The firmware update failed. |
-| ``VERIFY_FAILED`` | The uploaded image failed its checksum. Nothing was flashed. |
-| ``WRITE_FAILED`` | The update slot could not be written. The running firmware was not touched. |
+| Reason                               | `message` sentence                                                                                                     |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `ARCH_MISMATCH`                      | This file is for a different machine or board. Choose the one for yours.                                               |
+| `BAD_IMAGE`                          | This isn't a firmware file for the controller. Choose the file for your machine that ends in -ota.bin.                 |
+| `BAD_LENGTH`                         | This file is too small to be a firmware update.                                                                        |
+| `BUSY`                               | Another firmware update is already running.                                                                            |
+| `COMMIT_FAILED`                      | Couldn't install the update. Your current version is still running.                                                    |
+| `DEVICE_PASSWORD_OR_UNLOCK_REQUIRED` | Unlock Admin with the controller password first.                                                                       |
+| `DOWNGRADE`                          | This file is older than the version on the controller.                                                                 |
+| `INTERNAL`                           | This version can't check updates. Install the new one over USB.                                                        |
+| `NOTHING_STAGED`                     | Upload a firmware file first.                                                                                          |
+| `NO_IDENTITY`                        | This controller can't tell which updates are made for it. Update it once over USB.                                     |
+| `NO_MEMORY`                          | The controller doesn't have enough memory for the update right now. Restart it and try again.                          |
+| `NO_TAG`                             | This isn't an Open Brew by Weight firmware file.                                                                       |
+| `OK`                                 | The update is uploaded and checked.                                                                                    |
+| `OTA_ALREADY_FLASHED`                | An update is already installed. Restart the controller to use it.                                                      |
+| `OTA_FLASHED_WAITING_RESTART`        | An update is already installed. Restart the controller to use it.                                                      |
+| `OTA_FLASH_REQUIRES_READY`           | Wait until the machine is idle, then try again.                                                                        |
+| `OTA_IMAGE_FLASHED_RESTART`          | The update is installed. Restart the controller to use it.                                                             |
+| `OTA_IMAGE_IDENTITY_FIELDS_INVALID`  | size, sha256, arch, hardware, machine, version, and transferId must identify one image.                                |
+| `OTA_INVALID_RANGE`                  | Range headers must agree. Offsets and non-final lengths must be aligned to 4096 bytes.                                 |
+| `OTA_JOURNAL_FAILED`                 | Couldn't start the update. Your current version is still running. Try again, and check Diagnostic if it keeps failing. |
+| `OTA_OFFSET_MISMATCH`                | The upload didn't finish. Reload this page and try again.                                                              |
+| `OTA_PATCH_RANGE_MISMATCH`           | PATCH must contain matching offset, length, and Content-Range headers.                                                 |
+| `OTA_RANGE_NOT_IN_SESSION`           | The upload didn't finish. Reload this page and try again.                                                              |
+| `OTA_RESTART_PENDING`                | An update is already installed. Restart the controller to use it.                                                      |
+| `OTA_SESSION_CONFLICT`               | Another update is already in progress. Discard it to upload a different file.                                          |
+| `OTA_SESSION_CREATE_FIRST`           | Create /api/v1/ota/session, then upload PATCH ranges.                                                                  |
+| `OTA_SESSION_EXPIRED`                | The upload didn't finish. Reload this page and try again.                                                              |
+| `OTA_SESSION_IDENTITY_MISMATCH`      | The upload didn't finish. Reload this page and try again.                                                              |
+| `OTA_SESSION_IDENTITY_REQUIRED`      | A JSON OTA session identity is required.                                                                               |
+| `OTA_SHA256_MISMATCH`                | The file was damaged during the upload, so nothing was installed. Try again.                                           |
+| `OTA_UPDATE_REQUIRES_READY`          | Wait until the machine is idle, then try again.                                                                        |
+| `PENDING_VERIFY`                     | The controller is still checking the version it's running. Try again in a moment.                                      |
+| `RECEIVE_FAILED`                     | The upload was interrupted. Choose the same file to continue.                                                          |
+| `SAFETY_LOST`                        | The paddle moved or a shot started, so the update was canceled. Upload the file again.                                 |
+| `SESSION_REQUIRED`                   | Create an OTA session before sending image ranges.                                                                     |
+| `TOO_LARGE`                          | This firmware file is too big for the controller.                                                                      |
+| `UNAVAILABLE`                        | This controller can only be updated over USB.                                                                          |
+| `UNKNOWN`                            | The firmware update failed.                                                                                            |
+| `VERIFY_FAILED`                      | The file was damaged during the upload, so nothing was installed. Try again.                                           |
+| `WRITE_FAILED`                       | Couldn't save the update. Your current version is still running. Try again.                                            |
 
 #### Scales, records, and diagnostics
 
-| Reason | `message` sentence |
-| --- | --- |
-| ``ACTIVATION_HISTORY_CLEAR_FAILED`` | Activation history could not be cleared. Check the last storage error in Diagnostic. |
-| ``ACTIVATION_HISTORY_CLEAR_NOT_CONFIRMED`` | The activation-history clear was not explicitly confirmed. |
-| ``ACTIVATION_HISTORY_CLEAR_REQUIRES_IDLE`` | Stop the cycle, switch the physical activator OFF, and wait for Ready before clearing the activation history. |
-| ``AUDIT_ERASE_FAILED`` | Audit records could not be erased. |
-| ``AUDIT_EXPORT_UNAVAILABLE`` | The audit log is not available. |
-| ``AUDIT_LOG_CLEAR_REQUIRES_READY`` | Stop the cycle and wait for Ready before emptying the audit log. |
-| ``AUDIT_LOG_DELETE_NOT_CONFIRMED`` | Confirm audit-log deletion explicitly. |
-| ``AUDIT_VERBOSE_UNAVAILABLE`` | The wall clock is not synchronized yet. |
-| ``CRASH_CLEAR_REQUIRES_READY`` | Stop the cycle and wait for Ready before emptying crashes. |
-| ``CRASH_DELETE_NOT_CONFIRMED`` | Confirm crash deletion explicitly. |
-| ``CRASH_ERASE_FAILED`` | Crash records could not be erased. |
-| ``CRASH_TEST_ARCHIVE_UNAVAILABLE`` | Download and empty the saved crash records before running a crash test. |
-| ``CRASH_TEST_NOT_CONFIRMED`` | Choose a crash test and confirm it explicitly. |
-| ``CRASH_TEST_PENDING`` | A crash test is already waiting to run. |
-| ``CRASH_TEST_REQUIRES_IDLE`` | Finish the shot or cleaning and wait for Ready before running a crash test. |
-| ``FIELD_ENABLED_MUST_BE_BOOLEAN`` | enabled must be a boolean. |
-| ``HISTORY_DELETE_REQUIRES_IDLE`` | Stop the cycle, switch the physical activator OFF, and wait for Ready before deleting history records. |
-| ``HISTORY_RECORD_ID_REQUIRED`` | A non-zero history record id is required. |
-| ``HISTORY_RECORD_NOT_FOUND`` | The requested history record was not found. |
-| ``LAST_SHOT_NOT_FOUND`` | There is no last shot to rate. |
-| ``LOOP_TIMING_UNAVAILABLE`` | Loop timing could not be reset. |
-| ``NO_CRASHES`` | No saved crash records are available. |
-| ``NO_SHOT_TRACE`` | No shot trace is available since the last restart. |
-| ``SCALE_TIMING_UNAVAILABLE`` | Scale gap maximum could not be reset. |
-| ``SHOT_DELETE_REQUIRES_IDLE`` | Stop the cycle, switch the physical activator OFF, and wait for Ready before deleting shot records. |
-| ``SHOT_HAS_NO_TRACE`` | This shot has no stored trace. |
-| ``SHOT_HISTORY_CLEAR_FAILED`` | Shot history could not be cleared. Check Diagnostic → NVS for capacity and the last storage error. |
-| ``SHOT_HISTORY_CLEAR_NOT_CONFIRMED`` | The shot-history clear was not explicitly confirmed. |
-| ``SHOT_HISTORY_CLEAR_REQUIRES_IDLE`` | Stop the cycle, switch the physical activator OFF, and wait for Ready before clearing shot history. |
-| ``SHOT_ID_REQUIRED`` | A non-zero shot id is required. |
-| ``SHOT_NAME_FIELDS_INVALID`` | id, boot and end must name a shot. |
-| ``SHOT_NOT_FOUND`` | The requested shot record was not found. |
-| ``SHOT_RATING_FIELDS_REQUIRED`` | A rating 0-5 and either a shot id or lastShot is required. |
-| ``SHOT_RATING_REQUIRES_IDLE`` | Stop the cycle, switch the physical activator OFF, and wait for Ready before rating shots. |
-| ``SHOT_STORAGE_BUSY`` | The controller is busy (a shot, a rinse or the scale); try again shortly. |
-| ``SHOT_STORAGE_UNAVAILABLE`` | Shot storage could not be read. |
-| ``SHOT_TRACE_SAVING`` | This shot's trace is still being saved; try again shortly. |
-| ``SHOT_TRACE_UNAVAILABLE`` | The shot trace could not be read. |
+| Reason                                   | `message` sentence                                                                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `ACTIVATION_HISTORY_CLEAR_FAILED`        | Couldn't clear the activation history. Try again, and check Diagnostic if it keeps failing. |
+| `ACTIVATION_HISTORY_CLEAR_NOT_CONFIRMED` | The activation-history clear wasn't explicitly confirmed.                                   |
+| `ACTIVATION_HISTORY_CLEAR_REQUIRES_IDLE` | Wait until the machine is idle, then try again.                                             |
+| `AUDIT_ERASE_FAILED`                     | Couldn't clear the audit log. Try again.                                                    |
+| `AUDIT_EXPORT_UNAVAILABLE`               | The audit log isn't available.                                                              |
+| `AUDIT_LOG_CLEAR_REQUIRES_READY`         | Wait until the machine is idle, then try again.                                             |
+| `AUDIT_LOG_DELETE_NOT_CONFIRMED`         | Confirm audit-log deletion explicitly.                                                      |
+| `AUDIT_VERBOSE_UNAVAILABLE`              | The controller's clock isn't set yet. Try again in a moment.                                |
+| `CRASH_CLEAR_REQUIRES_READY`             | Wait until the machine is idle, then try again.                                             |
+| `CRASH_DELETE_NOT_CONFIRMED`             | Confirm crash deletion explicitly.                                                          |
+| `CRASH_ERASE_FAILED`                     | Couldn't clear the crash records. Try again.                                                |
+| `CRASH_TEST_ARCHIVE_UNAVAILABLE`         | Download and empty the saved crash records before running a crash test.                     |
+| `CRASH_TEST_NOT_CONFIRMED`               | Choose a crash test and confirm it explicitly.                                              |
+| `CRASH_TEST_PENDING`                     | A crash test is already waiting to run.                                                     |
+| `CRASH_TEST_REQUIRES_IDLE`               | Wait until the machine is idle, then try again.                                             |
+| `FIELD_ENABLED_MUST_BE_BOOLEAN`          | enabled must be a boolean.                                                                  |
+| `HISTORY_DELETE_REQUIRES_IDLE`           | Wait until the machine is idle, then try again.                                             |
+| `HISTORY_RECORD_ID_REQUIRED`             | A non-zero history record id is required.                                                   |
+| `HISTORY_RECORD_NOT_FOUND`               | That record doesn't exist anymore.                                                          |
+| `LAST_SHOT_NOT_FOUND`                    | There is no last shot to rate.                                                              |
+| `LOOP_TIMING_UNAVAILABLE`                | Couldn't reset the loop timing. Try again.                                                  |
+| `NO_CRASHES`                             | No saved crash records are available.                                                       |
+| `NO_SHOT_TRACE`                          | No shot trace is available since the last restart.                                          |
+| `SCALE_TIMING_UNAVAILABLE`               | Couldn't reset the longest scale gap. Try again.                                            |
+| `SHOT_DELETE_REQUIRES_IDLE`              | Wait until the machine is idle, then try again.                                             |
+| `SHOT_HAS_NO_TRACE`                      | This shot has no stored trace.                                                              |
+| `SHOT_HISTORY_CLEAR_FAILED`              | Couldn't clear your shots. Try again, and check Diagnostic if it keeps failing.             |
+| `SHOT_HISTORY_CLEAR_NOT_CONFIRMED`       | The shot-history clear wasn't explicitly confirmed.                                         |
+| `SHOT_HISTORY_CLEAR_REQUIRES_IDLE`       | Wait until the machine is idle, then try again.                                             |
+| `SHOT_ID_REQUIRED`                       | A non-zero shot id is required.                                                             |
+| `SHOT_NAME_FIELDS_INVALID`               | id, boot and end must name a shot.                                                          |
+| `SHOT_NOT_FOUND`                         | That shot doesn't exist anymore.                                                            |
+| `SHOT_RATING_FIELDS_REQUIRED`            | A rating 0-5 and either a shot id or lastShot is required.                                  |
+| `SHOT_RATING_REQUIRES_IDLE`              | Wait until the machine is idle, then try again.                                             |
+| `SHOT_STORAGE_BUSY`                      | The controller is busy with a shot, a rinse or the scale. Try again in a moment.            |
+| `SHOT_STORAGE_UNAVAILABLE`               | Couldn't read the saved shots. Try again.                                                   |
+| `SHOT_TRACE_SAVING`                      | This shot's trace is still being saved. Try again in a moment.                              |
+| `SHOT_TRACE_UNAVAILABLE`                 | Couldn't read the shot trace. Try again.                                                    |
 
 ## Access
 
@@ -515,7 +524,13 @@ the controller asks for one and obtain it without the user copying anything.
 ### `GET /api/v1/integration/info`
 
 ```json
-{"apiVersion": 1, "name": "openbrewbyweight", "firmwareVersion": "0.1.0", "authRequired": true, "relayFeatures": 1}
+{
+  "apiVersion": 1,
+  "name": "openbrewbyweight",
+  "firmwareVersion": "0.1.0",
+  "authRequired": true,
+  "relayFeatures": 1
+}
 ```
 
 `name` is the controller's device name. `authRequired` is `true` only while the
@@ -567,7 +582,16 @@ preset revision, and the complete Quick Settings snapshot.
   "manufacturer": "Open Brew by Weight",
   "model": "Open Brew by Weight",
   "firmwareVersion": "0.1.0",
-  "capabilities": ["webhook_v1", "preset_select_v1", "quick_settings_v1", "restart_v1", "stored_shots_v1", "preset_rules_v1", "last_shot_curve_v1", "stats_charts_v1"],
+  "capabilities": [
+    "webhook_v1",
+    "preset_select_v1",
+    "quick_settings_v1",
+    "restart_v1",
+    "stored_shots_v1",
+    "preset_rules_v1",
+    "last_shot_curve_v1",
+    "stats_charts_v1"
+  ],
   "shotState": "idle",
   "bootId": 123,
   "activePresetId": 2,
@@ -585,7 +609,17 @@ preset revision, and the complete Quick Settings snapshot.
   },
   "lastShot": null,
   "lastActivation": null,
-  "stats": {"window": 10, "shotCount": 0, "totalDurationS": 0, "avgDurationS": null, "avgYieldG": null, "avgErrorPct": null, "avgFlowGps": null, "shotsPerDay": null, "durationsS": []},
+  "stats": {
+    "window": 10,
+    "shotCount": 0,
+    "totalDurationS": 0,
+    "avgDurationS": null,
+    "avgYieldG": null,
+    "avgErrorPct": null,
+    "avgFlowGps": null,
+    "shotsPerDay": null,
+    "durationsS": []
+  },
   "shotEpoch": 57,
   "companion": null
 }
@@ -688,14 +722,14 @@ active; a request that already started is never cancelled.
 The read-only `delivery` object reports the outbound worker without Admin
 access:
 
-| Field | Meaning |
-| --- | --- |
-| `workerReady`, `sending` | The delivery task runs; a request is in flight |
-| `held`, `queued` | Outbound admission currently withholds events (shot deferral or scale acquisition); events waiting in the queue |
-| `lastEvent`, `lastAttemptAgoMs` | Newest attempted event and its age, or `null` before the first attempt |
-| `lastSuccess`, `lastHttpStatus`, `lastError` | Outcome, receiver HTTP status (0 when none arrived), and ESP-IDF error code |
-| `lastPhase`, `lastCancellation` | Request phase reached (`prepare` … `response`) and why it was cancelled, if it was |
-| `sent`, `dropped`, `staleConfigDropped`, `workerStartFailures` | Counters since boot |
+| Field                                                          | Meaning                                                                                                         |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `workerReady`, `sending`                                       | The delivery task runs; a request is in flight                                                                  |
+| `held`, `queued`                                               | Outbound admission currently withholds events (shot deferral or scale acquisition); events waiting in the queue |
+| `lastEvent`, `lastAttemptAgoMs`                                | Newest attempted event and its age, or `null` before the first attempt                                          |
+| `lastSuccess`, `lastHttpStatus`, `lastError`                   | Outcome, receiver HTTP status (0 when none arrived), and ESP-IDF error code                                     |
+| `lastPhase`, `lastCancellation`                                | Request phase reached (`prepare` … `response`) and why it was cancelled, if it was                              |
+| `sent`, `dropped`, `staleConfigDropped`, `workerStartFailures` | Counters since boot                                                                                             |
 
 Each failed attempt is also logged at Warning level in the `integration`
 category of the Diagnostic log ring; a delivery given up on is logged once at
@@ -720,20 +754,45 @@ is the same preset render the Web UI draws its preset chart from (shortened
 here to one item):
 
 ```json
-{"apiVersion":1,"revision":19,"activeId":1,"items":[
-  {"id":1,"name":"Double · Adaptive","isFactory":true,"brewByWeight":true,
-   "ratioLinked":false,"doseG":18.0,"goalWeightG":36.0,"fastBeforeS":27.0,"slowAfterS":36.0,
-   "fastMarginG":6.0,"slowMarginG":3.0,"operationalWallMs":50000,
-   "bbwProtectionMs":12000,"fastExtractionGuardEnabled":true,
-   "slowExtractionGuardEnabled":true,"grindHintsEnabled":true,
-   "laMarzoccoBrewTargetC":93.0,"laMarzoccoSteamEnabled":true,
-   "laMarzoccoSteamLevel":3,"fastRampS":5.0,"slowRampS":5.0,
-   "fastCurve":"even","slowCurve":"even","fastCurveHardness":0.0,
-   "slowCurveHardness":0.0,
-   "shotStats":{"n":5,"total":5,"minS":21.4,"maxS":34.2,"medianS":30.6},
-   "firstDropS":4.9,"firstDropN":5,"arrivalsS":[21.4,29.1,30.6,32.7,34.2],
-   "grindHint":null}
-]}
+{
+  "apiVersion": 1,
+  "revision": 19,
+  "activeId": 1,
+  "items": [
+    {
+      "id": 1,
+      "name": "Double · Adaptive",
+      "isFactory": true,
+      "brewByWeight": true,
+      "ratioLinked": false,
+      "doseG": 18.0,
+      "goalWeightG": 36.0,
+      "fastBeforeS": 27.0,
+      "slowAfterS": 36.0,
+      "fastMarginG": 6.0,
+      "slowMarginG": 3.0,
+      "operationalWallMs": 50000,
+      "bbwProtectionMs": 12000,
+      "fastExtractionGuardEnabled": true,
+      "slowExtractionGuardEnabled": true,
+      "grindHintsEnabled": true,
+      "laMarzoccoBrewTargetC": 93.0,
+      "laMarzoccoSteamEnabled": true,
+      "laMarzoccoSteamLevel": 3,
+      "fastRampS": 5.0,
+      "slowRampS": 5.0,
+      "fastCurve": "even",
+      "slowCurve": "even",
+      "fastCurveHardness": 0.0,
+      "slowCurveHardness": 0.0,
+      "shotStats": { "n": 5, "total": 5, "minS": 21.4, "maxS": 34.2, "medianS": 30.6 },
+      "firstDropS": 4.9,
+      "firstDropN": 5,
+      "arrivalsS": [21.4, 29.1, 30.6, 32.7, 34.2],
+      "grindHint": null
+    }
+  ]
+}
 ```
 
 `id`, `name`, and `isFactory` are the original contract; the rest is
@@ -939,8 +998,7 @@ refusals. Builds without La Marzocco answer `404 UNSUPPORTED_MACHINE`.
 
 Available with the `machine_standby_v1` capability. Changes the standby
 rules of **Settings → Machine power** with a patch of at least one of
-`afterShot` and `whenIdle` (booleans), `afterShotMinutes` (5, 10, 15, 20 or
-30) and `idleMinutes` (30, 45, 60, 90, 120, 180 or 240); every field it omits
+`afterShot` and `whenIdle` (booleans), `afterShotMinutes` (5, 10, 15, 20 or 30) and `idleMinutes` (30, 45, 60, 90, 120, 180 or 240); every field it omits
 keeps its saved value. Anything else, a repeated field or another delay is
 `400 LA_MARZOCCO_SAVE_FIELDS_REQUIRED`; during a shot or another cycle it is
 `409 LA_MARZOCCO_REQUIRES_READY`, and without a connected account
@@ -1040,14 +1098,14 @@ replace it. A restart refused while a download streams or a flash step runs is
 retried on the next tick. Every decision is written to the log (and so to the
 Web UI log) with its reason.
 
-| Status field | Meaning |
-| --- | --- |
+| Status field                     | Meaning                                                                                                                                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `recordCount` / `recordCapacity` | Records held by the current capture, or saved in flash (at most 8,192) / ring slots (16,384). Empty/preparing states expose zero current records. |
-| `overwritten` | Older records of the session that are no longer held: overwritten by the ring, or, once saved, also those left out of the flash payload. |
-| `windowMs` | Time between the oldest and the newest record held in memory; zero when none are held (empty, or saved and released). |
-| `autoStart` | Whether automatic sessions are on. |
-| `weightCount` / `eventCount` | Weights and events appended over the whole session, including overwritten ones. |
-| `lostCount` | Records the capture refused; the ring refuses none, so new captures report zero. |
+| `overwritten`                    | Older records of the session that are no longer held: overwritten by the ring, or, once saved, also those left out of the flash payload.          |
+| `windowMs`                       | Time between the oldest and the newest record held in memory; zero when none are held (empty, or saved and released).                             |
+| `autoStart`                      | Whether automatic sessions are on.                                                                                                                |
+| `weightCount` / `eventCount`     | Weights and events appended over the whole session, including overwritten ones.                                                                   |
+| `lostCount`                      | Records the capture refused; the ring refuses none, so new captures report zero.                                                                  |
 
 `canDownload` is true while recording as well. `persistence` remains the
 authority for pending/saving/saved/failed state: recorded bytes are not
@@ -1183,15 +1241,15 @@ CRC-32. Nothing is read or sent while a shot runs.
   `Cache-Control: private, max-age=31536000, immutable`; a request with that
   `If-None-Match` gets `304` without the body.
 
-| Status | Code | When |
-| --- | --- | --- |
-| `200` | — | The trace, 800 B to 16 KiB (792 B for one saved before the drip waits) |
-| `304` | — | `If-None-Match` names the record's current ETag |
-| `404` | `NO_SHOT_TRACE` | No query: no trace since the last restart (or the recovered one failed verification). With a query: no summary with that identity, the shot has no trace (made without one, or a later shot's capture overwrote it before it was saved), or the pool recycled the record |
-| `409` | `SHOT_TRACE_BUSY` | The controller may not read storage now: a shot runs (cycle start to the end of its drip delay), or a rinse, a closed relay, a scale connecting or a maintenance lease holds the durable write gate |
-| `409` | `SHOT_TRACE_SAVING` | The shot's record is not written yet (its curve or trace still waits, or the pool is not recovered after the boot); ask again shortly |
-| `422` | `INVALID_SHOT_TRACE` | The query is not three whole numbers `id`, `boot` and `end` |
-| `503` | `SHOT_TRACE_UNAVAILABLE` | The pool failed to recover, or a flash read failed |
+| Status | Code                     | When                                                                                                                                                                                                                                                                     |
+| ------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `200`  | —                        | The trace, 800 B to 16 KiB (792 B for one saved before the drip waits)                                                                                                                                                                                                   |
+| `304`  | —                        | `If-None-Match` names the record's current ETag                                                                                                                                                                                                                          |
+| `404`  | `NO_SHOT_TRACE`          | No query: no trace since the last restart (or the recovered one failed verification). With a query: no summary with that identity, the shot has no trace (made without one, or a later shot's capture overwrote it before it was saved), or the pool recycled the record |
+| `409`  | `SHOT_TRACE_BUSY`        | The controller may not read storage now: a shot runs (cycle start to the end of its drip delay), or a rinse, a closed relay, a scale connecting or a maintenance lease holds the durable write gate                                                                      |
+| `409`  | `SHOT_TRACE_SAVING`      | The shot's record is not written yet (its curve or trace still waits, or the pool is not recovered after the boot); ask again shortly                                                                                                                                    |
+| `422`  | `INVALID_SHOT_TRACE`     | The query is not three whole numbers `id`, `boot` and `end`                                                                                                                                                                                                              |
+| `503`  | `SHOT_TRACE_UNAVAILABLE` | The pool failed to recover, or a flash read failed                                                                                                                                                                                                                       |
 
 A shot that starts mid-download, or a record the ring recycles while it is
 sent, ends the stream without its terminating chunk, so the client sees a
@@ -1219,13 +1277,34 @@ like the other Diagnostic actions. `409 SHOT_STORAGE_BUSY` while the
 controller may not read storage, as for `SHOT_TRACE_BUSY`.
 
 ```json
-{"ready":true,"lastError":"none","poolBytes":5476352,"liveBytes":1212416,
- "reclaimableBytes":20480,"unindexedBytes":61440,"unusedBytes":4182016,
- "records":412,"meanRecordBytes":2992,"droppedRecords":0,"good":380,"bad":30,
- "traceOnly":1,"interrupted":1,"traces":402,"truncated":3,"sinceShotId":7,
- "sinceLocalSec":1792840364,"pendingCurves":0,"pendingTraces":0,
- "tracesDropped":0,"shotCapacity":1000,
- "orphanTraces":[{"boot":43,"end":918204},{"boot":41,"end":0}]}
+{
+  "ready": true,
+  "lastError": "none",
+  "poolBytes": 5476352,
+  "liveBytes": 1212416,
+  "reclaimableBytes": 20480,
+  "unindexedBytes": 61440,
+  "unusedBytes": 4182016,
+  "records": 412,
+  "meanRecordBytes": 2992,
+  "droppedRecords": 0,
+  "good": 380,
+  "bad": 30,
+  "traceOnly": 1,
+  "interrupted": 1,
+  "traces": 402,
+  "truncated": 3,
+  "sinceShotId": 7,
+  "sinceLocalSec": 1792840364,
+  "pendingCurves": 0,
+  "pendingTraces": 0,
+  "tracesDropped": 0,
+  "shotCapacity": 1000,
+  "orphanTraces": [
+    { "boot": 43, "end": 918204 },
+    { "boot": 41, "end": 0 }
+  ]
+}
 ```
 
 `poolBytes` = `liveBytes` + `reclaimableBytes` + `unindexedBytes` +
@@ -1656,7 +1735,7 @@ The History page rides the same owned WebSocket as Home. Entering the view
 subscribes with the page window:
 
 ```json
-{"op":"history","on":true,"offset":0,"limit":20,"dir":"desc","types":["shot","rinse"]}
+{ "op": "history", "on": true, "offset": 0, "limit": 20, "dir": "desc", "types": ["shot", "rinse"] }
 ```
 
 `types` (optional) lists the activation types to show — `shot`, `rinse`,
@@ -1670,7 +1749,7 @@ ones apply when omitted), which lets one session serve pages of another
 window, as the companion does for its screens:
 
 ```json
-{"op":"history","on":true,"fetch":true,"offset":20}
+{ "op": "history", "on": true, "fetch": true, "offset": 20 }
 ```
 
 History subscribes on the first visit to the view, and leaving the view does
@@ -1710,8 +1789,16 @@ The Stats page uses the same owned WebSocket. Entering the view subscribes
 with the page window:
 
 ```json
-{"op":"stats","on":true,"offset":0,"limit":10,"sort":"date","dir":"desc",
- "window":50,"filter":{"result":["fast","slow"],"preset":[3],"scale":[2884452355]}}
+{
+  "op": "stats",
+  "on": true,
+  "offset": 0,
+  "limit": 10,
+  "sort": "date",
+  "dir": "desc",
+  "window": 50,
+  "filter": { "result": ["fast", "slow"], "preset": [3], "scale": [2884452355] }
+}
 ```
 
 `filter` (optional) narrows the shot list: `result` takes `fast`, `slow`, and
