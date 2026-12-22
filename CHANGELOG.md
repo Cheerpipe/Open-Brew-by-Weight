@@ -61,10 +61,13 @@ Web UI footer.
 - **Something resting on the scale for a few seconds is no longer coffee:** if you put
   a spoon or a finger there during the last drips and take it away, the shot saves
   what's in the cup.
+- **Touching the cup at the end no longer makes the shot run over:** if you touched it
+  just as the shot was about to stop, it could run about a second longer, so you got
+  around 1.6 g too much. Now it stops on time. The preset learns nothing from that shot.
+  See [touch protection](docs/features/brew-by-weight.md#when-touch-protection-delays-a-stop).
 - **A light tap no longer throws off the rest of the shot:** a tap of about a gram could
   make the coffee that followed look like a hand on the scale. The shot then stopped
-  late or taught the preset nothing. Now the shot goes
-  on as usual.
+  late or taught the preset nothing. Now the shot goes on as usual.
 - **Turning off your scale after a shot no longer stops it learning:** once the drips
   have settled, the shot teaches the preset even if the scale turns off before you lift
   the cup.

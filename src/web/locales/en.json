@@ -1845,7 +1845,7 @@
     "runtime.drip_note_scale_lost": "the scale stopped sending readings or reconnected during the shot",
     "runtime.drip_note_timer": "a timer-only shot, without weight",
     "runtime.drip_note_too_low": "almost nothing reached the cup",
-    "runtime.drip_note_touch_stop": "something pressed on the scale, so the shot stopped on its safety backup",
+    "runtime.drip_note_touch_stop": "something pressed on the scale near the end of the shot",
     "runtime.drip_note_weight_jump": "the reading jumped too fast to be coffee, likely a knock on the scale",
     "runtime.drip_on_track": "On track: your last shots needed {0}",
     "runtime.drip_pill_drip": "Drip needed {0}, used {1}",

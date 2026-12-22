@@ -326,14 +326,16 @@ AccidentalTouchClass evaluateAccidentalTouchSample(float weight,
       trend.residualG, session.accidentalTouchHolding,
       receivedAtMs - session.accidentalTouchHeldSinceMs,
       session.accidentalTouchPendingG, session.accidentalTouchPendingCount);
-  // With the touch fallback on, a plateau or a hold above the cut line stays
-  // touch evidence (labelled fallback) instead of releasing into a direct cut.
-  if (classified != AccidentalTouchClass::TOUCH &&
-      session.config.touchStopFallbackEnabled &&
-      (classified == AccidentalTouchClass::SUSTAINED || session.accidentalTouchHolding)) {
+  // With the touch fallback on, a plateau above the cut line stays touch
+  // evidence (labelled fallback) instead of releasing into a direct cut. A
+  // reading back on trend up there is coffee: it cuts late, so it trains nothing.
+  if (classified == AccidentalTouchClass::SUSTAINED || session.accidentalTouchHolding) {
     float threshold = 0.0f;
     touchStopPolicy(threshold, receivedAtMs);
-    if (weight >= threshold) classified = AccidentalTouchClass::TOUCH;
+    if (weight >= threshold) {
+      if (classified == AccidentalTouchClass::OK) loseCalibration(DripLearnNote::TOUCH_STOP);
+      else if (session.config.touchStopFallbackEnabled) classified = AccidentalTouchClass::TOUCH;
+    }
   }
   noteAccidentalTouchClass(classified, {weight, receivedAtMs}, trend.residualG);
   return classified;
@@ -910,7 +912,9 @@ bool automaticScaleStopDue() {
     return true;
   }
 
-  if (holding) {
+  // A touch is worth a missing reading: the stop predicted before it stands
+  // for as long as the fallback above takes to act.
+  if (holding && elapsedMs(session.accidentalTouchHeldSinceMs) > TOUCH_STOP_FALLBACK_MS) {
     return false;
   }
 
@@ -924,6 +928,7 @@ bool automaticScaleStopDue() {
   if (cycleElapsedSeconds() < shot.expectedEndS) {
     return false;
   }
+  if (holding) loseCalibration(DripLearnNote::TOUCH_STOP);
   session.directStopPending = true;
   session.directStopReason = weightCutReasonNow();
   addDebugEvent(DebugCategory::SHOT, DebugCode::SCALE_THRESHOLD_CONFIRMED,

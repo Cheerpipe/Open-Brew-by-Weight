@@ -228,7 +228,7 @@ drip chart, the Stats row's `dripNote` column (the JSON export's
 `learningNote` id) and a `DRIP_LEARN_SKIPPED` debug event (Web UI log and shot
 trace) name. Every path that makes a cycle calibration-ineligible records its
 first cause (`loseCalibration`): an accepted level shift (`LEVEL_SHIFT`), the
-touch fallback (`TOUCH_STOP`), an out-of-range reading or overload stop
+touch fallback or any other cut at a touch (`TOUCH_STOP`), an out-of-range reading or overload stop
 (`OVERLOAD`), an implausible slew (`WEIGHT_JUMP`), a below-empty reading or an
 undone late zero (`CUP_LIFTED`), and a suspension for a new connection or a
 stale stream (`SCALE_LOST`). A later cause never replaces it; a re-tare that
@@ -831,16 +831,20 @@ keeps its residual. A sample is anomalous at
 | Class | Meaning |
 | --- | --- |
 | `OK` | Sample looks like brew flow. Stop logic may run. |
-| `TOUCH` | Anomalous sample; **hold** cuts (`accidentalTouchHolding`). It is not accepted into the trajectory. A plateau 5 g or more off the trend stays `TOUCH` (a resting load, not a spurt). |
+| `TOUCH` | Anomalous sample; **hold** cuts (`accidentalTouchHolding`), except the one predicted for the hold's first second. It is not accepted into the trajectory. A plateau 5 g or more off the trend stays `TOUCH` (a resting load, not a spurt). |
 | `SUSTAINED` | An accepted level shift: ten held residuals within 1 g of each other and under 5 g (one second of a flat offset riding on the flow), or any hold that reaches 2.5 s. The sample is accepted as weight, starts a new trend epoch and curve segment, and the cycle becomes ineligible for offset learning. Above the cut line, with the touch fallback effective, it is reclassified `TOUCH` and counts as fallback evidence instead of allowing a direct cut. |
 
-While holding, a sample above the cut line also stays `TOUCH` when the touch
-fallback is effective, so a hold never releases into a direct cut there; it
-releases when the reading returns below the line. Below the line (or with the
-fallback off) a hold releases when the reading returns within 1.0 g of the
-trend, or as `SUSTAINED` after the bounded 2.5 s hold, so held mass that never
-lifts is accepted as weight and can still end the shot instead of letting the
-cup overflow.
+A hold releases when the reading returns within 1.0 g of the trend, above the
+cut line too: that reading is coffee, so the direct cut follows at once.
+Otherwise it releases as `SUSTAINED`, after the plateau or the bounded 2.5 s
+hold, so held mass that never lifts is accepted as weight and can still end the
+shot instead of letting the cup overflow. Above the line, with the touch
+fallback effective, that plateau stays `TOUCH` instead.
+
+A hold doesn't delay a stop that was already predicted. For its first second
+(`TOUCH_STOP_FALLBACK_MS`) the stop time predicted before the touch still ends
+the shot, as it would if those readings had been lost. A cut made that way, or
+by a hold released above the line, is ineligible for learning (`TOUCH_STOP`).
 
 The default-on, per-preset `touchStopFallbackEnabled` option is effective only
 with `avoidAccidentalTouchEnabled`. It does not modify this classifier. A

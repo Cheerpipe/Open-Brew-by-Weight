@@ -21841,9 +21841,10 @@ struct LoadedCut {
   EndReason reason;
   bool trains;
 };
-LoadedCut cutUnderLoad(float (*loadG)(int reading, int at), int at) {
+LoadedCut cutUnderLoad(float (*loadG)(int reading, int at), int at, bool backup = true) {
   startShotWithKnownCupMass(200.0f);
-  session.config.avoidAccidentalTouchEnabled = session.config.touchStopFallbackEnabled = true;
+  session.config.avoidAccidentalTouchEnabled = true;
+  session.config.touchStopFallbackEnabled = backup;
   for (int i = 0; i < 80; ++i) idleWeight(0.0f, 100);
   int reading = 0;
   while (session.active && reading < 400) {
@@ -21884,6 +21885,55 @@ void at28_odd_readings_never_bend_the_touch_trend() {
       CHECK(cut.reason == EndReason::SCALE_THRESHOLD && cut.trains);
       CHECK(abs(cut.readings - clean.readings) <= 1);
     }
+  }
+}
+
+void at29_touch_at_the_line_cuts_when_predicted() {
+  // Losing the readings would have cut on time, so a touch does too, whatever
+  // comes after it. The backup alone took a second more.
+  const LoadedCut clean = cutUnderLoad([](int, int) { return 0.0f; }, 0);
+  constexpr float (*LOADS[])(int, int) = {
+      [](int reading, int at) { return reading >= at && reading < at + 3 ? 1.8f : 0.0f; },
+      [](int reading, int at) { return reading >= at && reading < at + 9 ? 5.0f : 0.0f; },
+      [](int reading, int at) { return reading >= at ? 12.0f : 0.0f; },
+      [](int reading, int at) { return reading >= at && reading < at + 6 ? -1.8f : 0.0f; }};
+  for (const auto load : LOADS) {
+    for (int before = 1; before <= 9; ++before) {
+      const LoadedCut cut = cutUnderLoad(load, clean.readings - before);
+      const bool released = !session.accidentalTouchHolding;  // Let go before the stop.
+      CHECK(cut.reason == EndReason::SCALE_THRESHOLD);
+      CHECK(abs(cut.readings - clean.readings) <= 1);
+      CHECK(cut.trains == released);
+      CHECK(released || session.calibrationLoss == DripLearnNote::TOUCH_STOP);
+    }
+  }
+  // An unsteady hand older than that, let go just past the line: the reading is
+  // back on trend, so the shot ends there instead of waiting for the backup.
+  const LoadedCut late = cutUnderLoad(
+      [](int reading, int at) {
+        if (reading < at || reading >= at + 15) return 0.0f;
+        return (reading - at) % 2 == 0 ? 2.1f : 1.05f;
+      },
+      clean.readings - 12);
+  CHECK(late.reason == EndReason::SCALE_THRESHOLD && !late.trains);
+  CHECK(session.calibrationLoss == DripLearnNote::TOUCH_STOP);
+  CHECK(late.readings <= clean.readings + 5);
+  // Over a second old, the prediction no longer counts.
+  const LoadedCut stale = cutUnderLoad(
+      [](int reading, int at) {
+        if (reading < at || reading >= at + 20) return 0.0f;
+        return (reading - at) % 2 == 0 ? -2.0f : -3.2f;
+      },
+      clean.readings - 15);
+  CHECK(stale.readings > clean.readings + 3 && stale.reason == EndReason::SCALE_THRESHOLD);
+  // A load that rests across the line is still the backup's, when it's on.
+  for (const bool backup : {true, false}) {
+    const LoadedCut resting = cutUnderLoad(
+        [](int reading, int at) { return reading >= at ? 3.0f : 0.0f; }, clean.readings - 15,
+        backup);
+    CHECK(resting.reason ==
+          (backup ? EndReason::TOUCH_WEIGHT_FALLBACK : EndReason::SCALE_THRESHOLD));
+    CHECK(!resting.trains);
   }
 }
 
@@ -29647,6 +29697,7 @@ const TestCase testCases[] = {
     {"AT26", at26_first_drop_onset_is_flow_not_touch},
     {"AT27", at27_first_drop_spurt_that_slows_is_flow_not_touch},
     {"AT28", at28_odd_readings_never_bend_the_touch_trend},
+    {"AT29", at29_touch_at_the_line_cuts_when_predicted},
     {"TR01", tr01_failed_start_tare_uses_software_zero},
     {"TR02", tr02_late_zero_after_grace_is_the_late_tare},
     {"TR03", tr03_failed_start_tare_cup_lift_stops},
