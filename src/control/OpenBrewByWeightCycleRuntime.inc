@@ -794,10 +794,8 @@ void notePostStopTailSample(PendingShotFinalize &pending, WeightSample sample) {
       pending.tailMedianG > pending.tailFloorG + dripG + bbwEwma::DRIP_PHYSICS_ALLOWANCE_G;
   if (!loaded) pending.tailFloorG = fmaxf(pending.tailFloorG, pending.tailMedianG);
   pending.tailMedianAtMs = pending.tailAtMs[MIDDLE];
-  // fmaxf ignores the NAN the highest median starts from. Past the first settle
-  // it stays, so a slow rise can't push its own ceiling up.
-  if (pending.dripSettles == 0)
-    pending.tailSettledG = fmaxf(pending.tailSettledG, pending.tailMedianG);
+  // fmaxf ignores the NAN the highest median starts from.
+  pending.tailSettledG = fmaxf(pending.tailSettledG, pending.tailMedianG);
   // A median that rises by a drip restarts the settle time; a dip does not.
   if (!std::isfinite(pending.tailPlateauG) ||
       pending.tailMedianG >= pending.tailPlateauG + DRIP_SETTLE_RISE_G) {
