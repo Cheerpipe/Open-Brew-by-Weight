@@ -243,7 +243,6 @@ struct CycleSession {
   uint32_t id = 0;
   uint32_t scaleDisconnectSequenceAtStart = 0;
   uint32_t weightSequenceAtStart = 0;
-  uint32_t connectionGenerationAtStart = 0;
   uint32_t ownedConnectionGeneration = 0;
   uint32_t startedAtMs = 0;
   uint32_t circuitClosedAtMs = 0;

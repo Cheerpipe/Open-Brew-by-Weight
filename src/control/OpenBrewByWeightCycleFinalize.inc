@@ -131,7 +131,8 @@ void schedulePendingShotFinalize(EndReason reason, uint32_t durationMs,
   pendingFinalize.bbwAlpha = session.config.bbwAlpha;
   pendingFinalize.bbwProfileVersion = session.config.bbwProfileVersion;
   pendingFinalize.bbwLearningGeneration = session.config.bbwLearningGeneration;
-  pendingFinalize.scaleConnectionGeneration = session.connectionGenerationAtStart;
+  // A scale that reconnected mid-shot owns it once its readings continued it.
+  pendingFinalize.scaleConnectionGeneration = session.ownedConnectionGeneration;
   pendingFinalize.scaleBaselineReady = session.scaleBaselineReady;
   pendingFinalize.scaleBaselineG =
       session.scaleBaselineReady ? session.scaleBaselineG : 0.0f;

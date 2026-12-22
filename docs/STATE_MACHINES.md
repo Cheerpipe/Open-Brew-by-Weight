@@ -168,8 +168,9 @@ coffee does not leave the cup. Once the hold has noted a settle, the yield never
 drops below the highest median a settle noted, however small the later fall.
 Before a settle a fall of up to 2 g is followed, because it may be a light press
 let go. A tail too sparse to fill the ring uses its
-highest accepted reading. A post-stop reading is accepted only when it is no
-more than 2 g below the weight at the stop and no higher than a drip ceiling:
+highest accepted reading. A post-stop reading is accepted only from the
+connection that owned the shot at the stop (a scale that reconnected mid-shot
+owns it once its readings continued the shot), and when it is no more than 2 g below the weight at the stop and no higher than a drip ceiling:
 the last trusted weight, plus the flow estimate at the stop times that
 weight's age, plus 0.5 g. Until the ring first fills, the trusted weight is the
 last accepted in-shot reading, aged from one cut lead (τ) before it;

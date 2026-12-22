@@ -15097,8 +15097,8 @@ void s02l_post_drip_curve_keeps_observations_and_rejection_gaps() {
   shotCurves.clear();
   session.active = session.startedWithScale = true;
   session.config = snapshotConfig(runtimeConfig);
-  session.connectionGenerationAtStart = getScaleLinkSnapshot().connectionGeneration;
-  const uint32_t generation = session.connectionGenerationAtStart;
+  session.ownedConnectionGeneration = getScaleLinkSnapshot().connectionGeneration;
+  const uint32_t generation = session.ownedConnectionGeneration;
   session.startedAtMs = session.circuitClosedAtMs = hostMillis;
   resetShotTrajectory(hostMillis);
   const uint32_t start = hostMillis;
@@ -24693,6 +24693,7 @@ struct ShotScene {
   SceneEnd end;
   DripLearnNote note;
   uint32_t silentFromMs = 0, silentToMs = 0;  // No readings in between.
+  bool reconnects = false;  // The scale drops out for 0.5 s during the shot.
 };
 
 constexpr float noLoad(uint32_t) { return 0.0f; }
@@ -24723,6 +24724,8 @@ constexpr ShotScene SHOT_SCENES[] = {
     {"new shot before the settle", noLoad, 2500, SceneEnd::NEW_SHOT, DripLearnNote::CUT_SHORT},
     {"rinse before the settle", noLoad, 2500, SceneEnd::WEB_RINSE, DripLearnNote::CUT_SHORT},
     {"backflush before the settle", noLoad, 2500, SceneEnd::BACKFLUSH, DripLearnNote::CUT_SHORT},
+    {"scale reconnected during the shot", noLoad, 12000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::SCALE_LOST, 0, 0, true},
 };
 
 void checkShotScene(const ShotScene &scene) {
@@ -24736,7 +24739,15 @@ void checkShotScene(const ShotScene &scene) {
   };
   for (int i = 0; i < 80; ++i) read(0.0f);
   float coffeeG = 0.0f;
-  while (session.active && coffeeG < 45.0f) read(coffeeG += 0.18f);
+  bool reconnected = !scene.reconnects;
+  while (session.active && coffeeG < 45.0f) {
+    read(coffeeG += 0.18f);
+    if (reconnected || coffeeG < 10.0f) continue;
+    reconnected = true;
+    setScaleConnected(false);
+    for (int i = 0; i < 5; ++i) runLoopAfter(100), coffeeG += 0.18f;
+    setScaleConnected(true);
+  }
   CHECK(!session.active && pendingFinalize.pending);
   CHECK(pendingFinalize.endReason == EndReason::SCALE_THRESHOLD);
   const float stopG = coffeeG, offsetUsedG = pendingFinalize.weightOffsetG;
@@ -26490,7 +26501,7 @@ void home01_stream_lifecycle_uses_canonical_final_record() {
   session.id = 41;
   session.config = snapshotConfig(runtimeConfig);
   session.config.dripDelayMs = 3000;
-  session.connectionGenerationAtStart = getScaleLinkSnapshot().connectionGeneration;
+  session.ownedConnectionGeneration = getScaleLinkSnapshot().connectionGeneration;
   session.startedAtMs = session.circuitClosedAtMs = hostMillis;
   const uint32_t start = hostMillis;
   resetShotTrajectory(start);
@@ -26568,7 +26579,7 @@ void home02_nonqualifying_resolution_preserves_cutoff_and_endpoint() {
     session.id = 401;
     session.config = snapshotConfig(runtimeConfig);
     session.config.dripDelayMs = 3000;
-    session.connectionGenerationAtStart = getScaleLinkSnapshot().connectionGeneration;
+    session.ownedConnectionGeneration = getScaleLinkSnapshot().connectionGeneration;
     session.startedAtMs = session.circuitClosedAtMs = hostMillis;
     const uint32_t start = hostMillis;
     resetShotTrajectory(start);

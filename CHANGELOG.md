@@ -50,6 +50,9 @@ Web UI footer.
   drips have settled, the shot now keeps the settled weight. Before, a small drop
   was saved as your yield, so a shot that hit its target could look short. See
   [Drip wait](docs/settings/drip-wait.md#when-it-applies).
+- **The last drips count after a mid-shot reconnect:** if the scale lost its connection
+  and came back during a shot, the drips after the stop were left out, so the yield was
+  about a gram short. Now they count.
 - **A shot's file now explains its yield:** if a shot stops early or its yield looks
   wrong, export it as JSON and attach it when you ask for help. The file now says why
   the shot stopped there and how its yield was chosen.
