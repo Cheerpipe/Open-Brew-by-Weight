@@ -25056,6 +25056,42 @@ void cd12_another_cup_or_connection_never_reaches_the_yield() {
   }
 }
 
+// A hand on the cup stops the shot and lets go just after. The weight at the
+// stop is then the hand's, and the coffee is what the scale shows from there.
+void cd13_a_press_at_the_stop_is_not_the_yield() {
+  for (const float pressG : {4.0f, 6.0f, 10.0f, 25.0f}) {
+    for (const uint32_t heldMs : {0U, 300U, 800U}) {  // After the stop.
+      startShotWithKnownCupMass(200.0f);
+      shotLog.clear(false);
+      const auto read = [](float weightG) {
+        idleWeight(roundf(weightG * 10.0f) / 10.0f, 100);
+        runLoopAfter(0);
+      };
+      for (int i = 0; i < 80; ++i) read(0.0f);
+      float coffeeG = 0.0f;
+      while (session.active && coffeeG < 45.0f) {
+        coffeeG += 0.18f;
+        read(coffeeG + (coffeeG >= 33.0f ? pressG : 0.0f));
+      }
+      CHECK(pendingFinalize.pending && session.lastAcceptedWeightG > coffeeG + 2.0f);
+      const float stopG = coffeeG;
+      const uint32_t stoppedAtMs = pendingFinalize.endedAtMs;
+      const uint32_t liftMs = heldMs == 300U ? 25000 : 12000;  // Once past the maximum wait.
+      for (uint32_t ms; (ms = elapsedMs(stoppedAtMs)) < liftMs;) {
+        coffeeG = stopG + 1.2f * (1.0f - expf(static_cast<float>(ms) / -600.0f));
+        read(coffeeG + (ms < heldMs ? pressG : 0.0f));
+      }
+      for (int i = 0; i < 3; ++i) read(-200.0f);
+      CHECK(!pendingFinalize.pending);
+      ShotLogRecord record[1] = {};
+      CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+      const float errorG = static_cast<float>(record[0].actualWeightCg) / 100.0f - coffeeG;
+      CHECK(fabsf(errorG) <= 0.2f);
+      CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::TOUCH_STOP));
+    }
+  }
+}
+
 // Every reading control processed was accepted, held or refused with a reason.
 bool everyReadingAccounted(const shot_trace_test::Trace &trace) {
   const ShotTraceCounters &counters = trace.counters;
@@ -30050,6 +30086,7 @@ const TestCase testCases[] = {
     {"CD10", cd10_every_reader_gets_the_true_yield},
     {"CD11", cd11_refused_readings_never_settle_the_drip},
     {"CD12", cd12_another_cup_or_connection_never_reaches_the_yield},
+    {"CD13", cd13_a_press_at_the_stop_is_not_the_yield},
     {"FW12", fw12_settled_tail_trains_after_a_cup_lift},
     {"FF13", ff13_rinse_first_drop_goes_through_stopper},
     {"FF14", ff14_no_scale_first_drop_does_not_skip_stopper},
