@@ -139,8 +139,7 @@ turns the new option on without changing your touch-protection choice.
 
 If you touch the cup just as the shot is about to end, it still stops on time. The
 controller already knows when that is, so it doesn't wait for you to let go. If you
-let go earlier, the shot goes on by weight as usual. It's the same if something heavy
-rests on the scale, such as your arm or a jug.
+let go earlier, the shot goes on by weight as usual.
 
 The backup is for a touch that started earlier and is still there. It ends the shot
 once the weight has been above the cut line for one second. That way a resting hand

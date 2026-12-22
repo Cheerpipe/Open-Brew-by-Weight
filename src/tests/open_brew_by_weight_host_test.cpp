@@ -25082,37 +25082,6 @@ void cd13_a_grinder_gets_no_yield_the_wait_did_not_see() {
   }
 }
 
-// Something heavy rests on the scale before the cut, at once or leaning on it
-// first. Its jump keeps every new reading out for a while, so the stop
-// predicted before it has to stand.
-void tf07_a_load_never_delays_the_predicted_stop() {
-  const auto stopG = [](float loadG, float firstG, float fromG) {
-    startShotWithKnownCupMass(200.0f);
-    session.config.avoidAccidentalTouchEnabled = true;
-    CHECK_VALUE(session.config.touchStopFallbackEnabled, 0.0f);
-    const auto read = [](float weightG) {
-      idleWeight(roundf(weightG * 10.0f) / 10.0f, 100);
-      runLoopAfter(0);
-    };
-    for (int i = 0; i < 80; ++i) read(0.0f);
-    float coffeeG = 0.0f;
-    for (int loaded = 0; session.active && coffeeG < 60.0f;) {
-      coffeeG += 0.2f;
-      if (coffeeG >= fromG) ++loaded;
-      read(coffeeG + (loaded == 0 ? 0.0f : loaded == 1 ? firstG : loadG));
-    }
-    return coffeeG;
-  };
-  const float cleanG = stopG(0.0f, 0.0f, 0.0f);
-  CHECK(cleanG > 35.0f && cleanG < 37.0f && session.calibrationEligible);
-  for (const float loadG : {200.0f, 300.0f, 500.0f})
-    for (const float firstG : {loadG, 8.0f})
-      for (const float fromG : {33.0f, 34.5f}) {
-        CHECK(fabsf(stopG(loadG, firstG, fromG) - cleanG) <= 0.3f);
-        CHECK(!session.calibrationEligible);
-      }
-}
-
 // During the last drips Home shows the yield the shot would keep if the cup left
 // now, not a hand's reading, so the number doesn't jump when the wait ends.
 void home06_the_last_drips_show_the_yield_to_store() {
@@ -29901,7 +29870,6 @@ const TestCase testCases[] = {
     {"TF03", at13_touch_fallback_guard_thresholds},
     {"TF04", at14_touch_fallback_respects_inhibitions_and_rollover},
     {"TF05", at15_touch_fallback_preset_presence},
-    {"TF07", tf07_a_load_never_delays_the_predicted_stop},
     {"TF06", at16_touch_fallback_uses_receive_time_for_guard_boundaries},
     {"POW01", pow01_scale_disconnect_grace_and_rinse_clock},
     {"POW02", pow02_idle_scan_preserves_saved_preference},

@@ -926,15 +926,13 @@ bool automaticScaleStopDue() {
   }
 
   // A touch is worth a missing reading: the stop predicted before it stands
-  // for as long as the fallback above takes to act. A jump that keeps readings
-  // out (validating) gives the fallback nothing, so there it stands until then.
-  const bool validating = session.weightControlState == WeightControlState::VALIDATING;
-  if (holding && !validating && elapsedMs(session.accidentalTouchHeldSinceMs) > TOUCH_STOP_FALLBACK_MS) {
+  // for as long as the fallback above takes to act.
+  if (holding && elapsedMs(session.accidentalTouchHeldSinceMs) > TOUCH_STOP_FALLBACK_MS) {
     return false;
   }
 
   if (!session.receivedFreshWeightInCycle ||
-      (session.weightControlState != WeightControlState::ACTIVE && !validating) ||
+      session.weightControlState != WeightControlState::ACTIVE ||
       currentWeightSequence == session.weightSequenceAtStart ||
       scaleAutomationUnavailableForSession()) {
     return false;
