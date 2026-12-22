@@ -775,15 +775,7 @@ void notePostStopTailSample(PendingShotFinalize &pending, WeightSample sample) {
   }
   float sorted[POST_STOP_TAIL_SAMPLE_COUNT];
   memcpy(sorted, pending.tailG, sizeof(sorted));
-  for (size_t i = 1; i < POST_STOP_TAIL_SAMPLE_COUNT; ++i) {
-    const float value = sorted[i];
-    size_t j = i;
-    while (j > 0 && sorted[j - 1] > value) {
-      sorted[j] = sorted[j - 1];
-      --j;
-    }
-    sorted[j] = value;
-  }
+  sortFewWeights(sorted, POST_STOP_TAIL_SAMPLE_COUNT);
   constexpr size_t MIDDLE = POST_STOP_TAIL_SAMPLE_COUNT / 2U;
   pending.tailMedianG = sorted[MIDDLE];
   // A median above what one step of drip explains is a load on the scale: the

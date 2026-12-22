@@ -61,6 +61,10 @@ Web UI footer.
 - **Something resting on the scale for a few seconds is no longer coffee:** if you put
   a spoon or a finger there during the last drips and take it away, the shot saves
   what's in the cup.
+- **A light tap no longer throws off the rest of the shot:** a tap of about a gram could
+  make the coffee that followed look like a hand on the scale. The shot then stopped
+  late or taught the preset nothing. Now the shot goes
+  on as usual.
 - **Turning off your scale after a shot no longer stops it learning:** once the drips
   have settled, the shot teaches the preset even if the scale turns off before you lift
   the cup.

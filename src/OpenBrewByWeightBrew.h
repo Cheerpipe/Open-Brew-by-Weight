@@ -335,20 +335,6 @@ AccidentalTouchClass evaluateAccidentalTouchSample(float weight,
     touchStopPolicy(threshold, receivedAtMs);
     if (weight >= threshold) classified = AccidentalTouchClass::TOUCH;
   }
-  // A contact's leading edge may slip under the gate one sample early; keep
-  // it out of the trend so it can never become the reference for clean flow.
-  if (classified == AccidentalTouchClass::TOUCH &&
-      !session.accidentalTouchHolding && shot.datapoints > 0 &&
-      shot.timeS[shot.datapoints - 1U] == lastS) {
-    const float edgeG = accidentalTouchResidual(
-        {.timeS = shot.timeS, .weightG = shot.weight, .datapoints = shot.datapoints,
-         .epochS = session.accidentalTouchEpochS, .anchorG = session.lastAcceptedWeightG,
-         .anchorS = lastS, .weight = session.lastAcceptedWeightG, .nowS = lastS}).residualG;
-    if (edgeG * trend.residualG > 0.0f &&
-        fabsf(edgeG) >= ACCIDENTAL_TOUCH_HOLD_RESIDUAL_G) {
-      --shot.datapoints;
-    }
-  }
   noteAccidentalTouchClass(classified, {weight, receivedAtMs}, trend.residualG);
   return classified;
 }

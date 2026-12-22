@@ -21833,6 +21833,60 @@ void at26_first_drop_onset_is_flow_not_touch() {
   CHECK(session.accidentalTouchHolding);
 }
 
+// Pours 2 g/s into a known cup, with a load on the scale in chosen readings
+// (counted from the first drop), until something ends the shot.
+struct LoadedCut {
+  int readings;
+  float coffeeG;
+  EndReason reason;
+  bool trains;
+};
+LoadedCut cutUnderLoad(float (*loadG)(int reading, int at), int at) {
+  startShotWithKnownCupMass(200.0f);
+  session.config.avoidAccidentalTouchEnabled = session.config.touchStopFallbackEnabled = true;
+  for (int i = 0; i < 80; ++i) idleWeight(0.0f, 100);
+  int reading = 0;
+  while (session.active && reading < 400) {
+    ++reading;
+    idleWeight(0.2f * static_cast<float>(reading) + loadG(reading, at), 100);
+    runLoopAfter(0);
+  }
+  return {reading, 0.2f * static_cast<float>(reading), session.endReason,
+          session.calibrationEligible};
+}
+
+void at28_odd_readings_never_bend_the_touch_trend() {
+  // One or two readings 1 g off pass as weight. Half a second later one of them
+  // was the reference, or an end of the flow, and clean coffee looked like a
+  // hand: the shot stopped learning, or ended up to a second late.
+  // Wherever it falls, it moves the trend of a steady rise by a reading at most.
+  float timeS[20], weightG[20];
+  for (size_t odd = 1; odd < 19; ++odd) {
+    for (size_t i = 0; i < 20; ++i) {
+      timeS[i] = 10.0f + 0.1f * static_cast<float>(i);
+      weightG[i] = 20.0f + 0.2f * static_cast<float>(i) + (i == odd ? 1.0f : 0.0f);
+    }
+    const AccidentalTouchResidual trend = accidentalTouchResidual(
+        {.timeS = timeS, .weightG = weightG, .datapoints = 20,
+         .anchorG = weightG[19], .anchorS = timeS[19], .weight = 24.0f, .nowS = 12.0f});
+    CHECK(trend.frozen && fabsf(trend.residualG) < 0.5f);
+  }
+  const LoadedCut clean = cutUnderLoad([](int, int) { return 0.0f; }, 0);
+  CHECK(clean.reason == EndReason::SCALE_THRESHOLD && clean.trains);
+  const auto one = [](int reading, int at) { return reading == at ? 1.0f : 0.0f; };
+  const auto two = [](int reading, int at) {
+    return reading == at || reading == at + 1 ? 1.0f : 0.0f;
+  };
+  for (const auto load : {+one, +two}) {
+    // The last second belongs to the prediction, not to the touch trend.
+    for (int before = 10; before <= 60; ++before) {
+      const LoadedCut cut = cutUnderLoad(load, clean.readings - before);
+      CHECK(cut.reason == EndReason::SCALE_THRESHOLD && cut.trains);
+      CHECK(abs(cut.readings - clean.readings) <= 1);
+    }
+  }
+}
+
 void at27_first_drop_spurt_that_slows_is_flow_not_touch() {
   // Recorded Themis Mini shot: the first drops land at 3.5 g/s for half a
   // second, then the flow settles near 1 g/s. Extrapolating the spurt put
@@ -29592,6 +29646,7 @@ const TestCase testCases[] = {
     {"AT25", at25_real_spurt_is_accepted_as_flow},
     {"AT26", at26_first_drop_onset_is_flow_not_touch},
     {"AT27", at27_first_drop_spurt_that_slows_is_flow_not_touch},
+    {"AT28", at28_odd_readings_never_bend_the_touch_trend},
     {"TR01", tr01_failed_start_tare_uses_software_zero},
     {"TR02", tr02_late_zero_after_grace_is_the_late_tare},
     {"TR03", tr03_failed_start_tare_cup_lift_stops},
