@@ -24825,6 +24825,44 @@ void cd11_refused_readings_never_settle_the_drip() {
   CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::CUT_SHORT));
 }
 
+void cd12_another_cup_or_connection_never_reaches_the_yield() {
+  ShotLogRecord record[1] = {};
+  // Down to 2 g under the weight at the stop is a nudge. Lower isn't this cup.
+  startDripHold(false);
+  feedDripHold(32.9f);
+  CHECK(pendingFinalize.tailCount == 1);
+  feedDripHold(32.7f);
+  CHECK(pendingFinalize.tailCount == 1);
+  cancelPendingFinalize("Drip wait test end", 1);
+
+  // A cup set down while no cup was known ends the wait at the settled drip.
+  startDripHold(false);
+  for (int i = 0; i < 6; ++i) feedDripHold(35.8f);
+  resetCupPresence();
+  feedDripHold(235.8f);
+  CHECK(pendingFinalize.pending);
+  for (int i = 0; i < 10 && pendingFinalize.pending; ++i) feedDripHold(235.8f);
+  CHECK(!pendingFinalize.pending && cupPresence.state == CupPresenceState::PRESENT);
+  CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+  CHECK(record[0].actualWeightCg == 3580);
+
+  // The scale drops out and comes back between two loops: the new connection's
+  // zero is unknown, so its readings stay out and the unseen drip isn't taught.
+  startDripHold(false);
+  for (int i = 0; i < 6; ++i) feedDripHold(35.8f);
+  setScaleConnected(false);
+  setScaleConnected(true);
+  hostMillis += 300;
+  publishWeight(36.2f, hostMillis, scaleConnectionGenerationNow());
+  pendingShotFinalizeTask();
+  CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 0);
+  CHECK(fabsf(pendingFinalize.tailMaxG - 35.8f) < 0.01f);
+  cancelPendingFinalize("Drip wait test end", 1);
+  CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+  CHECK(record[0].actualWeightCg == 3580);
+  CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::CUT_SHORT));
+}
+
 // Every reading control processed was accepted, held or refused with a reason.
 bool everyReadingAccounted(const shot_trace_test::Trace &trace) {
   const ShotTraceCounters &counters = trace.counters;
@@ -29799,6 +29837,7 @@ const TestCase testCases[] = {
     {"CD09", cd09_fall_after_a_settle_keeps_the_settled_yield},
     {"CD10", cd10_every_reader_gets_the_true_yield},
     {"CD11", cd11_refused_readings_never_settle_the_drip},
+    {"CD12", cd12_another_cup_or_connection_never_reaches_the_yield},
     {"FW12", fw12_settled_tail_trains_after_a_cup_lift},
     {"FF13", ff13_rinse_first_drop_goes_through_stopper},
     {"FF14", ff14_no_scale_first_drop_does_not_skip_stopper},
