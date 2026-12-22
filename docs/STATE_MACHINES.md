@@ -248,7 +248,9 @@ preset reached the bank. Every good shot stores its `DripLearnNote` in shot
 record bits 2–6 of `actualWeightSource` (0 in earlier records), which the
 drip chart, the Stats row's `dripNote` column (the JSON export's
 `learningNote` id) and a `DRIP_LEARN_SKIPPED` debug event (Web UI log and shot
-trace) name. Every path that makes a cycle calibration-ineligible records its
+trace) name. A shot whose wait ended before the drip was known stores `CUT_SHORT`
+or `NOT_FRESH` whatever else kept it from training, because the grinder report
+refuses its yield by that note. Every path that makes a cycle calibration-ineligible records its
 first cause (`loseCalibration`): an accepted level shift (`LEVEL_SHIFT`), the
 touch fallback, a rise no flow explains in the last second, or any other cut at a touch (`TOUCH_STOP`), an out-of-range reading or overload stop
 (`OVERLOAD`), an implausible slew (`WEIGHT_JUMP`), a below-empty reading or an

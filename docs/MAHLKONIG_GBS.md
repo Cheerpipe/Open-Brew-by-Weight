@@ -163,8 +163,10 @@ A shot reports **Success** with its pump time (start to relay cut, drip
 excluded) and its yield settled after the drip only when it was cut by weight
 (`normal_target`, `extended_max_weight`, `extended_min_time`,
 `slow_max_time`, `slow_min_weight`) or at the max shot time (`wall_limit`),
-was not started without a scale, was not channeling, is a good shot, and its
-yield source is `post_drip`. Everything else reports **Canceled**: a hand
+was not started without a scale, was not channeling, is a good shot, its
+yield source is `post_drip`, and its `dripNote` is neither 9 (`not_fresh`) nor
+17 (`cut_short`), the two that mean the wait ended before the drip was known.
+Everything else reports **Canceled**: a hand
 stop, scale loss, a cup removed, a cut-short drip, a fault or safety limit.
 The grinder applies its own windows (E64 WS 10–80 s; push ±15 s of the job);
 the controller does not pre-filter. Rinses leave no shot record and are never

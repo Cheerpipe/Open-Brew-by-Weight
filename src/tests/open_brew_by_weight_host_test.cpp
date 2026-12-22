@@ -25092,6 +25092,45 @@ void cd13_a_press_at_the_stop_is_not_the_yield() {
   }
 }
 
+// The grinder learns from the stored yield, so whatever kind of shot it was, a
+// wait that ended before the drip was known reports a cancelled shot.
+void cd14_a_grinder_gets_no_yield_the_wait_did_not_see() {
+  enum End { SETTLED_LIFT, LIFT, LATE_LIFT, NEXT_SHOT, RINSE, SCALE_OFF, RECONNECT };
+  for (const EndReason reason : {EndReason::SCALE_THRESHOLD, EndReason::CONFIGURED_WALL_LIMIT}) {
+    for (const DripLearnNote loss : {DripLearnNote::NONE, DripLearnNote::LEVEL_SHIFT}) {
+      for (const bool timerOnly : {false, true}) {
+        for (const End end :
+             {SETTLED_LIFT, LIFT, LATE_LIFT, NEXT_SHOT, RINSE, SCALE_OFF, RECONNECT}) {
+          startDripHold(false);
+          pendingFinalize.endReason = reason;
+          pendingFinalize.timerOnly = timerOnly;
+          pendingFinalize.calibrationLoss = loss;
+          pendingFinalize.offsetAnalysis = !timerOnly && loss == DripLearnNote::NONE;
+          for (int i = 0; i < (end == SETTLED_LIFT ? 16 : 7); ++i) feedDripHold(35.8f);
+          CHECK(pendingFinalize.pending &&
+                (pendingFinalize.dripSettles > 0) == (end == SETTLED_LIFT));
+          if (end == LATE_LIFT) hostMillis += 1600;
+          if (end == SCALE_OFF || end == RECONNECT) setScaleConnected(false);
+          if (end == RECONNECT) setScaleConnected(true);
+          if (end == SCALE_OFF) {
+            hostMillis = pendingFinalize.endedAtMs + pendingFinalize.dripDelayMs;
+            pendingShotFinalizeTask();
+          } else {
+            cancelPendingFinalize("Drip wait test end", end == NEXT_SHOT ? 2 : end == RINSE ? 3 : 1);
+          }
+          CHECK(!pendingFinalize.pending);
+          ShotLogRecord record[1] = {};
+          CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+          CHECK(record[0].actualWeightCg == 3580 &&
+                shotLogWeightSource(record[0]) == ActualWeightSource::POST_DRIP);
+          CHECK(dripLearnNoteIsUnknownDrip(shotLogDripLearnNote(record[0])) ==
+                (end != SETTLED_LIFT && end != LIFT));
+        }
+      }
+    }
+  }
+}
+
 // Every reading control processed was accepted, held or refused with a reason.
 bool everyReadingAccounted(const shot_trace_test::Trace &trace) {
   const ShotTraceCounters &counters = trace.counters;
@@ -30130,6 +30169,7 @@ const TestCase testCases[] = {
     {"CD11", cd11_refused_readings_never_settle_the_drip},
     {"CD12", cd12_another_cup_or_connection_never_reaches_the_yield},
     {"CD13", cd13_a_press_at_the_stop_is_not_the_yield},
+    {"CD14", cd14_a_grinder_gets_no_yield_the_wait_did_not_see},
     {"FW12", fw12_settled_tail_trains_after_a_cup_lift},
     {"FF13", ff13_rinse_first_drop_goes_through_stopper},
     {"FF14", ff14_no_scale_first_drop_does_not_skip_stopper},

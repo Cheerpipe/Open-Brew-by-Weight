@@ -73,6 +73,9 @@ Web UI footer.
 - **Relearn leaves your last shot with the old coffee:** if you used it while the last
   drips were falling, that shot counted for the new coffee and could change its drip
   correction. Now the shot is saved right away and only counts for the old one.
+- **Your Mahlkönig grinder no longer learns from half a drip:** if the wait for the last
+  drips ended too soon, the grinder still took that yield as final. Now it gets the
+  shot as cancelled and changes nothing.
 - **Something resting on the scale for a few seconds is no longer coffee:** if you put
   a spoon or a finger there during the last drips and take it away, the shot saves
   what's in the cup.

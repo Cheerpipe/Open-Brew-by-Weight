@@ -84,7 +84,9 @@ Open **Shot sync** to see the last shot and whether the grinder received it.
   their real time (until the pump stops, without the drip) and their final
   yield.
 - Shots you stop by hand, channeling shots and shots that lose the scale are
-  sent as **cancelled**, so the grinder doesn't learn from them.
+  sent as **cancelled**, so the grinder doesn't learn from them. So is a shot
+  whose last drips the scale didn't see, for example because you started a rinse
+  right away.
 - Rinses aren't shots and are never sent. A quick flush of the group after
   grinding (12 seconds or less) is skipped too: the grinder waits for the
   shot that follows.

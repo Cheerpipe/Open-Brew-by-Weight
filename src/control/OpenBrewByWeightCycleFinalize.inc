@@ -778,7 +778,7 @@ void storePendingFinalize(PendingShotFinalize &snapshot, float postDripG, uint32
                (postDrip && cancelReason != 4 && (cancelReason == 1 ? dripIsKnown(snapshot)
                                                                     : snapshot.dripSettles > 0)))) {
     snapshot.bbwLearningApplied = learnPendingBbw(snapshot, weightG, postDrip);
-  } else if (good && snapshot.offsetAnalysis) {
+  } else if (good) {
     snapshot.dripLearnNote =
         cancelReason == 4 && snapshot.dripSettles > 0 ? DripLearnNote::RESTARTED
         : snapshot.scaleConnectionGeneration == scaleConnectionGenerationNow()
