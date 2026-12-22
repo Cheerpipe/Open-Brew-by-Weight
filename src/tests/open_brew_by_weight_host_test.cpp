@@ -2401,10 +2401,13 @@ void r11_final_shot_analysis_updates_only_valid_offset() {
 }
 
 void bbw01_snapshots_and_isolated_finalization() {
-  for (EndReason reason : {EndReason::SCALE_THRESHOLD, EndReason::CONFIGURED_WALL_LIMIT,
+  for (EndReason reason : {EndReason::SCALE_THRESHOLD, EndReason::FAST_EXTRACTION_MAX_WEIGHT,
+                           EndReason::ACTIVATOR, EndReason::CONFIGURED_WALL_LIMIT,
                            EndReason::GLOBAL_LIMIT, EndReason::RELAY_SAFETY_FAILURE})
   for (bool resetBeforeFinalize : {false, true}) {
-    const bool learn = !resetBeforeFinalize && reason == EndReason::SCALE_THRESHOLD;
+    // A raised cut stopped at 36.4 g learns from that line, not from the target.
+    const bool raised = reason == EndReason::FAST_EXTRACTION_MAX_WEIGHT;
+    const bool learn = !resetBeforeFinalize && (raised || reason == EndReason::SCALE_THRESHOLD);
     resetHarness(false, true);
     reachReadyFromBoot();
     ShotPreset &preset = mutableActiveShotPreset(presetBank);
@@ -2423,6 +2426,7 @@ void bbw01_snapshots_and_isolated_finalization() {
     session.active = false;
     pendingFinalize.dripDelayMs = 0;
     pendingFinalize.rateAtStopX100 = 2000;  // cut with a valid rate
+    if (raised) pendingFinalize.cutLineDg = 364;
     const uint8_t origin = preset.id;
     const float used = pendingFinalize.weightOffsetG;
     CHECK(pendingFinalize.bbwAlpha == 50);
@@ -2438,7 +2442,7 @@ void bbw01_snapshots_and_isolated_finalization() {
     pendingShotFinalizeTask();
     const ShotPreset *after = mutableShotPreset(presetBank, origin);
     CHECK(fabsf(after->bbwEwmaOffsetG -
-                (learn ? used + 0.10f : used)) < 1e-5f);
+                (!learn ? used : raised ? used - 0.10f : used + 0.10f)) < 1e-5f);
     CHECK(activeShotPreset(presetBank).bbwEwmaOffsetG == DEFAULT_WEIGHT_OFFSET_G);
     ShotLogRecord record[1] = {};
     CHECK(shotLog.copyNewestFirst(record, 1) == 1);
@@ -2547,44 +2551,6 @@ void bbw02_freshness_reset_and_safety() {
     CHECK(session.endReason == EndReason::SCALE_THRESHOLD);
     CHECK(!getRelaySafetySnapshot().closed);
   }
-}
-
-void r58_extended_shot_does_not_learn_weight_offset() {
-  resetHarness(false, true);
-  reachReadyFromBoot();
-  const float originalOffset = runtimeConfig.weightOffsetG;
-  preparePendingBbwForTest();
-  pendingFinalize.offsetAnalysis = true;
-  pendingFinalize.extractionExtended = true;
-  pendingFinalize.endedAtMs = hostMillis;
-  pendingFinalize.endedWeightSequence = 0;
-  pendingFinalize.goalWeightDg = DEFAULT_GOAL_WEIGHT_DG;
-  pendingFinalize.weightOffsetG = originalOffset;
-  currentWeight = goalWeightDgToGrams(DEFAULT_GOAL_WEIGHT_DG) + 3.0f;
-  currentWeightSequence = 1;
-  currentWeightReceivedAtMs = hostMillis + 1;
-  runLoopAfter(pendingFinalize.dripDelayMs);
-  finishHostMaintenance();
-  CHECK(runtimeConfig.weightOffsetG == originalOffset);
-}
-
-void r65_non_weight_cut_does_not_learn_weight_offset() {
-  resetHarness(false, true);
-  reachReadyFromBoot();
-  const float originalOffset = runtimeConfig.weightOffsetG;
-  preparePendingBbwForTest();
-  // No weight cut fired (EndReason NONE): the drip offset must not learn.
-  pendingFinalize.offsetAnalysis = true;
-  pendingFinalize.endedAtMs = hostMillis;
-  pendingFinalize.endedWeightSequence = 0;
-  pendingFinalize.goalWeightDg = DEFAULT_GOAL_WEIGHT_DG;
-  pendingFinalize.weightOffsetG = originalOffset;
-  currentWeight = goalWeightDgToGrams(DEFAULT_GOAL_WEIGHT_DG) - 6.0f;
-  currentWeightSequence = 1;
-  currentWeightReceivedAtMs = hostMillis + 1;
-  runLoopAfter(pendingFinalize.dripDelayMs);
-  finishHostMaintenance();
-  CHECK(runtimeConfig.weightOffsetG == originalOffset);
 }
 
 void r12_scale_worker_service_publishes_weight_and_detects_failure() {
@@ -24558,6 +24524,10 @@ void cd06_slow_creep_closes_at_the_maximum_wait() {
   CHECK(!pendingFinalize.pending);
   CHECK(elapsedMs(pendingFinalize.endedAtMs) >= DEFAULT_DRIP_MAX_WAIT_MS);
   checkDripHoldEnd(DripHoldEnd::MAX_WAIT);
+  ShotLogRecord record[1] = {};
+  CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+  CHECK(shotLogWeightSource(record[0]) == ActualWeightSource::POST_DRIP);
+  CHECK(record[0].actualWeightCg == 3560);  // The creep had reached 35.6 g by then.
 }
 
 // Field recording (2026-11-24, shot 97, BOOKOO Themis Mini): after the stop
@@ -24685,6 +24655,123 @@ void cd09_fall_after_a_settle_keeps_the_settled_yield() {
   cancelPendingFinalize("Drip wait test end", 1);
   CHECK(shotLog.copyNewestFirst(record, 1) == 1);
   CHECK(record[0].actualWeightCg == 3590);
+
+  // A second settle below the first one doesn't lower the yield.
+  startDripHold(false);
+  for (int i = 0; i < 16; ++i) feedDripHold(35.7f);
+  for (int i = 0; i < 6; ++i) feedDripHold(35.0f);
+  feedDripHold(35.8f);  // One reading above the first settle restarts the wait.
+  for (int i = 0; i < 12; ++i) feedDripHold(35.0f);
+  CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 2);
+  cancelPendingFinalize("Drip wait test end", 1);
+  CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+  CHECK(record[0].actualWeightCg == 3570);
+}
+
+// How a scene's drip wait ends: what happens at ShotScene::endMs.
+enum class SceneEnd : uint8_t { CUP_LIFTED, NEW_SHOT, WEB_RINSE, BACKFLUSH };
+
+// One shot from the cup's tare to its record, with synthetic coffee: 1.8 g/s
+// until the firmware stops it, then 1.2 g of drip. The readings are noisy until
+// the drip ends, like the field recordings. Times count from the stop.
+struct ShotScene {
+  const char *name;
+  float (*loadG)(uint32_t afterMs);  // What rests on the scale besides coffee.
+  uint32_t endMs;
+  SceneEnd end;
+  DripLearnNote note;
+  uint32_t silentFromMs = 0, silentToMs = 0;  // No readings in between.
+};
+
+constexpr float noLoad(uint32_t) { return 0.0f; }
+
+constexpr ShotScene SHOT_SCENES[] = {
+    {"clean", noLoad, 12000, SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"cup left until the maximum wait", noLoad, 25000, SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"cup lifted before the minimum wait", noLoad, 2500, SceneEnd::CUP_LIFTED,
+     DripLearnNote::NONE},
+    {"tap 0.8 s after the stop",
+     [](uint32_t ms) { return ms >= 800 && ms < 1100 ? 12.0f : 0.0f; }, 12000,
+     SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"hand after the settle",
+     [](uint32_t ms) { return ms >= 7000 && ms < 9000 ? 15.0f : 0.0f; }, 12000,
+     SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"object left on the scale after the settle",
+     [](uint32_t ms) { return ms >= 7000 ? 25.0f : 0.0f; }, 12000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::NONE},
+    {"cup nudged 0.7 g lower after the settle",
+     [](uint32_t ms) { return ms >= 7000 ? -0.7f : 0.0f; }, 12000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::NONE},
+    {"hand pressing before it lifts the cup",
+     [](uint32_t ms) { return ms >= 11500 ? static_cast<float>(ms - 11400) * 0.01f : 0.0f; },
+     12000, SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"1.3 s without readings during the minimum wait", noLoad, 12000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::NONE, 1000, 2300},
+    {"new shot after the settle", noLoad, 8000, SceneEnd::NEW_SHOT, DripLearnNote::NONE},
+    {"new shot before the settle", noLoad, 2500, SceneEnd::NEW_SHOT, DripLearnNote::CUT_SHORT},
+    {"rinse before the settle", noLoad, 2500, SceneEnd::WEB_RINSE, DripLearnNote::CUT_SHORT},
+    {"backflush before the settle", noLoad, 2500, SceneEnd::BACKFLUSH, DripLearnNote::CUT_SHORT},
+};
+
+void checkShotScene(const ShotScene &scene) {
+  startShotWithKnownCupMass(200.0f);
+  shotLog.clear(false);
+  auto read = [reading = size_t{0}](float weightG, bool noisy = true) mutable {
+    static constexpr float NOISE_G[] = {0.0f, 0.1f, -0.1f, 0.0f, 0.1f, 0.0f, -0.1f};
+    if (noisy) weightG += NOISE_G[++reading % std::size(NOISE_G)];
+    idleWeight(roundf(weightG * 10.0f) / 10.0f, 100);
+    runLoopAfter(0);
+  };
+  for (int i = 0; i < 80; ++i) read(0.0f);
+  float coffeeG = 0.0f;
+  while (session.active && coffeeG < 45.0f) read(coffeeG += 0.18f);
+  CHECK(!session.active && pendingFinalize.pending);
+  CHECK(pendingFinalize.endReason == EndReason::SCALE_THRESHOLD);
+  const float stopG = coffeeG, offsetUsedG = pendingFinalize.weightOffsetG;
+  const float cutLineG = static_cast<float>(pendingCutLineDg(pendingFinalize)) / 10.0f;
+  const uint32_t stoppedAtMs = pendingFinalize.endedAtMs;
+  for (uint32_t ms; pendingFinalize.pending && (ms = elapsedMs(stoppedAtMs)) < scene.endMs;) {
+    if (ms >= 500) setRawPaddle(false);
+    coffeeG = stopG + 1.2f * (1.0f - expf(static_cast<float>(ms) / -600.0f));
+    if (ms >= scene.silentFromMs && ms < scene.silentToMs) runLoopAfter(100);
+    else read(coffeeG + scene.loadG(ms), ms < 1500);
+  }
+  if (scene.end == SceneEnd::NEW_SHOT) setRawPaddle(true);
+  if (scene.end == SceneEnd::WEB_RINSE)
+    processWebCommand(webControlCommand(WebCommandType::RINSE));
+  if (scene.end == SceneEnd::BACKFLUSH)
+    hostBackflushObservations.observe(MachineBackflushPhase::AWAITING, 0);
+  for (int i = 0; i < 3; ++i)
+    read(scene.end == SceneEnd::CUP_LIFTED ? -200.0f : coffeeG, false);
+  CHECK(!pendingFinalize.pending);
+
+  ShotLogRecord record[1] = {};
+  CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+  const float yieldG = static_cast<float>(record[0].actualWeightCg) / 100.0f;
+  CHECK(fabsf(yieldG - coffeeG) <= 0.2f);
+  CHECK(shotLogWeightSource(record[0]) == ActualWeightSource::POST_DRIP);
+  CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(scene.note));
+  CHECK(fabsf(homeCycleResult.currentWeightG - yieldG) < 0.01f);
+  CHECK(hostWebhookEndEvent.weightValid && fabsf(hostWebhookEndEvent.weightG - yieldG) < 0.01f);
+  // The first shot of the quick start sets the drip it needed.
+  const bool trains = scene.note == DripLearnNote::NONE;
+  CHECK((strcmp(shotLogBbwLearningApplied(record[0]), "true") == 0) == trains);
+  CHECK(fabsf(activeShotPreset(presetBank).bbwEwmaOffsetG -
+              (offsetUsedG + (trains ? yieldG - cutLineG : 0.0f))) < 0.01f);
+  if (scene.end != SceneEnd::NEW_SHOT) {  // A shot hides the trace it follows.
+    shot_trace_test::Trace trace;
+    CHECK(shot_trace_test::decodeCompleted(trace));
+    const auto *final = shot_trace_test::find(trace, ShotTraceKind::FINAL_WEIGHT);
+    CHECK(final != nullptr && final->a == lroundf(yieldG * 10.0f));
+  }
+}
+
+void cd10_every_reader_gets_the_true_yield() {
+  for (const ShotScene &scene : SHOT_SCENES) {
+    const int failuresBefore = failures;
+    checkShotScene(scene);
+    if (failures != failuresBefore) std::cerr << "  in the scene \"" << scene.name << "\"\n";
+  }
 }
 
 // Field recording (2026-11-16, shot 72): the tail settles at 35.59 g, then a
@@ -29178,7 +29265,6 @@ const TestCase testCases[] = {
     {"R52", r52_auto_to_manual_guard_clears_on_scale_recovery},
     {"R53", r53_auto_to_manual_guard_disabled_does_not_cut_early},
     {"R57", r57_guard_max_weight_cut_from_predicted_time},
-    {"R58", r58_extended_shot_does_not_learn_weight_offset},
     {"R59", r59_slow_guard_on_time_bbw_is_scale_threshold},
     {"R61b", r61b_slow_extended_pulse_uses_slow_rate_setting},
     {"TT01", tt01_smooth_cut_truth_table},
@@ -29285,12 +29371,12 @@ const TestCase testCases[] = {
     {"CD07", cd07_slow_last_step_keeps_the_hold_until_the_cup_leaves},
     {"CD08", cd08_settled_ceiling_refuses_the_press_before_a_lift},
     {"CD09", cd09_fall_after_a_settle_keeps_the_settled_yield},
+    {"CD10", cd10_every_reader_gets_the_true_yield},
     {"FW12", fw12_settled_tail_trains_after_a_cup_lift},
     {"FF13", ff13_rinse_first_drop_goes_through_stopper},
     {"FF14", ff14_no_scale_first_drop_does_not_skip_stopper},
     {"FF15", ff15_orchestrate_post_tare_holds_cup_transitions},
     {"FF16", ff16_packet_gap_restarts_confirmation},
-    {"R65", r65_non_weight_cut_does_not_learn_weight_offset},
     {"R32", r32_old_connection_generation_cannot_update_weight},
     {"R33", r33_weight_mailbox_keeps_latest_without_consumer_gap},
     {"R34", r34_overridden_link_interval_is_audited},
