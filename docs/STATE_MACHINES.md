@@ -186,10 +186,12 @@ accepted readings, the load test counts only half of the drip in between,
 because a refused load comes back as soon as the full drip could explain it.
 Once the hold has noted a settle, the ceiling is that median plus 0.5 g alone,
 whatever the flow estimate: the press of a hand taking the cup is not drip.
-Before that, the ceiling applies only when the flow estimate describes the flow
-at the stop: valid, between the 0.3 g/s prediction minimum and the 4 g/s clamp,
-no channeling, a full 3 s estimator window after the first drop, and a last
-accepted reading no older than 1 s. A refused reading leaves a segment break in
+Before that, the flow estimate counts only when it describes the flow at the
+stop: valid, between the 0.3 g/s prediction minimum and the 4 g/s clamp, no
+channeling, a full 3 s estimator window after the first drop, and a last accepted
+reading no older than 1 s. Otherwise the ceiling uses that clamp, the most any
+flow leaves. A shot stopped without an accepted reading has no ceiling until the
+ring first fills. A refused reading leaves a segment break in
 the curve and a `WEIGHT_REJECTED` trace event with its reason; the first of a
 hold above the ceiling and the first below the lower limit also leave a
 `DRIP_READING_REFUSED` event with the limit (Web UI log and shot trace). The

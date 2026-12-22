@@ -23208,7 +23208,7 @@ void fw01_median_final_weight_filters_dip() {
   session.active = false;
   pendingFinalize.dripDelayMs = 2500;
   pendingFinalize.dripMaxWaitMs = pendingFinalize.dripDelayMs;  // Fixed hold: pins the filter.
-  pendingFinalize.lastKnownWeightG = 30.0f;
+  pendingFinalize.lastKnownWeightG = 34.0f;
   pendingFinalize.lastKnownWeightValid = true;
   pendingFinalize.endedAtMs = hostMillis;
   uint32_t sequence = pendingFinalize.curveLastSequence + 1U;
@@ -23285,7 +23285,7 @@ void fw01_median_final_weight_filters_dip() {
   session.active = false;
   pendingFinalize.dripDelayMs = 800;
   pendingFinalize.dripMaxWaitMs = pendingFinalize.dripDelayMs;  // Fixed hold: pins the filter.
-  pendingFinalize.lastKnownWeightG = 30.0f;
+  pendingFinalize.lastKnownWeightG = 35.0f;
   pendingFinalize.lastKnownWeightValid = true;
   pendingFinalize.endedAtMs = hostMillis;
   sequence = pendingFinalize.curveLastSequence + 1U;
@@ -24366,13 +24366,18 @@ void fw04_post_stop_ceiling_ignores_touches() {
     CHECK(released.tailSettledG > 36.5f);  // The press did own a median.
     CHECK(fabsf(postStopYield(released, 0.0f).weightG - 35.8f) < 0.01f);
 
-    // No ceiling without a trusted rate or a last-known weight.
+    // Without a trusted rate the most the flow can be, 4 g/s, is the limit.
     PendingShotFinalize open = postStopPending(34.7f, 0);
-    CHECK(postStopCeilingG(open, open.endedAtMs + 100) == INFINITY);
+    CHECK(fabsf(postStopCeilingG(open, open.endedAtMs + 100) - 37.6f) < 0.01f);
     open.tailRateX100 = 1900;
     CHECK(fabsf(postStopCeilingG(open, open.endedAtMs + 100) - 36.34f) < 0.01f);
+    // Without a last-known weight either, the first full ring sets it.
+    open = postStopPending(34.7f, 0);
     open.lastKnownWeightValid = false;
     CHECK(postStopCeilingG(open, open.endedAtMs + 100) == INFINITY);
+    const PostStopSample still[] = {{300, 36.0f}, {600, 36.0f}, {900, 36.0f},
+                                    {1200, 36.0f}, {1500, 36.0f}, {2500, 61.0f}};
+    CHECK(feedPostStopTail(open, still) == 1);
   }
 
   // The stop trusts its rate for the ceiling only where the rate describes
@@ -24825,7 +24830,7 @@ bool everyReadingAccounted(const shot_trace_test::Trace &trace) {
 // How a scene's drip wait ends: what happens at ShotScene::endMs.
 enum class SceneEnd : uint8_t { CUP_LIFTED, NEW_SHOT, WEB_RINSE, BACKFLUSH, SCALE_OFF };
 
-// One shot from the cup's tare to its record, with synthetic coffee: 1.8 g/s
+// One shot from the cup's tare to its record, with synthetic coffee: flowGps
 // until the firmware stops it, then 1.2 g of drip. The readings are noisy until
 // the drip ends, like the field recordings. Times count from the stop.
 struct ShotScene {
@@ -24837,6 +24842,7 @@ struct ShotScene {
   uint32_t silentFromMs = 0, silentToMs = 0;  // No readings in between.
   float dripG = 1.2f, dripTauMs = 600.0f;
   bool reconnects = false;  // The scale drops out for 0.5 s during the shot.
+  float flowGps = 1.8f;
 };
 
 constexpr float noLoad(uint32_t) { return 0.0f; }
@@ -24905,6 +24911,11 @@ constexpr ShotScene SHOT_SCENES[] = {
      DripLearnNote::NOT_FRESH},
     {"1.3 s without readings while still dripping", noLoad, 16000, SceneEnd::CUP_LIFTED,
      DripLearnNote::NONE, 3000, 4300, 1.4f, 2000.0f},
+    {"fast shot over 4 g/s", noLoad, 12000, SceneEnd::CUP_LIFTED, DripLearnNote::NONE, 0, 0,
+     2.0f, 600.0f, false, 4.5f},
+    {"object left on the scale after a fast shot",
+     [](uint32_t ms) { return ms >= 3500 ? 25.0f : 0.0f; }, 12000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::CUT_SHORT, 0, 0, 2.0f, 600.0f, false, 4.5f},
 };
 
 void checkShotScene(const ShotScene &scene) {
@@ -24920,7 +24931,7 @@ void checkShotScene(const ShotScene &scene) {
   float coffeeG = 0.0f;
   bool reconnected = !scene.reconnects;
   while (session.active && coffeeG < 45.0f) {
-    read(coffeeG += 0.18f);
+    read(coffeeG += 0.1f * scene.flowGps);
     if (reconnected || coffeeG < 10.0f) continue;
     reconnected = true;
     setScaleConnected(false);
@@ -24971,7 +24982,8 @@ void checkShotScene(const ShotScene &scene) {
     const auto *stop = shot_trace_test::find(trace, ShotTraceKind::STOP_REQUESTED);
     const auto *forecast = shot_trace_test::find(trace, DebugCode::SHOT_STOP_FORECAST);
     CHECK(stop != nullptr && forecast != nullptr);
-    CHECK(abs(forecast->argument1() - 1800) < 200);
+    CHECK(abs(forecast->argument1() -
+              std::min<int32_t>(lroundf(scene.flowGps * 1000.0f), corridor::MAX_RATE_X100)) < 200);
     CHECK(abs(forecast->argument2() - static_cast<int32_t>(stop->ms)) < 500);
     CHECK(trace.snapshot.cutLeadMs == session.cut.tauMs);
     // When the drip settled and the least the yield could be from then on.

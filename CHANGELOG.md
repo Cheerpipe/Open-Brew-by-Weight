@@ -61,6 +61,9 @@ Web UI footer.
 - **Something resting on the scale for a few seconds is no longer coffee:** if you put
   a spoon or a finger there during the last drips and take it away, the shot saves
   what's in the cup.
+- **Something left on the scale after a fast shot is no longer coffee:** after a very
+  fast shot, or one with Brew by weight off, a spoon you left beside the cup was saved
+  as part of your yield. Now the shot keeps the weight from before it.
 - **Touching the cup at the end no longer makes the shot run over:** if you touched it
   just as the shot was about to stop, it could run about a second longer, so you got
   around 1.6 g too much. Now it stops on time. The preset learns nothing from that shot.
