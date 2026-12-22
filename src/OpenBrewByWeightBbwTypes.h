@@ -51,7 +51,7 @@ inline const char *dripLearnNoteText(uint8_t note) {
       "drip is an outlier against recent shots",
       "quick start counts only shots stopped at the target",
       "drip wait cut short before the weight settled",
-      "weight shifted and stayed during the shot", "touch backup ended the shot",
+      "weight shifted and stayed during the shot", "scale touched near the end of the shot",
       "scale reading out of range", "implausible weight jump", "cup lifted during the shot",
       "scale readings lost during the shot"};
   return note < DRIP_LEARN_NOTE_COUNT ? text[note] : "unknown";

@@ -137,18 +137,15 @@ Turning touch protection back on restores that choice. New and reset recipes
 start with the backup on; upgrading a supported earlier settings record also
 turns the new option on without changing your touch-protection choice.
 
-The normal weight stop does not wait an extra second. The backup starts counting
-only when touch protection rejects weight that would otherwise allow a stop.
-Fresh readings must remain above the applicable threshold for at least one second;
-the weight may keep increasing. A brief spike, silence after one reading, a drop
-below the threshold, a new tare or a connection interruption cannot complete that
-interval. When the hand is lifted and the reading returns to the coffee's weight,
-touch protection releases and normal stopping resumes immediately. While the
-reading stays above the threshold, touch protection keeps holding, so a resting
-hand or a cup set down mid-shot ends the shot through this backup rather than
-as a normal stop. Below the threshold, a hand left on the scale for a few
-seconds is eventually counted as coffee, which can end the shot early; with the
-backup off, the same happens above the threshold.
+If you touch the cup just as the shot is about to end, it still stops on time. The
+controller already knows when that is, so it doesn't wait for you to let go. If you
+let go earlier, the shot goes on by weight as usual.
+
+The backup is for a touch that started earlier and is still there. It ends the shot
+once the weight has been above the cut line for one second. That way a resting hand
+or a cup you set down can't keep the machine running. Below the line, a hand left on the
+scale for a few seconds counts as coffee and can end the shot early. With the backup
+off, the same happens above the line.
 
 The backup uses the cut line at each reading, minus the drip correction, so a
 fast shot can still run to its raised cut line and a slow one stops at its
@@ -156,13 +153,15 @@ lowered line. When the cut line moves from one part to another (raised,
 target, lowered) the interval restarts. Delayed scale readings count only
 toward the part of the line that applied when they arrived.
 
-A finger held on the scale can also trigger this backup. It favors ending an
-uncertain shot over continuing to wait; it does not prove that the reading is
-coffee. Sampling, machine response and dripping mean the final yield can still
-overshoot. Under-reported weight or vibration repeatedly crossing below the
-threshold may prevent this backup from firing, so the existing time limits remain.
-Backup endings appear as **Scale touched** and do not train the drip correction
-or the scale-loss backup's recent shots.
+A finger held on the scale can set off the backup too, so you may get less coffee than
+you asked for. The last drips can still take the cup over your target. If the scale
+shakes and its reading keeps crossing the line, the backup may not act, and the
+shot's time limits end it instead.
+
+Shots ended by the backup appear as **Scale touched**. They don't teach the drip
+correction, and the scale-loss backup doesn't count them among your recent shots. A
+shot that stops while you're touching the scale doesn't teach the drip correction
+either.
 
 ### One cutoff algorithm
 
@@ -275,7 +274,7 @@ disturbed the scale during the shot, it names what happened first:
 - The cup was lifted.
 - A knock made the reading jump.
 - A press pushed the scale beyond its range.
-- A press ended the shot on its safety backup.
+- Something pressed on the scale near the end of the shot.
 - The scale lost its connection.
 
 The Web UI log keeps the same reason for every shot, and how many seconds into the

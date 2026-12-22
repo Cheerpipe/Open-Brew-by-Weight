@@ -14969,7 +14969,7 @@ void s02g_full_cycle_sub_one_gram_updates_last_shot_and_stores_bad() {
   CHECK(persistedLastShot.weightValid);
   CHECK(fabsf(persistedLastShot.currentWeightG - 0.5f) < 0.001f);
   CHECK(shotLog.count() == 0);
-  runLoopAfter(runtimeConfig.dripDelayMs);
+  runLoopAfter(runtimeConfig.dripDelayMs + runtimeConfig.dripSettleMs);
   // Stored as a bad shot with its curve; statistics and Home never see it.
   ShotLogRecord stored[1] = {};
   CHECK(shotLog.copyNewestFirst(stored, 1) == 1 && !shotLogRecordEligible(stored[0]));
@@ -15097,8 +15097,8 @@ void s02l_post_drip_curve_keeps_observations_and_rejection_gaps() {
   shotCurves.clear();
   session.active = session.startedWithScale = true;
   session.config = snapshotConfig(runtimeConfig);
-  session.connectionGenerationAtStart = getScaleLinkSnapshot().connectionGeneration;
-  const uint32_t generation = session.connectionGenerationAtStart;
+  session.ownedConnectionGeneration = getScaleLinkSnapshot().connectionGeneration;
+  const uint32_t generation = session.ownedConnectionGeneration;
   session.startedAtMs = session.circuitClosedAtMs = hostMillis;
   resetShotTrajectory(hostMillis);
   const uint32_t start = hostMillis;
@@ -15131,7 +15131,7 @@ void s02l_post_drip_curve_keeps_observations_and_rejection_gaps() {
   currentWeight = 37.5f;
   currentWeightSequence = 7;
   currentWeightReceivedAtMs = hostMillis;
-  runLoopAfter(pendingFinalize.dripDelayMs);
+  runLoopAfter(pendingFinalize.dripDelayMs + pendingFinalize.dripSettleMs);
   ShotCurveRecord curve;
   CHECK(shotCurves.copyNewestFirst(&curve, 1) == 1);
   CHECK(curve.ended.atMs == 28000 && curve.ended.weightCg == 3750);
@@ -15277,7 +15277,7 @@ void s02h_fast_guard_keeps_sampling_and_settled_weight_replaces_endpoint() {
   currentWeight = 42.1f;
   currentWeightSequence = 4;
   currentWeightReceivedAtMs = hostMillis + 1000;
-  runLoopAfter(pendingFinalize.dripDelayMs);
+  runLoopAfter(pendingFinalize.dripDelayMs + pendingFinalize.dripSettleMs);
 
   CHECK(!pendingFinalize.pending);
   CHECK(shotCurves.count() == 1);
@@ -15330,7 +15330,7 @@ void verifySettledCurveEndpointForCut(EndReason reason, bool slowExtended,
   currentWeight = 38.4f;
   currentWeightSequence = 4;
   currentWeightReceivedAtMs = hostMillis + 1000U;
-  runLoopAfter(pendingFinalize.dripDelayMs);
+  runLoopAfter(pendingFinalize.dripDelayMs + pendingFinalize.dripSettleMs);
 
   CHECK(!pendingFinalize.pending);
   CHECK(shotCurves.count() == 1);
@@ -16304,7 +16304,7 @@ void s15b_cup_off_after_end_keeps_last_known_actual() {
   pendingFinalize.endedWeightSequence = 7;
   pendingFinalize.extractionGuardEnabled = true;
   pendingFinalize.extractionExtended = true;
-  runLoopAfter(pendingFinalize.dripDelayMs);
+  runLoopAfter(pendingFinalize.dripDelayMs + pendingFinalize.dripSettleMs);
   CHECK(!pendingFinalize.pending);
   CHECK(shotLog.count() == 1);
   ShotLogRecord records[1] = {};
@@ -16354,7 +16354,7 @@ void s15_last_shot_persists_after_drip_when_eligible() {
   pendingFinalize.bootId = currentBootId();
   pendingFinalize.endedAtMs = hostMillis;
   pendingFinalize.endedWeightSequence = 4;
-  runLoopAfter(pendingFinalize.dripDelayMs);
+  runLoopAfter(pendingFinalize.dripDelayMs + pendingFinalize.dripSettleMs);
   CHECK(!pendingFinalize.pending);
   CHECK(persistedLastShot.valid);
   CHECK(persistedLastShot.cycleId == 7);
@@ -21765,8 +21765,8 @@ void at23_hand_contact_is_absorbed_at_low_and_high_cup_weight() {
     CHECK(r.breaks == 0);
     CHECK(session.calibrationEligible);
   }
-  // A leading edge just under the gate is accepted once, but kept out of the
-  // trend: it must not later pose as the reference and hold clean flow.
+  // A leading edge just under the gate is accepted once, but one odd reading
+  // never sets the trend: it must not later hold clean flow.
   const float edge[] = {1.4f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f, 1.5f};
   const HandContactResult edged = runHandContact(4.0f, 0.4f, edge, 8);
   CHECK(edged.leakedSamples == 1);
@@ -21831,6 +21831,118 @@ void at26_first_drop_onset_is_flow_not_touch() {
   CHECK(shotCurveBitCount(shotCurveSampler.held, 0) == 0);
   publishWeight(11.0f, baseMs + 8538);  // A real step is still held.
   CHECK(session.accidentalTouchHolding);
+}
+
+// Pours 2 g/s into a known cup, with a load on the scale in chosen readings
+// (counted from the first drop), until something ends the shot.
+struct LoadedCut {
+  int readings;
+  float coffeeG;
+  EndReason reason;
+  bool trains;
+};
+LoadedCut cutUnderLoad(float (*loadG)(int reading, int at), int at, bool backup = true) {
+  startShotWithKnownCupMass(200.0f);
+  session.config.avoidAccidentalTouchEnabled = true;
+  session.config.touchStopFallbackEnabled = backup;
+  for (int i = 0; i < 80; ++i) idleWeight(0.0f, 100);
+  int reading = 0;
+  while (session.active && reading < 400) {
+    ++reading;
+    idleWeight(0.2f * static_cast<float>(reading) + loadG(reading, at), 100);
+    runLoopAfter(0);
+  }
+  return {reading, 0.2f * static_cast<float>(reading), session.endReason,
+          session.calibrationEligible};
+}
+
+void at28_odd_readings_never_bend_the_touch_trend() {
+  // One or two readings 1 g off pass as weight. Half a second later one of them
+  // was the reference, or an end of the flow, and clean coffee looked like a
+  // hand: the shot stopped learning, or ended up to a second late.
+  // Wherever it falls, it moves the trend of a steady rise by a reading at most.
+  float timeS[20], weightG[20];
+  for (size_t odd = 1; odd < 19; ++odd) {
+    for (size_t i = 0; i < 20; ++i) {
+      timeS[i] = 10.0f + 0.1f * static_cast<float>(i);
+      weightG[i] = 20.0f + 0.2f * static_cast<float>(i) + (i == odd ? 1.0f : 0.0f);
+    }
+    const AccidentalTouchResidual trend = accidentalTouchResidual(
+        {.timeS = timeS, .weightG = weightG, .datapoints = 20,
+         .anchorG = weightG[19], .anchorS = timeS[19], .weight = 24.0f, .nowS = 12.0f});
+    CHECK(trend.frozen && fabsf(trend.residualG) < 0.5f);
+  }
+  // Nor does it reach behind an accepted level shift: the first readings after
+  // one are the reference as they are, not the median with those before it.
+  for (size_t i = 0; i < 20; ++i)
+    weightG[i] = 20.0f + 0.2f * static_cast<float>(i) + (i < 14 ? 4.0f : 0.0f);
+  const AccidentalTouchResidual shifted = accidentalTouchResidual(
+      {.timeS = timeS, .weightG = weightG, .datapoints = 20, .epochS = timeS[14] - 0.01f,
+       .anchorG = weightG[19], .anchorS = timeS[19], .weight = 24.0f, .nowS = 12.0f});
+  CHECK(shifted.frozen && fabsf(shifted.residualG) < 0.02f);
+  const LoadedCut clean = cutUnderLoad([](int, int) { return 0.0f; }, 0);
+  CHECK(clean.reason == EndReason::SCALE_THRESHOLD && clean.trains);
+  const auto one = [](int reading, int at) { return reading == at ? 1.0f : 0.0f; };
+  const auto two = [](int reading, int at) {
+    return reading == at || reading == at + 1 ? 1.0f : 0.0f;
+  };
+  for (const auto load : {+one, +two}) {
+    // The last second belongs to the prediction, not to the touch trend.
+    for (int before = 10; before <= 60; ++before) {
+      const LoadedCut cut = cutUnderLoad(load, clean.readings - before);
+      CHECK(cut.reason == EndReason::SCALE_THRESHOLD && cut.trains);
+      CHECK(abs(cut.readings - clean.readings) <= 1);
+    }
+  }
+}
+
+void at29_touch_at_the_line_cuts_when_predicted() {
+  // Losing the readings would have cut on time, so a touch does too, whatever
+  // comes after it. The backup alone took a second more.
+  const LoadedCut clean = cutUnderLoad([](int, int) { return 0.0f; }, 0);
+  constexpr float (*LOADS[])(int, int) = {
+      [](int reading, int at) { return reading >= at && reading < at + 3 ? 1.8f : 0.0f; },
+      [](int reading, int at) { return reading >= at && reading < at + 9 ? 5.0f : 0.0f; },
+      [](int reading, int at) { return reading >= at ? 12.0f : 0.0f; },
+      [](int reading, int at) { return reading >= at && reading < at + 6 ? -1.8f : 0.0f; }};
+  for (const auto load : LOADS) {
+    for (int before = 1; before <= 9; ++before) {
+      const LoadedCut cut = cutUnderLoad(load, clean.readings - before);
+      const bool released = !session.accidentalTouchHolding;  // Let go before the stop.
+      CHECK(cut.reason == EndReason::SCALE_THRESHOLD);
+      CHECK(abs(cut.readings - clean.readings) <= 1);
+      CHECK(cut.trains == released);
+      CHECK(released || session.calibrationLoss == DripLearnNote::TOUCH_STOP);
+    }
+  }
+  // An unsteady hand older than that, let go just past the line: the reading is
+  // back on trend, so the shot ends there instead of waiting for the backup.
+  const LoadedCut late = cutUnderLoad(
+      [](int reading, int at) {
+        if (reading < at || reading >= at + 15) return 0.0f;
+        return (reading - at) % 2 == 0 ? 2.1f : 1.05f;
+      },
+      clean.readings - 12);
+  CHECK(late.reason == EndReason::SCALE_THRESHOLD && !late.trains);
+  CHECK(session.calibrationLoss == DripLearnNote::TOUCH_STOP);
+  CHECK(late.readings <= clean.readings + 5);
+  // Over a second old, the prediction no longer counts.
+  const LoadedCut stale = cutUnderLoad(
+      [](int reading, int at) {
+        if (reading < at || reading >= at + 20) return 0.0f;
+        return (reading - at) % 2 == 0 ? -2.0f : -3.2f;
+      },
+      clean.readings - 15);
+  CHECK(stale.readings > clean.readings + 3 && stale.reason == EndReason::SCALE_THRESHOLD);
+  // A load that rests across the line is still the backup's, when it's on.
+  for (const bool backup : {true, false}) {
+    const LoadedCut resting = cutUnderLoad(
+        [](int reading, int at) { return reading >= at ? 3.0f : 0.0f; }, clean.readings - 15,
+        backup);
+    CHECK(resting.reason ==
+          (backup ? EndReason::TOUCH_WEIGHT_FALLBACK : EndReason::SCALE_THRESHOLD));
+    CHECK(!resting.trains);
+  }
 }
 
 void at27_first_drop_spurt_that_slows_is_flow_not_touch() {
@@ -24196,9 +24308,8 @@ constexpr PostStopSample POST_STOP_SPIKE_TAIL[] = {
     {2638, 35.9f}, {2728, 35.9f}, {2848, 60.2f}, {2938, 89.2f}};
 
 void fw04_post_stop_ceiling_ignores_touches() {
-  // Flow only decays after the stop, so a reading above the last trusted
-  // weight plus the rate at the stop times that weight's age is a touch or an
-  // object, never drip.
+  // Flow only fades from a second after the stop, so a reading above the last
+  // trusted weight plus that much flow is a touch or an object, never drip.
   {
     // Field recording (2026-10-31): a fast shot still rising 1.3 s after the
     // stop. Genuine drip is never refused.
@@ -24220,8 +24331,8 @@ void fw04_post_stop_ceiling_ignores_touches() {
 
     // Field recording (2026-10-29): a hand pressing harder for the last
     // 0.8 s (38.5 g was recorded for a 35.9 g shot). Too short to own the
-    // median; only the last reading leaves the band. A press held longer
-    // inside the band would count as coffee.
+    // median, and the band, which narrows as the flow fades, refuses its last
+    // 0.4 s.
     PendingShotFinalize press = postStopPending(34.2f, 1850);
     const PostStopSample pressTail[] = {
         {60, 34.3f},    {150, 34.5f},   {300, 34.7f},   {370, 34.9f},
@@ -24232,8 +24343,8 @@ void fw04_post_stop_ceiling_ignores_touches() {
         {2110, 35.9f},  {2160, 36.0f},  {2320, 36.09f}, {2400, 36.2f},
         {2460, 36.5f},  {2610, 37.0f},  {2680, 37.4f},  {2760, 37.9f},
         {2890, 38.2f},  {2970, 38.5f}};
-    CHECK(feedPostStopTail(press, pressTail) == 1);
-    CHECK(fabsf(postStopYield(press, 0.0f).weightG - 36.0f) < 0.01f);
+    CHECK(feedPostStopTail(press, pressTail) == 5);
+    CHECK(fabsf(postStopYield(press, 0.0f).weightG - 35.8f) < 0.01f);
 
     // A tail too short to settle (1 s drip delay) has only the ceiling.
     PendingShotFinalize sparse = postStopPending(34.7f, 1900);
@@ -24337,7 +24448,7 @@ void fw04_post_stop_ceiling_ignores_touches() {
   CHECK(pendingFinalize.tailRefusalsLogged == 1);
   uint32_t ceilingCg = 0;
   CHECK(profileEventCount(ScaleProfileEvent::WEIGHT_REJECTED, &ceilingCg) == 2);
-  CHECK(ceilingCg == 3820);  // 35.8 g settled + 1.9 g/s x 1 s + 0.5 g.
+  CHECK(ceilingCg == 3679);  // 35.8 g settled + 1.9 g/s fading for 1 s + 0.5 g.
   hostMillis = pendingFinalize.endedAtMs + pendingFinalize.dripDelayMs + 1;
   pendingShotFinalizeTask();
   ShotLogRecord record[1] = {};
@@ -24477,7 +24588,8 @@ void cd03_drip_hold_settles_until_the_cup_leaves() {
 void cd04_bullseye_is_judged_on_the_recorded_yield() {
   for (const float settledG : {36.0f, 35.9f}) {
     for (const bool eligible : {true, false}) {
-      for (const bool buzzerOnly : {true, false}) {
+      for (const uint32_t end : {0U, 1U, 2U, 3U, 4U}) {  // 4: with alerts on the scale.
+        const bool buzzerOnly = end != 4;
         startDripHold(eligible);
         bullseyeMelodyConfig.enabled = true;
         copyCString(bullseyeMelodyConfig.rtttl, sizeof(bullseyeMelodyConfig.rtttl),
@@ -24488,9 +24600,13 @@ void cd04_bullseye_is_judged_on_the_recorded_yield() {
         localBuzzer.stopAll();
         // The drip reaches the target only after the minimum hold.
         for (int i = 0; i <= 12; ++i) feedDripHold(34.8f + 0.1f * static_cast<float>(i));
-        for (int i = 0; i < 80 && pendingFinalize.pending; ++i) feedDripHold(settledG);
+        const bool cutShort = end >= 1 && end <= 3;
+        for (int i = 0; i < (cutShort ? 13 : 80) && pendingFinalize.pending; ++i)
+          feedDripHold(settledG);
+        // A new shot (2) or a rinse (3) has begun: no celebration over it.
+        if (cutShort) cancelPendingFinalize("Drip wait test end", end);
         CHECK(!pendingFinalize.pending);
-        const bool plays = settledG == 36.0f && eligible && buzzerOnly;
+        const bool plays = settledG == 36.0f && eligible && (end == 0 || end == 1);
         CHECK((localBuzzer.activeCue == BuzzerCue::BULLSEYE) == plays);
       }
     }
@@ -24668,6 +24784,32 @@ void cd09_fall_after_a_settle_keeps_the_settled_yield() {
   CHECK(record[0].actualWeightCg == 3570);
 }
 
+void cd11_refused_readings_never_settle_the_drip() {
+  // A hand hides the cup for 1.8 s: neither its time nor the readings before
+  // it count towards the settle once the cup shows again.
+  const auto handOverTheCup = [] {
+    startDripHold(false);
+    pendingFinalize.tailRateX100 = pendingFinalize.rateAtStopX100 = 1900;
+    for (int i = 0; i < 8; ++i) feedDripHold(35.0f);
+    for (int i = 0; i < 6; ++i) feedDripHold(60.0f);
+    CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 0);
+  };
+  handOverTheCup();
+  for (int i = 0; i < 10; ++i) feedDripHold(35.0f);
+  CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 0);
+  feedDripHold(35.0f);
+  CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 1);
+
+  // Lifted before the new readings steady: the drip under the hand is unknown.
+  handOverTheCup();
+  for (int i = 0; i < 2; ++i) feedDripHold(35.6f);
+  cancelPendingFinalize("Drip wait test end", 1);
+  ShotLogRecord record[1] = {};
+  CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+  CHECK(record[0].actualWeightCg == 3500);
+  CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::CUT_SHORT));
+}
+
 // Every reading control processed was accepted, held or refused with a reason.
 bool everyReadingAccounted(const shot_trace_test::Trace &trace) {
   const ShotTraceCounters &counters = trace.counters;
@@ -24681,7 +24823,7 @@ bool everyReadingAccounted(const shot_trace_test::Trace &trace) {
 }
 
 // How a scene's drip wait ends: what happens at ShotScene::endMs.
-enum class SceneEnd : uint8_t { CUP_LIFTED, NEW_SHOT, WEB_RINSE, BACKFLUSH };
+enum class SceneEnd : uint8_t { CUP_LIFTED, NEW_SHOT, WEB_RINSE, BACKFLUSH, SCALE_OFF };
 
 // One shot from the cup's tare to its record, with synthetic coffee: 1.8 g/s
 // until the firmware stops it, then 1.2 g of drip. The readings are noisy until
@@ -24693,6 +24835,8 @@ struct ShotScene {
   SceneEnd end;
   DripLearnNote note;
   uint32_t silentFromMs = 0, silentToMs = 0;  // No readings in between.
+  float dripG = 1.2f, dripTauMs = 600.0f;
+  bool reconnects = false;  // The scale drops out for 0.5 s during the shot.
 };
 
 constexpr float noLoad(uint32_t) { return 0.0f; }
@@ -24723,6 +24867,44 @@ constexpr ShotScene SHOT_SCENES[] = {
     {"new shot before the settle", noLoad, 2500, SceneEnd::NEW_SHOT, DripLearnNote::CUT_SHORT},
     {"rinse before the settle", noLoad, 2500, SceneEnd::WEB_RINSE, DripLearnNote::CUT_SHORT},
     {"backflush before the settle", noLoad, 2500, SceneEnd::BACKFLUSH, DripLearnNote::CUT_SHORT},
+    {"scale reconnected during the shot", noLoad, 12000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::SCALE_LOST, 0, 0, 1.2f, 600.0f, true},
+    {"hand from 1.4 s to 5.4 s over a slow drip",
+     [](uint32_t ms) { return ms >= 1400 && ms < 5400 ? 15.0f : 0.0f; }, 16000,
+     SceneEnd::CUP_LIFTED, DripLearnNote::NONE, 0, 0, 1.4f, 2000.0f},
+    {"object left on the scale before the settle",
+     [](uint32_t ms) { return ms >= 2500 ? 25.0f : 0.0f; }, 12000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::CUT_SHORT},
+    {"object left on the scale until the maximum wait",
+     [](uint32_t ms) { return ms >= 2500 ? 25.0f : 0.0f; }, 25000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::NOT_FRESH},
+    {"1 g resting from 1.5 s to 6.5 s",
+     [](uint32_t ms) { return ms >= 1500 && ms < 6500 ? 1.0f : 0.0f; }, 12000,
+     SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"2.2 g press from 1 s to 5 s",
+     [](uint32_t ms) { return ms >= 1000 && ms < 5000 ? 2.2f : 0.0f; }, 12000,
+     SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"3 g press from 0.6 s to 5 s",
+     [](uint32_t ms) { return ms >= 600 && ms < 5000 ? 3.0f : 0.0f; }, 12000,
+     SceneEnd::CUP_LIFTED, DripLearnNote::NONE, 0, 0, 0.8f},
+    {"cup nudged 0.7 g lower at 2 s",
+     [](uint32_t ms) { return ms >= 2000 ? -0.7f : 0.0f; }, 12000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::NONE},
+    {"cup nudged 0.7 g lower at 4 s",
+     [](uint32_t ms) { return ms >= 4000 ? -0.7f : 0.0f; }, 12000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::NONE},
+    {"1.5 g press for 1.2 s before an early lift",
+     [](uint32_t ms) { return ms >= 2800 ? 1.5f : 0.0f; }, 4000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::NONE},
+    {"readings flicker 0.1 g, cup nudged 0.7 g lower at 7 s",
+     [](uint32_t ms) { return (ms % 1000 < 300 ? 0.1f : 0.0f) - (ms >= 7000 ? 0.7f : 0.0f); },
+     12000, SceneEnd::CUP_LIFTED, DripLearnNote::NONE},
+    {"scale turned off after the settle", noLoad, 8000, SceneEnd::SCALE_OFF,
+     DripLearnNote::NONE},
+    {"scale turned off before the settle", noLoad, 3500, SceneEnd::SCALE_OFF,
+     DripLearnNote::NOT_FRESH},
+    {"1.3 s without readings while still dripping", noLoad, 16000, SceneEnd::CUP_LIFTED,
+     DripLearnNote::NONE, 3000, 4300, 1.4f, 2000.0f},
 };
 
 void checkShotScene(const ShotScene &scene) {
@@ -24736,7 +24918,15 @@ void checkShotScene(const ShotScene &scene) {
   };
   for (int i = 0; i < 80; ++i) read(0.0f);
   float coffeeG = 0.0f;
-  while (session.active && coffeeG < 45.0f) read(coffeeG += 0.18f);
+  bool reconnected = !scene.reconnects;
+  while (session.active && coffeeG < 45.0f) {
+    read(coffeeG += 0.18f);
+    if (reconnected || coffeeG < 10.0f) continue;
+    reconnected = true;
+    setScaleConnected(false);
+    for (int i = 0; i < 5; ++i) runLoopAfter(100), coffeeG += 0.18f;
+    setScaleConnected(true);
+  }
   CHECK(!session.active && pendingFinalize.pending);
   CHECK(pendingFinalize.endReason == EndReason::SCALE_THRESHOLD);
   const float stopG = coffeeG, offsetUsedG = pendingFinalize.weightOffsetG;
@@ -24744,16 +24934,17 @@ void checkShotScene(const ShotScene &scene) {
   const uint32_t stoppedAtMs = pendingFinalize.endedAtMs;
   for (uint32_t ms; pendingFinalize.pending && (ms = elapsedMs(stoppedAtMs)) < scene.endMs;) {
     if (ms >= 500) setRawPaddle(false);
-    coffeeG = stopG + 1.2f * (1.0f - expf(static_cast<float>(ms) / -600.0f));
+    coffeeG = stopG + scene.dripG * (1.0f - expf(static_cast<float>(ms) / -scene.dripTauMs));
     if (ms >= scene.silentFromMs && ms < scene.silentToMs) runLoopAfter(100);
     else read(coffeeG + scene.loadG(ms), ms < 1500);
   }
   if (scene.end == SceneEnd::NEW_SHOT) setRawPaddle(true);
+  if (scene.end == SceneEnd::SCALE_OFF) setScaleConnected(false), runLoopAfter(100);
   if (scene.end == SceneEnd::WEB_RINSE)
     processWebCommand(webControlCommand(WebCommandType::RINSE));
   if (scene.end == SceneEnd::BACKFLUSH)
     hostBackflushObservations.observe(MachineBackflushPhase::AWAITING, 0);
-  for (int i = 0; i < 3; ++i)
+  for (int i = 0; i < 3 && scene.end != SceneEnd::SCALE_OFF; ++i)
     read(scene.end == SceneEnd::CUP_LIFTED ? -200.0f : coffeeG, false);
   CHECK(!pendingFinalize.pending);
 
@@ -24785,11 +24976,16 @@ void checkShotScene(const ShotScene &scene) {
     CHECK(trace.snapshot.cutLeadMs == session.cut.tauMs);
     // When the drip settled and the least the yield could be from then on.
     const size_t settles = shot_trace_test::count(trace, DebugCode::DRIP_SETTLED);
-    CHECK(settles == pendingFinalize.dripSettles && (settles > 0) == (scene.endMs > 6000));
+    CHECK(settles == pendingFinalize.dripSettles &&
+          (settles > 0) == (scene.endMs > 6000 && (trains || scene.reconnects)));
     if (settles > 0) {
       const auto *settled = shot_trace_test::find(trace, DebugCode::DRIP_SETTLED);
-      CHECK(settled->ms > stop->ms && settled->argument2() >= settled->argument1() &&
-            settled->argument2() <= record[0].actualWeightCg);
+      // Under a load the floor stays at the coffee from before it.
+      const int32_t yieldCg = record[0].actualWeightCg;
+      const bool loaded = settled->argument1() > yieldCg + 20;
+      CHECK(settled->ms > stop->ms && settled->argument2() <= yieldCg &&
+            settled->argument2() >= (loaded ? yieldCg - weightToCentigrams(scene.dripG)
+                                            : settled->argument1()));
     }
     // Which weight became the yield, and what the shot taught.
     const auto *chosen = shot_trace_test::find(trace, DebugCode::SHOT_YIELD_CHOSEN);
@@ -24825,9 +25021,9 @@ constexpr PostStopSample POST_STOP_CUP_LIFT_TAIL[] = {
     {2636, -351.5f}, {2726, -340.5f}, {2816, -338.0f}, {2966, -374.9f}};
 
 void fw12_settled_tail_trains_after_a_cup_lift() {
-  // Both ways the lift ends the hold: the cup leaves (the hold is cut short)
-  // or every later reading is refused (the live weight goes stale). The tail
-  // had settled, so the shot trains the drip and its record says so.
+  // The cup leaves while its weight still showed: the lift ends the hold and
+  // the shot trains the drip. A scale that goes silent instead keeps the same
+  // yield without training, since the drip may have gone on unseen.
   for (const size_t published : {size_t{16}, std::size(POST_STOP_CUP_LIFT_TAIL)}) {
     resetHarness(false, true);
     reachReadyFromBoot();
@@ -24859,13 +25055,18 @@ void fw12_settled_tail_trains_after_a_cup_lift() {
     CHECK(pendingFinalize.pending != lifted);
     hostMillis = pendingFinalize.endedAtMs + pendingFinalize.dripDelayMs + 1;
     pendingShotFinalizeTask();
+    CHECK(pendingFinalize.pending != lifted);  // Silence shorter than the settle time.
+    hostMillis += pendingFinalize.dripSettleMs;
+    markScaleWorkerProgress();
+    pendingShotFinalizeTask();
     ShotLogRecord record[1] = {};
     CHECK(shotLog.copyNewestFirst(record, 1) == 1);
     CHECK(fabsf(record[0].actualWeightCg / 100.0f - 35.59f) < 0.02f);
     CHECK(shotLogWeightSource(record[0]) == ActualWeightSource::POST_DRIP);
-    CHECK(strcmp(shotLogBbwLearningApplied(record[0]), "true") == 0);
-    CHECK(shotLogDripLearnNote(record[0]) == 0);
-    CHECK(activeShotPreset(presetBank).bbwEwmaOffsetG != before);
+    CHECK(strcmp(shotLogBbwLearningApplied(record[0]), lifted ? "true" : "false") == 0);
+    CHECK(shotLogDripLearnNote(record[0]) ==
+          static_cast<uint8_t>(lifted ? DripLearnNote::NONE : DripLearnNote::NOT_FRESH));
+    CHECK((activeShotPreset(presetBank).bbwEwmaOffsetG != before) == lifted);
   }
 }
 
@@ -25725,7 +25926,7 @@ std::string paddleLogAfter(uint32_t afterSequence) {
 }
 
 std::string paddleTraceOfLastShot() {
-  runLoopAfter(runtimeConfig.dripDelayMs);
+  runLoopAfter(runtimeConfig.dripDelayMs + runtimeConfig.dripSettleMs);
   shot_trace_test::Trace trace;
   CHECK_VALUE(shot_trace_test::decodeCompleted(trace), std::string("no trace"));
   std::string out;
@@ -25826,7 +26027,7 @@ EarlyPaddleStop earlyPaddleStop(PaddleMode mode) {
   EarlyPaddleStop out;
   CHECK_VALUE(session.endReason == EndReason::ACTIVATOR && stopperState == StopperState::READY,
               out);
-  runLoopAfter(runtimeConfig.dripDelayMs);
+  runLoopAfter(runtimeConfig.dripDelayMs + runtimeConfig.dripSettleMs);
   CHECK_VALUE(shotLog.copyNewestFirst(&out.record, 1) == 1, out);
   out.offsetG = runtimeConfig.weightOffsetG;
   out.lossDeadlineMs =
@@ -26490,7 +26691,7 @@ void home01_stream_lifecycle_uses_canonical_final_record() {
   session.id = 41;
   session.config = snapshotConfig(runtimeConfig);
   session.config.dripDelayMs = 3000;
-  session.connectionGenerationAtStart = getScaleLinkSnapshot().connectionGeneration;
+  session.ownedConnectionGeneration = getScaleLinkSnapshot().connectionGeneration;
   session.startedAtMs = session.circuitClosedAtMs = hostMillis;
   const uint32_t start = hostMillis;
   resetShotTrajectory(start);
@@ -26568,7 +26769,7 @@ void home02_nonqualifying_resolution_preserves_cutoff_and_endpoint() {
     session.id = 401;
     session.config = snapshotConfig(runtimeConfig);
     session.config.dripDelayMs = 3000;
-    session.connectionGenerationAtStart = getScaleLinkSnapshot().connectionGeneration;
+    session.ownedConnectionGeneration = getScaleLinkSnapshot().connectionGeneration;
     session.startedAtMs = session.circuitClosedAtMs = hostMillis;
     const uint32_t start = hostMillis;
     resetShotTrajectory(start);
@@ -26591,7 +26792,7 @@ void home02_nonqualifying_resolution_preserves_cutoff_and_endpoint() {
       currentWeightSequence = 3;
       currentWeightReceivedAtMs = start + 11000;
     }
-    hostMillis = start + 13057;
+    hostMillis = start + 14057;  // Silent for the settle time.
     setScaleConnected(true);
     pendingShotFinalizeTask();
     publishControlStatus();
@@ -27040,7 +27241,7 @@ void trc01_scale_shot_is_traced_from_cycle_start_to_drip_finalize() {
   CHECK(!session.active && shotTrace().capturing());
   shot_trace_test::exportBytes(&result);
   CHECK(result == ShotTraceExport::BUSY);
-  runLoopAfter(runtimeConfig.dripDelayMs);
+  runLoopAfter(runtimeConfig.dripDelayMs + runtimeConfig.dripSettleMs);
   CHECK(!shotTrace().capturing());
   Trace trace;
   CHECK(shot_trace_test::decodeCompleted(trace));
@@ -27370,7 +27571,7 @@ void trc07_paddle_original_mode_blocks_and_releases_the_automation_stop() {
   runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
   CHECK(stopperState == StopperState::BREW);
   finalizeCycle(EndReason::WEB_STOP, StopperState::READY, true);
-  runLoopAfter(runtimeConfig.dripDelayMs);
+  runLoopAfter(runtimeConfig.dripDelayMs + runtimeConfig.dripSettleMs);
   Trace trace;
   CHECK(shot_trace_test::decodeCompleted(trace));
   const Event *blocked = shot_trace_test::find(trace, ShotTraceKind::STOP_BLOCKED);
@@ -27397,7 +27598,7 @@ void trc08_slow_window_end_records_weight_line_and_decision() {
   CHECK(session.slowExtractionExtended);
   publishWeight(20.4f);  // Evaluated once.
   finalizeCycle(EndReason::ACTIVATOR, StopperState::READY);
-  runLoopAfter(runtimeConfig.dripDelayMs);
+  runLoopAfter(runtimeConfig.dripDelayMs + runtimeConfig.dripSettleMs);
   Trace trace;
   CHECK(shot_trace_test::decodeCompleted(trace));
   CHECK(shot_trace_test::count(trace, ShotTraceKind::SLOW_WINDOW_END) == 1);
@@ -27422,7 +27623,7 @@ void trc09_protection_window_blocks_a_stop_once() {
   for (int i = 1; i <= 12; ++i) publishWeight(0.5f * i, hostMillis + 200);
   CHECK(session.active && bbwWeightStopInhibited());
   finalizeCycle(EndReason::ACTIVATOR, StopperState::READY);
-  runLoopAfter(runtimeConfig.dripDelayMs);
+  runLoopAfter(runtimeConfig.dripDelayMs + runtimeConfig.dripSettleMs);
   Trace trace;
   CHECK(shot_trace_test::decodeCompleted(trace));
   CHECK(shot_trace_test::count(trace, ShotTraceKind::STOP_BLOCKED) == 1);
@@ -27575,7 +27776,7 @@ void trc14_discarded_trace_is_noted_in_the_next_one() {
   const uint32_t rawOnAt = startCycle();
   advanceToBrew();
   releaseAtPhysicalDuration(rawOnAt, 15000);
-  runLoopAfter(runtimeConfig.dripDelayMs);
+  runLoopAfter(runtimeConfig.dripDelayMs + runtimeConfig.dripSettleMs);
   Trace trace;
   CHECK(shot_trace_test::decodeCompleted(trace));
   const ShotTracePreShot *discarded = shot_trace_test::findPreShot(
@@ -27602,7 +27803,7 @@ void trc15_over_line_reading_that_never_confirms_is_recorded() {
   publishWeight(threshold - 0.5f, hostMillis + 200);   // Back under: chain resets.
   CHECK(session.active && stopperState == StopperState::BREW);
   finalizeCycle(EndReason::ACTIVATOR, StopperState::READY);
-  runLoopAfter(runtimeConfig.dripDelayMs);
+  runLoopAfter(runtimeConfig.dripDelayMs + runtimeConfig.dripSettleMs);
   Trace trace;
   CHECK(shot_trace_test::decodeCompleted(trace));
   CHECK(shot_trace_test::count(trace, ShotTraceKind::OVER_LINE) == 1);
@@ -28209,7 +28410,7 @@ void tpw01_a_finished_shot_is_saved_once_after_the_shot_and_linked() {
   CHECK(!session.active && shotTrace().capturing());
   serviceShotTracePool();  // Drip delay: the capture is still open.
   CHECK(!shotTracePool().ready());
-  runLoopAfter(runtimeConfig.dripDelayMs);
+  runLoopAfter(runtimeConfig.dripDelayMs + runtimeConfig.dripSettleMs);
   CHECK(!shotTrace().capturing());
   serviceShotTracePool();
   CHECK(shotTracePool().ready() && shotTracePool().count() == 1);
@@ -29508,6 +29709,8 @@ const TestCase testCases[] = {
     {"AT25", at25_real_spurt_is_accepted_as_flow},
     {"AT26", at26_first_drop_onset_is_flow_not_touch},
     {"AT27", at27_first_drop_spurt_that_slows_is_flow_not_touch},
+    {"AT28", at28_odd_readings_never_bend_the_touch_trend},
+    {"AT29", at29_touch_at_the_line_cuts_when_predicted},
     {"TR01", tr01_failed_start_tare_uses_software_zero},
     {"TR02", tr02_late_zero_after_grace_is_the_late_tare},
     {"TR03", tr03_failed_start_tare_cup_lift_stops},
@@ -29559,6 +29762,7 @@ const TestCase testCases[] = {
     {"CD08", cd08_settled_ceiling_refuses_the_press_before_a_lift},
     {"CD09", cd09_fall_after_a_settle_keeps_the_settled_yield},
     {"CD10", cd10_every_reader_gets_the_true_yield},
+    {"CD11", cd11_refused_readings_never_settle_the_drip},
     {"FW12", fw12_settled_tail_trains_after_a_cup_lift},
     {"FF13", ff13_rinse_first_drop_goes_through_stopper},
     {"FF14", ff14_no_scale_first_drop_does_not_skip_stopper},

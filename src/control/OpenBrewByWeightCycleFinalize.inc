@@ -131,7 +131,8 @@ void schedulePendingShotFinalize(EndReason reason, uint32_t durationMs,
   pendingFinalize.bbwAlpha = session.config.bbwAlpha;
   pendingFinalize.bbwProfileVersion = session.config.bbwProfileVersion;
   pendingFinalize.bbwLearningGeneration = session.config.bbwLearningGeneration;
-  pendingFinalize.scaleConnectionGeneration = session.connectionGenerationAtStart;
+  // A scale that reconnected mid-shot owns it once its readings continued it.
+  pendingFinalize.scaleConnectionGeneration = session.ownedConnectionGeneration;
   pendingFinalize.scaleBaselineReady = session.scaleBaselineReady;
   pendingFinalize.scaleBaselineG =
       session.scaleBaselineReady ? session.scaleBaselineG : 0.0f;
@@ -727,47 +728,40 @@ void playBullseyeIfOnTarget(const PendingShotFinalize &snapshot, float yieldG,
                static_cast<double>(yieldG));
 }
 
-void cancelPendingFinalize(const char *reason, uint32_t profileReason) {
-  const ProfileControlObservation profile;
-  if (!pendingFinalize.pending) {
-    return;
-  }
-  captureLateTareCompletion();
-  scaleProfileNoteEvent(ScaleProfileEvent::FINALIZE_CANCELLED, millis(),
-                        {.connectionGeneration = scaleConnectionGenerationNow(),
-                         .arg1 = pendingFinalize.cycleId, .arg2 = profileReason});
-  static OPEN_BREW_BY_WEIGHT_PSRAM_BSS PendingShotFinalize snapshot;
-  snapshot = pendingFinalize;
-  pendingFinalize.pending = false;
-  outboundDripActive.store(false, std::memory_order_release);
-  serialTraceCategory(LogLevel::INFO, DebugCategory::SHOT, reason != nullptr
-                                  ? reason
-                                  : "Previous drip analysis cancelled");
-  ActualWeightSource source = ActualWeightSource::NONE;
-  float weightG = 0.0f;
-  bool valid = false;
-  // A tail that settled before the hold was cut short is the yield: its
-  // readings predate whatever ended the hold.
-  if (std::isfinite(snapshot.tailSettledG)) {
-    source = ActualWeightSource::POST_DRIP;
-    weightG = postStopYield(snapshot, 0.0f).weightG;
-    valid = true;
+// The drip a shot left is known once it settled. Until then only accepted
+// readings that still showed the cup at the end of the hold can tell.
+bool dripIsKnown(const PendingShotFinalize &pending) {
+  return pending.dripSettles > 0 ||
+         (scaleAvailable() && pending.scaleConnectionGeneration == scaleConnectionGenerationNow() &&
+          (std::isfinite(pending.tailSettledG)
+               ? postStopTailIsFresh(pending)
+               : currentWeightIsFresh() &&
+                     currentWeightConnectionGeneration == pending.scaleConnectionGeneration));
+}
+
+// The only way a drip wait is stored and trains, whatever ended it.
+// postDripG: its yield, NAN when only the weight at the stop is known.
+// cancelReason: 0 the hold ran its course, 1 the cup left, else the next cycle.
+void storePendingFinalize(PendingShotFinalize &snapshot, float postDripG, uint32_t cancelReason) {
+  const bool postDrip = std::isfinite(postDripG);
+  const bool valid = postDrip || snapshot.lastKnownWeightValid;
+  const float weightG = postDrip ? postDripG : valid ? snapshot.lastKnownWeightG : 0.0f;
+  const ActualWeightSource source = postDrip ? ActualWeightSource::POST_DRIP
+                                    : valid  ? ActualWeightSource::LAST_KNOWN
+                                             : ActualWeightSource::NONE;
+  // Keep the cutoff time and settled-yield annotation separate from observations.
+  if (valid) {
     (void)settleShotCurveEndWeight(snapshot.curve, weightG);
     pendingFinalize.curve.ended = snapshot.curve.ended;
-  } else if (snapshot.lastKnownWeightValid && std::isfinite(snapshot.lastKnownWeightG)) {
-    source = ActualWeightSource::LAST_KNOWN;
-    weightG = snapshot.lastKnownWeightG;
-    valid = true;
   }
+  // Only a good shot trains: a bad cycle never moves the drip, the offset,
+  // the learning speed or the quick start.
   const bool good = snapshot.logEligible && shotLogWeightEligible(weightG, valid);
-  // Only a lifted cup keeps the celebration; the next cycle has begun otherwise.
-  if (good && profileReason == 1) playBullseyeIfOnTarget(snapshot, weightG, source);
-  // A cup lifted once the tail filled its ring, or any end after a settle,
-  // took nothing the drip still owed; a hold cut short earlier by the next
-  // cycle or a new coffee does not train, and says so.
-  if (good && (profileReason == 1 || snapshot.dripSettles > 0) &&
-      source == ActualWeightSource::POST_DRIP) {
-    snapshot.bbwLearningApplied = learnPendingBbw(snapshot, weightG, true);
+  // The next cycle has begun: no celebration, and only a settle trains.
+  if (good && cancelReason <= 1) playBullseyeIfOnTarget(snapshot, weightG, source);
+  if (good && (cancelReason == 0 || (postDrip && (cancelReason == 1 ? dripIsKnown(snapshot)
+                                                                    : snapshot.dripSettles > 0)))) {
+    snapshot.bbwLearningApplied = learnPendingBbw(snapshot, weightG, postDrip);
   } else if (good && snapshot.offsetAnalysis) {
     snapshot.dripLearnNote = DripLearnNote::CUT_SHORT;
     addDebugEvent(DebugCategory::SHOT, DebugCode::DRIP_LEARN_SKIPPED,
@@ -786,20 +780,51 @@ void cancelPendingFinalize(const char *reason, uint32_t profileReason) {
   queueWebhookEnd(snapshot, weightG, valid);
 }
 
+// Closes the hold and returns what it left. One copy serves both ends: only
+// the control task ends a hold, and never inside another.
+PendingShotFinalize &takePendingFinalize() {
+  static OPEN_BREW_BY_WEIGHT_PSRAM_BSS PendingShotFinalize snapshot;
+  captureLateTareCompletion();
+  snapshot = pendingFinalize;
+  pendingFinalize.pending = false;
+  outboundDripActive.store(false, std::memory_order_release);
+  return snapshot;
+}
+
+void cancelPendingFinalize(const char *reason, uint32_t profileReason) {
+  const ProfileControlObservation profile;
+  if (!pendingFinalize.pending) {
+    return;
+  }
+  PendingShotFinalize &snapshot = takePendingFinalize();
+  scaleProfileNoteEvent(ScaleProfileEvent::FINALIZE_CANCELLED, millis(),
+                        {.connectionGeneration = scaleConnectionGenerationNow(),
+                         .arg1 = snapshot.cycleId, .arg2 = profileReason});
+  serialTraceCategory(LogLevel::INFO, DebugCategory::SHOT, reason != nullptr
+                                  ? reason
+                                  : "Previous drip analysis cancelled");
+  // A tail that filled its ring before the hold was cut short is the yield:
+  // its readings predate whatever ended the hold.
+  storePendingFinalize(snapshot,
+                       std::isfinite(snapshot.tailSettledG) ? postStopYield(snapshot, NAN).weightG : NAN,
+                       profileReason);
+}
+
 #include "OpenBrewByWeightBbwFinalize.inc"
 
 // Drip delay is the minimum hold (0 finalizes at once). After it, each time the
 // tail stops rising for the settle time the hold notes a settle (SETTLED) but
 // stays open: the longer the cup stays, the truer its yield. Lifting the cup,
-// the next cycle, the maximum wait or a missing fresh reading ends it.
+// the next cycle, the maximum wait or a scale silent for the settle time ends it.
 DripHoldEnd dripHoldEnd(const PendingShotFinalize &pending) {
   const uint32_t heldMs = elapsedMs(pending.endedAtMs);
   if (heldMs < pending.dripDelayMs) return DripHoldEnd::WAITING;
   if (pending.dripDelayMs == 0) return DripHoldEnd::IMMEDIATE;
   if (heldMs >= pending.dripMaxWaitMs) return DripHoldEnd::MAX_WAIT;
-  if (!pending.startedWithScale || !scaleAvailable() || !currentWeightIsFresh())
+  if (!pending.startedWithScale || !scaleAvailable() ||
+      !currentWeightIsFresh(millis(), scaleConnectionGenerationNow(), pending.dripSettleMs))
     return DripHoldEnd::NO_READING;
-  return std::isfinite(pending.tailPlateauG) &&
+  return postStopTailIsFresh(pending) &&
                  elapsedMs(pending.tailPlateauAtMs) >= pending.dripSettleMs &&
                  (pending.dripSettles == 0 || pending.dripSettleAtMs != pending.tailPlateauAtMs)
              ? DripHoldEnd::SETTLED
@@ -815,19 +840,16 @@ void pendingShotFinalizeTask() {
     pendingFinalize.dripSettleAtMs = pendingFinalize.tailPlateauAtMs;
     ++pendingFinalize.dripSettles;
     pendingFinalize.dripSettleG =
-        fmaxf(pendingFinalize.dripSettleG, pendingFinalize.tailMedianG);
+        fmaxf(pendingFinalize.dripSettleG,
+              fminf(pendingFinalize.tailFloorG, postStopYield(pendingFinalize, NAN).weightG));
     addDebugEvent(DebugCategory::SHOT, DebugCode::DRIP_SETTLED,
                   weightToCentigrams(pendingFinalize.tailMedianG),
                   weightToCentigrams(pendingFinalize.dripSettleG));
   }
   if (holdEnd == DripHoldEnd::WAITING || holdEnd == DripHoldEnd::SETTLED) return;
 
-  captureLateTareCompletion();
   const ProfileControlObservation profile;
-  static OPEN_BREW_BY_WEIGHT_PSRAM_BSS PendingShotFinalize snapshot;
-  snapshot = pendingFinalize;
-  pendingFinalize.pending = false;
-  outboundDripActive.store(false, std::memory_order_release);
+  PendingShotFinalize &snapshot = takePendingFinalize();
 
   const float finalWeightG =
       postStopYield(snapshot, currentWeight - snapshot.softwareZeroG).weightG;
@@ -852,56 +874,21 @@ void pendingShotFinalizeTask() {
     }
   }
 
-  ActualWeightSource weightSource = ActualWeightSource::NONE;
-  bool logWeightValid = false;
-  float logWeightG = 0.0f;
-  if (postDripWeightValid) {
-    weightSource = ActualWeightSource::POST_DRIP;
-    logWeightValid = true;
-    logWeightG = finalWeightG;
-  } else if (snapshot.lastKnownWeightValid) {
-    weightSource = ActualWeightSource::LAST_KNOWN;
-    logWeightValid = true;
-    logWeightG = snapshot.lastKnownWeightG;
-  }
-
   const uint32_t heldMs = elapsedMs(snapshot.endedAtMs);
+  const float yieldG = postDripWeightValid             ? finalWeightG
+                       : snapshot.lastKnownWeightValid ? snapshot.lastKnownWeightG
+                                                       : NAN;
   scaleProfileNoteEvent(ScaleProfileEvent::DRIP_HOLD_END, millis(),
                         {.connectionGeneration = snapshot.scaleConnectionGeneration,
-                         .weightG = logWeightValid ? logWeightG : NAN, .arg1 = heldMs,
+                         .weightG = yieldG, .arg1 = heldMs,
                          .arg2 = static_cast<uint32_t>(holdEnd)});
   char yieldText[16] = "no final weight";
-  if (logWeightValid) snprintf(yieldText, sizeof(yieldText), "%.1fg", static_cast<double>(logWeightG));
+  if (std::isfinite(yieldG))
+    snprintf(yieldText, sizeof(yieldText), "%.1fg", static_cast<double>(yieldG));
   serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT, "Drip wait ended after %.1f s (%s): %s",
                static_cast<double>(heldMs) / 1000.0,
                dripHoldEndName(static_cast<uint32_t>(holdEnd)), yieldText);
-  // Keep the cutoff time and settled-yield annotation separate from observations.
-  if (logWeightValid) {
-    (void)settleShotCurveEndWeight(snapshot.curve, logWeightG);
-    pendingFinalize.curve.ended = snapshot.curve.ended;
-  }
-
-  // Only a good shot trains: a bad cycle never moves the drip, the offset,
-  // the learning speed or the quick start.
-  const bool good =
-      snapshot.logEligible && shotLogWeightEligible(logWeightG, logWeightValid);
-  if (good) playBullseyeIfOnTarget(snapshot, logWeightG, weightSource);
-  snapshot.bbwLearningApplied =
-      good && learnPendingBbw(snapshot, finalWeightG, postDripWeightValid);
-
-  // Keep the internal completed-cycle snapshot for linked metadata.
-  if (!pendingFinalizeIsRinse(snapshot) &&
-      !brewEndIsAbandonedStart(snapshot.endReason)) {
-    persistLastShotFromFinalize(snapshot, logWeightG, logWeightValid);
-  }
-  uint32_t shotLogId = 0;
-  if ((good || snapshot.startedWithScale) && !pendingFinalizeIsRinse(snapshot))
-    shotLogId = commitPendingShotLog(snapshot, logWeightG, logWeightValid, weightSource);
-  if (!good && shotLogId != 0) logBadShot(snapshot, logWeightG, logWeightValid, weightSource);
-  completeShotTrace(snapshot, shotLogId, weightSource, logWeightG, logWeightValid);
-  queueWebhookEnd(snapshot, logWeightG, logWeightValid);
-
-
+  storePendingFinalize(snapshot, postDripWeightValid ? finalWeightG : NAN, 0);
 }
 
 

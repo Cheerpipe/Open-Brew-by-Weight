@@ -176,8 +176,6 @@ void beginCycle(ControlSource source = ControlSource::PHYSICAL) {
       scaleLinkAvailable(scaleLinkAtStart) && currentWeightIsFresh();
   session.scaleDisconnectSequenceAtStart =
       scaleLinkAtStart.disconnectSequence;
-  session.connectionGenerationAtStart =
-      scaleLinkAtStart.connectionGeneration;
   session.ownedConnectionGeneration =
       scaleLinkAtStart.connectionGeneration;
   // The scale name is captured while the scale is connected; a mid-shot

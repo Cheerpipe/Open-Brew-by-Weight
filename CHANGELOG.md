@@ -46,10 +46,31 @@ Web UI footer.
 - **Your next shot is always timed after you stop one yourself:** on machines with a brew
   button and no brew sensor, the last drips could look like a shot still running. Your
   next press then counted as a stop, and that shot ran without a limit.
-- **A nudged cup no longer lowers your yield:** if the weight drops after the last
-  drips have settled, the shot now keeps the settled weight. Before, a small drop
-  was saved as your yield, so a shot that hit its target could look short. See
+- **A nudged cup no longer lowers your yield:** if the weight drops while the last
+  drips fall or after they settle, the shot now keeps the weight from before the
+  drop. Before, a small drop was saved as your yield, so a shot that hit its target
+  could look short. See [Drip wait](docs/settings/drip-wait.md#when-it-applies).
+- **The last drips count after a mid-shot reconnect:** if the scale lost its connection
+  and came back during a shot, the drips after the stop were left out, so the yield was
+  about a gram short. Now they count.
+- **A hand on the cup no longer hides the last drips:** if you pressed on the cup or
+  rested something on the scale right after the stop, the shot could save the weight
+  from before it and teach the preset the wrong drip. Now the wait goes on until you
+  let go. If nothing arrives from the scale for a moment, the wait goes on too. See
   [Drip wait](docs/settings/drip-wait.md#when-it-applies).
+- **Something resting on the scale for a few seconds is no longer coffee:** if you put
+  a spoon or a finger there during the last drips and take it away, the shot saves
+  what's in the cup.
+- **Touching the cup at the end no longer makes the shot run over:** if you touched it
+  just as the shot was about to stop, it could run about a second longer, so you got
+  around 1.6 g too much. Now it stops on time. The preset learns nothing from that shot.
+  See [touch protection](docs/features/brew-by-weight.md#when-touch-protection-delays-a-stop).
+- **A light tap no longer throws off the rest of the shot:** a tap of about a gram could
+  make the coffee that followed look like a hand on the scale. The shot then stopped
+  late or taught the preset nothing. Now the shot goes on as usual.
+- **Turning off your scale after a shot no longer stops it learning:** once the drips
+  have settled, the shot teaches the preset even if the scale turns off before you lift
+  the cup.
 - **A shot's file now explains its yield:** if a shot stops early or its yield looks
   wrong, export it as JSON and attach it when you ask for help. The file now says why
   the shot stopped there and how its yield was chosen.

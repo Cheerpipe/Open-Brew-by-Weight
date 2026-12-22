@@ -714,9 +714,37 @@ void confirmLateRetareBaseline() {
   }
 }
 
+// True while accepted readings, not refused ones, still show the cup.
+bool postStopTailIsFresh(const PendingShotFinalize &pending) {
+  return pending.tailCount == POST_STOP_TAIL_SAMPLE_COUNT &&
+         elapsedMs(pending.tailAtMs[POST_STOP_TAIL_SAMPLE_COUNT - 1U]) <= CUP_LIFT_HAND_MS;
+}
+
+// The most the cup can have gained between two times: the flow may hold for a
+// second after the stop, as in the fastest recorded shot, and then fades.
+float postStopDripG(const PendingShotFinalize &pending, uint32_t fromMs, uint32_t toMs) {
+  const auto flowedS = [&pending](uint32_t atMs) {
+    const float s = static_cast<float>(ticksSince(atMs, pending.endedAtMs)) / 1000.0f;
+    return s < 1.0f ? s : 2.0f - expf(1.0f - s);
+  };
+  const int32_t rateX100 = pending.tailRateX100 > 0 ? pending.tailRateX100 : corridor::MAX_RATE_X100;
+  return static_cast<float>(rateX100) / 1000.0f * (flowedS(toMs) - flowedS(fromMs));
+}
+
 void notePostStopTailSample(PendingShotFinalize &pending, WeightSample sample) {
   const float weightG = sample.weightG;
   const uint32_t atMs = sample.atMs;
+  // Readings back after a second away (a hand, silence) start the ring and
+  // the settle time over: the drip went on unseen.
+  if (pending.tailCount > 0 &&
+      atMs - pending.tailAtMs[pending.tailCount - 1U] > MAX_AUTOMATION_WEIGHT_AGE_MS) {
+    if (!std::isfinite(pending.tailFloorG)) {
+      pending.tailFloorG = pending.tailG[pending.tailCount - 1U];
+      pending.tailMedianAtMs = pending.tailAtMs[pending.tailCount - 1U];
+    }
+    pending.tailCount = 0;
+    pending.tailPlateauAtMs = atMs;
+  }
   pending.tailMaxG = pending.tailCount == 0
                          ? weightG
                          : fmaxf(pending.tailMaxG, weightG);
@@ -747,16 +775,24 @@ void notePostStopTailSample(PendingShotFinalize &pending, WeightSample sample) {
   }
   float sorted[POST_STOP_TAIL_SAMPLE_COUNT];
   memcpy(sorted, pending.tailG, sizeof(sorted));
-  for (size_t i = 1; i < POST_STOP_TAIL_SAMPLE_COUNT; ++i) {
-    const float value = sorted[i];
-    size_t j = i;
-    while (j > 0 && sorted[j - 1] > value) {
-      sorted[j] = sorted[j - 1];
-      --j;
-    }
-    sorted[j] = value;
+  sortFewWeights(sorted, POST_STOP_TAIL_SAMPLE_COUNT);
+  constexpr size_t MIDDLE = POST_STOP_TAIL_SAMPLE_COUNT / 2U;
+  pending.tailMedianG = sorted[MIDDLE];
+  // A median above what one step of drip explains is a load on the scale: the
+  // floor stays at the weight before it, so taking it off is not a fall. After
+  // a gap the drip counts by half: a load the ceiling refused comes back as
+  // soon as the full flow could explain it.
+  if (!std::isfinite(pending.tailFloorG)) {
+    pending.tailFloorG = sorted[MIDDLE - 1U];
+    pending.tailMedianAtMs = pending.tailAtMs[MIDDLE - 1U];
   }
-  pending.tailMedianG = sorted[POST_STOP_TAIL_SAMPLE_COUNT / 2U];
+  const bool afterGap = static_cast<int32_t>(pending.tailMedianAtMs - pending.tailAtMs[0]) < 0;
+  const float dripG =
+      afterGap ? 0.5f * postStopDripG(pending, pending.tailMedianAtMs, pending.tailAtMs[MIDDLE])
+               : postStopDripG(pending, pending.tailAtMs[MIDDLE - 1U], pending.tailAtMs[MIDDLE]);
+  if (pending.tailMedianG <= pending.tailFloorG + dripG + bbwEwma::DRIP_PHYSICS_ALLOWANCE_G)
+    pending.tailFloorG = fmaxf(pending.tailFloorG, pending.tailMedianG);
+  pending.tailMedianAtMs = pending.tailAtMs[MIDDLE];
   // fmaxf ignores the NAN the highest median starts from.
   pending.tailSettledG = fmaxf(pending.tailSettledG, pending.tailMedianG);
   // A median that rises by a drip restarts the settle time; a dip does not.
@@ -769,11 +805,10 @@ void notePostStopTailSample(PendingShotFinalize &pending, WeightSample sample) {
 
 // Settled weight of the plausible post-stop tail: its last median. Early
 // samples are still rising, so a tail too sparse to settle falls back to its
-// running max. Coffee never leaves the cup, so a last median owned by dipped
-// samples yields to the highest median the tail reached, which a single
-// reading cannot move. Once the hold has noted a settle, any later fall is the
-// cup or the scale moving: the yield never drops below it. Before one, a small
-// fall may be a light press let go, so the last median stands.
+// running max. Coffee never leaves the cup, so a fall below the floor is the cup
+// or the scale moving, and the floor is the yield. Once the hold has noted a
+// settle, any fall counts; before one, a fall too small to tell from a light
+// press let go is followed.
 struct PostStopYield {
   float weightG;
   YieldRule rule;
@@ -785,29 +820,25 @@ PostStopYield postStopYield(const PendingShotFinalize &pending, float fallbackG)
   if (!std::isfinite(pending.tailSettledG))
     return {pending.tailMaxG, YieldRule::HIGHEST_READING, pending.tailG[pending.tailCount - 1U]};
   const bool settled = std::isfinite(pending.dripSettleG);
-  const float heldG = settled ? pending.dripSettleG : pending.tailSettledG;
-  if (pending.tailMedianG < heldG - (settled ? 0.0f : MAX_RECOVERY_WEIGHT_DROP_G))
+  const float heldG = settled ? pending.dripSettleG : pending.tailFloorG;
+  if (pending.tailMedianG < heldG - (settled ? 0.0f : bbwEwma::DRIP_PHYSICS_ALLOWANCE_G))
     return {heldG, settled ? YieldRule::SETTLED : YieldRule::HIGHEST_MEDIAN, pending.tailMedianG};
   return {pending.tailMedianG, YieldRule::LAST_MEDIAN, heldG};
 }
 
-// Flow only decays after the stop, so a post-stop reading cannot exceed the
-// last trusted weight by more than the rate at the stop times that weight's
-// age: the last accepted reading until the tail settles, then its highest
-// median, which trails the cup by at most the ring's coverage. Unbounded
-// without a rate that describes the flow at the stop. Once the hold has noted
-// a settle no flow is left to allow for; a hand taking the cup presses first.
+// A post-stop reading cannot exceed the last trusted weight by more than the
+// drip since then: the last accepted reading until the ring first fills, then
+// its highest median. Unbounded without a rate that describes the flow at the
+// stop. Once the hold has noted a settle no flow is left to allow for; a hand
+// taking the cup presses first.
 float postStopCeilingG(const PendingShotFinalize &pending, uint32_t atMs) {
   if (pending.dripSettles > 0) return pending.tailSettledG + bbwEwma::DRIP_PHYSICS_ALLOWANCE_G;
   if (!pending.lastKnownWeightValid || pending.tailRateX100 <= 0) {
     return INFINITY;
   }
   const bool settled = std::isfinite(pending.tailSettledG);
-  const uint32_t ageMs =
-      settled ? POST_STOP_TAIL_MIN_COVERAGE_MS : atMs - pending.tailRefAtMs;
-  const float rateGS = static_cast<float>(pending.tailRateX100) / 1000.0f;
   return (settled ? pending.tailSettledG : pending.lastKnownWeightG) +
-         rateGS * static_cast<float>(ageMs) / 1000.0f +
+         postStopDripG(pending, settled ? pending.tailMedianAtMs : pending.tailRefAtMs, atMs) +
          bbwEwma::DRIP_PHYSICS_ALLOWANCE_G;
 }
 

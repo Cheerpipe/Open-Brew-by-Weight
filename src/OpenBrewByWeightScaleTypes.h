@@ -816,6 +816,16 @@ struct AccidentalTouchResidual {
   float residualG = 0.0f;
 };
 
+// Insertion sort for the few readings a median takes.
+inline void sortFewWeights(float *weightG, size_t count) {
+  for (size_t i = 1; i < count; ++i) {
+    const float value = weightG[i];
+    size_t j = i;
+    for (; j > 0 && weightG[j - 1U] > value; --j) weightG[j] = weightG[j - 1U];
+    weightG[j] = value;
+  }
+}
+
 // The accepted trajectory (datapoints long, shot seconds and grams), its
 // anchor (the newest accepted point) and the candidate weight at nowS.
 struct AccidentalTouchResidualInput {
@@ -845,6 +855,15 @@ inline AccidentalTouchResidual accidentalTouchResidual(
   const size_t newest = datapoints - 1U;
   size_t first = newest;
   while (first > 0 && timeS[first - 1U] >= epochS) --first;
+  // The median of up to five points around one: on a steady rise that is the
+  // point itself, and one or two odd readings never set the reference or the flow.
+  const auto steadyG = [&](size_t i) {
+    const size_t reach = std::min({size_t{2}, i - first, newest - i});
+    float near[5];
+    std::copy_n(&weightG[i - reach], 2U * reach + 1U, near);
+    sortFewWeights(near, 2U * reach + 1U);
+    return near[reach];
+  };
   size_t end = newest;
   float refG = anchorG;
   float refS = anchorS;
@@ -852,7 +871,7 @@ inline AccidentalTouchResidual accidentalTouchResidual(
     if (timeS[i] <= anchorS - ACCIDENTAL_TOUCH_REFERENCE_LAG_S) {
       out.frozen = true;
       end = i;
-      refG = weightG[i];
+      refG = steadyG(i);
       refS = timeS[i];
       break;
     }
@@ -866,7 +885,7 @@ inline AccidentalTouchResidual accidentalTouchResidual(
   if (timeS[end] - timeS[lo] < ACCIDENTAL_TOUCH_MIN_FLOW_SPAN_S) end = newest;
   const float span = timeS[end] - timeS[lo];
   const float flow = span >= ACCIDENTAL_TOUCH_MIN_FLOW_SPAN_S
-                         ? fmaxf((weightG[end] - weightG[lo]) / span, 0.0f)
+                         ? fmaxf((steadyG(end) - steadyG(lo)) / span, 0.0f)
                          : 0.0f;
   const float trendG = refG + flow * (nowS - refS);
   const bool young = refS - epochS < ACCIDENTAL_TOUCH_FLOW_WINDOW_S;
@@ -875,7 +894,8 @@ inline AccidentalTouchResidual accidentalTouchResidual(
 }
 
 // TOUCH holds the direct weight-stop law (automaticScaleStopDue); only the
-// touch fallback, calibration-ineligible, may end the shot from a hold. A
+// stop predicted before it, in its first second, or the touch fallback may end
+// the shot from a hold, both calibration-ineligible. A
 // hold releases on returning to the trend (hysteresis), as a SUSTAINED level
 // shift once its residual stays flat for SUSTAINED_SAMPLES, or as SUSTAINED
 // after MAX_HOLD_MS so held mass below the cut line still ends the shot. A
