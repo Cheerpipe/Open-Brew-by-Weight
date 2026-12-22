@@ -149,6 +149,7 @@ How these files are cached, directly and through the companion, is in
 | A text with `{0}` or `\|` in HTML, where nothing fills it | Build and Web contracts |
 | Plain text put into markup without escaping, or `.replace("{0}", value)` | Web contracts |
 | Words written directly in HTML, or a sentence in a script | Web contracts, which render every view in a stand-in language |
+| A semicolon, a stiff phrase, an internal word or a sentence that is too long in `en.json` | Web contracts. See [Writing for people](UX_WRITING.md) |
 | `margin-left`, `text-align: right` and similar | `./scripts/dev test lint` |
 | A field label the firmware sends that the Web UI can't translate | Build |
 | A catalog file that can't be read, or a translation that can't be used | `./scripts/dev locales --check`, part of `test web` and of the R2 and R3 gates |

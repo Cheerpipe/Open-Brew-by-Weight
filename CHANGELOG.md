@@ -10,6 +10,11 @@ Web UI footer.
   when the scale connects, its row on Home now names the one it will replace,
   such as "Replaces Ristretto on scale connect", until that happens. See
   [Apply a preset when the scale connects](docs/features/presets.md#apply-a-preset-when-the-scale-connects).
+- **Clearer texts everywhere:** the Web UI now says what happens to your coffee
+  and what to do next, in fewer words. Some names changed. **Device password** is
+  now **Controller password**, and shots can end with **Safety stop** or **Scale
+  touched** instead of Relay safety or Sustained weight. Shot exports and the API's
+  messages use the new wording too. The API's reason codes stay the same.
 
 ## 2.6.0 — 2026-12-21
 

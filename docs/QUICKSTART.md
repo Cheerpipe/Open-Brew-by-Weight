@@ -123,7 +123,7 @@ called Home; yours shows your own network and address.
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/onboarding-1-welcome-dark.png"><img src="images/onboarding-1-welcome-light.png" width="260" alt="Setup welcome screen listing the three parts: your controller, Wi-Fi and review"></picture></td>
 <td width="33%" valign="top"><b>2. How you brew.</b> Keep brewing as usual, or stop shots by weight.<br><br>
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/onboarding-2-mode-dark.png"><img src="images/onboarding-2-mode-light.png" width="260" alt="Choice between brewing as usual and stopping shots by weight"></picture></td>
-<td width="33%" valign="top"><b>3. Starting recipe.</b> Shown when you stop shots by weight. You can switch recipes any time from the Home screen.<br><br>
+<td width="33%" valign="top"><b>3. Starting recipe.</b> Shown when you stop shots by weight. You can switch recipes later on Home.<br><br>
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/onboarding-3-recipe-dark.png"><img src="images/onboarding-3-recipe-light.png" width="260" alt="List of starting recipes with dose, yield and ratio"></picture></td>
 </tr>
 <tr>

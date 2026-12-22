@@ -714,7 +714,7 @@ other `/api/v1/companion/` route.
 ### Sealed bodies and headers (protocol 2)
 
 Everything that carries a credential is sealed with AES-256-GCM under `Kb`:
-no device password, session token, or sign-in body crosses the
+no controller password, session token, or sign-in body crosses the
 companion→controller hop in the clear, and a seal cannot be moved between
 requests.
 

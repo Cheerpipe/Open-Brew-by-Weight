@@ -91,7 +91,8 @@ guide, or nobody needs it. If it moved to a guide, check that it's there.
 ### 6. Read it on the screen
 
 Open the page with `./scripts/dev preview` at phone size and read the whole
-screen from top to bottom, not only your sentence. Look for:
+screen from top to bottom, not only your sentence. On a fresh clone the preview
+only opens Home, so read the other pages on a controller. Look for:
 
 - the same thing said twice
 - two names for one thing

@@ -223,7 +223,7 @@ Upload a built image to a controller on the same network without a USB cable:
 
 `--host` accepts the controller's station address, or `192.168.4.1` on its
 access point. The hidden prompt, or `OPENBREWBYWEIGHT_DEVICE_PASSWORD`, supplies
-the device password; commands never take it as an argument. `--image <path>`
+the controller password; commands never take it as an argument. `--image <path>`
 uploads an existing image instead of building. `--yes` answers the commit
 question; `--wait-for-confirmation` independently verifies the rebooted image.
 Transfers are resumable: an interrupted run queries the confirmed offset and
@@ -296,7 +296,7 @@ from repository defaults without cleaning the build tree. Builds do this
 automatically when selected defaults change or a legacy tree has no recorded
 input fingerprint. Regeneration discards local `menuconfig` choices; an
 unchanged variant retains them. The flag is rejected for standalone flash, OTA,
-and monitor. The stored device password is never accepted on a
+and monitor. The stored controller password is never accepted on a
 command line; use the hidden prompt or the documented USB serial procedure.
 The current n16r8 resource baseline applies to the default `-O2` builds.
 Other optimization levels

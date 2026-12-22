@@ -114,4 +114,4 @@ screen before it arrives.
 | **Last error** names a problem, and **Accepted** does not grow | Check that the companion can reach the internet |
 | The push service answered `201`, and nothing arrived | The service accepted it, so check Focus or Do Not Disturb, and your notification settings |
 | **A device wants notifications** says **No** | Open the app again on your device so it signs up again; the companion may have been reset |
-| **Why the last shot was not sent** says `bad` or `stale` | The shot was too short or had no yield (`bad`), or ended too long ago (`stale`) |
+| **Why the last shot wasn't sent** says `bad` or `stale` | The shot was too short or had no yield (`bad`), or ended too long ago (`stale`) |

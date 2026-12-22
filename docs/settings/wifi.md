@@ -15,7 +15,7 @@ its own access point. Details for the fallback AP itself are in [AP](ap.md).
 The Web UI is reachable from any client on the same network. Home and
 Settings use a single-browser claim (`Reload`); see
 [Web access](../GETTING_STARTED.md#web-access). **Admin** is additionally locked
-behind the device password. Unlock stays active while that Admin page is
+behind the controller password. Unlock stays active while that Admin page is
 open, or for 15 minutes after the last privileged action; **Lock** closes
 it immediately. Use a trusted network.
 
@@ -33,7 +33,7 @@ stays available.
 | Setting / behavior | Default | Effect |
 | --- | --- | --- |
 | **Home Wi-Fi (STA)** | none on a fresh flash | Saved SSID/password. Device joins your network and serves the Web UI at the STA IP. |
-| **Device name** (Admin → Network) | `openbrewbyweight` | Friendly name for the controller on your local network. 1–32 plain letters (A–Z, without accents), digits, spaces, or hyphens; no leading/trailing space or hyphen, because it is also its address on the network. Renaming saves immediately without restarting Wi-Fi, survives reboots and **Forget network**, and returns to the default only on factory reset. See [Discovery by name](#discovery-by-name). |
+| **Controller name** (Admin → Network) | `openbrewbyweight` | Friendly name for the controller on your local network. 1–32 plain letters (A–Z, without accents), digits, spaces, or hyphens; no leading/trailing space or hyphen, because it is also its address on the network. Renaming saves immediately without restarting Wi-Fi, survives reboots and **Forget network**, and returns to the default only on factory reset. See [Discovery by name](#discovery-by-name). |
 | **Wi-Fi sleep** (Admin → Power management) | on | When on, STA uses modem sleep (`MIN_MODEM`) whenever it is associated and SoftAP is down. Stays `NONE` on SoftAP, during OTA, while STA is disconnected, or when this toggle is off. Saving it with the Power management group's **Save settings** button needs no restart and no reconnect wait, and the toggle stays disabled until a network is configured; a full network save still carries the saved sleep value. It remains independent of the [Performance boost and Idle power saving](power-management.md) settings, WebUI activity, and scale connection state. Factory default on. Scale discovery duty is Admin → Power management → BLE scan mode, not this toggle. |
 | **IP mode** | DHCP | **DHCP** or **static** (`ip` / `netmask` / `gateway` / `dns1` / `dns2`). |
 | **Confirm window** | 3 minutes | After a Web UI STA save, a wait overlay retries the current address for confirmation. If the network/IP changed, reconnect your client and open the new IP yourself. The first successful UI claim confirms the new network. If this page never returns, previous network settings are restored. Afterwards a card on Home and Admin, in every browser, says whether the controller stayed on the new network or went back to the previous one; each browser shows it until you close it there or the controller restarts. After closing a **Wi-Fi connected** card, **Don't show again** stops those cards in that browser; a change that didn't work still shows. If you moved to a new address, reaching it already means it worked. USB `SET_WIFI` commits immediately. |
@@ -89,7 +89,7 @@ changing an already-configured network.
 
 ## Discovery by name
 
-The controller announces itself on the local network using the **Device name**
+The controller announces itself on the local network using the **Controller name**
 (Admin → Network), so you can open the Web UI at
 `<name>.local` — for example `openbrewbyweight.local` — instead of hunting
 for the IP address, and the device shows up when you browse for web services
@@ -113,7 +113,7 @@ proxy on your network. Discovery keeps working with
 moment longer while the radio sleeps between the router's beacons.
 
 When a service browser or Home Assistant lists the controller, it shows the
-device name as you wrote it, with each word capitalized — `Cafe Bar` appears
+controller name as you wrote it, with each word capitalized — `Cafe Bar` appears
 as `Cafe Bar`, and the default name appears as `Openbrewbyweight`. Only the
 `.local` address is lowercased with hyphens; the friendly display name keeps
 its capitalization.

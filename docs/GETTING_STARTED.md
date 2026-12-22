@@ -11,7 +11,7 @@ start with [Hardware](HARDWARE.md).
 2. On your phone or computer, join the controller's
    [setup network](settings/ap.md#first-connection). The name is
    **`OpenBrewByWeightAP-`** plus eight characters unique to this controller
-   (USB `AP_STATUS` shows the exact name) and the password is the device
+   (USB `AP_STATUS` shows the exact name) and the password is the controller
    password (**`ineedacoffee`** from the factory). Stay joined even if your
    phone reports "no internet".
 3. The setup page opens on its own within a few seconds; if it does not,
@@ -50,7 +50,7 @@ start with [Hardware](HARDWARE.md).
    `<name>.local`). If that name does not open, find the controller's IP
    address in the router's connected-device list or via
    [USB NET_STATUS](SERIAL_CLI.md).
-5. The Web UI asks you to sign in with the device password you chose during
+5. The Web UI asks you to sign in with the controller password you chose during
    setup; leave **Remember this device** on and you stay signed in. If the
    page shows **Reload**, select it to claim this browser session, then open
    **Admin** and unlock it with the same password.

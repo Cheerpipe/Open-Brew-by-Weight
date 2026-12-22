@@ -143,7 +143,7 @@ issue.
 Once the controller has joined your home Wi-Fi, open
 `openbrewbyweight.local` in a browser on any phone or computer connected to
 the same network — there is no need to look up the IP address. The name comes
-from the controller's default device name; if you renamed it in
+from the controller's default controller name; if you renamed it in
 Admin → Network, open `<name>.local` instead (spaces become hyphens, so
 `Cafe Bar` is `cafe-bar.local`). See [Wi-Fi](settings/wifi.md#discovery-by-name).
 
@@ -160,7 +160,7 @@ router's device list and open that instead. See
 ### A custom web address jumps to the IP address or stops working
 
 The controller answers only to its IP address, `<name>.local`, and the plain
-device name (also with `.lan`, `.home.arpa` or `.internal`), so a website cannot
+controller name (also with `.lan`, `.home.arpa` or `.internal`), so a website cannot
 reach it by disguising its own address. A page opened by any other name moves
 to the controller's IP address; Home Assistant, scripts or a reverse proxy
 using such a name get an error and need the IP address or the `.local` name
@@ -186,7 +186,7 @@ controls for different reasons. See [Web access](GETTING_STARTED.md#web-access).
 ### The Web UI asks me to sign in
 
 Someone turned on the [Web UI password](settings/web-access.md). Enter the
-device password, the same one used for Admin and the setup network. If a phone
+controller password, the same one used for Admin and the setup network. If a phone
 that used to open directly now asks again, it was signed out: the password was
 changed, **Sign out other devices** was used, or it was not used for 90 days.
 
@@ -261,8 +261,9 @@ the network. See
 
 The [firmware mode](settings/firmware-mode.md) switch is off: the controller
 is running as a transparent pass-through and every other tab is hidden. This is
-how a new or factory-reset controller starts. Unlock Admin with the device
-password, open **Firmware**, and turn **Enable Open Brew by Weight** on.
+how a new or factory-reset controller starts. Unlock Admin with the controller
+password, open **Firmware**, and switch on
+**Turn on Open Brew by Weight**.
 
 ## Hardware and compatibility
 

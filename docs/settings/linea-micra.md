@@ -427,7 +427,7 @@ backflush selected in the La Marzocco app. Follow the machine's cleaning
 instructions and prepare the machine before requesting the program.
 
 1. Leave the paddle OFF and request automatic backflush in the app.
-2. Wait until Home reports **Backflush ready · paddle to ON**, then move the
+2. Wait until Home reports **Backflush ready. Turn the paddle on.** Then move the
    paddle ON within the opportunity offered by the app. A short call on the
    buzzer announces the same moment, so you don't need to watch the screen;
    turn it off with **Backflush ready** in [Alerts](../alerts.md).

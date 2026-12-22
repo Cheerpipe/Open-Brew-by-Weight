@@ -50,8 +50,8 @@ three integration options return to ON, and factory presets return to their
 recipe brew temperatures — 91.0 °C, with Ristretto at 92.0 °C — with the steam
 boiler on at level 3. Performance boost, Idle power saving, Wi-Fi sleep, and the BLE scan
 mode return to their factory values: Performance boost on, Idle power saving
-on, Wi-Fi sleep on, and Balanced scan mode. The machine-aware scale search options return to off. The device
-password returns to **`ineedacoffee`** and the device name to
+on, Wi-Fi sleep on, and Balanced scan mode. The machine-aware scale search options return to off. The controller
+password returns to **`ineedacoffee`** and the controller name to
 **`openbrewbyweight`**. The [Web UI password](web-access.md) turns off, every
 remembered device and Home Assistant's access are forgotten, and Home shows
 the access note again in every browser that hasn't closed it. A reset doesn't
@@ -69,11 +69,11 @@ Wi-Fi and keeps the relay open. Check actual idle state on momentary machines.
 
 | Path | How | Notes |
 | --- | --- | --- |
-| **Web UI** | Admin → unlock with the device password → Factory reset, confirm `ERASE_ALL_SETTINGS` | Device password required. Device restarts. |
+| **Web UI** | Admin → unlock with the controller password → Factory reset, confirm `ERASE_ALL_SETTINGS` | Controller password required. Device restarts. |
 | **USB serial** | `FACTORY_RESET` | Same erase. See [USB serial CLI](../SERIAL_CLI.md). |
 | **Paddle gesture** | Power on with paddle ON, hold it still through the 30 s wait, then five `OFF→ON` cycles | Last-resort. See [Emergency recovery](../EMERGENCY_RECOVERY.md). |
 
-A shorter paddle gesture (three cycles) restores the device password / forgets STA
+A shorter paddle gesture (three cycles) restores the controller password / forgets STA
 **without** erasing recipes, calibration, or history. It also turns off the
 [Web UI password](web-access.md).
 

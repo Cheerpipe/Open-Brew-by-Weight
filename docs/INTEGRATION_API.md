@@ -55,10 +55,10 @@ It cannot start, stop, or rinse, and it never drives the relay.
 | ---- | ----------------------------------- | ---------------------------------------------------------------------------------- |
 | 400  | `INVALID_REQUEST`                   | Malformed JSON, field, identifier, or bound                                        |
 | 401  | `INTEGRATION_AUTH_REQUIRED`         | The login is on and the bearer token is missing or no longer valid                 |
-| 401  | `DEVICE_PASSWORD_INVALID`           | Wrong device password in an exchange                                               |
+| 401  | `DEVICE_PASSWORD_INVALID`           | Wrong controller password in an exchange                                               |
 | 403  | `HOST_NOT_ALLOWED`                  | The `Host` header does not name this controller                                    |
 | 409  | `AUTH_NOT_REQUIRED`                 | Exchange or pairing asked for while the login is off                               |
-| 429  | `AUTH_COOLDOWN`                     | Five wrong device passwords in a row from this client; retry after 30 s            |
+| 429  | `AUTH_COOLDOWN`                     | Five wrong controller passwords in a row from this client; retry after 30 s            |
 | 429  | `PAIRING_BUSY`                      | Another pairing request is open or was just decided; retry later (at most 2.5 min) |
 | 404  | `PRESET_NOT_FOUND`                  | Stable preset ID does not exist                                                    |
 | 409  | `CONFIG_LOCKED_DURING_ACTIVE_CYCLE` | Existing firmware safety gate is closed                                            |
@@ -539,8 +539,8 @@ other clients can ignore it.
 
 ### `POST /api/v1/integration/auth`
 
-Exchanges the device password, once, for the integration token:
-`{"password": "<device password>"}` returns `{"apiVersion": 1, "token": "<32
+Exchanges the controller password, once, for the integration token:
+`{"password": "<controller password>"}` returns `{"apiVersion": 1, "token": "<32
 lowercase hex digits>"}`. The client must not keep the password. Wrong
 passwords share the Web UI's failure counter and cooldown.
 

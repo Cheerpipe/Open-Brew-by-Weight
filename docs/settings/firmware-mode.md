@@ -66,7 +66,7 @@ off, like a new controller.
 
 ## Where to find it
 
-**Admin** (unlock with the device password) **→ Firmware → Enable Open Brew
+**Admin** (unlock with the controller password) **→ Firmware → Turn on Open Brew
 by Weight**, or the brewing step of the
 [first-time setup page](ap.md#first-connection) while the switch is off. The
 change takes effect after **Save firmware settings** and the restart that
@@ -78,4 +78,4 @@ machine in both modes.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| **Enable Open Brew by Weight** | Off on a new or factory-reset controller | Off = transparent compatibility mode. Saved settings are kept. |
+| **Turn on Open Brew by Weight** | Off on a new or factory-reset controller | Off = transparent compatibility mode. Saved settings are kept. |

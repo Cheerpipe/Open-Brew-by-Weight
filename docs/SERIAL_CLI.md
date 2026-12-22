@@ -97,9 +97,9 @@ boot; `AP_START` still works).
 | Command | Parameters | Effect |
 | --- | --- | --- |
 | `REBOOT` | none | Restarts firmware after any current shot finishes |
-| `FACTORY_RESET` | none | Wipes Wi-Fi, settings, calibration, and shots; device password `ineedacoffee`; restarts (safety gate) |
-| `SET_DEVICE_PASSWORD` | `<password>` | Sets the device password (8–63 chars, not `ineedacoffee`). SoftAP WPA2, Admin unlock, OTA, and the optional Web UI sign-in use it. Signs out every Web UI device; Home Assistant stays connected. Does not require the current device password. Safety gate |
-| `RESET_DEVICE_PASSWORD` | none | Restores device password `ineedacoffee` and turns the Web UI password off. STA unchanged. Safety gate |
+| `FACTORY_RESET` | none | Wipes Wi-Fi, settings, calibration, and shots; controller password `ineedacoffee`; restarts (safety gate) |
+| `SET_DEVICE_PASSWORD` | `<password>` | Sets the controller password (8–63 chars, not `ineedacoffee`). SoftAP WPA2, Admin unlock, OTA, and the optional Web UI sign-in use it. Signs out every Web UI device; Home Assistant stays connected. Does not require the current controller password. Safety gate |
+| `RESET_DEVICE_PASSWORD` | none | Restores controller password `ineedacoffee` and turns the Web UI password off. STA unchanged. Safety gate |
 
 ## STA credentials (persist + reboot)
 
@@ -109,7 +109,7 @@ boot; `AP_START` still works).
 | --- | --- | --- |
 | `SET_WIFI` | `<ssid> [password]` | Saves home Wi-Fi (DHCP), **commits** it (no 3-minute Web UI confirm window), and restarts. Omit password if open. Quote spaces. Safety gate |
 | `CLEAR_WIFI` | none | Forgets saved STA only; restarts (safety gate) |
-| `RESET_NETWORK_AP` | none | Forgets STA, restores device password `ineedacoffee`, and turns the Web UI password off; restarts (safety gate) |
+| `RESET_NETWORK_AP` | none | Forgets STA, restores controller password `ineedacoffee`, and turns the Web UI password off; restarts (safety gate) |
 
 ## STA link (no NVS change)
 
@@ -126,7 +126,7 @@ boot; `AP_START` still works).
 | --- | --- | --- |
 | `AP_START` | none | Raises SoftAP (`OpenBrewByWeightAP-xxxxxxxx` at `192.168.4.1`). Stays up if STA is connected. Skips SoftAP idle shutdown until `AP_STOP`. Does not start HTTP if `WEBUI_STOP` is held |
 | `AP_STOP` | none | Stops SoftAP and holds auto-raise. HTTP stays if STA is up |
-| `AP_STATUS` | none | Dumps SoftAP state including the live name and Wi-Fi sleep (never the device password) |
+| `AP_STATUS` | none | Dumps SoftAP state including the live name and Wi-Fi sleep (never the controller password) |
 
 ## Web UI
 
