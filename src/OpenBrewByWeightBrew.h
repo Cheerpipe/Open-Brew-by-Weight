@@ -112,7 +112,7 @@ void armSmoothCut(uint16_t sensorLagMs) {
 // scale is back, the last flow stands in until there is a new one. Without any
 // (or no crossing before the wall) only the direct backstop is left.
 void updateCutPrediction(WeightSample sample) {
-  shot.expectedEndS = NO_CUT_PREDICTION_S;
+  const float dueS = std::exchange(shot.expectedEndS, NO_CUT_PREDICTION_S);
   int32_t shotMs = 0;
   corridor::CorridorState &cut = session.cut;
   const int32_t weightDg = gramsToDg(sample.weightG);
@@ -141,7 +141,9 @@ void updateCutPrediction(WeightSample sample) {
   if (corridor::crossingMs(cut.params, {shotMs, std::min(weightDg, limitDg)},
                            cut.lead(cut.rate.rateX100), crossingMs) &&
       crossingMs < cut.params.wallMs) {
-    shot.expectedEndS = static_cast<float>(crossingMs) / 1000.0f;
+    // While something holds the cut back, it stays due since the first time.
+    shot.expectedEndS = fminf(static_cast<float>(crossingMs) / 1000.0f,
+                              crossingMs <= shotMs ? dueS : NO_CUT_PREDICTION_S);
   }
   if (!cut.rate.valid) return;
   // Shot-end prediction: the hero tint, and the arrival a scale loss acts on.

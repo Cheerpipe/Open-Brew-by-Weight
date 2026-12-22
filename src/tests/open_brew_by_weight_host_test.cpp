@@ -21964,6 +21964,40 @@ void at31_scale_back_from_a_gap_cuts_on_time() {
   CHECK(session.cut.rate.rateX100 == 0);
 }
 
+void at32_a_cut_the_paddle_held_back_teaches_no_drip() {
+  // In Original the shot waits for the paddle to go off. What poured meanwhile
+  // was learned as drip, up to three times the real one.
+  const LoadedCut clean = cutUnderLoad([](int, int) { return 0.0f; }, 0);
+  const int32_t dueMs = static_cast<int32_t>(lroundf(shot.expectedEndS * 1000.0f));
+  CHECK(clean.trains);
+  constexpr auto original = [](int reading, int at) {
+    if (reading == 1) machineCyclePaddleMode = static_cast<uint8_t>(PaddleMode::ORIGINAL);
+    if (reading == at) setRawPaddle(false);
+    return 0.0f;
+  };
+  // Off in time: nothing held it back.
+  const LoadedCut early = cutUnderLoad(original, clean.readings - 10);
+  CHECK(early.trains && early.readings == clean.readings);
+  for (int late = 3; late <= 20; ++late) {
+    const LoadedCut held = cutUnderLoad(original, clean.readings + late);
+    CHECK(held.reason == EndReason::SCALE_THRESHOLD);
+    CHECK(held.readings >= clean.readings + late);
+    CHECK(!held.trains && session.calibrationLoss == DripLearnNote::NOT_WEIGHT_CUT);
+    CHECK(abs(static_cast<int32_t>(lroundf(shot.expectedEndS * 1000.0f)) - dueMs) <= 100);
+  }
+  // Two readings a second leave the cut on time, and so does the end of the
+  // delay window, which holds it back by design.
+  CHECK(cutUnderLoad([](int reading, int) { return reading % 5 == 0 ? 0.0f : NAN; }, 0).trains);
+  const LoadedCut window = cutUnderLoad([](int reading, int at) {
+    if (reading == 1) {
+      session.bbwProtectionEnded = false;
+      session.config.bbwProtectionMs = elapsedMs(session.startedAtMs) + 100U * static_cast<uint32_t>(at);
+    }
+    return 0.0f;
+  }, clean.readings + 3);
+  CHECK(window.readings > clean.readings && window.trains);
+}
+
 void at29_touch_at_the_line_cuts_when_predicted() {
   // Losing the readings would have cut on time, so a touch does too, whatever
   // comes after it. The backup alone took a second more.
@@ -24001,6 +24035,12 @@ void fw09_learning_skips_name_their_reason() {
               [] { pendingFinalize.rateAtStopX100 = 0; }));
   CHECK(skips(DripLearnNote::NOT_WEIGHT_CUT, "not a weight cut",
               [] { pendingFinalize.endReason = EndReason::GLOBAL_LIMIT; }));
+  // A cut the paddle held back carries no "needed" amount: it isn't drip.
+  CHECK(skips(DripLearnNote::NOT_WEIGHT_CUT, "or a late one; correction unchanged", [] {
+    pendingFinalize.offsetAnalysis = false;
+    pendingFinalize.calibrationLoss = DripLearnNote::NOT_WEIGHT_CUT;
+    pendingFinalize.calibrationLostMs = 24000;
+  }));
   CHECK(skips(DripLearnNote::OTHER_ALGORITHM, "another drip algorithm version (needed 0.70g)",
               [] { ++pendingFinalize.bbwProfileVersion; }));
   CHECK(skips(DripLearnNote::RESTARTED, "drip learning restarted during the shot", [&] {
@@ -29855,6 +29895,7 @@ const TestCase testCases[] = {
     {"AT29", at29_touch_at_the_line_cuts_when_predicted},
     {"AT30", at30_one_odd_reading_barely_moves_the_predicted_cut},
     {"AT31", at31_scale_back_from_a_gap_cuts_on_time},
+    {"AT32", at32_a_cut_the_paddle_held_back_teaches_no_drip},
     {"TR01", tr01_failed_start_tare_uses_software_zero},
     {"TR02", tr02_late_zero_after_grace_is_the_late_tare},
     {"TR03", tr03_failed_start_tare_cup_lift_stops},

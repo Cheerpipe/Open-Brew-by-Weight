@@ -906,6 +906,12 @@ void stateMachineTask() {
         }
 
         if (automaticScaleStopDue()) {
+          // What poured while the paddle held the cut back isn't drip. The delay
+          // window holds it back by design.
+          if (cycleElapsedSeconds() >
+              fmaxf(shot.expectedEndS, static_cast<float>(session.config.bbwProtectionMs) / 1000.0f) +
+                  MAX_CUT_DELAY_S)
+            loseCalibration(DripLearnNote::NOT_WEIGHT_CUT);
           const EndReason reason = session.directStopPending
                                        ? session.directStopReason
                                        : EndReason::SCALE_THRESHOLD;

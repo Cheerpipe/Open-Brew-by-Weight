@@ -212,7 +212,7 @@ The debug events that explain the cut and the drip wait (weights in 0.01 g):
 
 | `DebugCode` | `argument1` | `argument2` |
 | --- | --- | --- |
-| `SHOT_STOP_FORECAST` (`flow at the stop`) | Flow the cut used at the stop, mg/s; 0 none valid | Stop it predicted, ms of shot time; 0 none, so only a reading at the line could stop it |
+| `SHOT_STOP_FORECAST` (`flow at the stop`) | Flow the cut used at the stop, mg/s; 0 none valid | Stop it predicted, ms of shot time, the first one if the paddle held the cut back; 0 none, so only a reading at the line could stop it |
 | `DRIP_SETTLED` (`drip settled`) | Weight the drip settled at (the tail's median, with any load still on the scale) | The least the yield can be from now on |
 | `DRIP_READING_REFUSED` (`post-stop reading ignored`) | Reading | The limit it broke: the drip ceiling when lower than the reading, otherwise the floor under the last trusted weight |
 | `SHOT_YIELD_CHOSEN` (`yield chosen`) | The weight not chosen, `INT16_MIN` none | `YieldRule`: 0 none, 1 last weight before the stop, 2 live reading, 3 highest reading, 4 last median, 5 highest median no load explains, 6 settled weight |

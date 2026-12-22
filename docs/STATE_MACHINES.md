@@ -148,9 +148,10 @@ the two readings before it leads at q̂, so one odd reading can bring the cut
 forward by no more than that, and a second one that agrees isn't held back. A
 scale that comes back from a gap is predicted with the last q̂ until its new
 readings give one, and a tare forgets it. Such a shot doesn't train the drip.
-Without any q̂ (or below 3 dg/s) only the direct backstop acts: two consecutive
-fresh samples at or above f(t) − r. While samples are rejected (`VALIDATING`)
-neither law fires. A weight cut reports the segment of f at the stop:
+Once a cut is due, readings that still find it due keep the first t*. Without
+any q̂ (or below 3 dg/s) only the direct backstop acts: two consecutive fresh
+samples at or above f(t) − r. While samples are rejected (`VALIDATING`) neither
+law fires. A weight cut reports the segment of f at the stop:
 `FAST_EXTRACTION_MAX_WEIGHT` above the target, `SCALE_THRESHOLD` on it,
 `SLOW_EXTRACTION_MIN_WEIGHT` below it; `FAST_EXTRACTION_MIN_TIME` and
 `SLOW_EXTRACTION_MAX_TIME` are no longer emitted. Late retare and scale recovery
@@ -242,26 +243,27 @@ trace) name. Every path that makes a cycle calibration-ineligible records its
 first cause (`loseCalibration`): an accepted level shift (`LEVEL_SHIFT`), the
 touch fallback or any other cut at a touch (`TOUCH_STOP`), an out-of-range reading or overload stop
 (`OVERLOAD`), an implausible slew (`WEIGHT_JUMP`), a below-empty reading or an
-undone late zero (`CUP_LIFTED`), and a suspension for a new connection or a
-stale stream (`SCALE_LOST`). A later cause never replaces it; a re-tare that
-restores eligibility clears it. Earlier records keep the cause-less
-`WEIGHT_DISTURBED`. For a named disturbance the debug event's second argument
-is its time since the circuit closed instead of the drip it would have
-needed.
-EWMA reuses the accepted final observation and additionally requires fresh weight,
-valid baseline and matching connection provenance. Control updates only the
+undone late zero (`CUP_LIFTED`), a suspension for a new connection or a stale
+stream (`SCALE_LOST`), and a weight cut more than 0.15 s after both t* and
+`bbwProtectionMs`, such as one a paddle left ON in Original held back
+(`NOT_WEIGHT_CUT`). A later cause never replaces it; a re-tare that restores
+eligibility clears it. Earlier records keep the cause-less `WEIGHT_DISTURBED`.
+For a named disturbance the debug event's second argument is its time since the
+circuit closed instead of the drip it would have needed. EWMA reuses the
+accepted final observation and additionally requires fresh weight, valid
+baseline and matching connection provenance. Control updates only the
 originating preset/algorithm generation. Reset or deletion invalidates pending
 learning while history can still finalize. The learning memory (per preset the
 held outlier and the evidence window; not the generation, which restarts with
-the session) is staged whenever it changes and saved in NVS key `bbwLearn`;
-boot restores it after the presets, so the filter decides after a restart as it
-would have without one. An absent, unreadable or other-version record, a
-deleted preset, or a drip that differs from the one saved with the entry
-(an older image learned without the record, or a power cut between the two
-writes) restores an empty memory, with one Web UI log line either way; the
-record is never a readiness dependency, and factory reset erases it. A new shot cancels old pending
-analysis through the cut-short path above. Candidate scoring never
-runs in the active cutoff or ISR path.
+the session) is staged whenever it changes and saved in NVS key `bbwLearn`; boot
+restores it after the presets, so the filter decides after a restart as it would
+have without one. An absent, unreadable or other-version record, a deleted
+preset, or a drip that differs from the one saved with the entry (an older image
+learned without the record, or a power cut between the two writes) restores an
+empty memory, with one Web UI log line either way; the record is never a
+readiness dependency, and factory reset erases it. A new shot cancels old
+pending analysis through the cut-short path above. Candidate scoring never runs
+in the active cutoff or ISR path.
 
 **Stop.** Brew policy (`SCALE_THRESHOLD`, paddle OFF, guards, Web Stop)
 or a safety trip asks to open the machine circuit. `machineRequestStop` drives safety

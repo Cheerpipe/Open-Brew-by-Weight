@@ -22,6 +22,8 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
          : snapshot.timerOnly      ? skip(DripLearnNote::TIMER_ONLY)
          : snapshot.calibrationLoss == DripLearnNote::NONE
              ? skip(DripLearnNote::WEIGHT_DISTURBED)
+         : snapshot.calibrationLoss == DripLearnNote::NOT_WEIGHT_CUT
+             ? skip(DripLearnNote::NOT_WEIGHT_CUT)
              : skip(snapshot.calibrationLoss, snapshot.calibrationLostMs);
   if (snapshot.channeling) return skip(DripLearnNote::CHANNELING);
   if (snapshot.rateAtStopX100 == 0) return skip(DripLearnNote::NO_FLOW_RATE);

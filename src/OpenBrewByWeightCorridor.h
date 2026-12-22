@@ -1186,5 +1186,7 @@ inline LossDeadline lossDeadline(const Params &p, const LossInputs &in) {
 
 // Timed-law sentinel (s): past every wall, so only the direct backstop can cut.
 constexpr float NO_CUT_PREDICTION_S = HARD_MAX_CIRCUIT_CLOSED_MS / 1000.0f + 1.0f;
+// A cut later than this after it was due (s) teaches no drip.
+constexpr float MAX_CUT_DELAY_S = 0.15f;
 
 }  // namespace openbrewbyweight

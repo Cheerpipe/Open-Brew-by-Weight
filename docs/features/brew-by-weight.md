@@ -252,10 +252,10 @@ In **Settings → Presets → Drip compensation** you see the drip correction in
 and its status. A small chart shows what each of your last ten shots with this
 preset needed, against a line for the correction in use.
 
-Shots that didn't train the correction are hatched with diagonal stripes. That
-happens after a moved cup, a manual stop or a shot the two checks left out. A shot
-without a usable weight shows as skipped, and so does one that was left out and read
-below zero.
+Shots that didn't train the correction are hatched with diagonal stripes. That happens
+after a moved cup, a manual stop, a shot your paddle kept running past its target or a
+shot the two checks left out. A shot without a usable weight shows as skipped, and so
+does one that was left out and read below zero.
 
 A legend under the chart says what each kind of bar was used for. The line above
 the chart says **On track** when the correction in use matches what your latest
