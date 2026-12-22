@@ -293,8 +293,8 @@ different dose), the correction is not re-detected: use **Quick start** under
 the chart, or the **Drip correction** field's **Set** key, to start it again.
 
 **Set** on the **Drip correction** field uses the value you enter from the next shot and keeps
-it as the preset's starting point; if your next three shots agree on a different
-amount, the correction moves there at once. **Quick start**, under the chart, does
+it as the preset's starting point. Your next three shots then correct it in full
+instead of in small steps, starting with the first one. **Quick start**, under the chart, does
 the same from the correction already in use without changing it, for a setup
 change when you don't know the new value yet. **Set** on the learning-speed field
 (0.01–1.00, step 0.01) applies a new speed at once and keeps the correction. The

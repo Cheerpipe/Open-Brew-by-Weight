@@ -185,7 +185,8 @@ int main() {
     }
   }
 
-  // Drip quick start: three shots within 0.40 g jump the drip to their median.
+  // Drip quick start: the first shot sets the drip, the second the mean of
+  // both, and the third the median of three within 0.40 g.
   {
     ShotPresetBank bank;
     seedDefaultShotPresetBank(bank);
@@ -194,28 +195,45 @@ int main() {
     int16_t jump = -1;
     assert(!observeQuickStart(record, bank, id, {50, 1}, jump));  // never armed
     armQuickStart(record, bank, id, {1.2f, 40});
-    assert(observeQuickStart(record, bank, id, {48, 40}, jump) && jump == -1);
-    assert(observeQuickStart(record, bank, id, {52, 41}, jump) && jump == -1);
-    assert(observeQuickStart(record, bank, id, {50, 42}, jump) && jump == 50);
+    assert(observeQuickStart(record, bank, id, {48, 40}, jump) && jump == 48);
+    assert(observeQuickStart(record, bank, id, {53, 41}, jump) && jump == 50);
+    assert(observeQuickStart(record, bank, id, {51, 42}, jump) && jump == 51);
     const QuickStartEntry *entry = quickStartEntry(record, bank, id, false);
     assert(entry != nullptr && entry->state == static_cast<uint8_t>(QuickStartState::APPLIED) &&
-           entry->setCg == 120 && entry->setAtId == 40 && entry->quickCg == 50 &&
+           entry->setCg == 120 && entry->setAtId == 40 && entry->quickCg == 51 &&
            entry->quickAtId == 42);
     assert(!observeQuickStart(record, bank, id, {50, 43}, jump));  // decided once
-    // Shots that disagree leave normal learning in charge.
+    // The third shot that disagrees leaves normal learning in charge.
     armQuickStart(record, bank, id, {1.2f, 50});
+    assert(observeQuickStart(record, bank, id, {63, 50}, jump) && jump == 63);
+    assert(observeQuickStart(record, bank, id, {-5, 50}, jump) && jump == 29);
     jump = -1;
-    for (const int16_t cg : {63, -5, 10}) assert(observeQuickStart(record, bank, id, {cg, 50}, jump));
-    assert(jump == -1);
+    assert(observeQuickStart(record, bank, id, {10, 50}, jump) && jump == -1);
     assert(quickStartEntry(record, bank, id, false)->state ==
            static_cast<uint8_t>(QuickStartState::DISAGREED));
     // Raw observations decide; the drip itself never goes below zero.
     armQuickStart(record, bank, id, {0.5f, 60});
-    for (const int16_t cg : {-10, -20}) assert(observeQuickStart(record, bank, id, {cg, 60}, jump));
+    for (const int16_t cg : {-10, -20})
+      assert(observeQuickStart(record, bank, id, {cg, 60}, jump) && jump == 0);
     assert(observeQuickStart(record, bank, id, {-15, 62}, jump) && jump == 0);
     // A damaged count can never index past the three observations.
     quickStartEntry(record, bank, id, false)->state = static_cast<uint8_t>(QuickStartState::ARMED);
     assert(!observeQuickStart(record, bank, id, {50, 63}, jump));
+    // Any preset without history is due, whichever it is: never quick started,
+    // still at its starting drip and with no shot behind it.
+    for (uint8_t i = 0; i < bank.count; ++i) {
+      ShotPreset &preset = bank.presets[i];
+      QuickStartRecord none;
+      assert(quickStartDue(none, bank, preset, 0));
+      assert(!quickStartDue(none, bank, preset, 1));
+      QuickStartRecord had;
+      armQuickStart(had, bank, preset.id, {preset.bbwEwmaOffsetG, 0});
+      assert(!quickStartDue(had, bank, preset, 0));
+      const float start = preset.bbwEwmaOffsetG;
+      preset.bbwEwmaOffsetG = start + 0.2f;
+      assert(!quickStartDue(none, bank, preset, 0));
+      preset.bbwEwmaOffsetG = start;
+    }
     // A fresh install quick starts every brew-by-weight preset, not Manual.
     const QuickStartRecord fresh = armedQuickStart(bank);
     for (uint8_t i = 0; i < bank.count; ++i) {

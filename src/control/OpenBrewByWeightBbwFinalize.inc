@@ -99,10 +99,15 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
   } else {
     learning.pendingOutlier = false;
   }
-  // Quick start: the third shot stopped at the target that agrees sets the
-  // drip to the median. It has no outlier gate yet, so a raised or lowered
-  // cut trains the correction but never counts there; only good shots reach
-  // here, so the chart markers line up.
+  // Quick start: each of its three shots stopped at the target sets the drip
+  // at once. It has no outlier gate yet, so a raised or lowered cut trains the
+  // correction but never counts there; only good shots reach here, so the
+  // chart markers line up.
+  if (quickStartDue(bbwQuickStart, presetBank, *preset, learning.evidence.count)) {
+    armBbwQuickStart(*preset, false);
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT,
+                         "Quick start: first learning shot of \"%s\"", preset->name);
+  }
   int16_t jumpCg = -1;
   const QuickStartEntry *quick = quickStartEntry(bbwQuickStart, presetBank, preset->id, false);
   if (snapshot.endReason != EndReason::SCALE_THRESHOLD && quick != nullptr &&

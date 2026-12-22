@@ -15,6 +15,11 @@ Web UI footer.
   now **Controller password**, and shots can end with **Safety stop** or **Scale
   touched** instead of Relay safety or Sustained weight. Shot exports and the API's
   messages use the new wording too. The API's reason codes stay the same.
+- **New presets hit your target sooner:** a quick start now corrects the drip in
+  full from the first shot, so the second one already lands closer to your target.
+  Before, it waited for the third. Every preset that hasn't learned from a shot yet
+  now gets one, even if it came with an update. See
+  [Brew by weight](docs/features/brew-by-weight.md#cutoff-behavior-and-learning).
 
 ## 2.6.0 — 2026-12-21
 

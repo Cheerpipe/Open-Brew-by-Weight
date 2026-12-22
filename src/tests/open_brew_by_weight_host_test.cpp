@@ -2343,9 +2343,19 @@ void r10_relay_cannot_close_when_hard_timer_cannot_arm() {
   CHECK(hostRelayClosedWrites == 0);
 }
 
+// The active preset is past its quick start, so its next shot takes the
+// normal learning step.
+void finishQuickStartForTest() {
+  const ShotPreset &preset = activeShotPreset(presetBank);
+  armQuickStart(bbwQuickStart, presetBank, preset.id, {preset.bbwEwmaOffsetG, 0});
+  quickStartEntry(bbwQuickStart, presetBank, preset.id, false)->state =
+      static_cast<uint8_t>(QuickStartState::APPLIED);
+}
+
 void r11_final_shot_analysis_updates_only_valid_offset() {
   resetHarness(false, true);
   reachReadyFromBoot();
+  finishQuickStartForTest();
   const float originalOffset = runtimeConfig.weightOffsetG;
   const uint32_t generation = getScaleLinkSnapshot().connectionGeneration;
   for (int part = 0; part < 3; ++part) {
@@ -2400,6 +2410,7 @@ void bbw01_snapshots_and_isolated_finalization() {
     ShotPreset &preset = mutableActiveShotPreset(presetBank);
     preset.bbwEwmaAlpha = 50;
     preset.bbwAlphaLearned = 1;
+    finishQuickStartForTest();
     startCycle();
     advanceToBrew();
     CHECK(session.config.bbwAlgorithm == 1 && session.config.bbwAlpha == 50);
@@ -23135,6 +23146,7 @@ void fw01_median_final_weight_filters_dip() {
   CHECK(pendingFinalize.tailCount == POST_STOP_TAIL_SAMPLE_COUNT);
   hostMillis = pendingFinalize.endedAtMs + pendingFinalize.dripDelayMs + 1;
   const float seedOffset = activeShotPreset(presetBank).bbwEwmaOffsetG;
+  finishQuickStartForTest();
   pendingShotFinalizeTask();
   ShotLogRecord record[1] = {};
   CHECK(shotLog.copyNewestFirst(record, 1) == 1);
@@ -23291,8 +23303,10 @@ void fw05_set_drip_quick_starts_and_three_shots_decide() {
   CHECK(preset.bbwEwmaAlpha == 50 && preset.bbwAlphaBaseline == 50 &&
         preset.bbwAlphaLearned == 0 && preset.bbwEwmaOffsetG == 1.2f);
   CHECK(state() == static_cast<uint8_t>(QuickStartState::ARMED));
-  // Three shots that needed 0.48, 0.52 and 0.50 g: the third sets 0.50 g.
-  for (const float needed : {0.48f, 0.52f, 0.50f}) {
+  // Shots that needed 0.48, 0.54 and 0.50 g set 0.48 g, their mean 0.51 g and
+  // the median 0.50 g, whatever the learning speed.
+  for (const auto &[needed, next] :
+       {std::pair{0.48f, 0.48f}, std::pair{0.54f, 0.51f}, std::pair{0.50f, 0.50f}}) {
     preparePendingBbwForTest();
     pendingFinalize.offsetAnalysis = pendingFinalize.logEligible = true;
     pendingFinalize.startedWithScale = pendingFinalize.automaticBrew = true;
@@ -23310,8 +23324,8 @@ void fw05_set_drip_quick_starts_and_three_shots_decide() {
     ++currentWeightSequence;
     currentWeightReceivedAtMs = ++hostMillis;
     CHECK(learnPendingBbw(pendingFinalize, currentWeight, true));
+    CHECK(fabsf(preset.bbwEwmaOffsetG - next) < 0.005f);
   }
-  CHECK(fabsf(preset.bbwEwmaOffsetG - 0.50f) < 0.005f);
   CHECK(state() == static_cast<uint8_t>(QuickStartState::APPLIED));
   // Quick start alone arms again from the drip in use and keeps the drip,
   // its starting value and the learning speed.
@@ -23409,6 +23423,68 @@ void fw05_set_drip_quick_starts_and_three_shots_decide() {
   const QuickStartEntry *restored = quickStartEntry(bbwQuickStart, presetBank, preset.id, false);
   CHECK(restored->state == static_cast<uint8_t>(QuickStartState::ARMED));
   CHECK(restored->setAtId != 0 && restored->setAtId == shotStatisticsEpochNow());
+}
+
+void fw05b_first_learning_shot_quick_starts_any_preset_without_history() {
+  // No quick start record at all, as for a preset an update added or one that
+  // began without brew by weight.
+  resetHarness(false, true);
+  const uint8_t count = presetBank.count;
+  for (uint8_t i = 0; i < count; ++i) {
+    resetHarness(false, true);
+    reachReadyFromBoot();
+    presetBank.presets[i].brewByWeight = true;
+    CHECK(setActiveShotPreset(presetBank, presetBank.presets[i].id));
+    ShotPreset &preset = mutableActiveShotPreset(presetBank);
+    const auto entry = [&] {
+      return quickStartEntry(bbwQuickStart, presetBank, preset.id, false);
+    };
+    const auto pull = [&](float needed, EndReason reason) {
+      preparePendingBbwForTest();
+      pendingFinalize.offsetAnalysis = pendingFinalize.logEligible = true;
+      pendingFinalize.startedWithScale = pendingFinalize.automaticBrew = true;
+      pendingFinalize.scaleBaselineReady = true;
+      pendingFinalize.scaleConnectionGeneration =
+          getScaleLinkSnapshot().connectionGeneration;
+      pendingFinalize.weightOffsetG = preset.bbwEwmaOffsetG;
+      pendingFinalize.goalWeightDg = 360;
+      pendingFinalize.endReason = reason;
+      pendingFinalize.endedAtMs = hostMillis;
+      currentWeight = 36.0f - preset.bbwEwmaOffsetG + needed;
+      currentWeightConnectionGeneration = pendingFinalize.scaleConnectionGeneration;
+      ++currentWeightSequence;
+      currentWeightReceivedAtMs = ++hostMillis;
+      return learnPendingBbw(pendingFinalize, currentWeight, true);
+    };
+    const float start = preset.bbwEwmaOffsetG;
+    CHECK(entry() == nullptr);
+    // A manual stop teaches nothing, so it starts nothing.
+    CHECK(!pull(0.40f, EndReason::ACTIVATOR));
+    CHECK(entry() == nullptr && preset.bbwEwmaOffsetG == start);
+    // The first learning shot starts it and is the first of the three.
+    CHECK(pull(0.40f, EndReason::SCALE_THRESHOLD));
+    CHECK(entry() != nullptr && entry()->count == 1 && entry()->setAtId == 0);
+    CHECK(bbwQuickStartPersistPending);
+    CHECK(fabsf(preset.bbwEwmaOffsetG - 0.40f) < 0.005f);
+    CHECK(pull(0.50f, EndReason::SCALE_THRESHOLD));
+    CHECK(fabsf(preset.bbwEwmaOffsetG - 0.45f) < 0.005f);
+    CHECK(pull(0.42f, EndReason::SCALE_THRESHOLD));
+    CHECK(fabsf(preset.bbwEwmaOffsetG - 0.42f) < 0.005f);
+    CHECK(entry()->state == static_cast<uint8_t>(QuickStartState::APPLIED));
+    // A correction learned before quick start existed keeps learning normally.
+    bbwQuickStart = QuickStartRecord{};
+    bbwLearningBank.invalidate(preset.id, presetBank);
+    preset.bbwEwmaAlpha = 30;
+    CHECK(pull(0.62f, EndReason::SCALE_THRESHOLD));
+    CHECK(entry() == nullptr && fabsf(preset.bbwEwmaOffsetG - 0.48f) < 0.005f);
+    // A raised or lowered cut as the first learning shot starts it too, and
+    // still leaves all three to come.
+    preset.bbwEwmaOffsetG = preset.weightOffsetBaselineG;
+    bbwLearningBank.invalidate(preset.id, presetBank);
+    CHECK(pull(0.40f, EndReason::FAST_EXTRACTION_MAX_WEIGHT));
+    CHECK(entry() != nullptr && entry()->count == 0);
+    CHECK(pendingFinalize.dripLearnNote == DripLearnNote::TARGET_ONLY);
+  }
 }
 
 void fw06_status_carries_recent_drips_and_markers() {
@@ -29284,6 +29360,7 @@ const TestCase testCases[] = {
     {"RT23", rt23_late_cup_before_first_drop_retares},
     {"RT24", rt24_late_cup_step_uses_shot_coordinates},
     {"FW05", fw05_set_drip_quick_starts_and_three_shots_decide},
+    {"FW05B", fw05b_first_learning_shot_quick_starts_any_preset_without_history},
     {"FW06", fw06_status_carries_recent_drips_and_markers},
     {"FW07", fw07_quick_start_save_retries_and_reports_once},
     {"FW08", fw08_drip_filter_physics_outliers_and_step},
