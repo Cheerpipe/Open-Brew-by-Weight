@@ -211,6 +211,51 @@
     assert(!(key in fields), key);
 }
 
+{
+  // Settings hides the review graph while the model it would draw, unsaved
+  // edits included, has Brew by weight off, and brings it back when it's on.
+  const assert = require('assert');
+  const nodes = new Map(), previews = [];
+  const get = (id) => {
+    if (!nodes.has(id)) nodes.set(id, {id, hidden: false, textContent: '', childElementCount: 1,
+      lastChild: {}, classList: {toggle() {}}});
+    return nodes.get(id);
+  };
+  const model = (c) => ({mode: c.brewByWeight ? 'active' : 'timerOnly', goal: 36, pts: [],
+    curveFast: 0, curveSlow: 0});
+  let draws = 0, draft = true;
+  const saved = {id: 1, brewByWeight: true};
+  const R = {activeView: 'settings', formNumber: () => 1, num: String, sub: () => '',
+    brewRatio: () => '', presetState: {activeId: 1, items: [saved]}, buildRuleChartModel: model,
+    configLoaded: true, bbwFormPresetId: 1, uiState: {brewDirty: false},
+    shotStatsLine: () => 'stats', paceStartNote: () => '',
+    // As in the page, a hidden graph has no width and draws nothing.
+    drawPresetGraph: () => get('presetReview').hidden ? null : (draws++, {arrivals: 0})};
+  const render = new Function('$', 'R', 'renderRampPreviews', 'brewPayload',
+      blockAt(viewJs.settings, 'function renderPresetReview(') + ';return renderPresetReview;')(
+      get, R, (m) => previews.push(m.mode), () => ({brewByWeight: draft}));
+  const shows = (visible, why) => {
+    const drawn = draws, previewed = previews.length;
+    get('windowStatsText').textContent = '';
+    render();
+    assert.equal(get('presetReview').hidden, !visible, why);
+    assert.equal(draws - drawn, visible ? 1 : 0, why);
+    assert.equal(get('windowStatsText').textContent, 'stats', why + ': stats');
+    assert.deepEqual(previews.slice(previewed), [visible ? 'active' : 'timerOnly'], why + ': previews');
+  };
+  shows(true, 'a saved preset with Brew by weight on');
+  R.uiState.brewDirty = true;
+  draft = false;
+  shows(false, 'a draft that turns it off');
+  draft = true;
+  shows(true, 'the same draft turned back on');
+  R.uiState.brewDirty = false;
+  saved.brewByWeight = false;
+  shows(false, 'a saved preset with it off');
+  R.uiState.brewDirty = true;
+  shows(true, 'a draft that turns it on');
+}
+
 (async () => {
   const assert = require('assert');
   const vm = require('vm');

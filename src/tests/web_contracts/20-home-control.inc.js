@@ -97,6 +97,29 @@
       !paceMarkup.includes('class="rvFcDot"') || !paceMarkup.includes('class="rvNow"') ||
       !paceMarkup.includes('class="shotStop"'))
     throw new Error('The live forecast must show only the landing dot, and an ended shot its stop dot');
+  // With Brew by weight off nothing stops the shot at Max shot time or by
+  // weight: the graph loses that line and its label, and says who stops it.
+  const drawn = (mode, x) => {
+    paceGraph(paceHost, {mode, prot: 3, t1: 27, t2: 36, wall: 50, dFast: 6, dSlow: 6, ceil: 36,
+      goal: 36, floor: 36, firstDrop: 5, curveFast: 0, curveSlow: 0}, {w: 600, h: 200, ...x});
+    return paceMarkup;
+  };
+  const spoken = (svg) => svg.match(/<g role="img" aria-label="([^"]*)"/)[1];
+  for (const x of [{}, {live: true}, {compact: true, tens: true}]) {
+    const on = drawn('active', x), off = drawn('timerOnly', x), kind = JSON.stringify(x);
+    if ((on.match(/class="rvMax"/g) || []).length !== 1 || on.includes('>Max 50 s<') === !!x.compact ||
+        !spoken(on).startsWith("The shot can't stop by weight before 3 s.") ||
+        !spoken(on).includes('It always ends by 50 s. Typical pace is illustrative') ||
+        spoken(on).includes('Reference pace starts') === !!x.compact)
+      throw new Error('With Brew by weight on, the graph keeps its Max line and summary ' + kind);
+    if (off.includes('rvMax') || off.includes('>Max ') || spoken(off) !==
+        'Without Brew by weight, you stop the shot yourself. If you forget, it ends at 60 seconds.')
+      throw new Error('With Brew by weight off, the graph must not show or tell a limit it lacks ' + kind);
+    const same = on.replace(spoken(on), spoken(off)).replace('class="rvCut"', 'class="rvCut off"')
+      .replace(/<path class="rvMax"[^>]*>/, '').replace(/<text [^>]*>Max 50 s<\/text>/, '');
+    if (same !== off)
+      throw new Error('Brew by weight off must keep the scale and the rest of the drawing ' + kind);
+  }
   const maximum = render(host, {wCg:Array(1201).fill(100),
     wAtMs:Array.from({length:1201},(_,i)=>i*50),durationS:60});
   if (maximum?.flowCurve.length !== 1201 || maximum.maxFlow !== 0)

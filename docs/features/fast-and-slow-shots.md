@@ -33,10 +33,11 @@ levels gradually instead of jumping: over a few seconds on each side, unless you
 fraction of a second earlier or later therefore never changes your cup by more
 than a fraction of a gram.
 
-**Settings → Presets → How this preset stops a shot** draws this line for the selected
-preset. Drag the dot along the cut line to see where a shot reaching the
-target at a given time would stop. On a touch screen, put your finger on the
-dot itself to grab it; anywhere else, the chart scrolls the page as usual.
+**Settings → Presets → How this preset stops a shot** draws this line for the
+selected preset while **Brew by weight** is on. Drag the dot along the cut line
+to see at what weight the preset would stop a shot after a given number of
+seconds. On a touch screen, put your finger on the dot itself to grab it. Anywhere
+else, the chart scrolls the page as usual.
 
 The example shot and the colored zones begin when coffee usually starts
 dripping for that preset, taken from its recent shots, so a single and a

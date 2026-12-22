@@ -25,6 +25,10 @@ Web UI footer.
   [Brew by weight](docs/features/brew-by-weight.md#cutoff-behavior-and-learning).
 - **"On track" now means it:** the line above the drip chart says "On track" only
   when the correction matches what your latest shots needed.
+- **Charts match how shots end with Brew by weight off:** you stop those shots
+  yourself, so Settings no longer draws where the preset would stop them. Their
+  charts no longer have a Max shot time line either, because that limit never applied
+  to them. The separate limit of 60 seconds hasn't changed, and Home now mentions it.
 
 ## 2.6.0 — 2026-12-21
 

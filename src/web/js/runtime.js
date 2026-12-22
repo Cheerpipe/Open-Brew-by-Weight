@@ -5593,6 +5593,8 @@ function presetGraph(host, m, x = {}) {
         )
         .join(""),
     shown = arrivals.filter((t) => t <= tMax),
+    // Nothing stops these shots by weight or at Max shot time.
+    manual = m.mode === "timerOnly",
     targetAbove = compact || Y(m.goal) - 4 - T >= 16;
   let marks = "",
     grid = "",
@@ -5634,7 +5636,7 @@ function presetGraph(host, m, x = {}) {
         "",
       )}<pattern id="${u}Hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path class="rvHatchLine" d="M0 0V6"/></pattern>` +
     `<clipPath id="${u}Under"><path d="M${P(0, 0)}L${P(0, m.ceil)}L${P(m.prot, m.ceil)}${fastEdge}${windowEdge}${slowEdge}L${P(m.wall, 0)}Z"/></clipPath></defs>` +
-    `<g role="img" aria-label="${escHtml(sub(__WEBUI_TEXT__("runtime.graph_summary"), [n(m.prot), n(m.ceil), n(a), n(m.goal), n(m.t1), n(m.t2), n(m.floor), n(b), n(m.wall)]) + " " + __WEBUI_TEXT__("runtime.graph_pace_note") + (compact ? "" : " " + paceStartNote(m)))}">` +
+    `<g role="img" aria-label="${escHtml(manual ? __WEBUI_TEXT__("runtime.graph_summary_manual") : sub(__WEBUI_TEXT__("runtime.graph_summary"), [n(m.prot), n(m.ceil), n(a), n(m.goal), n(m.t1), n(m.t2), n(m.floor), n(b), n(m.wall)]) + " " + __WEBUI_TEXT__("runtime.graph_pace_note") + (compact ? "" : " " + paceStartNote(m)))}">` +
     grid +
     `<g clip-path="url(#${u}Under)">` +
     band("rvFastFull", O + paceTo(tA) + `L${P(paceEnd(tA), top + 1)}L${P(0, top + 1)}Z`, m.fast) +
@@ -5652,14 +5654,15 @@ function presetGraph(host, m, x = {}) {
     (compact && !hatch
       ? ""
       : `<rect x="${L}" y="${T}" width="${f(X(m.prot) - L)}" height="${B - T}" fill="url(#${u}Hatch)"/>`) +
-    `<path class="rvTarget" d="M${L} ${f(Y(m.goal))}H${R}"/><path class="rvMax" d="M${f(X(m.wall))} ${T}V${B}"/>` +
+    `<path class="rvTarget" d="M${L} ${f(Y(m.goal))}H${R}"/>` +
+    (manual ? "" : `<path class="rvMax" d="M${f(X(m.wall))} ${T}V${B}"/>`) +
     // The On recipe window: dotted verticals at its start and end.
     `<path class="rvWin" d="M${f(X(m.t1))} ${T}V${B}M${f(X(m.t2))} ${T}V${B}"/>` +
     (ghost
       ? `<path class="rvGhost" d="M${P(ghost.prot, ghost.ceil)}${edges(ghost).join("")}"/>`
       : "") +
     // One cut line from the weight-cut delay to Max, drawn under the shot data it frames.
-    `<path class="rvCut${m.mode === "timerOnly" ? " off" : ""}" d="M${P(m.prot, m.ceil)}${fastEdge}${windowEdge}${slowEdge}"/>` +
+    `<path class="rvCut${manual ? " off" : ""}" d="M${P(m.prot, m.ceil)}${fastEdge}${windowEdge}${slowEdge}"/>` +
     curves(last, "rvLast") +
     curves(drip, "rvLast rvLastDrip") +
     (flow.length ? flowLayer(flow, X, L, R, B - (B - T) * 0.36, B) : "") +
@@ -5713,7 +5716,15 @@ function presetGraph(host, m, x = {}) {
       : "") +
     (compact
       ? "</g></svg>"
-      : label(X(m.wall), T - 4, sub(__WEBUI_TEXT__("runtime.graph_max"), [n(m.wall)]), "", "end") +
+      : (manual
+          ? ""
+          : label(
+              X(m.wall),
+              T - 4,
+              sub(__WEBUI_TEXT__("runtime.graph_max"), [n(m.wall)]),
+              "",
+              "end",
+            )) +
         (live
           ? "</g></svg>"
           : `</g><g class="rvScrub" role="slider" tabindex="0" aria-label="${escHtml(__WEBUI_TEXT__("runtime.graph_scrub"))}" aria-valuemin="${m.scrubMin}" aria-valuemax="${m.wall}"><path class="rvGuide"/><path class="rvShot"/><circle class="rvHandle" r="5"/>${PILL}</g></svg>`));
