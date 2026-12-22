@@ -1,10 +1,12 @@
 #pragma once
 
-// Drip quick start: right after the drip is set (or in a fresh preset), the
-// next three learning-eligible shots set the drip to their median at once
-// when they agree within QUICK_START_SPREAD_CG; otherwise normal learning
-// carries on. The record lives in its own NVS key, outside the settings blob;
-// an absent record (fresh install, factory reset) arms every preset.
+// Drip quick start: right after the drip is set (or in a preset without
+// history), the next three learning-eligible shots set the drip at once: the
+// first to what it needed, the second to the mean of both, and the third to
+// the median when they agree within QUICK_START_SPREAD_CG; otherwise normal
+// learning carries on. The record lives in its own NVS key, outside the
+// settings blob; an absent record (fresh install, factory reset) arms every
+// preset.
 
 #include <stddef.h>
 #include <stdint.h>
@@ -113,6 +115,15 @@ inline void armQuickStart(QuickStartRecord &record, const ShotPresetBank &bank,
   entry->setAtId = drip.setAtId;
 }
 
+// A preset without history: it never had a quick start, its drip is still the
+// starting one and no shot trained it. However it got here, its first learning
+// shot starts one; a drip learned before quick start existed is left alone.
+inline bool quickStartDue(QuickStartRecord &record, const ShotPresetBank &bank,
+                          const ShotPreset &preset, uint8_t evidenceCount) {
+  return evidenceCount == 0 && preset.bbwEwmaOffsetG == preset.weightOffsetBaselineG &&
+         quickStartEntry(record, bank, preset.id, false) == nullptr;
+}
+
 // A fresh or factory-reset controller: every brew-by-weight preset quick
 // starts from its factory drip (no "set" marker).
 inline QuickStartRecord armedQuickStart(const ShotPresetBank &bank) {
@@ -142,8 +153,9 @@ struct QuickStartObservation {
 };
 
 // Records one observation of an armed preset and returns true; jumpCg becomes
-// the median when the third one agrees with the other two (the deciding shot
-// then skips its EWMA step).
+// the drip to use next instead of the EWMA step: the observation itself, the
+// mean of two, then the median of three that agree. It stays as it was when
+// the third disagrees.
 inline bool observeQuickStart(QuickStartRecord &record, const ShotPresetBank &bank,
                               uint8_t presetId, QuickStartObservation observation,
                               int16_t &jumpCg) {
@@ -151,8 +163,14 @@ inline bool observeQuickStart(QuickStartRecord &record, const ShotPresetBank &ba
   if (entry == nullptr || entry->count >= QUICK_START_SHOTS ||
       entry->state != static_cast<uint8_t>(QuickStartState::ARMED)) return false;
   entry->observedCg[entry->count++] = observation.cg;
-  if (entry->count < QUICK_START_SHOTS) return true;
   const int16_t *o = entry->observedCg;
+  const auto clampDrip = [](int cg) {
+    return static_cast<int16_t>(std::clamp(cg, 0, static_cast<int>(MAX_OFFSET_G * 100.0f)));
+  };
+  if (entry->count < QUICK_START_SHOTS) {
+    jumpCg = clampDrip(entry->count == 1 ? o[0] : (o[0] + o[1]) / 2);
+    return true;
+  }
   const int16_t lo = o[0] < o[1] ? (o[0] < o[2] ? o[0] : o[2]) : (o[1] < o[2] ? o[1] : o[2]);
   const int16_t hi = o[0] > o[1] ? (o[0] > o[2] ? o[0] : o[2]) : (o[1] > o[2] ? o[1] : o[2]);
   entry->quickAtId = observation.recordId;
@@ -160,9 +178,7 @@ inline bool observeQuickStart(QuickStartRecord &record, const ShotPresetBank &ba
     entry->state = static_cast<uint8_t>(QuickStartState::DISAGREED);
     return true;
   }
-  const int16_t median = static_cast<int16_t>(o[0] + o[1] + o[2] - lo - hi);
-  const int16_t maxCg = static_cast<int16_t>(MAX_OFFSET_G * 100.0f);
-  jumpCg = std::clamp(median, int16_t{0}, maxCg);
+  jumpCg = clampDrip(o[0] + o[1] + o[2] - lo - hi);
   entry->quickCg = jumpCg;
   entry->state = static_cast<uint8_t>(QuickStartState::APPLIED);
   return true;

@@ -479,6 +479,7 @@ QuickStartRecord bbwQuickStartStaged OBBW_GUARDED_BY(bbwQuickStartMux);
 bool bbwQuickStartPersistPending OBBW_GUARDED_BY(bbwQuickStartMux) = false;
 bool bbwQuickStartPersistFailLatched = false;  // persist worker only
 void stageBbwQuickStart();
+void armBbwQuickStart(const ShotPreset &preset, bool userSet);
 bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
                      bool postDripWeightValid);
 // Staged copy of bbwLearningBank for the settings_persist worker;

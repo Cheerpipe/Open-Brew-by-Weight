@@ -192,11 +192,15 @@ time/safety-limit, A→M and cup-removal outcomes, and cuts without a valid flow
 estimate (no q·τ lead), cannot adjust it or its candidate evidence. The
 channeling surge baseline must lie a full estimator window after the first
 drop. A quick start (armed by Set drip, Quick start alone, a new preset, a full
-factory restore, or a fresh install, never a recipe-only restore; persisted in NVS key `bbwQs`, absent = off) records
+factory restore, or a fresh install, never a recipe-only restore; persisted in NVS key `bbwQs`) records
 the raw observations of the next three learning shots stopped at the target
 (SCALE_THRESHOLD); raised or lowered cuts take the EWMA step but are not
-counted. When max − min ≤ 0.40 g the third sets the offset to their median
-instead of the EWMA step. Every good shot stores its `DripLearnNote` in shot
+counted. Each one sets the offset instead of the EWMA step: the first to its own
+observation, the second to the mean of both, and the third to the median when
+max − min ≤ 0.40 g; otherwise the third takes the EWMA step. A preset with no
+entry is off, but its first learning shot arms it when nothing has trained it
+(`quickStartDue`: offset still at its baseline and no evidence), however the
+preset reached the bank. Every good shot stores its `DripLearnNote` in shot
 record bits 2–6 of `actualWeightSource` (0 in earlier records), which the
 drip chart, the Stats row's `dripNote` column (the JSON export's
 `learningNote` id) and a `DRIP_LEARN_SKIPPED` debug event (Web UI log and shot

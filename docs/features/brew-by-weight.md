@@ -280,20 +280,24 @@ use back without changing anything. Both need an editable, idle
 configuration with no recipe change still being saved.
 
 - **Set** on the **Drip correction** field puts the value in use from your next shot and keeps it as the
-  preset's starting point. It also starts a **quick start**: if your next three
-  learning shots agree within 0.4 g, the correction moves straight to the middle one
-  instead of taking the usual small step; if they don't, learning simply
-  carries on. Only shots stopped at the target count: while the quick start
+  preset's starting point. It also starts a **quick start**, which corrects in
+  full from your very next shot instead of taking the usual small steps. After
+  the first shot the correction is what that shot needed, and after the second it
+  is the average of the two. If the third agrees with them within 0.4 g, it
+  settles on the middle one. If it doesn't, normal learning carries on from there. Only shots stopped at the target count: while the quick start
   runs, a shot that **Extend fast shots** or **Shorten slow shots** stopped still
   trains the correction a little, as usual, but is not one of the three.
   The chart colors the shots the quick start counts and marks
-  where it began and where it decided. New presets, factory presets restored with their learning and a fresh
-  install start the same way; presets kept from an earlier firmware keep their correction untouched.
+  where it began and where it decided. Any preset that hasn't learned from a shot
+  yet starts the same way, whether you created it, restored it with its learning
+  or got it with an update. If the screen doesn't show the quick start yet, it
+  appears after that preset's first learning shot, which already counts. A
+  correction learned with an earlier firmware stays as it is.
 - **Quick start**, in the row under the chart, starts a quick start without
   changing anything else: the correction in use and the learning speed stay as they
   are, and the shots before it stop counting — for the quick start, for the
   check that holds odd shots and for the automatic choice of learning speed —
-  so your next three learning shots can move the correction at once, however far
+  so your next three learning shots move the correction at once, however far
   they land from the old one. Use it after a change that affects the drip,
   such as a new basket, portafilter or shower screen, or a different pressure.
   The row leaves while the quick start runs and comes back once it ends.
