@@ -16,17 +16,22 @@ Every brew-by-weight shot that started with the scale connected. It does
 **not** apply to shots that start as manual (`MANUAL_NO_SCALE`), timer-only
 (BBW off), or rinses.
 
-The scale counts as lost when Bluetooth drops or **weight notifications stop
-arriving** for about a second. It also counts as lost when it keeps reading
-below minus your **Minimum cup weight** (or minus 10 g, whichever is lower):
-after about four readings for a light cup, or after up to about 2.5 seconds
-and three more readings when a heavy cup (around 250 g) is lifted. No cup of coffee weighs less than nothing, so such a
-reading (for example a cup lifted with **Stop if cup is removed** off) cannot
-be trusted to stop the shot. A steady weight is not a loss: fresh readings
-still count even if the brew logic ignores one. The controller keeps trying to
-reconnect for the **whole** shot. If the scale returns with three good
-readings, weight stop resumes and the backup time is cancelled. If the scale
-drops again later, a new backup time is chosen from what is known then.
+The scale counts as lost when:
+
+- Bluetooth drops, or no weight arrives for about a second.
+- The reading stays far below zero, for example because you lifted the cup with
+  **Stop if cup is removed** off. Far below means under minus your **Minimum cup
+  weight**, or under minus 10 g if that's lower. It takes about four readings with a
+  light cup. With a heavy one, around 250 g, it takes up to about 2.5 seconds and
+  three more readings.
+
+A steady weight isn't a loss. The controller keeps trying to reconnect for the
+**whole** shot.
+
+If the scale comes back with three good readings, the shot stops by weight again and
+the backup time is cancelled. It stops on time even if it was nearly done, because the
+controller remembers how fast the coffee was flowing. If the scale drops out again, the
+controller chooses a new backup time from what it knows then.
 
 ## Choosing the backup time
 

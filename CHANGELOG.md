@@ -72,6 +72,9 @@ Web UI footer.
   just as the shot was about to stop, it could run about a second longer, so you got
   around 1.6 g too much. Now it stops on time. The preset learns nothing from that shot.
   See [touch protection](docs/features/brew-by-weight.md#when-touch-protection-delays-a-stop).
+- **A scale that drops out for a moment no longer makes the shot run over:** if it came
+  back in the last few seconds, the shot stopped a little late and you got up to 0.6 g
+  too much. Now it stops on time.
 - **A light tap near the end no longer cuts the shot short:** a single reading about a
   gram too high could end the shot up to a second early, so you got as much as 1.3 g
   less. Now you lose 0.4 g at most.

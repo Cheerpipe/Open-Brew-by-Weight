@@ -179,11 +179,12 @@ least 2 seconds, with outlying readings excluded), and the earliest stop time
 weight + q × (t* − t_sample) + q × τ + offset ≥ cut_line(t*)
 ```
 
-`τ` is the scale's reporting lag plus 0.1 s for the valve (plus the stop pulse
-on push-button machines). A single reading that jumps ahead of the ones before it
-counts for 0.4 g at most, so a tap can't end the shot much too early. Without a usable flow (below 0.3 g/s, or not enough
-samples) the shot stops by two-sample direct confirmation, and the existing time
-limits always apply.
+`τ` is the scale's reporting lag plus 0.1 s for the valve (plus the stop pulse on
+push-button machines). A single reading that jumps ahead of the ones before it counts
+for 0.4 g at most, so a tap can't end the shot much too early. If the scale drops out
+and comes back, the last flow is used until there are enough new samples. Without a
+usable flow (below 0.3 g/s, or not enough samples) the shot stops by two-sample direct
+confirmation, and the existing time limits always apply.
 
 EWMA describes learning **between shots**, not live scale filtering. For
 captured offset `O`, the cut line at the stop `G`, and final weight `W`, define

@@ -21834,24 +21834,31 @@ void at26_first_drop_onset_is_flow_not_touch() {
 }
 
 // Pours 2 g/s into a known cup, with a load on the scale in chosen readings
-// (counted from the first drop), until something ends the shot.
+// (counted from the first drop), until something ends the shot. A load of NAN
+// is a reading that never arrives.
 struct LoadedCut {
   int readings;
   float coffeeG;
   EndReason reason;
   bool trains;
 };
-LoadedCut cutUnderLoad(float (*loadG)(int reading, int at), int at, bool backup = true) {
+LoadedCut cutUnderLoad(float (*loadG)(int reading, int at), int at, bool backup = true,
+                       uint32_t scaleLossFixedMs = 0) {
   startShotWithKnownCupMass(200.0f);
+  if (scaleLossFixedMs != 0) session.config.scaleLossFixedMs = scaleLossFixedMs;
   session.config.avoidAccidentalTouchEnabled = true;
   session.config.touchStopFallbackEnabled = backup;
   for (int i = 0; i < 80; ++i) idleWeight(0.0f, 100);
   int reading = 0;
   while (session.active && reading < 400) {
     ++reading;
-    idleWeight(0.2f * static_cast<float>(reading) + loadG(reading, at), 100);
+    const float loadedG = loadG(reading, at);
+    hostAutoScaleWorkerProgress = !std::isnan(loadedG);  // It fakes fresh readings.
+    if (hostAutoScaleWorkerProgress) idleWeight(0.2f * static_cast<float>(reading) + loadedG, 100);
+    else hostMillis += 100, markScaleWorkerProgress();
     runLoopAfter(0);
   }
+  hostAutoScaleWorkerProgress = true;
   return {reading, 0.2f * static_cast<float>(reading), session.endReason,
           session.calibrationEligible};
 }
@@ -21925,6 +21932,36 @@ void at30_one_odd_reading_barely_moves_the_predicted_cut() {
   CHECK(cut.rate.valid && shotTimeAtMs(session.lastAcceptedWeightAtMs, shotMs));
   CHECK(corridor::crossingMs(cut.params, {shotMs, 160}, cut.lead(cut.rate.rateX100), crossingMs));
   CHECK(fabsf(shot.expectedEndS - static_cast<float>(crossingMs) / 1000.0f) < 0.001f);
+}
+
+void at31_scale_back_from_a_gap_cuts_on_time() {
+  // The scale goes silent for 1.3 or 2 s and returns before the shot is due.
+  // The cut had to measure the flow again, which takes 2 s, so it came later
+  // than for a scale that never returned.
+  const LoadedCut clean = cutUnderLoad([](int, int) { return 0.0f; }, 0);
+  constexpr float (*GAPS[])(int, int) = {
+      [](int reading, int at) { return reading >= at && reading < at + 13 ? NAN : 0.0f; },
+      [](int reading, int at) { return reading >= at && reading < at + 20 ? NAN : 0.0f; }};
+  for (const auto gap : GAPS) {
+    for (int before = 25; before <= 45; ++before) {
+      const LoadedCut cut = cutUnderLoad(gap, clean.readings - before);
+      CHECK(cut.reason == EndReason::SCALE_THRESHOLD && cut.readings == clean.readings);
+      CHECK(!cut.trains && session.calibrationLoss == DripLearnNote::SCALE_LOST);
+      CHECK(!session.autoToManualGuardEnforced);
+    }
+  }
+  // Nor when the shot is due as the scale comes back, or just before.
+  for (int before = 14; before <= 24; ++before)
+    CHECK(cutUnderLoad(GAPS[0], clean.readings - before).readings == clean.readings);
+  // A time the user fixed for a lost scale never cuts one that is back.
+  (void)cutUnderLoad([](int, int) { return 0.0f; }, 0);
+  const uint32_t fixedMs = static_cast<uint32_t>(session.cut.stopMs) - 1000U;
+  const LoadedCut fixed = cutUnderLoad(GAPS[0], clean.readings - 40, true, fixedMs);
+  CHECK(fixed.reason == EndReason::SCALE_THRESHOLD && fixed.readings == clean.readings);
+  // The flow from before a tare says nothing about the coffee after it.
+  CHECK(session.cut.rate.rateX100 > 0);
+  armPostTareBaselineWindow();
+  CHECK(session.cut.rate.rateX100 == 0);
 }
 
 void at29_touch_at_the_line_cuts_when_predicted() {
@@ -29817,6 +29854,7 @@ const TestCase testCases[] = {
     {"AT28", at28_odd_readings_never_bend_the_touch_trend},
     {"AT29", at29_touch_at_the_line_cuts_when_predicted},
     {"AT30", at30_one_odd_reading_barely_moves_the_predicted_cut},
+    {"AT31", at31_scale_back_from_a_gap_cuts_on_time},
     {"TR01", tr01_failed_start_tare_uses_software_zero},
     {"TR02", tr02_late_zero_after_grace_is_the_late_tare},
     {"TR03", tr03_failed_start_tare_cup_lift_stops},

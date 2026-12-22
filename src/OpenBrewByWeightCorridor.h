@@ -334,12 +334,15 @@ struct RateEstimator {
   int32_t rawX100 = 0;      // unclamped q-hat
   int32_t onsetMs = 0;      // first drop; surge baselines need a full window after it
 
+  // Keeps the last flow, no longer valid, for the cut to predict with until a
+  // new one exists.
   void reset() {
     const bool latched = channeling;
-    const int32_t onset = onsetMs;
+    const int32_t onset = onsetMs, lastRateX100 = rateX100;
     *this = RateEstimator{};
     channeling = latched;
     onsetMs = onset;
+    rateX100 = lastRateX100;
   }
 
   uint8_t index(uint8_t age) const {

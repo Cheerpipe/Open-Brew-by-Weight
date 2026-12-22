@@ -145,11 +145,13 @@ gates. After each accepted sample a time-window least-squares flow estimate q̂
 q̂·(t − t_k) + q̂·τ + r reaches f(t); the timed law fires when the machine time
 reaches t*. In that prediction W counts for at most 0.4 g over where either of
 the two readings before it leads at q̂, so one odd reading can bring the cut
-forward by no more than that, and a second one that agrees isn't held back.
-Without a valid q̂ (or below 3 dg/s) only the direct backstop acts:
-two consecutive fresh samples at or above f(t) − r. While samples are rejected
-(`VALIDATING`) neither law fires. A weight cut reports the segment of f at the
-stop: `FAST_EXTRACTION_MAX_WEIGHT` above the target, `SCALE_THRESHOLD` on it,
+forward by no more than that, and a second one that agrees isn't held back. A
+scale that comes back from a gap is predicted with the last q̂ until its new
+readings give one, and a tare forgets it. Such a shot doesn't train the drip.
+Without any q̂ (or below 3 dg/s) only the direct backstop acts: two consecutive
+fresh samples at or above f(t) − r. While samples are rejected (`VALIDATING`)
+neither law fires. A weight cut reports the segment of f at the stop:
+`FAST_EXTRACTION_MAX_WEIGHT` above the target, `SCALE_THRESHOLD` on it,
 `SLOW_EXTRACTION_MIN_WEIGHT` below it; `FAST_EXTRACTION_MIN_TIME` and
 `SLOW_EXTRACTION_MAX_TIME` are no longer emitted. Late retare and scale recovery
 reset the estimator. Safety trips, hard/operational walls, physical stop, cup
