@@ -21998,6 +21998,40 @@ void at32_a_cut_the_paddle_held_back_teaches_no_drip() {
   CHECK(window.readings > clean.readings && window.trains);
 }
 
+void at33_a_missing_reading_restarts_the_stop_confirmation() {
+  // Without a flow only two readings in a row at the line stop the shot. With
+  // one lost between them they aren't in a row.
+  startShotWithKnownCupMass(200.0f);
+  endBbwProtectionForTests();
+  const uint32_t generation = scaleConnectionGenerationNow();
+  considerDirectStopSample(40.0f, hostMillis, 100, generation);
+  considerDirectStopSample(40.0f, ++hostMillis, 102, generation);
+  CHECK(session.thresholdConfirmations == 1 && !session.directStopPending);
+  considerDirectStopSample(40.0f, ++hostMillis, 103, generation);
+  CHECK(session.directStopPending);
+}
+
+void at34_scale_back_with_less_than_two_grams_missing_is_the_same_shot() {
+  // After a disconnect at 10 g the shot goes on by weight if the scale returns
+  // at most 2 g lower, and each reading is held to the one before it.
+  const auto resumes = [](float first, float second) {
+    startShotWithKnownCupMass(200.0f);
+    for (int i = 1; i <= 50; ++i) idleWeight(0.2f * static_cast<float>(i), 100);
+    const bool anchored = fabsf(session.lastAcceptedWeightG - 10.0f) < 0.01f;
+    setScaleConnected(false);
+    loop();
+    setScaleConnected(true);
+    idleWeight(first, 100);
+    idleWeight(second, 100);
+    idleWeight(second, 100);
+    return !anchored ? -1 : session.weightControlState == WeightControlState::ACTIVE ? 1 : 0;
+  };
+  CHECK(resumes(8.1f, 8.1f) == 1);
+  CHECK(resumes(7.9f, 7.9f) == 0);
+  CHECK(resumes(10.0f, 8.1f) == 1);
+  CHECK(resumes(10.0f, 7.9f) == 0);
+}
+
 void at29_touch_at_the_line_cuts_when_predicted() {
   // Losing the readings would have cut on time, so a touch does too, whatever
   // comes after it. The backup alone took a second more.
@@ -29896,6 +29930,8 @@ const TestCase testCases[] = {
     {"AT30", at30_one_odd_reading_barely_moves_the_predicted_cut},
     {"AT31", at31_scale_back_from_a_gap_cuts_on_time},
     {"AT32", at32_a_cut_the_paddle_held_back_teaches_no_drip},
+    {"AT33", at33_a_missing_reading_restarts_the_stop_confirmation},
+    {"AT34", at34_scale_back_with_less_than_two_grams_missing_is_the_same_shot},
     {"TR01", tr01_failed_start_tare_uses_software_zero},
     {"TR02", tr02_late_zero_after_grace_is_the_late_tare},
     {"TR03", tr03_failed_start_tare_cup_lift_stops},
