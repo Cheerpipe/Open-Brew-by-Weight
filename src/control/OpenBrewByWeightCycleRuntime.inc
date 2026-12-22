@@ -1106,10 +1106,10 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
                       : DebugCode::SCALE_SAMPLE_REJECTED_PRE_CYCLE;
         limitG = 0.0f;
         side = 0;
-      } else if (!plausibleSettledBrewWeight(weight + tail.handAtStopG, tail.lastKnownWeightG,
+      } else if (!plausibleSettledBrewWeight(weight, tail.lastKnownWeightG,
                                              tail.lastKnownWeightValid)) {
         refusal = DebugCode::SCALE_SAMPLE_REJECTED_RECOVERY;
-        limitG = tail.lastKnownWeightG - tail.handAtStopG - MAX_RECOVERY_WEIGHT_DROP_G;
+        limitG = tail.lastKnownWeightG - MAX_RECOVERY_WEIGHT_DROP_G;
         side = 2;
       }
       const bool continuous = side == 1 && weight <= limitG;

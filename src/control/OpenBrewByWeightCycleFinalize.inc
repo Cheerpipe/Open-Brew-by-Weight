@@ -78,17 +78,6 @@ void schedulePendingShotFinalize(EndReason reason, uint32_t durationMs,
   }
   sessionQuickSettings.shotEnded = sessionQuickSettings.mask != 0;
   const bool logEligible = shotLogEligible(reason, durationMs);
-  // What the last second rose above the fastest flow the cut follows is a hand,
-  // which may let go after the stop. Up to 2 g the drip wait's own limit allows.
-  float handG = 0.0f;
-  for (size_t i = shot.datapoints; i-- > 0;) {
-    const float agoS = shot.timeS[shot.datapoints - 1U] - shot.timeS[i];
-    if (agoS > 1.0f) break;
-    handG = fmaxf(handG, shot.weight[shot.datapoints - 1U] - shot.weight[i] -
-                             static_cast<float>(corridor::MAX_RATE_X100) / 1000.0f * agoS);
-  }
-  const bool touched = handG > MAX_RECOVERY_WEIGHT_DROP_G;
-  if (touched) loseCalibration(DripLearnNote::TOUCH_STOP);
   const bool offsetAnalysis = shot.automaticBrew && !session.config.timerOnly &&
                               session.calibrationEligible;
   bool webhookEligible = false;
@@ -186,7 +175,6 @@ void schedulePendingShotFinalize(EndReason reason, uint32_t durationMs,
   pendingFinalize.lastKnownWeightValid =
       session.hasWeightAnchor && std::isfinite(session.lastAcceptedWeightG);
   pendingFinalize.lastKnownWeightG = session.lastAcceptedWeightG;
-  pendingFinalize.handAtStopG = touched ? handG : 0.0f;
   // The cut lead (tau) of flow was already under way at that reading.
   pendingFinalize.tailRefAtMs = session.lastAcceptedWeightAtMs -
                                 static_cast<uint32_t>(session.cut.tauMs);
@@ -882,7 +870,7 @@ void pendingShotFinalizeTask() {
         tickAfter(currentWeightReceivedAtMs, snapshot.endedAtMs))) &&
       std::isfinite(finalWeightG) &&
       finalWeightG <= postStopCeilingG(snapshot, currentWeightReceivedAtMs) &&
-      plausibleSettledBrewWeight(finalWeightG + snapshot.handAtStopG, snapshot.lastKnownWeightG,
+      plausibleSettledBrewWeight(finalWeightG, snapshot.lastKnownWeightG,
                                  snapshot.lastKnownWeightValid)) {
     postDripWeightValid = snapshot.startedWithScale;
   }

@@ -380,7 +380,6 @@ struct PendingShotFinalize {
   uint32_t protectionMs = DEFAULT_BBW_PROTECTION_MS;
   bool lastKnownWeightValid = false;
   float lastKnownWeightG = 0.0f;
-  float handAtStopG = 0.0f;  // how much of it a hand may have been pressing
   // Plausible post-stop tail collected during the drip hold; the final
   // weight is the last median of its ring of samples, never below a settle.
   float tailG[POST_STOP_TAIL_SAMPLE_COUNT] = {};

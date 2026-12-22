@@ -188,10 +188,7 @@ the most the drip can have added since, plus 0.5 g. That drip is the flow
 estimate at the stop, held for 1 s and then fading with a 1 s time constant.
 Until the ring first fills, the trusted weight is the last accepted in-shot
 reading, aged from one cut lead (τ) before it; afterwards it is the ring's
-highest median, aged from its middle sample. A reading that rose more than 2 g
-above 4 g/s in the last second before the stop is a hand: the lower limit drops
-by that excess, so the coffee still counts once the hand is gone, and the shot
-teaches nothing (`TOUCH_STOP`). Each settle brings the ceiling back to the
+highest median, aged from its middle sample. Each settle brings it back to the
 median or the floor, whichever is higher, so a press let go before the settle no
 longer raises the ceiling and a cup nudged down can spring back. Taking a load off
 also brings the settle test back to the floor, so the drips that follow restart
@@ -251,7 +248,7 @@ trace) name. A shot whose wait ended before the drip was known stores `CUT_SHORT
 or `NOT_FRESH` whatever else kept it from training, because the grinder report
 refuses its yield by that note. Every path that makes a cycle calibration-ineligible records its
 first cause (`loseCalibration`): an accepted level shift (`LEVEL_SHIFT`), the
-touch fallback, a rise no flow explains in the last second, or any other cut at a touch (`TOUCH_STOP`), an out-of-range reading or overload stop
+touch fallback or any other cut at a touch (`TOUCH_STOP`), an out-of-range reading or overload stop
 (`OVERLOAD`), an implausible slew (`WEIGHT_JUMP`), a below-empty reading or an
 undone late zero (`CUP_LIFTED`), a suspension for a new connection or a stale
 stream (`SCALE_LOST`), and a weight cut still pending 0.15 s after both t* and

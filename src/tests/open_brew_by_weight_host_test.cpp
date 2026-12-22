@@ -25043,45 +25043,9 @@ void cd12_another_cup_or_connection_never_reaches_the_yield() {
   }
 }
 
-// A hand on the cup stops the shot and lets go just after. The weight at the
-// stop is then the hand's, and the coffee is what the scale shows from there.
-void cd13_a_press_at_the_stop_is_not_the_yield() {
-  for (const float pressG : {4.0f, 6.0f, 10.0f, 25.0f}) {
-    for (const uint32_t heldMs : {0U, 300U, 800U}) {  // After the stop.
-      startShotWithKnownCupMass(200.0f);
-      shotLog.clear(false);
-      const auto read = [](float weightG) {
-        idleWeight(roundf(weightG * 10.0f) / 10.0f, 100);
-        runLoopAfter(0);
-      };
-      for (int i = 0; i < 80; ++i) read(0.0f);
-      float coffeeG = 0.0f;
-      while (session.active && coffeeG < 45.0f) {
-        coffeeG += 0.18f;
-        read(coffeeG + (coffeeG >= 33.0f ? pressG : 0.0f));
-      }
-      CHECK(pendingFinalize.pending && session.lastAcceptedWeightG > coffeeG + 2.0f);
-      const float stopG = coffeeG;
-      const uint32_t stoppedAtMs = pendingFinalize.endedAtMs;
-      const uint32_t liftMs = heldMs == 300U ? 25000 : 12000;  // Once past the maximum wait.
-      for (uint32_t ms; (ms = elapsedMs(stoppedAtMs)) < liftMs;) {
-        coffeeG = stopG + 1.2f * (1.0f - expf(static_cast<float>(ms) / -600.0f));
-        read(coffeeG + (ms < heldMs ? pressG : 0.0f));
-      }
-      for (int i = 0; i < 3; ++i) read(-200.0f);
-      CHECK(!pendingFinalize.pending);
-      ShotLogRecord record[1] = {};
-      CHECK(shotLog.copyNewestFirst(record, 1) == 1);
-      const float errorG = static_cast<float>(record[0].actualWeightCg) / 100.0f - coffeeG;
-      CHECK(fabsf(errorG) <= 0.2f);
-      CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::TOUCH_STOP));
-    }
-  }
-}
-
 // The grinder learns from the stored yield, so whatever kind of shot it was, a
 // wait that ended before the drip was known reports a cancelled shot.
-void cd14_a_grinder_gets_no_yield_the_wait_did_not_see() {
+void cd13_a_grinder_gets_no_yield_the_wait_did_not_see() {
   enum End { SETTLED_LIFT, LIFT, LATE_LIFT, NEXT_SHOT, RINSE, SCALE_OFF, RECONNECT };
   for (const EndReason reason : {EndReason::SCALE_THRESHOLD, EndReason::CONFIGURED_WALL_LIMIT}) {
     for (const DripLearnNote loss : {DripLearnNote::NONE, DripLearnNote::LEVEL_SHIFT}) {
@@ -30214,8 +30178,7 @@ const TestCase testCases[] = {
     {"CD11", cd11_refused_readings_never_settle_the_drip},
     {"CD12", cd12_another_cup_or_connection_never_reaches_the_yield},
     {"HOME06", home06_the_last_drips_show_the_yield_to_store},
-    {"CD13", cd13_a_press_at_the_stop_is_not_the_yield},
-    {"CD14", cd14_a_grinder_gets_no_yield_the_wait_did_not_see},
+    {"CD13", cd13_a_grinder_gets_no_yield_the_wait_did_not_see},
     {"FW12", fw12_settled_tail_trains_after_a_cup_lift},
     {"FF13", ff13_rinse_first_drop_goes_through_stopper},
     {"FF14", ff14_no_scale_first_drop_does_not_skip_stopper},

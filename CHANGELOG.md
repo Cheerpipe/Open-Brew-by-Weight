@@ -64,9 +64,6 @@ Web UI footer.
 - **A scale that reconnects isn't a lifted cup:** if the scale dropped out and came back
   during the last drips, the log and the shot's note said that you lifted the cup. Now
   they name the scale.
-- **Pressing on the cup as the shot stops no longer counts as coffee:** if your hand
-  ended the shot and you let go right away, the shot was saved with your hand's weight.
-  Now it keeps what's in the cup and teaches the preset nothing.
 - **Relearn leaves your last shot with the old coffee:** if you used it while the last
   drips were falling, that shot counted for the new coffee and could change its drip
   correction. Now the shot is saved right away and only counts for the old one.
