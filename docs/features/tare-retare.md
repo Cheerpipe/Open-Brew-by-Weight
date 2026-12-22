@@ -95,11 +95,12 @@ If a much lighter replacement remains below the supported −500 g net-reading
 limit, tare the empty pan on the scale, reconnect it, wait for stable zero, then place it.
 
 If you lift the cup during the drip wait, the shot keeps the weight it had
-settled at, even with idle tare turned off. In about the first second after the
-stop, it keeps the drips the scale had shown until then. Only a settled weight
-teaches the drip correction. One reading of an almost empty scale is enough to
-end the wait, but that reading alone never tares the next cup. If the scale misses a swap
-completely, the new cup can look like something added to the old one.
+settled at, even with idle tare turned off. In the first one to three seconds
+after the stop, before the readings steady, it keeps the drips the scale had shown
+until then. Only a settled weight teaches the drip correction. One reading of an
+almost empty scale is enough to end the wait, but that reading alone never tares
+the next cup. If the scale misses a swap completely, the new cup can look like
+something added to the old one.
 
 ## Automatic tare at start
 

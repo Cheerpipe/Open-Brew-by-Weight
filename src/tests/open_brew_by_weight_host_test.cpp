@@ -25151,7 +25151,7 @@ void tf07_a_load_never_delays_the_predicted_stop() {
 
 // During the last drips Home shows the yield the shot would keep if the cup left
 // now, not a hand's reading, so the number doesn't jump when the wait ends.
-void home02_the_last_drips_show_the_yield_to_store() {
+void home06_the_last_drips_show_the_yield_to_store() {
   const std::vector<std::vector<float>> tails = {
       {}, {35.2f}, {35.2f, 35.4f}, {35.9f, 35.2f, 35.4f},
       {35.2f, 35.4f, 35.6f, 35.8f, 35.8f, 35.8f, 35.8f},
@@ -27602,7 +27602,7 @@ void sl02_new_coffee_restarts_the_statistics_epoch() {
 
 // Relearn while the last shot still drips: that shot is the old coffee's and it
 // teaches nothing. A shot from another preset keeps its wait.
-void sl03_new_coffee_ends_the_drip_wait_without_learning() {
+void sl07_new_coffee_ends_the_drip_wait_without_learning() {
   enum { ALIAS, PRESET, OTHER_PRESET };
   for (const int path : {ALIAS, PRESET, OTHER_PRESET}) {
     for (const bool settled : {true, false}) {
@@ -30103,7 +30103,7 @@ const TestCase testCases[] = {
     {"CH01", ch01_channeling_caps_the_cut_line_at_the_target},
     {"SL01", sl01_scale_loss_regimes},
     {"SL02", sl02_new_coffee_restarts_the_statistics_epoch},
-    {"SL03", sl03_new_coffee_ends_the_drip_wait_without_learning},
+    {"SL07", sl07_new_coffee_ends_the_drip_wait_without_learning},
     {"SL03", sl03_scale_loss_trusts_the_forecast_as_the_cup_fills},
     {"SL04", sl04_scale_loss_on_a_shot_that_never_arrives},
     {"SL05", sl05_scale_loss_keeps_the_last_trusted_arrival},
@@ -30213,7 +30213,7 @@ const TestCase testCases[] = {
     {"CD10", cd10_every_reader_gets_the_true_yield},
     {"CD11", cd11_refused_readings_never_settle_the_drip},
     {"CD12", cd12_another_cup_or_connection_never_reaches_the_yield},
-    {"HOME02", home02_the_last_drips_show_the_yield_to_store},
+    {"HOME06", home06_the_last_drips_show_the_yield_to_store},
     {"CD13", cd13_a_press_at_the_stop_is_not_the_yield},
     {"CD14", cd14_a_grinder_gets_no_yield_the_wait_did_not_see},
     {"FW12", fw12_settled_tail_trains_after_a_cup_lift},

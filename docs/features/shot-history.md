@@ -405,12 +405,14 @@ the time axis uses 10-second references. Home shows the live memory curve
 during a shot and the newest good shot's exact curve while idle.
 
 The drip wait normally ends when you lift the cup. The shot keeps the weight the
-cup had settled at and learns from it, whether idle tare is on or off. If you
-lift it within about the first second after the stop, before the readings steady,
-the shot keeps the drips the scale had shown until then and doesn't learn. A new
-cup, or one reading that matches your empty pan, ends the wait the same
-way, but that reading alone never tares the next cup. If the scale misses a swap completely, the weight alone
-can't tell that the last reading belongs to another cup.
+cup had settled at and learns from it, whether idle tare is on or off. The
+readings take one to three seconds after the stop to steady. If you lift the cup
+before that, the shot keeps the drips the scale had shown and doesn't learn.
+
+A new cup, or one reading that matches your empty pan, ends the wait the same way,
+but that reading alone never tares the next cup. If the scale misses a swap
+completely, the weight alone can't tell that the last reading belongs to another
+cup.
 
 ## In the Web UI
 

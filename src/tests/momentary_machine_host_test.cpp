@@ -2976,7 +2976,7 @@ const TestCase kTests[] = {
     {"P25I6", t_cup_removed_event_settles_idle_unconfirmed_after_stop},
     {"P25J", t_firmware_cut_settles_off_after_drip},
     {"P25K", t_firmware_cut_settles_off_through_a_short_shot_finalize},
-    {"P25L", t_unload_in_the_drip_wait_disarms_the_settled_stop},
+    {"P25L2", t_unload_in_the_drip_wait_disarms_the_settled_stop},
     {"P25L", t_firmware_cut_stale_weight_stays_idle_unconfirmed},
     {"P25M", t_gusher_flow_confirms_running},
     {"P25D", t_override_sets_inferred_idle_and_brewing_without_pulse},

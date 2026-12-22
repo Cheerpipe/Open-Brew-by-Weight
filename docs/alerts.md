@@ -102,15 +102,16 @@ endings never play it, nor do rinses.
 It is active only when **Sound alerts** is on, **Play alerts on** is **Buzzer
 only**, and a local buzzer is compiled in.
 
-The melody plays when the shot's yield is recorded, and only if that yield,
-as Last Shot and history show it to a tenth of a gram, is exactly the target.
-The yield is the weight the cup settles at after the drips (see
-[drip wait](settings/drip-wait.md#when-it-applies)), so a shot that creeps up to
-its target a few seconds after the stop still counts, and the melody and your
-history always agree. The yield is recorded when you lift the cup, so that is
-when the melody plays; a cup left in place plays it at the maximum drip wait.
-Lifting the cup within about the first second after the stop, or starting
-another cycle, means no Bullseye for that shot.
+The melody plays when the shot's yield is recorded, and only if it's exactly the
+target to a tenth of a gram, as Last Shot and history show it. The yield is the
+weight the cup settles at after the drips, as
+[drip wait](settings/drip-wait.md#when-it-applies) explains. A shot that creeps
+up to its target a few seconds after the stop still counts.
+
+The yield is recorded when you lift the cup, so that's when the melody plays. If
+you leave the cup in place, it plays at the maximum drip wait. There's no Bullseye
+if you lift the cup in the first one to three seconds after the stop. You also miss
+it if you start another shot or a rinse before the weight settles.
 
 In **Buzzer only** (and Scale first when the scale is not usable),
 tare/retare sounds follow paddle/retare immediately and do not wait for a

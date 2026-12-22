@@ -22,11 +22,12 @@ on the scale, the truer its final weight:
    controller notes a settled weight in the Web UI log, and keeps watching. A
    drip that adds one more tenth of a gram a few seconds later still counts.
 3. **Lifting the cup records the yield**: the weight the cup had at that
-   moment, once the readings had time to steady (about the first second after
-   the stop). If the cup or the scale moves and the weight drops, the shot
-   keeps the weight from before. Until the weight has settled once, that only
-   works for drops of more than half a gram. If you leave the cup in place,
-   the yield is recorded at the **Maximum drip wait**.
+   moment, once the readings had time to steady. That takes one to three seconds
+   after the stop, depending on how often your scale sends its weight. If the
+   cup or the scale moves and the weight drops, the shot keeps the weight from
+   before. Until the weight has settled once, that only works for drops of more
+   than half a gram. If you leave the cup in place, the yield is recorded at the
+   **Maximum drip wait**.
 
 Starting the next shot also ends the wait. So does **Relearn**, because that
 shot belongs to your old coffee, and the preset learns nothing from it. If the
@@ -51,12 +52,11 @@ in the last seconds before you lift the cup. Leave the cup alone until you lift 
 If you press on the cup hard enough to stop the shot and let go, the shot keeps
 what the scale shows afterwards and doesn't teach the drip correction.
 
-If you lift the cup within about the first second after the stop, before the
-readings steady, the shot keeps the drips the scale had shown until then. Its
-yield can still come out a little short, and it doesn't teach the drip
-correction. A cup lifted after that does teach it. So does a wait ended by the
-next shot or by turning off the scale, but only if the weight had settled at
-least once.
+If you lift the cup before the readings steady, the shot keeps the drips the
+scale had shown until then. Its yield can still come out a little short, and it
+doesn't teach the drip correction. A cup lifted after that does teach it. So does
+a wait ended by the next shot or by turning off the scale, but only if the weight
+had settled at least once.
 
 ## Parameters
 
