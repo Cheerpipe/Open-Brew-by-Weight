@@ -396,7 +396,7 @@ struct PendingShotFinalize {
   float dripSettleG = NAN;      // the highest median a settle noted
   uint32_t tailRefAtMs = 0;  // when the cup held lastKnownWeightG
   int32_t tailRateX100 = 0;  // rate the drip ceiling trusts; 0 = no ceiling
-  bool tailRefusalLogged = false;
+  uint8_t tailRefusalsLogged = 0;  // 1 above the drip ceiling, 2 too low
   uint8_t activePresetId = 0;
   char activePresetName[SHOT_PRESET_NAME_CAPACITY] = {};
   uint16_t targetTempDeciC = 0;  // Machine target at the shot's end; 0 = none.

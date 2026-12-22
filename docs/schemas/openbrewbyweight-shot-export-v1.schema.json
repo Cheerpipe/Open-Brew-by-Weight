@@ -402,7 +402,7 @@
             },
             "blind": {
               "type": "boolean",
-              "description": "The scale was lost and no valid weight was ever read for this shot."
+              "description": "The scale was lost before the controller could tell when the shot would reach its target, so the stop time came from past shots, the shot time window or the fixed time."
             }
           }
         },
@@ -464,7 +464,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "What the shot did to the drip correction: trained, or why it left it unchanged (level_shift..scale_lost name the first disturbance during the shot; weight_disturbed is an older record's unnamed one). Null when unknown.",
+                  "description": "What the shot did to the drip correction: trained, or why it left it unchanged (level_shift..scale_lost name the first disturbance during the shot; weight_disturbed is an older record's unnamed one). Null for a bad shot, which never trains, and for an older record without a note.",
                   "enum": [
                     "trained",
                     "manual_brew",
@@ -569,7 +569,7 @@
           "properties": {
             "truncated": {
               "type": "boolean",
-              "description": "The curve hit its sample limit before the shot ended."
+              "description": "The curve stops before the drip wait ended: it keeps up to 60 s from the start, and a limited number of samples."
             },
             "timeS": {
               "type": "array",
@@ -627,7 +627,7 @@
                 },
                 "end": {
                   "$ref": "#/$defs/event",
-                  "description": "The stop command."
+                  "description": "atS is the stop command. weightG is the yield, which the drip settled later; without one, the last reading before the stop."
                 }
               }
             }
@@ -993,6 +993,14 @@
             "dripMaxWaitMs": {
               "type": ["integer", "null"],
               "description": "Maximum drip wait; null in a record saved before it was captured."
+            },
+            "cutLeadMs": {
+              "type": ["integer", "null"],
+              "description": "How early the stop is sent: the scale's lag plus the time the machine takes to stop; null in a record saved before it was captured."
+            },
+            "touchBackup": {
+              "type": ["boolean", "null"],
+              "description": "The touch backup was on; null in a record saved before it was captured."
             },
             "flags": {
               "type": "object",

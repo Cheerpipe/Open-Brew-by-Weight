@@ -774,20 +774,21 @@ void notePostStopTailSample(PendingShotFinalize &pending, WeightSample sample) {
 // reading cannot move. Once the hold has noted a settle, any later fall is the
 // cup or the scale moving: the yield never drops below it. Before one, a small
 // fall may be a light press let go, so the last median stands.
-float postStopFinalWeightG(const PendingShotFinalize &pending,
-                           float fallbackG) {
-  if (pending.tailCount == 0) {
-    return fallbackG;
-  }
-  if (!std::isfinite(pending.tailSettledG)) {
-    return pending.tailMaxG;
-  }
-  if (std::isfinite(pending.dripSettleG)) {
-    return fmaxf(pending.dripSettleG, pending.tailMedianG);
-  }
-  return pending.tailMedianG < pending.tailSettledG - MAX_RECOVERY_WEIGHT_DROP_G
-             ? pending.tailSettledG
-             : pending.tailMedianG;
+struct PostStopYield {
+  float weightG;
+  YieldRule rule;
+  float otherG;  // the candidate the rule left out; NAN when it had none
+};
+
+PostStopYield postStopYield(const PendingShotFinalize &pending, float fallbackG) {
+  if (pending.tailCount == 0) return {fallbackG, YieldRule::LIVE_READING, NAN};
+  if (!std::isfinite(pending.tailSettledG))
+    return {pending.tailMaxG, YieldRule::HIGHEST_READING, pending.tailG[pending.tailCount - 1U]};
+  const bool settled = std::isfinite(pending.dripSettleG);
+  const float heldG = settled ? pending.dripSettleG : pending.tailSettledG;
+  if (pending.tailMedianG < heldG - (settled ? 0.0f : MAX_RECOVERY_WEIGHT_DROP_G))
+    return {heldG, settled ? YieldRule::SETTLED : YieldRule::HIGHEST_MEDIAN, pending.tailMedianG};
+  return {pending.tailMedianG, YieldRule::LAST_MEDIAN, heldG};
 }
 
 // Flow only decays after the stop, so a post-stop reading cannot exceed the
@@ -936,7 +937,10 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
   if ((runtimeConfig.autoTareOutsideBrew || idleTare.requestId != 0) &&
       !session.active &&
       !observeIdleTareSample(weight, receivedAtMs, packetSequence,
-                             connectionGeneration, captureSequence)) return false;
+                             connectionGeneration, captureSequence)) {
+    shotTrace().noteHeld();
+    return false;
+  }
   const bool placementInRange = weight >= MIN_AUTOMATION_WEIGHT_G &&
                                 weight <= MAX_AUTOMATION_WEIGHT_G;
   const bool cupSampleValid = observeCupWeight(weight, receivedAtMs, packetSequence,
@@ -985,6 +989,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
   }
   if (!session.active && pendingFinalize.pending &&
       (observedUnload || cupEvent != CupPresenceEvent::NONE)) {
+    shotTrace().noteHeld();
     machineCancelSettledWeightCutOff();
     cancelPendingFinalize("Drip wait ended: the cup was lifted or moved", 1);
   }
@@ -1028,34 +1033,52 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
     }
   }
 
+  const float violatedLimit =
+      weight < MIN_AUTOMATION_WEIGHT_G ? MIN_AUTOMATION_WEIGHT_G : MAX_AUTOMATION_WEIGHT_G;
   if (!shouldTrackWeight()) {
     const bool valid = weight >= MIN_AUTOMATION_WEIGHT_G && weight <= MAX_AUTOMATION_WEIGHT_G;
-    if (!session.active && pendingFinalize.pending && pendingFinalize.startedWithScale &&
-        tickAfter(receivedAtMs, pendingFinalize.endedAtMs)) {
-      const float ceilingG = postStopCeilingG(pendingFinalize, receivedAtMs);
-      const bool owned = valid &&
-          connectionGeneration == pendingFinalize.scaleConnectionGeneration &&
-          tickAfter(packetSequence, pendingFinalize.curveLastSequence) &&
-          plausibleSettledBrewWeight(weight, pendingFinalize.lastKnownWeightG,
-                                     pendingFinalize.lastKnownWeightValid);
-      const bool continuous = owned && weight <= ceilingG;
-      // No drip explains it (a touch, an object): traced per reading, logged
-      // once per hold.
-      if (owned && !continuous) {
-        profileDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_SLEW, ceilingG);
-        if (!pendingFinalize.tailRefusalLogged) {
-          pendingFinalize.tailRefusalLogged = true;
-          serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT,
-                       "Post-stop reading %.1fg ignored: above the %.1fg drip ceiling",
-                       static_cast<double>(weight), static_cast<double>(ceilingG));
-        }
+    PendingShotFinalize &tail = pendingFinalize;
+    if (session.active || !tail.pending || !tail.startedWithScale) {
+      shotTrace().noteHeld();
+    } else if (!tickAfter(receivedAtMs, tail.endedAtMs)) {
+      profileDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_PRE_CYCLE, 0);
+    } else {
+      // Every refused reading leaves its reason in the trace; the log keeps the
+      // first above and the first below per hold. No drip explains one above the
+      // ceiling (a touch, an object) or that far below the last trusted weight.
+      DebugCode refusal = DebugCode::SCALE_SAMPLE_REJECTED_SLEW;
+      float limitG = postStopCeilingG(tail, receivedAtMs);
+      uint8_t side = 1;
+      if (!valid) {
+        refusal = DebugCode::SCALE_SAMPLE_REJECTED_RANGE;
+        limitG = violatedLimit;
+        side = 0;
+      } else if (connectionGeneration != tail.scaleConnectionGeneration ||
+                 !tickAfter(packetSequence, tail.curveLastSequence)) {
+        refusal = connectionGeneration != tail.scaleConnectionGeneration
+                      ? DebugCode::SCALE_CONNECTED  // Another connection's reading.
+                      : DebugCode::SCALE_SAMPLE_REJECTED_PRE_CYCLE;
+        limitG = 0.0f;
+        side = 0;
+      } else if (!plausibleSettledBrewWeight(weight, tail.lastKnownWeightG,
+                                             tail.lastKnownWeightValid)) {
+        refusal = DebugCode::SCALE_SAMPLE_REJECTED_RECOVERY;
+        limitG = tail.lastKnownWeightG - MAX_RECOVERY_WEIGHT_DROP_G;
+        side = 2;
       }
-      pendingFinalize.curveBreakPending = !continuous ||
-          !appendShotCurveObservation(pendingFinalize.curve, weight,
-              receivedAtMs - pendingFinalize.cycleStartedAtMs, pendingFinalize.curveBreakPending);
+      const bool continuous = side == 1 && weight <= limitG;
+      profileDecision(continuous, refusal, limitG);
+      if (!continuous && (side & ~tail.tailRefusalsLogged) != 0) {
+        tail.tailRefusalsLogged |= side;
+        addDebugEvent(DebugCategory::SHOT, DebugCode::DRIP_READING_REFUSED,
+                      weightToCentigrams(weight), weightToCentigrams(limitG));
+      }
+      tail.curveBreakPending = !continuous ||
+          !appendShotCurveObservation(tail.curve, weight,
+              receivedAtMs - tail.cycleStartedAtMs, tail.curveBreakPending);
       if (continuous) {
-        pendingFinalize.curveLastSequence = packetSequence;
-        notePostStopTailSample(pendingFinalize, {weight, receivedAtMs});
+        tail.curveLastSequence = packetSequence;
+        notePostStopTailSample(tail, {weight, receivedAtMs});
       }
     }
     return valid;
@@ -1080,9 +1103,6 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
       setWeightControlState(WeightControlState::VALIDATING);
     }
     session.recoveryConfirmations = 0;
-    const float violatedLimit = weight < MIN_AUTOMATION_WEIGHT_G
-                                    ? MIN_AUTOMATION_WEIGHT_G
-                                    : MAX_AUTOMATION_WEIGHT_G;
     rejectScaleSample(DebugCode::SCALE_SAMPLE_REJECTED_RANGE, weight,
                       violatedLimit);
     profileDecision(false, DebugCode::SCALE_SAMPLE_REJECTED_RANGE, violatedLimit);
@@ -1116,6 +1136,7 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
                     weightToCentigrams(weight),
                     ticksSince(millis(), session.postTareBaselineDeadlineMs -
                                          session.config.postTareBaselineGraceMs));
+      profileDecision(true, static_cast<DebugCode>(0), 0);
       return acceptWeightIntoTrajectory({weight, receivedAtMs, packetSequence});
     }
     // Usually the reading already in flight when the tare was sent; a tare

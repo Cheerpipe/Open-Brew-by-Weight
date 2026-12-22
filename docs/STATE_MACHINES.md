@@ -157,7 +157,7 @@ After the drip hold, history records captured values and whether learning
 applied. The hold lasts at least `dripDelayMs` (0 finalizes at once). After
 it, each time `dripSettleMs` passes without the tail median rising by 0.05 g
 and without any accepted reading 0.05 g above that median, the hold notes a
-settle (a Web UI log line; a momentary machine may infer its stop) and stays
+settle (`DRIP_SETTLED`; a momentary machine may infer its stop) and stays
 open. It ends on a cup event (the cup lift is the normal end), at
 `dripMaxWaitMs`, on the next cycle, or when no fresh reading remains.
 Bullseye is decided at that moment, on the recorded yield.
@@ -180,8 +180,11 @@ ceiling applies only when the flow estimate describes the flow at the stop: vali
 between the 0.3 g/s prediction minimum and the 4 g/s clamp, no channeling, a
 full 3 s estimator window after the first drop, and a last accepted reading no
 older than 1 s. A refused reading leaves a segment break in the curve and a
-`WEIGHT_REJECTED` trace event; the first one of a hold also writes a Web UI
-log line. When the hold ends with no accepted tail reading, the newest
+`WEIGHT_REJECTED` trace event with its reason; the first of a hold above the
+ceiling and the first below the floor also leave a `DRIP_READING_REFUSED` event
+with the limit (Web UI log and shot trace). The settles, the rule behind the
+yield and what the shot taught leave
+[their own events](SHOT_TRACE.md#event-records). When the hold ends with no accepted tail reading, the newest
 reading is used if it passes the same floor and ceiling; otherwise the record
 keeps the last-known weight. A drip hold cut short (cup continuity lost, a new
 cycle, rinse or backflush) records the settled yield if the ring had filled,

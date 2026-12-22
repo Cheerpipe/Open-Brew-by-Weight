@@ -160,6 +160,11 @@ void schedulePendingShotFinalize(EndReason reason, uint32_t durationMs,
   pendingFinalize.slowCurveHardnessPct = session.cut.params.slowCurveHardnessPct;
   pendingFinalize.rateAtStopX100 =
       session.cut.rate.valid ? session.cut.rate.rateX100 : 0;
+  if (session.startedWithScale && !session.config.timerOnly)
+    addDebugEvent(DebugCategory::SHOT, DebugCode::SHOT_STOP_FORECAST,
+                  pendingFinalize.rateAtStopX100,
+                  shot.expectedEndS < NO_CUT_PREDICTION_S
+                      ? static_cast<int32_t>(lroundf(shot.expectedEndS * 1000.0f)) : 0);
   pendingFinalize.channeling = session.cut.rate.channeling;
   pendingFinalize.scaleLossSource = session.scaleLossSource;
   pendingFinalize.cutStopMs = session.cut.stopMs;
@@ -605,6 +610,17 @@ uint32_t commitPendingShotLog(const PendingShotFinalize &snapshot, float finalWe
 // Closes the shot trace with the summary it explains (0: not stored).
 void completeShotTrace(const PendingShotFinalize &snapshot, uint32_t shotLogId,
                        ActualWeightSource source, float weightG, bool valid) {
+  if (snapshot.startedWithScale) {
+    // The rule behind the yield and the weight it left out, if any.
+    const PostStopYield tail = postStopYield(snapshot, NAN);
+    const bool settled = source == ActualWeightSource::POST_DRIP;
+    const float otherG = settled ? tail.otherG : tail.weightG;
+    addDebugEvent(DebugCategory::SHOT, DebugCode::SHOT_YIELD_CHOSEN,
+                  std::isfinite(otherG) ? weightToCentigrams(otherG) : INT16_MIN,
+                  static_cast<int32_t>(settled ? tail.rule
+                                       : source == ActualWeightSource::LAST_KNOWN
+                                           ? YieldRule::LAST_BEFORE_STOP : YieldRule::NONE));
+  }
   shotTrace().note(ShotTraceKind::FINAL_WEIGHT, millis(), shotTraceDg(valid ? weightG : NAN),
                    static_cast<uint16_t>(source));
   shotTrace().complete(shotLogId, snapshot.bootId, snapshot.endedAtMs,
@@ -734,7 +750,7 @@ void cancelPendingFinalize(const char *reason, uint32_t profileReason) {
   // readings predate whatever ended the hold.
   if (std::isfinite(snapshot.tailSettledG)) {
     source = ActualWeightSource::POST_DRIP;
-    weightG = postStopFinalWeightG(snapshot, 0.0f);
+    weightG = postStopYield(snapshot, 0.0f).weightG;
     valid = true;
     (void)settleShotCurveEndWeight(snapshot.curve, weightG);
     pendingFinalize.curve.ended = snapshot.curve.ended;
@@ -800,9 +816,9 @@ void pendingShotFinalizeTask() {
     ++pendingFinalize.dripSettles;
     pendingFinalize.dripSettleG =
         fmaxf(pendingFinalize.dripSettleG, pendingFinalize.tailMedianG);
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT, "Drip settled at %.1fg after %.1f s; waiting for the cup",
-                 static_cast<double>(postStopFinalWeightG(pendingFinalize, NAN)),
-                 static_cast<double>(elapsedMs(pendingFinalize.endedAtMs)) / 1000.0);
+    addDebugEvent(DebugCategory::SHOT, DebugCode::DRIP_SETTLED,
+                  weightToCentigrams(pendingFinalize.tailMedianG),
+                  weightToCentigrams(pendingFinalize.dripSettleG));
   }
   if (holdEnd == DripHoldEnd::WAITING || holdEnd == DripHoldEnd::SETTLED) return;
 
@@ -814,7 +830,7 @@ void pendingShotFinalizeTask() {
   outboundDripActive.store(false, std::memory_order_release);
 
   const float finalWeightG =
-      postStopFinalWeightG(snapshot, currentWeight - snapshot.softwareZeroG);
+      postStopYield(snapshot, currentWeight - snapshot.softwareZeroG).weightG;
   bool postDripWeightValid = false;
   // A settled tail is the yield even when the scale left during the hold.
   if ((std::isfinite(snapshot.tailSettledG) ||

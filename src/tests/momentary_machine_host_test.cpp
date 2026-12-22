@@ -4,6 +4,7 @@
 #define OPEN_BREW_BY_WEIGHT_ENABLE_BUZZER 1
 #endif
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -2718,6 +2719,16 @@ void t_web_stop_after_a_press_sends_nothing() {
   CHECK(held.contacts == 2 && !held.pump && !machineIsRunning());
 }
 
+// The shot trace and the Web UI log both get what the stop needed.
+size_t unconfirmedStopEvents(int32_t stage) {
+  static DebugEvent events[DEBUG_EVENT_CAPACITY];
+  const size_t count = copyDebugEvents(0, events, DEBUG_EVENT_CAPACITY);
+  return static_cast<size_t>(std::count_if(events, events + count, [stage](const DebugEvent &e) {
+    return e.code == DebugCode::MACHINE_STOP_UNCONFIRMED && e.argument1 == stage &&
+           e.level == LogLevel::WARNING;
+  }));
+}
+
 void t_missed_stop_is_retried_once_then_warns() {
   for (const uint32_t missed : {1U, 2U}) {
     for (const bool pressEndsIt : {true, false}) {
@@ -2725,8 +2736,11 @@ void t_missed_stop_is_retried_once_then_warns() {
       ButtonMachine machine;
       startBrewing(machine);
       machine.missedContacts = missed;
+      ringRetainLogLevel = LogLevel::INFO;
+      debugLog.clear();
       cutByWeight();
       machine.run(20000);
+      CHECK(unconfirmedStopEvents(1) == 1 && unconfirmedStopEvents(2) == missed - 1);
       CHECK(machine.contacts == 3);  // The start, the stop and one more.
       CHECK(machine.pump == (missed == 2) && machineStopUnconfirmed() == (missed == 2));
       CHECK(machineIsRunning() == (missed == 2));

@@ -348,4 +348,15 @@ enum class ActualWeightSource : uint8_t {
 };
 constexpr size_t ACTUAL_WEIGHT_SOURCE_COUNT = static_cast<size_t>(ActualWeightSource::LAST_KNOWN) + 1U;
 
+// Which weight became the yield (SHOT_YIELD_CHOSEN arg2); append only.
+enum class YieldRule : uint8_t {
+  NONE, LAST_BEFORE_STOP, LIVE_READING, HIGHEST_READING, LAST_MEDIAN, HIGHEST_MEDIAN, SETTLED
+};
+constexpr const char *yieldRuleText(uint32_t rule) {
+  constexpr const char *text[] = {
+      "none", "last weight before the stop", "live reading", "highest reading",
+      "last median", "highest median", "settled weight"};
+  return rule < sizeof(text) / sizeof(text[0]) ? text[rule] : "unknown";
+}
+
 }  // namespace openbrewbyweight

@@ -15,7 +15,8 @@ constexpr uint8_t BBW_PROFILE_VERSION = 3;
 constexpr uint8_t BBW_ALPHA_CANDIDATES[] = {10, 30, 50, 100};
 
 // What a good shot did to the drip correction, kept with its record (5 bits).
-// NONE: it trained (or an earlier record); TARGET_ONLY: it trained the
+// NONE: it trained, or a bad shot (they never train) or an earlier record,
+// told apart by the record's learning flag; TARGET_ONLY: it trained the
 // correction, but the quick start counts only shots stopped at the target.
 // Every other note names why the correction stayed. Append only.
 // WEIGHT_DISTURBED is the cause-less disturbance of older records;
@@ -28,6 +29,11 @@ enum class DripLearnNote : uint8_t {
 };
 constexpr uint8_t DRIP_LEARN_NOTE_COUNT = static_cast<uint8_t>(DripLearnNote::SCALE_LOST) + 1;
 static_assert(DRIP_LEARN_NOTE_COUNT <= 32, "the record keeps the note in 5 bits");
+
+// DRIP_LEARNED arg2: the next learning speed (%) and, above it, the quick start
+// shot this was (1-3) or DRIP_LEARNED_STEP when two shots agreed on a new drip.
+constexpr int DRIP_LEARNED_STEP = 0x80;
+constexpr int32_t packDripLearned(uint8_t alpha, int step) { return step << 8 | alpha; }
 
 inline bool dripLearnNoteIsDisturbance(uint8_t note) {
   return note == static_cast<uint8_t>(DripLearnNote::WEIGHT_DISTURBED) ||

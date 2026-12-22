@@ -2253,11 +2253,18 @@ enum class DebugCode : uint8_t {
   MACHINE_UNREACHABLE,
   MACHINE_REACHABLE,     // arg1: seconds it was away, -1 if unknown
   MACHINE_CLOUD_FAILED,  // A call that will not succeed on its own; arg1: HTTP status, arg2: ESP error
-  WEBHOOK_DROPPED        // Every try used; arg1: HTTP status, arg2: ESP error
+  WEBHOOK_DROPPED,       // Every try used; arg1: HTTP status, arg2: ESP error
+  // What the cut and the drip wait decided, for the shot trace (weights in cg).
+  SHOT_STOP_FORECAST,   // arg1: flow (mg/s), arg2: predicted stop (ms of shot time); 0 = none
+  DRIP_SETTLED,         // arg1: settled weight; arg2: the least the yield can be from now on
+  DRIP_READING_REFUSED, // First of its side in a drip wait; arg1: weight, arg2: limit it broke
+  DRIP_LEARNED,         // arg1: new correction; arg2: packDripLearned()
+  SHOT_YIELD_CHOSEN,    // arg1: the weight not chosen, INT16_MIN none; arg2: YieldRule
+  MACHINE_STOP_UNCONFIRMED  // arg1: 1 the stop was pressed again, 2 still unconfirmed
 };
 // Codes in use; a code appended above must move this (asserted after
 // debugCodeName).
-constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::WEBHOOK_DROPPED) + 1U;
+constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::MACHINE_STOP_UNCONFIRMED) + 1U;
 
 enum class ScheduledRestartCause : uint8_t {
   NONE = 0,
@@ -2575,6 +2582,7 @@ inline LogLevel debugCodeDefaultLevel(DebugCode code) {
     case DebugCode::BLE_LINK_PARAMS_OVERRIDDEN:
     case DebugCode::SCALE_LATE_TARE_RECOGNIZED:
     case DebugCode::SCALE_LATE_TARE_UNDONE:
+    case DebugCode::MACHINE_STOP_UNCONFIRMED:
       return LogLevel::WARNING;
     case DebugCode::OTA_ROLLBACK_ARMED:
     case DebugCode::OTA_ROLLBACK_FAILED:
@@ -2679,6 +2687,12 @@ constexpr const char *debugCodeName(DebugCode code) {
     case DebugCode::PADDLE_KEEPS_RUNNING: return "paddle OFF keeps shot as Original";
     case DebugCode::PADDLE_TO_NATURAL: return "paddle ON switches shot to Natural";
     case DebugCode::DRIP_LEARN_SKIPPED: return "drip learning skipped";
+    case DebugCode::SHOT_STOP_FORECAST: return "flow at the stop";
+    case DebugCode::DRIP_SETTLED: return "drip settled";
+    case DebugCode::DRIP_READING_REFUSED: return "post-stop reading ignored";
+    case DebugCode::DRIP_LEARNED: return "drip correction learned";
+    case DebugCode::SHOT_YIELD_CHOSEN: return "yield chosen";
+    case DebugCode::MACHINE_STOP_UNCONFIRMED: return "stop not confirmed";
     case DebugCode::ACTIVATOR_ON: return "activator on";
     case DebugCode::ACTIVATOR_OFF: return "activator off";
     case DebugCode::RELAY_CLOSED: return "machine circuit closed";

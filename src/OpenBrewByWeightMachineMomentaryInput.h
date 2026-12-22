@@ -70,8 +70,7 @@ bool momentaryStopInFlight() {
 void noteMomentaryStopUnconfirmed() {
   clearMomentaryStopPulse();
   momentaryOrphanRun = true;
-  serialTraceCategory(LogLevel::WARNING, DebugCategory::ACTIVATOR,
-                      "Stop not confirmed: water may still be running");
+  addDebugEvent(DebugCategory::ACTIVATOR, DebugCode::MACHINE_STOP_UNCONFIRMED, 2);
 }
 
 // Still pouring well after a stop pulse. Returns false once both are spent.
@@ -81,8 +80,7 @@ bool retryMomentaryStop() {
     return false;
   }
   momentaryStopRetried = momentaryStopRetryPending = true;
-  serialTraceCategory(LogLevel::WARNING, DebugCategory::ACTIVATOR,
-                      "The machine still pours after the stop press: pressing once more");
+  addDebugEvent(DebugCategory::ACTIVATOR, DebugCode::MACHINE_STOP_UNCONFIRMED, 1);
   return true;
 }
 
