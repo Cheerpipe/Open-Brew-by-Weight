@@ -94,13 +94,13 @@ reach the cup detector; this does not expand the placement or brew weight limits
 If a much lighter replacement remains below the supported −500 g net-reading
 limit, tare the empty pan on the scale, reconnect it, wait for stable zero, then place it.
 
-Observed removal during drip analysis preserves the weight the previous shot
-had settled at (or, in about the first second, its weight at the stop), even
-with idle tare disabled. Post-drip learning uses only a settled weight and is
-skipped otherwise.
-A single credible near-empty reading can discard that optional analysis;
-it cannot authorize a replacement tare. A completely unsampled swap remains
-indistinguishable from some additions to the same cup.
+If you lift the cup during the drip wait, the shot keeps the weight it had
+settled at, even with idle tare turned off. In the first one to three seconds
+after the stop, before the readings steady, it keeps the drips the scale had shown
+until then. Only a settled weight teaches the drip correction. One reading of an
+almost empty scale is enough to end the wait, but that reading alone never tares
+the next cup. If the scale misses a swap completely, the new cup can look like
+something added to the old one.
 
 ## Automatic tare at start
 

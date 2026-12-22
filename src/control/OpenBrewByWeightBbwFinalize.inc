@@ -17,6 +17,8 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
                   static_cast<int32_t>(note), neededCg);
     return false;
   };
+  // First, because the grinder reads it from every kind of shot.
+  if (postDripWeightValid && !dripIsKnown(snapshot)) return skip(DripLearnNote::NOT_FRESH);
   if (!snapshot.offsetAnalysis)
     return !snapshot.automaticBrew ? skip(DripLearnNote::MANUAL_BREW)
          : snapshot.timerOnly      ? skip(DripLearnNote::TIMER_ONLY)
@@ -47,8 +49,7 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
   float updatedOffset = 0.0f;
   const bool acceptedFresh = postDripWeightValid && snapshot.scaleBaselineReady &&
       shotLogBbwEligible(snapshot.startedWithScale, snapshot.timerOnly,
-                         snapshot.automaticBrew) &&
-      dripIsKnown(snapshot);
+                         snapshot.automaticBrew);
   if (!bbwEwma::learn(snapshot.weightOffsetG, observation, snapshot.bbwAlpha,
                       acceptedFresh, updatedOffset))
     return skip(acceptedFresh ? DripLearnNote::OUT_OF_RANGE : DripLearnNote::NOT_FRESH,

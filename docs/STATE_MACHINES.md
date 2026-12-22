@@ -209,12 +209,16 @@ settles, the rule behind the yield and what the shot taught leave [their own
 events](SHOT_TRACE.md#event-records). When the hold ends with no accepted tail
 reading, the newest reading is used if it passes the same lower limit and
 ceiling; otherwise the record keeps the last-known weight. A drip hold cut
-short (cup continuity lost, a new cycle, rinse or backflush) records the
-settled yield if the ring had filled, else the last-known weight. One function
+short (cup continuity lost, a new cycle, rinse, backflush or Relearn) records the
+settled yield if the ring had filled, else the last-known weight. That is the
+second highest reading in the ring, so a single press never sets it, and never
+less than the weight at the stop; without two readings it is that weight. While the
+hold runs, Home shows the yield this rule would store at that moment. One function
 stores every hold, whatever ended it. A shot learns when its hold had noted a
 settle, even if the scale then disconnected, or when it ended with the scale
 connected and accepted readings no more than 1.5 s old, the time a hand takes
-to lift the cup; a hold cut short by the next cycle needs the settle. So an
+to lift the cup; a hold cut short by the next cycle needs the settle, and one that
+Relearn ends never teaches: it is stored before the new epoch, as the old coffee. So an
 object that rests on the scale from before the settle until the lift leaves the
 last weight before it, and teaches nothing.
 The drip offset learns from weight cuts on any segment, against the cut line at
@@ -239,7 +243,9 @@ preset reached the bank. Every good shot stores its `DripLearnNote` in shot
 record bits 2–6 of `actualWeightSource` (0 in earlier records), which the
 drip chart, the Stats row's `dripNote` column (the JSON export's
 `learningNote` id) and a `DRIP_LEARN_SKIPPED` debug event (Web UI log and shot
-trace) name. Every path that makes a cycle calibration-ineligible records its
+trace) name. A shot whose wait ended before the drip was known stores `CUT_SHORT`
+or `NOT_FRESH` whatever else kept it from training, because the grinder report
+refuses its yield by that note. Every path that makes a cycle calibration-ineligible records its
 first cause (`loseCalibration`): an accepted level shift (`LEVEL_SHIFT`), the
 touch fallback or any other cut at a touch (`TOUCH_STOP`), an out-of-range reading or overload stop
 (`OVERLOAD`), an implausible slew (`WEIGHT_JUMP`), a below-empty reading or an

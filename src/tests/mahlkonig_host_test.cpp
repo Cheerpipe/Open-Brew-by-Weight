@@ -67,6 +67,9 @@ GbsShotFacts factsOf(const cJSON *row) {
   const cJSON *g = item(row, "actualG");
   facts.yieldCg = cJSON_IsNull(g) ? SHOT_LOG_WEIGHT_MISSING
                                   : static_cast<int16_t>(std::lround(g->valuedouble * 100));
+  // Rows archived before the column have none.
+  if (const cJSON *note = cJSON_GetObjectItemCaseSensitive(row, "dripNote"))
+    facts.dripNote = static_cast<uint8_t>(note->valuedouble);
   return facts;
 }
 
@@ -298,6 +301,9 @@ void testPull() {
   record.verdict = corridor::packVerdict(corridor::Verdict::SLOW, false, corridor::LossSource::PROJECTION, false);
   const GbsShotReport stored = gbsReport(gbsShotFactsOf(record));
   CHECK(stored.success && stored.timeMs == 38000 && stored.massMg == 31400);
+  record.actualWeightSource |= static_cast<uint8_t>(DripLearnNote::CUT_SHORT) << 2;
+  CHECK(!gbsReport(gbsShotFactsOf(record)).success);
+  record.actualWeightSource = static_cast<uint8_t>(ActualWeightSource::POST_DRIP);
   record.verdict = corridor::packVerdict(corridor::Verdict::SLOW, true, corridor::LossSource::PROJECTION, false);
   CHECK(!gbsReport(gbsShotFactsOf(record)).success);
 }

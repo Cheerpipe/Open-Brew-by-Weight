@@ -44,6 +44,14 @@ uint32_t shotStatisticsEpochNow() {
   return shotLog.nextRecordId();
 }
 
+// Relearn: the statistics start at the next shot. One still dripping is stored
+// first, so it counts for the old coffee, and it teaches nothing.
+void startNewCoffee(ShotPreset &preset) {
+  if (pendingFinalize.activePresetId == preset.id)
+    cancelPendingFinalize("Drip wait ended: Relearn was used", 4);
+  preset.learningEpoch = shotStatisticsEpochNow();
+}
+
 // Quick starts the preset from its current drip; a drip the owner set marks
 // the shot history from the next record on.
 void armBbwQuickStart(const ShotPreset &preset, bool userSet) {
@@ -526,10 +534,7 @@ void processWebCommand(const WebCommand &command) {
         rejectWebCommand(command);
         return;
       }
-      // Store the pending shot before the new epoch, so it never counts for
-      // the new coffee; a cancelled analysis does not learn.
-      cancelPendingFinalize("Drip analysis ended by a new coffee", 2);
-      mutableActiveShotPreset(presetBank).learningEpoch = shotStatisticsEpochNow();
+      startNewCoffee(mutableActiveShotPreset(presetBank));
       RuntimeConfig candidate = runtimeConfig;
       applyShotPresetToConfig(activeShotPreset(presetBank), candidate);
       ++candidate.revision;
@@ -650,7 +655,7 @@ void processWebCommand(const WebCommand &command) {
         case PresetAction::NEW_COFFEE: {
           ShotPreset *preset = mutableShotPreset(presetBank, command.presetId);
           ok = preset != nullptr;
-          if (ok) preset->learningEpoch = shotStatisticsEpochNow();
+          if (ok) startNewCoffee(*preset);
           break;
         }
       }

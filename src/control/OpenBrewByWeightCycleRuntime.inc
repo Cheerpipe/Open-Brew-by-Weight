@@ -829,6 +829,17 @@ PostStopYield postStopYield(const PendingShotFinalize &pending, float fallbackG)
   return {pending.tailMedianG, YieldRule::LAST_MEDIAN, heldG};
 }
 
+// The yield of a hold cut short before its tail filled: the weight at the stop,
+// or what two readings since then show. A single one may be the hand's.
+float lastKnownYieldG(const PendingShotFinalize &pending) {
+  if (pending.tailCount < 2 || std::isfinite(pending.tailSettledG))
+    return pending.lastKnownWeightG;
+  float sorted[POST_STOP_TAIL_SAMPLE_COUNT];
+  memcpy(sorted, pending.tailG, sizeof(sorted));
+  sortFewWeights(sorted, pending.tailCount);
+  return fmaxf(pending.lastKnownWeightG, sorted[pending.tailCount - 2U]);
+}
+
 // A post-stop reading cannot exceed the last trusted weight by more than the
 // drip since then: the last accepted reading until the ring first fills, then
 // its highest median. Without a rate that describes the flow at the stop, the
@@ -1023,7 +1034,10 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
       (observedUnload || cupEvent != CupPresenceEvent::NONE)) {
     shotTrace().noteHeld();
     machineCancelSettledWeightCutOff();
-    cancelPendingFinalize("Drip wait ended: the cup was lifted or moved", 1);
+    // Back on a new connection, the cup is only new to the detector.
+    cancelPendingFinalize(connectionGeneration == pendingFinalize.scaleConnectionGeneration
+                              ? "Drip wait ended: the cup was lifted or moved"
+                              : "Drip wait ended: the scale reconnected", 1);
   }
   if ((runtimeConfig.autoTareOutsideBrew || idleTare.requestId != 0) &&
       !session.active) {

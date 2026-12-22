@@ -404,13 +404,15 @@ its own colour, without adding competing time labels;
 the time axis uses 10-second references. Home shows the live memory curve
 during a shot and the newest good shot's exact curve while idle.
 
-Lifting the cup is how the drip wait normally ends: the shot keeps the weight
-the cup had settled at, and learns from it, regardless of the idle
-automatic-tare setting. Within about the first second after the stop, before
-the readings steady, it keeps the weight captured at shot end and does not
-learn. A new placement or a single fresh reading consistent with the known
-empty pan ends the wait the same way, but cannot trigger a replacement tare. If a physical swap is completely absent from the scale notifications,
-weight alone cannot establish that the final reading belongs to another cup.
+The drip wait normally ends when you lift the cup. The shot keeps the weight the
+cup had settled at and learns from it, whether idle tare is on or off. The
+readings take one to three seconds after the stop to steady. If you lift the cup
+before that, the shot keeps the drips the scale had shown and doesn't learn.
+
+A new cup, or one reading that matches your empty pan, ends the wait the same way,
+but that reading alone never tares the next cup. If the scale misses a swap
+completely, the weight alone can't tell that the last reading belongs to another
+cup.
 
 ## In the Web UI
 

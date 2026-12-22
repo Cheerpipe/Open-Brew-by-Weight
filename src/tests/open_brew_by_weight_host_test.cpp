@@ -22505,6 +22505,8 @@ void lt05_late_start_zero_keeps_the_coffee_already_weighed() {
   CHECK(debugEventExists(DebugCode::SCALE_LATE_TARE_RECOGNIZED));
   CHECK(session.softwareZeroG == -keptG);
   CHECK(fabsf(session.lastAcceptedWeightG - (keptG + 0.2f)) < 0.01f);
+  // The curve is cut where the zero moved, instead of joining both sides.
+  CHECK(shotCurveBreakBefore(shotCurveSampler, shotCurveSampler.count - 1U));
   CHECK(session.weightControlState == WeightControlState::ACTIVE);
   CHECK(session.firstDropMs == firstDropMs);
 
@@ -24623,8 +24625,8 @@ void fw04_post_stop_ceiling_ignores_touches() {
   CHECK(shotLogWeightSource(record[0]) == ActualWeightSource::LAST_KNOWN);
 
   // A hold cut short by the cup leaving keeps a tail that had already
-  // settled and trains the drip with it; before the ring fills only the
-  // weight at the stop is known, and nothing trains.
+  // settled and trains the drip with it; before the ring fills it keeps what
+  // two readings show, and nothing trains.
   for (size_t published : {size_t{22}, size_t{12}}) {
     holdAfterStop(3000);
     sequence = pendingFinalize.curveLastSequence + 1U;
@@ -24636,7 +24638,7 @@ void fw04_post_stop_ceiling_ignores_touches() {
     cancelPendingFinalize("Cup continuity lost during drip analysis", 1);
     CHECK(!pendingFinalize.pending);
     CHECK(shotLog.copyNewestFirst(record, 1) == 1);
-    CHECK(fabsf(record[0].actualWeightCg / 100.0f - (settled ? 35.7f : 34.7f)) < 0.02f);
+    CHECK(fabsf(record[0].actualWeightCg / 100.0f - (settled ? 35.7f : 35.59f)) < 0.02f);
     CHECK(shotLogWeightSource(record[0]) ==
           (settled ? ActualWeightSource::POST_DRIP : ActualWeightSource::LAST_KNOWN));
     CHECK(strcmp(shotLogBbwLearningApplied(record[0]), settled ? "true" : "false") == 0);
@@ -24656,6 +24658,7 @@ void startDripHold(bool bullseyeEligible) {
   session.scaleBaselineReady = true;
   endBbwProtectionForTests();
   publishControlRamp(1.0f, 30.0f, 0.5f, 100, 10);
+  runtimeConfig.dripSettleMs = 0;  // Saved during the shot: it waits for the next one.
   schedulePendingShotFinalize(EndReason::SCALE_THRESHOLD, 30000);
   session.active = false;
   pendingFinalize.bullseyeEligible = bullseyeEligible;
@@ -25010,7 +25013,99 @@ void cd12_another_cup_or_connection_never_reaches_the_yield() {
   cancelPendingFinalize("Drip wait test end", 1);
   CHECK(shotLog.copyNewestFirst(record, 1) == 1);
   CHECK(record[0].actualWeightCg == 3580);
-  CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::CUT_SHORT));
+  CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::NOT_FRESH));
+
+  // The cup reads as new on that connection. That ends the wait, and the log
+  // and the shot name the scale, not a cup nobody lifted.
+  for (const bool reconnected : {true, false}) {
+    startDripHold(false);
+    debugLog.clear();
+    for (int i = 0; i < 6; ++i) feedDripHold(35.8f);
+    if (reconnected) {
+      setScaleConnected(false);
+      setScaleConnected(true);
+    } else {
+      resetCupPresence();
+    }
+    for (int i = 0; i < 10 && pendingFinalize.pending; ++i) {
+      hostMillis += 300;
+      markScaleWorkerProgress();
+      publishWeight(335.8f, hostMillis, scaleConnectionGenerationNow());
+    }
+    CHECK(!pendingFinalize.pending && cupPresence.state == CupPresenceState::PRESENT);
+    CHECK(debugLogTextCount("Drip wait ended: the scale reconnected") == (reconnected ? 1 : 0));
+    CHECK(debugLogTextCount("Drip wait ended: the cup was lifted or moved") ==
+          (reconnected ? 0 : 1));
+    CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+    CHECK(record[0].actualWeightCg == 3580);
+    CHECK(shotLogDripLearnNote(record[0]) ==
+          static_cast<uint8_t>(reconnected ? DripLearnNote::NOT_FRESH : DripLearnNote::NONE));
+  }
+}
+
+// The grinder learns from the stored yield, so whatever kind of shot it was, a
+// wait that ended before the drip was known reports a cancelled shot.
+void cd13_a_grinder_gets_no_yield_the_wait_did_not_see() {
+  enum End { SETTLED_LIFT, LIFT, LATE_LIFT, NEXT_SHOT, RINSE, SCALE_OFF, RECONNECT };
+  for (const EndReason reason : {EndReason::SCALE_THRESHOLD, EndReason::CONFIGURED_WALL_LIMIT}) {
+    for (const DripLearnNote loss : {DripLearnNote::NONE, DripLearnNote::LEVEL_SHIFT}) {
+      for (const bool timerOnly : {false, true}) {
+        for (const End end :
+             {SETTLED_LIFT, LIFT, LATE_LIFT, NEXT_SHOT, RINSE, SCALE_OFF, RECONNECT}) {
+          startDripHold(false);
+          pendingFinalize.endReason = reason;
+          pendingFinalize.timerOnly = timerOnly;
+          pendingFinalize.calibrationLoss = loss;
+          pendingFinalize.offsetAnalysis = !timerOnly && loss == DripLearnNote::NONE;
+          for (int i = 0; i < (end == SETTLED_LIFT ? 16 : 7); ++i) feedDripHold(35.8f);
+          CHECK(pendingFinalize.pending &&
+                (pendingFinalize.dripSettles > 0) == (end == SETTLED_LIFT));
+          if (end == LATE_LIFT) hostMillis += 1600;
+          if (end == SCALE_OFF || end == RECONNECT) setScaleConnected(false);
+          if (end == RECONNECT) setScaleConnected(true);
+          if (end == SCALE_OFF) {
+            hostMillis = pendingFinalize.endedAtMs + pendingFinalize.dripDelayMs;
+            pendingShotFinalizeTask();
+          } else {
+            cancelPendingFinalize("Drip wait test end", end == NEXT_SHOT ? 2 : end == RINSE ? 3 : 1);
+          }
+          CHECK(!pendingFinalize.pending);
+          ShotLogRecord record[1] = {};
+          CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+          CHECK(record[0].actualWeightCg == 3580 &&
+                shotLogWeightSource(record[0]) == ActualWeightSource::POST_DRIP);
+          CHECK(dripLearnNoteIsUnknownDrip(shotLogDripLearnNote(record[0])) ==
+                (end != SETTLED_LIFT && end != LIFT));
+        }
+      }
+    }
+  }
+}
+
+// During the last drips Home shows the yield the shot would keep if the cup left
+// now, not a hand's reading, so the number doesn't jump when the wait ends.
+void home06_the_last_drips_show_the_yield_to_store() {
+  const std::vector<std::vector<float>> tails = {
+      {}, {35.2f}, {35.2f, 35.4f}, {35.9f, 35.2f, 35.4f},
+      {35.2f, 35.4f, 35.6f, 35.8f, 35.8f, 35.8f, 35.8f},
+      {35.2f, 35.4f, 35.6f, 35.8f, 35.8f, 35.8f, 35.8f, 36.4f},
+      {35.2f, 35.4f, 35.6f, 35.8f, 35.8f, 35.8f, 35.8f, 34.0f, 34.0f, 34.0f, 34.0f}};
+  for (const std::vector<float> &tail : tails) {
+    startDripHold(false);
+    CHECK(appendShotCurveObservation(pendingFinalize.curve, 34.8f,
+                                     hostMillis - pendingFinalize.cycleStartedAtMs, false));
+    publishWeight(34.8f);  // The reading at the stop.
+    homeCycleResult.cycleId = pendingFinalize.cycleId;
+    for (const float weightG : tail) feedDripHold(weightG);
+    publishControlStatus();
+    ControlStatusSnapshot status;
+    copyControlStatus(status);
+    CHECK(status.homePending && status.homeCycle.weightValid);
+    cancelPendingFinalize("Drip wait test end", 1);
+    ShotLogRecord record[1] = {};
+    CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+    CHECK(shotLogWeightToCentigrams(status.homeCycle.currentWeightG) == record[0].actualWeightCg);
+  }
 }
 
 // Every reading control processed was accepted, held or refused with a reason.
@@ -26946,6 +27041,15 @@ void home01_stream_lifecycle_uses_canonical_final_record() {
   CHECK(status.homeCycle.durationMs == 14010);
   CHECK(status.shotCurve.count == 3);
   CHECK(curvePoint(status.shotCurve, 2).atMs == 15000);
+  setScaleConnected(true);
+  publishControlStatus();
+  copyControlStatus(status);
+  CHECK(status.homeCycle.weightValid);
+  // A silent scale leaves Home without a yield until it reports again.
+  hostMillis = start + 15000 + MAX_AUTOMATION_WEIGHT_AGE_MS + 1;
+  publishControlStatus();
+  copyControlStatus(status);
+  CHECK(status.homePending && !status.homeCycle.weightValid);
   hostMillis = start + 17010;
   pendingShotFinalizeTask();
   publishControlStatus();
@@ -27427,6 +27531,48 @@ void sl02_new_coffee_restarts_the_statistics_epoch() {
   processWebCommand(save);
   CHECK(activeShotPreset(presetBank).learningEpoch == epoch);
   CHECK(epoch != shotLog.nextRecordId());
+}
+
+// Relearn while the last shot still drips: that shot is the old coffee's and it
+// teaches nothing. A shot from another preset keeps its wait.
+void sl07_new_coffee_ends_the_drip_wait_without_learning() {
+  enum { ALIAS, PRESET, OTHER_PRESET };
+  for (const int path : {ALIAS, PRESET, OTHER_PRESET}) {
+    for (const bool settled : {true, false}) {
+      startShotWithKnownCupMass(200.0f);
+      shotLog.clear(false);
+      const auto read = [](float weightG) {
+        idleWeight(roundf(weightG * 10.0f) / 10.0f, 100);
+        runLoopAfter(0);
+      };
+      float coffeeG = 0.0f;
+      for (int i = 0; i < 80; ++i) read(0.0f);
+      while (session.active && coffeeG < 45.0f) read(coffeeG += 0.18f);
+      setRawPaddle(false);
+      for (int i = 0; i < (settled ? 80 : 20); ++i) read(coffeeG + 1.2f);
+      CHECK(pendingFinalize.pending && (pendingFinalize.dripSettles > 0) == settled);
+      const ShotPreset before = activeShotPreset(presetBank);
+      WebCommand command = webControlCommand(
+          path == ALIAS ? WebCommandType::RESET_AUTO_TO_MANUAL_GUARD_SAMPLES
+                        : WebCommandType::PRESET_OP);
+      command.presetAction = static_cast<uint8_t>(PresetAction::NEW_COFFEE);
+      command.presetId =
+          path == OTHER_PRESET ? uint8_t{FACTORY_PRESET_ID_SINGLE_ADAPTIVE} : before.id;
+      processWebCommand(command);
+      CHECK(mutableShotPreset(presetBank, command.presetId)->learningEpoch != 0);
+      CHECK(pendingFinalize.pending == (path == OTHER_PRESET));
+      if (path == OTHER_PRESET) continue;
+      ShotLogRecord record[1] = {};
+      CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+      const ShotPreset &after = activeShotPreset(presetBank);
+      CHECK(fabsf(static_cast<float>(record[0].actualWeightCg) / 100.0f - coffeeG - 1.2f) < 0.1f);
+      CHECK(after.learningEpoch == record[0].id + 1U);
+      CHECK(strcmp(shotLogBbwLearningApplied(record[0]), "true") != 0);
+      CHECK(shotLogDripLearnNote(record[0]) ==
+            static_cast<uint8_t>(settled ? DripLearnNote::RESTARTED : DripLearnNote::CUT_SHORT));
+      CHECK(after.bbwEwmaOffsetG == before.bbwEwmaOffsetG);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -28465,9 +28611,14 @@ void trc27_the_trace_names_the_yield_rule() {
     CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 0);
     cancelPendingFinalize("Drip wait test end", 1);
     CHECK(debugEventExists(DebugCode::SHOT_YIELD_CHOSEN, other, static_cast<int32_t>(rule)));
+    ShotLogRecord record[1] = {};
+    CHECK(shotLog.copyNewestFirst(record, 1) == 1 && record[0].actualWeightCg >= 3480);
   };
   chosen({}, INT16_MIN, YieldRule::LAST_BEFORE_STOP);
-  chosen({35.5f, 35.3f}, 3550, YieldRule::LAST_BEFORE_STOP);
+  chosen({35.5f}, 3550, YieldRule::LAST_BEFORE_STOP);  // It may be the hand's.
+  chosen({35.5f, 35.3f}, 3550, YieldRule::SECOND_HIGHEST_READING);
+  chosen({35.0f, 35.2f, 37.0f, 35.1f}, 3700, YieldRule::SECOND_HIGHEST_READING);
+  chosen({34.0f, 34.2f, 34.1f}, 3420, YieldRule::LAST_BEFORE_STOP);
   chosen({35.0f, 35.2f, 35.4f, 35.5f, 35.5f, 35.5f, 35.5f}, 3550, YieldRule::LAST_MEDIAN);
   chosen({37.0f, 37.0f, 37.0f, 37.0f, 37.0f, 34.6f, 34.6f, 34.6f, 34.6f}, 3460,
          YieldRule::HIGHEST_MEDIAN);
@@ -29884,6 +30035,7 @@ const TestCase testCases[] = {
     {"CH01", ch01_channeling_caps_the_cut_line_at_the_target},
     {"SL01", sl01_scale_loss_regimes},
     {"SL02", sl02_new_coffee_restarts_the_statistics_epoch},
+    {"SL07", sl07_new_coffee_ends_the_drip_wait_without_learning},
     {"SL03", sl03_scale_loss_trusts_the_forecast_as_the_cup_fills},
     {"SL04", sl04_scale_loss_on_a_shot_that_never_arrives},
     {"SL05", sl05_scale_loss_keeps_the_last_trusted_arrival},
@@ -29993,6 +30145,8 @@ const TestCase testCases[] = {
     {"CD10", cd10_every_reader_gets_the_true_yield},
     {"CD11", cd11_refused_readings_never_settle_the_drip},
     {"CD12", cd12_another_cup_or_connection_never_reaches_the_yield},
+    {"HOME06", home06_the_last_drips_show_the_yield_to_store},
+    {"CD13", cd13_a_grinder_gets_no_yield_the_wait_did_not_see},
     {"FW12", fw12_settled_tail_trains_after_a_cup_lift},
     {"FF13", ff13_rinse_first_drop_goes_through_stopper},
     {"FF14", ff14_no_scale_first_drop_does_not_skip_stopper},

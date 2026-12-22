@@ -40,6 +40,12 @@ inline bool dripLearnNoteIsDisturbance(uint8_t note) {
          (note >= static_cast<uint8_t>(DripLearnNote::LEVEL_SHIFT) && note < DRIP_LEARN_NOTE_COUNT);
 }
 
+// The wait ended before the drip was known: the yield can miss some of it.
+inline bool dripLearnNoteIsUnknownDrip(uint8_t note) {
+  return note == static_cast<uint8_t>(DripLearnNote::CUT_SHORT) ||
+         note == static_cast<uint8_t>(DripLearnNote::NOT_FRESH);
+}
+
 inline const char *dripLearnNoteText(uint8_t note) {
   static const char *const text[DRIP_LEARN_NOTE_COUNT] = {
       "trained", "manual brew", "timer-only shot", "weight disturbed during the shot",

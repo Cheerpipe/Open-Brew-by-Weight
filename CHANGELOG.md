@@ -58,6 +58,21 @@ Web UI footer.
   from before it and teach the preset the wrong drip. Now the wait goes on until you
   let go. If nothing arrives from the scale for a moment, the wait goes on too. See
   [Drip wait](docs/settings/drip-wait.md#when-it-applies).
+- **Lifting the cup right after the shot keeps the first drips:** if you took it a
+  second or two after the stop, or the scale turned off that soon, the shot saved the
+  weight from before the drips. Now it keeps the drips the scale had already shown.
+- **A scale that reconnects isn't a lifted cup:** if the scale dropped out and came back
+  during the last drips, the log and the shot's note said that you lifted the cup. Now
+  they name the scale.
+- **Relearn leaves your last shot with the old coffee:** if you used it while the last
+  drips were falling, that shot counted for the new coffee and could change its drip
+  correction. Now the shot is saved right away and only counts for the old one.
+- **Your Mahlkönig grinder no longer learns from half a drip:** if the wait for the last
+  drips ended too soon, the grinder still took that yield as final. Now it gets the
+  shot as cancelled and changes nothing.
+- **Home shows the yield your shot will keep:** during the last drips it followed every
+  reading, even your hand on the cup, and the number could jump by a gram or more when
+  the shot was saved. Now it already shows what would be saved.
 - **Something resting on the scale for a few seconds is no longer coffee:** if you put
   a spoon or a finger there during the last drips and take it away, the shot saves
   what's in the cup.

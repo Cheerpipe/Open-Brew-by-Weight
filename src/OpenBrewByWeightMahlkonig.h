@@ -93,6 +93,7 @@ struct GbsShotFacts {
   bool bad = true;  // shotLogBadReason
   uint16_t durationDs = 0;
   int16_t yieldCg = SHOT_LOG_WEIGHT_MISSING;
+  uint8_t dripNote = 0;  // DripLearnNote
 };
 
 inline GbsShotFacts gbsShotFactsOf(const ShotLogRecord &record) {
@@ -104,6 +105,7 @@ inline GbsShotFacts gbsShotFactsOf(const ShotLogRecord &record) {
   facts.bad = shotLogBadReason(record) != nullptr;
   facts.durationDs = record.durationDs;
   facts.yieldCg = record.actualWeightCg;
+  facts.dripNote = shotLogDripLearnNote(record);
   return facts;
 }
 
@@ -129,6 +131,7 @@ inline GbsShotReport gbsReport(const GbsShotFacts &facts) {
                    s == ShotLogStopDetail::SLOW_MIN_WEIGHT || s == ShotLogStopDetail::WALL_LIMIT;
   report.success = cut && facts.type != ShotLogType::MANUAL && !facts.channeling && !facts.bad &&
                    facts.source == ActualWeightSource::POST_DRIP &&
+                   !dripLearnNoteIsUnknownDrip(facts.dripNote) &&
                    !shotLogWeightIsMissing(facts.yieldCg) && facts.yieldCg > 0;
   report.massMg = report.success ? static_cast<uint32_t>(facts.yieldCg) * 10U : 0U;
   return report;
