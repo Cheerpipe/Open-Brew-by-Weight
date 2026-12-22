@@ -244,8 +244,8 @@ first cause (`loseCalibration`): an accepted level shift (`LEVEL_SHIFT`), the
 touch fallback or any other cut at a touch (`TOUCH_STOP`), an out-of-range reading or overload stop
 (`OVERLOAD`), an implausible slew (`WEIGHT_JUMP`), a below-empty reading or an
 undone late zero (`CUP_LIFTED`), a suspension for a new connection or a stale
-stream (`SCALE_LOST`), and a weight cut more than 0.15 s after both t* and
-`bbwProtectionMs`, such as one a paddle left ON in Original held back
+stream (`SCALE_LOST`), and a weight cut still pending 0.15 s after both t* and
+`bbwProtectionMs`, such as one a paddle left ON in Original holds back
 (`NOT_WEIGHT_CUT`). A later cause never replaces it; a re-tare that restores
 eligibility clears it. Earlier records keep the cause-less `WEIGHT_DISTURBED`.
 For a named disturbance the debug event's second argument is its time since the

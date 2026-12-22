@@ -29,7 +29,7 @@ A steady weight isn't a loss. The controller keeps trying to reconnect for the
 **whole** shot.
 
 If the scale comes back with three good readings, the shot stops by weight again and
-the backup time is cancelled. It stops on time even if it was nearly done, because the
+the backup time is cancelled. A shot that was nearly done still stops on time, because the
 controller remembers how fast the coffee was flowing. If the scale drops out again, the
 controller chooses a new backup time from what it knows then.
 

@@ -21970,7 +21970,7 @@ void at32_a_cut_the_paddle_held_back_teaches_no_drip() {
   const LoadedCut clean = cutUnderLoad([](int, int) { return 0.0f; }, 0);
   const int32_t dueMs = static_cast<int32_t>(lroundf(shot.expectedEndS * 1000.0f));
   CHECK(clean.trains);
-  constexpr auto original = [](int reading, int at) {
+  static constexpr auto original = [](int reading, int at) {
     if (reading == 1) machineCyclePaddleMode = static_cast<uint8_t>(PaddleMode::ORIGINAL);
     if (reading == at) setRawPaddle(false);
     return 0.0f;
@@ -21984,6 +21984,14 @@ void at32_a_cut_the_paddle_held_back_teaches_no_drip() {
     CHECK(held.readings >= clean.readings + late);
     CHECK(!held.trains && session.calibrationLoss == DripLearnNote::NOT_WEIGHT_CUT);
     CHECK(abs(static_cast<int32_t>(lroundf(shot.expectedEndS * 1000.0f)) - dueMs) <= 100);
+  }
+  // An odd low reading meanwhile makes it due again later, but late all the same.
+  for (int late = 4; late <= 20; ++late) {
+    const LoadedCut odd = cutUnderLoad([](int reading, int at) {
+      return original(reading, at) - (reading == at - 1 ? 1.0f : 0.0f);
+    }, clean.readings + late);
+    CHECK(odd.reason == EndReason::SCALE_THRESHOLD && !odd.trains);
+    CHECK(session.calibrationLoss == DripLearnNote::NOT_WEIGHT_CUT);
   }
   // Two readings a second leave the cut on time, and so does the end of the
   // delay window, which holds it back by design.
