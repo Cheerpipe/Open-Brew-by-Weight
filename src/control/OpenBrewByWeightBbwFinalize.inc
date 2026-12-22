@@ -111,17 +111,18 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
   } else {
     learning.pendingOutlier = false;
   }
-  int16_t jumpCg = -1;
+  int16_t jumpCg = 0;
   if (quickArmed && snapshot.endReason != EndReason::SCALE_THRESHOLD) {
     snapshot.dripLearnNote = DripLearnNote::TARGET_ONLY;
   } else if (observeQuickStart(bbwQuickStart, presetBank, preset->id,
                                {static_cast<int16_t>(neededCg), shotStatisticsEpochNow()},
                                jumpCg)) {
-    if (jumpCg >= 0) updatedOffset = static_cast<float>(jumpCg) / 100.0f;
+    updatedOffset = static_cast<float>(jumpCg) / 100.0f;
     if (quick->count == QUICK_START_SHOTS)
       serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT,
-                           jumpCg >= 0 ? "Quick start: three shots agree; drip correction %.2f g"
-                                       : "Quick start: shots disagree; learning goes on from %.2f g",
+                           quick->state == static_cast<uint8_t>(QuickStartState::APPLIED)
+                               ? "Quick start: three shots agree; drip correction %.2f g"
+                               : "Quick start: shots disagree; drip correction %.2f g",
                            static_cast<double>(updatedOffset));
     stageBbwQuickStart();
   }

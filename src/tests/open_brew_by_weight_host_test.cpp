@@ -23492,6 +23492,12 @@ void fw05b_first_learning_shot_quick_starts_any_preset_without_history() {
     CHECK(entry()->count == 1 && fabsf(preset.bbwEwmaOffsetG - 1.20f) < 0.005f);
     CHECK(pull(1.30f, EndReason::SCALE_THRESHOLD));
     CHECK(entry()->count == 2 && fabsf(preset.bbwEwmaOffsetG - 1.25f) < 0.005f);
+    // The third shot disagrees: the drip is still the middle one.
+    debugLog.clear();
+    CHECK(pull(0.40f, EndReason::SCALE_THRESHOLD));
+    CHECK(entry()->state == static_cast<uint8_t>(QuickStartState::DISAGREED) &&
+          fabsf(preset.bbwEwmaOffsetG - 1.20f) < 0.005f);
+    CHECK(debugLogTextCount("Quick start: shots disagree; drip correction 1.20 g") == 1);
     // A confirmed step restarts the evidence, which is not a preset without
     // history: nothing arms, even with the drip back at its starting value.
     bbwQuickStart = QuickStartRecord{};

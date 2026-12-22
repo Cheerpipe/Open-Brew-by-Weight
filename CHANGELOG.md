@@ -19,8 +19,9 @@ Web UI footer.
   messages use the new wording too. The API's reason codes stay the same.
 - **New presets hit your target sooner:** a quick start now corrects the drip in
   full from the first shot, so the second one already lands closer to your target.
-  Before, it waited for the third. Every preset that hasn't learned from a shot yet
-  now gets one, even if it came with an update. See
+  Before, it waited for the third. After three shots it keeps the middle one, so one
+  odd shot doesn't decide it. Every preset that hasn't learned from a shot yet now
+  gets one, even if it came with an update. See
   [Brew by weight](docs/features/brew-by-weight.md#cutoff-behavior-and-learning).
 
 ## 2.6.0 — 2026-12-21

@@ -247,52 +247,62 @@ the restart. Only a power cut in the second after a shot is saved can make
 that preset's evidence start over, as a recipe change does. Recipe or relevant
 tare/drip timing changes restart evidence without erasing the offset or gain.
 
-In **Settings → Presets → Drip compensation** you see the drip correction in use, its
-status, and a small chart of what each of your last ten shots with this preset
-needed, drawn against a line for the correction in use. Shots that did not train the
-correction — a moved cup, a manual stop, or a shot the plausibility checks discarded
-— keep their bar but show it hatched with diagonal stripes, so you can see at
-a glance what was ignored; shots without a usable weight, and ignored shots
-that read below zero, show as skipped. A legend under the chart says what
-each kind of bar it shows was used for: the current correction, quick start
-as well, only the correction from before you last set it, or nothing. While a
-quick start runs, the line above the chart stays empty after one shot; from
-two on it says whether your shots still agree closely enough to quick start.
-Tap a bar, or drag across the chart, to see that shot: a dot marks the bar
-and a label above it shows the shot's number (the same one Shots uses), when you pulled it, how long it ran, how
-much reached the cup against your target, the drip it needed against the
-correction in use at the time, and how the shot counted. For a shot that
-was left out it also says why, for example that the scale stopped reporting
-before the drip wait ended. When something disturbed the scale during the
-shot, it names what happened first: the cup was nudged or something was set
-on the scale, the cup was lifted, a knock made the reading jump, a press
-pushed the scale beyond its range, a press ended the shot on its safety
-backup, or the scale lost its connection. The matching Web UI log line also
-says how many seconds into the shot it happened. Tap anywhere else to close
-it; with a keyboard, the arrow keys move between shots. The Web UI log keeps
-the same reason for every shot, and a line for every change you make to the
-correction: what changed, the correction and learning speed now in use, and
-whether it came from this Web UI or through the companion. With
-brew by weight
-off the section is hidden; each field carries a **Set** key with a tick and
-an **undo** key that appear inside the field, next to the − key, while your
-value differs from the one in use — typing the value in use back makes both
-leave on their own. **Set** applies the change; **undo** puts the value in
-use back without changing anything. Both need an editable, idle
-configuration with no recipe change still being saved.
+In **Settings → Presets → Drip compensation** you see the drip correction in use
+and its status. A small chart shows what each of your last ten shots with this
+preset needed, against a line for the correction in use.
+
+Shots that didn't train the correction are hatched with diagonal stripes. That
+happens after a moved cup, a manual stop or a shot the two checks left out. A shot
+without a usable weight shows as skipped, and so does one that was left out and read
+below zero.
+
+A legend under the chart says what each kind of bar was used for. The line above
+the chart stays empty while a quick start runs. If its three shots differ by more
+than 0.4 g, that line then tells you they varied.
+
+Tap a bar, or drag across the chart, to see that shot. A label shows its number in
+Shots, when you pulled it and how long it ran. It also compares the coffee in the
+cup with your target, and the drip it needed with the correction in use at the
+time. Tap anywhere else to close it. With a keyboard, the arrow keys move between
+shots.
+
+The label also says how the shot counted and, if it was left out, why. For example,
+the scale may have stopped reporting before the drip wait ended. If something
+disturbed the scale during the shot, it names what happened first:
+
+- The cup was nudged or something was set on the scale.
+- The cup was lifted.
+- A knock made the reading jump.
+- A press pushed the scale beyond its range.
+- A press ended the shot on its safety backup.
+- The scale lost its connection.
+
+The Web UI log keeps the same reason for every shot, and how many seconds into the
+shot the scale was disturbed. It also has a line for every change you make to the
+correction. That line says what changed, the correction and learning speed now in
+use, and whether it came from this Web UI or the companion.
+
+The section is hidden when brew by weight is off. While your value differs from the
+one in use, a **Set** key and an **undo** key appear inside the field. **Set**
+applies your change and **undo** brings back the value in use. Typing that value
+yourself also makes both keys leave. They don't work during a shot, with read-only
+access or while a recipe change is still being saved.
 
 - **Set** on the **Drip correction** field puts the value in use from your next shot and keeps it as the
   preset's starting point. It also starts a **quick start**, which corrects in
   full from your very next shot instead of taking the usual small steps. After
   the first shot the correction is what that shot needed, and after the second it
-  is the average of the two. If the third agrees with them within 0.4 g, it
-  settles on the middle one. If it doesn't, normal learning carries on from there. Only shots stopped at the target count: while the quick start
-  runs, a shot that **Extend fast shots** or **Shorten slow shots** stopped still
-  trains the correction a little, as usual, but is not one of the three.
-  The chart colors the shots the quick start counts and marks
-  where it began and where it decided. Any preset that hasn't learned from a shot
-  yet starts the same way, whether you created it, restored it with its learning
-  or got it with an update. If the screen doesn't show the quick start yet, it
+  is the average of the two. After the third it settles on the middle one of the
+  three, so one odd shot doesn't decide it. From there it learns in small steps
+  again.
+
+  Only shots stopped at the target count. A shot that **Extend fast shots** or
+  **Shorten slow shots** stopped still trains the correction a little, but it isn't
+  one of the three. The chart colors the shots that count and marks where the quick
+  start began. If the three agreed, it also marks where it ended.
+
+  Any preset that hasn't learned from a shot yet starts the same way, whether you
+  created it, restored it with its learning or got it with an update. If the screen doesn't show the quick start yet, it
   appears after that preset's first learning shot, which already counts. A
   correction learned with an earlier firmware stays as it is.
 - **Quick start**, in the row under the chart, starts a quick start without

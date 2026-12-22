@@ -3,6 +3,7 @@
 #include "../OpenBrewByWeightBbwQuickStart.h"
 #include "../OpenBrewByWeightPersistence.h"
 #include "../OpenBrewByWeightShotLog.h"
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -186,7 +187,7 @@ int main() {
   }
 
   // Drip quick start: the first shot sets the drip, the second the mean of
-  // both, and the third the median of three within 0.40 g.
+  // both, and the third the median of the three.
   {
     ShotPresetBank bank;
     seedDefaultShotPresetBank(bank);
@@ -203,14 +204,28 @@ int main() {
            entry->setCg == 120 && entry->setAtId == 40 && entry->quickCg == 51 &&
            entry->quickAtId == 42);
     assert(!observeQuickStart(record, bank, id, {50, 43}, jump));  // decided once
-    // The third shot that disagrees leaves normal learning in charge.
+    // Shots that disagree still leave the median, and say so.
     armQuickStart(record, bank, id, {1.2f, 50});
     assert(observeQuickStart(record, bank, id, {63, 50}, jump) && jump == 63);
     assert(observeQuickStart(record, bank, id, {-5, 50}, jump) && jump == 29);
-    jump = -1;
-    assert(observeQuickStart(record, bank, id, {10, 50}, jump) && jump == -1);
-    assert(quickStartEntry(record, bank, id, false)->state ==
-           static_cast<uint8_t>(QuickStartState::DISAGREED));
+    assert(observeQuickStart(record, bank, id, {10, 50}, jump) && jump == 10);
+    assert(entry->state == static_cast<uint8_t>(QuickStartState::DISAGREED) &&
+           entry->quickCg == 10);
+    // One odd shot never decides, whether it comes first, second or third.
+    for (const std::array<int16_t, 3> &shots :
+         {std::array<int16_t, 3>{150, 30, 32}, {30, 150, 32}, {30, 32, 150}}) {
+      armQuickStart(record, bank, id, {0.1f, 55});
+      for (const int16_t cg : shots) assert(observeQuickStart(record, bank, id, {cg, 55}, jump));
+      assert(jump == 32);
+    }
+    // The verdict turns at 0.40 g.
+    for (const int16_t last : {int16_t{70}, int16_t{71}}) {
+      armQuickStart(record, bank, id, {0.1f, 58});
+      for (const int16_t cg : {int16_t{30}, int16_t{50}, last})
+        assert(observeQuickStart(record, bank, id, {cg, 58}, jump));
+      assert(jump == 50 && entry->state == static_cast<uint8_t>(
+          last == 70 ? QuickStartState::APPLIED : QuickStartState::DISAGREED));
+    }
     // Raw observations decide; the drip itself never goes below zero.
     armQuickStart(record, bank, id, {0.5f, 60});
     for (const int16_t cg : {-10, -20})

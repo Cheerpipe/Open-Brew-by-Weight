@@ -1886,25 +1886,19 @@ function renderDripChart(c) {
     (g, i) => g != null && !skip(i) && (mode === "learning" || counted({ g, i })),
   );
   const sorted = [...needed].sort((a, b) => a - b);
-  // Quick start speaks only once its shots no longer agree within the 0.40 g
-  // its third shot needs (firmware QUICK_START_SPREAD_CG); the status and
-  // the bars already show the shots that still agree.
-  const disagree =
-    mode === "varied" ||
-    (mode === "quick" && Math.round((sorted[sorted.length - 1] - sorted[0]) * 100) > 40);
+  // A running quick start has no verdict yet: each shot still sets the
+  // correction, and the status and the bars show its progress.
   const verdict =
-    needed.length < (mode === "quick" ? 2 : 1) || mode === "applied"
+    !needed.length || mode === "quick" || mode === "applied"
       ? ""
-      : disagree
-        ? R.sub(__WEBUI_TEXT__("runtime.drip_varied"), [dripRange(needed)])
-        : mode === "quick"
-          ? ""
-          : R.sub(
-              use >= sorted[0] - 0.15 && use <= sorted[sorted.length - 1] + 0.15
-                ? __WEBUI_TEXT__("runtime.drip_on_track")
-                : __WEBUI_TEXT__("runtime.drip_last_needed"),
-              [dripRange(needed)],
-            );
+      : R.sub(
+          mode === "varied"
+            ? __WEBUI_TEXT__("runtime.drip_varied")
+            : use >= sorted[0] - 0.15 && use <= sorted[sorted.length - 1] + 0.15
+              ? __WEBUI_TEXT__("runtime.drip_on_track")
+              : __WEBUI_TEXT__("runtime.drip_last_needed"),
+          [dripRange(needed)],
+        );
   // Always laid out, so the chart keeps its place when there is nothing to say.
   $("dripVerdict").textContent = verdict;
   $("dripHint").textContent = !n
