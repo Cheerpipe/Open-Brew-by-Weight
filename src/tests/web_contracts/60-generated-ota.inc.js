@@ -1256,12 +1256,12 @@ if (!codeIncludes(js, 'withPollGate(async()=>{if(scanBusy||!webUiPollingActive()
     throw new Error(
         'Web UI must say the paddle aborts OTA and that restart waits for the shot');
   }
-  if (!codeIncludes(js, "Update installed. The controller restarts when any shot, rinse or cleaning ends.") ||
+  if (!codeIncludes(js, "Update installed. The controller restarts as soon as nothing is running.") ||
       codeIncludes(runtimeJs, 'Locked while the machine is busy') ||
-      !codeIncludes(js, 'Updates wait until any shot, rinse or cleaning ends (') ||
+      !codeIncludes(js, 'Updates wait until nothing is running (') ||
       !codeIncludes(runtimeJs, 'Restart after the shot.')) {
     throw new Error(
-        'OTA status must wait for shots, rinses and cleanings, and never claim the machine is locked');
+        'OTA status must wait until nothing is running, and never claim the machine is locked');
   }
   {
     const applyOta = runtimeJs.slice(

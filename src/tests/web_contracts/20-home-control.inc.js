@@ -1367,8 +1367,8 @@ if (!html.includes('<summary>Switch</summary>') ||
     !html.includes('holding it when nothing is running starts a rinse instead') ||
     !html.includes('starts or stops when you let go of the button') ||
     !html.includes('starts a rinse and never a shot') ||
-    !html.includes('How long the sensor has to confirm') ||
-    !html.includes('started or stopped after you press the brew button') ||
+    !html.includes('How long to wait for the brew sensor') ||
+    !html.includes('to react after you press the button') ||
     !html.includes('Hold the button longer than this and') ||
     html.includes('<summary>Momentary</summary>') ||
     html.indexOf('<summary>Paddle</summary>') >
@@ -1403,7 +1403,7 @@ if (!html.includes('<summary>Switch</summary>') ||
     !html.includes('if your scale sometimes connects in the middle of a shot') ||
     !html.includes('Shot reaction timeout') ||
     !html.includes(
-        'If no coffee has reached the scale by this time') ||
+        'If no coffee has reached the scale by then') ||
     !html.includes('Mark as idle') ||
     !html.includes('Mark as running') ||
     !css.includes('html.reedMachine .switchOnly') ||
@@ -1482,7 +1482,7 @@ if (!html.includes('class="cfgGroup paddleOnly"><summary>Paddle</summary>') ||
         html.indexOf('id="rinseEnabled"') ||
     !html.includes('id="rinseEnabled" type="checkbox"> Quick rinse') ||
     !html.includes('Flick the paddle on and straight back off to rinse') ||
-    !html.includes('Hold the brew button when nothing is running to rinse') ||
+    !html.includes('When nothing is running, hold the brew button to rinse') ||
     !html.includes('Hold the brew button this long to start a rinse') ||
     !html.includes('How long the water runs') ||
     !html.includes('a long press does what the machine normally does') ||
