@@ -257,8 +257,9 @@ without a usable weight shows as skipped, and so does one that was left out and 
 below zero.
 
 A legend under the chart says what each kind of bar was used for. The line above
-the chart stays empty while a quick start runs. If its three shots differ by more
-than 0.4 g, that line then tells you they varied.
+the chart says **On track** when the correction in use matches what your latest
+shots needed. It stays empty while a quick start runs. If its three shots differ by
+more than 0.4 g, that line then tells you they varied.
 
 Tap a bar, or drag across the chart, to see that shot. A label shows its number in
 Shots, when you pulled it and how long it ran. It also compares the coffee in the

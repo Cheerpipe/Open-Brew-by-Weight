@@ -1885,7 +1885,14 @@ function renderDripChart(c) {
   const needed = recent.filter(
     (g, i) => g != null && !skip(i) && (mode === "learning" || counted({ g, i })),
   );
-  const sorted = [...needed].sort((a, b) => a - b);
+  // The median of the newest three, in whole centigrams: one odd shot or an
+  // older drip says nothing about the correction in use.
+  const cg = (g) => Math.round(g * 100),
+    latest = needed
+      .slice(0, 3)
+      .map(cg)
+      .sort((a, b) => a - b),
+    median = (latest[(latest.length - 1) >> 1] + latest[latest.length >> 1]) / 2;
   // A running quick start has no verdict yet: each shot still sets the
   // correction, and the status and the bars show its progress.
   const verdict =
@@ -1894,7 +1901,7 @@ function renderDripChart(c) {
       : R.sub(
           mode === "varied"
             ? __WEBUI_TEXT__("runtime.drip_varied")
-            : use >= sorted[0] - 0.15 && use <= sorted[sorted.length - 1] + 0.15
+            : Math.abs(cg(use) - median) <= 10
               ? __WEBUI_TEXT__("runtime.drip_on_track")
               : __WEBUI_TEXT__("runtime.drip_last_needed"),
           [dripRange(needed)],

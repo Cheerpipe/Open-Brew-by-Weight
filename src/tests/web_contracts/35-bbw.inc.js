@@ -91,6 +91,18 @@
   const pick = k => elements.get('dripBars')._pick(k).lines;
   assert.deepEqual(elements.get('dripBars')._range, [6, 9]);
   assert.deepEqual(pick(6), ['Drip needed 3.20 g, used 0 g', 'Not used']);
+  // On track means within 0.10 g, limit included, of the median of the newest
+  // three shots: neither the range's edges nor older shots count.
+  for (const [use, recent, text] of [
+    [0.28, [0.49, 0.40], 'Your last shots needed 0.40–0.49 g'],
+    [0.36, [0.49, 0.40], 'On track: your last shots needed 0.40–0.49 g'],
+    [0.40, [0.50], 'On track: your last shots needed 0.50–0.50 g'],
+    [0.39, [0.50], 'Your last shots needed 0.50–0.50 g'],
+    [1.40, [1.42, 1.38, 0.50, 0.52, 0.48], 'On track: your last shots needed 0.48–1.42 g']]) {
+    refresh({bbwPresetId: 2, bbwEwmaOffsetG: use, bbwAlpha: 0.3, bbwRecentG: recent,
+      bbwRecentAfterSet: -1, bbwRecentAfterQuick: -1, bbwQuickStart: {state: 'off', count: 0, setG: 0, quickG: 0}});
+    assert.equal(elements.get('dripVerdict').textContent, text, `${use} g in use`);
+  }
   // The pill gives a shot's details and why it did not train the drip.
   refresh({bbwPresetId: 2, bbwEwmaOffsetG: 0.70, bbwAlpha: 0.3,
     bbwRecentG: [0.59, 0.72, 0.63, 0.10], bbwRecentSkipped: 10, bbwRecentNote: [0, 9, 0, 9],
