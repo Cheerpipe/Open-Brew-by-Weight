@@ -113,7 +113,7 @@ if (firmware.indexOf('publishLogLevels(runtimeConfig)',
   assert.deepStrictEqual(rules({...home, fastExtractionGuardEnabled: false, slowExtractionGuardEnabled: false}),
     ['36 g · Every shot stops at 36 g.']);
   assert.deepStrictEqual(rules({...home, brewByWeight: false}),
-    ['You end every shot · The controller times the shot but never stops it.']);
+    ['You end every shot · The controller only times the shot. If you forget to stop it, it ends at 60 seconds.']);
 }
 if (!codeIncludes(ui, 'id="staIpMode"') ||
     !codeIncludes(ui, 'id="staStaticIp"') ||

@@ -1567,7 +1567,8 @@ function renderPresetReview() {
     m = draft && draft.mode !== "empty" ? draft : savedModel,
     shape = (x) => JSON.stringify([x.pts, x.curveFast, x.curveSlow]),
     ghost = shape(m) !== shape(savedModel) ? savedModel : null;
-  $("presetReview").hidden = savedModel.mode === "empty";
+  // The Brew by weight switch says what happens with it off, so there is no graph.
+  $("presetReview").hidden = savedModel.mode === "empty" || m.mode === "timerOnly";
   const statsLine = R.shotStatsLine(saved);
   $("windowStatsText").textContent = statsLine || __WEBUI_TEXT__("runtime.no_shots_yet");
   if (savedModel.mode === "empty") return;
