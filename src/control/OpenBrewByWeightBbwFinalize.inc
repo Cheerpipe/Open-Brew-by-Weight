@@ -76,8 +76,20 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
     if (std::exchange(learning.pendingOutlier, false)) stageBbwLearning();
     return skip(DripLearnNote::IMPOSSIBLE, neededCg);
   }
+  // Quick start: each of its three shots stopped at the target sets the drip
+  // at once. The outlier gate stays out until it ends, so none of the three is
+  // held; a raised or lowered cut trains the correction but never counts there.
+  // Only good shots reach here, so the chart markers line up.
+  if (quickStartDue(bbwQuickStart, presetBank, *preset, learning.evidence.count)) {
+    armBbwQuickStart(*preset, false);
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT,
+                         "Quick start: first learning shot of \"%s\"", preset->name);
+  }
+  const QuickStartEntry *quick = quickStartEntry(bbwQuickStart, presetBank, preset->id, false);
+  const bool quickArmed =
+      quick != nullptr && quick->state == static_cast<uint8_t>(QuickStartState::ARMED);
   bool stepConfirmed = false;
-  if (bbwEwma::hampelOutlier(learning.evidence, observation)) {
+  if (!quickArmed && bbwEwma::hampelOutlier(learning.evidence, observation)) {
     if (learning.pendingOutlier &&
         fabsf(observation - static_cast<float>(learning.pendingCg) / 100.0f) <=
             bbwEwma::DRIP_STEP_AGREE_G) {
@@ -99,22 +111,10 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
   } else {
     learning.pendingOutlier = false;
   }
-  // Quick start: each of its three shots stopped at the target sets the drip
-  // at once. It has no outlier gate yet, so a raised or lowered cut trains the
-  // correction but never counts there; only good shots reach here, so the
-  // chart markers line up.
-  if (quickStartDue(bbwQuickStart, presetBank, *preset, learning.evidence.count)) {
-    armBbwQuickStart(*preset, false);
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT,
-                         "Quick start: first learning shot of \"%s\"", preset->name);
-  }
   int16_t jumpCg = -1;
-  const QuickStartEntry *quick = quickStartEntry(bbwQuickStart, presetBank, preset->id, false);
-  if (snapshot.endReason != EndReason::SCALE_THRESHOLD && quick != nullptr &&
-      quick->state == static_cast<uint8_t>(QuickStartState::ARMED)) {
+  if (quickArmed && snapshot.endReason != EndReason::SCALE_THRESHOLD) {
     snapshot.dripLearnNote = DripLearnNote::TARGET_ONLY;
-  } else if (!stepConfirmed &&
-             observeQuickStart(bbwQuickStart, presetBank, preset->id,
+  } else if (observeQuickStart(bbwQuickStart, presetBank, preset->id,
                                {static_cast<int16_t>(neededCg), shotStatisticsEpochNow()},
                                jumpCg)) {
     if (jumpCg >= 0) updatedOffset = static_cast<float>(jumpCg) / 100.0f;

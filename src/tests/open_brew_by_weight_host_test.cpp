@@ -23484,6 +23484,21 @@ void fw05b_first_learning_shot_quick_starts_any_preset_without_history() {
     CHECK(pull(0.40f, EndReason::FAST_EXTRACTION_MAX_WEIGHT));
     CHECK(entry() != nullptr && entry()->count == 0);
     CHECK(pendingFinalize.dripLearnNote == DripLearnNote::TARGET_ONLY);
+    // However many of those came first, no shot of the three is held as an
+    // outlier: each one sets the drip.
+    CHECK(pull(0.42f, EndReason::FAST_EXTRACTION_MAX_WEIGHT));
+    CHECK(pull(0.41f, EndReason::FAST_EXTRACTION_MAX_WEIGHT));
+    CHECK(pull(1.20f, EndReason::SCALE_THRESHOLD));
+    CHECK(entry()->count == 1 && fabsf(preset.bbwEwmaOffsetG - 1.20f) < 0.005f);
+    CHECK(pull(1.30f, EndReason::SCALE_THRESHOLD));
+    CHECK(entry()->count == 2 && fabsf(preset.bbwEwmaOffsetG - 1.25f) < 0.005f);
+    // A confirmed step restarts the evidence, which is not a preset without
+    // history: nothing arms, even with the drip back at its starting value.
+    bbwQuickStart = QuickStartRecord{};
+    preset.bbwEwmaOffsetG = preset.weightOffsetBaselineG;
+    CHECK(!pull(1.60f, EndReason::SCALE_THRESHOLD));
+    CHECK(pull(1.64f, EndReason::SCALE_THRESHOLD));
+    CHECK(entry() == nullptr && fabsf(preset.bbwEwmaOffsetG - 1.62f) < 0.005f);
   }
 }
 

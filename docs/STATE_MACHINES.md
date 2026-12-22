@@ -197,7 +197,10 @@ the raw observations of the next three learning shots stopped at the target
 (SCALE_THRESHOLD); raised or lowered cuts take the EWMA step but are not
 counted. Each one sets the offset instead of the EWMA step: the first to its own
 observation, the second to the mean of both, and the third to the median when
-max − min ≤ 0.40 g; otherwise the third takes the EWMA step. A preset with no
+max − min ≤ 0.40 g; otherwise the third takes the EWMA step. The outlier gate
+is out while a quick start is armed, so it never holds one of the three. An
+absent or unreadable record arms, at boot, the brew-by-weight presets whose
+offset is still at its baseline; a learned offset stays. A preset with no
 entry is off, but its first learning shot arms it when nothing has trained it
 (`quickStartDue`: offset still at its baseline and no evidence), however the
 preset reached the bank. Every good shot stores its `DripLearnNote` in shot

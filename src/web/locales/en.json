@@ -1852,7 +1852,7 @@
     "runtime.drip_status_applied": "Set from 3 shots that agreed",
     "runtime.drip_status_learning": "Learning from your shots",
     "runtime.drip_status_quick": "Quick start · {0} of 3 shots",
-    "runtime.drip_varied": "Your shots varied ({0}), so the correction adjusts gradually",
+    "runtime.drip_varied": "Your shots varied ({0}), so the correction adjusts gradually from here",
     "runtime.dur": "Dur",
     "runtime.enabled": "enabled",
     "runtime.enabled_compile_flag": "Enabled (compile flag)",

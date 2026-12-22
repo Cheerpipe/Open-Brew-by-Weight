@@ -257,6 +257,13 @@ int main() {
     assert(memcmp(&booted, &fresh, sizeof(booted)) == 0);
     assert(!bootQuickStart(booted, false, bank, &record));
     assert(memcmp(&booted, &record, sizeof(booted)) == 0);
+    // A lost record never quick starts a preset whose drip already learned.
+    ShotPresetBank trained = bank;
+    trained.presets[0].bbwEwmaOffsetG += 0.2f;
+    assert(bootQuickStart(booted, false, trained, nullptr));
+    for (uint8_t i = 0; i < trained.count; ++i)
+      assert((quickStartEntry(booted, trained, trained.presets[i].id, false) != nullptr) ==
+             (i != 0 && trained.presets[i].brewByWeight));
     // Status JSON: no markers, an empty history and a buffer too small.
     ControlStatusSnapshot fields;
     char json[512];

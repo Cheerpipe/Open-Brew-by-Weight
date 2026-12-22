@@ -205,18 +205,20 @@ not measure normal cutoff error. A cup you set down after starting the shot is
 not one of them: once the automatic retare has zeroed it, the shot trains like
 any other.
 
-Before an observation trains the drip correction, two plausibility checks guard it. A
-physical bound comes first: with the flow measured at the stop, only so much
-coffee can keep dripping afterwards, so an observation that would need the
-water to keep flowing — a valve problem or a scale event, not a drip — is
-discarded outright. A statistical check then compares the observation with
-your recent accepted shots: one that lands far beyond their normal spread is
-held instead of moving the correction. A held shot is not lost — if the next shot
-lands on the same new value, both were measuring a real change (a new basket,
-a different grind) and the correction moves straight to that value; if not, the odd
-shot is discarded as noise. Discarded and held shots never train the correction,
-never influence the automatic learning-speed choice, and never count toward a
-quick start.
+Two checks guard the drip correction before a shot trains it. The first one is
+physical. With the flow measured at the stop, only so much coffee can keep
+dripping. If a shot would need the water to keep flowing, the cause is a valve or
+the scale, so that shot is discarded.
+
+The second check compares the shot with your recent ones. A shot far beyond their
+normal spread is held instead of moving the correction. If the next shot lands on
+the same new value, something really changed, such as the basket or the grind, and
+the correction moves straight there. If it doesn't, the held shot is discarded as
+noise. This check waits until a quick start ends, so none of its three shots is
+held.
+
+Discarded and held shots don't train the correction or count toward a quick start.
+They don't influence the automatic learning speed either.
 
 Four candidate gains (0.10, 0.30, 0.50, 1.00) score compensation predictions
 before updating them; only observations that pass the plausibility checks
