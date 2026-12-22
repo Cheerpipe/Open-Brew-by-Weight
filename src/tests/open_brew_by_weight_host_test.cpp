@@ -23508,6 +23508,67 @@ void fw05b_first_learning_shot_quick_starts_any_preset_without_history() {
   }
 }
 
+void fw05c_each_preset_keeps_its_own_quick_start() {
+  // One shot with A, a whole quick start with B, then back to A: B's shots
+  // never count for A, and a restart in between changes nothing.
+  resetHarness(false, true);
+  reachReadyFromBoot();
+  const uint8_t a = presetBank.presets[0].id;
+  const uint8_t b = presetBank.presets[1].id;
+  const auto apply = [&](uint8_t id) {
+    WebCommand command;
+    command.type = WebCommandType::PRESET_OP;
+    command.presetAction = static_cast<uint8_t>(PresetAction::APPLY);
+    command.presetId = id;
+    pendingPresetPersistence = {};
+    processWebCommand(command);
+    CHECK(presetBank.activeId == id);
+  };
+  const auto pull = [&](float needed) {
+    const ShotPreset &preset = activeShotPreset(presetBank);
+    preparePendingBbwForTest();
+    pendingFinalize.activePresetId = preset.id;
+    pendingFinalize.offsetAnalysis = pendingFinalize.logEligible = true;
+    pendingFinalize.startedWithScale = pendingFinalize.automaticBrew = true;
+    pendingFinalize.scaleBaselineReady = true;
+    pendingFinalize.scaleConnectionGeneration =
+        getScaleLinkSnapshot().connectionGeneration;
+    pendingFinalize.weightOffsetG = preset.bbwEwmaOffsetG;
+    pendingFinalize.goalWeightDg = 360;
+    pendingFinalize.endReason = EndReason::SCALE_THRESHOLD;
+    pendingFinalize.endedAtMs = hostMillis;
+    currentWeight = 36.0f - preset.bbwEwmaOffsetG + needed;
+    currentWeightConnectionGeneration = pendingFinalize.scaleConnectionGeneration;
+    ++currentWeightSequence;
+    currentWeightReceivedAtMs = ++hostMillis;
+    CHECK(learnPendingBbw(pendingFinalize, currentWeight, true));
+  };
+  const auto is = [&](uint8_t id, QuickStartState state, uint8_t count, float dripG) {
+    const QuickStartEntry *entry = quickStartEntry(bbwQuickStart, presetBank, id, false);
+    return entry != nullptr && entry->state == static_cast<uint8_t>(state) &&
+           entry->count == count &&
+           fabsf(findShotPreset(presetBank, id)->bbwEwmaOffsetG - dripG) < 0.005f;
+  };
+  apply(a);
+  pull(0.40f);
+  CHECK(is(a, QuickStartState::ARMED, 1, 0.40f));
+  CHECK(quickStartEntry(bbwQuickStart, presetBank, b, false) == nullptr);
+  apply(b);
+  for (const float needed : {0.80f, 0.90f, 0.84f}) pull(needed);
+  CHECK(is(b, QuickStartState::APPLIED, 3, 0.84f));
+  CHECK(is(a, QuickStartState::ARMED, 1, 0.40f));
+  apply(a);
+  serviceBbwQuickStartPersist();
+  bbwQuickStart = QuickStartRecord{};
+  CHECK(!bootQuickStart(bbwQuickStart, false, presetBank, &hostLastSavedQuickStart));
+  CHECK(is(a, QuickStartState::ARMED, 1, 0.40f));
+  pull(0.50f);
+  CHECK(is(a, QuickStartState::ARMED, 2, 0.45f));
+  pull(0.46f);
+  CHECK(is(a, QuickStartState::APPLIED, 3, 0.46f));
+  CHECK(is(b, QuickStartState::APPLIED, 3, 0.84f));
+}
+
 void fw06_status_carries_recent_drips_and_markers() {
   // Six logged shots of the active preset (the fifth did not train the drip)
   // and a drip set before the fourth: all six (the window holds ten), newest
@@ -29382,6 +29443,7 @@ const TestCase testCases[] = {
     {"RT24", rt24_late_cup_step_uses_shot_coordinates},
     {"FW05", fw05_set_drip_quick_starts_and_three_shots_decide},
     {"FW05B", fw05b_first_learning_shot_quick_starts_any_preset_without_history},
+    {"FW05C", fw05c_each_preset_keeps_its_own_quick_start},
     {"FW06", fw06_status_carries_recent_drips_and_markers},
     {"FW07", fw07_quick_start_save_retries_and_reports_once},
     {"FW08", fw08_drip_filter_physics_outliers_and_step},

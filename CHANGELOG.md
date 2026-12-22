@@ -23,6 +23,8 @@ Web UI footer.
   odd shot doesn't decide it. Every preset that hasn't learned from a shot yet now
   gets one, even if it came with an update. See
   [Brew by weight](docs/features/brew-by-weight.md#cutoff-behavior-and-learning).
+- **"On track" now means it:** the line above the drip chart says "On track" only
+  when the correction matches what your latest shots needed.
 
 ## 2.6.0 — 2026-12-21
 
