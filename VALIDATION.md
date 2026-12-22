@@ -18,7 +18,7 @@ subset of the applicable gates does not validate the change.
 
 | Risk | Typical change | Required automated gate | Manual evidence |
 | --- | --- | --- | --- |
-| R0 | Non-critical docs/meta | contract, link, and path checks | none |
+| R0 | Non-critical docs/meta | contract, link, path, and writing checks | none |
 | R1 | Web UI, tests, tooling, pure logic | R0 + focused tests and generated assets | as identified |
 | R2 | BLE, network, persistence, OTA, build | full host + ASan/UBSan + TSAN + architecture + development and release images of every official validation profile pair + the thread-safety analysis of each pair | subsystem-dependent |
 | R3 | Relay, machine, ISR, watchdog, boot, GPIO, partitions, remote control, unknown | R2 + Cppcheck `warning` check of the changed code + a no-inlining compile of the reference pair + build variants | HIL/manual required |

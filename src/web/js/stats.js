@@ -2553,7 +2553,7 @@ const ENDED_NOTE = {
   cup_removed: "Cup removed",
   web_stop: "Stopped in Web UI",
   web_heartbeat: "Web UI disconnected",
-  hard_limit: "60 s limit",
+  hard_limit: "Auto-stop at 60 s",
   max_time: "Max time",
   relay_safety: "Safety stop",
   weight_anomaly: "Unusual weight",

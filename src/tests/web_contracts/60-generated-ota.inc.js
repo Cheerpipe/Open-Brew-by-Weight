@@ -1252,16 +1252,16 @@ if (!codeIncludes(js, 'withPollGate(async()=>{if(scanBusy||!webUiPollingActive()
     }
   }
   if (!html.includes('moving it cancels the update') ||
-      !html.includes('A running shot finishes first')) {
+      !html.includes('restarts once any running shot ends')) {
     throw new Error(
         'Web UI must say the paddle aborts OTA and that restart waits for the shot');
   }
-  if (!codeIncludes(js, "Update installed. The controller restarts as soon as the machine is idle.") ||
+  if (!codeIncludes(js, "Update installed. The controller restarts as soon as nothing is running.") ||
       codeIncludes(runtimeJs, 'Locked while the machine is busy') ||
-      !codeIncludes(js, 'Updates wait until the machine is idle (') ||
+      !codeIncludes(js, 'Updates wait until nothing is running (') ||
       !codeIncludes(runtimeJs, 'Restart after the shot.')) {
     throw new Error(
-        'OTA status must wait for idle, not name a shot or claim the machine is locked');
+        'OTA status must wait until nothing is running, and never claim the machine is locked');
   }
   {
     const applyOta = runtimeJs.slice(

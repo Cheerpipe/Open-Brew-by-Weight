@@ -19,6 +19,7 @@ flash over USB.
 | Lint the Web UI sources | `./scripts/dev test lint` |
 | Fuzz the input parsers | `./scripts/dev test fuzz [--seconds N] [TARGET ...]` |
 | Validate changes | `./scripts/dev validate` |
+| Check the README and the guide paragraphs you changed | `./scripts/check_writing.py` |
 | Package and publish a release | `./scripts/dev release --machine <machine> [--machine <machine> ...] [--confirm]` |
 
 Successful firmware builds automatically retain ELF/BIN pairs in

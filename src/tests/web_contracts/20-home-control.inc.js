@@ -1110,7 +1110,7 @@ if (codeIncludes(ui, 'id="shotPanel"') ||
 if (!codeIncludes(ui, 'id="autoToManualGuardEnabled"') ||
     !codeIncludes(ui, 'id="scaleLossFixedS"') ||
     !codeIncludes(ui, 'id="scaleTimerStopExtraDelayMs"') ||
-    !html.includes('Delays only the scale') ||
+    !html.includes('own timer without changing the shot') ||
     html.includes('Added after measured scale start lag') ||
     html.includes('Added after the scale timer catches up to circuit whole seconds') ||
     !codeIncludes(ui, 'id="dripDelayS" type="number" min="0" max="10" step="0.1"') ||
@@ -1254,12 +1254,12 @@ if (!html.includes('<summary>Paddle</summary>') ||
         paddleHelp.indexOf('<strong>Original:</strong>') ||
     paddleHelp.indexOf('<strong>Original:</strong>') >
         paddleHelp.indexOf('<strong>Auto:</strong>') ||
-    !html.includes('On starts the shot and off stops it') ||
-    !html.includes('To stop early, turn it on and off again') ||
-    !html.includes('If you leave it on, the shot runs until the 60 s limit') ||
+    !html.includes('Turn the paddle on to start the shot and off to stop it') ||
+    !html.includes('Do it again to stop early') ||
+    !html.includes('would run past your target and could go on for 60 seconds') ||
     !html.includes('even if you turn the paddle off after the first second') ||
     !html.includes('To stop it early, turn the paddle on and off again') ||
-    !html.includes('Without weight control, off stops the shot') ||
+    !html.includes('Without weight control, turning it off stops the shot') ||
     !codeIncludes(ui, "paddleMode:$('paddleMode')?['auto','natural','original']") ||
     !codeIncludes(ui, "if($('paddleMode'))$('paddleMode').value=") ||
     !network.includes('"paddleMode"') ||
@@ -1363,13 +1363,13 @@ if (!html.includes('<summary>Switch</summary>') ||
     !html.includes('Released') ||
     !html.includes('<strong>Pressed:</strong>') ||
     !html.includes('<strong>Released:</strong>') ||
-    !html.includes('Starts or stops on press') ||
-    !html.includes('a hold from idle becomes a rinse') ||
-    !html.includes('Starts or stops on a short release') ||
-    !html.includes('starts a rinse, never a shot') ||
-    !html.includes('How long to wait for the sensor') ||
-    !html.includes('goes by what the sensor shows') ||
-    !html.includes('Longer holds go to the machine') ||
+    !html.includes('starts or stops when you press the button') ||
+    !html.includes('holding it when nothing is running starts a rinse instead') ||
+    !html.includes('starts or stops when you let go of the button') ||
+    !html.includes('starts a rinse and never a shot') ||
+    !html.includes('How long to wait for the brew sensor') ||
+    !html.includes('to react after you press the button') ||
+    !html.includes('Hold the button longer than this and') ||
     html.includes('<summary>Momentary</summary>') ||
     html.indexOf('<summary>Paddle</summary>') >
         html.indexOf('<summary>Switch</summary>') ||
@@ -1378,7 +1378,7 @@ if (!html.includes('<summary>Switch</summary>') ||
     html.indexOf('id="stopPulseMs"') >
         html.indexOf('<summary>Scale guard</summary>') ||
     !html.includes(
-        'How long the controller presses the button to stop') ||
+        'How long the controller holds the button to stop') ||
     !codeIncludes(ui, "stopPulseMs:$('stopPulseMs')?number(") ||
     !codeIncludes(ui, "if($('stopPulseMs'))$('stopPulseMs').value=") ||
     !codeIncludes(ui, 'Auto-stop pulse') ||
@@ -1400,10 +1400,10 @@ if (!html.includes('<summary>Switch</summary>') ||
     codeIncludes(ui, 'id="overrideBrewingButton"') ||
     codeIncludes(ui, "d.classList.contains('momentaryMachine')&&!d.classList.contains('reedMachine')") ||
     !html.includes('Assume idle when the scale connects') ||
-    !html.includes('Marks the machine idle when a scale connects') ||
+    !html.includes('if your scale sometimes connects in the middle of a shot') ||
     !html.includes('Shot reaction timeout') ||
     !html.includes(
-        'No coffee on the scale this long after Start') ||
+        'If no coffee has reached the scale by then') ||
     !html.includes('Mark as idle') ||
     !html.includes('Mark as running') ||
     !css.includes('html.reedMachine .switchOnly') ||
@@ -1482,7 +1482,7 @@ if (!html.includes('class="cfgGroup paddleOnly"><summary>Paddle</summary>') ||
         html.indexOf('id="rinseEnabled"') ||
     !html.includes('id="rinseEnabled" type="checkbox"> Quick rinse') ||
     !html.includes('Flick the paddle on and straight back off to rinse') ||
-    !html.includes('Hold the brew button while the machine is idle to rinse') ||
+    !html.includes('When nothing is running, hold the brew button to rinse') ||
     !html.includes('Hold the brew button this long to start a rinse') ||
     !html.includes('How long the water runs') ||
     !html.includes('a long press does what the machine normally does') ||
@@ -1643,7 +1643,7 @@ if (!codeIncludes(ui, "rangeCheck('dripDelayS',0,10,'Minimum drip wait',{unit:'s
     !codeIncludes(ui, "$('dripDelayS').value=String((c.dripDelayMs??3000)/1000)") ||
     !codeIncludes(ui, "$('dripSettleS').value=String((c.dripSettleMs??3000)/1000)") ||
     !codeIncludes(ui, "$('dripMaxWaitS').value=String((c.dripMaxWaitMs??20000)/1000)") ||
-    !codeIncludes(ui, 'The yield is never recorded sooner than this after the stop.') ||
+    !codeIncludes(ui, 'waits at least this long after the stop before it records the yield') ||
     !codeIncludes(ui, 'id="dripSettleS" type="number" min="1" max="10" step="0.1"') ||
     !codeIncludes(ui, 'id="dripMaxWaitS" type="number" min="5" max="25" step="1"') ||
     !network.includes('fields.field("config.dripDelayMs",') ||
@@ -1701,7 +1701,7 @@ if (!html.includes('<summary>AtomHeart Eclair</summary>') ||
   assert.equal(show(null), '', 'A scale without a battery reading shows nothing');
   assert.match(show(15), /^Scale battery low \(15%\)/);
   assert.match(show(10), /^red: Scale battery very low \(10%\)/);
-  assert.match(show(5), /^red: Scale battery almost empty \(5%\)/);
+  assert.match(show(5), /^red: Your scale's battery is almost empty \(5%\)/);
   assert.match(show(15, {lm: warming}), /^Micra heating up/, 'A low battery yields to the Micra warming up');
   assert.match(show(10, {lm: warming}), /^red: Scale battery very low/, 'A critical battery outranks the Micra');
   assert.match(show(5, {stream: 'STALE'}), /^No scale connected/, 'No scale outranks the battery');

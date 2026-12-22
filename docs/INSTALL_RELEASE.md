@@ -57,7 +57,7 @@ You need no cable, tools or compiling:
    [your board and machine](#1-download-the-firmware).
 3. In the Web UI, open **Admin → Firmware update**, unlock Admin, select the
    file and choose **Upload and verify**.
-4. When it is verified, choose **Flash and restart**.
+4. When it is verified, choose **Install and restart**.
 
 [Firmware updates (OTA)](features/ota.md) explains what to expect while it runs.
 

@@ -1087,7 +1087,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   // Locked, with the reason in the title and the label.
   apply(frame({powerState: 'ON', readiness: 'ready'}, {state: 'BREW', configMutable: false}));
   assert.equal(button.disabled, true, 'locked during a shot');
-  assert.match(button.title, /^Turn off .+ — Available once the machine is idle$/);
+  assert.match(button.title, /^Turn off .+ — Available once the water stops$/);
   apply(frame({...off, accountProblem: 'auth'}));
   assert.equal(button.disabled, true);
   assert.match(button.attrs['aria-label'], /— account:auth$/);

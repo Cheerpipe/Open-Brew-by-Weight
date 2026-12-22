@@ -125,7 +125,7 @@
     'Directly from the controller · the companion is connecting to La Marzocco');
     assert.equal(route({route: 'direct', lm: true, link: 'open', credentials: true, upstream: true,
       refused: false}),
-    'Directly from the controller · it moves over when the machine is idle');
+    'Directly from the controller · it moves over when no water is running');
   }
   {
     // S3: through the companion, Admin → Companion shows how far its copy of

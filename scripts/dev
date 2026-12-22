@@ -946,15 +946,18 @@ def main() -> int:
                 if RANK[override] < RANK[inferred]:
                     raise ValueError(f"risk override cannot lower {inferred} to {override}")
                 risk = override
-            doc_errors = markdown_errors()
-            prelude = [*(f"{r} {p}" for p, r in details),
+            writing = subprocess.run([sys.executable, "scripts/check_writing.py", *(
+                paths or changed_paths())], cwd=ROOT, text=True, capture_output=True)
+            doc_errors = markdown_errors() + (
+                (writing.stdout + writing.stderr).splitlines() if writing.returncode else [])
+            prelude = [*writing.stdout.splitlines(), *(f"{r} {p}" for p, r in details),
                        *(f"warning: changed path outside requested scope: {p}"
                          for p in uncovered_changes(paths)),
                        f"risk={risk}"]
             if doc_errors:
                 return record(command, risk, verbosity, doc_errors, 1, "docs-and-paths")
             if risk == "R0":
-                return record(command, risk, verbosity, prelude + ["documentation links and context paths: OK"])
+                return record(command, risk, verbosity, prelude + ["documentation links, context paths and writing: OK"])
             # Host presets, Web and OTA checks, and each build tree share no outputs, so
             # they run as parallel lanes: a tree's stack and Cppcheck steps wait
             # only for that tree's build.

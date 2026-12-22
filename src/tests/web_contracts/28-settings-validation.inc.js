@@ -164,7 +164,7 @@
   // earliest weight stop and the max shot time.
   svOne(svValidate((f) => {
     f.scaleLossFixedS.value = '5';
-  }), 'scaleLossFixedS', 'Stop time if the scale drops (s) must be from 12 to 45 s.');
+  }), 'scaleLossFixedS', 'Stop time if the scale disconnects (s) must be from 12 to 45 s.');
 
   // (f2) Continuous hardness is a 0..100 percent on the 0.5 grid the firmware
   // stores (hundredths of hardness); the slider clamps, the field validates.

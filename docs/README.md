@@ -88,7 +88,7 @@ risk gate in [VALIDATION.md](../VALIDATION.md).
 | Firmware OTA | `features/ota.md`, `features/ota-image-identity.md`, `EMERGENCY_RECOVERY.md` | `scripts/internal/ota-idf`, `src/OpenBrewByWeightOta*` | OTA host, CLI, and Web resilience tests | `./scripts/dev test ota` |
 | Persistence | `ARCHITECTURE.md`, settings docs | `src/OpenBrewByWeightPersist*`, durable stores/logs | `persistence_host_test.cpp` | `./scripts/dev test normal` |
 | Web UI | `SCREENSHOTS.md`, feature/settings docs | `src/web/` | Web asset/contract tests | `./scripts/dev test web` |
-| How to write texts for people | [`UX_WRITING.md`](UX_WRITING.md) | `src/web/locales/en.json`, `README.md`, user guides | `89-writing.inc.js` | `./scripts/dev test web` |
+| How to write texts for people | [`UX_WRITING.md`](UX_WRITING.md) | `src/web/locales/en.json`, `README.md`, user guides | `scripts/check_writing.py`, `89-writing.inc.js` | `./scripts/dev validate` |
 | Web UI texts, languages and formats | [`LOCALIZATION.md`](LOCALIZATION.md), [`TRANSLATING.md`](TRANSLATING.md) | `src/web/locales/`, `scripts/localize_web_ui.js`, `scripts/web_ui_locales.js` | `05-localization.inc.js`, `87-i18n.inc.js`, `88-languages.inc.js` | `./scripts/dev test web` |
 | Build and partitions | `BUILD.md`, `SCRIPTS.md`, `STATIC_ANALYSIS.md` | `idf/`, build scripts | profile, architecture, and size checks | `./scripts/dev profiles` |
 | Hardware/machine build profiles | [`BUILD_PROFILES.md`](BUILD_PROFILES.md) | `config/hardware/`, `config/machines/`, profile resolver | profile contract tests | `./scripts/dev test tooling` |

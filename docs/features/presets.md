@@ -23,7 +23,7 @@ level and **Down to 33 g** under its low one. The editor groups its settings:
 | **Recipe** | Brew by weight, Dose (g) and Target yield (g) with the link between them, Ratio, Brew temperature (°C, Linea Micra only), Shot time window (s), Grind hints |
 | **Fast shots** | Extend fast shots, Extend by up to (g), Transition (s), Transition curve and its hardness |
 | **Slow shots** | Shorten slow shots, Shorten by up to (g), Transition (s), Transition curve and its hardness |
-| **Time limits** | Earliest weight stop (s), Max shot time (s), Stop time if the scale drops (s) |
+| **Time limits** | Earliest weight stop (s), Max shot time (s), Stop time if the scale disconnects (s) |
 | **Drip compensation** | Drip correction with its recent-shots chart, Learning speed, each applied with its **Set** key |
 
 Each change is saved to the preset in use as soon as you make it. Everything

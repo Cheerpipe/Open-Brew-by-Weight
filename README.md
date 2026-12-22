@@ -12,8 +12,8 @@ have.
 
 You start the shot with your machine's own paddle or brew button. A small
 controller inside the machine reads your Bluetooth scale and stops the shot at
-your target yield. It learns how much coffee still drips after the stop, so it
-gets closer with every shot.
+your target yield. It learns how much coffee still drips after the stop and
+allows for it in your next shots.
 
 Open Brew by Weight is free, open-source and do-it-yourself. You need about
 US$30 in parts, a Bluetooth scale, and the skills to wire a controller inside
@@ -22,49 +22,99 @@ your machine.
 > [!WARNING]
 > **You'll work next to mains voltage, hot water, steam and a pressurized
 > boiler.** Always unplug the machine before you open it. If you aren't used to
-> this kind of work, have a qualified technician do the installation. Opening
-> the machine may void its warranty. Open Brew by Weight isn't a certified
-> product, and you install and use it at your own risk. Read
+> this kind of work, have a qualified technician do the installation.
+>
+> Opening the machine may void its warranty. Open Brew by Weight isn't a
+> certified product, and you install and use it at your own risk. Read
 > [Hardware](docs/HARDWARE.md) before you open your machine and the
 > [Disclaimer](#disclaimer) before you install anything.
-
-## What you get
-
-- **Shots that stop by weight.** Choose a recipe, start the shot and leave the
-  paddle on. [How it works](docs/features/brew-by-weight.md)
-- **A preset for each coffee.** Each one keeps its own dose, yield and shot
-  time. [Presets](docs/features/presets.md)
-- **Help when the grind is off.** A fast shot can run a little longer and a slow
-  one can stop a little earlier.
-  [Fast and slow shots](docs/features/fast-and-slow-shots.md)
-- **Every shot on your phone.** Watch the weight as it rises, then compare and
-  rate your shots. [Shot history](docs/features/shot-history.md)
-- **A backup if something goes wrong.** The shot stops if you lift the cup, and
-  still ends close to your target if the scale disconnects.
-  [Cup protection](docs/features/cup-protection.md),
-  [scale-loss backup](docs/features/auto-to-manual.md)
-- **Your other coffee tools.** Send shots to
-  [Beanconqueror](docs/settings/beanconqueror.md) and Visualizer.coffee, or use
-  [Home Assistant](docs/features/home-assistant.md).
-
-On a La Marzocco Linea Micra, you also get a
-[guided cleaning](docs/features/guided-cleaning.md), a brew temperature for each
-preset, and a machine that can [turn on with your scale](docs/settings/linea-micra.md).
-
-You can turn it all off at any point, and the paddle works as it did before. See
-[all the features](docs/README.md#features).
 
 ## Does it fit your machine?
 
 | Your machine | What to expect |
 | --- | --- |
 | La Marzocco Linea Micra | The machine this project is built and tested on. It has a complete wiring guide. |
-| La Marzocco Linea Mini and Mini R, Rancilio Silvia Pro X | There's a [ready profile](docs/BUILD_PROFILES.md) for each, but no wiring guide or support yet, and it may not work. |
+| La Marzocco Linea Mini and Mini R, Rancilio Silvia Pro X | Not tested. There's [firmware for each](docs/BUILD_PROFILES.md), but no wiring guide or support yet, and it may not work. |
 | Another machine with a paddle or brew button | It may work, but you'll have to work out the wiring and [make your own profile](docs/BUILD_PROFILES.md). |
 
-On machines with a brew button, check
-[when the controller can stop the water](docs/settings/momentary.md#stopping-and-time-limits)
-before you decide.
+On a machine with a brew button, the controller may not always know that a shot is
+running, and then it can't stop it. Read
+[how that works](docs/settings/momentary.md#stopping-and-time-limits) before you
+decide.
+
+## Main features
+
+You set it up and follow your shots from the browser on your phone, tablet or
+computer. There's no app store involved.
+
+### While you brew
+
+- **[Brew by weight](docs/features/brew-by-weight.md).** Start the shot, leave
+  the paddle on, and it stops at your target yield.
+- **[Presets](docs/features/presets.md).** Start with a ready-made one for a
+  single, a double or a ristretto, or make one for each coffee.
+- **[Fast and slow shots](docs/features/fast-and-slow-shots.md).** When the grind
+  is off, a fast shot can run a little longer and a slow one can stop a little
+  earlier.
+- **Live view.** Watch the time, the weight and the point where the shot will
+  stop, on your phone or tablet.
+- **[Automatic tare](docs/features/tare-retare.md).** The scale goes to zero when
+  you place the cup, even if you place it after the shot starts.
+- **[Cup protection](docs/features/cup-protection.md).** The shot stops if you
+  lift the cup, and a bump doesn't end it early.
+- **[Backup if the scale disconnects](docs/features/auto-to-manual.md).** The shot
+  still stops close to your target.
+- **[Sounds](docs/alerts.md).** Hear the first drops, a lost scale or a paddle you
+  left on, from the controller or from a Bookoo scale.
+
+### After the shot
+
+- **[Shot history and statistics](docs/features/shot-history.md).** Compare and
+  rate your shots, and see how consistent they are.
+- **[Beanconqueror](docs/settings/beanconqueror.md).** Import a shot with its
+  curve, time and yield, and only add the bean.
+- **[Export](docs/features/shot-history.md#export-and-share-shots).** Take your shots to
+  Visualizer.coffee or save them in the Gaggiuino format.
+- **[Mahlkönig grinders](docs/settings/mahlkonig.md) (untested).** A grinder with
+  Grind-by-Sync can adjust its grind from your real shots.
+
+### Keep the machine clean
+
+- **[Quick rinse](docs/settings/quick-rinse.md).** Rinse the group with a flick of
+  the paddle or by holding the brew button.
+- **[Guided cleaning](docs/features/guided-cleaning.md), only on the Linea Micra.**
+  Follow a full backflush with cleaner, timed step by step on your phone.
+
+### On a La Marzocco Linea Micra
+
+- **[Power with your scale](docs/settings/linea-micra.md).** Turning the scale on
+  can wake the machine, and turning it off can put it in standby.
+- **[A temperature for each preset](docs/settings/linea-micra.md).** The machine
+  changes its brew temperature when you change presets.
+- **[Works without the cloud](docs/settings/linea-micra.md#when-the-cloud-is-down).**
+  If La Marzocco's cloud goes down, the controller switches to Bluetooth.
+
+### Connect it
+
+- **[Home Assistant](docs/features/home-assistant.md)** and
+  **[webhooks](docs/features/webhooks.md).** Use your shots in your smart home.
+- **[Companion](docs/features/companion.md).** Add an optional helper on a computer
+  at home. It keeps every shot, lets you use several screens at once and gives you
+  a secure address.
+- **[Notifications](docs/features/notifications.md), with the companion.** See each
+  shot's time and yield on your phone, even with the app closed.
+
+### Set up and maintain
+
+- **[Setup on your phone](docs/QUICKSTART.md#5-connect-it-to-your-wi-fi).** A guided
+  page takes you through how you brew, your password and your Wi-Fi.
+- **[Updates over Wi-Fi](docs/features/ota.md).** If a new version can't start, the
+  previous one comes back.
+- **[Forgot the password?](docs/EMERGENCY_RECOVERY.md)** Reset it with the paddle or
+  the brew button. You keep your recipes and shots and only set up Wi-Fi again.
+
+You can turn it all off at any point, and the paddle works as it did before. See
+[every guide](docs/README.md#features).
 
 ## What you need
 

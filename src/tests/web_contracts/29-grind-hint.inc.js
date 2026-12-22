@@ -19,7 +19,7 @@
     maintenance.dir, maintenance.mag, maintenance.relearn],
   ['isSlow', 'Grind hint', 'Likely', '4 shots', 'Grind a touch coarser', 'about 3 s slow', true]);
   assert.equal(maintenance.text,
-      'Your last 4 shots on this setting averaged 34.5 s. The middle of your 27–36 s window is 31.5 s.');
+      'Your last 4 shots on this setting took 34.5 s on average. Your window is 27 to 36 s, so aim for about 31.5 s.');
   // Window at 12-88 %: the 31.5 +- 2.25 s band sits at 31 % from each edge.
   assert.deepEqual(maintenance.band.map(Math.round), [31, 31]);
   assert.equal(Math.round(maintenance.level), 75);

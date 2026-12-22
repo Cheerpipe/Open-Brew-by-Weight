@@ -916,7 +916,7 @@ if (codeIncludes(ui, 'bleCompanionEnabled') ||
     codeIncludes(ui, 'Aggressive 100%') ||
     codeIncludes(ui, 'Normal 50%') ||
     codeIncludes(ui, 'Light 25%') ||
-    !codeIncludes(ui, 'Aggressive finds the scale faster.') ||
+    !codeIncludes(ui, 'Aggressive finds the scale faster, while Relaxed') ||
     !codeIncludes(ui, "scanIntensity:wanted") ||
     codeIncludes(ui, 'bleScanBackoff') ||
     codeIncludes(ui, 'Idle scan backoff') ||

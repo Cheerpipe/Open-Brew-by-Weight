@@ -44,6 +44,10 @@ hint that saves ten words but leaves someone guessing has failed. We made that
 mistake once: hints were shortened to save space and became harder to
 understand.
 
+**Decide** needs the full list of features, grouped so it's easy to scan. Someone
+choosing this project looks for the one feature they care about, and a summary
+hides it. We made that mistake too.
+
 ## How a text gets made
 
 ### 1. Find the moment
@@ -82,6 +86,10 @@ Follow **Writing for people**. For a warning, a setup step or the first lines of
 a README, write three different versions and choose. The first one tends to
 follow the code.
 
+Then read it aloud. If you stop at every comma, or hear one short sentence after
+another, join the ideas and try again. Circle each name we invented and ask
+whether this reader has met it before this point. If not, say what it does.
+
 ### 5. Check what was lost
 
 When you replace a text, compare it with the old one fact by fact. Each fact
@@ -101,20 +109,38 @@ only opens Home, so read the other pages on a controller. Look for:
 
 ### 7. Try it on someone new
 
-Give the screen to a reader who hasn't seen the code or the discussion. It can
-be a person or a new AI session with only the screen. Ask:
+You know what you meant, so you can't judge your own text. Every rewrite needs a
+reader who hasn't seen the code, these rules or the discussion. It can be a person
+or a new AI session that gets only the text and its screen. Ask the reader to
+prove that it fails:
 
-1. What is this for?
-2. What will happen if you change it?
-3. What would you do now?
+1. What is this for, and what will happen to my coffee if I change it?
+2. What would I do now?
+3. Which words haven't I met before?
+4. Which other text on these screens says something different?
+5. Which sentences would nobody say aloud?
 
-A wrong answer is a fault in the text. The maintainer approves the README, the
-setup pages, the warnings and anything new on Home.
+A wrong answer is a fault in the text, never in the reader. Check each complaint
+against the code before you act on it, because the reader can't know the facts.
+Fix the text and give it to the reader again. When the same fault appears three
+times, add the principle that would have prevented it to AGENTS.md.
+
+The maintainer approves the README, the setup pages, the warnings and anything new
+on Home.
 
 ### 8. Run the checks
 
-`./scripts/dev test web` finds semicolons, internal words and texts that are too
-long. It can't tell whether a text helps, so passing it doesn't replace steps 6
+`scripts/check_writing.py` finds semicolons, internal words and sentences that
+are too long. Every gate runs it on the whole README and on each paragraph you
+changed in a user guide, so older paragraphs improve as you touch them.
+`./scripts/dev test web` runs the same rules on every Web UI text, which also
+has to stay under 250 characters.
+
+A guide counts as a user guide when the README or the
+[documentation index](README.md) links to it, outside their developer and legal
+sections. A new guide is checked as soon as it's linked.
+
+The check can't tell whether a text helps, so passing it doesn't replace steps 6
 and 7.
 
 ### 9. Learn from questions
@@ -122,17 +148,63 @@ and 7.
 When someone asks something a text should have answered, fix the text. If the
 question shows that a profile or a moment here is wrong, fix this guide too.
 
+### 10. Report what changed
+
+End every text change with this report, in your final reply and in the pull
+request. It lets the maintainer see that the steps were followed and catch a
+loss before it's published.
+
+1. **Reader and moment.** For each screen or document: who reads it, when, and
+   the question it answers.
+2. **Before and after.** A table with every text you changed, added or removed.
+   When a whole section goes, list what it held, item by item. "Shortened" isn't
+   enough.
+3. **Facts removed.** Each fact that is gone, why, and where it lives now. Write
+   "none" if you compared them and nothing was lost.
+4. **Checked.** What you saw on screen, what a new reader understood, and what
+   you couldn't check.
+5. **To approve.** The README, setup, warning and Home texts that wait for the
+   maintainer.
+
+If the table has more than about 20 rows, put it in a file, link it, and show the
+rows that need approval in the reply.
+
+The gate reminds you when a change touches these texts. It can't read your
+report, so a missing one is a reason to reject the change.
+
 ## How much of this to do
 
 | Change | Steps |
 | --- | --- |
-| Fix a typo or swap a word | 6 and 8 |
-| Rewrite a text | 1, 2, 4, 5, 6 and 8 |
-| Add a setting or a message | 1 to 6, and 8 |
+| Fix a typo | 6 and 8 |
+| Change a word | 1, 2, 5, 6, 8 and 10 |
+| Rewrite a text | 1, 2, 4 to 8, and 10 |
+| Add a setting or a message | 1 to 8, and 10 |
 | New screen, README, setup or warning | All of them |
 
 Work on a whole screen at a time. A list of texts out of context hides
 repetition and missing facts.
+
+## Texts to imitate
+
+When you're not sure how something should sound, read these first. The subject is
+the reader or the shot, there's one consequence you can picture, and the "because"
+is about coffee.
+
+- **README:** Stop every espresso shot at the weight you want, on the machine you
+  already have.
+- **Warning:** Your scale's battery is almost empty. Charge it before your next
+  shot, because if it runs out halfway the shot may not stop at your target.
+- **Reminder:** No cleaning recorded yet. Cleaning once a week keeps old coffee
+  oils out of your shots.
+- **Advice:** Changing the grind won't fix shots that vary this much. Weigh each
+  dose and check your puck prep, or widen your window.
+- **Setting:** Lets a fast shot run a few grams longer so it tastes less sour.
+  Grinding finer fixes the cause.
+- **Step:** You'll need a blind basket and espresso machine cleaner. Empty the drip
+  tray before you start, because the cleaning water drains into it.
+- **Reassurance:** You can reset the password at the machine. You'll keep your
+  recipes and shots, but you'll have to set up Wi-Fi again.
 
 ## Example: Drip correction
 
@@ -152,9 +224,9 @@ number, and to what?
 The second one is easy to read, but it hides why the number can be small and
 when a change takes effect.
 
-> **Right for the moment.** You rarely need to change this, because it adjusts
-> with every shot. It's only a fine-tune on top of what the flow predicts, so a
-> value near zero is normal. A new value applies from your next shot.
+> **Right for the moment.** This adjusts with every shot, so you can leave it alone.
+> It isn't the weight of the drips but a small correction on top, so a value near
+> zero is normal. If you change it, the new value applies from your next shot.
 
 What happens when three shots agree stays in the
 [brew by weight guide](features/brew-by-weight.md).
