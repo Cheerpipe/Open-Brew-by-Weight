@@ -27,8 +27,7 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
   if (snapshot.rateAtStopX100 == 0) return skip(DripLearnNote::NO_FLOW_RATE);
   if (!corridor::weightCutReason(static_cast<uint8_t>(snapshot.endReason)))
     return skip(DripLearnNote::NOT_WEIGHT_CUT);
-  if (!scaleAvailable() || !std::isfinite(finalWeightG) ||
-      !std::isfinite(snapshot.weightOffsetG) ||
+  if (!std::isfinite(finalWeightG) || !std::isfinite(snapshot.weightOffsetG) ||
       currentWeightSequence == snapshot.endedWeightSequence ||
       !tickAfter(currentWeightReceivedAtMs, snapshot.endedAtMs))
     return skip(DripLearnNote::NO_FINAL_WEIGHT);
@@ -43,18 +42,11 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
                static_cast<double>(finalWeightG), static_cast<double>(cutLineG),
                static_cast<double>(snapshot.weightOffsetG));
 
-  // A tail that settled is the yield even when the cup left before the hold
-  // ended: the live reading may be refused or stale by then.
   float updatedOffset = 0.0f;
   const bool acceptedFresh = postDripWeightValid && snapshot.scaleBaselineReady &&
       shotLogBbwEligible(snapshot.startedWithScale, snapshot.timerOnly,
                          snapshot.automaticBrew) &&
-      (snapshot.dripSettles > 0 ||
-       (std::isfinite(snapshot.tailSettledG)
-            ? postStopTailIsFresh(snapshot)
-            : currentWeightIsFresh() &&
-                  currentWeightConnectionGeneration == snapshot.scaleConnectionGeneration)) &&
-      snapshot.scaleConnectionGeneration == scaleConnectionGenerationNow();
+      dripIsKnown(snapshot);
   if (!bbwEwma::learn(snapshot.weightOffsetG, observation, snapshot.bbwAlpha,
                       acceptedFresh, updatedOffset))
     return skip(acceptedFresh ? DripLearnNote::OUT_OF_RANGE : DripLearnNote::NOT_FRESH,

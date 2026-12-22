@@ -58,6 +58,9 @@ Web UI footer.
   from before it and teach the preset the wrong drip. Now the wait goes on until you
   let go. If nothing arrives from the scale for a moment, the wait goes on too. See
   [Drip wait](docs/settings/drip-wait.md#when-it-applies).
+- **Turning off your scale after a shot no longer stops it learning:** once the drips
+  have settled, the shot teaches the preset even if the scale turns off before you lift
+  the cup.
 - **A shot's file now explains its yield:** if a shot stops early or its yield looks
   wrong, export it as JSON and attach it when you ask for help. The file now says why
   the shot stopped there and how its yield was chosen.

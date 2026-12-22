@@ -192,9 +192,10 @@ yield and what the shot taught leave
 reading is used if it passes the same floor and ceiling; otherwise the record
 keeps the last-known weight. A drip hold cut short (cup continuity lost, a new
 cycle, rinse or backflush) records the settled yield if the ring had filled,
-else the last-known weight. A shot learns when its hold had noted a settle, or
-when it ended with accepted readings no more than a second old; a hold cut
-short by the next cycle needs the settle. So an object that rests on the scale
+else the last-known weight. One function stores every hold, whatever ended it.
+A shot learns when its hold had noted a settle, even if the scale then
+disconnected, or when it ended with the scale connected and accepted readings
+no more than a second old; a hold cut short by the next cycle needs the settle. So an object that rests on the scale
 from before the settle until the lift leaves the last weight before it, and
 teaches nothing.
 The drip offset learns from weight cuts on any segment, against the cut line at

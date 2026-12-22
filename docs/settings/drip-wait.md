@@ -49,7 +49,8 @@ final second. Leave the cup alone until you lift it.
 Within about the first second after the stop, before the readings steady,
 lifting the cup records the weight at the moment the machine stopped. A cup
 lifted after that still teaches the drip correction. So does a wait ended by the
-next shot, but only if the weight had settled at least once.
+next shot or by turning off the scale, but only if the weight had settled at least
+once.
 
 ## Parameters
 

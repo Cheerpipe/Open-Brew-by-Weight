@@ -24707,7 +24707,7 @@ bool everyReadingAccounted(const shot_trace_test::Trace &trace) {
 }
 
 // How a scene's drip wait ends: what happens at ShotScene::endMs.
-enum class SceneEnd : uint8_t { CUP_LIFTED, NEW_SHOT, WEB_RINSE, BACKFLUSH };
+enum class SceneEnd : uint8_t { CUP_LIFTED, NEW_SHOT, WEB_RINSE, BACKFLUSH, SCALE_OFF };
 
 // One shot from the cup's tare to its record, with synthetic coffee: 1.8 g/s
 // until the firmware stops it, then 1.2 g of drip. The readings are noisy until
@@ -24762,6 +24762,10 @@ constexpr ShotScene SHOT_SCENES[] = {
     {"object left on the scale until the maximum wait",
      [](uint32_t ms) { return ms >= 2500 ? 25.0f : 0.0f; }, 25000, SceneEnd::CUP_LIFTED,
      DripLearnNote::NOT_FRESH},
+    {"scale turned off after the settle", noLoad, 8000, SceneEnd::SCALE_OFF,
+     DripLearnNote::NONE},
+    {"scale turned off before the settle", noLoad, 3500, SceneEnd::SCALE_OFF,
+     DripLearnNote::NOT_FRESH},
     {"1.3 s without readings while still dripping", noLoad, 16000, SceneEnd::CUP_LIFTED,
      DripLearnNote::NONE, 3000, 4300, 1.4f, 2000.0f},
 };
@@ -24798,11 +24802,12 @@ void checkShotScene(const ShotScene &scene) {
     else read(coffeeG + scene.loadG(ms), ms < 1500);
   }
   if (scene.end == SceneEnd::NEW_SHOT) setRawPaddle(true);
+  if (scene.end == SceneEnd::SCALE_OFF) setScaleConnected(false), runLoopAfter(100);
   if (scene.end == SceneEnd::WEB_RINSE)
     processWebCommand(webControlCommand(WebCommandType::RINSE));
   if (scene.end == SceneEnd::BACKFLUSH)
     hostBackflushObservations.observe(MachineBackflushPhase::AWAITING, 0);
-  for (int i = 0; i < 3; ++i)
+  for (int i = 0; i < 3 && scene.end != SceneEnd::SCALE_OFF; ++i)
     read(scene.end == SceneEnd::CUP_LIFTED ? -200.0f : coffeeG, false);
   CHECK(!pendingFinalize.pending);
 
