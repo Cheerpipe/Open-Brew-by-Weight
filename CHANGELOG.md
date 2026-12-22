@@ -37,6 +37,10 @@ Web UI footer.
   Your next press then counted as a new shot, and the scale guard could block it. Now
   that press always reaches your machine. Home and a sound warn you that water may
   still be running, and the shot is saved as **Stop not confirmed**.
+- **A nudged cup no longer lowers your yield:** if the weight drops after the last
+  drips have settled, the shot now keeps the settled weight. Before, a small drop
+  was saved as your yield, so a shot that hit its target could look short. See
+  [Drip wait](docs/settings/drip-wait.md#when-it-applies).
 
 ## 2.6.0 — 2026-12-21
 

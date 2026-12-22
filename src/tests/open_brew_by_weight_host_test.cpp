@@ -24630,6 +24630,63 @@ void cd08_settled_ceiling_refuses_the_press_before_a_lift() {
   }
 }
 
+// Field recording (2026-12-22, shot 195, BOOKOO Themis Ultra): the drip
+// settles at 35.7 g, then the reading falls 0.7 g 4 s after the stop with the
+// cup still on the scale, which is lifted 5 s later.
+constexpr PostStopSample POST_STOP_LATE_FALL_TAIL[] = {
+    {19, 34.5f}, {109, 34.7f}, {199, 34.9f}, {319, 35.1f}, {409, 35.3f},
+    {529, 35.5f}, {619, 35.7f}, {709, 35.7f}, {829, 35.8f}, {919, 35.8f},
+    {1009, 35.8f}, {1129, 35.8f}, {1219, 35.8f}, {1339, 35.8f}, {1429, 35.8f},
+    {1519, 35.8f}, {1609, 35.8f}, {1729, 35.8f}, {1819, 35.8f}, {1939, 35.8f},
+    {2029, 35.8f}, {2119, 35.8f}, {2239, 35.8f}, {2329, 35.8f}, {2449, 35.8f},
+    {2539, 35.8f}, {2659, 35.8f}, {2749, 35.8f}, {2839, 35.7f}, {2989, 35.7f},
+    {3049, 35.7f}, {3169, 35.7f}, {3259, 35.7f}, {3349, 35.7f}, {3499, 35.7f},
+    {3559, 35.7f}, {3679, 35.7f}, {3769, 35.7f}, {3829, 35.7f}, {3979, 35.7f},
+    {4069, 35.5f}, {4129, 35.2f}, {4279, 35.1f}, {4339, 35.1f}, {4429, 35.0f},
+    {4579, 35.0f}, {4639, 35.0f}, {4729, 35.0f}, {4849, 35.0f}, {4939, 35.1f},
+    {5089, 35.3f}, {5149, 35.1f}, {5239, 35.1f}, {5359, 35.0f}, {5449, 34.9f},
+    {5539, 34.8f}, {5659, 34.9f}, {5749, 35.1f}, {5839, 35.2f}, {5959, 35.2f},
+    {6049, 35.2f}, {6139, 35.2f}, {6259, 35.2f}, {6349, 35.2f}, {6469, 35.2f},
+    {6559, 35.2f}, {6649, 35.2f}, {6769, 35.2f}, {6859, 35.2f}, {6949, 35.2f},
+    {7069, 35.2f}, {7159, 35.2f}, {7249, 35.2f}, {7369, 35.2f}, {7459, 35.1f},
+    {7549, 35.1f}, {7669, 35.1f}, {7759, 35.1f}, {7879, 35.1f}, {7969, 35.1f},
+    {8059, 35.1f}, {8179, 35.1f}, {8269, 35.1f}, {8389, 35.1f}, {8479, 35.1f},
+    {8599, 35.1f}, {8689, 35.1f}, {8779, 35.1f}, {8899, 35.1f}, {8989, 35.1f},
+    {9079, 35.1f}, {9199, 35.1f}, {9289, 35.1f}};
+
+void cd09_fall_after_a_settle_keeps_the_settled_yield() {
+  startDripHold(false);
+  pendingFinalize.lastKnownWeightG = 34.2f;
+  pendingFinalize.tailRateX100 = pendingFinalize.rateAtStopX100 = 2070;
+  pendingFinalize.cutLineDg = 360;
+  pendingFinalize.weightOffsetG = 0.50f;
+  uint32_t sequence = pendingFinalize.curveLastSequence;
+  for (const PostStopSample &sample : POST_STOP_LATE_FALL_TAIL) {
+    hostMillis = pendingFinalize.endedAtMs + sample.afterMs;
+    markScaleWorkerProgress();
+    publishWeight(sample.weightG, hostMillis, pendingFinalize.scaleConnectionGeneration,
+                  ++sequence);
+    pendingShotFinalizeTask();
+  }
+  CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 1);
+  cancelPendingFinalize("Drip wait test end", 1);
+  ShotLogRecord record[1] = {};
+  CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+  CHECK(record[0].actualWeightCg == 3570);
+  CHECK(shotLogWeightSource(record[0]) == ActualWeightSource::POST_DRIP);
+  // The fall read as an impossible -0.4 g drip; the settled yield trains.
+  CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::NONE));
+
+  // Coffee that lands after the settle still raises the yield.
+  startDripHold(false);
+  for (int i = 0; i < 16; ++i) feedDripHold(35.7f);
+  CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 1);
+  for (int i = 0; i < 6; ++i) feedDripHold(35.9f);
+  cancelPendingFinalize("Drip wait test end", 1);
+  CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+  CHECK(record[0].actualWeightCg == 3590);
+}
+
 // Field recording (2026-11-16, shot 72): the tail settles at 35.59 g, then a
 // hand lifts the cup 1.6 s after the stop, inside the 3 s drip delay.
 constexpr PostStopSample POST_STOP_CUP_LIFT_TAIL[] = {
@@ -29227,6 +29284,7 @@ const TestCase testCases[] = {
     {"CD06", cd06_slow_creep_closes_at_the_maximum_wait},
     {"CD07", cd07_slow_last_step_keeps_the_hold_until_the_cup_leaves},
     {"CD08", cd08_settled_ceiling_refuses_the_press_before_a_lift},
+    {"CD09", cd09_fall_after_a_settle_keeps_the_settled_yield},
     {"FW12", fw12_settled_tail_trains_after_a_cup_lift},
     {"FF13", ff13_rinse_first_drop_goes_through_stopper},
     {"FF14", ff14_no_scale_first_drop_does_not_skip_stopper},

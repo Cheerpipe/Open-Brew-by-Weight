@@ -23,8 +23,9 @@ on the scale, the truer its final weight:
    drip that adds one more tenth of a gram a few seconds later still counts.
 3. **Lifting the cup records the yield**: the weight the cup had at that
    moment, once the readings had time to steady (about the first second
-   after the stop). If you leave the cup in place, the yield is recorded at
-   the **Maximum drip wait**.
+   after the stop). If the weight drops after it settled, because the cup or
+   the scale moved, the shot keeps the settled weight. If you leave the cup in
+   place, the yield is recorded at the **Maximum drip wait**.
 
 Starting the next shot also ends the wait. If the scale switches off or loses
 its connection during the wait, the shot keeps the weight it had settled at,
@@ -34,16 +35,18 @@ drips…** until the yield is recorded, so lift the cup when you are ready, or
 wait for the maximum.
 
 The final weight is the weight the cup settles at during that wait, not simply
-the last reading. If you bump the cup, press on it, or rest something on the
-scale before the delay ends, readings that the last drips could not explain
-are left out, and the shot keeps the weight it had settled at. Two touches can
-still be counted as coffee: one that starts within the first second after the
-stop and is held, and a light press still there in the final second. Leave the
-cup alone until you lift it. Within about the first second after the stop,
-before the readings steady, lifting the cup records the weight at the moment
-the machine stopped. A cup lifted after that still teaches the drip
-correction, and so does a wait ended by the next shot once the weight had
-settled at least once; one ended earlier does not.
+the last reading. You might bump the cup, press on it, or rest something on the
+scale before the wait ends. Readings that the last drips couldn't explain are
+left out, and the shot keeps the weight it had settled at.
+
+Two touches can still be counted as coffee. One starts before the weight settles
+and is held until it does, and the other is a light press still there in the
+final second. Leave the cup alone until you lift it.
+
+Within about the first second after the stop, before the readings steady,
+lifting the cup records the weight at the moment the machine stopped. A cup
+lifted after that still teaches the drip correction. So does a wait ended by the
+next shot, but only if the weight had settled at least once.
 
 ## Parameters
 

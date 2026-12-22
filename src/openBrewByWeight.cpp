@@ -382,17 +382,18 @@ struct PendingShotFinalize {
   bool lastKnownWeightValid = false;
   float lastKnownWeightG = 0.0f;
   // Plausible post-stop tail collected during the drip hold; the final
-  // weight is the last median of its ring of samples.
+  // weight is the last median of its ring of samples, never below a settle.
   float tailG[POST_STOP_TAIL_SAMPLE_COUNT] = {};
   uint32_t tailAtMs[POST_STOP_TAIL_SAMPLE_COUNT] = {};
   uint8_t tailCount = 0;
+  uint8_t dripSettles = 0;   // settles the hold has noted
   float tailMaxG = 0.0f;
   float tailMedianG = NAN;   // the ring's median; NAN until it first fills
   float tailSettledG = NAN;  // the highest of those medians
   float tailPlateauG = NAN;  // the median the drip last rose to
   uint32_t tailPlateauAtMs = 0;
-  uint8_t dripSettles = 0;     // settles the hold has noted
-  uint32_t dripSettleAtMs = 0; // tailPlateauAtMs of the last one
+  uint32_t dripSettleAtMs = 0;  // tailPlateauAtMs of the last one
+  float dripSettleG = NAN;      // the highest median a settle noted
   uint32_t tailRefAtMs = 0;  // when the cup held lastKnownWeightG
   int32_t tailRateX100 = 0;  // rate the drip ceiling trusts; 0 = no ceiling
   bool tailRefusalLogged = false;
