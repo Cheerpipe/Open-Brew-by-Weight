@@ -2812,6 +2812,8 @@ function decodeShotTrace(buffer, vocab) {
     first = pre + u16(84) * 16,
     flags = bytes[76],
     snapFlags = u16(snap + 48),
+    // 0 in a record from before the lead and the touch backup were captured.
+    leadMs = (u16(80) >= 116 && u16(snap + 114)) || null,
     cg = (o) => (v.getInt32(o, true) === -2147483648 ? null : v.getInt32(o, true) / 100),
     kind = (head, a, b) => {
       const code = head >>> 24,
@@ -2902,6 +2904,8 @@ function decodeShotTrace(buffer, vocab) {
       dripMinWaitMs: u16(80) >= 116 ? u16(snap + 108) : null,
       dripSettleMs: u16(80) >= 116 ? u16(snap + 110) : null,
       dripMaxWaitMs: u16(80) >= 116 ? u16(snap + 112) : null,
+      cutLeadMs: leadMs,
+      touchBackup: leadMs && !!(snapFlags & 0x8000),
       flags: Object.fromEntries(TRACE_SNAPSHOT_FLAGS.map((k, i) => [k, !!(snapFlags & (1 << i))])),
     },
     counters: counted,

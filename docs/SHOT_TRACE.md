@@ -127,12 +127,13 @@ are signed centigrams; `INT32_MIN` means unknown.
 | `minimumCupCg`, `cupRemovedCg`, `stabilityToleranceCg` | Cup thresholds and stability tolerance |
 | `emptyReferenceCg`, `occupiedReferenceCg` | Empty-pan reference, occupied reference (cup present only) |
 | `preTareWeightCg` | Weight at cycle start, before the shot tare |
-| `flags` | Bits 0–14: auto tare, auto retare, idle tare, accessory retare, touch avoidance, require cup, stop if removed, cup protection, cup present, cup tared, empty pan qualified, idle tare eligible, scale supports tare, Linea Micra WebSocket subscribed, `wifiRssi` valid |
+| `flags` | Bits 0–15: auto tare, auto retare, idle tare, accessory retare, touch avoidance, require cup, stop if removed, cup protection, cup present, cup tared, empty pan qualified, idle tare eligible, scale supports tare, Linea Micra WebSocket subscribed, `wifiRssi` valid, touch backup on (unknown when `cutLeadMs` is 0) |
 | `paddleMode`, `noScaleBbwMode` | Raw settings (accessory bits included) |
 | `idleEligibility`, `idleLastReason` | `IdleTareReason` values |
 | `wifiRssi` | dBm, valid with flag bit 14 |
 | `scaleName`, `scaleProtocol` | NUL-terminated |
-| `dripMinWaitMs`, `dripSettleMs`, `dripMaxWaitMs` | u16 each, then a zero u16; absent (null when decoded) in a 108-byte snapshot |
+| `dripMinWaitMs`, `dripSettleMs`, `dripMaxWaitMs` | u16 each; absent (null when decoded) in a 108-byte snapshot |
+| `cutLeadMs` | u16, how early the stop is sent (τ): scale lag, machine stop latency and stop pulse. 0 in a record from before it was captured; then it and the touch backup decode as null |
 
 ### End counters
 
@@ -141,9 +142,9 @@ Exact even when records were dropped.
 | Field | Meaning |
 | --- | --- |
 | `readingsReceived` | Weight readings control processed in the window |
-| `readingsAccepted` | Readings accepted (never recorded as events) |
-| `readingsHeld` | Readings consumed without a decision: touch hold, recovery confirmation, pending retare effect |
-| `readingsRejected[6]` | By reason: invalid, range, slew, recovery, pre-cycle, other |
+| `readingsAccepted` | Readings accepted, in the shot and in its drip wait (never recorded as events) |
+| `readingsHeld` | Readings consumed without a decision: touch hold, recovery confirmation, pending tare effect, the reading whose cup event ended the drip wait, and those of a shot that doesn't weigh (timer only) |
+| `readingsRejected[6]` | By reason: invalid, range, slew, recovery, pre-cycle, other. With the two above they add up to `readingsReceived` (records from before the cut and drip events left the drip wait's readings out) |
 | `readingGapMinMs`, `readingGapMeanMs`, `readingGapMaxMs` | Gaps between received readings |
 | `packetGaps` | Scale packet gaps reported by the scale worker |
 | `staleFrames`, `undecodableFrames` | Scale frames dropped by the scale worker (stale or from an old connection; not decodable). Counted only, never recorded |
@@ -207,6 +208,22 @@ split from its first record (both fit or both are dropped).
 | 0, `0xE5` `FINAL_WEIGHT` | weight dg, `INT16_MIN` none | `ActualWeightSource` | — |
 | 0, `0xE6` `TRACE_DISCARDED` (pre-shot only) | `EndReason` (`RINSE_COMPLETE` for a rinse classification) | ms from that capture's anchor, saturating | — |
 
+The debug events that explain the cut and the drip wait (weights in 0.01 g):
+
+| `DebugCode` | `argument1` | `argument2` |
+| --- | --- | --- |
+| `SHOT_STOP_FORECAST` (`flow at the stop`) | Flow the cut used at the stop, mg/s; 0 none valid | Stop it predicted, ms of shot time; 0 none, so only a reading at the line could stop it |
+| `DRIP_SETTLED` (`drip settled`) | Weight the drip settled at (the tail's median) | The least the yield can be from now on |
+| `DRIP_READING_REFUSED` (`post-stop reading ignored`) | Reading | The limit it broke: the drip ceiling when lower than the reading, otherwise the floor under the last trusted weight |
+| `SHOT_YIELD_CHOSEN` (`yield chosen`) | The weight not chosen, `INT16_MIN` none | `YieldRule`: 0 none, 1 last weight before the stop, 2 live reading, 3 highest reading, 4 last median, 5 highest median, 6 settled weight |
+| `DRIP_LEARNED` (`drip correction learned`) | New drip correction | Bits 0–7 next learning speed (%), above them the quick start shot (1–3) or 0x80 when two shots agreed on a new drip |
+| `DRIP_LEARN_SKIPPED` (`drip learning skipped`) | `DripLearnNote` | Drip it needed, or ms since the start for a disturbance; `INT32_MIN` not measured |
+| `MACHINE_STOP_UNCONFIRMED` (`stop not confirmed`) | 1 the stop was pressed again, 2 still unconfirmed | — |
+
+They also reach the Web UI log as sentences, with their time. A forecast and a
+yield are noted once per shot, a settle each time the hold notes one, and
+`DRIP_READING_REFUSED` once per hold and side.
+
 Without a continuation, a debug event's `argument1` is `a` sign-extended and
 `argument2` is `b`; a profile event's `arg1` is `b` and `arg2` is 0.
 
@@ -214,7 +231,10 @@ Without a continuation, a debug event's `argument1` is `a` sign-extended and
 
 - Every scale profile event passed to `scaleProfileNoteEvent` except
   `WEIGHT_ACCEPTED`, which only counts. `WEIGHT_REJECTED` keeps the weight and
-  the reason code, not the reference. Raw weights and dropped frames
+  the reason code, not the reference. Every reading the drip wait refuses is one:
+  range, slew (above the drip ceiling), recovery (too far below the last trusted
+  weight), pre-cycle (taken before the stop, or out of order) or
+  `SCALE_CONNECTED` (another connection, counted as other). Raw weights and dropped frames
   (`STALE_FRAME`, `FRAME_UNDECODABLE`) are not recorded; dropped frames count.
 - Every debug event (`addDebugEvent`) during the window, except the twins of
   profile events already recorded: the five `SCALE_SAMPLE_REJECTED_*` codes,

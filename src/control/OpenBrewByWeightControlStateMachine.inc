@@ -64,6 +64,7 @@ void attachShotTraceStart(const ScaleLinkSnapshot &link) {
   snapshot.dripMinWaitMs = static_cast<uint16_t>(session.config.dripDelayMs);
   snapshot.dripSettleMs = session.config.dripSettleMs;
   snapshot.dripMaxWaitMs = session.config.dripMaxWaitMs;
+  snapshot.cutLeadMs = static_cast<uint16_t>(session.cut.tauMs);
   snapshot.stabilityDurationMs = runtimeConfig.retareStabilityMinDurationMs;
   snapshot.stabilityGapMs = runtimeConfig.retareStabilityMaxGapMs;
   snapshot.stabilitySamples = runtimeConfig.retareStabilitySamples;
@@ -85,6 +86,7 @@ void attachShotTraceStart(const ScaleLinkSnapshot &link) {
       {idleAccessoryRetareEnabled(runtimeConfig.noScaleBbwMode),
        SHOT_TRACE_SNAP_ACCESSORY_RETARE},
       {session.config.avoidAccidentalTouchEnabled, SHOT_TRACE_SNAP_TOUCH_AVOIDANCE},
+      {session.config.touchStopFallbackEnabled, SHOT_TRACE_SNAP_TOUCH_BACKUP},
       {session.config.requireCupToStart, SHOT_TRACE_SNAP_REQUIRE_CUP},
       {session.config.stopIfCupRemoved, SHOT_TRACE_SNAP_STOP_IF_REMOVED},
       {session.config.cupProtectionEnabled, SHOT_TRACE_SNAP_CUP_PROTECTION},

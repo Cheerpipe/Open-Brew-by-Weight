@@ -336,6 +336,51 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
                dripLearnNoteText(note), detail);
       return true;
     }
+    case DebugCode::SHOT_STOP_FORECAST: {
+      char predicted[32] = "no predicted stop";
+      if (event.argument2 != 0)
+        snprintf(predicted, sizeof(predicted), "predicted stop at %.1f s", event.argument2 / 1000.0);
+      snprintf(message, capacity, "%s: %.2f g/s; %s", debugCodeName(event.code),
+               event.argument1 / 1000.0, predicted);
+      return true;
+    }
+    case DebugCode::DRIP_SETTLED:
+    case DebugCode::DRIP_READING_REFUSED:
+      formatWeightCentigrams(event.argument1, weightText, sizeof(weightText));
+      formatWeightCentigrams(event.argument2, offsetText, sizeof(offsetText));
+      if (event.code == DebugCode::DRIP_SETTLED)
+        snprintf(message, capacity, "drip settled at %s; the yield stays at %s or more", weightText,
+                 offsetText);
+      else
+        snprintf(message, capacity, "post-stop reading %s ignored: %s %s", weightText,
+                 event.argument1 > event.argument2 ? "above the drip ceiling" : "below", offsetText);
+      return true;
+    case DebugCode::DRIP_LEARNED: {
+      const int step = event.argument2 >> 8;
+      char detail[40] = "";
+      if (step == DRIP_LEARNED_STEP)
+        snprintf(detail, sizeof(detail), "; two shots agree on a new drip");
+      else if (step != 0)
+        snprintf(detail, sizeof(detail), "; quick start shot %d", step);
+      formatWeightCentigrams(event.argument1, weightText, sizeof(weightText));
+      snprintf(message, capacity, "drip correction now %s, learning speed %d%%%s", weightText,
+               static_cast<int>(event.argument2 & 0xFF), detail);
+      return true;
+    }
+    case DebugCode::SHOT_YIELD_CHOSEN: {
+      const int used = snprintf(message, capacity, "yield: %s",
+                                yieldRuleText(static_cast<uint32_t>(event.argument2)));
+      formatWeightCentigrams(event.argument1, weightText, sizeof(weightText));
+      if (event.argument1 != INT16_MIN && used > 0 && static_cast<size_t>(used) < capacity)
+        snprintf(message + used, capacity - used, " (not used: %s)", weightText);
+      return true;
+    }
+    case DebugCode::MACHINE_STOP_UNCONFIRMED:
+      snprintf(message, capacity, "%s",
+               event.argument1 == 1
+                   ? "The machine still pours after the stop press: pressing once more"
+                   : "Stop not confirmed: water may still be running");
+      return true;
     case DebugCode::SYSTEM_LOG_OVERRUN:
       snprintf(message, capacity, "diagnostic log overrun dropped=%ld",
                static_cast<long>(event.argument1));

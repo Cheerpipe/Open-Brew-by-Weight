@@ -24099,7 +24099,7 @@ void fw03_dense_tail_decimates_to_reachable_median() {
       atMs += 100;
     }
     CHECK(burst.tailCount == 3);
-    CHECK(fabsf(postStopFinalWeightG(burst, 0.0f) - 36.4f) < 0.01f);
+    CHECK(fabsf(postStopYield(burst, 0.0f).weightG - 36.4f) < 0.01f);
     // 1.5 s at 10 Hz: accepted every 300 ms -> five samples spanning 1.2 s,
     // and a single splash sample cannot own the result.
     PendingShotFinalize dense;
@@ -24115,7 +24115,7 @@ void fw03_dense_tail_decimates_to_reachable_median() {
     // Accepted every 300 ms and the ring keeps sliding: 34.8, 34.9, 35.1,
     // 35.2, 35.2 -> median 35.1, not the 36.4 splash the running max
     // would report.
-    CHECK(fabsf(postStopFinalWeightG(dense, 0.0f) - 35.1f) < 0.01f);
+    CHECK(fabsf(postStopYield(dense, 0.0f).weightG - 35.1f) < 0.01f);
   }
   // Integration: the same 1.5 s dense tail through the real drip hold.
   resetHarness(false, true);
@@ -24211,12 +24211,12 @@ void fw04_post_stop_ceiling_ignores_touches() {
         {1770, 39.4f},  {1950, 39.4f},  {2160, 39.4f}, {2370, 39.4f},
         {2580, 39.4f},  {2670, 39.5f},  {2790, 39.5f}, {2940, 39.5f}};
     CHECK(feedPostStopTail(rising, tail) == 0);
-    CHECK(fabsf(postStopFinalWeightG(rising, 0.0f) - 39.4f) < 0.01f);
+    CHECK(fabsf(postStopYield(rising, 0.0f).weightG - 39.4f) < 0.01f);
 
     // The spike recording: both late readings refused, the settled median kept.
     PendingShotFinalize spike = postStopPending(34.7f, 1900);
     CHECK(feedPostStopTail(spike, POST_STOP_SPIKE_TAIL) == 2);
-    CHECK(fabsf(postStopFinalWeightG(spike, 0.0f) - 35.8f) < 0.01f);
+    CHECK(fabsf(postStopYield(spike, 0.0f).weightG - 35.8f) < 0.01f);
 
     // Field recording (2026-10-29): a hand pressing harder for the last
     // 0.8 s (38.5 g was recorded for a 35.9 g shot). Too short to own the
@@ -24233,14 +24233,14 @@ void fw04_post_stop_ceiling_ignores_touches() {
         {2460, 36.5f},  {2610, 37.0f},  {2680, 37.4f},  {2760, 37.9f},
         {2890, 38.2f},  {2970, 38.5f}};
     CHECK(feedPostStopTail(press, pressTail) == 1);
-    CHECK(fabsf(postStopFinalWeightG(press, 0.0f) - 36.0f) < 0.01f);
+    CHECK(fabsf(postStopYield(press, 0.0f).weightG - 36.0f) < 0.01f);
 
     // A tail too short to settle (1 s drip delay) has only the ceiling.
     PendingShotFinalize sparse = postStopPending(34.7f, 1900);
     const PostStopSample sparseTail[] = {{100, 34.9f}, {400, 35.5f}, {900, 85.0f}};
     CHECK(feedPostStopTail(sparse, sparseTail) == 1);
     CHECK(!std::isfinite(sparse.tailSettledG));
-    CHECK(fabsf(postStopFinalWeightG(sparse, 0.0f) - 35.5f) < 0.01f);
+    CHECK(fabsf(postStopYield(sparse, 0.0f).weightG - 35.5f) < 0.01f);
 
     // A light press released more than a ring before the hold ends leaves
     // no trace: the last median is back on the settled weight.
@@ -24253,7 +24253,7 @@ void fw04_post_stop_ceiling_ignores_touches() {
     }
     CHECK(feedPostStopTail(released, releasedTail) == 0);
     CHECK(released.tailSettledG > 36.5f);  // The press did own a median.
-    CHECK(fabsf(postStopFinalWeightG(released, 0.0f) - 35.8f) < 0.01f);
+    CHECK(fabsf(postStopYield(released, 0.0f).weightG - 35.8f) < 0.01f);
 
     // No ceiling without a trusted rate or a last-known weight.
     PendingShotFinalize open = postStopPending(34.7f, 0);
@@ -24334,7 +24334,7 @@ void fw04_post_stop_ceiling_ignores_touches() {
     publishAfterStop(sample, sequence++);
   }
   CHECK(pendingFinalize.pending && pendingFinalize.curveBreakPending);
-  CHECK(pendingFinalize.tailRefusalLogged);
+  CHECK(pendingFinalize.tailRefusalsLogged == 1);
   uint32_t ceilingCg = 0;
   CHECK(profileEventCount(ScaleProfileEvent::WEIGHT_REJECTED, &ceilingCg) == 2);
   CHECK(ceilingCg == 3820);  // 35.8 g settled + 1.9 g/s x 1 s + 0.5 g.
@@ -24503,7 +24503,7 @@ void cd05_scale_lost_during_the_hold_keeps_the_settled_tail() {
   startDripHold(false);
   for (int i = 0; i <= 12; ++i) feedDripHold(34.8f + 0.1f * static_cast<float>(i));
   CHECK(pendingFinalize.pending);
-  const float settledG = postStopFinalWeightG(pendingFinalize, NAN);
+  const float settledG = postStopYield(pendingFinalize, NAN).weightG;
   CHECK(settledG > 35.5f);
   setScaleLinkState(ScaleLinkState::DISCONNECTED);
   pendingShotFinalizeTask();
@@ -24668,6 +24668,18 @@ void cd09_fall_after_a_settle_keeps_the_settled_yield() {
   CHECK(record[0].actualWeightCg == 3570);
 }
 
+// Every reading control processed was accepted, held or refused with a reason.
+bool everyReadingAccounted(const shot_trace_test::Trace &trace) {
+  const ShotTraceCounters &counters = trace.counters;
+  uint32_t sum = counters.readingsAccepted + counters.readingsHeld;
+  for (const uint32_t rejected : counters.readingsRejected) sum += rejected;
+  if (counters.readingsReceived > 0 && counters.readingsReceived == sum) return true;
+  std::cerr << "  received " << counters.readingsReceived << ", accepted "
+            << counters.readingsAccepted << ", held " << counters.readingsHeld
+            << ", accounted " << sum << "\n";
+  return false;
+}
+
 // How a scene's drip wait ends: what happens at ShotScene::endMs.
 enum class SceneEnd : uint8_t { CUP_LIFTED, NEW_SHOT, WEB_RINSE, BACKFLUSH };
 
@@ -24763,6 +24775,34 @@ void checkShotScene(const ShotScene &scene) {
     CHECK(shot_trace_test::decodeCompleted(trace));
     const auto *final = shot_trace_test::find(trace, ShotTraceKind::FINAL_WEIGHT);
     CHECK(final != nullptr && final->a == lroundf(yieldG * 10.0f));
+    CHECK(everyReadingAccounted(trace));
+    // Why it stopped there: the flow, and the stop it predicted.
+    const auto *stop = shot_trace_test::find(trace, ShotTraceKind::STOP_REQUESTED);
+    const auto *forecast = shot_trace_test::find(trace, DebugCode::SHOT_STOP_FORECAST);
+    CHECK(stop != nullptr && forecast != nullptr);
+    CHECK(abs(forecast->argument1() - 1800) < 200);
+    CHECK(abs(forecast->argument2() - static_cast<int32_t>(stop->ms)) < 500);
+    CHECK(trace.snapshot.cutLeadMs == session.cut.tauMs);
+    // When the drip settled and the least the yield could be from then on.
+    const size_t settles = shot_trace_test::count(trace, DebugCode::DRIP_SETTLED);
+    CHECK(settles == pendingFinalize.dripSettles && (settles > 0) == (scene.endMs > 6000));
+    if (settles > 0) {
+      const auto *settled = shot_trace_test::find(trace, DebugCode::DRIP_SETTLED);
+      CHECK(settled->ms > stop->ms && settled->argument2() >= settled->argument1() &&
+            settled->argument2() <= record[0].actualWeightCg);
+    }
+    // Which weight became the yield, and what the shot taught.
+    const auto *chosen = shot_trace_test::find(trace, DebugCode::SHOT_YIELD_CHOSEN);
+    CHECK(chosen != nullptr &&
+          chosen->argument2() >= static_cast<int32_t>(YieldRule::HIGHEST_READING));
+    const auto *learned = shot_trace_test::find(trace, DebugCode::DRIP_LEARNED);
+    CHECK((learned != nullptr) == trains);
+    CHECK(!forecast->more && !chosen->more);  // 8 bytes each.
+    if (trains) {
+      const ShotPreset &preset = activeShotPreset(presetBank);
+      CHECK(learned->argument1() == weightToCentigrams(preset.bbwEwmaOffsetG) &&
+            learned->argument2() == packDripLearned(preset.bbwEwmaAlpha, 1));
+    }
   }
 }
 
@@ -27070,6 +27110,10 @@ void trc01_scale_shot_is_traced_from_cycle_start_to_drip_finalize() {
   CHECK(snapshot.paddleMode == runtimeConfig.paddleMode &&
         snapshot.noScaleBbwMode == runtimeConfig.noScaleBbwMode);
   CHECK(strcmp(snapshot.scaleName, session.scaleName) == 0);
+  CHECK(snapshot.cutLeadMs > 0 && snapshot.cutLeadMs == session.cut.tauMs);
+  CHECK(((snapshot.flags & SHOT_TRACE_SNAP_TOUCH_BACKUP) != 0) ==
+        session.config.touchStopFallbackEnabled);
+  CHECK(everyReadingAccounted(trace));
 }
 
 void trc02_rinses_abandoned_starts_and_no_scale_cycles_leave_no_trace() {
@@ -27864,6 +27908,8 @@ void trc25_the_web_ui_trace_fixture_is_a_real_trace() {
     snapshot.dripMinWaitMs = 3000;
     snapshot.dripSettleMs = 3000;
     snapshot.dripMaxWaitMs = 20000;
+    snapshot.cutLeadMs = 450;
+    snapshot.flags |= SHOT_TRACE_SNAP_TOUCH_BACKUP;
     shotTrace().attachStart(snapshot, 7);
     shotTrace().noteProfile({.weightG = 1.2f, .arg1 = 70000, .arg2 = 5,
                              .kind = static_cast<uint16_t>(ScaleProfileEvent::FIRST_DROP)},
@@ -27876,6 +27922,7 @@ void trc25_the_web_ui_trace_fixture_is_a_real_trace() {
                      SHOT_TRACE_SLOW_REACHED);
     shotTrace().note(ShotTraceKind::OVER_LINE, 46000, 352, 340, true, 18, 2);
     shotTrace().note(ShotTraceKind::STOP_REQUESTED, 50000, 3, SHOT_TRACE_STOP_WEB);
+    shotTrace().noteDebug(DebugCode::DRIP_SETTLED, 3610, 3620, 51000);
     shotTrace().noteProfile({.weightG = 36.2f, .arg1 = 6400,
                              .arg2 = static_cast<uint32_t>(DripHoldEnd::SETTLED),
                              .kind = static_cast<uint16_t>(ScaleProfileEvent::DRIP_HOLD_END)},
@@ -27907,7 +27954,11 @@ void trc25_the_web_ui_trace_fixture_is_a_real_trace() {
   CHECK(t.snapshot.minimumCupCg == 5000 && t.snapshot.emptyReferenceCg == INT32_MIN &&
         strcmp(t.snapshot.scaleName, "Lunar") == 0);
   CHECK(t.snapshot.dripMinWaitMs == 3000 && t.snapshot.dripSettleMs == 3000 &&
-        t.snapshot.dripMaxWaitMs == 20000);
+        t.snapshot.dripMaxWaitMs == 20000 && t.snapshot.cutLeadMs == 450 &&
+        (t.snapshot.flags & SHOT_TRACE_SNAP_TOUCH_BACKUP) != 0);
+  const shot_trace_test::Event *settled = shot_trace_test::find(t, DebugCode::DRIP_SETTLED);
+  CHECK(settled != nullptr && settled->ms == 41000 && settled->argument1() == 3610 &&
+        settled->argument2() == 3620);
   const shot_trace_test::Event *hold = shot_trace_test::find(t, ScaleProfileEvent::DRIP_HOLD_END);
   CHECK(hold != nullptr && hold->ms == 41900 && hold->a == 362 &&
         hold->profileArg1() == 6400 &&
@@ -27922,7 +27973,143 @@ void trc25_the_web_ui_trace_fixture_is_a_real_trace() {
   CHECK(control != nullptr && control->a == 1 && (control->b & SHOT_TRACE_STATE_INITIAL) != 0);
   const shot_trace_test::Event *slow = shot_trace_test::find(t, ShotTraceKind::SLOW_WINDOW_END);
   CHECK(slow != nullptr && slow->ms == 35000 && slow->a == 351 && slow->more && slow->moreA == 18);
-  CHECK(t.events.size() == 12);  // 5 initial states, a drop, a relay, a drip hold, 4 trace kinds.
+  CHECK(t.events.size() == 13);  // 5 initial states, a drop, a relay, a settle, a hold, 4 kinds.
+}
+
+// Every reading the drip wait refuses leaves its reason; the log gets the first
+// above the ceiling and the first too low, each with the limit it broke.
+void trc26_the_trace_explains_the_drip_wait() {
+  startDripHold(false);
+  for (int i = 0; i < 16; ++i) feedDripHold(35.7f);
+  CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 1);
+  const uint32_t generation = pendingFinalize.scaleConnectionGeneration;
+  const auto refuse = [&](float weightG, int32_t ahead) {
+    hostMillis += 50;
+    publishWeight(weightG, hostMillis, generation,
+                  static_cast<uint32_t>(static_cast<int32_t>(pendingFinalize.curveLastSequence) +
+                                        ahead));
+  };
+  const float tooLowG = pendingFinalize.lastKnownWeightG - MAX_RECOVERY_WEIGHT_DROP_G - 0.1f;
+  refuse(tooLowG, 1);
+  refuse(tooLowG - 0.2f, 2);
+  refuse(40.0f, 3);
+  refuse(41.0f, 4);
+  refuse(MAX_AUTOMATION_WEIGHT_G + 50.0f, 5);
+  --pendingFinalize.scaleConnectionGeneration;  // The scale reconnected since the stop.
+  refuse(35.7f, 6);
+  ++pendingFinalize.scaleConnectionGeneration;
+  refuse(35.7f, 0);
+  CHECK(pendingFinalize.pending && pendingFinalize.tailRefusalsLogged == 3);
+  for (int i = 0; i < 6; ++i) feedDripHold(35.0f);  // The cup nudged after the settle.
+  cancelPendingFinalize("Drip wait test end", 1);
+  Trace trace;
+  CHECK(shot_trace_test::decodeCompleted(trace));
+  CHECK(everyReadingAccounted(trace));
+  std::vector<uint16_t> reasons;
+  for (size_t i = 0; const Event *e = shot_trace_test::find(trace, ScaleProfileEvent::WEIGHT_REJECTED, i); ++i)
+    reasons.push_back(e->b);
+  const auto code = [](DebugCode value) { return static_cast<uint16_t>(value); };
+  CHECK((reasons == std::vector<uint16_t>{
+                        code(DebugCode::SCALE_SAMPLE_REJECTED_RECOVERY),
+                        code(DebugCode::SCALE_SAMPLE_REJECTED_RECOVERY),
+                        code(DebugCode::SCALE_SAMPLE_REJECTED_SLEW),
+                        code(DebugCode::SCALE_SAMPLE_REJECTED_SLEW),
+                        code(DebugCode::SCALE_SAMPLE_REJECTED_RANGE),
+                        code(DebugCode::SCALE_CONNECTED),
+                        code(DebugCode::SCALE_SAMPLE_REJECTED_PRE_CYCLE)}));
+  CHECK(shot_trace_test::count(trace, DebugCode::DRIP_READING_REFUSED) == 2);
+  const Event *low = shot_trace_test::find(trace, DebugCode::DRIP_READING_REFUSED);
+  const Event *high = shot_trace_test::find(trace, DebugCode::DRIP_READING_REFUSED, 1);
+  CHECK(low->argument1() == weightToCentigrams(tooLowG) &&
+        low->argument2() == weightToCentigrams(tooLowG + 0.1f));
+  CHECK(high->argument1() == 4000 && high->argument2() == 3620);  // 35.7 g + 0.5 g.
+  // The settled weight held the yield; the later, lower one lost.
+  const Event *settled = shot_trace_test::find(trace, DebugCode::DRIP_SETTLED);
+  CHECK(settled != nullptr && settled->argument1() == 3570 && settled->argument2() == 3570);
+  const Event *chosen = shot_trace_test::find(trace, DebugCode::SHOT_YIELD_CHOSEN);
+  CHECK(chosen != nullptr && chosen->argument1() == 3500 &&
+        chosen->argument2() == static_cast<int32_t>(YieldRule::SETTLED));
+  CHECK(debugEventExists(DebugCode::DRIP_READING_REFUSED, 4000, 3620));  // Web UI log.
+}
+
+// The yield's rule and the weight it left out, for each way to choose it.
+void trc27_the_trace_names_the_yield_rule() {
+  const auto chosen = [](std::initializer_list<float> readings, int32_t other, YieldRule rule) {
+    startDripHold(false);
+    for (const float weightG : readings) feedDripHold(weightG);
+    CHECK(pendingFinalize.pending && pendingFinalize.dripSettles == 0);
+    cancelPendingFinalize("Drip wait test end", 1);
+    CHECK(debugEventExists(DebugCode::SHOT_YIELD_CHOSEN, other, static_cast<int32_t>(rule)));
+  };
+  chosen({}, INT16_MIN, YieldRule::LAST_BEFORE_STOP);
+  chosen({35.5f, 35.3f}, 3550, YieldRule::LAST_BEFORE_STOP);
+  chosen({35.0f, 35.2f, 35.4f, 35.5f, 35.5f, 35.5f, 35.5f}, 3550, YieldRule::LAST_MEDIAN);
+  chosen({37.0f, 37.0f, 37.0f, 37.0f, 37.0f, 34.6f, 34.6f, 34.6f, 34.6f}, 3460,
+         YieldRule::HIGHEST_MEDIAN);
+  // A hold that ends by itself with a sparse tail takes its highest reading.
+  startDripHold(false);
+  feedDripHold(35.5f);
+  feedDripHold(35.3f);
+  pendingFinalize.dripMaxWaitMs = pendingFinalize.dripDelayMs = 600;
+  pendingShotFinalizeTask();
+  CHECK(!pendingFinalize.pending);
+  CHECK(debugEventExists(DebugCode::SHOT_YIELD_CHOSEN, 3530,
+                         static_cast<int32_t>(YieldRule::HIGHEST_READING)));
+}
+
+// A timed shot decides nothing by weight: its readings count as held, and no
+// flow forecast is noted.
+void trc28_a_timer_only_trace_accounts_for_its_readings() {
+  resetHarness(false, true);
+  reachReadyFromBoot();
+  runtimeConfig.timerOnly = true;
+  const uint32_t rawOnAt = startCycle();
+  for (int i = 1; i <= 5; ++i) publishWeight(0.5f * i, hostMillis + 200);
+  releaseAtPhysicalDuration(rawOnAt, 15000);
+  for (int i = 0; i < 4; ++i) publishWeight(2.5f, hostMillis + 200);
+  runLoopAfter(runtimeConfig.dripMaxWaitMs);
+  Trace trace;
+  CHECK(shot_trace_test::decodeCompleted(trace));
+  CHECK(everyReadingAccounted(trace) && trace.counters.readingsHeld >= 5);
+  CHECK(shot_trace_test::count(trace, DebugCode::SHOT_STOP_FORECAST) == 0);
+}
+
+void trc29_cut_and_drip_events_read_as_sentences() {
+  const auto reads = [](DebugCode code, int32_t argument1, int32_t argument2, const char *text) {
+    DebugEvent event;
+    event.code = code;
+    event.argument1 = argument1;
+    event.argument2 = argument2;
+    char message[DEBUG_EVENT_TEXT_CAPACITY];
+    formatDebugEventMessage(event, message, sizeof(message), "");
+    if (strcmp(message, text) == 0) return true;
+    std::cerr << "  read: " << message << "\n";
+    return false;
+  };
+  CHECK(reads(DebugCode::SHOT_STOP_FORECAST, 1840, 28410,
+              "flow at the stop: 1.84 g/s; predicted stop at 28.4 s"));
+  CHECK(reads(DebugCode::SHOT_STOP_FORECAST, 0, 0,
+              "flow at the stop: 0.00 g/s; no predicted stop"));
+  CHECK(reads(DebugCode::DRIP_SETTLED, 3590, 3610,
+              "drip settled at 35.90g; the yield stays at 36.10g or more"));
+  CHECK(reads(DebugCode::DRIP_READING_REFUSED, 4000, 3620,
+              "post-stop reading 40.00g ignored: above the drip ceiling 36.20g"));
+  CHECK(reads(DebugCode::DRIP_READING_REFUSED, 3300, 3380,
+              "post-stop reading 33.00g ignored: below 33.80g"));
+  CHECK(reads(DebugCode::DRIP_LEARNED, 125, packDripLearned(30, 0),
+              "drip correction now 1.25g, learning speed 30%"));
+  CHECK(reads(DebugCode::DRIP_LEARNED, 125, packDripLearned(100, 2),
+              "drip correction now 1.25g, learning speed 100%; quick start shot 2"));
+  CHECK(reads(DebugCode::DRIP_LEARNED, 125, packDripLearned(30, DRIP_LEARNED_STEP),
+              "drip correction now 1.25g, learning speed 30%; two shots agree on a new drip"));
+  CHECK(reads(DebugCode::SHOT_YIELD_CHOSEN, 3500, static_cast<int32_t>(YieldRule::SETTLED),
+              "yield: settled weight (not used: 35.00g)"));
+  CHECK(reads(DebugCode::SHOT_YIELD_CHOSEN, INT16_MIN, static_cast<int32_t>(YieldRule::NONE),
+              "yield: none"));
+  CHECK(reads(DebugCode::MACHINE_STOP_UNCONFIRMED, 1, 0,
+              "The machine still pours after the stop press: pressing once more"));
+  CHECK(reads(DebugCode::MACHINE_STOP_UNCONFIRMED, 2, 0,
+              "Stop not confirmed: water may still be running"));
 }
 
 void trc11_idle_placement_evidence_reaches_the_next_trace() {
@@ -29848,6 +30035,10 @@ const TestCase testCases[] = {
     {"TRC23", trc23_magic_changes_are_written_back},
     {"TRC24", trc24_a_new_trace_replaces_an_unverified_recovery},
     {"TRC25", trc25_the_web_ui_trace_fixture_is_a_real_trace},
+    {"TRC26", trc26_the_trace_explains_the_drip_wait},
+    {"TRC27", trc27_the_trace_names_the_yield_rule},
+    {"TRC28", trc28_a_timer_only_trace_accounts_for_its_readings},
+    {"TRC29", trc29_cut_and_drip_events_read_as_sentences},
     {"TPW01", tpw01_a_finished_shot_is_saved_once_after_the_shot_and_linked},
     {"TPW02", tpw02_appends_wait_for_the_gate_and_resume_where_they_paused},
     {"TPW03", tpw03_back_to_back_traces_are_both_saved_and_drops_are_counted},

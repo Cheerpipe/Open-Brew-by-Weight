@@ -112,12 +112,14 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
     learning.pendingOutlier = false;
   }
   int16_t jumpCg = 0;
+  int learnedStep = stepConfirmed ? DRIP_LEARNED_STEP : 0;
   if (quickArmed && snapshot.endReason != EndReason::SCALE_THRESHOLD) {
     snapshot.dripLearnNote = DripLearnNote::TARGET_ONLY;
   } else if (observeQuickStart(bbwQuickStart, presetBank, preset->id,
                                {static_cast<int16_t>(neededCg), shotStatisticsEpochNow()},
                                jumpCg)) {
     updatedOffset = static_cast<float>(jumpCg) / 100.0f;
+    learnedStep = quick->count;
     if (quick->count == QUICK_START_SHOTS)
       serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT,
                            quick->state == static_cast<uint8_t>(QuickStartState::APPLIED)
@@ -143,8 +145,8 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
     candidate.revision = 1;
   }
   commitLiveRuntimeConfig(candidate, RUNTIME_PERSIST_REASON_OFFSET);
-  serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT, "New offset pending durable commit: %.2f",
-               static_cast<double>(updatedOffset));
+  addDebugEvent(DebugCategory::SHOT, DebugCode::DRIP_LEARNED, weightToCentigrams(updatedOffset),
+                packDripLearned(nextAlpha, learnedStep));
   return true;
 }
 

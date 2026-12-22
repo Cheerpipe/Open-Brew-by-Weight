@@ -99,6 +99,7 @@ enum : uint16_t {
   SHOT_TRACE_SNAP_SCALE_TARE = 1U << 12,
   SHOT_TRACE_SNAP_LA_MARZOCCO_CONNECTED = 1U << 13,
   SHOT_TRACE_SNAP_RSSI_VALID = 1U << 14,
+  SHOT_TRACE_SNAP_TOUCH_BACKUP = 1U << 15,  // Known only with a cutLeadMs.
 };
 
 // Rejected readings by reason: the five SCALE_SAMPLE_REJECTED_* codes, other.
@@ -170,7 +171,7 @@ struct ShotTraceSnapshot {
   uint16_t dripMinWaitMs;
   uint16_t dripSettleMs;
   uint16_t dripMaxWaitMs;
-  uint16_t reserved;
+  uint16_t cutLeadMs;  // Scale lag plus stop latency; 0: an older record
 };
 
 struct ShotTraceCounters {
