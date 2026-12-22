@@ -113,7 +113,7 @@
         spoken(on).includes('Reference pace starts') === !!x.compact)
       throw new Error('With Brew by weight on, the graph keeps its Max line and summary ' + kind);
     if (off.includes('rvMax') || off.includes('>Max ') || spoken(off) !==
-        'Without Brew by weight, you stop the shot yourself. If you forget, it ends at 60 seconds.')
+        'Without Brew by weight, you stop the shot yourself.')
       throw new Error('With Brew by weight off, the graph must not show or tell a limit it lacks ' + kind);
     const same = on.replace(spoken(on), spoken(off)).replace('class="rvCut"', 'class="rvCut off"')
       .replace(/<path class="rvMax"[^>]*>/, '').replace(/<text [^>]*>Max 50 s<\/text>/, '');

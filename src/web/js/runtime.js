@@ -4878,7 +4878,9 @@ function guardRuleRows(m) {
         "guardManual",
         "g-manual",
         __WEBUI_TEXT__("home.rule_manual"),
-        __WEBUI_HTML__("home.rule_manual_hint"),
+        homeFrame?.status.machineType === "momentary"
+          ? __WEBUI_HTML__("home.rule_manual_switch_hint")
+          : __WEBUI_HTML__("home.rule_manual_hint"),
       ),
     ];
   if (!m.fast && !m.slow)

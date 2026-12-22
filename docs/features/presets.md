@@ -42,11 +42,12 @@ for each weight it can stop at:
   shots too** below it; with only fast shots extended, it reads
   **From 27 s · Stops at 36 g** and **On recipe until 36 s · slower shots too**.
 - A Fixed preset shows its target and **Every shot stops at 36 g.**
-- **Manual** reads **You end every shot**. The controller only times the shot.
-  Any shot still running at 60 seconds ends there, even one you meant to run
-  longer. If your machine has a brew button, don't count on that limit. Without a
-  scale, for example, the controller may not know that the machine is brewing, so
-  [it can't end the shot](../settings/momentary.md#stopping-and-time-limits).
+- **Manual** reads **You end every shot**. The controller times the shot but
+  doesn't stop it at your target. Any shot still running at 60 seconds ends there,
+  even one you meant to run longer. If your machine has a brew button and no
+  [brew sensor](../settings/momentary.md#stopping-and-time-limits), that limit only
+  works with a scale. Without a scale, the controller can't be sure that the machine
+  is brewing, so always stop the shot yourself.
 
 Tap the arrow under these lines to open a small chart, and tap it again to
 fold the chart away. Manual has no arrow, because it has no cut line. The chart shows
