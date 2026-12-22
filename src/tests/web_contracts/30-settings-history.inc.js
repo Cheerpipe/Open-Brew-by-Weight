@@ -1743,7 +1743,7 @@ if (!statsSection ||
   if (fills() !== 3 || zones() !== '20%/1/Fast,40%/2/On recipe,40%/2/Slow' ||
       !histPlot.innerHTML.includes('<div class="statsDensZones"><span>') ||
       ticks.join() !== 'Window start,Window end,−5 s,+5 s' || tickMax !== 22 ||
-      !cutRoot.innerHTML.includes('No shot in this view') ||
+      !cutRoot.innerHTML.includes('No shot in this view stopped by weight') ||
       cutRoot.innerHTML.includes('Active preset') || global.sentOps.length !== 1) {
     throw new Error('All presets must share out every shot by its own verdict against its own window');
   }

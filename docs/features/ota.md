@@ -38,14 +38,14 @@ back. The La Marzocco cloud connection also stays up, so power state and
 machine commands keep working until the controller restarts into the new
 firmware.
 
-When you choose **Flash and restart**, a screen with a countdown takes over
-while the controller restarts. You don't need to do anything: as soon as the
-new firmware answers, the page opens Home by itself, and a card there tells you
-how the update went. In compatibility mode, which has no Home, the card appears
-on Admin. If the countdown runs out, the page keeps checking; a new firmware
-that can't start is replaced by the previous version on its own, which takes a
-little longer. If a shot is pouring, the screen says so and the restart waits
-until it ends.
+When you choose **Install and restart**, the page counts down while the
+controller restarts. If a shot is running, the restart waits until it ends. You
+don't need to do anything, because the page opens Home as soon as the new
+firmware answers and a card there tells you how the update went. In compatibility
+mode, which has no Home, the card appears on Admin.
+
+If the countdown runs out, the page keeps checking. A new version that can't start
+is replaced by the previous one, which takes a little longer.
 
 The result card stays until you close it with its **×**, and the next update
 starts over. Each phone and browser keeps its own answer, so closing the card
@@ -122,9 +122,11 @@ yourself; you do not need to compile to update. Never select a `-full.bin`
 file: it is only for [installing over USB](../INSTALL_RELEASE.md#which-file-do-you-need),
 and the page refuses it before uploading anything.
 
-Choose **Upload and verify** and, once verification succeeds, select **Flash and restart**. The page then waits for the restart and
-returns to Home with the result. The controller IP is shown on the
-Admin page; when using its SoftAP it is always `192.168.4.1`.
+Choose **Upload and verify**, and when the check finishes, choose **Install and
+restart**. The page waits for the restart and returns to Home with the result.
+
+You can see the controller's IP address in Admin. On the controller's own setup
+network, it's always `192.168.4.1`.
 
 ### Command line (CLI)
 

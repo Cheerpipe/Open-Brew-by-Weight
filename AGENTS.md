@@ -202,9 +202,16 @@ You are the writer. What the user says about a text is information to work
 from, never the text itself, unless they ask for their exact words.
 
 Follow the workflow in [Writing for people](docs/UX_WRITING.md): it says who
-reads each text, at what moment, and what to check before you finish. The Web
-contracts also catch semicolons, stiff phrases and sentences that run too long.
-Fix the text, never the check.
+reads each text, at what moment, and what to check before you finish.
+`scripts/check_writing.py` catches semicolons, stiff phrases and sentences that
+run too long, in the Web UI, the README and the user guides. Every gate runs it
+on the README and on each guide paragraph you change. Fix the text, never the
+check.
+
+A change to these texts isn't finished without the
+[text report](docs/UX_WRITING.md#10-report-what-changed): who reads it and when,
+every text before and after, and each fact you removed and why. Put it in your
+final reply and in the pull request. Only fixing a typo doesn't need one.
 
 ### Decide what to say
 
@@ -239,13 +246,40 @@ Write the answer and stop.
 
 ### Make it sound natural
 
-- Give each sentence one idea. If it needs a semicolon, a parenthesis or a
-  second colon, split it or cut it.
-- Talk to the reader as "you", with active verbs and contractions.
-- State a consequence outright, right where it matters: "Your next shot will
-  be blocked."
-- Avoid stock patterns such as "On: … Off: …", and fillers such as "on its
-  own", "simply" and "at any time".
+Before you keep a text, ask three questions as someone who has never seen this
+project:
+
+1. **Have I met every word?** At each noun, ask where this reader already met it.
+   If the answer is "in another section" or "in the code", say the thing itself.
+   "The 60 s limit" only makes sense to us. "It stops at 60 seconds" makes sense
+   to anyone.
+2. **Can I picture what happens to my coffee?** Start from the taste, the shot or
+   the problem that brings someone here, then say which way to move the setting.
+   Make the subject "you", your shot or your machine. Mention the controller only
+   when it matters who does it.
+3. **Would I say this aloud to a friend?** Join ideas that belong together with
+   "and", "so", "because", "if" or "when". A row of short sentences sounds as
+   robotic as a long one full of commas, and so does the same pattern in every
+   hint.
+
+Then check it against its neighbors:
+
+- Read it beside its label and the texts around it. Write only what they don't
+  say, and nothing if they say it all.
+- Find the other texts about the same action. Someone who reads both must reach
+  the same conclusion, and the more destructive action needs the stronger word.
+- Prove every "always", "never" and "every". If you know an exception, write the
+  ordinary truth.
+- Put first what stops the reader first, such as a machine, a scale or the
+  companion they need.
+- An error names something the reader can do, or says how long to wait.
+- Replace each "it", "this" or "that" with its noun as you read. If the sentence
+  turns false or silly, the reader is lost too. Squeezing two sentences into one
+  is how this usually happens.
+
+Use active verbs and contractions, and state a consequence outright: "Your next
+shot will be blocked." If a sentence needs a semicolon, a parenthesis, a second
+colon or a third comma, say it another way.
 
 ### Use one word for each thing
 
@@ -287,6 +321,7 @@ rinses, name both.
 | --- | --- | --- |
 | Not paired yet. The Web UI opens here once this companion is paired with the controller, which protects your password and sign-in on your network. | Pair the companion with your controller to open the Web UI here. | The screen shows the state, and the reason doesn't help anyone pair. |
 | Connected, but La Marzocco asks the account to accept its latest terms; accept them in the La Marzocco app or on the controller | La Marzocco has new terms. Accept them in its app to continue. | The problem and the next step, one sentence each. |
+| Stops the shot at your target yield. With this off, you stop it yourself, and the 60 s limit still applies. | Stops the shot when it reaches your target yield. If you turn this off you'll stop each shot yourself, and the controller only steps in if one reaches 60 seconds. | It's chopped into pieces and names a limit nobody has explained. |
 | No scale connected. Your next start is blocked once with a warning; start again to brew manually. | No scale connected. Your next shot will be blocked. Start it again to brew manually. | "Start" isn't a thing people know. The consequence gets its own sentence. |
 | Master switch that enables or disables Bluetooth connections to scales. When disabled, scale discovery stops and any connected scale disconnects. | Turn this off to brew without a scale. Shots won't stop by weight. | It describes the coffee, not the radio. |
 | Shot history could not be cleared. Check Diagnostic → NVS for capacity and the last storage error. | Couldn't clear your shots. Try again, and check Diagnostic if it keeps failing. | It starts with something the reader can do. |

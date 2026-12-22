@@ -13,7 +13,9 @@ Web UI footer.
 - **Clearer texts everywhere:** the Web UI now says what happens to your coffee
   and what to do next, in fewer words. Some names changed. **Device password** is
   now **Controller password**, and shots can end with **Safety stop** or **Scale
-  touched** instead of Relay safety or Sustained weight. Shot exports and the API's
+  touched** instead of Relay safety or Sustained weight. **Stop time if the scale
+  drops** is now **Stop time if the scale disconnects**, and temporary changes last
+  with **No limit** instead of Keep. Shot exports and the API's
   messages use the new wording too. The API's reason codes stay the same.
 
 ## 2.6.0 — 2026-12-21

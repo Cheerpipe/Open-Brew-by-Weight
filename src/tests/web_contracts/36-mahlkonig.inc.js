@@ -33,7 +33,7 @@
   assert.match(integrations, /id="integrationMahlkonig" type="checkbox" role="switch"\s*\/?>/);
   const note = errorCatalog['admin.integration_gbs_note'];
   for (const words of ['Not tested with a real grinder', 'at your own risk', 'works without the companion',
-    'E65W, E65T, E80W and E80T need it'])
+    'E65W, E65T, E80W and E80T work best with it'])
     assert.ok(note.includes(words), 'the note says: ' + words);
   assert.ok(integrations.includes(note) && integrations.includes('gbsBadge'));
   assert.match(integrations,

@@ -23,3 +23,14 @@
 - HIL/manual evidence required or not applicable:
 - Pending manual validations:
 - Documentation/ADR changes:
+
+## Texts people read
+
+Fill this in if the Web UI, the README or a user guide changed. See
+[the text report](../docs/UX_WRITING.md#10-report-what-changed).
+
+- Reader and moment:
+- Before and after (table):
+- Facts removed, why, and where they live now:
+- Checked, and what you couldn't check:
+- Waiting for the maintainer's approval:

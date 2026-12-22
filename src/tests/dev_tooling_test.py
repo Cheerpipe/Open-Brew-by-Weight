@@ -64,6 +64,41 @@ with tempfile.TemporaryDirectory(prefix="openbrewbyweight-docs-") as temporary:
         assert all('libraries/EspressoScaleBLE/README.md:' in error for error in errors)
 
 
+# The writing check reads the whole README, and in a guide only what changed.
+writing = runpy.run_path(str(ROOT / "scripts/check_writing.py"))
+assert writing["problems"]("Couldn't save the preset. Try again after a power cycle.") == []
+for bad in ("Busy; nothing was saved.", "On: keeps a copy. Off: it doesn't.", "Could not save.",
+            "It must be at least (", "Wait for the cycle to end.", "Enter the device password.",
+            "word " * 31, "One. Two. Three. Four. Five. Six.",
+            "Not tared. Lift it. Put it back.", "The 60 s limit still applies."):
+    assert writing["problems"](bad), bad
+assert writing["screen_problems"]("Turn this off if you swap cups during a shot.") == []
+assert writing["screen_problems"]("a" * 251)
+with tempfile.TemporaryDirectory(prefix="openbrewbyweight-writing-") as temporary:
+    fixture = Path(temporary).resolve()
+    (fixture / "docs").mkdir()
+    readme, guide, developer = (fixture / name for name in
+                                ("README.md", "docs/guide.md", "docs/developer.md"))
+    readme.write_text("# Home\n[guide](docs/guide.md#top)\n```sh\na; b\n```\n"
+                      "## Development\nOld; text. [more](docs/developer.md)\n")
+    guide.write_text("# Top\nAn old; paragraph.\n")
+    developer.write_text("Not; a guide.\n")
+    for git_args in (["init", "-q"], ["add", "."],
+                     ["-c", "user.name=t", "-c", "user.email=t@example.org",
+                      "-c", "commit.gpgsign=false", "commit", "-qm", "base"]):
+        subprocess.run(["git", *git_args], cwd=fixture, check=True)
+    check = writing["guide_problems"]
+    with patch.dict(check.__globals__, ROOT=fixture):
+        assert check() == [], check()
+        developer.write_text("Still; not a guide.\n")
+        guide.write_text("# Top\nAn old;\nparagraph.\n\n- A new; `x; y` item.\n\n"
+                         "| `a;b` | A cell; here. |\n")
+        assert [error.split(": ")[0] for error in check()] == [
+            "docs/guide.md:5", "docs/guide.md:7"], check()
+        readme.write_text(readme.read_text().replace("# Home", "# Home; sweet"))
+        assert check()[0].startswith("README.md:1: has a semicolon"), check()
+
+
 def run(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run([str(DEV), "--verbosity", "compact", *args],
                           cwd=ROOT, text=True, capture_output=True)

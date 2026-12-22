@@ -408,7 +408,7 @@
   cards.set('obbwCard:never:cleanReminder', '1');
   assert.ok(!reminder(cleanAt(utc - 9 * day)), 'Don\'t show again turns it off in this browser');
   cards.delete('obbwCard:never:cleanReminder');
-  assert.ok(codeIncludes(viewJs.home, 'R.closeCard(card,"Hidden until tomorrow.",()=>R.dismissCard(key,card.dataset.day),()=>R.dismissCard(key,before),["cleanReminder","Cleaning reminders are off in this browser. To turn them off everywhere, go to Admin → Maintenance."]') &&
+  assert.ok(codeIncludes(viewJs.home, 'R.closeCard(card,"Hidden until tomorrow.",()=>R.dismissCard(key,card.dataset.day),()=>R.dismissCard(key,before),["cleanReminder","Cleaning reminders are off in this browser. You can turn them off everywhere in Admin → Maintenance."]') &&
       codeIncludes(rawPartialHtml.home, 'href="/admin#maintenancePanel"'),
       'The reminder closes until tomorrow and sends to Admin → Maintenance');
   assert.ok(codeIncludes(rawPartialHtml.home, 'href="/settings#recipeSettings"') &&
