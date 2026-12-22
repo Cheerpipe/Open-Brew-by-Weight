@@ -3,8 +3,8 @@
 // Drip quick start: right after the drip is set (or in a preset without
 // history), the next three learning-eligible shots set the drip at once: the
 // first to what it needed, the second to the mean of both, and the third to
-// the median when they agree within QUICK_START_SPREAD_CG; otherwise normal
-// learning carries on. The record lives in its own NVS key, outside the
+// the median of the three, so one odd shot never decides. Normal learning
+// carries on from there. The record lives in its own NVS key, outside the
 // settings blob; an absent record (fresh install, factory reset) arms every
 // preset still at its starting drip.
 
@@ -23,6 +23,8 @@
 namespace openbrewbyweight {
 
 constexpr uint8_t QUICK_START_SHOTS = 3;
+// Shots farther apart than this are reported as varied (DISAGREED); the drip is
+// their median either way.
 constexpr int16_t QUICK_START_SPREAD_CG = 40;
 constexpr uint32_t QUICK_START_MAGIC = 0x51535442;  // "BTSQ"
 constexpr uint16_t QUICK_START_VERSION = 1;
@@ -156,8 +158,7 @@ struct QuickStartObservation {
 
 // Records one observation of an armed preset and returns true; jumpCg becomes
 // the drip to use next instead of the EWMA step: the observation itself, the
-// mean of two, then the median of three that agree. It stays as it was when
-// the third disagrees.
+// mean of two, then the median of three.
 inline bool observeQuickStart(QuickStartRecord &record, const ShotPresetBank &bank,
                               uint8_t presetId, QuickStartObservation observation,
                               int16_t &jumpCg) {
@@ -176,13 +177,10 @@ inline bool observeQuickStart(QuickStartRecord &record, const ShotPresetBank &ba
   const int16_t lo = o[0] < o[1] ? (o[0] < o[2] ? o[0] : o[2]) : (o[1] < o[2] ? o[1] : o[2]);
   const int16_t hi = o[0] > o[1] ? (o[0] > o[2] ? o[0] : o[2]) : (o[1] > o[2] ? o[1] : o[2]);
   entry->quickAtId = observation.recordId;
-  if (hi - lo > QUICK_START_SPREAD_CG) {
-    entry->state = static_cast<uint8_t>(QuickStartState::DISAGREED);
-    return true;
-  }
   jumpCg = clampDrip(o[0] + o[1] + o[2] - lo - hi);
   entry->quickCg = jumpCg;
-  entry->state = static_cast<uint8_t>(QuickStartState::APPLIED);
+  entry->state = static_cast<uint8_t>(hi - lo > QUICK_START_SPREAD_CG ? QuickStartState::DISAGREED
+                                                                      : QuickStartState::APPLIED);
   return true;
 }
 

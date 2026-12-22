@@ -196,8 +196,9 @@ factory restore, or a fresh install, never a recipe-only restore; persisted in N
 the raw observations of the next three learning shots stopped at the target
 (SCALE_THRESHOLD); raised or lowered cuts take the EWMA step but are not
 counted. Each one sets the offset instead of the EWMA step: the first to its own
-observation, the second to the mean of both, and the third to the median when
-max − min ≤ 0.40 g; otherwise the third takes the EWMA step. The outlier gate
+observation, the second to the mean of both, and the third to the median of the
+three. It ends `applied` when max − min ≤ 0.40 g and `disagreed` otherwise, which
+only changes what the chart says. The outlier gate
 is out while a quick start is armed, so it never holds one of the three. An
 absent or unreadable record arms, at boot, the brew-by-weight presets whose
 offset is still at its baseline; a learned offset stays. A preset with no
