@@ -187,7 +187,7 @@ the most the drip can have added since, plus 0.5 g. That drip is the flow
 estimate at the stop, held for 1 s and then fading with a 1 s time constant.
 Until the ring first fills, the trusted weight is the last accepted in-shot
 reading, aged from one cut lead (τ) before it; afterwards it is the ring's
-highest median, aged from its middle sample. Each settle brings it back to the
+highest median, aged from its middle sample. A settle brings it back to the
 median or the floor, whichever is higher, so a press let go before the settle no
 longer raises the ceiling and a cup nudged down can spring back. Taking a load off
 also brings the settle test back to the floor, so the drips that follow restart
@@ -196,6 +196,9 @@ accepted readings, the load test counts only half of the drip in between,
 because a refused load comes back as soon as the full drip could explain it.
 Once the hold has noted a settle, the ceiling is that weight plus 0.5 g alone,
 whatever the flow estimate: the press of a hand taking the cup is not drip.
+Later settles can lower it but never raise it, so a slow press or a drifting
+scale adds 0.5 g at most. In the 62 recordings that settled and kept being
+weighed, the drips added 0.2 g at most after the first settle.
 Before that, the flow estimate counts only when it describes the flow at the
 stop: valid, between the 0.3 g/s prediction minimum and the 4 g/s clamp, no
 channeling, a full 3 s estimator window after the first drop, and a last accepted

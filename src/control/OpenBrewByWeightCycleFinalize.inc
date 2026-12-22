@@ -847,7 +847,9 @@ void pendingShotFinalizeTask() {
         fmaxf(pendingFinalize.dripSettleG,
               fminf(pendingFinalize.tailFloorG, postStopYield(pendingFinalize, NAN).weightG));
     // From here the ceiling forgets a press that was let go before the settle.
-    pendingFinalize.tailSettledG = fmaxf(pendingFinalize.tailFloorG, pendingFinalize.tailMedianG);
+    pendingFinalize.tailSettledG =
+        fminf(pendingFinalize.tailSettledG,
+              fmaxf(pendingFinalize.tailFloorG, pendingFinalize.tailMedianG));
     addDebugEvent(DebugCategory::SHOT, DebugCode::DRIP_SETTLED,
                   weightToCentigrams(pendingFinalize.tailMedianG),
                   weightToCentigrams(pendingFinalize.dripSettleG));

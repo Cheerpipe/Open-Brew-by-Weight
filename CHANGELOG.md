@@ -64,6 +64,9 @@ Web UI footer.
 - **A scale that reconnects isn't a lifted cup:** if the scale dropped out and came back
   during the last drips, the log and the shot's note said that you lifted the cup. Now
   they name the scale.
+- **Leaning on the scale slowly no longer adds coffee:** if you pressed little by little
+  before you lifted the cup, or the scale drifted up, all of it was saved as yield, up
+  to 2 g too much. Once the weight has settled, now it can only grow by half a gram.
 - **Something resting on the scale for a few seconds is no longer coffee:** if you put
   a spoon or a finger there during the last drips and take it away, the shot saves
   what's in the cup.
