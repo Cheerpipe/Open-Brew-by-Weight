@@ -22505,6 +22505,8 @@ void lt05_late_start_zero_keeps_the_coffee_already_weighed() {
   CHECK(debugEventExists(DebugCode::SCALE_LATE_TARE_RECOGNIZED));
   CHECK(session.softwareZeroG == -keptG);
   CHECK(fabsf(session.lastAcceptedWeightG - (keptG + 0.2f)) < 0.01f);
+  // The curve is cut where the zero moved, instead of joining both sides.
+  CHECK(shotCurveBreakBefore(shotCurveSampler, shotCurveSampler.count - 1U));
   CHECK(session.weightControlState == WeightControlState::ACTIVE);
   CHECK(session.firstDropMs == firstDropMs);
 
@@ -24656,6 +24658,7 @@ void startDripHold(bool bullseyeEligible) {
   session.scaleBaselineReady = true;
   endBbwProtectionForTests();
   publishControlRamp(1.0f, 30.0f, 0.5f, 100, 10);
+  runtimeConfig.dripSettleMs = 0;  // Saved during the shot: it waits for the next one.
   schedulePendingShotFinalize(EndReason::SCALE_THRESHOLD, 30000);
   session.active = false;
   pendingFinalize.bullseyeEligible = bullseyeEligible;
@@ -26946,6 +26949,15 @@ void home01_stream_lifecycle_uses_canonical_final_record() {
   CHECK(status.homeCycle.durationMs == 14010);
   CHECK(status.shotCurve.count == 3);
   CHECK(curvePoint(status.shotCurve, 2).atMs == 15000);
+  setScaleConnected(true);
+  publishControlStatus();
+  copyControlStatus(status);
+  CHECK(status.homeCycle.weightValid);
+  // A silent scale leaves Home without a yield until it reports again.
+  hostMillis = start + 15000 + MAX_AUTOMATION_WEIGHT_AGE_MS + 1;
+  publishControlStatus();
+  copyControlStatus(status);
+  CHECK(status.homePending && !status.homeCycle.weightValid);
   hostMillis = start + 17010;
   pendingShotFinalizeTask();
   publishControlStatus();

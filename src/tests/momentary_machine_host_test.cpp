@@ -1654,6 +1654,26 @@ void t_firmware_cut_settles_off_through_a_short_shot_finalize() {
   CHECK(!pendingFinalize.pending);  // The bad shot was stored on the way.
 }
 
+// The first reading of an empty scale ends the drip wait, before the cup counts as removed.
+void t_unload_in_the_drip_wait_disarms_the_settled_stop() {
+  resetMomentaryHarness();
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS + 1);
+  seedPresentCup();
+  shortPress(150);
+  confirmEspressoFlow();
+  session.startedWithScale = true;
+  shot.automaticBrew = true;
+  CHECK(finalizeCycle(EndReason::SCALE_THRESHOLD, StopperState::READY));
+  CHECK(pendingFinalize.pending && momentarySettledWeightCutArmed);
+  // Seen empty before the cup, on a settled zero.
+  cupPresence.emptyAnchorG = 0.0f;
+  cupPresence.referenceUncertain = false;
+  cupPresence.weight.pendingId = 0;
+  dripQueuedWeight(0.0f, 50);
+  CHECK(!pendingFinalize.pending && cupPresenceState() == CupPresenceState::PRESENT);
+  CHECK(!momentarySettledWeightCutArmed);
+}
+
 void t_firmware_cut_stale_weight_stays_idle_unconfirmed() {
   resetMomentaryHarness();
   runLoopAfter(ACTIVATOR_DEBOUNCE_MS + 1);
@@ -2781,6 +2801,19 @@ void t_press_after_a_missed_stop_stops_once() {
   }
 }
 
+// Once the stop is done, the next press is a new shot, not part of the stop.
+void t_press_past_the_stop_window_starts_a_shot() {
+  resetMomentaryHarness();
+  ButtonMachine machine;
+  machine.dripMs = 20.0f;
+  startBrewing(machine);
+  cutByWeight();
+  machine.run(2000);
+  machine.press();
+  machine.run(1000);
+  CHECK(machine.contacts == 3 && machine.pump && session.active);
+}
+
 // Coffee that keeps dripping, or a hand on the cup, is not a missed stop.
 void t_drip_and_touches_never_press_again() {
   enum { DRIP, LATE_DROPS, TAPS, LEANING };
@@ -2904,6 +2937,7 @@ const TestCase kTests[] = {
     {"SS02", t_web_stop_after_a_press_sends_nothing},
     {"SS03", t_missed_stop_is_retried_once_then_warns},
     {"SS09", t_press_after_a_missed_stop_stops_once},
+    {"SS10", t_press_past_the_stop_window_starts_a_shot},
     {"SS04", t_drip_and_touches_never_press_again},
     {"SS05", t_next_shot_after_a_stop_by_hand_is_tracked},
     {"SS06", t_press_right_after_a_rinse_does_not_restart_it},
@@ -2942,6 +2976,7 @@ const TestCase kTests[] = {
     {"P25I6", t_cup_removed_event_settles_idle_unconfirmed_after_stop},
     {"P25J", t_firmware_cut_settles_off_after_drip},
     {"P25K", t_firmware_cut_settles_off_through_a_short_shot_finalize},
+    {"P25L", t_unload_in_the_drip_wait_disarms_the_settled_stop},
     {"P25L", t_firmware_cut_stale_weight_stays_idle_unconfirmed},
     {"P25M", t_gusher_flow_confirms_running},
     {"P25D", t_override_sets_inferred_idle_and_brewing_without_pulse},
