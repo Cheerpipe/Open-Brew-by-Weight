@@ -258,7 +258,9 @@ constexpr bool machineConfirmBackflush(uint32_t) { return false; }
 #if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 2
 inline bool machineCleaningWater() { return reedOn; }
 inline bool machineCleaningStopPress() {
-  return !momentaryPhysicalOn && emitFirmwareStopPulse();
+  if (momentaryPhysicalOn || !emitFirmwareStopPulse()) return false;
+  clearMomentaryStopPulse();  // The cleaning confirms its own stop.
+  return true;
 }
 inline uint32_t machineCleaningSensorWaitMs() {
   return runtimeStopPulseMs(runtimeConfig) + runtimeReedConfirmTimeoutMs(runtimeConfig);

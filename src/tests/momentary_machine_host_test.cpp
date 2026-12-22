@@ -141,6 +141,8 @@ void resetMomentaryHarness() {
   machineOnActivatorReady();
   machineSetActivatorDriveAllowed(true);
   machineNoteActivatorReleased();
+  clearMomentaryStopPulse();
+  momentaryOrphanRun = false;
 #if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 1
   momentaryInferredState = MachineRunState::IDLE;
   momentarySawScale = false;
@@ -148,10 +150,8 @@ void resetMomentaryHarness() {
   momentaryHadEspressoConfirm = false;
   momentarySawEspresso = false;
   momentaryStopAwaitingAck = false;
-  momentaryStopRetryPending = false;
   momentaryStartAwaitingAck = false;
   momentaryStartBaselineSinceMs = 0;
-  momentaryOrphanRun = false;
   momentaryStaleSinceMs = 0;
   momentaryLowFlowSinceMs = 0;
   momentaryRisingSinceMs = 0;
@@ -2284,8 +2284,12 @@ void t_reed_stop_timeout_confirms_actual_on() {
   pressDown();
   CHECK(machineRunState() == MachineRunState::IDLE_UNCONFIRMED);
   runLoopAfter(250);
-  CHECK(machineRunState() == MachineRunState::RUNNING);
+  // The press didn't stop it: still running, and Home warns.
+  CHECK(machineRunState() == MachineRunState::UNKNOWN);
+  CHECK(machineIsRunning() && machineStopUnconfirmed());
   CHECK(reedIsOn());
+  setRawReed(false);
+  CHECK(machineRunState() == MachineRunState::IDLE && !machineStopUnconfirmed());
 }
 
 void t_reed_outside_assumed_follows_reed() {
@@ -2595,6 +2599,264 @@ void t_full_mode_held_button_stays_open_after_hard_limit() {
   CHECK(getRelaySafetySnapshot().closed);
 }
 
+// A machine with one button, seen from outside: each relay contact it notices
+// toggles the pump, when it closes or opens as Start/stop on says. Coffee keeps
+// dripping after a stop, and the reed follows the pump with a lag.
+struct ButtonMachine {
+  uint32_t missedContacts = 0;  // Contacts from now on that it doesn't notice.
+  uint32_t reedLagMs = 0;
+  float dripMs = 600.0f;  // How slowly the coffee past the pump reaches the cup.
+  bool pump = false, contact = false;
+  uint32_t contacts = 0, pumpChangedAtMs = 0, readAtMs = 0;
+  float waterG = 0.0f, cupG = 0.0f;  // Past the pump, and in the cup.
+
+  void step(bool pressed, bool scaleReads = true) {
+    hostPinLevel[ACTIVATOR_GPIO] = pressed ? ACTIVATOR_ACTIVE_LEVEL : !ACTIVATOR_ACTIVE_LEVEL;
+#if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 2
+    if (elapsedMs(pumpChangedAtMs) >= reedLagMs)
+      hostPinLevel[REED_GPIO] = pump ? REED_ACTIVE_LEVEL : !REED_ACTIVE_LEVEL;
+#endif
+    if (pump) waterG += 0.018f;  // 1.8 g/s
+    const float dropG = waterG * 10.0f / dripMs;
+    waterG -= dropG;
+    cupG += dropG;
+    if (scaleReads && elapsedMs(readAtMs) >= 100) {
+      readAtMs = hostMillis;
+      currentWeight = roundf(cupG * 10.0f) / 10.0f;
+      currentWeightReceivedAtMs = hostMillis;
+      ++currentWeightSequence;
+    }
+    runLoopAfter(10);
+    const bool closed = getRelaySafetySnapshot().closed;
+    if (closed && !contact) ++contacts;
+    if (closed != contact && closed == runtimeConfig.momentaryStartOnPress) {
+      if (missedContacts > 0) --missedContacts;
+      else pump = !pump, pumpChangedAtMs = hostMillis;
+    }
+    contact = closed;
+  }
+  void run(uint32_t ms) {
+    for (uint32_t t = 0; t < ms; t += 10) step(false);
+  }
+  void press(uint32_t ms = 150) {
+    for (uint32_t t = 0; t < ms; t += 10) step(true);
+  }
+};
+
+// Starts a shot with a press and lets it brew for 12 s.
+void startBrewing(ButtonMachine &machine) {
+  machine.run(300);
+  machine.press();
+  machine.run(12000);
+  CHECK(machine.pump && session.active);
+  CHECK(machineRunState() == MachineRunState::RUNNING);
+}
+
+void webStop() {
+  WebCommand stop;
+  stop.type = WebCommandType::STOP;
+  processWebCommand(stop);
+}
+
+void cutByWeight() { CHECK(finalizeCycle(EndReason::SCALE_THRESHOLD, StopperState::READY)); }
+
+// Someone stops the shot by hand just as the controller does. The machine
+// must see one contact, and the next press must be a tracked shot.
+// The slowest reed goes with a cup that stops dripping at once.
+void checkSecondStop(uint32_t afterMs, uint32_t heldMs, bool startOnPress, uint32_t reedLagMs) {
+  resetMomentaryHarness();
+  runtimeConfig.momentaryStartOnPress = startOnPress;
+  ButtonMachine machine;
+  if (reedLagMs > 1000) machine.dripMs = 20.0f;
+  startBrewing(machine);
+  machine.reedLagMs = reedLagMs;
+  cutByWeight();
+  machine.run(afterMs);
+  if (heldMs == 0) webStop();
+  else machine.press(heldMs);
+  machine.run(6000);
+  CHECK(machine.contacts == 2 && !machine.pump);
+  CHECK(!machineIsRunning() && !session.active && !machineStopUnconfirmed());
+  machine.reedLagMs = 0;
+  machine.press();
+  machine.run(1000);
+  CHECK(machine.contacts == 3 && machine.pump && session.active);
+}
+
+void t_second_stop_never_restarts_the_machine() {
+  for (const uint32_t reedLagMs : {0U, 500U, 1200U})
+    for (const uint32_t heldMs : {0U, 150U, 1500U, 7000U})  // 0 = a Web stop.
+      for (const bool startOnPress : {true, false})
+        for (uint32_t afterMs = 0; afterMs <= 1500; afterMs += 100) {
+          const int failuresBefore = failures;
+          checkSecondStop(afterMs, heldMs, startOnPress, reedLagMs);
+          if (failures == failuresBefore) continue;
+          std::cerr << "  stop " << afterMs << " ms after the cut, held " << heldMs
+                    << " ms, on press " << startOnPress << ", reed lag " << reedLagMs << " ms\n";
+        }
+}
+
+void t_web_stop_after_a_press_sends_nothing() {
+  resetMomentaryHarness();
+  ButtonMachine machine;
+  startBrewing(machine);
+  machine.press();
+  machine.run(500);
+  webStop();
+  machine.run(6000);
+  CHECK(machine.contacts == 2 && !machine.pump && !machineIsRunning());
+
+  // The finger made the controller's own stop press last longer.
+  resetMomentaryHarness();
+  ButtonMachine held;
+  startBrewing(held);
+  cutByWeight();
+  held.press(1400);
+  held.run(400);
+  webStop();
+  held.run(6000);
+  CHECK(held.contacts == 2 && !held.pump && !machineIsRunning());
+}
+
+void t_missed_stop_is_retried_once_then_warns() {
+  for (const uint32_t missed : {1U, 2U}) {
+    for (const bool pressEndsIt : {true, false}) {
+      resetMomentaryHarness();
+      ButtonMachine machine;
+      startBrewing(machine);
+      machine.missedContacts = missed;
+      cutByWeight();
+      machine.run(20000);
+      CHECK(machine.contacts == 3);  // The start, the stop and one more.
+      CHECK(machine.pump == (missed == 2) && machineStopUnconfirmed() == (missed == 2));
+      CHECK(machineIsRunning() == (missed == 2));
+      if (missed == 1) continue;
+      CHECK(machineRunState() == MachineRunState::UNKNOWN);
+      if (pressEndsIt) machine.press();
+      else webStop();
+      machine.run(6000);
+      CHECK(machine.contacts == 4 && !machine.pump && !session.active);
+      CHECK(!machineIsRunning() && !machineStopUnconfirmed());
+    }
+  }
+}
+
+// Someone reaches for the button after a stop the machine missed. Early, the
+// controller's own second press waits for the finger. Later theirs is the stop,
+// though without a sensor it reads as a new shot, which its time limit ends.
+void t_press_after_a_missed_stop_stops_once() {
+  for (const uint32_t afterMs : {500U, 2500U}) {
+    for (const uint32_t heldMs : {150U, 6000U}) {
+      resetMomentaryHarness();
+      ButtonMachine machine;
+      machine.dripMs = 2000.0f;
+      startBrewing(machine);
+      machine.missedContacts = 1;
+      cutByWeight();
+      machine.run(afterMs);
+      machine.press(heldMs);
+      machine.run(12000);
+      CHECK(machine.contacts == 3 && !machine.pump);
+      if (OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 1 && afterMs > MOMENTARY_STOP_ACK_MS) {
+        machine.run(60000);
+        CHECK(machine.contacts == 3 && !machine.pump && !session.active);
+        continue;
+      }
+      CHECK(!machineIsRunning() && !machineStopUnconfirmed());
+    }
+  }
+}
+
+// Coffee that keeps dripping, or a hand on the cup, is not a missed stop.
+void t_drip_and_touches_never_press_again() {
+  enum { DRIP, LATE_DROPS, TAPS, LEANING };
+  for (const float dripMs : {600.0f, 2000.0f}) {
+    for (const int scene : {DRIP, LATE_DROPS, TAPS, LEANING}) {
+      resetMomentaryHarness();
+      ButtonMachine machine;
+      machine.dripMs = dripMs;
+      startBrewing(machine);
+      cutByWeight();
+      machine.run(2800);
+      for (int i = 0; i < 40; ++i) {
+        if (scene == LATE_DROPS && i % 10 == 5) machine.cupG += 0.6f;
+        if (scene == TAPS && i % 7 == 0) machine.cupG += i % 2 == 0 ? 8.0f : -8.0f;
+        if (scene == LEANING) machine.cupG += 1.3f;
+        machine.run(100);
+      }
+      machine.run(8000);
+      CHECK(machine.contacts == 2 && !machine.pump);
+      CHECK(!machineIsRunning() && !machineStopUnconfirmed());
+    }
+  }
+}
+
+// A drop after a stop by hand used to read as a machine still running, so the
+// next press started a shot without a time limit.
+void t_next_shot_after_a_stop_by_hand_is_tracked() {
+  resetMomentaryHarness();
+  ButtonMachine machine;
+  startBrewing(machine);
+  machine.press();
+  machine.run(5000);
+  CHECK(!machine.pump && !machineIsRunning());
+  machine.press();
+  machine.run(1000);
+  CHECK(machine.pump && session.active);
+  machine.run(70000);
+  CHECK(!machine.pump && !session.active);
+}
+
+void t_press_right_after_a_rinse_does_not_restart_it() {
+  resetMomentaryHarness();
+  enableFirmwareRinseForTest();
+  ButtonMachine machine;
+  machine.run(300);
+  WebCommand rinse;
+  rinse.type = WebCommandType::RINSE;
+  processWebCommand(rinse);
+  while (session.active) machine.step(false);
+  machine.run(600);
+  machine.press();
+  machine.run(6000);
+  CHECK(machine.contacts == 2 && !machine.pump && !session.active);
+}
+
+#if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 1
+// Your own press ends a shot without a warning, scale or not.
+void t_stop_by_hand_without_the_scale_is_trusted() {
+  resetMomentaryHarness();
+  ButtonMachine machine;
+  startBrewing(machine);
+  for (int i = 0; i < 300; ++i) machine.step(false, false);
+  for (int i = 0; i < 15; ++i) machine.step(true, false);
+  for (int i = 0; i < 600; ++i) machine.step(false, false);
+  CHECK(machine.contacts == 2 && !machine.pump && !session.active);
+  CHECK(!machineIsRunning() && !machineStopUnconfirmed());
+}
+
+// Without the scale nothing tells whether it still pours, so no press is sent.
+void t_stop_without_the_scale_warns() {
+  resetMomentaryHarness();
+  ButtonMachine machine;
+  startBrewing(machine);
+  for (int i = 0; i < 300; ++i) machine.step(false, false);
+  CHECK(finalizeCycle(EndReason::AUTO_TO_MANUAL_GUARD, StopperState::READY));
+  CHECK(machine.contacts == 1 && machine.pump);
+  CHECK(machineIsRunning() && machineStopUnconfirmed());
+  CHECK(machineRunState() == MachineRunState::UNKNOWN);
+  runtimeConfig.assumeIdleWhenScaleConnects = true;
+  machineSense.brewCycleActive = false;
+  machineSense.scaleConnectedEdge = true;  // It comes back with the water on.
+  serviceMomentaryRunSensors();
+  CHECK(machineStopUnconfirmed());
+  machine.press();
+  CHECK(!machine.pump && !session.active);
+  machine.run(6000);
+  CHECK(!machineIsRunning() && !machineStopUnconfirmed());
+}
+#endif
+
 struct TestCase {
   const char *id;
   void (*function)();
@@ -2624,7 +2886,16 @@ const TestCase kTests[] = {
     {"P64", t_rinse_release_mode_mid_hold_is_native_not_shot},
     {"P65", t_rinse_end_aborts_start_pulse_for_stop_pulse},
     {"P68", t_rinse_web_over_running_shot_keeps_full_duration},
+    {"SS01", t_second_stop_never_restarts_the_machine},
+    {"SS02", t_web_stop_after_a_press_sends_nothing},
+    {"SS03", t_missed_stop_is_retried_once_then_warns},
+    {"SS09", t_press_after_a_missed_stop_stops_once},
+    {"SS04", t_drip_and_touches_never_press_again},
+    {"SS05", t_next_shot_after_a_stop_by_hand_is_tracked},
+    {"SS06", t_press_right_after_a_rinse_does_not_restart_it},
 #if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 1
+    {"SS07", t_stop_without_the_scale_warns},
+    {"SS08", t_stop_by_hand_without_the_scale_is_trusted},
     {"P04", t_only_auto_cut_needs_running},
     {"P05", t_quiet_pan_does_not_force_cut_when_unknown},
     {"P09", t_tare_rebases_flow_signature},

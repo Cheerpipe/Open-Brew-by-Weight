@@ -38,7 +38,6 @@ bool reedOn = false;
 uint32_t reedChangedAtMs = 0;
 uint32_t reedOnAtMs = 0;
 bool reedSawStableOff = false;
-bool momentaryStopRetryPending = false;
 bool momentaryFirmwareStopIssued = false;
 ReedAssume reedAssume = ReedAssume::NONE;
 uint32_t reedAssumeAtMs = 0;
@@ -78,7 +77,6 @@ void resetReedRuntime() {
   reedAssume = ReedAssume::NONE;
   reedChangedAtMs = millis();
   momentaryFirmwareStopIssued = false;
-  momentaryStopRetryPending = false;
 }
 
 void clearReedAssume() { reedAssume = ReedAssume::NONE; }
@@ -90,7 +88,8 @@ void beginReedAssume(ReedAssume assume) {
 
 void noteMomentaryLogicalStart() {
   // Arm RUNNING_UNCONFIRMED here: shot-start edge (press or release).
-  momentaryStopRetryPending = false;
+  clearMomentaryStopPulse();
+  momentaryOrphanRun = false;
   momentaryFirmwareStopIssued = false;
   sampleReed();
   if (reedOn) {
@@ -105,7 +104,6 @@ void noteMomentaryLogicalStop() {
       reedAssume == ReedAssume::GRACE_OFF) {
     return;
   }
-  momentaryStopRetryPending = false;
   momentaryFirmwareStopIssued = true;
   sampleReed();
   if (!reedOn) {
@@ -116,15 +114,17 @@ void noteMomentaryLogicalStop() {
 }
 
 void noteMomentaryUserStop() { noteMomentaryLogicalStop(); }
-bool machineStopUnconfirmed() { return false; }  // The reed always tells.
+bool machineStopUnconfirmed() { return momentaryOrphanRun; }
 void noteMomentaryLogicalStartCanceled() {
-  momentaryStopRetryPending = false;
+  clearMomentaryStopPulse();
+  momentaryOrphanRun = false;
   momentaryFirmwareStopIssued = false;
   clearReedAssume();
 }
 
 void noteMomentaryDisqualifiedPress(bool restoreRunning) {
-  momentaryStopRetryPending = false;
+  clearMomentaryStopPulse();
+  momentaryOrphanRun = false;
   momentaryFirmwareStopIssued = false;
   sampleReed();
   beginReedAssume(restoreRunning ? ReedAssume::GRACE_ON : ReedAssume::GRACE_OFF);
@@ -163,7 +163,26 @@ void serviceReedAssumeWindow() {
   clearReedAssume();
 }
 
-void serviceMomentaryRunSensors() { serviceReedAssumeWindow(); }
+void serviceMomentaryRunSensors() {
+  serviceReedAssumeWindow();
+  if (!reedOn) {
+    momentaryOrphanRun = false;
+    // A slow reed may still report the run that the pulse just stopped.
+    if (!momentaryStopInFlight()) clearMomentaryStopPulse();
+    return;
+  }
+  if (!momentaryFirmwareStopIssued || reedAssume != ReedAssume::NONE ||
+      momentaryStopInFlight() || momentaryStopRetryPending) {
+    return;
+  }
+  // The sensor still says ON after a stop, the barista's or the firmware's.
+  if (momentaryStopPulseAtMs != 0 && retryMomentaryStop()) {
+    beginReedAssume(ReedAssume::OFF);
+    return;
+  }
+  if (!momentaryOrphanRun) noteMomentaryStopUnconfirmed();
+  momentaryFirmwareStopIssued = false;  // A Web stop may press again.
+}
 
 bool machineAllowsFirmwareStopPulse() {
   if (momentaryPhysicalOn) {
@@ -216,10 +235,10 @@ inline MachineRunState machineRunState() {
       reedOn) {
     return MachineRunState::IDLE_UNCONFIRMED;
   }
-  if (reedOn) {
-    return MachineRunState::RUNNING;
+  if (momentaryOrphanRun) {
+    return MachineRunState::UNKNOWN;
   }
-  return MachineRunState::IDLE;
+  return reedOn ? MachineRunState::RUNNING : MachineRunState::IDLE;
 }
 
 inline void machineFillInferenceStatus(ControlStatusFields &status) {
@@ -228,5 +247,5 @@ inline void machineFillInferenceStatus(ControlStatusFields &status) {
       reedAssume == ReedAssume::ON || reedAssume == ReedAssume::GRACE_ON;
   status.machineStopAckPending =
       reedAssume == ReedAssume::OFF || reedAssume == ReedAssume::GRACE_OFF;
-  status.machineOrphanRun = false;
+  status.machineOrphanRun = momentaryOrphanRun;
 }

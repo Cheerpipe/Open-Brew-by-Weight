@@ -104,6 +104,7 @@ bool emitFirmwarePulse(FirmwarePulseKind kind) {
   pulseOutputKind = kind;
   pulseOutputIsStart = kind == FirmwarePulseKind::START;
   pulseOutputEndsAtMs = millis() + durationMs;
+  if (kind == FirmwarePulseKind::STOP) momentaryStopPulseAtMs = millis();
 #if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 1
   if (kind == FirmwarePulseKind::STOP) {
     momentaryFirmwareCutPending = true;
@@ -239,6 +240,8 @@ inline bool machineRequestStop() {
   }
   if (!machineAllowsFirmwareStopPulse()) {
     noteMomentaryLogicalStop();
+    // The scale is gone, so nothing tells whether the machine still pours.
+    if (machineRunState() == MachineRunState::UNKNOWN) noteMomentaryStopUnconfirmed();
     applyMomentaryRelayDrive();
     return true;
   }
@@ -248,6 +251,7 @@ inline bool machineRequestStop() {
 
 inline bool machineRequestWebStop() {
 #if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 1
+  if (momentaryStopAwaitingAck) return true;  // The same stop, already sent.
   if (momentaryPhysicalOn) {
     return machineRequestStop();
   }
@@ -321,8 +325,8 @@ inline void serviceMachine() {
   serviceMomentaryRunSensors();
   applyMomentaryRelayDrive();
   serviceLogicalRunWalls();
-  if (momentaryStopRetryPending) {
+  if (momentaryStopRetryPending && !momentaryPhysicalOn) {
     momentaryStopRetryPending = false;
-    maybeEmitFirmwareStopPulse();
+    (void)emitFirmwareStopPulse();
   }
 }

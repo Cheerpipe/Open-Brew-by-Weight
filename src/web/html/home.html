@@ -96,12 +96,14 @@
     </button>
   </div>
 </section>
-<section id="stopUnconfirmedHint" class="homeCard warnHint switchOnly" role="alert" hidden>
+<section id="stopUnconfirmedHint" class="homeCard warnHint momentaryOnly" role="alert" hidden>
   <p>
     <strong>{{webui:home.stop_unconfirmed_title}}</strong>
     {{webui:home.stop_unconfirmed_text}}
+    <span class="switchOnly">{{webui:home.stop_unconfirmed_idle}}</span>
+    <span class="reedOnly">{{webui:home.stop_unconfirmed_sensor}}</span>
   </p>
-  <div class="btnBar">
+  <div class="btnBar switchOnly">
     <button id="stopUnconfirmedIdle" class="btnGlyph" type="button">
       <span class="t">{{webui:home.override_idle}}</span>
     </button>

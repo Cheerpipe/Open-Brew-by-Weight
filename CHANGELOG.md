@@ -37,6 +37,15 @@ Web UI footer.
   Your next press then counted as a new shot, and the scale guard could block it. Now
   that press always reaches your machine. Home and a sound warn you that water may
   still be running, and the shot is saved as **Stop not confirmed**.
+- **Pressing as the shot stops no longer starts the machine again:** on machines with a
+  brew button, a press or a tap on **Stop** just after the controller stopped the shot
+  could turn the water back on with nothing to end it. Now it counts as the same stop.
+  If your machine misses the stop, the controller presses once more, and Home warns you
+  if water may still be running. See
+  [Stopping and time limits](docs/settings/momentary.md#stopping-and-time-limits).
+- **Your next shot is always timed after you stop one yourself:** on machines with a brew
+  button and no brew sensor, the last drips could look like a shot still running. Your
+  next press then counted as a stop, and that shot ran without a limit.
 - **A nudged cup no longer lowers your yield:** if the weight drops after the last
   drips have settled, the shot now keeps the settled weight. Before, a small drop
   was saved as your yield, so a shot that hit its target could look short. See

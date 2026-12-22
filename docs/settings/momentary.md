@@ -52,12 +52,23 @@ ends a button press; it does **not** necessarily stop water flow.
   cap requests a stop only when the machine-state conditions allow it. A
   button-only machine never meets them without a scale, so always press the button
   yourself. Home and Settings say so on those builds.
-- **After 60 seconds without that stop:** Home warns that water may still be
-  running. Your next press always reaches the machine and counts as the stop,
-  even if the scale guard or cup protection would block a new shot. A long hold
-  counts too. If the machine had already stopped, choose **Mark as idle**
-  instead, because a press would start it. The shot is saved with **Stop not
-  confirmed**.
+- **Pressing just as the controller stops the shot:** your press counts as the
+  same stop, so it won't start the machine again. The same goes for **Stop** in the
+  Web UI. Wait about 2 seconds before you start your next shot.
+- **When the machine misses the stop:** the controller presses once more, but only
+  when coffee clearly keeps pouring or the brew sensor still says it's running.
+  Without a sensor that takes about 5 seconds, because the last drips look the same
+  at first. Leave your cup on the scale until the coffee stops, or the controller
+  can't tell.
+- **When the stop still can't be confirmed:** Home warns that water may still be
+  running. This also happens at 60 seconds, or if the scale disconnects and the
+  shot ends without it. A shot that reached 60 seconds this way is saved with
+  **Stop not confirmed**.
+- **What to do about that warning:** press the brew button. That press always
+  reaches the machine and counts as the stop, even if it's long or the scale guard
+  would block a new shot. If the machine had already stopped, choose **Mark as
+  idle** instead, because a press would start it. With a brew sensor there's no such
+  button, and the warning goes away once the sensor sees the machine stop.
 - **Electrical cap:** holding the relay closed for 60 s opens K1 regardless.
   This limits the contact hold, not all possible machine brew durations.
 
@@ -96,7 +107,7 @@ held back, so they never reach the machine.
 | **Auto-stop pulse (ms)** | 300 | 50–1000 | Length of the pulse the firmware sends to mimic a single button press when it needs to stop the brew automatically (target weight, time walls). |
 | **Longest tap (ms)** | 1000 | 100–5000 | Longest hold that still counts as a single press (start or stop). Applies in **Pressed** and **Released**. A longer hold is not a start/stop (for example a machine rinse): the relay still mirrors it. In press mode the tentative start/stop is undone and, on reed builds, a confirm-timeout grace runs before reed is canonical again. In release mode the edge is never applied. |
 | **Start/stop on** | Pressed | Pressed / Released | When firmware treats the shot as started or stopped, and when the reed confirm window starts. Does not change the 1:1 relay mirror except when a start-guard blocks forwarding. |
-| **Assume idle when the scale connects** | ON | ON / OFF | Switch-only (`OPEN_BREW_BY_WEIGHT_MACHINE_TYPE=1`). When the scale connects, treat the group as idle. Does not pulse the relay. Skipped while a brew cycle is active. |
+| **Assume idle when the scale connects** | ON | ON / OFF | Only without a brew sensor. When the scale connects, the machine shows as idle, and nothing is sent to it. This doesn't happen during a shot or while Home warns that water may still be running. |
 | **Shot reaction timeout (s)** | 12 | 3–30; `0` in JSON is the compiled 12 s | Switch-only. How long a quiet pan after Start may show **Starting** before it changes to **Stopping**. Does not pulse the relay. Late espresso-like flow while **Stopping** still switches to **Running**. If **Starting** or **Stopping** lasts until the firmware hard cap (60 s, `HARD_MAX_CIRCUIT_CLOSED_MS`) with a live scale and net mass still within 1 g of the shot baseline (noise, not espresso-like flow), the group returns to **Idle** without a pulse or beep so the next press is a new Start. |
 | **Brew sensor wait (s)** | 1.0 | 0.2–5 | Momentary+reed only (`OPEN_BREW_BY_WEIGHT_MACHINE_TYPE=2`). How long after the Start/stop on edge the group may show **Starting** while the reed is still off (or **Stopping** while the reed is still on). The clock starts on that press or release, not when the relay mirrors the hold. If the reed matches sooner, confirm immediately. When the timeout elapses, confirm the actual reed. |
 
