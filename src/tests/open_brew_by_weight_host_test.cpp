@@ -21896,6 +21896,37 @@ void at28_odd_readings_never_bend_the_touch_trend() {
   }
 }
 
+void at30_one_odd_reading_barely_moves_the_predicted_cut() {
+  // One reading 0.8 to 1.3 g high passed as weight and ended the shot up to
+  // 1.3 g early. It may now bring the stop forward by 0.4 g, two readings.
+  const LoadedCut clean = cutUnderLoad([](int, int) { return 0.0f; }, 0);
+  constexpr float (*LOADS[])(int, int) = {
+      [](int reading, int at) { return reading == at ? 0.8f : 0.0f; },
+      [](int reading, int at) { return reading == at ? 1.0f : 0.0f; },
+      [](int reading, int at) { return reading == at ? 1.3f : 0.0f; },
+      [](int reading, int at) { return reading == at ? -1.0f : 0.0f; }};
+  for (const auto load : LOADS) {
+    for (int before = 1; before <= 60; ++before) {
+      const LoadedCut cut = cutUnderLoad(load, clean.readings - before);
+      CHECK(cut.reason == EndReason::SCALE_THRESHOLD);
+      CHECK(cut.readings >= clean.readings - 2 && cut.readings <= clean.readings + 1);
+    }
+  }
+  // Coffee that really comes sooner isn't held back: the next reading agrees.
+  const LoadedCut sooner = cutUnderLoad(
+      [](int reading, int at) { return reading >= at ? 1.0f : 0.0f; }, clean.readings - 5);
+  CHECK(sooner.readings == clean.readings - 4);
+  // A low reading doesn't hold back the good one after it, on a slow scale too.
+  startShotWithKnownCupMass(200.0f);
+  for (int i = 0; i < 80; ++i) idleWeight(0.0f, 100);
+  for (int i = 1; i <= 16; ++i) idleWeight(static_cast<float>(i) - (i == 15 ? 1.0f : 0.0f), 500);
+  const corridor::CorridorState &cut = session.cut;
+  int32_t shotMs = 0, crossingMs = 0;
+  CHECK(cut.rate.valid && shotTimeAtMs(session.lastAcceptedWeightAtMs, shotMs));
+  CHECK(corridor::crossingMs(cut.params, {shotMs, 160}, cut.lead(cut.rate.rateX100), crossingMs));
+  CHECK(fabsf(shot.expectedEndS - static_cast<float>(crossingMs) / 1000.0f) < 0.001f);
+}
+
 void at29_touch_at_the_line_cuts_when_predicted() {
   // Losing the readings would have cut on time, so a touch does too, whatever
   // comes after it. The backup alone took a second more.
@@ -29785,6 +29816,7 @@ const TestCase testCases[] = {
     {"AT27", at27_first_drop_spurt_that_slows_is_flow_not_touch},
     {"AT28", at28_odd_readings_never_bend_the_touch_trend},
     {"AT29", at29_touch_at_the_line_cuts_when_predicted},
+    {"AT30", at30_one_odd_reading_barely_moves_the_predicted_cut},
     {"TR01", tr01_failed_start_tare_uses_software_zero},
     {"TR02", tr02_late_zero_after_grace_is_the_late_tare},
     {"TR03", tr03_failed_start_tare_cup_lift_stops},

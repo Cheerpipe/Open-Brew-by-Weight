@@ -35,6 +35,7 @@ constexpr int32_t MAX_RATE_X100 = 4000;            // 40 dg/s
 constexpr int32_t MIN_PREDICTION_RATE_X100 = 300;  // 3 dg/s
 constexpr int32_t MAX_LEAD_DG = 40;
 constexpr int32_t MAD_FLOOR_DG = 3;
+constexpr int32_t MAX_READING_AHEAD_DG = 4;  // under it, noise of 0.2 g moved the cut
 constexpr uint8_t MAD_MIN_INNOVATIONS = 4;
 constexpr uint8_t MAX_CONSECUTIVE_REJECTIONS = 2;
 constexpr int32_t VERDICT_DEAD_BAND_MS = 500;

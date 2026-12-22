@@ -127,9 +127,18 @@ void updateCutPrediction(WeightSample sample) {
     addDebugEvent(DebugCategory::SHOT, DebugCode::CHANNELING_DETECTED,
                   cut.rate.rawX100, shotMs);
   }
+  // One odd reading must not end the shot early: each counts for no more than
+  // MAX_READING_AHEAD_DG over where either of the two before it leads.
+  int32_t limitDg = INT32_MIN;
+  for (const int age : {1, 2}) {
+    const uint8_t i = cut.rate.index(static_cast<uint8_t>(age));
+    limitDg = std::max(limitDg,
+                       cut.rate.weightDg[i] + corridor::MAX_READING_AHEAD_DG +
+                           corridor::leadDg(cut.rate.rateX100, shotMs - cut.rate.atMs[i]));
+  }
   int32_t crossingMs = 0;
-  if (corridor::crossingMs(cut.params, {shotMs, weightDg}, cut.lead(cut.rate.rateX100),
-                           crossingMs) &&
+  if (corridor::crossingMs(cut.params, {shotMs, std::min(weightDg, limitDg)},
+                           cut.lead(cut.rate.rateX100), crossingMs) &&
       crossingMs < cut.params.wallMs) {
     shot.expectedEndS = static_cast<float>(crossingMs) / 1000.0f;
   }

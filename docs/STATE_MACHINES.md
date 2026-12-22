@@ -143,7 +143,10 @@ Two laws fire, both behind the existing BBW protection, freshness and `ACTIVE`
 gates. After each accepted sample a time-window least-squares flow estimate q̂
 (3 s, MAD-gated) predicts the earliest stop-command time t* where weight +
 q̂·(t − t_k) + q̂·τ + r reaches f(t); the timed law fires when the machine time
-reaches t*. Without a valid q̂ (or below 3 dg/s) only the direct backstop acts:
+reaches t*. In that prediction W counts for at most 0.4 g over where either of
+the two readings before it leads at q̂, so one odd reading can bring the cut
+forward by no more than that, and a second one that agrees isn't held back.
+Without a valid q̂ (or below 3 dg/s) only the direct backstop acts:
 two consecutive fresh samples at or above f(t) − r. While samples are rejected
 (`VALIDATING`) neither law fires. A weight cut reports the segment of f at the
 stop: `FAST_EXTRACTION_MAX_WEIGHT` above the target, `SCALE_THRESHOLD` on it,
