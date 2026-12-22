@@ -1334,15 +1334,15 @@ void noteRecoverableStaleTransition(WeightStreamState previous,
 }
 
 bool currentWeightIsFresh(uint32_t now = millis(),
-                          uint32_t linkGeneration = scaleConnectionGenerationNow()) {
+                          uint32_t linkGeneration = scaleConnectionGenerationNow(),
+                          uint32_t maxAgeMs = MAX_AUTOMATION_WEIGHT_AGE_MS) {
   return currentWeightSequence > 0 && std::isfinite(currentWeight) &&
          currentWeight >= MIN_AUTOMATION_WEIGHT_G &&
          currentWeight <= MAX_AUTOMATION_WEIGHT_G &&
          (currentWeightConnectionGeneration == 0 ||
           currentWeightConnectionGeneration == linkGeneration) &&
          tickReached(now, currentWeightReceivedAtMs) &&
-         static_cast<uint32_t>(now - currentWeightReceivedAtMs) <=
-             MAX_AUTOMATION_WEIGHT_AGE_MS;
+         static_cast<uint32_t>(now - currentWeightReceivedAtMs) <= maxAgeMs;
 }
 
 bool observedWeightIsFresh(uint32_t now = millis(),

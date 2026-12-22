@@ -53,6 +53,11 @@ Web UI footer.
 - **The last drips count after a mid-shot reconnect:** if the scale lost its connection
   and came back during a shot, the drips after the stop were left out, so the yield was
   about a gram short. Now they count.
+- **A hand on the cup no longer hides the last drips:** if you pressed on the cup or
+  rested something on the scale right after the stop, the shot could save the weight
+  from before it and teach the preset the wrong drip. Now the wait goes on until you
+  let go. If nothing arrives from the scale for a moment, the wait goes on too. See
+  [Drip wait](docs/settings/drip-wait.md#when-it-applies).
 - **A shot's file now explains its yield:** if a shot stops early or its yield looks
   wrong, export it as JSON and attach it when you ask for help. The file now says why
   the shot stopped there and how its yield was chosen.

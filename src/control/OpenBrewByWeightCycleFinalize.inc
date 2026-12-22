@@ -763,10 +763,11 @@ void cancelPendingFinalize(const char *reason, uint32_t profileReason) {
   const bool good = snapshot.logEligible && shotLogWeightEligible(weightG, valid);
   // Only a lifted cup keeps the celebration; the next cycle has begun otherwise.
   if (good && profileReason == 1) playBullseyeIfOnTarget(snapshot, weightG, source);
-  // A cup lifted once the tail filled its ring, or any end after a settle,
+  // A cup lifted while its weight still showed, or any end after a settle,
   // took nothing the drip still owed; a hold cut short earlier by the next
   // cycle or a new coffee does not train, and says so.
-  if (good && (profileReason == 1 || snapshot.dripSettles > 0) &&
+  if (good && (snapshot.dripSettles > 0 ||
+               (profileReason == 1 && postStopTailIsFresh(snapshot))) &&
       source == ActualWeightSource::POST_DRIP) {
     snapshot.bbwLearningApplied = learnPendingBbw(snapshot, weightG, true);
   } else if (good && snapshot.offsetAnalysis) {
@@ -792,15 +793,16 @@ void cancelPendingFinalize(const char *reason, uint32_t profileReason) {
 // Drip delay is the minimum hold (0 finalizes at once). After it, each time the
 // tail stops rising for the settle time the hold notes a settle (SETTLED) but
 // stays open: the longer the cup stays, the truer its yield. Lifting the cup,
-// the next cycle, the maximum wait or a missing fresh reading ends it.
+// the next cycle, the maximum wait or a scale silent for the settle time ends it.
 DripHoldEnd dripHoldEnd(const PendingShotFinalize &pending) {
   const uint32_t heldMs = elapsedMs(pending.endedAtMs);
   if (heldMs < pending.dripDelayMs) return DripHoldEnd::WAITING;
   if (pending.dripDelayMs == 0) return DripHoldEnd::IMMEDIATE;
   if (heldMs >= pending.dripMaxWaitMs) return DripHoldEnd::MAX_WAIT;
-  if (!pending.startedWithScale || !scaleAvailable() || !currentWeightIsFresh())
+  if (!pending.startedWithScale || !scaleAvailable() ||
+      !currentWeightIsFresh(millis(), scaleConnectionGenerationNow(), pending.dripSettleMs))
     return DripHoldEnd::NO_READING;
-  return std::isfinite(pending.tailPlateauG) &&
+  return postStopTailIsFresh(pending) &&
                  elapsedMs(pending.tailPlateauAtMs) >= pending.dripSettleMs &&
                  (pending.dripSettles == 0 || pending.dripSettleAtMs != pending.tailPlateauAtMs)
              ? DripHoldEnd::SETTLED

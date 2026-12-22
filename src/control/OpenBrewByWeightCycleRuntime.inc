@@ -714,9 +714,23 @@ void confirmLateRetareBaseline() {
   }
 }
 
+// True while accepted readings, not refused ones, still show the cup.
+bool postStopTailIsFresh(const PendingShotFinalize &pending) {
+  return pending.tailCount == POST_STOP_TAIL_SAMPLE_COUNT &&
+         elapsedMs(pending.tailAtMs[POST_STOP_TAIL_SAMPLE_COUNT - 1U]) <=
+             MAX_AUTOMATION_WEIGHT_AGE_MS;
+}
+
 void notePostStopTailSample(PendingShotFinalize &pending, WeightSample sample) {
   const float weightG = sample.weightG;
   const uint32_t atMs = sample.atMs;
+  // Readings back after a second away (a hand, silence) start the ring and
+  // the settle time over: the drip went on unseen.
+  if (pending.tailCount > 0 &&
+      atMs - pending.tailAtMs[pending.tailCount - 1U] > MAX_AUTOMATION_WEIGHT_AGE_MS) {
+    pending.tailCount = 0;
+    pending.tailPlateauAtMs = atMs;
+  }
   pending.tailMaxG = pending.tailCount == 0
                          ? weightG
                          : fmaxf(pending.tailMaxG, weightG);

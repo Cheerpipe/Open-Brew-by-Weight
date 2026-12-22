@@ -158,8 +158,11 @@ applied. The hold lasts at least `dripDelayMs` (0 finalizes at once). After
 it, each time `dripSettleMs` passes without the tail median rising by 0.05 g
 and without any accepted reading 0.05 g above that median, the hold notes a
 settle (`DRIP_SETTLED`; a momentary machine may infer its stop) and stays
-open. It ends on a cup event (the cup lift is the normal end), at
-`dripMaxWaitMs`, on the next cycle, or when no fresh reading remains.
+open. Only accepted readings are evidence: once the last one is over a second
+old, nothing settles, and the next one starts the ring and the settle time
+over. The hold ends on a cup event (the cup lift is the normal end), at
+`dripMaxWaitMs`, on the next cycle, when the scale disconnects, or when it
+stays silent for `dripSettleMs`.
 Bullseye is decided at that moment, on the recorded yield.
 The settled yield is the median of a ring of the last five post-stop readings
 taken at least 250 ms apart (a full ring spans 1 s). If that median is more
@@ -189,10 +192,11 @@ yield and what the shot taught leave
 reading is used if it passes the same floor and ceiling; otherwise the record
 keeps the last-known weight. A drip hold cut short (cup continuity lost, a new
 cycle, rinse or backflush) records the settled yield if the ring had filled,
-else the last-known weight; only a hold the cup ended, or one that had noted a
-settle, learns, and only from a settled yield. A settled ring also stands in for the live reading at the end
-of a full hold, so a lift whose readings are refused, or a scale lost during
-the hold, still learns.
+else the last-known weight. A shot learns when its hold had noted a settle, or
+when it ended with accepted readings no more than a second old; a hold cut
+short by the next cycle needs the settle. So an object that rests on the scale
+from before the settle until the lift leaves the last weight before it, and
+teaches nothing.
 The drip offset learns from weight cuts on any segment, against the cut line at
 the stop (observation = offset used + final − f(t_cut)); channeling, manual,
 time/safety-limit, A→M and cup-removal outcomes, and cuts without a valid flow

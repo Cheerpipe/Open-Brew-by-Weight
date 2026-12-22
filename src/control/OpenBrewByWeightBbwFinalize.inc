@@ -49,9 +49,11 @@ bool learnPendingBbw(PendingShotFinalize &snapshot, float finalWeightG,
   const bool acceptedFresh = postDripWeightValid && snapshot.scaleBaselineReady &&
       shotLogBbwEligible(snapshot.startedWithScale, snapshot.timerOnly,
                          snapshot.automaticBrew) &&
-      (std::isfinite(snapshot.tailSettledG) ||
-       (currentWeightIsFresh(millis()) &&
-        currentWeightConnectionGeneration == snapshot.scaleConnectionGeneration)) &&
+      (snapshot.dripSettles > 0 ||
+       (std::isfinite(snapshot.tailSettledG)
+            ? postStopTailIsFresh(snapshot)
+            : currentWeightIsFresh() &&
+                  currentWeightConnectionGeneration == snapshot.scaleConnectionGeneration)) &&
       snapshot.scaleConnectionGeneration == scaleConnectionGenerationNow();
   if (!bbwEwma::learn(snapshot.weightOffsetG, observation, snapshot.bbwAlpha,
                       acceptedFresh, updatedOffset))

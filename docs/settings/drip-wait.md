@@ -37,7 +37,10 @@ wait for the maximum.
 The final weight is the weight the cup settles at during that wait, not simply
 the last reading. You might bump the cup, press on it, or rest something on the
 scale before the wait ends. Readings that the last drips couldn't explain are
-left out, and the shot keeps the weight it had settled at.
+left out, and the shot keeps the weight it had settled at. If you let go before the
+weight settles, the drips that fell in the meantime still count. If something stays on
+the scale from before then until you lift the cup, the shot keeps the last weight
+before it and doesn't teach the drip correction.
 
 Two touches can still be counted as coffee. One starts before the weight settles
 and is held until it does, and the other is a light press still there in the
