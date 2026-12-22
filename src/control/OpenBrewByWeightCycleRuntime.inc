@@ -1034,7 +1034,10 @@ bool recordWeightSampleWithProvenance(float weight, uint32_t receivedAtMs,
       (observedUnload || cupEvent != CupPresenceEvent::NONE)) {
     shotTrace().noteHeld();
     machineCancelSettledWeightCutOff();
-    cancelPendingFinalize("Drip wait ended: the cup was lifted or moved", 1);
+    // Back on a new connection, the cup is only new to the detector.
+    cancelPendingFinalize(connectionGeneration == pendingFinalize.scaleConnectionGeneration
+                              ? "Drip wait ended: the cup was lifted or moved"
+                              : "Drip wait ended: the scale reconnected", 1);
   }
   if ((runtimeConfig.autoTareOutsideBrew || idleTare.requestId != 0) &&
       !session.active) {

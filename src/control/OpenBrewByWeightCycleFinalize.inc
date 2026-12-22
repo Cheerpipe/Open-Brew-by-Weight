@@ -765,9 +765,11 @@ void storePendingFinalize(PendingShotFinalize &snapshot, float postDripG, uint32
                                                                     : snapshot.dripSettles > 0)))) {
     snapshot.bbwLearningApplied = learnPendingBbw(snapshot, weightG, postDrip);
   } else if (good && snapshot.offsetAnalysis) {
-    snapshot.dripLearnNote = DripLearnNote::CUT_SHORT;
+    snapshot.dripLearnNote =
+        snapshot.scaleConnectionGeneration == scaleConnectionGenerationNow()
+            ? DripLearnNote::CUT_SHORT : DripLearnNote::NOT_FRESH;
     addDebugEvent(DebugCategory::SHOT, DebugCode::DRIP_LEARN_SKIPPED,
-                  static_cast<int32_t>(DripLearnNote::CUT_SHORT), INT32_MIN);
+                  static_cast<int32_t>(snapshot.dripLearnNote), INT32_MIN);
   }
   // Keep the internal completed-cycle snapshot for linked metadata.
   if (!pendingFinalizeIsRinse(snapshot) &&

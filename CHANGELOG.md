@@ -61,6 +61,9 @@ Web UI footer.
 - **Lifting the cup right after the shot keeps the first drips:** if you took it within
   about a second of the stop, or the scale turned off that soon, the shot saved the
   weight from before the drips. Now it keeps the drips the scale had already shown.
+- **A scale that reconnects isn't a lifted cup:** if the scale dropped out and came back
+  during the last drips, the log and the shot's note said that you lifted the cup. Now
+  they name the scale.
 - **Something resting on the scale for a few seconds is no longer coffee:** if you put
   a spoon or a finger there during the last drips and take it away, the shot saves
   what's in the cup.

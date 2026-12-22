@@ -25013,7 +25013,34 @@ void cd12_another_cup_or_connection_never_reaches_the_yield() {
   cancelPendingFinalize("Drip wait test end", 1);
   CHECK(shotLog.copyNewestFirst(record, 1) == 1);
   CHECK(record[0].actualWeightCg == 3580);
-  CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::CUT_SHORT));
+  CHECK(shotLogDripLearnNote(record[0]) == static_cast<uint8_t>(DripLearnNote::NOT_FRESH));
+
+  // The cup reads as new on that connection. That ends the wait, and the log
+  // and the shot name the scale, not a cup nobody lifted.
+  for (const bool reconnected : {true, false}) {
+    startDripHold(false);
+    debugLog.clear();
+    for (int i = 0; i < 6; ++i) feedDripHold(35.8f);
+    if (reconnected) {
+      setScaleConnected(false);
+      setScaleConnected(true);
+    } else {
+      resetCupPresence();
+    }
+    for (int i = 0; i < 10 && pendingFinalize.pending; ++i) {
+      hostMillis += 300;
+      markScaleWorkerProgress();
+      publishWeight(335.8f, hostMillis, scaleConnectionGenerationNow());
+    }
+    CHECK(!pendingFinalize.pending && cupPresence.state == CupPresenceState::PRESENT);
+    CHECK(debugLogTextCount("Drip wait ended: the scale reconnected") == (reconnected ? 1 : 0));
+    CHECK(debugLogTextCount("Drip wait ended: the cup was lifted or moved") ==
+          (reconnected ? 0 : 1));
+    CHECK(shotLog.copyNewestFirst(record, 1) == 1);
+    CHECK(record[0].actualWeightCg == 3580);
+    CHECK(shotLogDripLearnNote(record[0]) ==
+          static_cast<uint8_t>(reconnected ? DripLearnNote::NOT_FRESH : DripLearnNote::NONE));
+  }
 }
 
 // Every reading control processed was accepted, held or refused with a reason.
