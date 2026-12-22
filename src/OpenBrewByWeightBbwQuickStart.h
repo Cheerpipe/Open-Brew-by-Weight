@@ -6,7 +6,7 @@
 // the median when they agree within QUICK_START_SPREAD_CG; otherwise normal
 // learning carries on. The record lives in its own NVS key, outside the
 // settings blob; an absent record (fresh install, factory reset) arms every
-// preset.
+// preset still at its starting drip.
 
 #include <stddef.h>
 #include <stdint.h>
@@ -124,19 +124,21 @@ inline bool quickStartDue(QuickStartRecord &record, const ShotPresetBank &bank,
          quickStartEntry(record, bank, preset.id, false) == nullptr;
 }
 
-// A fresh or factory-reset controller: every brew-by-weight preset quick
-// starts from its factory drip (no "set" marker).
+// No record: every brew-by-weight preset still at its starting drip quick
+// starts from it (no "set" marker). On a fresh or factory-reset controller
+// that is all of them; when only the record was lost, learned drips stay.
 inline QuickStartRecord armedQuickStart(const ShotPresetBank &bank) {
   QuickStartRecord record;
   for (uint8_t i = 0; i < bank.count; ++i)
-    if (bank.presets[i].brewByWeight)
+    if (bank.presets[i].brewByWeight &&
+        bank.presets[i].bbwEwmaOffsetG == bank.presets[i].weightOffsetBaselineG)
       armQuickStart(record, bank, bank.presets[i].id, {bank.presets[i].bbwEwmaOffsetG, 0});
   return record;
 }
 
 // Boot: fresh settings or no valid stored record (fresh install, factory
-// reset) quick starts every factory preset and returns true (the record must
-// be saved); otherwise the stored record is kept.
+// reset, lost record) quick starts the presets armedQuickStart() picks and
+// returns true (the record must be saved); otherwise the stored one is kept.
 inline bool bootQuickStart(QuickStartRecord &out, bool freshSettings,
                            const ShotPresetBank &bank,
                            const QuickStartRecord *stored) {
