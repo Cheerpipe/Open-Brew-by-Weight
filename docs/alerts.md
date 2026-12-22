@@ -27,13 +27,13 @@ stop**: those two cues always play on the local buzzer at the machine circuit re
 edge (close = start, open = stop), including auto, manual, and rinse.
 They never wait for Bluetooth or for the scale timer to start or stop.
 
-During a shot, the Home shot card shows a **touch hold** capsule while the
+During a shot, the Home shot card shows a **scale touched** capsule while the
 platform reads a sustained unexpected load, such as a finger resting on it.
 It is visual only: it makes no sound and stops nothing by itself. Weight
 stops wait for the load to make sense again; see
 [BBW](features/brew-by-weight.md#when-touch-protection-delays-a-stop).
 
-A **Sustained weight** ending uses the same completion cue as other automatic
+A **Scale touched** ending uses the same completion cue as other automatic
 stops, subject to **Sound alerts** and the available sound output.
 
 [Guided cleaning](features/guided-cleaning.md) plays its own three sounds on
@@ -75,7 +75,7 @@ changed. On momentary machines, check the actual group and its state feedback.
 | **Shot finished by backup time** | (buzzer builds) | ON / OFF | Distinct RTTTL on the local buzzer when the [scale-loss backup](features/auto-to-manual.md) finishes a shot by time after the scale dropped. Disabled when Play alerts on is Scale only. |
 | **Bullseye melody** | OFF | ON / OFF; Buzzer only | Plays the saved custom RTTTL tune once when a shot stopped by weight **On recipe** settles at exactly its target weight. Important alerts, such as a lost scale, interrupt the melody so you never miss them. The text is retained when disabled. |
 | **Custom RTTTL** | empty | Up to 500 ASCII characters / 250 notes | Editable once Bullseye melody is on; otherwise it stays visible and read-only. Bullseye melody and its tune are saved together: switching it on saves nothing until you paste a tune, and a valid tune then saves both by itself. A tune that isn't valid RTTTL is marked and neither is saved. |
-| **Backflush ready** | ON | ON / OFF; La Marzocco machines | A short call on the local buzzer when the controller learns that your machine is set up for an automatic cleaning backflush and will keep it running for the whole program: move the paddle ON when you hear it. It plays once per backflush request, when Home shows **Backflush ready · paddle to ON**. Shown only with the [La Marzocco connection](settings/linea-micra.md#automatic-backflush); disabled when Play alerts on is Scale only. Needs the La Marzocco cloud; it stays silent while the cloud is down. |
+| **Backflush ready** | ON | ON / OFF; La Marzocco machines | A short call on the local buzzer when the controller learns that your machine is set up for an automatic cleaning backflush and will keep it running for the whole program: move the paddle ON when you hear it. It plays once per backflush request, when Home shows **Backflush ready. Turn the paddle on.**. Shown only with the [La Marzocco connection](settings/linea-micra.md#automatic-backflush); disabled when Play alerts on is Scale only. Needs the La Marzocco cloud; it stays silent while the cloud is down. |
 | **Paddle-off reminder** | 30 s | OFF / 15 / 30 / 60 / 120 s | Repeat beeps at the chosen interval while the **physical paddle stays ON** and **machine circuit is already open**; OFF silences them. |
 | **Paddle reminder limit (min)** | 15 min | 1–60 min | Stop beeping after this time even if the paddle remains ON. |
 | **Blue light while connected** | ON | ON / OFF | Onboard light on GPIO 1: steady while a scale is connected, fast blink while it connects, slow blink when a connected scale stops sending weight. Independent of Sound alerts. |

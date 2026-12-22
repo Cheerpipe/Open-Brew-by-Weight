@@ -37,13 +37,13 @@ after pulling a shot.
 
 The AP name is unique to this controller: **`OpenBrewByWeightAP-`** plus
 eight lowercase characters from the end of this device's AP address. USB
-`AP_STATUS` prints the exact name. SoftAP WPA2 uses the **device password**.
+`AP_STATUS` prints the exact name. SoftAP WPA2 uses the **controller password**.
 The factory password is the same on every controller, so the first part of
 the setup page always replaces it with yours (typed twice). The setup network
 you are on keeps running with the old one until it next starts.
-Change it later from **Admin** (unlock with the device password) **→ Access**
+Change it later from **Admin** (unlock with the controller password) **→ Access**
 or from USB (`SET_DEVICE_PASSWORD` / `RESET_DEVICE_PASSWORD`). Admin unlock,
-OTA, and the optional [Web UI sign-in](web-access.md) use that same device
+OTA, and the optional [Web UI sign-in](web-access.md) use that same controller
 password.
 
 ## Parameters
@@ -51,7 +51,7 @@ password.
 | Setting | Default | Notes |
 | --- | --- | --- |
 | **AP name** | `OpenBrewByWeightAP-xxxxxxxx` | Not user-editable. The eight characters are unique to this controller. USB `AP_STATUS` shows the live name. |
-| **Device password** | `ineedacoffee` | Case-sensitive. 8–63 characters when you change it; USB `SET_DEVICE_PASSWORD` will not accept the factory string as the new value. SoftAP WPA2, Admin unlock, OTA, and the optional [Web UI sign-in](web-access.md) all use this same device password. |
+| **Controller password** | `ineedacoffee` | Case-sensitive. 8–63 characters when you change it; USB `SET_DEVICE_PASSWORD` will not accept the factory string as the new value. SoftAP WPA2, Admin unlock, OTA, and the optional [Web UI sign-in](web-access.md) all use this same controller password. |
 | **AP address** | `http://192.168.4.1` | SoftAP IPv4. |
 
 ## First connection
@@ -59,13 +59,13 @@ password.
 1. Power the ESP32-S3 and wait for boot (the GPIO 1 LED stays off until a
    scale connects).
 2. Join **`OpenBrewByWeightAP-xxxxxxxx`** (the unique name on this
-   controller; USB `AP_STATUS` prints `ssid=`) with the device password
+   controller; USB `AP_STATUS` prints `ssid=`) with the controller password
    **`ineedacoffee`**. Forget any saved network that is only
    `OpenBrewByWeightAP` with no suffix. The scale may wait to connect
    until you finish this setup network.
 3. The setup page opens by itself. If nothing pops up, open
    **`http://192.168.4.1/setup`** in a browser. Joining this network already
-   proves the device password, so the page never asks for the current one.
+   proves the controller password, so the page never asks for the current one.
    It has three parts, with a progress bar at the top:
    - **Your controller.** On a new or factory-reset controller it asks how
      you want to brew: **Brew as usual** keeps the machine exactly as before
@@ -114,7 +114,7 @@ once the machine is idle again.
 While you are on this AP, every name resolves to the controller, and phones
 and computers detect that sign-in is required — that is what makes the guided
 setup page open on its own. The controller's
-[device name](wifi.md#discovery-by-name) also resolves while you are here.
+[controller name](wifi.md#discovery-by-name) also resolves while you are here.
 
 Not ready to configure Wi-Fi yet? Choose **Continue without Wi-Fi** on the
 setup page. Your brewing choice and password are already saved, and
@@ -123,7 +123,7 @@ joined to the setup network and the setup page remains open at
 `http://192.168.4.1/setup` until the setup network itself shuts down —
 reopen it there whenever you want to continue.
 
-If home Wi-Fi is lost but you know the device password, use the AP after
+If home Wi-Fi is lost but you know the controller password, use the AP after
 reboot / `AP_START`: it serves the same guided setup page, and the whole
 flow is passwordless while you are on it. A forgotten password also prevents
 joining the protected AP: use USB or

@@ -68,7 +68,8 @@ export function applyStatus(s) {
   setRowValue("scaleRow", $("scaleWeight").textContent, $("preferredScale").textContent);
   setRowValue(
     "cupRow",
-    $("cupWeight").textContent,
+    // The state already says there is no cup.
+    s.scale?.available && s.cupPresence?.present === false ? "" : $("cupWeight").textContent,
     !s.scale?.available
       ? __WEBUI_TEXT__("home.needs_scale")
       : R.cupNeedsRetare(s)

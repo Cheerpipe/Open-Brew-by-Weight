@@ -133,7 +133,7 @@
   for (const legacy of ['homeLastShot', 'homeHistoryLinked', 'safeHomeShot', '"\\"shotCurve']) assert(!rest.includes(legacy));
   const formatCleaning = context.formatLaMarzoccoCleaning;
   const lm = {accountConfigured: true, observeState: true, connectionType: 'websocket', websocket: {cleaningAvailable: true}};
-  for (const [cleaning, expected] of [['inactive', 'Not running'], ['waiting_for_paddle', 'Ready · paddle to ON'], ['cleaning', 'Running']])
+  for (const [cleaning, expected] of [['inactive', 'Not running'], ['waiting_for_paddle', 'Ready. Turn the paddle on.'], ['cleaning', 'Running']])
     assert.equal(formatCleaning({...lm, websocket: {...lm.websocket, cleaning}}), expected);
   assert.equal(formatCleaning({...lm, connectionType: 'api'}), 'Needs WebSocket');
   assert.equal(formatCleaning({...lm, observeState: false}), 'Disabled');

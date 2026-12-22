@@ -50,7 +50,7 @@ fold the chart away. Manual has no arrow, because it has no cut line. The chart 
 the same cut line over the shot, the colored fast, on-recipe and slow zones,
 the opening seconds where weight never stops the shot, and dots on the cut line
 where your recent shots on that preset stopped. Drag the dot on the cut line
-to try shot timings, just like **How this preset cuts** in Settings: the
+to try shot timings, just like **How this preset stops a shot** in Settings: the
 example shot follows it right away. On a touch screen, put your finger on the
 dot itself to grab it; anywhere else, the chart scrolls the page as usual. A note below
 it says where its reference pace starts.

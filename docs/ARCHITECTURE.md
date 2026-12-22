@@ -162,7 +162,7 @@ one bounded exception: the cache keeps the newest 500, filled back from the
 curve is read from its pool record on demand, never while a shot runs.
 
 Only some Admin operations may read or write flash directly, because they must
-be durable before they take effect: Wi-Fi and access point, device password and
+be durable before they take effect: Wi-Fi and access point, controller password and
 Web UI access, webhooks, firmware mode, factory reset, restart, and OTA. The
 onboarding brewing choice (`saveSetupBrew`) is the one non-Admin exception: it
 writes the setup intent directly because the next boot applies it, with or

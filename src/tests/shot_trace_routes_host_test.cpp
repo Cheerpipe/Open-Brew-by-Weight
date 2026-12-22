@@ -216,8 +216,8 @@ void refusalsMapToTheirStatus() {
   // SHOT_TRACE_BUSY and SHOT_STORAGE_BUSY share one prose today.
   CHECK(traceRequest("id=0&boot=41&end=0").body.find(
             "\"error\":\"SHOT_TRACE_BUSY\",\"reason\":\"SHOT_STORAGE_BUSY\","
-            "\"message\":\"The controller is busy (a shot, a rinse or the scale); "
-            "try again shortly.\"") != std::string::npos);
+            "\"message\":\"The controller is busy with a shot, a rinse or the scale. "
+            "Try again in a moment.\"") != std::string::npos);
   fakeResult = ShotTraceRead::NONE;
   CHECK(traceRequest("id=0&boot=41&end=0").body.find(
             "\"error\":\"NO_SHOT_TRACE\",\"reason\":\"SHOT_HAS_NO_TRACE\"") != std::string::npos);

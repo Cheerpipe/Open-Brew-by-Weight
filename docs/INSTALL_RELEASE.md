@@ -37,7 +37,7 @@ What happens if you mix them up:
   anything. Your controller and its settings do not change. Choose the
   `-ota.bin` file.
 - **`-full.bin` over USB on a working controller:** it works as a new
-  installation. It overwrites your settings, including Wi-Fi and the device
+  installation. It overwrites your settings, including Wi-Fi and the controller
   password, even if you skip the erase step. With the erase step, everything
   on the board is deleted.
 - **`-ota.bin` over USB at `0x0`:** the board does not start, because the file

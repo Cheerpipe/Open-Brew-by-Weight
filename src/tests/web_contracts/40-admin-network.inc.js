@@ -209,7 +209,7 @@ if (!network.includes('restoreLkgToActive(next)') ||
       : '';
   if (      !powerPanel.includes('id="staWifiSleep" type="checkbox" checked') ||
       !powerPanel.includes('Wi-Fi sleep<small') ||
-      !powerPanel.includes('Puts the Wi-Fi radio into modem sleep') ||
+      !powerPanel.includes('Saves energy. The Web UI may respond a little slower.') ||
       !codeIncludes(ui, 'wifiSleep:savedStaWifiSleep') ||
       !codeIncludes(ui, "savedStaWifiSleep=!!n.wifiSleep") ||
       !codeIncludes(ui, "if($('staWifiSleep')&&!powerDirty)$('staWifiSleep').checked=savedStaWifiSleep") ||
@@ -558,7 +558,7 @@ if (!codeIncludes(ui, 'const WEB_UI_INACTIVITY_MS=15*60*1000') ||
 const uiTakenOverCatalog = JSON.parse(
     fs.readFileSync(path.join(sketchDir, 'web', 'locales', 'en.json'), 'utf8'))
     .strings['err.ui_taken_over'];
-if (!codeIncludes(ui, 'Press Reload to enable this window again.') ||
+if (!codeIncludes(ui, 'Press Reload to use it here.') ||
     !codeIncludes(ui, 'id="webUiInactive"') ||
     !codeIncludes(ui, 'id="inactiveHint"') ||
     !codeIncludes(ui, 'id="inactiveError"') ||
@@ -590,8 +590,8 @@ if (!codeIncludes(ui, "w.id='reconnectWait'") ||
     !codeIncludes(ui, "value.action==='save'") ||
     !codeIncludes(ui, 'beginNetworkReconnectWait()') ||
     !codeIncludes(ui, 'claimWebUiOwnership()') ||
-    !codeIncludes(ui, 'Waiting for the controller on this address.') ||
-    !codeIncludes(ui, 'the previous network should return shortly.') ||
+    !codeIncludes(ui, 'Connecting to the new Wi-Fi.') ||
+    !codeIncludes(ui, 'the previous one will be back shortly.') ||
     !css.includes('.inactiveOverlay.isReconnectWait') ||
     !css.includes('.reconnectRing') ||
     !css.includes('conic-gradient') ||
@@ -653,9 +653,9 @@ if (!codeIncludes(ui, "relayStartReady=s.safety.state!=='LOCKOUT'") ||
 }
 if (!codeIncludes(ui, 'id="forcePulseButton"') ||
     !codeIncludes(ui, 'class="btnGlyph btnWarn momentaryOnly"') ||
-    !codeIncludes(ui, 'Force switch press') ||
+    !codeIncludes(ui, 'Press the brew button') ||
     !codeIncludes(ui, "R.command('/api/v1/control/force-pulse')") ||
-    !codeIncludes(js, "'control/force-pulse':['Switch pulse sent.','Could not send switch pulse.'") ||
+    !codeIncludes(js, "'control/force-pulse':['Brew button pressed.',") ||
     !codeIncludes(runtimeJs, "force.disabled=!(admin&&remoteReady&&relayStartReady&&webUiOwner)") ||
     !css.includes('color:var(--ac);min-height:3rem;min-width:4.5rem;padding:.6rem .85rem') ||
     // Action bar buttons grow through the base .btnGlyph flex:1 1 auto; the pulse stays narrower.
@@ -753,7 +753,7 @@ if (!codeIncludes(ui, 'function withPollGate(') ||
     !codeIncludes(ui, 'function renderRoute(') ||
     !codeIncludes(ui, 'armStatusTimer()') ||
     !codeIncludes(ui, 'AbortController') ||
-    !codeIncludes(ui, 'Device timeout') ||
+    !codeIncludes(ui, "The controller didn't answer.") ||
     !codeIncludes(ui, "new Error('Invalid response')") ||
     !codeIncludes(ui, "throw new Error('Invalid status')") ||
     !codeIncludes(ui, "await loadSettingsStatus():await api('/api/v1/status/admin')") ||

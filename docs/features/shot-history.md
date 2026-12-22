@@ -352,8 +352,8 @@ The card's color follows the result: green on recipe, red when fast and blue
 when slow. While a shot runs with the default **By forecast** colors, the card
 fades from coffee brown toward the color the controller expects — growing
 stronger as the shot progresses and its confidence grows — and a slow shot
-shows the weight it is heading for (**Slow — about 28 g at 36 s**), while a
-stalled one says what it is tracking to (**Stalled — tracking to ~22 g**).
+shows the weight it is heading for (**Slow, about 28 g at 36 s**), while a
+stalled one says where it is heading (**Stalled, heading for ~22 g**).
 You can choose clock-based colors, or keep the usual brand color, in
 [Admin → Frontend → Shot card colors](../settings/theme.md#shot-card-colors).
 The timer comes from the controller and pauses on screen if the connection is
@@ -893,16 +893,16 @@ post-stop drips; the flow chart also shows their supported rates as a dashed
 continuation. See
 [BBW learning](brew-by-weight.md#cutoff-behavior-and-learning).
 
-| Stop detail                                 | Meaning                                                                                                                                                                                  |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `normal_target`                             | Normal weight endpoint, including offset/prediction                                                                                                                                      |
-| `touch_weight_fallback`                     | Touch protection blocked the weight stop and the sustained-weight backup ended the shot; Ended shows Sustained weight on Home and Stats, matching Home Assistant's Last shot stop detail |
-| `extended_max_weight` / `extended_min_time` | A fast shot stopped on a raised cut line (**EXTENDED**)                                                                                                                                  |
-| `slow_max_time` / `slow_min_weight`         | A slow shot stopped on a lowered cut line (**STOPPED EARLY**)                                                                                                                            |
-| `auto_to_manual`                            | The [scale-loss backup](auto-to-manual.md) finished the shot by time                                                                                                                     |
-| `activator` / `web_stop`                    | Physical / authenticated Web stop                                                                                                                                                        |
-| `wall_limit` / `hard_limit`                 | Operational / hard time limit                                                                                                                                                            |
-| `cup_removed`                               | Cup-removal protection requested stop                                                                                                                                                    |
+| Stop detail                                 | Meaning                                                                                                                                                                                                    |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `normal_target`                             | Normal weight endpoint, including offset/prediction                                                                                                                                                        |
+| `touch_weight_fallback`                     | Touch protection blocked the weight stop and the sustained-weight backup ended the shot; Ended shows **Scale touched** on Home and Stats. Home Assistant's Last shot stop detail calls it Sustained weight |
+| `extended_max_weight` / `extended_min_time` | A fast shot stopped on a raised cut line (**EXTENDED**)                                                                                                                                                    |
+| `slow_max_time` / `slow_min_weight`         | A slow shot stopped on a lowered cut line (**STOPPED EARLY**)                                                                                                                                              |
+| `auto_to_manual`                            | The [scale-loss backup](auto-to-manual.md) finished the shot by time                                                                                                                                       |
+| `activator` / `web_stop`                    | Stopped at the machine / in the Web UI                                                                                                                                                                     |
+| `wall_limit` / `hard_limit`                 | Operational / hard time limit                                                                                                                                                                              |
+| `cup_removed`                               | Cup-removal protection requested stop                                                                                                                                                                      |
 
 For example, 39 g against a 36 g goal with a Fast stop detail is not the same
 calibration problem as a normal target cut followed by excess drip. Check the

@@ -1251,7 +1251,7 @@ if (!codeIncludes(js, 'withPollGate(async()=>{if(scanBusy||!webUiPollingActive()
           'OTA confirm/rollback must not write otadata while machine activity is present');
     }
   }
-  if (!html.includes('Moving the paddle cancels the upload') ||
+  if (!html.includes('moving it cancels the update') ||
       !html.includes('A running shot finishes first')) {
     throw new Error(
         'Web UI must say the paddle aborts OTA and that restart waits for the shot');
@@ -1316,14 +1316,13 @@ if (!codeIncludes(js, 'withPollGate(async()=>{if(scanBusy||!webUiPollingActive()
   if (!html.includes('id="adminLockPanel"') ||
       !html.includes('id="adminUnlockPassword"') ||
       !html.includes('id="adminUnlockButton"') ||
-      !html.includes('Unlock administration') ||
+      !html.includes('Unlock Admin') ||
       !html.includes('id="adminControls"') ||
-      !html.includes('15 minutes after the last privileged action') ||
-      !html.includes('Lock closes it now') ||
+      !html.includes('Admin locks again after 15 minutes') ||
       !html.includes('id="adminLockButton"') ||
       html.includes('id="navAdminLock"') ||
       html.includes('id="homeAdminLock"') ||
-      !html.includes('this window will confirm automatically') ||
+      !html.includes('Checking the new Wi-Fi. Keep this window open') ||
       html.includes('unlock to confirm') ||
       codeIncludes(js, 'Unlock to confirm') ||
       codeIncludes(js, 'unlock to confirm') ||

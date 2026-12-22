@@ -5,7 +5,7 @@
     blockAt(runtimeJs, 'function shotEndedKind(') + formatter +
     ';return formatShotEnded;')();
   for (const reason of ['touch_weight_fallback', 'TOUCH_WEIGHT_FALLBACK']) {
-    if (ended(reason) !== 'Sustained weight')
+    if (ended(reason) !== 'Scale touched')
       throw new Error('Ended must identify sustained-weight touch protection');
   }
   for (const [reason, label] of [['extended_max_weight', 'Fast'], ['FAST_EXTRACTION_MIN_TIME', 'Fast'],
@@ -233,7 +233,7 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
     codeIncludes(ui, 'id="cupPresentWeightG"') ||
     html.includes('id="cupPresentWeightG"') ||
     html.includes('id="requireCupToStart" type="checkbox" checked') ||
-    !codeIncludes(ui, 'Already on? Lift and replace it.') ||
+    !codeIncludes(ui, 'lift it and put it back.') ||
     html.indexOf('<summary>Slow shots</summary>') < 0 ||
     html.indexOf('<summary>Scale-loss backup</summary>') < 0 ||
     html.includes('<summary>Avoid accidental touch</summary>') ||
@@ -664,14 +664,14 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
   render({...profile, state: 'saved', recordCount: 8192});
   assert.match(nodes.hProfileCapacity.textContent, /^50%/);
   render({...profile, state: 'stopped', persistence: 'failed', lastError: 'save_failed', canDownload: true});
-  assert.match(nodes.hProfileState.textContent, /Could not save the recording/);
+  assert.match(nodes.hProfileState.textContent, /Couldn't save the recording/);
   assert.equal(nodes.scaleProfileDownloadButton.disabled, false);
   render({...profile, partitionAvailable: false, lastError: 'no_partition'});
-  assert.equal(nodes.hProfileState.textContent, 'Recording storage unavailable');
+  assert.equal(nodes.hProfileState.textContent, "There's no space to record");
   assert.equal(nodes.scaleProfileStopButton.disabled, true);
   assert.equal(nodes.scaleProfileAuto.disabled, true);
   render({...profile, lastError: 'none'});
-  assert(!nodes.hProfileState.textContent.includes('Could not'));
+  assert(!nodes.hProfileState.textContent.includes("Couldn't"));
   runtime.webUiOwner = false;
   render(profile);
   assert.equal(nodes.scaleProfileStopButton.disabled, true);
@@ -939,15 +939,15 @@ if (codeIncludes(ui, 'id="shotRating"') ||
   throw new Error('Shot rating must be SVG stars on last shot and history, persisted on the device');
 }
 // A failure entry that is already a full sentence is shown as is, never
-// wrapped again in "Could not …." (factory reset once read "Could not Could not").
+// wrapped again in a second failure sentence.
 {
   const messages = new Function(`${blockAt(runtimeJs, 'function commandMessages(')};return commandMessages;`)();
   require('assert').deepEqual(messages('/api/v1/factory-reset'), ['Factory reset started.',
-    'Could not restore factory settings. Check Diagnostic → NVS.']);
-  require('assert').equal(messages('/api/v1/time/sync')[1], 'Could not sync time.');
+    "Couldn't restore the factory settings."]);
+  require('assert').equal(messages('/api/v1/time/sync')[1], "Couldn't set the clock.");
   // Each Diagnostic log level names itself instead of "Shared settings saved.".
   require('assert').deepEqual(messages('/api/v1/config', {serialLogLevel: 'info', baseRevision: 3}),
-      ['Serial log level saved.', 'Could not save serial log level.']);
+      ['Serial log level saved.', "Couldn't save the USB log level."]);
 }
 if (!codeIncludes(js, 'function commandOkMessage(') ||
     !codeIncludes(js, 'function commandFailMessage(') ||
@@ -955,22 +955,22 @@ if (!codeIncludes(js, 'function commandOkMessage(') ||
     !codeIncludes(js, 'command(path,value={},soft,okMsg,failMsg,busyId)') ||
     codeIncludes(js, "message(e&&e.message?e.message:'Request failed.','error')") ||
     !codeIncludes(js, 'Shared settings saved.') ||
-    !codeIncludes(js, "'Could not save shared settings.'") ||
+    !codeIncludes(js, "Couldn't save the shared settings.") ||
     !codeIncludes(js, 'Preset saved.') ||
     !codeIncludes(js, "'save the preset'") ||
     !codeIncludes(js, 'Wi-Fi settings saved. Restarting.') ||
     !codeIncludes(js, 'Wi-Fi sleep saved.') ||
-    !codeIncludes(js, "'Could not save Wi-Fi settings.'") ||
+    !codeIncludes(js, "Couldn't save the Wi-Fi settings.") ||
     !codeIncludes(js, 'Wi-Fi scan started.') ||
-    !codeIncludes(js, 'Could not start Wi-Fi scan.') ||
+    !codeIncludes(js, "Couldn't look for networks.") ||
     !codeIncludes(js, 'Administration unlocked.') ||
-    !codeIncludes(js, 'Could not unlock administration.') ||
+    !codeIncludes(js, "Couldn't unlock Admin.") ||
     !codeIncludes(js, "R.noteReachOk();R.message('Administration unlocked.','ok')") ||
     !codeIncludes(js, 'Administration locked.') ||
-    !codeIncludes(js, 'Could not lock administration.') ||
+    !codeIncludes(js, "Couldn't lock Admin.") ||
     !codeIncludes(js, "noteReachOk();message('Administration locked.','ok')") ||
     !codeIncludes(js, 'Shot history cleared.') ||
-    !codeIncludes(js, 'Could not clear shot history.') ||
+    !codeIncludes(js, "Couldn't clear your shots.") ||
     codeIncludes(js, 'Shot history cleared successfully.') ||
     codeIncludes(js, 'Unlock failed.') ||
     codeIncludes(js, 'Lock failed.')) {
@@ -1205,7 +1205,7 @@ if (!historyTypesIo.includes('BACKFLUSH = 5') ||
     ['BACKFLUSH_RUNNING', {}, 'Backflush running'],
     ['REQUIRES_OFF', {stopReason: 'unconfirmed_end'}, 'Not a backflush'],
     ['REQUIRES_OFF', {stopReason: 'supervision_lost'}, 'Backflush stopped'],
-    ['READY', {waiting: true, ready: true}, 'paddle to ON'],
+    ['READY', {waiting: true, ready: true}, 'Turn the paddle on'],
     ['READY', {waiting: true, ready: false}, 'Backflush not confirmed'],
     ['READY', {unresolved: true}, 'Backflush not confirmed'],
   ]) {
@@ -1289,7 +1289,7 @@ if (!shellHtml.includes('href="/history" data-route="/history"') ||
     !codeIncludes(viewJs.history, 'historyExportWindow&&data.request===historyExportWindow.request') ||
     !codeIncludes(viewJs.history, 'const list=R.uiState.historyData.records;') ||
     !network.includes('uiStreamParseHistoryTypes(types, typeMask)') ||
-    !codeIncludes(js, 'Could not export history.') ||
+    !codeIncludes(js, "Couldn't export the history.") ||
     !codeIncludes(historyRuntimeJs, 'No activations of the selected types.') ||
     !css.includes('.histFilterPanel{') ||
     !css.includes('.histFilterCount{') ||
@@ -1899,7 +1899,7 @@ if (!network.includes('historyOverwritten') ||
   throw new Error('Diagnostic log must distinguish history rotation from unread and serial loss');
 }
 if (!codeIncludes(ui, 'id="factoryResetButton"') ||
-    !codeIncludes(ui, "confirm('Restore all factory settings?") ||
+    !codeIncludes(ui, "confirm('Delete everything and start over?") ||
     !codeIncludes(ui, "confirm:'ERASE_ALL_SETTINGS'") ||
     !network.includes('FACTORY_RESET_NOT_CONFIRMED') ||
     !network.includes('resetAllDurableStores(next)') ||

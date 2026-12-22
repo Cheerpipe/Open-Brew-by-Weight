@@ -2,7 +2,7 @@
 
 Choosing your own password during setup also protects the Web UI: after
 setup, every phone and browser signs in once with it. The controller uses one
-password for everything: the **device password**. There is no user name.
+password for everything: the **controller password**. There is no user name.
 Replacing the factory password later, at any time, turns the same protection
 on by itself — the first time only, so switching the sign-in off afterwards
 is your decision and it stays yours.
@@ -17,11 +17,11 @@ again** there brings it back.
 
 On a controller that is still open on your network:
 
-1. Open **Admin**, unlock it with the device password, and go to **Access**.
+1. Open **Admin**, unlock it with the controller password, and go to **Access**.
 2. Switch on **Require a password to open the Web UI**.
-3. If the device password is still the factory one (`ineedacoffee`), choose a
+3. If the controller password is still the factory one (`ineedacoffee`), choose a
    new password and repeat it. The factory password is public, so it can't
-   protect anything. Otherwise, type the device password to confirm you know
+   protect anything. Otherwise, type the controller password to confirm you know
    it.
 4. Tap **Turn on**.
 
@@ -31,7 +31,7 @@ you lose it, the only way back in is the recovery steps at the machine.
 
 ## Signing in
 
-The sign-in page asks only for the device password. Your password manager can
+The sign-in page asks only for the controller password. Your password manager can
 save it; it shows the controller's name so you can tell controllers apart.
 
 - **Remember this device** (on by default) keeps you signed in for 90 days of
@@ -76,18 +76,18 @@ runs. A compromised device on your network could still make the companion stop
 working, or make live readings on screen wrong, so keep the controller on your
 own network, not a guest or public one.
 
-Joining the controller's own setup network already proves the device password,
+Joining the controller's own setup network already proves the controller password,
 so the setup page never asks for it again.
 
 The password does not protect the board itself. The firmware does not use
 secure boot or flash encryption, so anyone who can open the machine and plug a
 USB cable into the controller can read its saved settings, including your Wi-Fi
-password, or install other firmware. The factory device password
+password, or install other firmware. The factory controller password
 (`ineedacoffee`) is public, so change it when you set up the controller.
 
 Whether the password is on or off, the controller answers only when you open
 it by an address that names it: its IP address, `<name>.local`, or the plain
-device name your router may offer (also with `.lan`, `.home.arpa` or
+controller name your router may offer (also with `.lan`, `.home.arpa` or
 `.internal`). This stops a website you visit from secretly reaching the
 controller through a look-alike web address. Opening it by any other name, such
 as a custom name you set up in your own DNS, sends the page to the
@@ -109,7 +109,7 @@ supports it; update the integration before turning the password on. You can
 give that access in either of two ways when you add the controller (or when
 Home Assistant asks again):
 
-- **Type the device password in Home Assistant.** Home Assistant uses it once
+- **Type the controller password in Home Assistant.** Home Assistant uses it once
   to get its own key and does not keep the password.
 - **Approve it in the Web UI.** Home Assistant shows a four-digit code, and
   the Web UI shows **Home Assistant wants to connect** with the same code.
@@ -124,11 +124,11 @@ a "needs reauthentication" notice; answer it the same way. Its entities read
 
 Home Assistant appears in the **Signed-in devices** list under **Admin →
 Access**. **Disconnect** removes its access; it then asks again. Changing the
-device password does not disconnect Home Assistant.
+controller password does not disconnect Home Assistant.
 
 ## Change the password or sign out
 
-- **Change the device password** in the same panel. It also changes the
+- **Change the controller password** in the same panel. It also changes the
   password for the setup network and for firmware updates. While the password
   is on, every other device must sign in again; yours stays signed in. Home
   Assistant stays connected: if you change the password because it leaked,
@@ -142,9 +142,9 @@ device password does not disconnect Home Assistant.
   other device and confirm in the same row; that device's open page closes and
   asks for the password again. **Sign out other devices** at the end signs
   out all of them at once.
-- **Turn the password off** by switching it off and typing the device
+- **Turn the password off** by switching it off and typing the controller
   password. Remembered devices are forgotten and Home Assistant goes back to
-  connecting without a password. Admin still asks for the device password,
+  connecting without a password. Admin still asks for the controller password,
   so keep it somewhere safe.
 
 ## Open it over HTTPS with a reverse proxy

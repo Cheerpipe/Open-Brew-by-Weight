@@ -9,7 +9,7 @@ not have it.
 
 ## Allow turning the machine on and off
 
-1. Open **Admin**, unlock it with the device password, and open **Machine
+1. Open **Admin**, unlock it with the controller password, and open **Machine
    control**.
 2. Switch on **Allow turning the Micra on and off**.
 3. Tap **Save machine control settings**.

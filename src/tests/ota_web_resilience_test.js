@@ -381,7 +381,7 @@ function firmwareResultChecks() {
     const h = await harness('changed');
     await vm.runInContext('otaUpload()', h.context);
     assert.equal(h.patches.length, 1);
-    assert.match(h.messages.at(-1), /changed while it was being uploaded/);
+    assert.match(h.messages.at(-1), /changed during the upload/);
     assert.doesNotMatch(h.messages.at(-1), /upload paused|rejected/);
   }
   // A flash the device keeps refusing leaves the same boot staged: no commit

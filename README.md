@@ -1,140 +1,122 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-hero-dark.jpg">
-    <img src="docs/images/banner-hero-light.jpg" alt="Open Brew by Weight: brew by weight that just works. Free, open-source firmware for the ESP32-S3 with a predictive, adaptive cut, a real-time shot monitor, presets, shot history, statistics, three paddle modes, Home Assistant and La Marzocco Cloud integration. Works with Bookoo, Acaia, Felicita, Decent, DiFluid, Varia, Eureka and more.">
+    <img src="docs/images/banner-hero-light.jpg" alt="Open Brew by Weight: brew by weight that just works. A preset graph shows where a shot will stop on a 36 g recipe.">
   </picture>
 </p>
 
 # Open Brew by Weight
 
-Open Brew by Weight is free, open-source firmware that adds brew by weight to
-the espresso machine you already have. A small ESP32-S3 controller sits inside
-the machine, follows a Bluetooth scale, and stops each shot at your recipe's
-weight, while you keep starting and stopping shots with the machine's own
-paddle or button.
+Stop every espresso shot at the weight you want, on the machine you already
+have.
 
-It is a do-it-yourself project: you buy a few inexpensive parts, install the
-firmware, and wire the controller into the machine. It was developed on a La
-Marzocco Linea Micra, which has the most complete guide; other machines with a
-paddle or a push button can follow the same path with their own wiring.
+You start the shot with your machine's own paddle or brew button. A small
+controller inside the machine reads your Bluetooth scale and stops the shot at
+your target yield. It learns how much coffee still drips after the stop, so it
+gets closer with every shot.
+
+Open Brew by Weight is free, open-source and do-it-yourself. You need about
+US$30 in parts, a Bluetooth scale, and the skills to wire a controller inside
+your machine.
 
 > [!WARNING]
-> **Safety and responsibility.** Installing Open Brew by Weight means opening
-> your espresso machine and working on its electrical wiring, next to mains
-> voltage, a pressurized boiler, hot water, and steam. Opening or modifying the
-> machine may void its warranty. Open Brew by Weight is not a certified product:
-> you install and use it at your own risk and under your sole responsibility,
-> and the author and contributors accept no liability for any injury, damage,
-> or loss. Always unplug the machine before you open it, and if you are not
-> comfortable working on mains-powered equipment, have a qualified technician
-> do the installation. Read [Hardware](docs/HARDWARE.md) before you open your
-> machine and the full [Disclaimer](#disclaimer) below before you install it.
+> **You'll work next to mains voltage, hot water, steam and a pressurized
+> boiler.** Always unplug the machine before you open it. If you aren't used to
+> this kind of work, have a qualified technician do the installation. Opening
+> the machine may void its warranty. Open Brew by Weight isn't a certified
+> product, and you install and use it at your own risk. Read
+> [Hardware](docs/HARDWARE.md) before you open your machine and the
+> [Disclaimer](#disclaimer) before you install anything.
 
-## Why Open Brew by Weight
+## What you get
 
-I wanted a [Shot Stopper](https://github.com/tatemazer/AcaiaArduinoBLE) by Tate
-Mazer. It is a wonderful project, but its hardware layout limits how much of
-the machine it can control, and its firmware covers the basics. What I was
-after was brew by weight built into the machine as natively as possible, with
-full control of the paddle and no workarounds: start a shot, and the automatic
-stop simply works, with no conditions and no compromises.
+- **Shots that stop by weight.** Choose a recipe, start the shot and leave the
+  paddle on. [How it works](docs/features/brew-by-weight.md)
+- **A preset for each coffee.** Each one keeps its own dose, yield and shot
+  time. [Presets](docs/features/presets.md)
+- **Help when the grind is off.** A fast shot can run a little longer and a slow
+  one can stop a little earlier.
+  [Fast and slow shots](docs/features/fast-and-slow-shots.md)
+- **Every shot on your phone.** Watch the weight as it rises, then compare and
+  rate your shots. [Shot history](docs/features/shot-history.md)
+- **A backup if something goes wrong.** The shot stops if you lift the cup, and
+  still ends close to your target if the scale disconnects.
+  [Cup protection](docs/features/cup-protection.md),
+  [scale-loss backup](docs/features/auto-to-manual.md)
+- **Your other coffee tools.** Send shots to
+  [Beanconqueror](docs/settings/beanconqueror.md) and Visualizer.coffee, or use
+  [Home Assistant](docs/features/home-assistant.md).
 
-That is how this firmware started. Without planning it, it grew into a serious,
-advanced piece of software, packed with features the community asked for and
-others designed around my own workflow, such as cut curves that move the stop
-for fast and slow shots.
+On a La Marzocco Linea Micra, you also get a
+[guided cleaning](docs/features/guided-cleaning.md), a brew temperature for each
+preset, and a machine that can [turn on with your scale](docs/settings/linea-micra.md).
 
-Six ideas shape every decision:
+You can turn it all off at any point, and the paddle works as it did before. See
+[all the features](docs/README.md#features).
 
-- **The machine's own interface.** The paddle remains the way you use the
-  machine. Nothing to add, nothing new to learn.
-- **The stock workflow.** Move the paddle and that's it, just like the stock
-  machine or a Linea Mini with built-in brew by weight. It works without you
-  noticing that the firmware is doing its job.
-- **Complete, yet forgettable.** As complete as firmware can be, and robust
-  enough to use every day and forget it is there.
-- **Affordable.** The same result for about US$20–30 in parts, plus your scale,
-  instead of US$200–300.
-- **Easy to get, easy to build.** Starting this project isn't for everyone, but
-  I have worked hard to make it as accessible as possible: the hardware is easy
-  to find, and the project's tools make building, customizing, and installing
-  the firmware as simple as they can be.
-- **Open forever, integrated where it counts.** Free and open source for good
-  and built to work with virtually any machine, while integrating as deeply as
-  possible with the Linea Micra.
+## Does it fit your machine?
 
-## Quickstart
+| Your machine | What to expect |
+| --- | --- |
+| La Marzocco Linea Micra | The machine this project is built and tested on. It has a complete wiring guide. |
+| La Marzocco Linea Mini and Mini R, Rancilio Silvia Pro X | There's a [ready profile](docs/BUILD_PROFILES.md) for each, but no wiring guide or support yet, and it may not work. |
+| Another machine with a paddle or brew button | It may work, but you'll have to work out the wiring and [make your own profile](docs/BUILD_PROFILES.md). |
 
-**New here? Start with the [Quickstart](docs/QUICKSTART.md).** It takes the
-reference build, an ESP32-S3 Relay X1 controller on a La Marzocco Linea Micra,
-from a shopping list to your first shot by weight in six steps:
+On machines with a brew button, check
+[when the controller can stop the water](docs/settings/momentary.md#stopping-and-time-limits)
+before you decide.
+
+## What you need
+
+- **An ESP32-S3 relay board**, the
+  [N16R8 version](docs/QUICKSTART.md#1-get-the-parts), plus a few leads and a
+  printed case.
+- **A Bluetooth scale.** Bookoo Themis scales are the most tested. Acaia,
+  Felicita, Decent, DiFluid, Varia, Eureka and others also work, some with less
+  testing. [Check yours](libraries/EspressoScaleBLE/README.md#scale-compatibility)
+- **Basic tools.** A soldering iron, a multimeter, a wire stripper and a small
+  screwdriver.
+
+## Install it
+
+The [Quickstart](docs/QUICKSTART.md) takes you from the shopping list to your
+first shot on a Linea Micra:
 
 1. [Get the parts](docs/QUICKSTART.md#1-get-the-parts)
-2. [Build and install the firmware](docs/QUICKSTART.md#2-build-and-install-the-firmware)
-3. [Print the enclosure](docs/QUICKSTART.md#3-print-the-enclosure)
-4. [Wire it into the Micra](docs/QUICKSTART.md#4-wire-it-into-the-micra)
-5. [Connect it to your Wi-Fi](docs/QUICKSTART.md#5-connect-it-to-your-wi-fi)
+2. [Install a ready-made release](docs/INSTALL_RELEASE.md) over USB, or
+   [build the firmware yourself](docs/QUICKSTART.md#2-build-and-install-the-firmware)
+3. [Print the case](docs/QUICKSTART.md#3-print-the-enclosure)
+4. [Wire it into the machine](docs/QUICKSTART.md#4-wire-it-into-the-micra)
+5. [Set it up from your phone](docs/QUICKSTART.md#5-connect-it-to-your-wi-fi)
 6. [Pull the first shot](docs/QUICKSTART.md#6-pull-the-first-shot)
 
-> [!TIP]
-> **Rather not compile anything?** Download a ready-made release and install
-> it with a free tool on Windows, macOS or Linux:
-> [Install a ready-made release](docs/INSTALL_RELEASE.md). Use the `-full.bin`
-> file for a new board and the `-ota.bin` file for later updates.
+After that, you can [update it over Wi-Fi](docs/features/ota.md).
 
-## Main features
-
-| Need | Feature |
-| --- | --- |
-| Get started in minutes | Easy onboarding: a [guided setup page](docs/QUICKSTART.md#5-connect-it-to-your-wi-fi) on your phone walks you through how you brew, your password, and Wi-Fi |
-| Stop at your recipe's weight | [Brew by weight](docs/features/brew-by-weight.md): a predictive cut with learned drip compensation that learns your machine shot by shot |
-| Handle fast and slow shots | [Fast and slow shots](docs/features/fast-and-slow-shots.md): cut curves move the stop when a shot runs fast or slow |
-| Use different recipes | [Presets](docs/features/presets.md): factory Single and Double in Adaptive and Fixed versions, plus your own |
-| Follow the shot as it happens | A real-time shot timer and a live shot view while you brew |
-| See everything at a glance | A live dashboard on Home: the shot chart with its cut line, your presets, and the state of your scale and machine |
-| Review results | [Shot history and statistics](docs/features/shot-history.md), with export to Visualizer.coffee and the Gaggiuino format |
-| Log shots in Beanconqueror | [Beanconqueror](docs/settings/beanconqueror.md) imports your shots in the Gaggiuino or GaggiMate format, as if the controller were one of those machines |
-| Let your grinder dial itself in | [Mahlkönig Grind-by-Sync](docs/settings/mahlkonig.md): the grinder learns each shot's real time and yield and adjusts its grind for the next one; the E64 WS works on its own, the E65W, E65T, E80W and E80T work best with [the companion](docs/features/companion.md). Not yet tested with a real grinder |
-| Place the cup after starting | [Tare and retare](docs/features/tare-retare.md) |
-| Handle cup removal or bumps | [Cup protection](docs/features/cup-protection.md) |
-| Limit a shot after scale loss | [Scale-loss backup](docs/features/auto-to-manual.md): a timed limit takes over if the scale drops out |
-| Rinse with a switch gesture | [Quick rinse](docs/settings/quick-rinse.md), with a machine-profile default |
-| Keep the group clean | [Guided cleaning](docs/features/guided-cleaning.md): a complete four-step backflush with cleaner (dissolve, wash, flush, rinse), guided and timed step by step on your phone. The Micra's own automatic clean is a short, basic cycle; this one follows La Marzocco's full recommended routine, and the controller runs it the same way on paddle and brew-button machines. Available today on Linea Micra builds |
-| Use the scale you have | Bookoo, Acaia, Felicita, Decent, DiFluid, Varia, Eureka, and more; see [scale compatibility](libraries/EspressoScaleBLE/README.md#scale-compatibility) |
-| Fit your machine | Paddle, momentary, and momentary-plus-reed builds; see [Machine types](docs/HARDWARE.md#machine-types) |
-| Run on a small, inexpensive board | Extremely efficient use of the ESP32-S3: careful memory use and as few Wi-Fi transmissions as possible keep the radio free for your scale |
-| Integrate with a Linea Micra | [La Marzocco Cloud](docs/settings/linea-micra.md) keeps your scale and the machine's power in sync, so turning the scale on can wake the Micra and turning it off can put it on standby; it also sets each preset's brew-boiler temperature and knows when the paddle is only waking the machine. If the cloud goes down, it carries on over Bluetooth |
-| Hear local feedback | [Alerts](docs/alerts.md): buzzer tones, or your Bookoo's own sounds |
-| Connect your smart home | [Home Assistant](docs/features/home-assistant.md) (integration in [its own repository](https://github.com/Cheerpipe/ha-open-brew-by-weight)), [webhooks](docs/features/webhooks.md), and [notifications](docs/features/notifications.md) |
-| Go further (advanced users) | The optional [companion](docs/features/companion.md), a small server at home that opens the Web UI over HTTPS, lets several screens use it at once, and takes La Marzocco's cloud work off the controller |
-| Update safely without a USB cable | [Over-the-air updates](docs/features/ota.md) over Wi-Fi into a spare firmware slot, with boot verification and automatic rollback |
-| Recover from a mistake | [Emergency recovery](docs/EMERGENCY_RECOVERY.md) restores access or resets settings from the machine's own switch |
-
-## Documentation
+## Learn more
 
 | I want to… | Read |
 | --- | --- |
-| Go from parts to the first shot on a Linea Micra | [Quickstart](docs/QUICKSTART.md) |
-| Check whether my equipment fits | [Requirements](docs/HARDWARE.md#requirements) and [machine types](docs/HARDWARE.md#machine-types) |
-| Choose a controller and machine build | [Hardware and machine build profiles](docs/BUILD_PROFILES.md) |
-| Build and install the firmware | [Build and USB installation](docs/BUILD.md) |
-| Install the firmware without compiling | [Install a ready-made release](docs/INSTALL_RELEASE.md) |
-| Set up the controller and brew | [First setup and daily use](docs/GETTING_STARTED.md) |
-| Change how brewing works | [Features](docs/README.md#features) and [settings](docs/README.md#settings) |
-| Connect Home Assistant | [Home Assistant setup](docs/features/home-assistant.md) |
-| Understand an unexpected result | [Troubleshooting](docs/FAQ.md) |
-| Update or recover the controller | [OTA](docs/features/ota.md) / [Recovery](docs/EMERGENCY_RECOVERY.md) |
-| Develop or contribute | [Contributing](CONTRIBUTING.md) and [testing and validation](docs/TESTING.md) |
-| Look up a technical term | [Technical glossary](docs/GLOSSARY.md) |
-| Find anything else | [Documentation index](docs/README.md) |
+| Use it every day | [First setup and daily use](docs/GETTING_STARTED.md) |
+| Change a setting | [Settings](docs/README.md#settings) |
+| Fix a problem | [Troubleshooting](docs/FAQ.md) and [recovery](docs/EMERGENCY_RECOVERY.md) |
+| Contribute | [Contributing](CONTRIBUTING.md) and [testing](docs/TESTING.md) |
+| Find anything else | [All the documentation](docs/README.md) |
 
-## Related repositories
+These projects go with it:
 
-| Repository | What it holds |
-| --- | --- |
-| [Open Brew by Weight Companion](https://github.com/Cheerpipe/open-brew-by-weight-companion) | The optional [companion](docs/features/companion.md) server for your home network |
-| [Open Brew by Weight enclosure](https://github.com/Cheerpipe/open-brew-by-weight-enclosure) | The official 3D-printable cases for the controller, in three versions |
-| [Open Brew by Weight for Home Assistant](https://github.com/Cheerpipe/ha-open-brew-by-weight) | The [Home Assistant](docs/features/home-assistant.md) integration |
+- [Companion](https://github.com/Cheerpipe/open-brew-by-weight-companion): an
+  optional helper for a computer at home. It lets you use the Web UI on several
+  devices at once and keeps every shot you pull.
+- [Home Assistant integration](https://github.com/Cheerpipe/ha-open-brew-by-weight)
+- [Printed cases](https://github.com/Cheerpipe/open-brew-by-weight-enclosure)
+
+## Why I made it
+
+I wanted a [Shot Stopper](https://github.com/tatemazer/AcaiaArduinoBLE), Tate
+Mazer's wonderful project, but built further into the machine. The paddle had to
+work as it always had, and the shot had to stop at the right weight without me
+thinking about it. That's still the goal: make coffee the way you always do, and
+forget the controller is there.
 
 ## Disclaimer
 

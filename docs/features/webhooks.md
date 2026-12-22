@@ -81,6 +81,9 @@ event, controller, boot, cycle, event uptime, wall-clock time, and send time.
 | `machine_power` | La Marzocco builds: the machine turned on, went to standby, or its state became unknown; held until a running shot or cycle ends | `power` (`on`, `off` or `unknown`) |
 | `test` | Receiver connectivity check | optional correlation ID used by API clients |
 
+`brew_state` can arrive up to 2 seconds after a queued shot starts, because it
+waits for a scale reading. The `idle` message comes when the shot ends.
+
 `first_drop` is announced at most once per shot. A later confirmed late-cup
 retare can invalidate that earlier observation in the shot record; the sent
 event cannot be recalled. A replacement first drop updates the final data

@@ -641,7 +641,7 @@ if (!codeIncludes(ui, 'id="operationalWallS" type="number" min="5" max="60"') ||
 }
 if (!codeIncludes(ui, 'function rangeCheck(') ||
     !codeIncludes(ui, 'function showFieldError(') ||
-    !codeIncludes(ui, 'samples × sample gap') ||
+    !codeIncludes(ui, 'Stable time is too long.') ||
     !codeIncludes(ui, 'aria-live') ||
     !codeIncludes(ui, 'fieldError') ||
     !codeIncludes(ui, 'id="goalWeightG" type="number" min="10" max="200" step="0.1"') ||
@@ -753,14 +753,13 @@ if (!network.includes('"firstDropBeep"') ||
   // them while the parent is off or Scale only plays.
   const pairs = [['buzzerScaleLostBeep', 'buzzerScaleLostStockTone', 'off'],
     ['buzzerScaleConnectedBeep', 'buzzerScaleConnectedStockTone', 'on']];
-  const scope = 'Works with scales whose tones are known (Bookoo Themis); ' +
-    'other scales keep the controller&#39;s tone.';
+  const scope = 'Other scales use the usual tone.';
   for (const [parent, child, kind] of pairs) {
     const end = html.indexOf('</label>', html.indexOf(`id="${parent}"`)) + '</label>'.length;
     if (!html.startsWith(`<label class="buzzerOpt scaleIncapableOpt" data-parent="${parent}">` +
           `<input id="${child}" type="checkbox" checked`, end) ||
         !html.includes(`Use the scale&#39;s own power-${kind} tone<small class="fieldHint">` +
-          `The buzzer imitates the scale&#39;s own power-${kind} sound. ${scope}`) ||
+          `The buzzer copies the sound the Bookoo Themis makes when it turns ${kind}. ${scope}`) ||
         !codeIncludes(viewJs.settings, `${child}: $("${child}").checked,`) ||
         !codeIncludes(runtimeJs, `"${child}",`) ||
         !network.includes(`"${child}"`) ||
@@ -891,7 +890,7 @@ if (html.indexOf('<summary>Tare</summary>') >
     html.includes('id="requireCupToStart" type="checkbox" checked') ||
     !codeIncludes(ui, 'id="cupProtectionEnabled" type="checkbox" checked> Cup protection') ||
     !codeIncludes(ui, 'cupProtectOpt') ||
-    !codeIncludes(ui, 'Already on? Lift and replace it.') ||
+    !codeIncludes(ui, 'lift it and put it back.') ||
     !network.includes('cupProtectionEnabled') ||
     !network.includes('stopIfCupRemoved') ||
     !network.includes('requireCupToStart') ||
@@ -917,7 +916,7 @@ if (codeIncludes(ui, 'bleCompanionEnabled') ||
     codeIncludes(ui, 'Aggressive 100%') ||
     codeIncludes(ui, 'Normal 50%') ||
     codeIncludes(ui, 'Light 25%') ||
-    !codeIncludes(ui, 'How much radio time is spent searching for Bluetooth espresso scales') ||
+    !codeIncludes(ui, 'Aggressive finds the scale faster.') ||
     !codeIncludes(ui, "scanIntensity:wanted") ||
     codeIncludes(ui, 'bleScanBackoff') ||
     codeIncludes(ui, 'Idle scan backoff') ||
@@ -926,9 +925,9 @@ if (codeIncludes(ui, 'bleCompanionEnabled') ||
     codeIncludes(ui, 'Scan boost on machine use') ||
     codeIncludes(ui, "boostMin:wanted") ||
     !codeIncludes(ui, 'bleEnabled') ||
-    !codeIncludes(ui, 'Enable Bluetooth') ||
+    !codeIncludes(ui, 'Turn on Bluetooth') ||
     !codeIncludes(ui, "enabled:wanted") ||
-    !codeIncludes(ui, 'Master switch that enables or disables Bluetooth connections to scales.') ||
+    !codeIncludes(ui, 'Turn this off to brew without a scale.') ||
     !network.includes('BleScanCommandPayload::ENABLED') ||
     !firmwareCore.includes('void persistBleScanEnabled') ||
     !firmwareCore.includes('applyLiveBleEnabled') ||

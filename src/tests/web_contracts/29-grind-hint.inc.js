@@ -19,7 +19,7 @@
     maintenance.dir, maintenance.mag, maintenance.relearn],
   ['isSlow', 'Grind hint', 'Likely', '4 shots', 'Grind a touch coarser', 'about 3 s slow', true]);
   assert.equal(maintenance.text,
-      'Your last 4 shots on this setting average 34.5 s; the middle of your 27–36 s window is 31.5 s.');
+      'Your last 4 shots on this setting averaged 34.5 s. The middle of your 27–36 s window is 31.5 s.');
   // Window at 12-88 %: the 31.5 +- 2.25 s band sits at 31 % from each edge.
   assert.deepEqual(maintenance.band.map(Math.round), [31, 31]);
   assert.equal(Math.round(maintenance.level), 75);
@@ -28,14 +28,14 @@
   const dialIn = view(preset(hint({state: 'dial_in', direction: 'finer', tier: 'tentative',
     bin: 'large', shots: 1, offsetS: -9.5, atLeast: true})));
   assert.deepEqual([dialIn.cls, dialIn.tag, dialIn.conf, dialIn.shots, dialIn.dir, dialIn.mag],
-      ['isFast', 'Dialling in', 'Early read', '1 shot', 'Grind a lot finer', 'at least 10 s fast']);
-  assert.equal(dialIn.text, 'Your first shot on this setting reached 36 g at 22 s; your window is 27–36 s.');
+      ['isFast', 'Dialing in', 'Early read', '1 shot', 'Grind a lot finer', 'at least 10 s fast']);
+  assert.equal(dialIn.text, 'Your first shot on this setting reached 36 g in 22 s. Your window is 27–36 s.');
   assert.equal(dialIn.level, 1);
 
   const checking = view(preset(hint({state: 'checking', offsetS: 1})));
   assert.deepEqual([checking.cls, checking.tag, checking.conf, checking.shots, checking.dir,
     checking.mag, checking.relearn],
-  ['isCheck', 'Checking your change', 'Next shot tells', '', 'Moving the right way', 'now 32.5 s', false]);
+  ['isCheck', 'Checking your change', 'Next shot will tell', '', 'Moving the right way', 'now 32.5 s', false]);
 
   const vary = view(preset(hint({state: 'vary', direction: null, tier: null, bin: null, shots: 6,
     offsetS: 0}), {fastBeforeS: 30, slowAfterS: 32}));
@@ -91,7 +91,7 @@
 
   // D9: while the Mahlkönig grinder corrects the active preset's grind (its
   // last shot reached the grinder), one line stands in for Grind hint,
-  // Dialling in and Checking your change; Shots vary stays; the advice comes
+  // Dialing in and Checking your change; Shots vary stays; the advice comes
   // back as soon as the controller stops saying so.
   const shown = {};
   const el = (id) => ({id, dataset: {}, style: {}, set className(v) {}, replaceChildren() {}});

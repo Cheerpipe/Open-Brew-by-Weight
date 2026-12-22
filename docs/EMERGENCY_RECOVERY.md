@@ -12,7 +12,7 @@ already running has stopped. Perform recovery with the machine idle.
 
 | Procedure | Complete OFF→ON cycles | Erases | Preserves |
 | --- | ---: | --- | --- |
-| Recover access | 3 | Wi-Fi, static IP, last-known-good network, device password | Machine settings, recipes, calibration, scales, history |
+| Recover access | 3 | Wi-Fi, static IP, last-known-good network, controller password | Machine settings, recipes, calibration, scales, history |
 | Factory reset | 5 | All saved configuration, calibration, scales, history and last shot | Firmware |
 
 Both restore the [factory AP access](settings/ap.md#first-connection) and turn

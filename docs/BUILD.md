@@ -610,7 +610,7 @@ For a Wi-Fi update:
 - Replace `192.168.1.50` with your controller's address. The setup page showed
   it at the end; on macOS and most Linux desktops,
   `openbrewbyweight.local` also works (not on Windows with WSL).
-- The command asks for your **device password**, the one you chose during
+- The command asks for your **controller password**, the one you chose during
   setup. It does not appear while you type.
 - After uploading, it shows which firmware it sent and asks
   `Commit and reboot the controller? [y/N]`. Type `y` and press
@@ -918,7 +918,7 @@ disappearing after the restart is normal.
   Allow it, or turn the app on under **System Settings → Privacy & Security →
   Local Network**. The built-in Terminal does not need this.
 
-**The password is rejected.** It is the device password you chose during
+**The password is rejected.** It is the controller password you chose during
 setup, not your Wi-Fi password. If you forgot it, see
 [Recover Wi-Fi, AP, and Password](EMERGENCY_RECOVERY.md#recover-wi-fi-ap-and-password).
 

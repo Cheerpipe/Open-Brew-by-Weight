@@ -26,7 +26,7 @@ what you need on the controller.
    controller's IP address or `<device-name>.local`, for example
    `openbrewbyweight.local` (see [Discovery by name](../settings/wifi.md#discovery-by-name)).
 
-Home Assistant names the device after the controller's **Device name** under
+Home Assistant names the device after the controller's **Controller name** under
 Admin → Network, with each word capitalized; by default **Openbrewbyweight**.
 Entity IDs are built from that name.
 
@@ -40,7 +40,7 @@ Entity IDs are built from that name.
   the LAN, like its Web UI, so keep it off guest or shared networks. Discovery
   also needs the network to pass multicast.
 - If the [Web UI password](../settings/web-access.md) is on, Home Assistant
-  asks once for the device password, or shows a code to approve in the Web UI.
+  asks once for the controller password, or shows a code to approve in the Web UI.
   It keeps only its own key, not the password. Turning the password on later
   makes Home Assistant ask for reauthentication; nothing is lost meanwhile.
   This needs an integration version that supports it, so update the

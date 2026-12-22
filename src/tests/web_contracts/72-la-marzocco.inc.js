@@ -50,14 +50,14 @@ const laMarzoccoDiagnosticHtml = rawPartialHtml.diagnostic;
   const directApply = context.applyStatus;
   context.applyStatus = data => { lastStatus = data; directApply(data); };
   for (const [laMarzocco, expected] of [
-    [{powerState: 'ON', quality: 'current'}, 'ON'],
-    [{powerState: 'OFF', quality: 'current'}, 'OFF'],
-    [{powerState: 'ON', quality: 'stale', optimisticOff: true}, 'ON'],
-    [{powerState: 'OFF', quality: 'stale', optimisticOn: true}, 'OFF'],
-    [{powerState: 'OFF', quality: 'optimistic', optimisticOn: true}, 'ON - Optimistic'],
-    [{powerState: 'ON', quality: 'optimistic', optimisticOff: true}, 'OFF - Optimistic'],
-    [{powerState: 'ON', quality: 'current', optimisticOff: true}, 'ON'],
-    [{powerState: 'OFF', quality: 'current', optimisticOn: true}, 'OFF'],
+    [{powerState: 'ON', quality: 'current'}, 'On'],
+    [{powerState: 'OFF', quality: 'current'}, 'Off'],
+    [{powerState: 'ON', quality: 'stale', optimisticOff: true}, 'On'],
+    [{powerState: 'OFF', quality: 'stale', optimisticOn: true}, 'Off'],
+    [{powerState: 'OFF', quality: 'optimistic', optimisticOn: true}, 'On, not confirmed yet'],
+    [{powerState: 'ON', quality: 'optimistic', optimisticOff: true}, 'Off, not confirmed yet'],
+    [{powerState: 'ON', quality: 'current', optimisticOff: true}, 'On'],
+    [{powerState: 'OFF', quality: 'current', optimisticOn: true}, 'Off'],
     [{powerState: 'UNKNOWN'}, '—'],
     [undefined, '—'],
   ]) {

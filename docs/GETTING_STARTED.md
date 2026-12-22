@@ -11,7 +11,7 @@ start with [Hardware](HARDWARE.md).
 2. On your phone or computer, join the controller's
    [setup network](settings/ap.md#first-connection). The name is
    **`OpenBrewByWeightAP-`** plus eight characters unique to this controller
-   (USB `AP_STATUS` shows the exact name) and the password is the device
+   (USB `AP_STATUS` shows the exact name) and the password is the controller
    password (**`ineedacoffee`** from the factory). Stay joined even if your
    phone reports "no internet".
 3. The setup page opens on its own within a few seconds; if it does not,
@@ -50,7 +50,7 @@ start with [Hardware](HARDWARE.md).
    `<name>.local`). If that name does not open, find the controller's IP
    address in the router's connected-device list or via
    [USB NET_STATUS](SERIAL_CLI.md).
-5. The Web UI asks you to sign in with the device password you chose during
+5. The Web UI asks you to sign in with the controller password you chose during
    setup; leave **Remember this device** on and you stay signed in. If the
    page shows **Reload**, select it to claim this browser session, then open
    **Admin** and unlock it with the same password.
@@ -92,7 +92,7 @@ left to warm up.
 Each row in **Equipment** shows the device's icon with a small mark: a green
 check when it's ready, an amber exclamation mark when it needs a look, and a red
 cross when it isn't ready or isn't connected. Beside it, the state is spelled out,
-such as **Connected** or **Present**, and on the right you'll see the reading that
+such as **Connected** or **On the scale**, and on the right you'll see the reading that
 matters most: the weight on the scale with its name, the weight of the cup, and,
 on a Linea Micra, the brew temperature or the minutes left to warm up. Tap a row
 for all its details.
@@ -135,7 +135,7 @@ To follow a shot from a tablet or a phone propped next to the machine, tap
 **Live** in the header, on any page. The dot on it pulses red while a shot is
 running. You can also double-tap the shot card on Home (double-click it on a
 computer, or select it and press Enter). The live view fills the screen with
-the same graph as **How this preset cuts** in Settings: you watch the shot
+the same graph as **How this preset stops a shot** in Settings: you watch the shot
 climb through the fast, on-recipe and slow corridors toward the red cut line,
 and a white circle sitting on the cut line marks where the controller expects
 the shot to land. When the shot ends, the circle glides to the shot's real end

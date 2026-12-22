@@ -29,8 +29,8 @@ shot can start. A green check means a cup is on the scale, and its weight shows
 on the right. An amber exclamation mark means no cup is detected, or the scale
 is off and the row reminds you it **Needs the scale**, but a shot can still
 start, so check before brewing. A red cross means **Require cup to start** will
-block the shot, and the row reads **Absent - cup required**. An amber mark
-with **Not tared: lift it and set it back** means a cup is on the scale but
+block the shot, and the row reads **Place a cup to start**. An amber mark
+with **Not tared. Lift it and put it back.** means a cup is on the scale but
 was not tared automatically; lift it and set it back before brewing (see
 [tare outside a brew](../settings/tare.md#outside-a-brew)).
 

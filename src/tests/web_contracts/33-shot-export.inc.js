@@ -206,14 +206,14 @@
   assert.ok(!('signal' in generic.events[1]), 'Signals come from the matching vocabulary');
   assert.equal(context.traceDetail(generic.events.at(-3), null), '3 · from the Web UI',
       'Another vocabulary never names its end reasons');
-  assert.throws(() => context.decodeShotTrace(fixture.slice(0, 200), vocab), /could not be read/);
+  assert.throws(() => context.decodeShotTrace(fixture.slice(0, 200), vocab), /Couldn't read this trace/);
   const torn = new Uint8Array(fixture.slice(0));
   torn[0] ^= 1;
-  assert.throws(() => context.decodeShotTrace(torn.buffer, vocab), /could not be read/);
+  assert.throws(() => context.decodeShotTrace(torn.buffer, vocab), /Couldn't read this trace/);
   // More pre-shot entries than the record has room for is damage, not data.
   const overfull = new Uint8Array(fixture.slice(0));
   new DataView(overfull.buffer).setUint16(78, new DataView(fixture).getUint16(84, true) + 1, true);
-  assert.throws(() => context.decodeShotTrace(overfull.buffer, vocab), /could not be read/);
+  assert.throws(() => context.decodeShotTrace(overfull.buffer, vocab), /Couldn't read this trace/);
 
   // The trace view: every event in time order with a type filter and a
   // search that narrow the list, the flags spelled out.

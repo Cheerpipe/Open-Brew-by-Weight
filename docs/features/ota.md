@@ -6,7 +6,7 @@ record for rollback. Pending edits remain queued; confirmation does not depend
 on saving those edits. The existing Wi-Fi update, rollback and USB recovery
 paths remain available. Downgrade restrictions above still apply. If a new
 version finds a saved setting it no longer accepts, only that group of
-settings returns to its factory values; Wi-Fi, the device password, and every
+settings returns to its factory values; Wi-Fi, the controller password, and every
 other group are kept, and the Web UI log notes the repair.
 
 Firmware can be updated over Wi-Fi without opening the case or using USB.
@@ -18,8 +18,8 @@ your network.
 - Authenticate each CLI run using the hidden password prompt or
   `OPENBREWBYWEIGHT_DEVICE_PASSWORD`. Scripts never store it. Do not put secrets
   in command arguments or shared logs.
-- From **Admin → Firmware update**, unlock administration first. The Web UI
-  does not ask for the device password again.
+- From **Admin → Firmware update**, choose **Unlock Admin** first. The Web UI
+  does not ask for the controller password again.
 - Image must match the board architecture, hardware-profile compatibility ID,
   and machine-profile compatibility ID, and must not be older than the running
   version (downgrades are refused).
@@ -115,7 +115,7 @@ controller's SoftAP network).
 
 ### Web UI
 
-Open **Admin → Firmware update**, unlock Admin with the device password, then
+Open **Admin → Firmware update**, unlock Admin with the controller password, then
 select the firmware file ending in **`-ota.bin`** for your machine. Get it from a
 [release](../INSTALL_RELEASE.md#update-to-a-newer-release) or build it
 yourself; you do not need to compile to update. Never select a `-full.bin`
@@ -129,7 +129,7 @@ Admin page; when using its SoftAP it is always `192.168.4.1`.
 ### Command line (CLI)
 
 Use the project scripts from the repository root. The CLI authenticates with
-the device password; enter it at the hidden prompt or supply it through your
+the controller password; enter it at the hidden prompt or supply it through your
 environment's secret mechanism. The password is never saved by the scripts.
 
 The CLI computes the image SHA-256 before the transfer, creates a named OTA

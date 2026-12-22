@@ -2210,8 +2210,8 @@ function formatScaleStatus(s) {
   const sc = s.scale || {};
   return sc.available
     ? {
-        STALE: __WEBUI_TEXT__("runtime.stale"),
-        NO_SAMPLE: __WEBUI_TEXT__("runtime.no_sample"),
+        STALE: __WEBUI_TEXT__("runtime.scale_not_updating"),
+        NO_SAMPLE: __WEBUI_TEXT__("runtime.scale_no_reading"),
         OVERLOAD: __WEBUI_TEXT__("runtime.overload"),
         ANOMALOUS: __WEBUI_TEXT__("runtime.anomalous"),
       }[sc.streamState] || __WEBUI_TEXT__("runtime.connected")
@@ -2252,7 +2252,7 @@ function formatCupAccessory(s) {
       ? withUnit(fixed(c.accessoryG), UNIT.g)
       : {
           off: __WEBUI_TEXT__("runtime.off_2"),
-          absent: __WEBUI_TEXT__("runtime.absent"),
+          absent: __WEBUI_TEXT__("runtime.none"),
           settling: __WEBUI_TEXT__("runtime.accessory_settling"),
           not_tracked: __WEBUI_TEXT__("runtime.accessory_not_tracked"),
         }[c.accessory] || __WEBUI_TEXT__("runtime.unknown_4")
@@ -2890,8 +2890,9 @@ function errorText(data, fallback = "") {
 function formatCommandError(fail, e) {
   const detail = errorText(e);
   if (!fail) return detail || __WEBUI_TEXT__("runtime.request_failed");
-  if (!detail || fail.indexOf(detail) >= 0) return fail;
-  return fail + " " + detail;
+  // The cause says what to do next; without one, trying again is the next step.
+  if (detail && fail.indexOf(detail) >= 0) return fail;
+  return fail + " " + (detail || __WEBUI_TEXT__("runtime.try_again"));
 }
 function commandOkMessage(path, v) {
   return commandMessages(path, v)[0];
@@ -8899,9 +8900,9 @@ function updateHomeAdminActions(unlocked, remoteEnabled) {
   panel.classList.toggle("hidden", !show);
   document.body.classList.toggle("homeAdminActions", show);
 }
-// StopperState API codes rendered from the locale catalog, mirroring the
-// firmware's kStopperStateLabels; the API keeps serving stateLabel for the
-// Companion, so the two lists must stay in sync.
+// StopperState API codes rendered from the locale catalog: the same codes as
+// the firmware's kStopperStateLabels, in the page's own words. The API keeps
+// serving its own stateLabel to other clients.
 const stopperStateTexts = {
   REQUIRES_OFF: __WEBUI_TEXT__("runtime.state_requires_off"),
   READY: __WEBUI_TEXT__("runtime.state_ready"),
