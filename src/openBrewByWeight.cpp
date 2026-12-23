@@ -149,6 +149,10 @@ constexpr uint32_t LOOP_NO_SCALE_DELAY_MS = 5;
 constexpr uint32_t SETTINGS_PERSIST_TASK_STACK_SIZE = 5120;
 constexpr uint32_t SCALE_STOP_RETRY_INTERVAL_MS = 250;
 constexpr uint32_t SCALE_STOP_RETRY_WINDOW_MS = 5000;
+// After an accepted timer start: when the scale's timer is first read, how much
+// later again, and how old a reading may be.
+constexpr uint32_t SCALE_TIMER_CHECK_DELAY_MS = 300, SCALE_TIMER_CHECK_SPAN_MS = 1200,
+                   SCALE_TIMER_CHECK_FRESH_MS = 500;
 constexpr uint8_t SCALE_STOP_MAX_ATTEMPTS = 3;
 constexpr uint32_t MAINTENANCE_LEASE_SETTLE_MS = 100;
 constexpr uint32_t RUNTIME_PERSIST_RETRY_MS = 500;
@@ -224,6 +228,10 @@ struct CycleSession {
   bool timerStartCommandQueued = false;
   bool remoteTimerStarted = false;
   bool remoteTimerStartSettled = false;
+  bool remoteTimerStuck = false;  // Accepted, yet the scale's timer never moved.
+  uint32_t timerCheckGeneration = 0;  // Connection being checked; 0 = no check.
+  uint32_t timerCheckMs = 0;          // Scale timer at timerCheckAtMs.
+  uint32_t timerCheckAtMs = 0;
   bool stopTimerRequested = false;
   bool stopTimerCommandQueued = false;
   bool receivedFreshWeightInCycle = false;

@@ -178,6 +178,35 @@ void serviceRemoteTimerStopRetry() {
   }
   (void)tryQueueRemoteTimerStop();
 }
+
+// A scale in an automatic mode accepts the start and leaves its timer still.
+// Two readings of that timer, once per start, tell. A lower reading means the
+// scale had not shown its restart yet, so it becomes the first one.
+void serviceRemoteTimerCheck(const ScaleLinkSnapshot &link) {
+  if (session.timerCheckGeneration == 0) return;
+  if (session.stopTimerRequested ||
+      link.connectionGeneration != session.timerCheckGeneration ||
+      !link.features.has(ScaleFeatureTimerInWeightFrame)) {
+    session.timerCheckGeneration = 0;
+    return;
+  }
+  if (!link.timerValid || link.timerAgeMs > SCALE_TIMER_CHECK_FRESH_MS) return;
+  const uint32_t readAtMs = millis() - link.timerAgeMs;
+  const auto elapsed = static_cast<int32_t>(readAtMs - session.timerCheckAtMs);
+  if (link.timerMs < session.timerCheckMs) {
+    if (session.timerCheckMs == UINT32_MAX &&
+        elapsed < static_cast<int32_t>(SCALE_TIMER_CHECK_DELAY_MS)) return;
+    session.timerCheckMs = link.timerMs;
+    session.timerCheckAtMs = readAtMs;
+  } else if (elapsed >= static_cast<int32_t>(SCALE_TIMER_CHECK_SPAN_MS)) {
+    session.timerCheckGeneration = 0;
+    session.remoteTimerStuck = link.timerMs == session.timerCheckMs;
+    if (session.remoteTimerStuck) {
+      addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_TIMER_NOT_RUNNING,
+                    static_cast<int32_t>(link.timerMs));
+    }
+  }
+}
 // ---------------------------------------------------------------------------
 // Brew policy + scale sense + cup (domain headers). Orchestrator glue follows.
 // These layers stay decoupled: no paddle/momentary internals, no direct calls

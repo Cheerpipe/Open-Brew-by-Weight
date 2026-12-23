@@ -123,5 +123,6 @@ const ScaleProtocol kScaleProtocolFelicita = {
     sizeof(kFelicitaInitWrites) / sizeof(kFelicitaInitWrites[0]),
     false,
     {nullptr, nullptr},
+    nullptr,
     nullptr
 };

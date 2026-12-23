@@ -172,5 +172,6 @@ const ScaleProtocol kScaleProtocolLmz = {
     sizeof(kLmzInitWrites) / sizeof(kLmzInitWrites[0]),
     true,
     {nullptr, nullptr},
-    &wholeFrame
+    &wholeFrame,
+    nullptr
 };

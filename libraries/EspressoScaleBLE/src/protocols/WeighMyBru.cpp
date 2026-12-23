@@ -66,5 +66,6 @@ const ScaleProtocol kScaleProtocolWeighMyBru = {
     0,
     false,
     {nullptr, nullptr},
+    nullptr,
     nullptr
 };

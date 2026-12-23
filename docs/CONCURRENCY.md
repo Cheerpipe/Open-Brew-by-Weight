@@ -131,7 +131,11 @@ The frozen pre-write weight returns through the existing command event or durabl
 idle status. Control translates the anchor, or invalidates it when evidence is
 unavailable; enqueue-time load changes cannot accumulate as reference error.
 Control publishes the active scale-command cycle under the same request mutex
-and revokes it before finalization or failed-start cleanup. Post-spacing admission
+and revokes it before finalization or failed-start cleanup. A mode change checks
+that same cycle just before its write. The rest of the
+[scale mode check](STATE_MACHINES.md#scale-mode-check) crosses tasks through
+atomics: control publishes a permission and trigger bits, and the worker alone owns
+the exchange. Post-spacing admission
 rejects queued start/reset/tare operations from another or ended cycle. An
 already-admitted operation may finish; timer STOP remains exempt and prioritized.
 Preferred-scale persistence acknowledges the copied MAC, name, and history in

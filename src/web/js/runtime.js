@@ -8831,6 +8831,7 @@ function loadSettingsConfig({ config: c, quickRevert }) {
     "soundAlertsEnabled",
     "canTareStartTimer",
     "bookooKeepAwakeWhileMachineOn",
+    "manageScaleMode",
     "firstDropBeep",
     "scaleConnectedLed",
     "buzzerScaleLostBeep",

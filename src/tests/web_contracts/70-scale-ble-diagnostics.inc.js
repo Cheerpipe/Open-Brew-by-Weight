@@ -23,12 +23,21 @@
   assert(elements.scaleCommandHint.textContent.includes('unknown'));
   // Every action button stays; only those the connected scale takes are live.
   const buttons = ['tare', 'start', 'power_off'].map(scaleAction => ({dataset: {scaleAction}}));
-  const applyActions = new Function('$', 'R', blockAt(viewJs.diagnostic, 'function applyScaleActions(') +
-    ';return applyScaleActions;')(() => ({children: buttons}), {webUiOwner: true});
+  const modeSelect = {replaceChildren(...options) {this.options = options;}}, modeRow = {};
+  const applyActions = new Function('$', 'R', 'Option', blockAt(viewJs.diagnostic, 'function unchanged(') +
+    blockAt(viewJs.diagnostic, 'function applyScaleActions(') + ';return applyScaleActions;')(
+      id => ({scaleActionButtons: {children: buttons}, scaleMode: modeSelect, scaleModeRow: modeRow})[id],
+      {webUiOwner: true}, function(text, value) {this.text = text; this.value = value;});
   applyActions({actions: ['tare', 'power_off']});
   assert.deepEqual(buttons.map(b => b.disabled), [false, true, false]);
   applyActions({});
   assert(buttons.every(b => b.disabled), 'No scale greys every action');
+  assert(modeRow.hidden, 'A scale without modes offers none');
+  applyActions({modes: ['one', 'two']});
+  const options = modeSelect.options;
+  assert.deepEqual(options.map(o => [o.text, o.value]), [['one', 0], ['two', 1]]);
+  applyActions({modes: ['one', 'two']});
+  assert(!modeRow.hidden && modeSelect.options === options, 'A status frame keeps the chosen mode');
 }
 {
   const source = runtimeJs;

@@ -193,7 +193,7 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
       "ntpServerPreset",
       "ntpServerCustom", "scheduledRestartEnabled", "scheduledRestartMinuteOfDay",
       "scaleMacCacheMode", "preferredScaleMac", "bookooVolume", "mahlkonigModel", "mahlkonigPushCadenceS",
-      "bookooKeepAwakeWhileMachineOn", "noScaleBbwMode",
+      "bookooKeepAwakeWhileMachineOn", "manageScaleMode", "noScaleBbwMode",
       "noScaleAllowRinseWhileArmed", "lastShotCooldownMs",
       "serialLogLevel", "ringRetainLogLevel", "showDiagnosticPage",
       "idlePowerSavingEnabled", "performanceBoostEnabled", "heroCardMode", "beanconquerorEndpoint",
@@ -485,6 +485,8 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
   } else if (!jsonOptionalBoolean(root, "bookooKeepAwakeWhileMachineOn",
                                   candidate.bookooKeepAwakeWhileMachineOn)) {
     parseError = validationFailure("FIELD_BOOLEAN", "bookooKeepAwakeWhileMachineOn");
+  } else if (!jsonOptionalBoolean(root, "manageScaleMode", candidate.manageScaleMode)) {
+    parseError = validationFailure("FIELD_BOOLEAN", "manageScaleMode");
   } else if (jsonFieldPresent(root, "bookooVolume") &&
              (!jsonUnsigned(root, "bookooVolume", candidate.bookooVolume) ||
               !validBookooVolume(candidate.bookooVolume))) {
@@ -1243,8 +1245,9 @@ esp_err_t OpenBrewByWeightNetwork::firmwareModeHandler(httpd_req_t *request) {
 }
 
 // A manual scale command from Diagnostic: {"action": a SCALE_DEBUG_ACTION_NAMES
-// entry but volume}. The control task refuses it during a cycle or when the
-// connected scale cannot take it.
+// entry but volume}, plus "mode", an index in scale.modes, for set_mode. The
+// control task refuses it during a cycle or when the connected scale cannot
+// take it.
 esp_err_t OpenBrewByWeightNetwork::scaleActionHandler(httpd_req_t *request) {
   OpenBrewByWeightNetwork &self = *instance_;
   if (!controlAllowsConfiguration(self.controlGate())) {
@@ -1255,10 +1258,13 @@ esp_err_t OpenBrewByWeightNetwork::scaleActionHandler(httpd_req_t *request) {
       self.lockJsonBody(request, nullptr, "JSON_BODY_REQUIRED");
   if (bodyStatus != ESP_OK) return bodyStatus;
   cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
-  static const char *const fields[] = {"action"};
+  static const char *const fields[] = {"action", "mode"};
   char action[16] = {};
-  const bool parsed = root != nullptr && jsonHasOnlyUniqueFields(root, fields, 1) &&
-                      jsonString(root, "action", action, sizeof(action), false);
+  uint8_t mode = 0;
+  const bool parsed = root != nullptr && jsonHasOnlyUniqueFields(root, fields, 2) &&
+                      jsonString(root, "action", action, sizeof(action), false) &&
+                      (strcmp(action, "set_mode") == 0 ? jsonUnsigned(root, "mode", mode)
+                                                       : !jsonFieldPresent(root, "mode"));
   cJSON_Delete(root);
   self.unlockJsonBody();
   const auto *const found = std::find_if(
@@ -1268,6 +1274,7 @@ esp_err_t OpenBrewByWeightNetwork::scaleActionHandler(httpd_req_t *request) {
   command.type = WebCommandType::SCALE_DEBUG;
   command.scaleDebugAction =
       static_cast<ScaleDebugAction>(found - std::begin(SCALE_DEBUG_ACTION_NAMES));
+  command.scaleDebugArgument = mode;
   if (!parsed || found == std::end(SCALE_DEBUG_ACTION_NAMES) ||
       command.scaleDebugAction == ScaleDebugAction::VOLUME) {
     return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST"_api,

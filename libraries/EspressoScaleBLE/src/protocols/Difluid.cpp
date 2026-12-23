@@ -134,5 +134,6 @@ const ScaleProtocol kScaleProtocolDifluid = {
     false,
     {nullptr, nullptr},
     // Setting echoes, button events and other replies on the shared channel.
-    &difluidFrame
+    &difluidFrame,
+    nullptr
 };

@@ -107,6 +107,19 @@ Web UI footer.
 - **A shot's file now explains its yield:** if a shot stops early or its yield looks
   wrong, export it as JSON and attach it when you ask for help. The file now says why
   the shot stopped there and how its yield was chosen.
+- **Your Bookoo stays in the right mode:** a Themis starts its timer with your shot
+  only in some of its modes, and it's easy to leave it in auto. Now it goes back to the
+  right one when it connects, when you place a cup and after each shot. If you use
+  another mode on purpose, turn off **Keep the scale in the right mode** in **Settings →
+  Shared settings → Scale → Bookoo**. It hasn't been confirmed on real scales yet. See
+  [Keep the scale in the right mode](docs/settings/scales.md#keep-the-scale-in-the-right-mode).
+- **Check and change your Bookoo's mode from the Web UI:** **Diagnostic → Scale** now
+  has **Read mode** and **Set mode**, and the log shows what the scale answered. See
+  [Check or change the scale's mode](docs/settings/scales.md#check-or-change-the-scales-mode).
+- **Home tells you when your scale's timer didn't start:** a scale in an automatic
+  mode can ignore the start, and nothing said so. Now you see it after the shot or
+  rinse, and the log and the shot's file say it too. See
+  [The scale's timer doesn't start](docs/FAQ.md#the-scales-timer-doesnt-start).
 
 ## 2.6.0 — 2026-12-21
 

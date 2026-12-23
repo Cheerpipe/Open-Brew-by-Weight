@@ -57,6 +57,10 @@ constexpr size_t kServiceCount = 24;
 constexpr size_t kEventCount = 12;
 constexpr size_t kCriticalEventCount = 6;
 constexpr size_t kRxFrameCount = 16;
+// Frames of the mode channel: replies and events can arrive back to back.
+constexpr size_t kModeFrameCount = 4;
+// Frames that are not mode replies logged per connection.
+constexpr uint8_t kModeOtherFramesLogged = 40;
 constexpr size_t kProtocolCapacity = 12;
 constexpr uint32_t kScanCancelTimeoutMs = 1000;
 constexpr uint32_t kUnsupportedCooldownMs = 60000;
@@ -395,12 +399,13 @@ struct CallbackContext {
 //   (CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1). With CONN_REATTEMPT the host
 //   reconnects a 0x3E drop on the same context and strands it if that
 //   internal ble_gap_connect fails.
-// - Gatt 2+2: the worker runs one procedure at a time, but starts the next
-//   while the previous terminal callback is still returning. A request
-//   racing a disconnect ends only at NimBLE's 30 s GATT timeout.
+// - Gatt 3+2: the worker runs one procedure at a time, but starts the next
+//   while the previous terminal callback is still returning, and may leave
+//   one of the scale's mode in flight. A request racing a disconnect ends
+//   only at NimBLE's 30 s GATT timeout.
 constexpr size_t kScanCallbackContexts = 3;
 constexpr size_t kLinkCallbackContexts = 4;
-constexpr size_t kGattCallbackContexts = 4;
+constexpr size_t kGattCallbackContexts = 5;
 constexpr size_t kCallbackContextCount =
     kScanCallbackContexts + kLinkCallbackContexts + kGattCallbackContexts;
 
@@ -651,9 +656,14 @@ class NimbleScaleClient {
         protocol_ == nullptr || closedCommandGeneration_ == generation_) {
       return false;
     }
+    if (modeChannel_ != ModeChannel::Closed) drainModeFrames();
     Frame frame = {};
     for (size_t drained = 0; drained < kRxFrameCount && nextFrame(frame);
          ++drained) {
+      if (modeChannel_ != ModeChannel::Closed &&
+          takeModeReply(frame.data, frame.length, frame.receivedAtMs, "read")) {
+        continue;
+      }
       const uint32_t limit = hasValidPacket_ ? maxPacketPeriodMs() : FIRST_PACKET_TIMEOUT_MS;
       const uint32_t anchor = hasValidPacket_ ? lastPacket_ : connectedAt_;
       if (elapsedMs(frame.receivedAtMs) >= limit ||
@@ -825,6 +835,41 @@ class NimbleScaleClient {
     return state_ == State::Ready && identityPresent_ &&
                    protocol_ == &kScaleProtocolGenericFf11
                ? scaleModelForAdvertisement(name_) : ScaleModel::Unknown;
+  }
+
+  const ScaleCatalog *catalog() const {
+    const ScaleModelSupport *const support = modelSupport();
+    return support != nullptr ? &support->catalog : nullptr;
+  }
+
+  ScaleModeReport modeReport() const {
+    return state_ == State::Ready ? modeReport_ : ScaleModeReport{};
+  }
+
+  ScaleCommandResult requestMode() {
+    if (!isConnected()) return ScaleCommandResult::NotConnected;
+    const ScaleModelSupport *const support = modelSupport();
+    if (support == nullptr) return ScaleCommandResult::Unsupported;
+    const bool firmware = modeReport_.firmwareVersion == 0 && !scaleFirmwareAsked_;
+    const ScaleModeControl &control = support->modeControl;
+    const ScaleCommandResult result =
+        sendModeFrame(control, firmware ? control.firmwareRequest : control.modeRequest, nullptr);
+    if (result != ScaleCommandResult::Ok) return result;
+    scaleFirmwareAsked_ = firmware;
+    return firmware ? ScaleCommandResult::Deferred : result;
+  }
+
+  ScaleCommandResult selectMode(uint8_t mode, const ScaleCommandAdmission *admission) {
+    if (!isConnected()) return ScaleCommandResult::NotConnected;
+    const ScaleModelSupport *const support = modelSupport();
+    if (support == nullptr) return ScaleCommandResult::Unsupported;
+    if (mode >= support->catalog.modeCount) return ScaleCommandResult::InvalidArgument;
+    uint8_t command[SCALE_MAX_COMMAND_LENGTH] = {};
+    int length = 0;
+    if (!support->modeControl.encodeSelect(mode, modeReport_.firmwareVersion, command, &length)) {
+      return ScaleCommandResult::Unsupported;
+    }
+    return sendModeFrame(support->modeControl, {command, length, "set_mode"}, admission);
   }
 
   bool heartbeatRequired() const {
@@ -1045,6 +1090,15 @@ class NimbleScaleClient {
 
   enum class WritePurpose : uint8_t { None, Subscribe, Initialize, Command };
 
+  // The write characteristic's notifications, enabled by the first mode call.
+  enum class ModeChannel : uint8_t { Closed, FindingDescriptor, Subscribing, Open };
+
+  struct ModeFrame {
+    uint32_t receivedAtMs;
+    uint8_t length;
+    uint8_t data[MAX_BLE_PACKET_LENGTH];
+  };
+
   enum class SilenceTrigger : uint8_t { PowerOff = 1, Gap, LocalDisconnect };
 
   static const char *writePurposeName(WritePurpose purpose) {
@@ -1057,7 +1111,7 @@ class NimbleScaleClient {
   }
 
   void logWriteTx(WritePurpose purpose, const char *label, const uint8_t *data,
-                  uint16_t length, bool withResponse) const {
+                  uint16_t length, bool withResponse, bool routine = false) const {
     char bytes[SCALE_MAX_COMMAND_LENGTH * 3] = {};
     size_t used = 0;
     for (uint16_t index = 0; index < length; ++index) {
@@ -1065,9 +1119,9 @@ class NimbleScaleClient {
                                            "%s%02X", index == 0 ? "" : " ",
                                            static_cast<unsigned>(data[index])));
     }
-    scaleLogInfo(kBleLog, "ble tx %s/%s response=%u bytes=%s", writePurposeName(purpose),
-                 label != nullptr ? label : "unknown", withResponse ? 1U : 0U,
-                 bytes);
+    (routine ? scaleLogDebug : scaleLogInfo)(
+        kBleLog, "ble tx %s/%s response=%u bytes=%s", writePurposeName(purpose),
+        label != nullptr ? label : "unknown", withResponse ? 1U : 0U, bytes);
   }
 
   // Completion of one NimBLE procedure, as reported by its GAP/GATT callback.
@@ -1104,6 +1158,7 @@ class NimbleScaleClient {
     uint16_t read;
     uint16_t readEnd;
     uint16_t write;
+    uint16_t writeEnd;
     uint8_t readProperties;
     uint8_t writeProperties;
     uint8_t readService;
@@ -1394,6 +1449,41 @@ class NimbleScaleClient {
                             });
   }
 
+  static int modeDescriptorCallback(uint16_t, const ble_gatt_error *error, uint16_t,
+                                    const ble_gatt_dsc *descriptor, void *arg) {
+    return dispatchCallback(arg, false, gattDiscoveryEnded(error),
+                            [&](NimbleScaleClient &client, uint32_t operationId) {
+                              client.onModeProcedure(error, descriptor, operationId);
+                              return 0;
+                            });
+  }
+
+  static int modeWriteCallback(uint16_t, const ble_gatt_error *error, ble_gatt_attr *,
+                               void *arg) {
+    return dispatchCallback(arg, false, true,
+                            [&](NimbleScaleClient &client, uint32_t operationId) {
+                              client.onModeProcedure(error, nullptr, operationId);
+                              return 0;
+                            });
+  }
+
+  // Only records the outcome: the client task logs it and goes on, whatever
+  // it was.
+  void onModeProcedure(const ble_gatt_error *error, const ble_gatt_dsc *descriptor,
+                       uint32_t operationId) {
+    if (error == nullptr) return;
+    portENTER_CRITICAL(&mux_);
+    if (operationId != modeOperationId_) {
+      ++staleCallbacks_;
+    } else if (descriptor == nullptr || error->status != 0) {
+      modeStatus_ = error->status;
+      modeOperationId_ = 0;
+    } else if (ble_uuid_u16(&descriptor->uuid.u) == BLE_GATT_DSC_CLT_CFG_UUID16) {
+      modeCccdHandle_ = descriptor->handle;
+    }
+    portEXIT_CRITICAL(&mux_);
+  }
+
   int onGapEvent(ble_gap_event *event, uint32_t operationId) {
     if (event == nullptr) {
       return 0;
@@ -1676,9 +1766,10 @@ class NimbleScaleClient {
       return;
     }
     portENTER_CRITICAL(&mux_);
+    const bool mode = modeHandle_ != 0 && attributeHandle == modeHandle_;
     const bool current = operationId == linkOperationId_ &&
                          connectionHandle == connectionHandle_ &&
-                         attributeHandle == readHandle_ &&
+                         (attributeHandle == readHandle_ || mode) &&
                          !silenceActiveLocked(nowMs()) &&
                          closedCommandGeneration_ != generation_;
     if (!current) {
@@ -1689,6 +1780,10 @@ class NimbleScaleClient {
       return;
     }
     const uint16_t length = os_mbuf_len(buffer);
+    if (mode) {
+      onModeNotification(buffer, length, operationId);
+      return;
+    }
     if (length == 0 || length > MAX_BLE_PACKET_LENGTH) {
       portENTER_CRITICAL(&mux_);
       ++rejectedPackets_;
@@ -1739,6 +1834,16 @@ class NimbleScaleClient {
     portEXIT_CRITICAL(&mux_);
     // The consumer drains the ring on this wake instead of its fallback tick.
     if (queued && g_frameQueuedObserver != nullptr) g_frameQueuedObserver();
+  }
+
+  // Nothing here touches the weight stream: a lost frame is a lost reply.
+  void onModeNotification(os_mbuf *buffer, uint16_t length, uint32_t operationId) {
+    ModeFrame frame = {nowMs(), static_cast<uint8_t>(length), {}};
+    if (length == 0 || length > MAX_BLE_PACKET_LENGTH ||
+        os_mbuf_copydata(buffer, 0, length, frame.data) != 0) return;
+    portENTER_CRITICAL(&mux_);
+    if (modeHandle_ != 0 && operationId == linkOperationId_) (void)modeFrames_.push(frame);
+    portEXIT_CRITICAL(&mux_);
   }
 
   int onService(uint16_t connectionHandle, const ble_gatt_error *error,
@@ -1805,6 +1910,10 @@ class NimbleScaleClient {
               characteristic->def_handle - 1 < handles.readEnd) {
             handles.readEnd = characteristic->def_handle - 1;
           }
+          if (handles.write != 0 && characteristic->def_handle > handles.write &&
+              characteristic->def_handle - 1 < handles.writeEnd) {
+            handles.writeEnd = characteristic->def_handle - 1;
+          }
           if (readMatch && handles.read == 0) {
             handles.read = characteristic->val_handle;
             handles.readEnd = services_[serviceIndex_].end;
@@ -1813,6 +1922,7 @@ class NimbleScaleClient {
           }
           if (writeMatch && handles.write == 0) {
             handles.write = characteristic->val_handle;
+            handles.writeEnd = services_[serviceIndex_].end;
             handles.writeProperties = characteristic->properties;
           }
         } else {
@@ -2160,6 +2270,9 @@ class NimbleScaleClient {
     }
     connectionHandle_ = kInvalidHandle;
     readHandle_ = 0;
+    modeHandle_ = 0;
+    modeOperationId_ = 0;
+    modeFrames_.clear();
     pendingDisconnect_ = false;
     ++generation_;
     if (generation_ == 0) {
@@ -2716,6 +2829,7 @@ class NimbleScaleClient {
         readEndHandle_ = handles.readEnd;
         readProperties_ = handles.readProperties;
         writeHandle_ = handles.write;
+        writeEndHandle_ = handles.writeEnd;
         writeProperties_ = handles.writeProperties;
         break;
       }
@@ -3013,6 +3127,157 @@ class NimbleScaleClient {
     return ScaleCommandResult::WriteFailed;
   }
 
+  const ScaleModelSupport *modelSupport() const {
+    return state_ == State::Ready ? scaleModelSupport(protocol_, model()) : nullptr;
+  }
+
+  // Starts one GATT procedure of the mode channel and returns at once. Only
+  // one is ever in flight: NimBLE always ends it, and drops a link whose
+  // scale left it unanswered for 30 s.
+  template <typename Start>
+  int startModeProcedure(Start start) {
+    portENTER_CRITICAL(&mux_);
+    const uint32_t id = nextOperationIdLocked();
+    modeOperationId_ = id;
+    modeStatus_ = 0;
+    portEXIT_CRITICAL(&mux_);
+    const int rc = startProcedure(CallbackDomain::Gatt, id, start);
+    if (rc != 0) {
+      portENTER_CRITICAL(&mux_);
+      modeOperationId_ = 0;
+      portEXIT_CRITICAL(&mux_);
+      scaleLogError("mode", rc, "scale mode request not sent");
+    }
+    return rc;
+  }
+
+  // One step per call towards hearing the replies. A step that fails is
+  // logged and ends the attempt: replies may still come with the weights.
+  bool modeChannelReady(const ScaleModeControl &control) {
+    portENTER_CRITICAL(&mux_);
+    const bool busy = modeOperationId_ != 0;
+    const int status = modeStatus_;
+    modeStatus_ = 0;
+    portEXIT_CRITICAL(&mux_);
+    if (busy) return false;
+    const bool finding = modeChannel_ == ModeChannel::FindingDescriptor;
+    if (!finding || status != BLE_HS_EDONE) scaleLogError("mode", status, "scale mode request failed");
+    if (modeChannel_ == ModeChannel::Open) return true;
+    const uint8_t notify = writeProperties_ & (BLE_GATT_CHR_PROP_NOTIFY | BLE_GATT_CHR_PROP_INDICATE);
+    if (modeChannel_ == ModeChannel::Closed && notify != 0 && writeEndHandle_ > writeHandle_ &&
+        control.repliesOnWriteCharacteristic) {
+      modeChannel_ = ModeChannel::FindingDescriptor;
+      modeCccdHandle_ = 0;
+      (void)startModeProcedure([&](void *arg) {
+        return ble_gattc_disc_all_dscs(connectionHandle_, writeHandle_, writeEndHandle_,
+                                       modeDescriptorCallback, arg);
+      });
+      return false;
+    }
+    if (finding && modeCccdHandle_ != 0) {
+      modeChannel_ = ModeChannel::Subscribing;
+      const uint8_t cccd[2] = {
+          static_cast<uint8_t>((notify & BLE_GATT_CHR_PROP_NOTIFY) != 0 ? 1 : 2), 0};
+      portENTER_CRITICAL(&mux_);
+      modeHandle_ = writeHandle_;
+      portEXIT_CRITICAL(&mux_);
+      logWriteTx(WritePurpose::Subscribe, "mode_replies", cccd, sizeof(cccd), true);
+      (void)startModeProcedure([&](void *arg) {
+        return ble_gattc_write_flat(connectionHandle_, modeCccdHandle_, cccd, sizeof(cccd),
+                                    modeWriteCallback, arg);
+      });
+      return false;
+    }
+    if (modeChannel_ != ModeChannel::Subscribing) {
+      scaleLogInfo(kBleLog, "scale mode channel has no notifications props=%02X",
+                   static_cast<unsigned>(writeProperties_));
+    }
+    modeChannel_ = ModeChannel::Open;
+    return true;
+  }
+
+  // Unlike writeCommand(), neither waits for the spacing or the ACK nor
+  // treats a failure as a broken link.
+  ScaleCommandResult sendModeFrame(const ScaleModeControl &control, const ScalePayload &frame,
+                                   const ScaleCommandAdmission *admission) {
+    if (closedCommandGeneration_ == generation_) return ScaleCommandResult::NotConnected;
+    if (!modeChannelReady(control) || commandSpacingMs(false) != 0) return ScaleCommandResult::Deferred;
+    uint32_t captureBoundary = 0;
+    if (admission != nullptr && !admission->approve(admission->context, captureBoundary)) {
+      return ScaleCommandResult::Deferred;
+    }
+    const auto length = static_cast<uint16_t>(frame.length);
+    const bool withResponse = (writeProperties_ & BLE_GATT_CHR_PROP_WRITE) != 0;
+    const int rc = withResponse
+        ? startModeProcedure([&](void *arg) {
+            return ble_gattc_write_flat(connectionHandle_, writeHandle_, frame.data, length,
+                                        modeWriteCallback, arg);
+          })
+        : submitRadioProcedure(false, [&] {
+            return ble_gattc_write_no_rsp_flat(connectionHandle_, writeHandle_, frame.data, length);
+          });
+    if (rc != 0) {
+      if (!withResponse) scaleLogError("mode", rc, "scale mode request not sent");
+      return ScaleCommandResult::WriteFailed;
+    }
+    lastCommandSubmitted_ = true;
+    lastCommandSubmittedAtMs_ = nowMs();
+    logWriteTx(WritePurpose::Command, frame.label, frame.data, length, withResponse,
+               admission == nullptr);  // Only a change is worth a line by itself.
+    return ScaleCommandResult::Ok;
+  }
+
+  void drainModeFrames() {
+    ModeFrame frame = {};
+    for (;;) {
+      portENTER_CRITICAL(&mux_);
+      const bool present = modeFrames_.pop(frame);
+      const int status = modeChannel_ == ModeChannel::Open && modeOperationId_ == 0 ? modeStatus_ : 0;
+      if (status != 0) modeStatus_ = 0;
+      portEXIT_CRITICAL(&mux_);
+      scaleLogError("mode", status, "scale mode request failed");
+      if (!present) return;
+      if (!takeModeReply(frame.data, frame.length, frame.receivedAtMs, "write") &&
+          modeOtherFrames_ < kModeOtherFramesLogged) {
+        ++modeOtherFrames_;
+        logModeFrame("other", "write", frame.data, frame.length);
+      }
+    }
+  }
+
+  // True when the frame was a reply about the mode, on whichever channel.
+  bool takeModeReply(const uint8_t *data, uint8_t length, uint32_t receivedAtMs,
+                     const char *channel) {
+    const ScaleModelSupport *const support = modelSupport();
+    const ScaleModeReply reply = support == nullptr
+        ? ScaleModeReply::None
+        : support->modeControl.parseReply(data, length, &modeReport_);
+    if (reply == ScaleModeReply::None) return false;
+    if (reply == ScaleModeReply::Mode) {
+      ++modeReport_.sequence;
+      modeReport_.receivedAtMs = receivedAtMs;
+      if (modeReport_.mode < support->catalog.modeCount &&
+          !support->catalog.modes[modeReport_.mode].automatic) {
+        modeReport_.automaticBusy = false;
+      }
+    } else if (reply == ScaleModeReply::Automatic) {
+      ++modeReport_.automaticEvents;
+    }
+    logModeFrame(reply == ScaleModeReply::Mode        ? "mode"
+                 : reply == ScaleModeReply::Automatic ? "automatic" : "firmware",
+                 channel, data, length);
+    return true;
+  }
+
+  static void logModeFrame(const char *kind, const char *channel, const uint8_t *data,
+                           uint8_t length) {
+    char bytes[SCALE_MAX_FRAME_LENGTH * 2 + 1] = {};
+    for (uint8_t index = 0; index < length; ++index) {
+      snprintf(bytes + index * 2, 3, "%02X", static_cast<unsigned>(data[index]));
+    }
+    scaleLogDebug(kBleLog, "ble rx %s channel=%s bytes=%s", kind, channel, bytes);
+  }
+
   void finishReady() {
     enterState(State::Ready);
     connectedAt_ = nowMs();
@@ -3045,6 +3310,10 @@ class NimbleScaleClient {
     currentTimerMs_ = 0;
     lastTimerPacket_ = 0;
     battery_ = {};
+    modeChannel_ = ModeChannel::Closed;
+    modeReport_ = {};
+    scaleFirmwareAsked_ = false;
+    modeOtherFrames_ = 0;
     if (successfulConnections_ != 0) {
       ++reconnects_;
     }
@@ -3452,6 +3721,17 @@ class NimbleScaleClient {
   uint16_t cccdHandle_ = 0;
   uint8_t readProperties_ = 0;
   uint8_t writeProperties_ = 0;
+  uint16_t writeEndHandle_ = 0;
+  // The mode channel: written by the client task, except what mux_ guards.
+  uint16_t modeHandle_ OBBW_GUARDED_BY(mux_) = 0;
+  uint16_t modeCccdHandle_ = 0;  // Discovery result, read once it has ended.
+  ModeChannel modeChannel_ = ModeChannel::Closed;
+  bool scaleFirmwareAsked_ = false;
+  uint8_t modeOtherFrames_ = 0;
+  uint32_t modeOperationId_ OBBW_GUARDED_BY(mux_) = 0;
+  int modeStatus_ OBBW_GUARDED_BY(mux_) = 0;
+  NimbleFixedRing<ModeFrame, kModeFrameCount> modeFrames_ OBBW_GUARDED_BY(mux_);
+  ScaleModeReport modeReport_ = {};
   size_t initWriteIndex_ = 0;
   uint8_t connectAttempts_ = 0;
   uint32_t connectAttemptsTotal_ = 0;
@@ -3541,7 +3821,7 @@ NimbleScaleClient &clientFromStorage(void *storage) {
 // allow external BSS, reclaiming the DRAM block; host-test builds compile the
 // attribute away and keep the storage in DRAM, larger for 64-bit pointers.
 #if !defined(ESPRESSO_SCALE_BLE_HOST_TEST)
-alignas(8) EXT_RAM_BSS_ATTR uint8_t g_clientStorage[3464];
+alignas(8) EXT_RAM_BSS_ATTR uint8_t g_clientStorage[3664];
 #else
 alignas(8) uint8_t g_clientStorage[3840];
 #endif
@@ -3659,6 +3939,19 @@ bool EspressoScaleBLE::supportsPowerOff() {
   return isConnected() && features().has(ScaleFeaturePowerOff);
 }
 
+ScaleCommandResult EspressoScaleBLE::requestMode() {
+  return clientFromStorage(g_clientStorage).requestMode();
+}
+
+ScaleCommandResult EspressoScaleBLE::selectMode(uint8_t mode,
+                                                const ScaleCommandAdmission *admission) {
+  return clientFromStorage(g_clientStorage).selectMode(mode, admission);
+}
+
+ScaleModeReport EspressoScaleBLE::modeReport() const {
+  return clientFromStorage(g_clientStorage).modeReport();
+}
+
 ScaleWeightSample EspressoScaleBLE::getWeightSample() const {
   return clientFromStorage(g_clientStorage).weightSample();
 }
@@ -3726,6 +4019,10 @@ ScaleFeatureSet EspressoScaleBLE::features() const {
 
 ScaleModel EspressoScaleBLE::model() const {
   return clientFromStorage(g_clientStorage).model();
+}
+
+const ScaleCatalog *EspressoScaleBLE::catalog() const {
+  return clientFromStorage(g_clientStorage).catalog();
 }
 
 const char *EspressoScaleBLE::connectedProtocolName() const {

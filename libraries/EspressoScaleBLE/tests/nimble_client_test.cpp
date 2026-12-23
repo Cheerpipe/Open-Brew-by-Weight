@@ -531,7 +531,7 @@ static void run() {
         const char *uuid=scaleProtocolAt(index)->readUuid;
         c.protocolHandles_[index]={};
         if (strcmp(uuid,kScaleProtocolAcaia.readUuid)!=0) continue;
-        c.protocolHandles_[index]={10,14,12,BLE_GATT_CHR_PROP_NOTIFY,BLE_GATT_CHR_PROP_WRITE,0};
+        c.protocolHandles_[index]={10,14,12,14,BLE_GATT_CHR_PROP_NOTIFY,BLE_GATT_CHR_PROP_WRITE,0};
       }
       c.selectProtocolAndDiscoverCccd();
     };
@@ -899,18 +899,6 @@ static void run() {
     CHECK(c.newWeightAvailable()); CHECK(c.weightSample().weightG==-80.0f);
     CHECK(c.currentTimerMs_==0x1234);
     CHECK(c.rejectedPackets()==2);
-    const uint8_t codes[]={1,4,5,6,7,2,0x15}; unsigned command=0;
-    for (ScaleOp op : {ScaleOp::Tare,ScaleOp::StartTimer,ScaleOp::StopTimer,
-                      ScaleOp::ResetTimer,ScaleOp::CombinedTareStart,ScaleOp::SetVolume,
-                      ScaleOp::PowerOff}) {
-      uint8_t payload[SCALE_MAX_COMMAND_LENGTH]={}; int length=0;
-      CHECK(kScaleProtocolGenericFf11.encodeCommand(op,3,payload,&length));
-      CHECK(length==6); uint8_t sum=0;
-      CHECK(payload[0]==3 && payload[1]==0x0a && payload[2]==codes[command++]);
-      CHECK(payload[3]==0 && payload[4]==(op==ScaleOp::SetVolume ? 3 : 0));
-      for (int i=0;i<length-1;++i) sum^=payload[i];
-      CHECK(payload[length-1]==sum);
-    }
     CHECK(kScaleProtocolGenericFf11.features.has(ScaleFeaturePowerOff));
     CHECK(!kScaleProtocolAcaia.features.has(ScaleFeaturePowerOff));
     CHECK(kScaleProtocolDifluid.features.has(ScaleFeaturePowerOff));
@@ -1653,16 +1641,16 @@ static void run() {
     CHECK(c.model()==ScaleModel::Unknown);
   }
   {
-    const uint8_t miniCodes[]={1,2,4,5,6,7,0x15};
-    ScaleCommandInfo command={};
-    for(size_t i=0;i<7;++i){
-      CHECK(scaleBookooCommandAt(ScaleModel::BookooMini,i,&command));
-      CHECK(command.code==miniCodes[i]);
+    // Diagnostic lists the same commands for both models, none for a Bookoo
+    // the advertisement does not identify.
+    const char *const codes[]={"0x01","0x02","0x04","0x05","0x06","0x07","0x0C","0x0F","0x15"};
+    for (ScaleModel model : {ScaleModel::BookooMini,ScaleModel::BookooUltra}) {
+      const ScaleModelSupport *support=scaleModelSupport(&kScaleProtocolGenericFf11,model);
+      CHECK(support!=nullptr && support->catalog.commandCount==9);
+      for (size_t i=0;i<9;++i) CHECK(strcmp(support->catalog.commands[i].code,codes[i])==0);
     }
-    CHECK(!scaleBookooCommandAt(ScaleModel::BookooMini,7,&command));
-    CHECK(scaleBookooCommandAt(ScaleModel::BookooUltra,6,&command));
-    CHECK(command.code==0x15);
-    CHECK(!scaleBookooCommandAt(ScaleModel::Unknown,0,&command));
+    CHECK(scaleModelSupport(&kScaleProtocolGenericFf11,ScaleModel::Unknown)==nullptr);
+    CHECK(scaleModelSupport(&kScaleProtocolAcaia,ScaleModel::BookooUltra)==nullptr);
     CHECK(scaleBookooOpcode(ScaleOp::SetVolume)==0x02);
     CHECK(scaleModelForAdvertisement("BOOKOO_SC U nope")==ScaleModel::Unknown);
     CHECK(scaleModelForAdvertisement("BOOKOO_SC 123X")==ScaleModel::Unknown);
@@ -1671,13 +1659,7 @@ static void run() {
                             "BOOKOO_SC_U 123X", "BOOKOO_SC_U 123 -"}) {
       CHECK(scaleModelForAdvertisement(name)==ScaleModel::Unknown);
     }
-    const uint8_t ultraCodes[]={1,2,4,5,6,7,0x15};
-    const ScaleModel ultra=scaleModelForAdvertisement("BOOKOO_SC_U 369041");
-    for(size_t i=0;i<7;++i){
-      CHECK(scaleBookooCommandAt(ultra,i,&command));
-      CHECK(command.code==ultraCodes[i]);
-    }
-    CHECK(!scaleBookooCommandAt(ultra,7,&command));
+    CHECK(scaleModelForAdvertisement("BOOKOO_SC_U 369041")==ScaleModel::BookooUltra);
     CHECK(strcmp(scaleDefaultFriendlyName("LUNAR"),"LUNAR")==0);
   }
   {
@@ -1715,6 +1697,201 @@ static void run() {
     c.onNotification(1,10,&b,c.linkOperationId_);
     CHECK(!c.newWeightAvailable());
     CHECK(c.rejectedPackets_==1);
+  }
+  {
+    // Every Bookoo command, byte for byte as it leaves for the scale.
+    const struct { ScaleOp op; std::vector<uint8_t> bytes; } commands[]={
+        {ScaleOp::Tare,{3,0x0a,1,0,0,0x08}}, {ScaleOp::SetVolume,{3,0x0a,2,0,3,0x08}},
+        {ScaleOp::StartTimer,{3,0x0a,4,0,0,0x0d}}, {ScaleOp::StopTimer,{3,0x0a,5,0,0,0x0c}},
+        {ScaleOp::ResetTimer,{3,0x0a,6,0,0,0x0f}}, {ScaleOp::CombinedTareStart,{3,0x0a,7,0,0,0x0e}},
+        {ScaleOp::ResetAutoOff,{3,0x0a,0x25,0,0,0x2c}}, {ScaleOp::PowerOff,{3,0x0a,0x15,0,0,0x1c}}};
+    NimbleScaleClient c(false); ready(c);
+    c.writeProperties_=BLE_GATT_CHR_PROP_WRITE_NO_RSP;
+    for (const auto &command : commands) {
+      CHECK(c.writeOp(command.op,command.op==ScaleOp::SetVolume ? 3 : 0)==ScaleCommandResult::Ok);
+      CHECK(testWriteHandle==12 && testWriteBytes==command.bytes);
+    }
+  }
+  {
+    // Mode replies. A report only changes for a whole, valid reply.
+    const auto frame=[](std::vector<uint8_t> bytes) {
+      uint8_t sum=0;
+      for (uint8_t byte : bytes) sum^=byte;
+      bytes.push_back(sum);
+      return bytes;
+    };
+    const ScaleModeControl &ultra=scaleModelSupport(&kScaleProtocolGenericFf11,ScaleModel::BookooUltra)->modeControl;
+    const ScaleModeControl &mini=scaleModelSupport(&kScaleProtocolGenericFf11,ScaleModel::BookooMini)->modeControl;
+    const auto parse=[](const ScaleModeControl &control,const std::vector<uint8_t> &bytes,ScaleModeReport &report) {
+      return control.parseReply(bytes.data(),static_cast<int>(bytes.size()),&report);
+    };
+    const struct { std::vector<uint8_t> payload; uint8_t ultraMode, ultraHidden, miniMode; } replies[]={
+        {{3,0x0e,0,7,2,2},0,0,0},          {{3,0x0e,1,7,1,2},1,0,1},
+        {{3,0x0e,1,7,2,1},2,0,1},          {{3,0x0e,2,7,2,1},3,0,2},
+        {{3,0x0e,2,7,1,2},4,0,2},          {{3,0x0e,1,5,1,1},1,0x06,1},
+        {{3,0x0e,0,3,1,1},0,0x18,0},       {{3,0x0e,1,7,0,1},SCALE_MODE_UNKNOWN,0,1},
+        {{3,0x0e,3,7,1,1},SCALE_MODE_UNKNOWN,0,SCALE_MODE_UNKNOWN},
+        {{3,0x0e,1,7,0},1,0,1}};           // Short reply: no submodes in it.
+    for (const auto &reply : replies) {
+      ScaleModeReport report;
+      CHECK(parse(ultra,frame(reply.payload),report)==ScaleModeReply::Mode);
+      CHECK(report.mode==reply.ultraMode && report.hiddenModes==reply.ultraHidden);
+      CHECK(parse(mini,frame(reply.payload),report)==ScaleModeReply::Mode);
+      CHECK(report.mode==reply.miniMode);
+      CHECK(report.hiddenModes==(~reply.payload[3]&7));
+    }
+    std::vector<uint8_t> twenty={3,0x0e,1,7,2,2}; twenty.resize(19);
+    ScaleModeReport report;
+    CHECK(parse(ultra,frame(twenty),report)==ScaleModeReply::Mode && report.mode==2);
+    CHECK(parse(ultra,frame({3,0x0c,0x01,0x91,0}),report)==ScaleModeReply::Firmware);
+    CHECK(report.firmwareVersion==401 && report.mode==2);
+    CHECK(parse(ultra,frame({3,0x0c,0xff,0xff,0}),report)==ScaleModeReply::Firmware);
+    CHECK(report.firmwareVersion==0);
+    // Each step of an automatic measurement. The Mini has no such event.
+    for (uint8_t step=0;step<5;++step) {
+      std::vector<uint8_t> event={3,0x0d,step}; event.resize(19);
+      CHECK(parse(ultra,frame(event),report)==ScaleModeReply::Automatic);
+      CHECK(report.automaticBusy==(step<3) && report.mode==2);
+      CHECK(parse(mini,frame(event),report)==ScaleModeReply::None);
+    }
+    std::vector<uint8_t> corrupt=frame({3,0x0e,1,7,1,1}); ++corrupt.back();
+    for (const auto &bad : {corrupt,frame({3,0x0e,1,7}),frame({3,0x0b,1,7,1,1}),frame({4,0x0e,1,7,1,1})})
+      CHECK(parse(ultra,bad,report)==ScaleModeReply::None && report.mode==2);
+
+    const auto select=[](const ScaleModeControl &control,uint8_t mode,uint16_t firmware) {
+      uint8_t out[SCALE_MAX_COMMAND_LENGTH]={}; int length=0;
+      return control.encodeSelect(mode,firmware,out,&length)
+                 ? std::vector<uint8_t>(out,out+length) : std::vector<uint8_t>{};
+    };
+    const uint8_t raw[][2]={{0,0},{1,1},{1,2},{2,1},{2,2}};
+    for (uint8_t mode=0;mode<5;++mode) {
+      const uint8_t rawMode=raw[mode][0];
+      for (uint16_t firmware : {320,400,401,410})
+        CHECK(select(ultra,mode,firmware)==frame({3,0x0a,0x0c,rawMode,raw[mode][1]}));
+      for (uint16_t firmware : {304,312})
+        CHECK(select(ultra,mode,firmware)==(raw[mode][1]==2 ? std::vector<uint8_t>{}
+                                                       : frame({3,0x0a,0x0c,rawMode,0})));
+      for (uint16_t firmware : {0,303,313,319,500}) CHECK(select(ultra,mode,firmware).empty());
+      if (mode<3) CHECK(select(mini,mode,0)==frame({3,0x0a,0x0c,mode,0}));
+    }
+  }
+  {
+    // The whole exchange. No call waits or reaches the weight stream.
+    NimbleScaleClient c(false); ready(c);
+    strcpy(c.name_,"BOOKOO_SC_U 369041"); c.identityPresent_=true;
+    c.writeProperties_=BLE_GATT_CHR_PROP_WRITE|BLE_GATT_CHR_PROP_NOTIFY;
+    c.writeEndHandle_=14; testGattDiscoveryStatus=0;
+    CHECK(c.features().has(ScaleFeatureModeControl) && c.catalog()->modeCount==5);
+    const uint64_t startedAt=testNowMs;
+    const auto receive=[&](uint16_t handle,std::vector<uint8_t> bytes) {
+      os_mbuf b={}; b.length=static_cast<uint16_t>(bytes.size());
+      memcpy(b.data,bytes.data(),bytes.size());
+      c.onNotification(1,handle,&b,c.linkOperationId_);
+    };
+    const std::vector<uint8_t> flowAuto={3,0x0e,1,7,2,2,0x0b};
+    receive(12,flowAuto);  // Not enabled yet: a stray frame, as before.
+    CHECK(c.modeFrames_.size()==0);
+    CHECK(c.selectMode(1,nullptr)==ScaleCommandResult::Unsupported);  // Firmware unknown.
+    CHECK(c.selectMode(5,nullptr)==ScaleCommandResult::InvalidArgument);
+    CHECK(c.requestMode()==ScaleCommandResult::Deferred);
+    CHECK(c.requestMode()==ScaleCommandResult::Deferred && testProcedures.size()==1);
+    const TestProcedure descriptors=testTake(TestProcedureKind::Descriptors);
+    const ble_gatt_error progress={0,0}; ble_gatt_dsc cccd={}; cccd.handle=13;
+    cccd.uuid.u.value=BLE_GATT_DSC_CLT_CFG_UUID16;
+    descriptors.descriptor(1,&progress,12,&cccd,descriptors.arg);
+    testGattTerminal(descriptors,BLE_HS_EDONE);
+    CHECK(c.requestMode()==ScaleCommandResult::Deferred);
+    CHECK(testWriteHandle==13 && testWriteBytes==(std::vector<uint8_t>{1,0}));
+    complete();
+    CHECK(c.requestMode()==ScaleCommandResult::Deferred);
+    CHECK(testWriteHandle==12 && testWriteBytes==(std::vector<uint8_t>{3,0x0a,0x0a,0,0,3}));
+    CHECK(c.requestMode()==ScaleCommandResult::Deferred);  // Still in flight.
+    complete();
+    CHECK(c.requestMode()==ScaleCommandResult::Deferred && testWrites==2);  // Spacing.
+    receive(12,{3,0x0c,0x01,0x91,0,0x9f});
+    CHECK(testNowMs==startedAt);
+    testNowMs+=100;
+    CHECK(c.requestMode()==ScaleCommandResult::Ok);
+    CHECK(testWriteBytes==(std::vector<uint8_t>{3,0x0a,0x0f,0,0,6}));
+    // The scale sends events and its reply back to back; weights keep coming.
+    receive(12,{3,0x0d,1,0x0f}); receive(12,flowAuto); notify(c,20);
+    CHECK(c.newWeightAvailable());
+    CHECK(c.modeReport().sequence==1 && c.modeReport().mode==2);
+    CHECK(c.modeReport().firmwareVersion==401 && c.modeReport().receivedAtMs==nowMs());
+    CHECK(c.modeReport().automaticEvents==0);  // That event was cut short.
+    std::vector<uint8_t> started={3,0x0d,1}; started.resize(19); started.push_back(0x0f);
+    for (uint16_t handle : {12,10}) receive(handle,started);  // On either channel.
+    CHECK(!c.newWeightAvailable());
+    CHECK(c.modeReport().automaticEvents==2 && c.modeReport().automaticBusy);
+    CHECK(c.modeReport().sequence==1);
+    // A refused request is logged and nothing else.
+    complete(BLE_HS_ATT_ERR(0x0e)); capturedScaleLogs.clear();
+    CHECK(!c.newWeightAvailable() && c.state_==NimbleScaleClient::State::Ready);
+    CHECK(capturedScaleLogs.size()==1 && capturedScaleLogs[0].first==kScaleLogWarningSeverity);
+    testNowMs+=100;
+    bool allowed=false;
+    const ScaleCommandAdmission admission{
+        [](void *context,uint32_t &) { return *static_cast<bool *>(context); },&allowed};
+    const unsigned writes=testWrites;
+    CHECK(c.selectMode(1,&admission)==ScaleCommandResult::Deferred && testWrites==writes);
+    allowed=true;
+    CHECK(c.selectMode(1,&admission)==ScaleCommandResult::Ok);
+    CHECK(testWriteBytes==(std::vector<uint8_t>{3,0x0a,0x0c,1,1,5}));
+    // A tare may be sent while the mode command is still unanswered.
+    testNowMs+=100;
+    const TestProcedure pending=testTake(TestProcedureKind::Write);
+    testOnSubmit=[&] { complete(); };
+    CHECK(c.writeOp(ScaleOp::Tare)==ScaleCommandResult::Ok);
+    testOnSubmit={};
+    testGattTerminal(pending,0);
+    // The reply may use the weight characteristic, at any length.
+    receive(10,{3,0x0e,1,7,1,2,0x08});
+    CHECK(!c.newWeightAvailable());
+    CHECK(c.modeReport().sequence==2 && c.modeReport().mode==1);
+    CHECK(!c.modeReport().automaticBusy);  // Not in an automatic mode any more.
+    // A burst drops frames, never the link.
+    for (unsigned i=0;i<20;++i) receive(12,flowAuto);
+    receive(12,{}); receive(12,std::vector<uint8_t>(21));
+    CHECK(!c.newWeightAvailable() && c.modeReport().sequence==2+kModeFrameCount);
+    CHECK(c.rejectedPackets_==0 && c.consecutiveRejectedPackets_==0 && c.rxDrops_==0);
+    CHECK(c.state_==NimbleScaleClient::State::Ready && testTerminations==0);
+    // A new connection starts over.
+    c.finishReady();
+    CHECK(c.modeReport().sequence==0 && c.modeReport().mode==SCALE_MODE_UNKNOWN);
+    CHECK(c.modeChannel_==NimbleScaleClient::ModeChannel::Closed);
+    CHECK(c.writeOp(ScaleOp::PowerOff)==ScaleCommandResult::WriteFailed);
+    CHECK(c.requestMode()==ScaleCommandResult::NotConnected);
+  }
+  for (unsigned failure=0;failure<5;++failure) {
+    // Whatever stops the channel from opening, the request still goes out.
+    NimbleScaleClient c(false); ready(c);
+    strcpy(c.name_,"BOOKOO_SC 715097"); c.identityPresent_=true;
+    c.writeProperties_=BLE_GATT_CHR_PROP_WRITE_NO_RSP|(failure==0 ? 0 : BLE_GATT_CHR_PROP_NOTIFY);
+    c.writeEndHandle_=failure==1 ? 12 : 14;
+    testGattDiscoveryStatus=failure==2 ? BLE_HS_ENOMEM : 0;
+    if (failure>=2) {
+      CHECK(c.requestMode()==ScaleCommandResult::Deferred && testWrites==0);
+      if (failure==3) testGattTerminal(testTake(TestProcedureKind::Descriptors),BLE_HS_EDONE);
+      if (failure==4) {
+        c.modeCccdHandle_=13;
+        testGattTerminal(testTake(TestProcedureKind::Descriptors),BLE_HS_EDONE);
+        CHECK(c.requestMode()==ScaleCommandResult::Deferred);
+        complete(BLE_HS_ATT_ERR(0x03)); testWrites=0;
+      }
+    }
+    CHECK(c.requestMode()==ScaleCommandResult::Deferred && testWrites==1);  // Firmware.
+    testNowMs+=100;
+    CHECK(c.requestMode()==ScaleCommandResult::Ok && testWrites==2);
+    CHECK(c.state_==NimbleScaleClient::State::Ready && testTerminations==0);
+  }
+  {
+    // A scale without the capability gets nothing.
+    NimbleScaleClient c(false); ready(c);
+    const unsigned procedures=testRadioProcedures;
+    CHECK(!c.features().has(ScaleFeatureModeControl) && c.catalog()==nullptr);
+    CHECK(c.requestMode()==ScaleCommandResult::Unsupported);
+    CHECK(c.selectMode(0,nullptr)==ScaleCommandResult::Unsupported);
+    CHECK(testRadioProcedures==procedures);
   }
   for (const auto preset : {std::make_pair(BLE_SCAN_RELAXED_INTERVAL,BLE_SCAN_RELAXED_WINDOW),
                             std::make_pair(BLE_SCAN_AGGRESSIVE_INTERVAL,BLE_SCAN_AGGRESSIVE_WINDOW)}) {

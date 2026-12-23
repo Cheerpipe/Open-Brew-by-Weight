@@ -1115,7 +1115,8 @@ claimed as durable before the save completes.
 
 Sends one command to the connected scale, like the buttons in **Diagnostic →
 Scale**. The body is `{"action":"<name>"}` with one of `tare`, `start`,
-`stop`, `reset`, `tare_start`, `beep`, `keep_awake`, or `power_off`; replies
+`stop`, `reset`, `tare_start`, `beep`, `keep_awake`, `power_off`, `read_mode`,
+or `set_mode`; replies
 `202 Accepted` with a request id that follows the common acknowledgement
 rules. An unknown action answers `422 SCALE_ACTION_INVALID`, and a request
 during a cycle `409 SCALE_ACTION_REQUIRES_READY`. The control task refuses a
@@ -1123,6 +1124,13 @@ command the connected scale does not support, or any command while none is
 connected. The status stream's `scale.actions` lists the actions the connected
 scale supports (empty without one). `keep_awake` restarts the scale's auto-off
 countdown, or sends the link heartbeat when the scale has no countdown.
+
+`set_mode` also needs `"mode"`, the position of the wanted mode in the status
+stream's `scale.modes`, a list of names that is empty for a scale without modes:
+`{"action":"set_mode","mode":1}`. A missing or unknown position, or a `mode` sent
+with another action, answers `422 SCALE_ACTION_INVALID`. The `202` only accepts
+the request: the mode the scale reports, before and after a change, is written
+to the log.
 
 ### `GET /api/v1/diagnostic/scale-profile/download`
 
@@ -1446,7 +1454,9 @@ precision (0.1 g and 0.1 s); unavailable readings become `null` once.
 when its protocol reports one, otherwise `null`. It is display-only: the
 firmware publishes a drop at once and a rise only from 3 points up, and the
 field changes only with that published value, so it adds no frames of its own
-during a shot.
+during a shot. `scale.timerStuck` is true when the scale accepted the last timer
+start and its timer never moved. It stays until the next shot or rinse
+starts, or until the controller corrects the scale's mode.
 
 A Home snapshot has `v: 1`, `type: "home"`, `boot`, `snapshot: true`, and
 `changes`; a Home increment carries only `type` and `changes`, and continues

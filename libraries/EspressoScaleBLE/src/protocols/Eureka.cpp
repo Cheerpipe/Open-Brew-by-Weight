@@ -82,5 +82,6 @@ const ScaleProtocol kScaleProtocolEureka = {
     0,
     true,
     {nullptr, nullptr},
+    nullptr,
     nullptr
 };

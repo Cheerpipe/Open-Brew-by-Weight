@@ -219,6 +219,12 @@ The debug events that explain the cut and the drip wait (weights in 0.01 g):
 | `DRIP_LEARNED` (`drip correction learned`) | New drip correction | Bits 0–7 next learning speed (%), above them the quick start shot (1–3) or 0x80 when two shots agreed on a new drip |
 | `DRIP_LEARN_SKIPPED` (`drip learning skipped`) | `DripLearnNote` | Drip it needed, or ms since the start for a disturbance; `INT32_MIN` not measured |
 | `MACHINE_STOP_UNCONFIRMED` (`stop not confirmed`) | 1 the stop was pressed again, 2 still unconfirmed | — |
+| `SCALE_TIMER_NOT_RUNNING` (`scale timer did not run`) | The scale's timer, ms, unchanged for 1.2 s after it accepted the start | — |
+
+`SCALE_TIMER_START_OK` (`scale accepted timer start`) only says that the scale
+took the command. A scale that sends its timer with each weight is then checked
+once, and `SCALE_TIMER_NOT_RUNNING` follows about 1.5 s later if that timer
+never moved.
 
 They also reach the Web UI log as sentences, with their time. A forecast and a
 yield are noted once per shot, a settle each time the hold notes one, and

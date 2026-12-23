@@ -29,6 +29,27 @@ struct ScaleBatteryReading {
     uint32_t receivedAtMs;
 };
 
+enum class ScaleModeReply : uint8_t { None, Firmware, Mode, Automatic };
+
+// How a model reads and changes its mode. Replies arrive as notifications of
+// the read characteristic or, when declared, of the write one.
+struct ScaleModeControl {
+    bool repliesOnWriteCharacteristic;
+    ScalePayload firmwareRequest;
+    ScalePayload modeRequest;
+    // False when this firmware of the scale has no known command for the mode.
+    bool (*encodeSelect)(uint8_t mode, uint16_t firmwareVersion, uint8_t *out,
+                         int *length);
+    // Updates what the frame reports; validates its own frame.
+    ScaleModeReply (*parseReply)(const uint8_t *data, int length,
+                                 ScaleModeReport *report);
+};
+
+struct ScaleModelSupport {
+    ScaleCatalog catalog;
+    ScaleModeControl modeControl;
+};
+
 struct ScaleProtocol {
     const char *id;
     const char *debugLabel;
@@ -64,6 +85,8 @@ struct ScaleProtocol {
     // Positioned last so every protocol's positional initializer list only
     // grows at the end.
     bool (*ignorableFrame)(const uint8_t *data, int length);
+    // The commands and modes of one model; nullptr when it has none to declare.
+    const ScaleModelSupport *(*modelSupport)(ScaleModel model);
 };
 
 // Advertisement identity is a hint for display; command filtering also
@@ -116,28 +139,6 @@ inline uint8_t scaleBookooOpcode(ScaleOp op) {
     }
 }
 
-struct ScaleCommandInfo {
-    const char *name;
-    uint8_t code;
-};
-
-inline bool scaleBookooCommandAt(ScaleModel model, size_t index,
-                                 ScaleCommandInfo *out) {
-    static const ScaleOp ops[] = {ScaleOp::Tare, ScaleOp::SetVolume,
-                                  ScaleOp::StartTimer, ScaleOp::StopTimer,
-                                  ScaleOp::ResetTimer, ScaleOp::CombinedTareStart,
-                                  ScaleOp::PowerOff};
-    static const char *const names[] = {"Tare", "Volume", "Start timer",
-                                         "Stop timer", "Reset timer",
-                                         "Tare and start timer", "Power off"};
-    // The Mini and the Ultra share the same command set since the Mini
-    // protocol gained power-off (release V1.4.3, unified opcode 0x15).
-    const size_t count = model == ScaleModel::Unknown ? 0 : 7;
-    if (out == nullptr || index >= count) return false;
-    *out = {names[index], scaleBookooOpcode(ops[index])};
-    return true;
-}
-
 const ScaleProtocol *scaleProtocolAt(size_t index);
 size_t scaleProtocolCount();
 bool scaleNameIsCompatible(const char *name);
@@ -181,12 +182,22 @@ inline ScaleFeatureSet scaleModelFeatures(ScaleFeatureSet features,
     return features;
 }
 
+inline const ScaleModelSupport *scaleModelSupport(const ScaleProtocol *protocol,
+                                                  ScaleModel model) {
+    return protocol != nullptr && protocol->modelSupport != nullptr
+               ? protocol->modelSupport(model) : nullptr;
+}
+
 inline ScaleFeatureSet scaleFeaturesForModel(const ScaleProtocol *protocol,
                                              ScaleModel model) {
     if (protocol == nullptr) return scaleFeatureSetNone();
-    return protocol == &kScaleProtocolGenericFf11
+    ScaleFeatureSet features = protocol == &kScaleProtocolGenericFf11
                ? scaleModelFeatures(protocol->features, model)
                : protocol->features;
+    if (scaleModelSupport(protocol, model) != nullptr) {
+        features.flags |= ScaleFeatureModeControl;
+    }
+    return features;
 }
 
 #endif

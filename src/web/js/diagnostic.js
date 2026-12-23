@@ -324,6 +324,10 @@ function applyScaleCommands(scale) {
 function applyScaleActions(scale) {
   for (const b of $("scaleActionButtons").children)
     b.disabled = !R.webUiOwner || !(scale.actions || []).includes(b.dataset.scaleAction);
+  const modes = scale.modes || [];
+  $("scaleModeRow").hidden = !modes.length;
+  if (!unchanged($("scaleMode"), modes))
+    $("scaleMode").replaceChildren(...modes.map((name, index) => new Option(name, index)));
 }
 function formatWallTime(unixSec, tz) {
   return R.formatWallTimeLocal(unixSec + tz * 60);
@@ -2643,7 +2647,10 @@ export function init() {
     b.onclick = () =>
       R.command(
         "/api/v1/diagnostic/scale-action",
-        { action: b.dataset.scaleAction },
+        {
+          action: b.dataset.scaleAction,
+          ...(b.dataset.scaleAction === "set_mode" && { mode: +$("scaleMode").value }),
+        },
         false,
         "",
         __WEBUI_TEXT__("diagnostic.scale_action_failed"),

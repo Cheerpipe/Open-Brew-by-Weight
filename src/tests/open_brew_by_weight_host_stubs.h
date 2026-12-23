@@ -367,6 +367,56 @@ struct ScaleDroppedFrame {
 
 using ScaleDroppedFrameObserver = void (*)(const ScaleDroppedFrame &);
 
+// A Bookoo that obeys or ignores each command by its mode, as BooKoo documents
+// it, and speaks through the library's own encoder and parser. Until one is
+// set up, the fake scale always obeys.
+struct HostBookoo {
+  const ScaleModelSupport *support = nullptr;
+  bool ultra = false;
+  uint16_t firmware = 401;
+  uint8_t mode = 0;            // As the scale numbers them.
+  uint8_t submodes[2] = {1, 1};  // Ultra flow and ratio: 1 manual, 2 automatic.
+  uint8_t visible = 7;
+  bool silent = false;     // Never answers.
+  bool stubborn = false;   // Ignores every change.
+  bool measuring = false;  // An automatic measurement left idle.
+  bool timerRunning = false;
+  uint32_t timerMs = 0;
+
+  bool automatic() const {
+    return ultra ? mode != 0 && submodes[mode - 1] == 2 : mode == 2;
+  }
+  void timer(ScaleOp op) {
+    if (op == ScaleOp::StopTimer) timerRunning = false;
+    if (automatic() || mode != 1 || op == ScaleOp::StopTimer) return;
+    timerRunning = true;
+    timerMs = 0;
+  }
+  void select(const uint8_t *command) {
+    if (stubborn || measuring || (visible >> command[3] & 1U) == 0) return;
+    mode = command[3];
+    if (ultra && mode != 0) submodes[mode - 1] = command[4] == 2 ? 2 : 1;
+  }
+  static std::vector<uint8_t> frame(std::vector<uint8_t> bytes) {
+    uint8_t sum = 0;
+    for (const uint8_t byte : bytes) sum ^= byte;
+    bytes.push_back(sum);
+    return bytes;
+  }
+  std::vector<uint8_t> firmwareReply() const {
+    return frame({3, 0x0c, static_cast<uint8_t>(firmware >> 8), static_cast<uint8_t>(firmware), 0});
+  }
+  std::vector<uint8_t> modeReply() const {
+    return frame({3, 0x0e, mode, visible, submodes[0], submodes[1]});
+  }
+  std::vector<uint8_t> automaticEvent(uint8_t step) {
+    measuring = step < 3;
+    std::vector<uint8_t> bytes = {3, 0x0d, step};
+    bytes.resize(19);
+    return frame(bytes);
+  }
+};
+
 class EspressoScaleBLE {
  public:
   void setAcquisitionObserver(void (*)(bool, uint32_t)) {}
@@ -507,12 +557,14 @@ class EspressoScaleBLE {
     if (!approveCommand(admission)) return ScaleCommandResult::Deferred;
     commandLog.push_back("startTimer");
     ++startTimerCalls;
+    bookoo.timer(ScaleOp::StartTimer);
     return runCommand(startTimerSucceeds);
   }
   ScaleCommandResult stopTimer(const ScaleCommandAdmission *admission = nullptr) {
     if (!approveCommand(admission)) return ScaleCommandResult::Deferred;
     commandLog.push_back("stopTimer");
     ++stopTimerCalls;
+    bookoo.timer(ScaleOp::StopTimer);
     return runCommand(stopTimerSucceeds);
   }
   ScaleCommandResult resetTimer(const ScaleCommandAdmission *admission = nullptr) {
@@ -536,6 +588,7 @@ class EspressoScaleBLE {
     if (!tareStartTimerSucceeds) {
       return ScaleCommandResult::WriteFailed;
     }
+    bookoo.timer(ScaleOp::CombinedTareStart);
     return runCommand(true);
   }
   bool supportsTareStartTimer() const {
@@ -580,6 +633,39 @@ class EspressoScaleBLE {
     if (connected && !resetAutoOffSucceeds) return ScaleCommandResult::WriteFailed;
     return runCommand(true);
   }
+  ScaleCommandResult requestMode() {
+    commandLog.push_back("requestMode");
+    if (bookoo.support != nullptr && !bookoo.silent) {
+      hostModeFrame(bookoo.firmwareReply());
+      hostModeFrame(bookoo.modeReply());
+    }
+    return modeRequestResult;
+  }
+  ScaleCommandResult selectMode(uint8_t mode, const ScaleCommandAdmission *admission) {
+    uint8_t command[SCALE_MAX_COMMAND_LENGTH] = {};
+    int length = 0;
+    if (bookoo.support != nullptr &&
+        !bookoo.support->modeControl.encodeSelect(mode, modeReportValue.firmwareVersion, command,
+                                                  &length)) return ScaleCommandResult::Unsupported;
+    if (!approveCommand(admission)) return ScaleCommandResult::Deferred;
+    commandLog.push_back("selectMode:" + std::to_string(mode));
+    if (bookoo.support != nullptr) bookoo.select(command);
+    return modeSelectResult;
+  }
+  // What the client does with a frame about the mode.
+  void hostModeFrame(const std::vector<uint8_t> &frame) {
+    const ScaleModeReply reply = bookoo.support->modeControl.parseReply(
+        frame.data(), static_cast<int>(frame.size()), &modeReportValue);
+    if (reply == ScaleModeReply::Automatic) ++modeReportValue.automaticEvents;
+    if (reply == ScaleModeReply::Mode) hostModeReply(modeReportValue.mode);
+  }
+  ScaleModeReport modeReport() const { return connected ? modeReportValue : ScaleModeReport{}; }
+  void hostModeReply(uint8_t mode) {
+    modeReportValue.mode = mode;
+    modeReportValue.receivedAtMs = hostMillis;
+    ++modeReportValue.sequence;
+  }
+  const ScaleCatalog *catalog() const { return connected ? connectedCatalog : nullptr; }
   bool supportsPowerOff() const {
     return connected && features().has(ScaleFeaturePowerOff);
   }
@@ -750,6 +836,11 @@ class EspressoScaleBLE {
   char connectedProtocol[20] = "bookoo_generic";
   ScaleFeatureSet connectedFeatures = hostGenericScaleFeatures();
   ScaleStockTones connectedStockTones = {};
+  const ScaleCatalog *connectedCatalog = nullptr;
+  HostBookoo bookoo;  // Only when it has its support table.
+  ScaleModeReport modeReportValue = {};
+  ScaleCommandResult modeRequestResult = ScaleCommandResult::Ok;
+  ScaleCommandResult modeSelectResult = ScaleCommandResult::Ok;
   bool tareSucceeds = true;
   bool startTimerSucceeds = true;
   bool stopTimerSucceeds = true;

@@ -300,6 +300,7 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
   if (control.scaleAvailable && control.currentTimerValid)
     delta.field("scale.timerMs", static_cast<unsigned long>(control.currentTimerMs) / 100 * 100);
   else delta.field("scale.timerMs", "null");
+  delta.field("scale.timerStuck", bool(control.scaleTimerStuck));
   if (control.scaleBatteryValid)
     delta.field("scale.batteryPct", static_cast<unsigned long>(control.scaleBatteryPct));
   else delta.field("scale.batteryPct", "null");
@@ -578,19 +579,19 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
   }
   delta.field("scale.lastCommandFailure.summary", "\"%s\"", commandSummary);
   delta.field("scale.model", "\"%s\"", scaleModelName(control.scaleModel));
-  delta.field("scale.supportedCommandsKnown",
-              bool(control.scaleModel != ScaleModel::Unknown));
+  const ScaleCatalog catalog =
+      control.scaleCatalog != nullptr ? *control.scaleCatalog : ScaleCatalog{};
+  delta.field("scale.supportedCommandsKnown", bool(catalog.commandCount != 0));
   {
-    char commandsJson[320] = "[";
+    char commandsJson[384] = "[";
     size_t commandBytes = 1;
-    ScaleCommandInfo commandInfo;
-    for (size_t i = 0;
-         scaleBookooCommandAt(control.scaleModel, i, &commandInfo); ++i) {
+    for (size_t i = 0; i < catalog.commandCount; ++i) {
+      const ScaleCommandInfo &commandInfo = catalog.commands[i];
       const int n = snprintf(commandsJson + commandBytes,
                              sizeof(commandsJson) - commandBytes,
-                             "%s{\"name\":\"%s\",\"code\":\"0x%02X\"}",
+                             "%s{\"name\":\"%s\",\"code\":\"%s\"}",
                              i == 0 ? "" : ",", commandInfo.name,
-                             static_cast<unsigned>(commandInfo.code));
+                             commandInfo.code);
       if (n < 0 || static_cast<size_t>(n) >=
                        sizeof(commandsJson) - commandBytes) {
         commandBytes = 1;
@@ -604,7 +605,7 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
   }
   {
     // The Diagnostic actions this scale takes; volume needs a level.
-    char actions[96] = "[";
+    char actions[128] = "[";
     ScaleFeatureSet features = scaleFeatureSetNone();
     features.flags = control.scaleFeatures;
     for (size_t i = 0; i < std::size(SCALE_DEBUG_ACTION_NAMES); ++i)
@@ -613,6 +614,14 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
         snprintf(actions + strlen(actions), sizeof(actions) - strlen(actions), "%s\"%s\"",
                  actions[1] != '\0' ? "," : "", SCALE_DEBUG_ACTION_NAMES[i]);
     delta.field("scale.actions", "%s]", actions);
+  }
+  {
+    // The modes set_mode takes, by index.
+    char modes[128] = "[";
+    for (size_t i = 0; i < catalog.modeCount; ++i)
+      snprintf(modes + strlen(modes), sizeof(modes) - strlen(modes), "%s\"%s\"",
+               i == 0 ? "" : ",", catalog.modes[i].name);
+    delta.field("scale.modes", "%s]", modes);
   }
   // Ages tick out of step, so each would cost a frame of its own here: they
   // ride the sampled frame below.

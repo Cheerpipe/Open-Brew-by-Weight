@@ -265,7 +265,18 @@
         <button class="btnGlyph diagGate" type="button" data-scale-action="power_off" disabled>
           {{webui:diagnostic.scale_action_power_off}}
         </button>
+        <button class="btnGlyph diagGate" type="button" data-scale-action="read_mode" disabled>
+          {{webui:diagnostic.scale_action_read_mode}}
+        </button>
+        <button class="btnGlyph diagGate" type="button" data-scale-action="set_mode" disabled>
+          {{webui:diagnostic.scale_action_set_mode}}
+        </button>
       </div>
+      <label id="scaleModeRow" hidden
+        >{{webui:diagnostic.scale_mode}}
+        <span class="selBox"><select id="scaleMode" class="diagCtl diagGate"></select></span
+        ><small class="fieldHint">{{webui:diagnostic.scale_mode_hint}}</small></label
+      >
       <p class="fieldHint">{{webui:diagnostic.scale_action_hint}}</p>
     </details>
     <details class="cfgGroup" data-g="scale-profiling">

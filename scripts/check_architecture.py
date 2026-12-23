@@ -218,6 +218,17 @@ def main() -> int:
             failures.append(
                 f"task watchdog reconfigured outside its owner: {path.relative_to(ROOT)}")
 
+    # The scale library exposes facts and typed commands; the firmware never
+    # decides by scale model, protocol or wire code.
+    concrete_scale = re.compile(
+        r"\bScaleModel::(?!Unknown\b)\w+|\bscaleBookoo\w*|\bkScaleProtocol\w*")
+    for path in (ROOT / "src").rglob("*"):
+        if path.suffix not in {".h", ".cpp", ".inc"} or "tests" in path.parts:
+            continue
+        for token in concrete_scale.findall(path.read_text(encoding="utf-8")):
+            failures.append(
+                f"firmware names a concrete scale {token!r}: {path.relative_to(ROOT)}")
+
     # Legacy project names must not return; only the README names the inspiration
     # (its story, credits, and non-affiliation notice). Untracked files are
     # checked before they are added.

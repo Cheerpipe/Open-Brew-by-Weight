@@ -287,7 +287,15 @@ inline std::function<void()> testOnSubmit;
 inline std::function<void()> testOnConnectCancel;
 inline std::function<void()> testOnTerminate;
 inline int testConnectCancelStatus=0;
-inline int ble_gattc_write_flat(uint16_t connHandle,uint16_t,const void *,uint16_t,TestWriteCallback cb,void *arg) {
+inline uint16_t testWriteHandle=0;
+inline std::vector<uint8_t> testWriteBytes;
+inline void testRecordWrite(uint16_t handle,const void *data,uint16_t length) {
+  testWriteHandle=handle;
+  const uint8_t *bytes=static_cast<const uint8_t *>(data);
+  testWriteBytes.assign(bytes,bytes+length);
+}
+inline int ble_gattc_write_flat(uint16_t connHandle,uint16_t handle,const void *data,uint16_t length,TestWriteCallback cb,void *arg) {
+  testRecordWrite(handle,data,length);
   ++testRadioProcedures; ++testWrites;
   if (testSubmitStatus == 0) {
     TestProcedure procedure = testStarted(TestProcedureKind::Write, arg, connHandle);
@@ -297,7 +305,7 @@ inline int ble_gattc_write_flat(uint16_t connHandle,uint16_t,const void *,uint16
   if (testOnSubmit) testOnSubmit();
   return testSubmitStatus;
 }
-inline int ble_gattc_write_no_rsp_flat(uint16_t,uint16_t,const void *,uint16_t) { ++testRadioProcedures; ++testWrites; return testSubmitStatus; }
+inline int ble_gattc_write_no_rsp_flat(uint16_t,uint16_t handle,const void *data,uint16_t length) { testRecordWrite(handle,data,length); ++testRadioProcedures; ++testWrites; return testSubmitStatus; }
 inline int ble_gattc_disc_all_svcs(uint16_t connHandle, TestServiceCallback cb, void *arg) {
   ++testRadioProcedures;
   if (testGattDiscoveryStatus != 0) return testGattDiscoveryStatus;

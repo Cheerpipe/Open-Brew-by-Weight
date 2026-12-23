@@ -196,6 +196,7 @@ bool OpenBrewByWeightNetwork::sendSettingsStream(UiStreamSession &session,
   fields.field("config.cupRemovedWeightG", static_cast<float>(config.cupRemovedWeightG));
   fields.field("config.bookooKeepAwakeWhileMachineOn",
                bool(config.bookooKeepAwakeWhileMachineOn));
+  fields.field("config.manageScaleMode", bool(config.manageScaleMode));
   fields.field("machinePowerKnown", machinePowerKnown);
   fields.field("config.bookooVolume", static_cast<unsigned long>(config.bookooVolume));
   fields.field("config.noScaleAllowRinseWhileArmed",

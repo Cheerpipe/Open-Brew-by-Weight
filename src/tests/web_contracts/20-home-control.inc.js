@@ -1626,6 +1626,10 @@ if (!html.includes('<summary>Cup detection</summary>') ||
         html.indexOf('<summary>Bookoo</summary>') ||
     html.indexOf('id="bookooKeepAwakeWhileMachineOn"') >
         html.indexOf('<summary>Acaia</summary>') ||
+    html.indexOf('id="manageScaleMode"') <
+        html.indexOf('<summary>Bookoo</summary>') ||
+    html.indexOf('id="manageScaleMode"') >
+        html.indexOf('<summary>Acaia</summary>') ||
     html.indexOf('<strong>Needs tare at shot start.</strong>') <
         html.indexOf('<summary>Bookoo</summary>') ||
     html.indexOf('<strong>Needs tare at shot start.</strong>') >

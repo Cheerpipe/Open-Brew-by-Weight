@@ -322,6 +322,7 @@ function machinePayload() {
     canTareStartTimer: $("canTareStartTimer").checked,
     bookooVolume: Number($("bookooVolume").value),
     bookooKeepAwakeWhileMachineOn: $("bookooKeepAwakeWhileMachineOn").checked,
+    manageScaleMode: $("manageScaleMode").checked,
     scaleTimerStopExtraDelayMs: R.number("scaleTimerStopExtraDelayMs"),
     dripDelayMs: R.sToMs("dripDelayS"),
     dripSettleMs: R.sToMs("dripSettleS"),

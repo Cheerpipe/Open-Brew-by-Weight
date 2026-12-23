@@ -39,6 +39,35 @@ last shot card) before changing calibration.
 Prediction, sample timing and dripping mean the weight at stop need not equal
 the final stored weight. Fast and slow shot handling does not guarantee extraction quality.
 
+### The scale's timer doesn't start
+
+Your scale is probably in a mode that ignores the start. Home tells you so after
+the shot or rinse, and your shots still stop by weight.
+
+1. On a Bookoo Themis, turn on **Keep the scale in the right mode** in **Settings →
+   Shared settings → Scale → Bookoo**. Your next shot should start the timer.
+2. If it doesn't, choose the mode on the scale: **flow** with auto off on an Ultra,
+   or **timer** on a Mini.
+3. On another scale, turn off its automatic mode if it has one.
+
+If the message on Home goes away by itself, the mode was already fixed.
+
+Home only notices this with scales that send their timer together with the weight,
+such as Bookoo, Felicita Arc and Eclair.
+
+### Why does my scale change its mode when it connects?
+
+Open Brew by Weight puts your Bookoo in the mode where its timer starts with your
+shot. It checks when the scale connects, when you place a cup and after each shot. It's
+there for your convenience, so you don't have to check the scale's mode before you make
+coffee.
+
+If you'd rather choose the mode yourself, turn off **Keep the scale in the right
+mode** in **Settings → Shared settings → Scale → Bookoo**. Your scale then stays in the
+mode you leave it in, and its timer won't start with your shot if that mode is
+automatic. More in
+[Keep the scale in the right mode](settings/scales.md#keep-the-scale-in-the-right-mode).
+
 ### The scale disconnected
 
 Weight stop pauses while reconnection continues. Three coherent readings on

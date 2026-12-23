@@ -114,13 +114,15 @@ needing service, so the library does not send it.
 ## Scale power-off command
 
 `EspressoScaleBLE::model()` identifies a Bookoo Themis Mini or Ultra from its
-advertised name only on a ready Bookoo connection; ambiguous or nameless
-connections remain `ScaleModel::Unknown`. Mini names use `BOOKOO_SC <digits>`;
+advertised name only on a ready Bookoo connection. Ambiguous or nameless
+connections remain `ScaleModel::Unknown`. Mini names use `BOOKOO_SC <digits>`.
 Ultra names use `BOOKOO_SC_U <digits>` (the spaced `BOOKOO_SC U <digits>` form
-is also recognized). The pure helper `scaleDefaultFriendlyName()` derives the
+is also recognized).
+
+The pure helper `scaleDefaultFriendlyName()` derives the
 model's display name from an advertised name, so an owner can show it before
-connecting, and `scaleBookooCommandAt()` enumerates implemented commands and
-their wire codes for identified models.
+connecting. `EspressoScaleBLE::catalog()` lists the implemented commands of an
+identified model, with their wire codes as display text, and its modes.
 
 `EspressoScaleBLE::powerOff()` sends command `0x15`
 (`03 0A 15 00 00 1C`) to both Bookoo models; BooKoo documents it from Mini
@@ -145,7 +147,8 @@ watchdog.
 
 The Ultra also sends automatic-mode event (`03 0D`) and powder-weight
 (`03 0F`) frames. `ScaleProtocol::ignorableFrame` recognizes them by envelope
-and checksum, so they are neither consumed nor counted as rejected packets.
+and checksum, so they are never counted as rejected packets. Only
+[mode control](#scale-modes) uses the events.
 
 Once an admitted shutdown is requested, that BLE
 connection generation is closed to every later application command, even if
@@ -154,6 +157,49 @@ armed immediately before this terminal write. A later GAP disconnect callback
 marks the link lost before the application can observe it and restarts the full
 interval after any already-admitted radio submission returns.
 
+
+## Scale modes
+
+Some scales accept a timer command only in some of their modes. A model that can
+report and change its mode declares `ScaleFeatureModeControl`:
+
+- `catalog()->modes` describes each mode by what it does, not by its number: its
+  name, what its screen shows, whether it is automatic and whether it accepts
+  timer commands. The owner chooses a mode by its position in that list.
+- `requestMode()` asks for the current mode, and for the scale's firmware version
+  the first time. `modeReport()` returns the latest answer with its sequence and
+  arrival time.
+- After the first request, `modeReport()` also counts what an automatic mode
+  announces by itself (`automaticEvents`). `automaticBusy` says that it is timing,
+  and a scale may refuse a change until that ends.
+- `selectMode(mode, admission)` writes the change and never confirms it: read the
+  mode again to know what the scale did. It returns `Unsupported` when no format
+  is known for the scale's firmware, and `Deferred` until that version is known.
+
+None of these calls wait, and the owner decides when to use them: the library
+never reads or changes a mode by itself. Mode answers may arrive on the command
+characteristic, so the client subscribes to it on the first request. If that
+fails, it is logged, the answers on the weight characteristic still count, and
+the link stays up. Mode frames never reach the weight queue, the silence
+watchdog or the rejected-packet count.
+
+To add modes to another scale, fill a `ScaleModelSupport` in its protocol file
+and return it from the protocol's `modelSupport` hook. It holds the catalog and a
+`ScaleModeControl`, which encodes the requests and parses the answers. Test its
+exact bytes. The client and the application need no change.
+
+| Bookoo command | Source | Tested on a scale |
+| --- | --- | --- |
+| Set mode `0x0C`, Ultra 3.2.0 or later | BooKoo's Ultra protocol | No |
+| Set mode `0x0C`, older Ultra 3.x | BooKoo's Ultra protocol, without the automatic modes | No |
+| Firmware version, request `0x0A` | BooKoo's Ultra protocol | No |
+| Read mode `0x0F` and its reply `0x0E` | Community projects | No |
+| Automatic events `0x0D` | BooKoo's Ultra protocol. Community projects for the characteristic they use | No |
+| Everything about the Mini's modes | Community projects | No |
+
+The community projects are
+[Sofronio/decaid-bookoo-scale](https://github.com/Sofronio/decaid-bookoo-scale)
+and [BarYamin/bookoo-lm-pi](https://github.com/BarYamin/bookoo-lm-pi).
 
 ## Scale-reported flow rate
 
@@ -211,9 +257,9 @@ tones today, shared by the Themis Mini and Ultra.
 
 ## Requirements
 
-Release 5.0.0 uses the native NimBLE C APIs from ESP-IDF 6.1.x. The supported
+Release 6.0.0 uses the native NimBLE C APIs from ESP-IDF 6.1.x. The supported
 integration is the IDF component in this repository, pinned to ESP-IDF 6.1.1.
-It targets ESP32-S3 n16r8 boards; standalone Arduino Library Manager and
+It targets ESP32-S3 n16r8 boards. Standalone Arduino Library Manager and
 SAMD builds are no longer supported.
 
 The BLE lifecycle is asynchronous and deadline-bounded. The runtime owns the

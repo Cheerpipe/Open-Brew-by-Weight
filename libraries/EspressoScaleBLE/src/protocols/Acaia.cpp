@@ -179,6 +179,7 @@ const ScaleProtocol kScaleProtocolAcaiaLegacy = {
     sizeof(kAcaiaInitWrites) / sizeof(kAcaiaInitWrites[0]),
     false,
     {nullptr, nullptr},
+    nullptr,
     nullptr
 };
 
@@ -200,5 +201,6 @@ const ScaleProtocol kScaleProtocolAcaia = {
     sizeof(kAcaiaInitWrites) / sizeof(kAcaiaInitWrites[0]),
     false,
     {nullptr, nullptr},
+    nullptr,
     nullptr
 };
