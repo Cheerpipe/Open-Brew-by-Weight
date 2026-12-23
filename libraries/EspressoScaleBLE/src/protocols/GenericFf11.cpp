@@ -94,14 +94,142 @@ bool encodeGenericCommand(ScaleOp op, uint8_t arg, uint8_t *out, int *length) {
     return scaleCopyPayload(command, sizeof(command), out, length);
 }
 
-// Documented frame types this firmware does not consume: automatic-mode
-// events (0x0d, Ultra beta V3.2.4+/V4.0.0+) and powder weight (0x0f, same
-// releases). Both arrive on the weight characteristic as 20-byte frames;
-// valid traffic, never corrupt packets.
+// Documented frame types that carry no weight: automatic-mode events (0x0d,
+// Ultra beta V3.2.4+/V4.0.0+) and powder weight (0x0f, same releases). Both
+// are 20-byte frames that may arrive on the weight characteristic: valid
+// traffic, never corrupt packets.
 bool genericIgnorableFrame(const uint8_t *data, int length) {
     return length == 20 && data[0] == 0x03 &&
            (data[1] == 0x0d || data[1] == 0x0f) &&
            scaleXorBytes(data, 19) == data[19];
+}
+
+// Modes. The Ultra's 0x0c and its firmware request (0x0a) come from BooKoo's
+// document (2026-12-08). The mode request (0x0f), its reply (0x0e) and
+// everything about the Mini come from community projects: not tried yet on a
+// real scale.
+static const uint8_t GENERIC_FIRMWARE_REPLY = 0x0c;
+static const uint8_t GENERIC_MODE_REPLY = 0x0e;
+static const uint8_t GENERIC_SELECT_MODE = 0x0c;
+static const uint8_t kFirmwareRequest[] = {0x03, 0x0a, 0x0a, 0x00, 0x00, 0x03};
+static const uint8_t kModeRequest[] = {0x03, 0x0a, 0x0f, 0x00, 0x00, 0x06};
+
+static const ScaleCommandInfo kGenericCommands[] = {
+    {"Tare", "0x01"}, {"Volume", "0x02"}, {"Start timer", "0x04"},
+    {"Stop timer", "0x05"}, {"Reset timer", "0x06"},
+    {"Tare and start timer", "0x07"}, {"Set mode", "0x0C"},
+    {"Read mode", "0x0F"}, {"Power off", "0x15"}};
+
+// The Ultra adds an auto variant to its flow and ratio modes: index 0 is
+// weight, then each mode takes two entries, manual and automatic.
+static const ScaleModeInfo kUltraModes[] = {
+    {"weight", ScaleModeShowsWeight, false, false},
+    {"flow, auto off", ScaleModeShowsWeight | ScaleModeShowsTimer | ScaleModeShowsFlow,
+     false, true},
+    {"flow, auto on", ScaleModeShowsWeight | ScaleModeShowsTimer | ScaleModeShowsFlow,
+     true, false},
+    {"ratio, auto off", ScaleModeShowsWeight | ScaleModeShowsTimer | ScaleModeShowsRatio,
+     false, true},
+    {"ratio, auto on", ScaleModeShowsWeight | ScaleModeShowsTimer | ScaleModeShowsRatio,
+     true, false}};
+
+static const ScaleModeInfo kMiniModes[] = {
+    {"flow", ScaleModeShowsWeight | ScaleModeShowsFlow, false, false},
+    {"timer", ScaleModeShowsWeight | ScaleModeShowsTimer, false, true},
+    {"auto", ScaleModeShowsWeight | ScaleModeShowsTimer, true, false}};
+
+bool encodeGenericMode(uint8_t mode, uint8_t submode, uint8_t *out, int *length) {
+    uint8_t command[6];
+    fillGenericCommand(command, GENERIC_SELECT_MODE, mode, submode);
+    return scaleCopyPayload(command, sizeof(command), out, length);
+}
+
+// Ultra V3.2.0 to V4.x takes the auto variant as a submode, 1 manual or 2
+// automatic. V3.0.4 to V3.1.2 has no submode, so only the manual ones exist.
+bool encodeUltraMode(uint8_t mode, uint16_t firmwareVersion, uint8_t *out,
+                     int *length) {
+    const uint8_t rawMode = static_cast<uint8_t>((mode + 1) / 2);
+    const bool automatic = mode != 0 && mode % 2 == 0;
+    if (firmwareVersion >= 320 && firmwareVersion < 500) {
+        return encodeGenericMode(rawMode, mode == 0 ? 0 : automatic ? 2 : 1, out, length);
+    }
+    return firmwareVersion >= 304 && firmwareVersion <= 312 && !automatic &&
+           encodeGenericMode(rawMode, 0, out, length);
+}
+
+bool encodeMiniMode(uint8_t mode, uint16_t, uint8_t *out, int *length) {
+    return encodeGenericMode(mode, 0, out, length);
+}
+
+// Accepts a firmware or a mode reply. The firmware is a decimal number, 401
+// for 4.0.1. A mode reply holds the mode, the modes shown on the scale (a bit
+// each) and, on the Ultra, the submodes of flow and ratio.
+ScaleModeReply parseGenericReply(const uint8_t *data, int length,
+                                 ScaleModeReport *report) {
+    if (length < 6 || length > SCALE_MAX_PACKET_LENGTH || data[0] != GENERIC_PRODUCT ||
+        scaleXorBytes(data, length - 1) != data[length - 1]) {
+        return ScaleModeReply::None;
+    }
+    if (data[1] == GENERIC_FIRMWARE_REPLY) {
+        const uint16_t version = static_cast<uint16_t>((data[2] << 8) | data[3]);
+        report->firmwareVersion = version < 1000 ? version : 0;
+        return ScaleModeReply::Firmware;
+    }
+    return data[1] == GENERIC_MODE_REPLY ? ScaleModeReply::Mode : ScaleModeReply::None;
+}
+
+// The Ultra also tells each step of an automatic measurement: 0 stopped,
+// 1 started, 2 ready, 3 left ready, 4 finished. Only the last two leave it idle.
+ScaleModeReply parseUltraReply(const uint8_t *data, int length,
+                               ScaleModeReport *report) {
+    if (genericIgnorableFrame(data, length) && data[1] == 0x0d) {
+        report->automaticBusy = data[2] < 3;
+        return ScaleModeReply::Automatic;
+    }
+    const ScaleModeReply reply = parseGenericReply(data, length, report);
+    if (reply != ScaleModeReply::Mode) return reply;
+    const uint8_t rawMode = data[2];
+    const uint8_t hidden = static_cast<uint8_t>(~data[3]);
+    report->hiddenModes = static_cast<uint8_t>((hidden & 1) | ((hidden & 2) ? 0x06 : 0) |
+                                               ((hidden & 4) ? 0x18 : 0));
+    report->mode = rawMode == 0 ? 0 : SCALE_MODE_UNKNOWN;
+    if (rawMode == 1 || rawMode == 2) {
+        // Without submode bytes the scale has no auto variant to report.
+        const uint8_t submode = length < 7 ? 1 : data[3 + rawMode];
+        if (submode == 1 || submode == 2) {
+            report->mode = static_cast<uint8_t>(rawMode * 2 + submode - 2);
+        }
+    }
+    return reply;
+}
+
+ScaleModeReply parseMiniReply(const uint8_t *data, int length,
+                              ScaleModeReport *report) {
+    const ScaleModeReply reply = parseGenericReply(data, length, report);
+    if (reply != ScaleModeReply::Mode) return reply;
+    report->hiddenModes = static_cast<uint8_t>(~data[3] & 0x07);
+    report->mode = data[2] < 3 ? data[2] : SCALE_MODE_UNKNOWN;
+    return reply;
+}
+
+constexpr uint8_t kGenericCommandCount =
+    sizeof(kGenericCommands) / sizeof(kGenericCommands[0]);
+constexpr ScalePayload kReadFirmware = {kFirmwareRequest, sizeof(kFirmwareRequest),
+                                        "read_firmware"};
+constexpr ScalePayload kReadMode = {kModeRequest, sizeof(kModeRequest), "read_mode"};
+
+const ScaleModelSupport kUltraSupport = {
+    {kGenericCommands, kUltraModes, kGenericCommandCount,
+     sizeof(kUltraModes) / sizeof(kUltraModes[0])},
+    {true, kReadFirmware, kReadMode, &encodeUltraMode, &parseUltraReply}};
+const ScaleModelSupport kMiniSupport = {
+    {kGenericCommands, kMiniModes, kGenericCommandCount,
+     sizeof(kMiniModes) / sizeof(kMiniModes[0])},
+    {true, kReadFirmware, kReadMode, &encodeMiniMode, &parseMiniReply}};
+
+const ScaleModelSupport *genericModelSupport(ScaleModel model) {
+    return model == ScaleModel::BookooUltra ? &kUltraSupport
+           : model == ScaleModel::BookooMini ? &kMiniSupport : nullptr;
 }
 
 } // namespace
@@ -125,5 +253,6 @@ const ScaleProtocol kScaleProtocolGenericFf11 = {
     false,
     {"bookoo:d=16,o=6,b=100:16c6,16g6,16f6,16c7",
      "bookoo-off:d=16,o=6,b=100:16c7,16c6"},
-    &genericIgnorableFrame
+    &genericIgnorableFrame,
+    &genericModelSupport
 };

@@ -164,6 +164,8 @@ function renderHints(s) {
       "stopUnconfirmedHint",
       s.machineState === "UNKNOWN" && s.machineRunning && s.cycle?.active === false,
     ],
+    // After a shot or rinse the scale didn't time, until the next one starts.
+    ["scaleTimerHint", s.scale?.timerStuck && !s.liveShot],
     ["companionHint", !!request],
     ["companionPairHint", !request && R.companionPairable()],
     ["accessHint", s.access?.notice],
@@ -495,6 +497,7 @@ export function init() {
     "recipeHint",
     "scaleOnlyHint",
     "cleanReminderHint",
+    "scaleTimerHint",
   ]) {
     const open = $(id + "Open"),
       dismiss = $(id + "Dismiss");

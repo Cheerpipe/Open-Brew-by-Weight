@@ -35,6 +35,8 @@
 #define SCALE_MAC_CAPACITY               18U
 #define SCALE_NAME_CAPACITY              32U
 #define SCALE_LINK_RSSI_UNAVAILABLE      127
+// Major: a call was removed or changed. Minor: a new one. Patch: a fix.
+#define ESPRESSO_SCALE_BLE_VERSION       "6.0.0"
 
 #include "ScaleBleBackend.h"
 #include "ScaleBleTypes.h"
@@ -142,6 +144,16 @@ class EspressoScaleBLE {
         // drops from the remote side.
         ScaleCommandResult powerOff();
         bool supportsPowerOff();
+        // The scale's own mode, with ScaleFeatureModeControl. Neither call
+        // waits: Deferred means nothing was sent for it yet, call again on the
+        // next tick. They only log a failure, and never drop the link for it.
+        // requestMode() asks for the scale's firmware version first while it is
+        // unknown. The answers land in modeReport().
+        ScaleCommandResult requestMode();
+        // Unsupported when no command is known for this firmware of the scale,
+        // which some models only tell once requestMode() has been answered.
+        ScaleCommandResult selectMode(uint8_t mode, const ScaleCommandAdmission *admission);
+        ScaleModeReport modeReport() const;
         ScaleWeightSample getWeightSample() const;
         uint32_t notificationSequence() const;
         // Latest battery reading on this connection; only with
@@ -170,6 +182,9 @@ class EspressoScaleBLE {
                                                     uint16_t peerIntervalUnits));
         ScaleFeatureSet features() const;
         ScaleModel model() const;
+        // Commands and modes of the connected model; nullptr without any or
+        // while not Ready.
+        const ScaleCatalog *catalog() const;
         // Static strings of the connected protocol; nulls while not Ready.
         ScaleStockTones stockTones() const;
         // Borrowed until the connection changes; copy if retained.

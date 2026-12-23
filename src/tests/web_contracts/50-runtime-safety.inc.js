@@ -251,7 +251,7 @@ if (network.includes('page == StatusPage::Diagnostic')) {
     throw new Error(
         'diagnostic stream must quantize countdowns, gate sampled producers, and reuse the profiler builders');
   }
-  if (!diagRegion.includes('scaleBookooCommandAt(control.scaleModel') ||
+  if (!diagRegion.includes('control.scaleCatalog') ||
       !diagRegion.includes('commandsJson') ||
       !html.includes('id="scaleCommandTable"') ||
       !html.includes('id="scaleCommandRows"') ||

@@ -381,6 +381,11 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
                    ? "The machine still pours after the stop press: pressing once more"
                    : "Stop not confirmed: water may still be running");
       return true;
+    case DebugCode::SCALE_TIMER_NOT_RUNNING:
+      snprintf(message, capacity,
+               "Scale timer did not run: the scale accepted the start, but its timer stayed at %.1f s",
+               static_cast<double>(event.argument1) / 1000.0);
+      return true;
     case DebugCode::SYSTEM_LOG_OVERRUN:
       snprintf(message, capacity, "diagnostic log overrun dropped=%ld",
                static_cast<long>(event.argument1));

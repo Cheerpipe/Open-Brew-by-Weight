@@ -1221,10 +1221,10 @@ void loop() {
       loopScaleLink.features.has(ScaleFeaturePowerOff), loopMachineBusy,
       relayCircuitClosed() || cleaning.active() ||
           (backflushObservation.busy() && !backflushObservation.abandoned));
+  const bool loopMachineOn = machineIntegrationConfirmedOn(true);
   publishScaleKeepAwake(runtimeConfig.bookooKeepAwakeWhileMachineOn &&
                         !loopMachineBusy && !session.active &&
-                        machineRunState() == MachineRunState::IDLE &&
-                        machineIntegrationConfirmedOn(true));
+                        machineRunState() == MachineRunState::IDLE && loopMachineOn);
   finishLoopPhase(LoopPhase::MACHINE_INTEGRATION);
   stateMachineTask();
   finishLoopPhase(LoopPhase::CONTROL_STATE_MACHINE);
@@ -1238,8 +1238,10 @@ void loop() {
   finishLoopPhase(LoopPhase::ALERTS_AUDIO);
   servicePendingScaleTimerStop();
   serviceRemoteTimerStopRetry();
+  serviceRemoteTimerCheck(loopScaleLink);
   finishLoopPhase(LoopPhase::ALERTS_TIMERS);
   pendingShotFinalizeTask();
+  serviceScaleModeWatch(loopScaleLink, loopMachineBusy, loopMachineOn);
   finishLoopPhase(LoopPhase::SHOT_FINALIZE);
   publishControlGate();
   serviceMaintenanceCancellation();

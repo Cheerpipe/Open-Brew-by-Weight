@@ -226,6 +226,7 @@ char scaleConnectedMac[PREFERRED_SCALE_MAC_CAPACITY] OBBW_GUARDED_BY(scaleLinkMu
 static char scaleShotName[SCALE_FRIENDLY_NAME_MAX_LEN + 1] OBBW_GUARDED_BY(scaleLinkMux) = {};
 ScaleModel scaleLinkModel OBBW_GUARDED_BY(scaleLinkMux) = ScaleModel::Unknown;
 ScaleFeatureSet scaleLinkFeatures OBBW_GUARDED_BY(scaleLinkMux) = {};
+const ScaleCatalog *scaleLinkCatalog OBBW_GUARDED_BY(scaleLinkMux) = nullptr;
 ScaleStockTones scaleLinkStockTones OBBW_GUARDED_BY(scaleLinkMux) = {};
 bool scaleLinkRssiValid OBBW_GUARDED_BY(scaleLinkMux) = false;
 int8_t scaleLinkRssi OBBW_GUARDED_BY(scaleLinkMux) = 0;
@@ -267,8 +268,39 @@ uint32_t scaleBeepCycleId OBBW_GUARDED_BY(scaleBeepMux) = 0;
 uint32_t scaleBeepConnectionGeneration OBBW_GUARDED_BY(scaleBeepMux) = 0;
 bool scaleDebugPending OBBW_GUARDED_BY(scaleDebugMux) = false;
 ScaleDebugAction scaleDebugAction OBBW_GUARDED_BY(scaleDebugMux) = ScaleDebugAction::START;
-uint8_t scaleDebugBeepLevel OBBW_GUARDED_BY(scaleDebugMux) = 0;
+uint8_t scaleDebugArgument OBBW_GUARDED_BY(scaleDebugMux) = 0;
 uint32_t scaleDebugConnectionGeneration OBBW_GUARDED_BY(scaleDebugMux) = 0;
+
+// The mode read or change under way. Only the scale worker touches it.
+enum class ScaleModeStep : uint8_t { IDLE, READ, SELECT, SETTLE, CONFIRM };
+struct ScaleModeExchange {
+  ScaleModeStep step = ScaleModeStep::IDLE;
+  ScaleModeTrigger trigger = ScaleModeTrigger::DIAGNOSTIC;
+  uint8_t target = SCALE_MODE_UNKNOWN;  // Unknown: only read.
+  uint8_t tries = 0;                    // Changes sent.
+  bool sent = false;                    // The step waits for its reply.
+  uint32_t generation = 0;
+  uint32_t stepAtMs = 0;
+  uint32_t reportSequence = 0;
+};
+ScaleModeExchange scaleModeExchange;
+// What keeping the right mode remembers of this connection.
+struct ScaleModeKeeper {
+  uint32_t generation = 0;
+  uint8_t pending = 0;    // Trigger bits that wait for a check.
+  uint8_t failures = 0;   // In a row.
+  bool stopped = false;   // Nothing more to try until the scale reconnects.
+  bool waitLogged = false;
+  bool seenRight = false;  // At rightAtMs.
+  bool readOnce = false;
+  uint32_t rightAtMs = 0;
+  uint32_t sequence = 0;         // Newest report already looked at.
+  uint32_t automaticEvents = 0;
+};
+ScaleModeKeeper scaleModeKeeper;
+static std::atomic<ScaleModePermission> scaleModePermission{ScaleModePermission::OFF};
+static std::atomic<uint8_t> scaleModeRequests{0};  // Trigger bits from the control task.
+static std::atomic<bool> scaleTimerRepaired{false};
 bool scalePaddleReturnReminderBeepPending OBBW_GUARDED_BY(scaleBeepMux) = false;
 uint32_t scalePaddleReturnReminderBeepConnectionGeneration OBBW_GUARDED_BY(scaleBeepMux) = 0;
 bool scaleCompletionBeepPending OBBW_GUARDED_BY(scaleBeepMux) = false;
@@ -574,6 +606,7 @@ ScaleLinkSnapshot getScaleLinkSnapshot() {
   memcpy(snapshot.shotScaleName, scaleShotName, sizeof(snapshot.shotScaleName));
   snapshot.model = scaleLinkModel;
   snapshot.features = scaleLinkFeatures;
+  snapshot.catalog = scaleLinkCatalog;
   snapshot.stockTones = scaleLinkStockTones;
   snapshot.rssiValid = scaleLinkRssiValid;
   snapshot.rssi = scaleLinkRssi;
@@ -638,6 +671,7 @@ void setScaleLinkState(ScaleLinkState state) {
     scaleFlowRateAtMs = 0;
     scaleLinkFeatures = scaleFeatureSetNone();
     scaleLinkModel = ScaleModel::Unknown;
+    scaleLinkCatalog = nullptr;
     scaleLinkStockTones = {};
     scaleLinkRssiValid = false;
     scaleLinkRssi = 0;
@@ -1041,6 +1075,7 @@ void updateWorkerLinkState() {
   scaleLinkFeatures = linkUp ? scale.features()
                                        : scaleFeatureSetNone();
   scaleLinkModel = linkUp ? scale.model() : ScaleModel::Unknown;
+  scaleLinkCatalog = linkUp ? scale.catalog() : nullptr;
   scaleLinkStockTones = linkUp ? scale.stockTones() : ScaleStockTones{};
   scaleTimerValid = timerValid;
   scaleTimerMs = timerMs;
@@ -1347,14 +1382,16 @@ bool scaleHasVolumeControl() {
   return scale.isConnected() && scale.features().has(ScaleFeatureVolume);
 }
 
-bool enqueueScaleDebugCommand(ScaleDebugAction action, uint8_t beepLevel) {
+bool enqueueScaleDebugCommand(ScaleDebugAction action, uint8_t argument) {
   const ScaleLinkSnapshot link = getScaleLinkSnapshot();
   if (link.state != ScaleLinkState::CONNECTED ||
       !scaleDebugActionSupported(link.features, action) ||
       scalePowerOffBlocksGeneration(link.connectionGeneration)) {
     return false;
   }
-  if (action == ScaleDebugAction::VOLUME && beepLevel > BOOKOO_BEEP_LEVEL_MAX) {
+  if ((action == ScaleDebugAction::VOLUME && argument > BOOKOO_BEEP_LEVEL_MAX) ||
+      (action == ScaleDebugAction::SET_MODE &&
+       (link.catalog == nullptr || argument >= link.catalog->modeCount))) {
     return false;
   }
   if (action == ScaleDebugAction::POWER_OFF) {
@@ -1366,25 +1403,25 @@ bool enqueueScaleDebugCommand(ScaleDebugAction action, uint8_t beepLevel) {
   if (!busy) {
     scaleDebugPending = true;
     scaleDebugAction = action;
-    scaleDebugBeepLevel = beepLevel;
+    scaleDebugArgument = argument;
     scaleDebugConnectionGeneration = link.connectionGeneration;
   }
   portEXIT_CRITICAL(&scaleDebugMux);
   return !busy;
 }
 
-bool takeScaleDebugCommand(ScaleDebugAction &action, uint8_t &beepLevel) {
+bool takeScaleDebugCommand(ScaleDebugAction &action, uint8_t &argument) {
   bool pending = false;
   uint32_t connectionGeneration = 0;
   portENTER_CRITICAL(&scaleDebugMux);
   if (scaleDebugPending) {
     pending = true;
     action = scaleDebugAction;
-    beepLevel = scaleDebugBeepLevel;
+    argument = scaleDebugArgument;
     connectionGeneration = scaleDebugConnectionGeneration;
     scaleDebugPending = false;
     scaleDebugAction = ScaleDebugAction::START;
-    scaleDebugBeepLevel = 0;
+    scaleDebugArgument = 0;
     scaleDebugConnectionGeneration = 0;
   }
   portEXIT_CRITICAL(&scaleDebugMux);
@@ -1416,7 +1453,14 @@ bool takeScaleDebugCommand(ScaleDebugAction &action, uint8_t &beepLevel) {
   return true;
 }
 
-void executeScaleDebugCommand(ScaleDebugAction action, uint8_t beepLevel) {
+void executeScaleDebugCommand(ScaleDebugAction action, uint8_t argument) {
+  if (action == ScaleDebugAction::READ_MODE || action == ScaleDebugAction::SET_MODE) {
+    scaleModeExchange = {
+        .step = ScaleModeStep::READ,
+        .target = action == ScaleDebugAction::SET_MODE ? argument : SCALE_MODE_UNKNOWN,
+        .generation = scaleConnectionGenerationNow(), .stepAtMs = millis()};
+    return;
+  }
   if (!scale.isConnected()) {
     updateWorkerLinkState();
     setScaleLinkState(ScaleLinkState::DISCONNECTED);
@@ -1445,6 +1489,8 @@ void executeScaleDebugCommand(ScaleDebugAction action, uint8_t beepLevel) {
                                                               : scale.heartbeat();
       break;
     case ScaleDebugAction::POWER_OFF:  // requestScalePowerOff owns it.
+    case ScaleDebugAction::READ_MODE:
+    case ScaleDebugAction::SET_MODE:
       return;
     case ScaleDebugAction::TARE:
     case ScaleDebugAction::COMBINED:
@@ -1463,7 +1509,7 @@ void executeScaleDebugCommand(ScaleDebugAction action, uint8_t beepLevel) {
       result = scale.beepWithoutStateChange(&admission);
       break;
     case ScaleDebugAction::VOLUME:
-      result = scale.setBeepLevel(beepLevel, &admission);
+      result = scale.setBeepLevel(argument, &admission);
       break;
   }
   if (result == ScaleCommandResult::Unsupported ||
@@ -1472,7 +1518,7 @@ void executeScaleDebugCommand(ScaleDebugAction action, uint8_t beepLevel) {
                          "Scale command not sent: %s%u is unsupported by this model",
                          action == ScaleDebugAction::VOLUME ? "volume level " : "action ",
                          action == ScaleDebugAction::VOLUME
-                                 ? static_cast<unsigned>(beepLevel)
+                                 ? static_cast<unsigned>(argument)
                                  : static_cast<unsigned>(action));
     addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_DEBUG_UNSUPPORTED);
     return;
@@ -1485,6 +1531,7 @@ void executeScaleDebugCommand(ScaleDebugAction action, uint8_t beepLevel) {
     ScaleEvent event;
     event.type = ScaleEventType::REFERENCE_CHANGED;
     event.connectionGeneration = scaleConnectionGenerationNow();
+    event.tareAttempted = true;
     event.writeSucceeded = succeeded;
     publishScaleEvent(event, true);
   }
@@ -2734,6 +2781,254 @@ static bool serviceScaleAutoOffReset() {
   return true;
 }
 
+void publishScaleModePermission(ScaleModePermission permission) {
+  scaleModePermission.store(permission, std::memory_order_release);
+}
+
+void requestScaleModeCheck(ScaleModeTrigger trigger) {
+  scaleModeRequests.fetch_or(scaleModeTriggerBit(trigger), std::memory_order_release);
+}
+
+bool takeScaleTimerRepaired() {
+  return scaleTimerRepaired.load(std::memory_order_relaxed) &&
+         scaleTimerRepaired.exchange(false, std::memory_order_relaxed);
+}
+
+// No shot or rinse is running and the scale is not being powered off. A check
+// nobody asked for also needs the control task's permission.
+static bool approveScaleModeChange(void *context, uint32_t &captureBoundary) {
+  if (scaleModeExchange.trigger != ScaleModeTrigger::DIAGNOSTIC &&
+      scaleModePermission.load(std::memory_order_acquire) != ScaleModePermission::ALLOWED) {
+    return false;
+  }
+  TaskLockGuard lock(idleScaleTareMux);
+  if (activeScaleCommandCycle != 0) return false;
+  lock.unlock();
+  return approveScaleGeneration(context, captureBoundary);
+}
+
+static void logScaleMode(LogLevel level, const char *what, const char *detail) {
+  serialTraceCategoryf(level, DebugCategory::SCALE, "%s%s", what, detail);
+}
+
+enum class ScaleModeOutcome : uint8_t { RIGHT, FAILED, WAITING, UNMANAGED };
+static void finishScaleModeExchange(ScaleModeOutcome outcome) {
+  ScaleModeKeeper &keeper = scaleModeKeeper;
+  const ScaleModeReport report = scale.modeReport();
+  scaleModeExchange.step = ScaleModeStep::IDLE;
+  keeper.sequence = report.sequence;
+  keeper.automaticEvents = report.automaticEvents;
+  if (scaleModeExchange.trigger == ScaleModeTrigger::DIAGNOSTIC) return;
+  keeper.seenRight = outcome == ScaleModeOutcome::RIGHT;
+  keeper.rightAtMs = millis();
+  keeper.stopped = outcome == ScaleModeOutcome::UNMANAGED;
+  if (outcome == ScaleModeOutcome::RIGHT) {
+    keeper.failures = 0;
+    if (scaleModeExchange.trigger == ScaleModeTrigger::TIMER_NOT_RUN && scaleModeExchange.tries != 0)
+      scaleTimerRepaired.store(true, std::memory_order_relaxed);
+  }
+  if (outcome != ScaleModeOutcome::FAILED || ++keeper.failures < SCALE_MODE_MAX_FAILURES) return;
+  keeper.stopped = true;
+  logScaleMode(LogLevel::WARNING, "Scale mode: ", "3 checks failed, waiting for the next connection");
+}
+
+// Starts the check that waits, once the control task allows it. Whatever
+// happens to it, the scale stays connected and nothing here waits.
+static void startScaleModeCheck() {
+  const ScaleCatalog *const catalog = scale.catalog();
+  const uint32_t generation = scaleConnectionGenerationNow();
+  const ScaleModePermission permission = scaleModePermission.load(std::memory_order_acquire);
+  if (catalog == nullptr || scalePowerOffBlocksGeneration(generation)) return;
+  ScaleModeKeeper &keeper = scaleModeKeeper;
+  const ScaleModeReport report = scale.modeReport();
+  if (keeper.generation != generation || permission == ScaleModePermission::OFF) {
+    // A new connection and turning the option on both start from zero.
+    keeper = {};
+    keeper.generation = generation;
+    keeper.pending = scaleModeTriggerBit(ScaleModeTrigger::CONNECTED);
+    keeper.sequence = report.sequence;
+    keeper.automaticEvents = report.automaticEvents;
+    scaleModeRequests.store(0, std::memory_order_relaxed);
+  }
+  if (permission == ScaleModePermission::OFF || keeper.stopped) return;
+  if (scaleModeRequests.load(std::memory_order_relaxed) != 0)
+    keeper.pending |= scaleModeRequests.exchange(0, std::memory_order_acquire);
+  if (report.automaticEvents != keeper.automaticEvents ||
+      (report.sequence != keeper.sequence && report.mode != idealScaleMode(*catalog))) {
+    keeper.pending |= scaleModeTriggerBit(ScaleModeTrigger::SCALE_EVENT);
+  }
+  keeper.sequence = report.sequence;
+  keeper.automaticEvents = report.automaticEvents;
+  if (keeper.pending == 0) return;
+  const uint32_t rightForMs = millis() - keeper.rightAtMs;
+  if (keeper.seenRight && (keeper.pending & SCALE_MODE_NEWS) == 0 &&
+      rightForMs < SCALE_MODE_FRESH_MS) {
+    keeper.pending = 0;
+    return;
+  }
+  const auto trigger = static_cast<ScaleModeTrigger>(31 - __builtin_clz(static_cast<unsigned>(keeper.pending)));
+  if (permission != ScaleModePermission::ALLOWED) {
+    if (!keeper.waitLogged)
+      logScaleMode(LogLevel::DEBUG, "Scale mode check waits for the machine to be idle: ",
+                   SCALE_MODE_TRIGGER_NAMES[static_cast<size_t>(trigger)]);
+    keeper.waitLogged = true;
+    return;
+  }
+  if (keeper.seenRight && rightForMs < SCALE_MODE_NEWS_SPACING_MS) return;
+  keeper.pending = 0;
+  keeper.waitLogged = false;
+  scaleModeExchange = {};
+  scaleModeExchange.trigger = trigger;
+  scaleModeExchange.target = idealScaleMode(*catalog);
+  scaleModeExchange.generation = generation;
+  if (scaleModeExchange.target == SCALE_MODE_UNKNOWN) {
+    logScaleMode(LogLevel::INFO, "Scale mode not managed: ", "no mode of this scale obeys its timer commands");
+    finishScaleModeExchange(ScaleModeOutcome::UNMANAGED);
+    return;
+  }
+  scaleModeExchange.step = ScaleModeStep::READ;
+  scaleModeExchange.stepAtMs = millis();
+}
+
+// "flow, auto off, firmware 4.0.1, 84 ms", or why there is no mode to name.
+static void describeScaleMode(char *out, size_t size, const ScaleModeReport &report,
+                              bool replied, bool withFirmware) {
+  if (!replied) {
+    snprintf(out, size, "no reply in %lu ms", static_cast<unsigned long>(SCALE_MODE_REPLY_TIMEOUT_MS));
+    return;
+  }
+  const ScaleCatalog *const catalog = scale.catalog();
+  char firmware[24] = "";
+  if (withFirmware) {
+    copyCString(firmware, sizeof(firmware), ", firmware unknown");
+    if (report.firmwareVersion != 0) {
+      snprintf(firmware, sizeof(firmware), ", firmware %u.%u.%u", report.firmwareVersion / 100U,
+               report.firmwareVersion / 10U % 10U, report.firmwareVersion % 10U);
+    }
+  }
+  snprintf(out, size, "%s%s, %lu ms",
+           catalog != nullptr && report.mode < catalog->modeCount
+               ? catalog->modes[report.mode].name : "unknown", firmware,
+           static_cast<unsigned long>(report.receivedAtMs - scaleModeExchange.stepAtMs));
+}
+
+// The answer to a read, or its absence. True when a change must follow.
+static bool concludeScaleModeRead(const ScaleModeReport &report, bool replied) {
+  const ScaleModeExchange &exchange = scaleModeExchange;
+  const bool diagnostic = exchange.trigger == ScaleModeTrigger::DIAGNOSTIC;
+  const bool right = replied && report.mode == exchange.target;
+  const bool introduce = diagnostic || !scaleModeKeeper.readOnce;
+  char detail[64];
+  describeScaleMode(detail, sizeof(detail), report, replied, introduce);
+  scaleModeKeeper.readOnce |= replied;
+  const bool change = diagnostic ? exchange.target != SCALE_MODE_UNKNOWN : replied && !right;
+  const ScaleCatalog *const catalog = scale.catalog();
+  // A routine check that finds the right mode stays out of the way.
+  serialTraceCategoryf(!replied ? LogLevel::WARNING
+                       : introduce || !right ? LogLevel::INFO : LogLevel::DEBUG,
+                       DebugCategory::SCALE, "Scale mode (%s): %s%s%s",
+                       SCALE_MODE_TRIGGER_NAMES[static_cast<size_t>(exchange.trigger)], detail,
+                       change && !diagnostic ? ". Changing to " : "",
+                       change && !diagnostic && catalog != nullptr
+                           ? catalog->modes[exchange.target].name : "");
+  if (!change) finishScaleModeExchange(right || diagnostic ? ScaleModeOutcome::RIGHT
+                                                           : ScaleModeOutcome::FAILED);
+  // Without a reply Set mode still tries: some scales may only take commands.
+  return change;
+}
+
+// What the scale did with a change. True when it is worth another try.
+static bool concludeScaleModeChange(const ScaleModeReport &report, bool replied) {
+  const ScaleModeExchange &exchange = scaleModeExchange;
+  const bool changed = replied && report.mode == exchange.target;
+  const bool hidden = replied && (report.hiddenModes >> exchange.target & 1U) != 0;
+  const bool timing = replied && report.automaticBusy;
+  const bool retry = !changed && !hidden && !timing && exchange.tries < SCALE_MODE_MAX_TRIES &&
+                     exchange.trigger != ScaleModeTrigger::DIAGNOSTIC;
+  char detail[64];
+  describeScaleMode(detail, sizeof(detail), report, replied, false);
+  serialTraceCategoryf(changed || timing ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::SCALE,
+                       "%s%s%s", changed ? "Scale mode changed to "
+                       : replied ? "Scale mode not changed: still " : "Scale mode change not confirmed: ",
+                       detail, changed ? "" : timing ? ". The scale is timing on its own"
+                       : hidden ? ". The new mode is hidden in the scale's settings"
+                       : retry ? ". Trying again" : "");
+  if (!retry) {
+    // A scale busy timing by itself tells when it ends, and that is a trigger.
+    finishScaleModeExchange(changed  ? ScaleModeOutcome::RIGHT
+                            : timing ? ScaleModeOutcome::WAITING : ScaleModeOutcome::FAILED);
+  }
+  return retry;
+}
+
+// One step of a mode read or change per idle tick, so queued commands always
+// go first and nothing here waits. A change is read, sent and read again.
+// True when it used the tick.
+static bool serviceScaleModeExchange() {
+  ScaleModeExchange &exchange = scaleModeExchange;
+  if (exchange.step == ScaleModeStep::IDLE) startScaleModeCheck();
+  if (exchange.step == ScaleModeStep::IDLE) return false;
+  const uint32_t now = millis();
+  const bool diagnostic = exchange.trigger == ScaleModeTrigger::DIAGNOSTIC;
+  uint32_t boundary = 0;
+  if (exchange.generation != scaleConnectionGenerationNow() ||
+      !approveScaleModeChange(&exchange.generation, boundary)) {
+    exchange.step = ScaleModeStep::IDLE;
+    // The check goes back in line. A new connection starts its own.
+    scaleModeKeeper.pending |= diagnostic ? 0 : scaleModeTriggerBit(exchange.trigger);
+    logScaleMode(diagnostic ? LogLevel::WARNING : LogLevel::DEBUG,
+                 diagnostic ? "Scale mode request dropped: " : "Scale mode check interrupted: ",
+                 "a shot, a rinse or a new connection came first");
+    return false;
+  }
+  if (exchange.step == ScaleModeStep::SETTLE) {
+    if (now - exchange.stepAtMs < SCALE_MODE_SETTLE_MS) return false;
+    exchange.step = ScaleModeStep::CONFIRM;
+    exchange.stepAtMs = now;
+  }
+  const bool changing = exchange.step == ScaleModeStep::SELECT;
+  if (!exchange.sent) {
+    exchange.reportSequence = scale.modeReport().sequence;
+    const ScaleCommandAdmission admission{approveScaleModeChange, &exchange.generation};
+    const ScaleCommandResult result =
+        changing ? scale.selectMode(exchange.target, &admission) : scale.requestMode();
+    if (result == ScaleCommandResult::Deferred &&
+        now - exchange.stepAtMs < SCALE_MODE_SEND_TIMEOUT_MS) return true;
+    if (result != ScaleCommandResult::Ok) {
+      const bool unsupported = result == ScaleCommandResult::Unsupported;
+      logScaleMode(unsupported && !diagnostic ? LogLevel::INFO : LogLevel::WARNING,
+                   changing ? "Scale mode not changed: " : "Scale mode not read: ",
+                   unsupported ? "no known command for this scale's firmware"
+                               : "the request could not be sent");
+      finishScaleModeExchange(unsupported ? ScaleModeOutcome::UNMANAGED : ScaleModeOutcome::FAILED);
+      return true;
+    }
+    exchange.stepAtMs = now;
+    exchange.sent = !changing;
+    if (changing) {
+      exchange.step = ScaleModeStep::SETTLE;
+      ++exchange.tries;
+      // A mode change may move the scale's zero.
+      ScaleEvent event;
+      event.type = ScaleEventType::REFERENCE_CHANGED;
+      event.connectionGeneration = exchange.generation;
+      event.writeSucceeded = true;
+      publishScaleEvent(event, true);
+    }
+    return true;
+  }
+  const ScaleModeReport report = scale.modeReport();
+  const bool replied = report.sequence != exchange.reportSequence;
+  if (!replied && now - exchange.stepAtMs < SCALE_MODE_REPLY_TIMEOUT_MS) return false;
+  if (exchange.step == ScaleModeStep::READ ? concludeScaleModeRead(report, replied)
+                                           : concludeScaleModeChange(report, replied)) {
+    exchange.step = ScaleModeStep::SELECT;
+    exchange.stepAtMs = now;
+    exchange.sent = false;
+  }
+  return false;
+}
+
 void serviceScaleWorkerLink() {
   if (applyScalePreferenceReset()) {
     return;
@@ -2873,6 +3168,8 @@ void scaleWorkerTask(void *) {
   }
   logEmit(LogLevel::INFO, DebugCategory::BOOT, DebugCode::BOOT_SUBSYSTEM,
           BOOT_SUBSYSTEM_BLE, 1);
+  serialTraceCategory(LogLevel::INFO, DebugCategory::SCALE,
+                      "Scale library " ESPRESSO_SCALE_BLE_VERSION);
   reportNimbleRuntimeHealth(true);
 #endif
 
@@ -3015,7 +3312,7 @@ void scaleWorkerTask(void *) {
               executeScaleDebugCommand(debugAction, debugLevel);
               finishScaleSection(ScaleWorkerPhase::COMMANDS);
             } else if (linked) {
-              if (serviceScaleAutoOffReset())
+              if (serviceScaleModeExchange() || serviceScaleAutoOffReset())
                 finishScaleSection(ScaleWorkerPhase::COMMANDS);
             } else if (!applyScaleDiscoveryPause()) {
               serviceScaleWorkerDiscovery(discovery);

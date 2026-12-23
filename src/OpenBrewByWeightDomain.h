@@ -395,7 +395,8 @@ inline bool validBookooVolume(uint8_t volume) {
 
 // A manual scale command: Diagnostic actions and the Bookoo volume policy.
 enum class ScaleDebugAction : uint8_t {
-  START = 0, STOP, TARE, COMBINED, BEEP, VOLUME, RESET, KEEP_AWAKE, POWER_OFF
+  START = 0, STOP, TARE, COMBINED, BEEP, VOLUME, RESET, KEEP_AWAKE, POWER_OFF,
+  READ_MODE, SET_MODE
 };
 
 // Where alert sounds are routed when local buzzer support is compiled in.
@@ -672,6 +673,9 @@ struct RuntimeConfig {
   bool stopIfCupRemoved = true;
   bool requireCupToStart = false;
   bool avoidAccidentalTouchEnabled = true;
+  // Keep a scale that can change its mode in the one that obeys the timer.
+  // Fills padding.
+  bool manageScaleMode = true;
   float cupRemovedWeightG = DEFAULT_CUP_REMOVED_WEIGHT_G;
   // Low bits OFF/WARN_ONCE/REQUIRE_SCALE; bits 6/7 are idle accessory
   // retare (on)/armed rinse (on).
@@ -1804,7 +1808,7 @@ struct WebCommand {
   bool bbwResetRevisionSpecified = false;
   BuzzerPattern buzzerPattern = BuzzerPattern::NONE;
   ScaleDebugAction scaleDebugAction = ScaleDebugAction::START;
-  uint8_t bookooBeepLevel = 0;
+  uint8_t scaleDebugArgument = 0;  // Volume level, or index of the mode to set.
   BleScanCommandPayload bleScan = {};
   // APPLY_CONFIG carries identity separately from the persisted runtime schema.
   bool preferredScaleSpecified = false;
@@ -2260,11 +2264,12 @@ enum class DebugCode : uint8_t {
   DRIP_READING_REFUSED, // First of its side in a drip wait; arg1: weight, arg2: limit it broke
   DRIP_LEARNED,         // arg1: new correction; arg2: packDripLearned()
   SHOT_YIELD_CHOSEN,    // arg1: the weight not chosen, INT16_MIN none; arg2: YieldRule
-  MACHINE_STOP_UNCONFIRMED  // arg1: 1 the stop was pressed again, 2 still unconfirmed
+  MACHINE_STOP_UNCONFIRMED, // arg1: 1 the stop was pressed again, 2 still unconfirmed
+  SCALE_TIMER_NOT_RUNNING   // Start accepted, timer still; arg1: its reading (ms)
 };
 // Codes in use; a code appended above must move this (asserted after
 // debugCodeName).
-constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::MACHINE_STOP_UNCONFIRMED) + 1U;
+constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::SCALE_TIMER_NOT_RUNNING) + 1U;
 
 enum class ScheduledRestartCause : uint8_t {
   NONE = 0,
@@ -2583,6 +2588,7 @@ inline LogLevel debugCodeDefaultLevel(DebugCode code) {
     case DebugCode::SCALE_LATE_TARE_RECOGNIZED:
     case DebugCode::SCALE_LATE_TARE_UNDONE:
     case DebugCode::MACHINE_STOP_UNCONFIRMED:
+    case DebugCode::SCALE_TIMER_NOT_RUNNING:
       return LogLevel::WARNING;
     case DebugCode::OTA_ROLLBACK_ARMED:
     case DebugCode::OTA_ROLLBACK_FAILED:
@@ -2711,7 +2717,8 @@ constexpr const char *debugCodeName(DebugCode code) {
     case DebugCode::MACHINE_MUX_WAIT: return "machine mux wait";
     case DebugCode::SCALE_CONNECTED: return "scale connected";
     case DebugCode::SCALE_DISCONNECTED: return "scale disconnected";
-    case DebugCode::SCALE_TIMER_START_OK: return "scale timer started";
+    case DebugCode::SCALE_TIMER_START_OK: return "scale accepted timer start";
+    case DebugCode::SCALE_TIMER_NOT_RUNNING: return "scale timer did not run";
     case DebugCode::SCALE_TIMER_START_FAILED: return "scale timer start failed";
     case DebugCode::SCALE_TIMER_STOP_OK: return "scale timer stopped";
     case DebugCode::SCALE_TIMER_STOP_FAILED: return "scale timer stop failed";

@@ -400,7 +400,13 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   scaleBeepCycleId = 0;
   scaleDebugPending = false;
   scaleDebugAction = ScaleDebugAction::START;
-  scaleDebugBeepLevel = 0;
+  scaleDebugArgument = 0;
+  scaleModeExchange = {};
+  scaleModeKeeper = {};
+  scaleModeRequests = 0;
+  scaleTimerRepaired = false;
+  scaleModePermission = ScaleModePermission::OFF;
+  scaleModeWatch = {};
   scalePaddleReturnReminderBeepPending = false;
 #if OPEN_BREW_BY_WEIGHT_MACHINE_TYPE == 0
   paddleReturnReminderActive = false;
@@ -5763,13 +5769,122 @@ void w66_web_bookoo_debug_dispatches_actions() {
     scale.commandLog.clear();
     WebCommand command = webControlCommand(WebCommandType::SCALE_DEBUG);
     command.scaleDebugAction = entry.action;
-    command.bookooBeepLevel = entry.level;
+    command.scaleDebugArgument = entry.level;
     processWebCommand(command);
     CHECK(scaleDebugPending);
     CHECK(executePendingScaleDebugCommand());
     CHECK(scale.commandLog.size() == 1);
     CHECK(scale.commandLog[0] == entry.expected);
   }
+}
+
+bool scaleWarningContains(const char *fragment, LogLevel level = LogLevel::WARNING) {
+  DebugEvent events[DEBUG_EVENT_CAPACITY] = {};
+  const size_t count = copyDebugEvents(0, events, DEBUG_EVENT_CAPACITY);
+  for (size_t i = 0; i < count; ++i) {
+    if (events[i].level == level &&
+        strstr(events[i].text, fragment) != nullptr) return true;
+  }
+  return false;
+}
+
+std::string lastScaleModeLine() {
+  std::vector<DebugEvent> events(DEBUG_EVENT_CAPACITY);
+  const size_t count = copyDebugEvents(0, events.data(), DEBUG_EVENT_CAPACITY);
+  for (size_t index = count; index-- > 0;) {
+    if (strncmp(events[index].text, "Scale mode", 10) == 0) return events[index].text;
+  }
+  return "";
+}
+
+// Read mode and Set mode run one step per idle worker tick, never wait, and
+// say in the log what the scale answered.
+void w66b_diagnostic_reads_and_sets_the_scale_mode() {
+  static const ScaleModeInfo modes[] = {{"one", ScaleModeShowsWeight, false, false},
+                                        {"two", ScaleModeShowsTimer, false, true}};
+  static const ScaleCatalog catalog = {nullptr, modes, 0, 2};
+  const auto begin = [](ScaleDebugAction action, uint8_t mode) {
+    resetHarness(false, true);
+    runtimeConfig.manageScaleMode = false;  // The buttons work without it.
+    reachReadyFromBoot();
+    scale.connectedFeatures.flags |= ScaleFeatureModeControl;
+    scale.connectedCatalog = &catalog;
+    scale.modeReportValue.firmwareVersion = 401;
+    updateWorkerLinkState();
+    scale.commandLog.clear();
+    WebCommand command = webControlCommand(WebCommandType::SCALE_DEBUG);
+    command.scaleDebugAction = action;
+    command.scaleDebugArgument = mode;
+    processWebCommand(command);
+    return executePendingScaleDebugCommand();
+  };
+  using Log = std::vector<std::string>;
+  // Read: retried while the client asks to, then answered.
+  CHECK(begin(ScaleDebugAction::READ_MODE, 0));
+  scale.modeRequestResult = ScaleCommandResult::Deferred;
+  CHECK(serviceScaleModeExchange() && serviceScaleModeExchange());
+  scale.modeRequestResult = ScaleCommandResult::Ok;
+  CHECK(serviceScaleModeExchange());
+  hostMillis += 84;
+  CHECK(!serviceScaleModeExchange() && lastScaleModeLine().empty());
+  scale.hostModeReply(1);
+  CHECK(!serviceScaleModeExchange());
+  CHECK(lastScaleModeLine() == "Scale mode (diagnostic): two, firmware 4.0.1, 84 ms");
+  CHECK(!serviceScaleModeExchange() && scale.commandLog == (Log{"requestMode", "requestMode", "requestMode"}));
+  // Read: no reply leaves the link alone.
+  CHECK(begin(ScaleDebugAction::READ_MODE, 0) && serviceScaleModeExchange());
+  hostMillis += SCALE_MODE_REPLY_TIMEOUT_MS;
+  CHECK(!serviceScaleModeExchange());
+  CHECK(scaleWarningContains("Scale mode (diagnostic): no reply in 1000 ms"));
+  CHECK(scale.connected && scale.disconnectCalls == 0);
+  // Set: read, change, pause, read again. A mode the scale lacks never starts.
+  CHECK(!begin(ScaleDebugAction::SET_MODE, 2));
+  for (const bool obeys : {true, false}) {
+    CHECK(begin(ScaleDebugAction::SET_MODE, 1) && serviceScaleModeExchange());
+    scale.modeReportValue.firmwareVersion = 0;
+    scale.modeReportValue.hiddenModes = 0x02;
+    scale.hostModeReply(0);
+    CHECK(!serviceScaleModeExchange());
+    CHECK(lastScaleModeLine() == "Scale mode (diagnostic): one, firmware unknown, 0 ms");
+    CHECK(serviceScaleModeExchange());
+    ScaleEvent moved;
+    bool referenceChanged = false;
+    while (xQueueReceive(scaleEventQueue, &moved, 0) == pdTRUE)
+      referenceChanged |= moved.type == ScaleEventType::REFERENCE_CHANGED;
+    CHECK(referenceChanged);
+    hostMillis += SCALE_MODE_SETTLE_MS - 1;
+    CHECK(!serviceScaleModeExchange());
+    ++hostMillis;
+    CHECK(serviceScaleModeExchange());
+    CHECK(scale.commandLog == (Log{"requestMode", "selectMode:1", "requestMode"}));
+    scale.hostModeReply(obeys ? 1 : 0);
+    CHECK(!serviceScaleModeExchange() && scaleModeExchange.step == ScaleModeStep::IDLE);
+    CHECK(lastScaleModeLine().find(obeys ? "Scale mode changed to two" :
+        "Scale mode not changed: still one, 0 ms. The new mode is hidden") == 0);
+  }
+  // Set: refused by the library, or never sent.
+  for (const auto result : {ScaleCommandResult::Unsupported, ScaleCommandResult::Deferred}) {
+    CHECK(begin(ScaleDebugAction::SET_MODE, 1) && serviceScaleModeExchange());
+    scale.hostModeReply(0);
+    scale.modeSelectResult = result;
+    CHECK(!serviceScaleModeExchange());
+    (void)serviceScaleModeExchange();
+    hostMillis += SCALE_MODE_SEND_TIMEOUT_MS;
+    (void)serviceScaleModeExchange();
+    CHECK(scaleModeExchange.step == ScaleModeStep::IDLE);
+    CHECK(scaleWarningContains(result == ScaleCommandResult::Unsupported
+                                   ? "Scale mode not changed: no known command"
+                                   : "Scale mode not changed: the request could not be sent"));
+  }
+  // A shot that starts first keeps its scale to itself.
+  CHECK(begin(ScaleDebugAction::SET_MODE, 1) && serviceScaleModeExchange());
+  scale.hostModeReply(0);
+  CHECK(!serviceScaleModeExchange());
+  startCycle();
+  scale.commandLog.clear();
+  CHECK(!serviceScaleModeExchange() && scale.commandLog.empty());
+  CHECK(scaleWarningContains("Scale mode request dropped"));
+  CHECK(session.active);
 }
 
 void w67_web_bookoo_debug_rejected_while_active() {
@@ -6515,16 +6630,6 @@ void d13_idle_delays_relax_without_scale() {
   markScaleWorkerProgress();
   CHECK(scaleWorkerTickDelayMs() == SCALE_WEIGHT_POLL_INTERVAL_MS);
   CHECK(controlLoopTickDelayMs(getScaleLinkSnapshot()) == 1);
-}
-
-bool scaleWarningContains(const char *fragment, LogLevel level = LogLevel::WARNING) {
-  DebugEvent events[DEBUG_EVENT_CAPACITY] = {};
-  const size_t count = copyDebugEvents(0, events, DEBUG_EVENT_CAPACITY);
-  for (size_t i = 0; i < count; ++i) {
-    if (events[i].level == level &&
-        strstr(events[i].text, fragment) != nullptr) return true;
-  }
-  return false;
 }
 
 void d13b_scale_power_off_is_terminal_for_connection_generation() {
@@ -10056,6 +10161,432 @@ void sp03_profile_explains_settling_failure_and_config_changes() {
   scaleProfiler().hostStop(ScaleProfilerStopReason::USER, millis());
 }
 
+// ---- The scale's mode, against a Bookoo that obeys only in the right one ----
+
+void connectBookoo(ScaleModel model, uint8_t mode, uint8_t flow = 1, uint8_t ratio = 1) {
+  scale.bookoo = {};
+  scale.bookoo.support = scaleModelSupport(&kScaleProtocolGenericFf11, model);
+  scale.bookoo.ultra = model == ScaleModel::BookooUltra;
+  scale.bookoo.mode = mode;
+  scale.bookoo.submodes[0] = flow;
+  scale.bookoo.submodes[1] = ratio;
+  scale.modeReportValue = {};
+  scale.connectedCatalog = &scale.bookoo.support->catalog;
+  scale.connectedFeatures.flags |= ScaleFeatureModeControl | ScaleFeatureTimerInWeightFrame;
+  updateWorkerLinkState();
+}
+
+// Loop and worker side by side, with the scale's own timer running along.
+void runScaleMode(uint32_t ms) {
+  for (uint32_t at = 0; at < ms; at += 50) {
+    if (scale.bookoo.timerRunning) scale.bookoo.timerMs += 50;
+    publishScaleTimer(scale.bookoo.timerMs);
+    runLoopAfter(50);
+    while (executeNextScaleCommand()) {}
+    (void)serviceScaleModeExchange();
+    processScaleWorkerEvents();
+  }
+}
+
+bool bookooRight() {
+  return scale.bookoo.mode == 1 && (!scale.bookoo.ultra || scale.bookoo.submodes[0] == 1);
+}
+
+int modeCommands(const char *prefix) {
+  return static_cast<int>(std::count_if(
+      scale.commandLog.begin(), scale.commandLog.end(),
+      [prefix](const std::string &command) { return command.rfind(prefix, 0) == 0; }));
+}
+
+// A ready machine with a Bookoo already checked and right, long enough ago for
+// a new check to count.
+void settleBookoo(ScaleModel model = ScaleModel::BookooUltra) {
+  resetHarness(false, true);
+  ringRetainLogLevel = LogLevel::DEBUG;
+  reachReadyFromBoot();
+  connectBookoo(model, 1);
+  runScaleMode(SCALE_MODE_FRESH_MS + 1000);
+  CHECK(scaleModeKeeper.seenRight && modeCommands("selectMode") == 0);
+  CHECK(modeCommands("requestMode") == 1);
+  scale.commandLog.clear();
+}
+
+void leaveBookooInAuto() {
+  if (scale.bookoo.ultra) scale.bookoo.submodes[0] = 2;
+  else scale.bookoo.mode = 2;
+  CHECK(scale.bookoo.automatic());
+}
+
+void km01_ideal_mode_comes_from_what_each_mode_does() {
+  constexpr uint8_t W = ScaleModeShowsWeight, T = ScaleModeShowsTimer,
+                    F = ScaleModeShowsFlow, R = ScaleModeShowsRatio;
+  const auto real = [](ScaleModel model) {
+    const ScaleCatalog &catalog = scaleModelSupport(&kScaleProtocolGenericFf11, model)->catalog;
+    return std::string(catalog.modes[idealScaleMode(catalog)].name);
+  };
+  CHECK(real(ScaleModel::BookooUltra) == "flow, auto off");
+  CHECK(real(ScaleModel::BookooMini) == "timer");
+  const auto ideal = [](std::vector<ScaleModeInfo> modes) {
+    return idealScaleMode({nullptr, modes.data(), 0, static_cast<uint8_t>(modes.size())});
+  };
+  CHECK(ideal({}) == SCALE_MODE_UNKNOWN);
+  CHECK(ideal({{"a", static_cast<uint8_t>(W | T | F), true, true}, {"b", W, false, false}}) ==
+        SCALE_MODE_UNKNOWN);
+  CHECK(ideal({{"a", T, false, true}, {"b", static_cast<uint8_t>(W | T), false, true}}) == 1);
+  // On a tie, the one with less on its screen; then the first.
+  CHECK(ideal({{"a", static_cast<uint8_t>(W | T | R), false, true},
+               {"b", static_cast<uint8_t>(W | T), false, true},
+               {"c", static_cast<uint8_t>(W | F), false, true}}) == 1);
+}
+
+void km02_connecting_puts_the_scale_in_the_right_mode() {
+  const struct { ScaleModel model; uint16_t firmware; uint8_t mode, flow, ratio; } left[] = {
+      {ScaleModel::BookooUltra, 401, 0, 1, 1}, {ScaleModel::BookooUltra, 401, 1, 2, 1},
+      {ScaleModel::BookooUltra, 401, 2, 1, 1}, {ScaleModel::BookooUltra, 401, 2, 2, 2},
+      {ScaleModel::BookooUltra, 312, 0, 1, 1}, {ScaleModel::BookooUltra, 403, 3, 1, 1},
+      {ScaleModel::BookooMini, 0, 0, 1, 1},    {ScaleModel::BookooMini, 0, 2, 1, 1}};
+  for (const auto &item : left) {
+    resetHarness(false, true);
+    reachReadyFromBoot();
+    connectBookoo(item.model, item.mode, item.flow, item.ratio);
+    scale.bookoo.firmware = item.firmware;
+    runScaleMode(1000);
+    CHECK(bookooRight());
+    CHECK(modeCommands("requestMode") == 2 && modeCommands("selectMode") == 1);
+    CHECK(scaleWarningContains("Scale mode (connected): ", LogLevel::INFO));
+    CHECK(lastScaleModeLine().find("Scale mode changed to ") == 0);
+    CHECK(scaleModeKeeper.failures == 0 && scale.connected);
+  }
+  // Already right: one read, and the log proves the check works.
+  for (const ScaleModel model : {ScaleModel::BookooUltra, ScaleModel::BookooMini}) {
+    resetHarness(false, true);
+    reachReadyFromBoot();
+    connectBookoo(model, 1);
+    runScaleMode(20000);
+    CHECK(scale.commandLog == std::vector<std::string>{"requestMode"});
+    CHECK(lastScaleModeLine() == std::string("Scale mode (connected): ") +
+              (model == ScaleModel::BookooUltra ? "flow, auto off" : "timer") +
+              ", firmware 4.0.1, 0 ms");
+  }
+}
+
+void km03_every_trigger_repairs_the_mode() {
+  const auto repaired = [](const char *trigger) {
+    runScaleMode(1500);
+    CHECK(bookooRight());
+    CHECK(modeCommands("selectMode") == 1);
+    CHECK(scaleWarningContains((std::string("Scale mode (") + trigger + "): ").c_str(),
+                               LogLevel::INFO));
+  };
+  for (const ScaleModel model : {ScaleModel::BookooUltra, ScaleModel::BookooMini}) {
+    // Nothing happens, nothing is sent.
+    settleBookoo(model);
+    leaveBookooInAuto();
+    runScaleMode(20000);
+    CHECK(scale.commandLog.empty());
+
+    for (const bool tare : {true, false}) {
+      settleBookoo(model);
+      runtimeConfig.autoTareOutsideBrew = tare;
+      idleCup(0.0f);
+      leaveBookooInAuto();
+      idleCup(100.0f);
+      CHECK((idleTare.requestId != 0) == tare && modeCommands("requestMode") == 0);
+      if (tare) {
+        // The cup's own tare comes first, and has to take effect.
+        runLoopAfter(1);
+        CHECK(!serviceScaleModeExchange() && executeNextScaleCommand());
+        runLoopAfter(1);
+        CHECK(!serviceScaleModeExchange());
+        idleWeight(0.0f);
+        CHECK(idleTare.requestId == 0);
+      }
+      repaired("cup placed");
+      // A cup that reads zero is still tared; a loaded one can't be trusted.
+      CHECK(cupPresenceState() == CupPresenceState::PRESENT && cupPresenceIsTared() == tare);
+      CHECK(cupPresenceIsKnown() == tare);
+    }
+
+    settleBookoo(model);
+    leaveBookooInAuto();
+    hostMachineConfirmedOn = true;
+    repaired("machine on");
+
+    settleBookoo(model);
+    startCycle();
+    runScaleMode(3000);
+    leaveBookooInAuto();
+    finalizeCycle(EndReason::ACTIVATOR, StopperState::READY);
+    CHECK(pendingFinalize.pending);
+    setRawPaddle(false);
+    runScaleMode(200);
+    CHECK(modeCommands("requestMode") == 0);  // Not before the drip wait ends.
+    cancelPendingFinalize(nullptr, 1);
+    repaired("shot ended");
+  }
+  // A rinse ends like a shot.
+  settleBookoo();
+  CHECK(beginRinseCycle(ControlSource::WEB) && enterRinse());
+  runScaleMode(1000);
+  leaveBookooInAuto();
+  CHECK(session.active && modeCommands("requestMode") == 0);
+  runScaleMode(runtimeConfig.rinseDurationMs + 500);
+  CHECK(!session.active);
+  repaired("shot ended");
+  // The guided cleaning and a pending restart keep the scale to themselves.
+  settleBookoo();
+  leaveBookooInAuto();
+  maintenanceLease.active = true;
+  hostMachineConfirmedOn = true;
+  serviceScaleModeWatch(getScaleLinkSnapshot(), false, true);
+  CHECK(!serviceScaleModeExchange() && scale.commandLog.empty());
+  maintenanceLease.active = false;
+  cleaning.configure(CLEANING_TEST_PROGRAM, 4, CleaningControl::LATCH, 1000);
+  cleaningCommand(WebCommandType::CLEANING_START);
+  CHECK(cleaning.active());
+  serviceScaleModeWatch(getScaleLinkSnapshot(), false, true);
+  CHECK(scaleModePermission.load() == ScaleModePermission::WAIT);
+  // The Ultra tells what it does by itself. Reading back its own answer to
+  // a request is no news.
+  settleBookoo();
+  leaveBookooInAuto();
+  scale.hostModeFrame(scale.bookoo.automaticEvent(3));
+  repaired("scale event");
+  settleBookoo();
+  scale.hostModeFrame(scale.bookoo.modeReply());
+  runScaleMode(1000);
+  CHECK(scale.commandLog.empty());  // It said it is right.
+  leaveBookooInAuto();
+  scale.hostModeFrame(scale.bookoo.modeReply());
+  repaired("scale event");
+}
+
+// Shot 196: the scale was in auto. It accepted the start, its timer stood still
+// and nobody noticed until the owner looked at it.
+void km04_shot_196_warns_keeps_its_weight_stop_and_repairs_the_mode() {
+  settleBookoo();
+  leaveBookooInAuto();
+  startCycle();
+  runScaleMode(3000);
+  CHECK(scale.startTimerCalls + scale.tareStartTimerCalls == 1 && !scale.bookoo.timerRunning);
+  CHECK(session.remoteTimerStuck && session.active && scale.connected);
+  CHECK(modeCommands("requestMode") == 0 && modeCommands("selectMode") == 0);
+  // Its weight still ends the shot.
+  CHECK(shot.automaticBrew && session.automaticEnabled);
+  endBbwProtectionForTests();
+  shot.expectedEndS = 1.0f;
+  runScaleMode(50);
+  CHECK(session.endReason == EndReason::SCALE_THRESHOLD && !getRelaySafetySnapshot().closed);
+  setRawPaddle(false);
+  cancelPendingFinalize(nullptr, 1);
+  CHECK(session.remoteTimerStuck);
+  runScaleMode(1500);
+  CHECK(bookooRight() && modeCommands("selectMode") == 1);
+  CHECK(!session.remoteTimerStuck);  // Repaired: Home has nothing to ask for.
+  CHECK(scaleWarningContains("Scale mode (timer not run): flow, auto on, 0 ms. Changing to "
+                             "flow, auto off", LogLevel::INFO));
+  startCycle();
+  runScaleMode(3000);
+  CHECK(scale.bookoo.timerRunning && !session.remoteTimerStuck);
+  finalizeCycle(EndReason::ACTIVATOR, StopperState::READY);
+  setRawPaddle(false);
+  cancelPendingFinalize(nullptr, 1);
+  runScaleMode(1500);
+
+  // In the right mode already, so the mode isn't why: Home keeps saying it.
+  startCycle();
+  scale.bookoo.timerRunning = false;
+  while (executeNextScaleCommand()) {}
+  scale.bookoo.timerRunning = false;
+  scale.bookoo.timerMs = 0;
+  runScaleMode(3000);
+  CHECK(session.remoteTimerStuck);
+  finalizeCycle(EndReason::ACTIVATOR, StopperState::READY);
+  setRawPaddle(false);
+  cancelPendingFinalize(nullptr, 1);
+  runScaleMode(1500);
+  CHECK(session.remoteTimerStuck && lastScaleModeLine() == "Scale mode (timer not run): flow, auto off, 0 ms");
+}
+
+void km05_triggers_merge_and_news_does_not() {
+  settleBookoo();
+  hostMachineConfirmedOn = true;
+  runScaleMode(500);
+  CHECK(modeCommands("requestMode") == 1);
+  // Right a moment ago: another ordinary trigger adds nothing.
+  leaveBookooInAuto();
+  requestScaleModeCheck(ScaleModeTrigger::CUP_PLACED);
+  runScaleMode(1000);
+  CHECK(modeCommands("requestMode") == 1 && scaleModeKeeper.pending == 0);
+  for (const ScaleModeTrigger news : {ScaleModeTrigger::TIMER_NOT_RUN, ScaleModeTrigger::SCALE_EVENT}) {
+    leaveBookooInAuto();
+    requestScaleModeCheck(news);
+    runScaleMode(2000);
+    CHECK(bookooRight());
+  }
+  // Several at once are one check, named after the latest kind.
+  settleBookoo();
+  requestScaleModeCheck(ScaleModeTrigger::MACHINE_ON);
+  requestScaleModeCheck(ScaleModeTrigger::SHOT_ENDED);
+  runScaleMode(1000);
+  CHECK(modeCommands("requestMode") == 1);
+  CHECK(lastScaleModeLine() == "Scale mode (shot ended): flow, auto off, 0 ms");
+  // A scale that never stops talking gets one check a second at most.
+  scale.commandLog.clear();
+  for (int i = 0; i < 100; ++i) {
+    scale.hostModeFrame(scale.bookoo.automaticEvent(3));
+    runScaleMode(50);
+  }
+  CHECK(modeCommands("requestMode") <= 5);
+}
+
+void km06_a_shot_or_a_new_connection_interrupts_a_check() {
+  // Between the read and the change.
+  settleBookoo();
+  leaveBookooInAuto();
+  requestScaleModeCheck(ScaleModeTrigger::MACHINE_ON);
+  runLoopAfter(1);
+  CHECK(serviceScaleModeExchange());
+  CHECK(!serviceScaleModeExchange() && scaleModeExchange.step == ScaleModeStep::SELECT);
+  startCycle();
+  CHECK(session.active);
+  runScaleMode(3000);
+  CHECK(modeCommands("selectMode") == 0 && modeCommands("requestMode") == 1);
+  CHECK(session.active);
+  finalizeCycle(EndReason::ACTIVATOR, StopperState::READY);
+  setRawPaddle(false);
+  cancelPendingFinalize(nullptr, 1);
+  runScaleMode(1500);
+  CHECK(bookooRight());
+
+  // The last look before the write: the worker's own shot guard.
+  settleBookoo();
+  leaveBookooInAuto();
+  requestScaleModeCheck(ScaleModeTrigger::MACHINE_ON);
+  runLoopAfter(1);
+  CHECK(serviceScaleModeExchange() && !serviceScaleModeExchange());
+  publishScaleModePermission(ScaleModePermission::WAIT);
+  uint32_t boundary = 0;
+  CHECK(!approveScaleModeChange(&scaleModeExchange.generation, boundary));
+  CHECK(!serviceScaleModeExchange() && scaleModeKeeper.pending != 0);
+  CHECK(modeCommands("selectMode") == 0);
+
+  // The scale drops half way and comes back in auto.
+  settleBookoo();
+  leaveBookooInAuto();
+  requestScaleModeCheck(ScaleModeTrigger::MACHINE_ON);
+  runLoopAfter(1);
+  CHECK(serviceScaleModeExchange());
+  setScaleConnected(false);
+  runLoopAfter(100);
+  setScaleConnected(true);
+  connectBookoo(ScaleModel::BookooUltra, 1, 2);
+  scale.commandLog.clear();
+  runScaleMode(2000);
+  CHECK(bookooRight() && modeCommands("selectMode") == 1);
+}
+
+void km07_failures_stay_in_the_log_and_stop_after_three() {
+  const auto fail = [](ScaleModeTrigger trigger) {
+    requestScaleModeCheck(trigger);
+    runScaleMode(5000);
+  };
+  // No answer: three checks, then silence until the scale comes back.
+  settleBookoo();
+  scale.bookoo.silent = true;
+  for (int i = 0; i < 5; ++i) fail(ScaleModeTrigger::CUP_PLACED);
+  CHECK(modeCommands("requestMode") == 3 && modeCommands("selectMode") == 0);
+  CHECK(scaleWarningContains("Scale mode (cup placed): no reply in 1000 ms"));
+  CHECK(scaleWarningContains("Scale mode: 3 checks failed, waiting for the next connection"));
+  CHECK(scale.connected && scale.disconnectCalls == 0);
+  startCycle();  // It never costs a shot.
+  runScaleMode(3000);
+  CHECK(session.active && session.automaticEnabled);
+  finalizeCycle(EndReason::ACTIVATOR, StopperState::READY);
+  setRawPaddle(false);
+  cancelPendingFinalize(nullptr, 1);
+  runScaleMode(3000);
+  CHECK(modeCommands("requestMode") == 3);  // Still given up.
+  setScaleConnected(false);
+  runLoopAfter(100);
+  setScaleConnected(true);
+  connectBookoo(ScaleModel::BookooUltra, 1, 2);
+  runScaleMode(2000);
+  CHECK(bookooRight());
+
+  // A scale that ignores the change gets two tries per check.
+  settleBookoo();
+  leaveBookooInAuto();
+  scale.bookoo.stubborn = true;
+  fail(ScaleModeTrigger::CUP_PLACED);
+  CHECK(modeCommands("selectMode") == 2 && scaleModeKeeper.failures == 1);
+  CHECK(scaleWarningContains("Scale mode not changed: still flow, auto on, 0 ms. Trying again"));
+  scale.bookoo.stubborn = false;
+  fail(ScaleModeTrigger::CUP_PLACED);
+  CHECK(bookooRight() && scaleModeKeeper.failures == 0);
+
+  // Hidden on the scale: it says so, and nothing makes it visible.
+  settleBookoo();
+  scale.bookoo.mode = 0;
+  scale.bookoo.visible = 5;
+  fail(ScaleModeTrigger::CUP_PLACED);
+  CHECK(modeCommands("selectMode") == 1 && scale.bookoo.visible == 5);
+  CHECK(scaleWarningContains(". The new mode is hidden in the scale's settings"));
+
+  // Busy with a measurement of its own: no failure. Its end is the next chance.
+  settleBookoo();
+  leaveBookooInAuto();
+  scale.hostModeFrame(scale.bookoo.automaticEvent(1));
+  runScaleMode(3000);
+  CHECK(modeCommands("selectMode") == 1 && scaleModeKeeper.failures == 0);
+  CHECK(lastScaleModeLine() == "Scale mode not changed: still flow, auto on, 0 ms. "
+                               "The scale is timing on its own");
+  scale.hostModeFrame(scale.bookoo.automaticEvent(4));
+  runScaleMode(3000);
+  CHECK(bookooRight());
+
+  // Firmware without a known command: its mode is told once and left alone.
+  resetHarness(false, true);
+  reachReadyFromBoot();
+  connectBookoo(ScaleModel::BookooUltra, 0);
+  scale.bookoo.firmware = 210;
+  for (int i = 0; i < 4; ++i) fail(ScaleModeTrigger::CUP_PLACED);
+  CHECK(modeCommands("requestMode") == 1 && modeCommands("selectMode") == 0);
+  CHECK(scaleWarningContains("Scale mode (connected): weight, firmware 2.1.0", LogLevel::INFO));
+  CHECK(lastScaleModeLine() == "Scale mode not changed: no known command for this scale's firmware");
+}
+
+void km08_turned_off_it_never_touches_the_mode() {
+  resetHarness(false, true);
+  runtimeConfig.manageScaleMode = false;
+  reachReadyFromBoot();
+  connectBookoo(ScaleModel::BookooUltra, 1, 2);
+  hostMachineConfirmedOn = true;
+  runScaleMode(2000);
+  idleCup(0.0f);
+  idleCup(100.0f);
+  runScaleMode(2000);
+  scale.hostModeFrame(scale.bookoo.automaticEvent(3));
+  startCycle();
+  runScaleMode(3000);
+  CHECK(session.remoteTimerStuck);  // The warning doesn't depend on it.
+  finalizeCycle(EndReason::ACTIVATOR, StopperState::READY);
+  setRawPaddle(false);
+  cancelPendingFinalize(nullptr, 1);
+  runScaleMode(3000);
+  CHECK(modeCommands("requestMode") == 0 && modeCommands("selectMode") == 0);
+  // Turning it on checks at once.
+  runtimeConfig.manageScaleMode = true;
+  runScaleMode(1500);
+  CHECK(bookooRight());
+  // A scale without modes is never asked.
+  resetHarness(false, true);
+  reachReadyFromBoot();
+  requestScaleModeCheck(ScaleModeTrigger::CUP_PLACED);
+  runScaleMode(2000);
+  CHECK(scale.commandLog.empty());
+}
+
 // The loop's link snapshot spares a second copy; the relay is still read now.
 void it00_idle_tare_takes_the_loops_link_and_a_live_relay() {
   prepareIdleTare();
@@ -13125,6 +13656,73 @@ void st01_cycle_elapsed_follows_circuit_immediately() {
   CHECK(cycleShotElapsedMs() >= 200U);
   runLoopAfter(50);
   CHECK(cycleShotElapsedMs() >= 250U);
+}
+
+// A scale can accept the start and leave its timer still (shot 196). The
+// warning comes once, and never without two fresh readings from that link.
+void st01b_accepted_start_with_a_still_timer_warns_once() {
+  const auto warnings = [] {
+    std::vector<DebugEvent> events(DEBUG_EVENT_CAPACITY);
+    const size_t count = copyDebugEvents(0, events.data(), DEBUG_EVENT_CAPACITY);
+    return std::count_if(events.begin(), events.begin() + count, [](const DebugEvent &event) {
+      return event.code == DebugCode::SCALE_TIMER_NOT_RUNNING;
+    });
+  };
+  const auto start = [](uint32_t features, bool accepted = true) {
+    resetHarness(false, true);
+    reachReadyFromBoot();
+    scale.connectedFeatures.flags =
+        (scale.connectedFeatures.flags & ~static_cast<uint32_t>(ScaleFeatureTimerInWeightFrame)) |
+        features;
+    updateWorkerLinkState();
+    publishScaleTimer(0);
+    startCycle();
+    scale.tareStartTimerSucceeds = accepted;
+    (void)executeNextScaleCommand();
+    runLoopAfter(1);
+  };
+  const auto run = [](uint32_t ms, bool advances) {
+    for (uint32_t at = 0; at < ms; at += 100) {
+      if (advances) publishScaleTimer(scaleTimerMs + 100);
+      runLoopAfter(100);
+    }
+  };
+  start(ScaleFeatureTimerInWeightFrame);
+  run(1400, false);
+  CHECK(warnings() == 0);
+  run(3000, false);
+  CHECK(warnings() == 1 && session.remoteTimerStuck);
+  CHECK(session.active && scale.connected);
+  finalizeCycle(EndReason::ACTIVATOR, StopperState::READY);
+  CHECK(session.remoteTimerStuck);  // Home says so until the next start.
+
+  start(ScaleFeatureTimerInWeightFrame);
+  CHECK(!session.remoteTimerStuck);
+  run(3000, true);
+  CHECK(warnings() == 0 && session.timerCheckGeneration == 0);
+
+  // The last shot's reading is still on show when the first one is taken.
+  start(ScaleFeatureTimerInWeightFrame);
+  publishScaleTimer(28300);
+  run(600, false);
+  publishScaleTimer(0);
+  run(3000, true);
+  CHECK(warnings() == 0);
+
+  start(0);  // The timer comes in frames of its own: silence proves nothing.
+  run(3000, false);
+  CHECK(warnings() == 0);
+
+  start(ScaleFeatureTimerInWeightFrame);  // Old readings prove nothing either.
+  scaleTimerAgeMs = SCALE_TIMER_CHECK_FRESH_MS + 1;
+  run(3000, false);
+  CHECK(warnings() == 0);
+
+  start(ScaleFeatureTimerInWeightFrame);  // Over before it can tell.
+  run(800, false);
+  session.stopTimerRequested = true;
+  run(3000, false);
+  CHECK(warnings() == 0);
 }
 
 void st02_scale_timer_stop_waits_until_display_catches_internal() {
@@ -28713,6 +29311,8 @@ void trc29_cut_and_drip_events_read_as_sentences() {
               "The machine still pours after the stop press: pressing once more"));
   CHECK(reads(DebugCode::MACHINE_STOP_UNCONFIRMED, 2, 0,
               "Stop not confirmed: water may still be running"));
+  CHECK(reads(DebugCode::SCALE_TIMER_NOT_RUNNING, 28300, 0,
+              "Scale timer did not run: the scale accepted the start, but its timer stayed at 28.3 s"));
 }
 
 void trc11_idle_placement_evidence_reaches_the_next_trace() {
@@ -30356,6 +30956,7 @@ const TestCase testCases[] = {
     {"R44", r44_first_shot_after_reconnect_enters_brew},
     {"R45", r45_slew_rejection_emits_specific_debug_code},
     {"ST01", st01_cycle_elapsed_follows_circuit_immediately},
+    {"ST01b", st01b_accepted_start_with_a_still_timer_warns_once},
     {"ST02", st02_scale_timer_stop_waits_until_display_catches_internal},
     {"ST03", st03_scale_timer_stop_when_display_already_at_internal},
     {"ST04", st04_scale_timer_stop_extra_delay_applies_after_catchup},
@@ -30515,6 +31116,7 @@ const TestCase testCases[] = {
     {"W64", w64_buzzer_only_first_drop_uses_local_buzzer},
     {"W65", w65_scale_only_mutes_scale_lost},
     {"W66", w66_web_bookoo_debug_dispatches_actions},
+    {"W66b", w66b_diagnostic_reads_and_sets_the_scale_mode},
     {"W67", w67_web_bookoo_debug_rejected_while_active},
     {"W68", w68_web_bookoo_debug_rejected_when_disconnected},
     {"W69", w69_web_scale_debug_follows_scale_features},
@@ -30573,6 +31175,14 @@ const TestCase testCases[] = {
     {"D13E", d13e_ultra_volume_rejection_preserves_saved_level},
     {"K01", k01_scale_auto_off_reset_follows_request_and_period},
     {"K02", k02_keep_awake_needs_option_and_confirmed_on},
+    {"KM01", km01_ideal_mode_comes_from_what_each_mode_does},
+    {"KM02", km02_connecting_puts_the_scale_in_the_right_mode},
+    {"KM03", km03_every_trigger_repairs_the_mode},
+    {"KM04", km04_shot_196_warns_keeps_its_weight_stop_and_repairs_the_mode},
+    {"KM05", km05_triggers_merge_and_news_does_not},
+    {"KM06", km06_a_shot_or_a_new_connection_interrupts_a_check},
+    {"KM07", km07_failures_stay_in_the_log_and_stop_after_three},
+    {"KM08", km08_turned_off_it_never_touches_the_mode},
     {"D13C", d13c_disconnect_silence_clears_connecting_snapshot},
     {"D15", d15_control_housekeeping_has_wrap_safe_10ms_cadence},
     {"BF01", bf01_confirmed_bounds_and_final_history},

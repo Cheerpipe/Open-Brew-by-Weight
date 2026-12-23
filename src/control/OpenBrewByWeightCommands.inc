@@ -304,6 +304,7 @@ void processWebCommand(const WebCommand &command) {
       candidate.bookooVolume = command.config.bookooVolume;
       candidate.bookooKeepAwakeWhileMachineOn =
           command.config.bookooKeepAwakeWhileMachineOn;
+      candidate.manageScaleMode = command.config.manageScaleMode;
       candidate.autoRetare = command.config.autoRetare;
       candidate.retareWindowMs = command.config.retareWindowMs;
       candidate.minimumCupWeightG = command.config.minimumCupWeightG;
@@ -838,7 +839,7 @@ void processWebCommand(const WebCommand &command) {
         return;
       }
       if (!enqueueScaleDebugCommand(command.scaleDebugAction,
-                                    command.bookooBeepLevel)) {
+                                    command.scaleDebugArgument)) {
         rejectWebCommand(command);
         return;
       }

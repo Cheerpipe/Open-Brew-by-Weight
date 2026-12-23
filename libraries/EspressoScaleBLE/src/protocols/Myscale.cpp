@@ -72,5 +72,6 @@ const ScaleProtocol kScaleProtocolMyscale = {
     0,
     false,
     {nullptr, nullptr},
+    nullptr,
     nullptr
 };

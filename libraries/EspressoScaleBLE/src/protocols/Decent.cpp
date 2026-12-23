@@ -80,5 +80,6 @@ const ScaleProtocol kScaleProtocolDecent = {
     0,
     false,
     {nullptr, nullptr},
+    nullptr,
     nullptr
 };

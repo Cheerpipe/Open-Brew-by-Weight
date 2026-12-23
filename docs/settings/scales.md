@@ -110,7 +110,7 @@ running.
 
 **Supported commands** lists the commands available for the connected,
 identified Bookoo model. Both Themis models list tare, volume, start/stop/reset
-timer, tare and start timer, and power off. Power off needs Mini firmware 1.4.3
+timer, tare and start timer, power off, set mode and read mode. Power off needs Mini firmware 1.4.3
 or Ultra firmware 4.0.0 or later, and the Ultra ignores it while charging. An
 unidentified model shows that command support is unknown.
 
@@ -282,6 +282,41 @@ Mini firmware 1.4.3 or later and Themis Ultra firmware 4.0.1 or later; BooKoo
 does not say how older firmware reacts. If the command cannot be sent, the log
 notes it once per connection and the controller tries again two minutes later.
 
+## Keep the scale in the right mode
+
+A Bookoo Themis only starts its timer with your shot in some of its modes. With
+**Keep the scale in the right mode** on, the controller changes it for you:
+
+| Scale | It goes to |
+| --- | --- |
+| Themis Ultra | **flow**, with auto off |
+| Themis Mini | **timer** |
+
+It checks your scale at these moments, and changes the mode only if it's wrong:
+
+- When the scale connects.
+- When you place a cup, once the cup is tared.
+- After a shot or rinse, when the last drips are in.
+- When your machine turns on, if a machine connection can tell.
+- When an Ultra says that its auto mode did something.
+
+It never changes the mode during a shot, a rinse, a backflush or a cleaning. If you
+change it on the scale between placing the cup and starting, that shot runs without
+the scale's timer. It still stops by weight, and the mode is fixed for the next one.
+
+Turn the option off if you use your scale's auto or ratio mode, or if you'd rather
+choose the mode yourself. The controller then never asks for the mode or changes it.
+
+The controller doesn't insist. If your scale doesn't answer or refuses three times
+in a row, it's left alone until it connects again. The same happens to an Ultra with
+firmware older than 3.0.4. If you hid the flow mode in the scale's own settings, show
+it again there. The Web UI log says what was found, what changed and why.
+
+This hasn't been confirmed on a real scale yet. BooKoo publishes how to change the
+mode of an Ultra. Reading the mode, and everything about the Mini, comes from other
+people's projects. If something goes wrong, your scale stays connected and your shots
+still stop by weight.
+
 ## Scale commands for diagnosis
 
 The button bar at the bottom of **Diagnostic → Scale** sends one command at a
@@ -296,6 +331,8 @@ a shot:
 | **Beep** | Beeps once without changing anything else. |
 | **Keep awake** | Restarts the scale's own auto-off countdown, or sends the link keep-alive on scales that have no countdown to restart. |
 | **Power off** | Switches the scale off; turn it on by hand to reconnect. |
+| **Read mode** | Nothing. The mode it's in appears in the log. |
+| **Set mode** | Changes to the mode you chose under **Scale mode**. |
 
 Every button is always shown, but only the commands the connected scale
 supports can be pressed; the rest stay greyed, and all of them do while no
@@ -304,6 +341,20 @@ running. The Web UI log reports whether each command reached the scale.
 
 A manual tare does not change your tare settings. For an isolated test, turn
 off automatic tare outside a brew and late-cup retare beforehand.
+
+### Check or change the scale's mode
+
+To see the mode your Bookoo is in, press **Read mode** and look at the log. To
+change it, choose one under **Scale mode** and press **Set mode**. The scale is
+read again afterwards, so the log tells you whether it really changed. Both
+buttons work only while no shot or rinse is running.
+
+To try another mode, first turn off
+[Keep the scale in the right mode](#keep-the-scale-in-the-right-mode). Otherwise the
+controller changes it back at its next check. These buttons use the same commands, so
+they haven't been confirmed on a real scale either.
+
+To see exactly what the scale answers, set the level of the Web UI log to **Debug**.
 
 **Diagnostic → Scale → Supported commands** lists the commands implemented for
 the connected, identified Bookoo model in a two-column table, with command names
@@ -332,6 +383,7 @@ leaves the link, and your tare, untouched.
 | **Bookoo combined command** | ON | ON / OFF | Combined tare + start-timer. Requires automatic tare at shot start. Also listed under [Tare](tare.md). |
 | **Bookoo volume** | 3 | Don't change, Off, 1–5 | Bookoo/generic: set after the first valid weight on the first connection of that scale in this Open Brew by Weight session, and again when a settings change alters it. See [Bookoo volume](#bookoo-volume). |
 | **Keep the scale awake while the machine is on** | OFF | ON / OFF | Bookoo only: while a machine connection reports the machine confirmed on and no shot or rinse runs, restarts the scale's own auto-off countdown so it stays on. See [Keep a Bookoo awake](#keep-a-bookoo-awake-while-the-machine-is-on). |
+| **Keep the scale in the right mode** | ON | ON / OFF | Bookoo Themis only: puts the scale in the mode where its timer starts with your shot. See [Keep the scale in the right mode](#keep-the-scale-in-the-right-mode). |
 | **AtomHeart Eclair** | informational | — | Uses normal tare/timer commands. No configurable volume, beep, mode, combined command, or documented command sound. In Buzzer only and Scale priority, alerts use the local buzzer; Scale only omits unsupported sounds. |
 
 If the scale disconnects or **notifications go silent** during an automatic

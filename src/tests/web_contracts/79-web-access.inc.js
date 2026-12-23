@@ -225,7 +225,7 @@
   // Home cards show independently, each whenever its own condition holds, and
   // none waits for another or for the grind hint. Each browser keeps its own
   // dismissals; a close (×) stores its own at once and leaves an Undo strip.
-  const order = ['laMarzoccoPolicyHint', 'laMarzoccoStandbyHint', 'laMarzoccoAccountHint', 'companionHint', 'companionPairHint', 'accessHint', 'laMarzoccoCloudHint',
+  const order = ['laMarzoccoPolicyHint', 'laMarzoccoStandbyHint', 'laMarzoccoAccountHint', 'companionHint', 'scaleTimerHint', 'companionPairHint', 'accessHint', 'laMarzoccoCloudHint',
     'recipeHint', 'scaleOnlyHint'];
   const nodes = {grindHintCard: {hidden: true}};
   for (const id of order) nodes[id] = {hidden: true};
@@ -260,6 +260,9 @@
   assert.deepEqual(shown(noCloud), ['scaleOnlyHint']);
   assert.deepEqual(shown({...noCloud, config: {scaleMacCacheMode: 'only'}}), []);
   assert.deepEqual(shown({...noCloud, scale: {preferredMac: ''}}), []);
+  const stuck = {...noCloud, scale: {preferredMac: '', timerStuck: true}};
+  assert.deepEqual(shown({...stuck, liveShot: true}), [], 'The timer note waits for the shot to end');
+  assert.deepEqual(shown(stuck), ['scaleTimerHint']);
   // A refused La Marzocco account shows with no
   // dismissal: pending terms offer Accept, which follows the controls lock;
   // a refused sign-in or access names its cause and sends to Settings.

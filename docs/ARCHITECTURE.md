@@ -40,6 +40,12 @@ or explicit callback tables; each service owns its mutable state.
    Native protocol, authentication and provider policy remain in the selected
    module. Unsupported integrations return no permission. CMake compiles exactly
    one concrete adapter and only its private component dependencies.
+8. EspressoScaleBLE knows how to talk to each scale and exposes facts and typed
+   commands, declared as features. The firmware decides what to ask and when,
+   from those features alone: it never sees a wire code or a mode number, and
+   never branches on a brand, model or protocol. For example, `idealScaleMode()`
+   picks the mode to keep from what the library says each mode does, so a new
+   scale with modes needs only its protocol file.
 
 `scripts/check_architecture.py` gates these rules and caps growth of the three
 legacy concentration points. The caps are not quality targets: when a feature
@@ -47,8 +53,9 @@ would exceed one, extract it into its owning service rather than raising the
 limit. Current independent host harnesses exercise SafetyKernel, OTA,
 persistence, webhook policy, BLE protocol/runtime and shared resource owners
 without including either monolithic integration root.
-The same script rejects the project's former name anywhere in the repository;
-only the README credit to the original kit keeps it.
+The same script rejects firmware code that names a concrete scale model or
+protocol, and the project's former name anywhere in the repository; only the
+README credit to the original kit keeps it.
 
 ## Wi-Fi traffic economy
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "OpenBrewByWeightScaleLink.h"
+#include "OpenBrewByWeightScaleMode.h"
 #include "OpenBrewByWeightDomain.h"
 #include "OpenBrewByWeightTaskMutex.h"
 #include "OpenBrewByWeightTaskProfiler.h"
@@ -63,6 +64,16 @@ constexpr uint32_t SCALE_POWER_OFF_DISCONNECT_TIMEOUT_MS = 3000;
 // Bookoo auto-off is at least 5 minutes, so a reset every 2 minutes keeps a
 // requested scale awake; the first waits 10 s after Ready, past setup writes.
 constexpr uint32_t SCALE_AUTO_OFF_RESET_PERIOD_MS = 120000;
+// Read mode and Set mode: how long to get a request out, and its reply back,
+// and the pause a scale gets before it is asked whether it changed.
+constexpr uint32_t SCALE_MODE_SEND_TIMEOUT_MS = 3000;
+constexpr uint32_t SCALE_MODE_REPLY_TIMEOUT_MS = 1000;
+constexpr uint32_t SCALE_MODE_SETTLE_MS = 250;
+// A mode seen right this recently needs no new check, unless there is news.
+constexpr uint32_t SCALE_MODE_FRESH_MS = 5000;
+constexpr uint32_t SCALE_MODE_NEWS_SPACING_MS = 1000;
+constexpr uint8_t SCALE_MODE_MAX_TRIES = 2;
+constexpr uint8_t SCALE_MODE_MAX_FAILURES = 3;
 constexpr uint32_t SCALE_AUTO_OFF_RESET_FIRST_DELAY_MS = 10000;
 constexpr uint32_t SCALE_WORKER_BACKGROUND_MS = 25;
 constexpr uint32_t SCALE_LINK_SNAPSHOT_INTERVAL_MS = 50;
@@ -161,7 +172,7 @@ void requestScalePreferenceModeReset();
 // Wire names in enum order; Diagnostic offers every one except volume.
 inline constexpr const char *SCALE_DEBUG_ACTION_NAMES[] = {
     "start", "stop", "tare", "tare_start", "beep", "volume", "reset",
-    "keep_awake", "power_off"};
+    "keep_awake", "power_off", "read_mode", "set_mode"};
 // Whether the connected scale's protocol can carry the action at all.
 inline bool scaleDebugActionSupported(const ScaleFeatureSet &features,
                                       ScaleDebugAction action) {
@@ -169,11 +180,13 @@ inline bool scaleDebugActionSupported(const ScaleFeatureSet &features,
       ScaleFeatureStartTimer, ScaleFeatureStopTimer, ScaleFeatureTare,
       ScaleFeatureCombinedTareStart, ScaleFeatureIndependentBeep,
       ScaleFeatureVolume, ScaleFeatureResetTimer,
-      ScaleFeatureAutoOffReset | ScaleFeatureHeartbeat, ScaleFeaturePowerOff};
+      ScaleFeatureAutoOffReset | ScaleFeatureHeartbeat, ScaleFeaturePowerOff,
+      ScaleFeatureModeControl, ScaleFeatureModeControl};
   const size_t index = static_cast<size_t>(action);
   return index < sizeof(needs) / sizeof(needs[0]) && (features.flags & needs[index]) != 0;
 }
-bool enqueueScaleDebugCommand(ScaleDebugAction action, uint8_t beepLevel);
+// argument: the level for VOLUME, the mode's index for SET_MODE.
+bool enqueueScaleDebugCommand(ScaleDebugAction action, uint8_t argument);
 bool scaleHasVolumeControl();
 
 void requestScaleBrewBeep(uint32_t cycleId);
@@ -190,6 +203,12 @@ void requestScalePowerOff();
 // now (option on, machine confirmed ON, no cycle). The worker owns the
 // schedule and the command; publishing never blocks.
 void publishScaleKeepAwake(bool requested);
+// Control task, every loop: whether the worker may keep the scale in the right
+// mode now. A check waits while it may not. Neither call blocks.
+void publishScaleModePermission(ScaleModePermission permission);
+void requestScaleModeCheck(ScaleModeTrigger trigger);
+// True once after a timer that stood still got its mode corrected.
+bool takeScaleTimerRepaired();
 
 // Orchestrator-owned scale BLE client.
 extern EspressoScaleBLE scale;

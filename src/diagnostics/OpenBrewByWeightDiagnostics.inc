@@ -332,6 +332,7 @@ void publishControlStatus() {
                                  ? elapsedMs(observedWeightReceivedAtMs)
                                  : 0;
   next.currentTimerValid = next.scaleAvailable && scaleLink.timerValid;
+  next.scaleTimerStuck = session.remoteTimerStuck;
   next.currentTimerMs = next.currentTimerValid ? scaleLink.timerMs : 0;
   next.currentTimerAgeMs = next.currentTimerValid ? scaleLink.timerAgeMs : 0;
   next.currentFlowRateValid = weightFresh && scaleLink.flowRateValid &&
@@ -454,6 +455,8 @@ void publishControlStatus() {
   }
   next.scaleModel = scaleLink.state == ScaleLinkState::CONNECTED
                         ? scaleLink.model : ScaleModel::Unknown;
+  next.scaleCatalog = scaleLink.state == ScaleLinkState::CONNECTED
+                          ? scaleLink.catalog : nullptr;
   next.scaleFeatures = scaleLink.state == ScaleLinkState::CONNECTED
                            ? static_cast<uint16_t>(scaleLink.features.flags) : 0;
   copyCString(next.preferredScaleMac, sizeof(next.preferredScaleMac), preferredMac);

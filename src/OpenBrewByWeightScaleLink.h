@@ -178,6 +178,7 @@ struct ScaleLinkSnapshot {
   char shotScaleName[SCALE_FRIENDLY_NAME_MAX_LEN + 1] = {};
   ScaleModel model = ScaleModel::Unknown;
   ScaleFeatureSet features = {};
+  const ScaleCatalog *catalog = nullptr;  // Static in the library; null while down.
   // Static library strings of the connected protocol; nulls while down.
   ScaleStockTones stockTones = {};
   bool rssiValid = false;

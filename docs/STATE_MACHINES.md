@@ -941,6 +941,30 @@ routes terminal/effect cleanup away from the new `CycleSession`, whose own
 continues to obey start guards but does not wait for idle tare. STOP queue
 priority remains unchanged.
 
+### Scale mode check
+
+With `manageScaleMode` on, the worker keeps a scale that has modes in the one that
+`idealScaleMode()` picks. One check runs at a time, one step per idle worker tick:
+
+| Step | Meaning |
+| --- | --- |
+| `READ` | Ask for the mode. The right one ends the check without a write. |
+| `SELECT` | Send the change. The admission looks again for a shot just before the write. |
+| `SETTLE` | Wait 250 ms. |
+| `CONFIRM` | Read again. A mode that is still wrong gets one more `SELECT`. |
+
+`serviceScaleModeWatch()` on the control task publishes `ScaleModePermission` every
+loop and requests a check when a cup is placed, a shot or rinse ends or the machine
+turns on. The worker adds its own triggers: a new connection and what the scale
+announces by itself. The permission is `ALLOWED` only with the machine idle and
+without a drip wait, an idle tare, a cleaning or maintenance. Without it the check
+waits, and a check under way returns to the queue.
+
+A mode seen right in the last 5 s covers any new trigger, except a timer that stood
+still or a scale event. No answer within 1 s, or a change that didn't happen, fails
+the check. Three failures in a row stop the checks until the next connection. A
+refusal while the scale times by itself doesn't count. No outcome closes the link.
+
 Control revokes a cycle's start/reset/tare admission before finalizing it or
 cleaning up a failed start. The worker checks that permission after BLE command
 spacing, before each operation. Commands already admitted may finish; STOP is

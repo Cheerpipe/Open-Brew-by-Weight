@@ -125,6 +125,7 @@ void p01_defaults_are_valid() {
                                 : AlertOutputChannel::SCALE_ONLY));
   CHECK(settings.runtime.bookooVolume == DEFAULT_BOOKOO_CONNECT_BEEP_LEVEL);
   CHECK(!settings.runtime.bookooKeepAwakeWhileMachineOn);
+  CHECK(settings.runtime.manageScaleMode);
   CHECK(settings.runtime.buzzerExtendedPulseRate ==
         static_cast<uint8_t>(DEFAULT_EXTENDED_PULSE_RATE));
   CHECK(settings.runtime.buzzerSlowExtendedPulseRate ==
@@ -3646,21 +3647,24 @@ void p91l_mahlkonig_identity_store() {
   CHECK(eraseGbsIdentity() && loadGbsIdentity(loaded) == SettingsBlobLoad::MISSING);
 }
 
-// Tag 94 is additive: an older blob, so every OTA upgrade, keeps the Bookoo
-// awake option off; a blob with it round-trips.
-void p91i_bookoo_keep_awake_tag() {
+// Tags 94 and 104 are additive: an older blob, so every OTA upgrade, keeps the
+// Bookoo awake option off and the scale's mode managed; a blob with them
+// round-trips.
+void p91i_bookoo_keep_awake_and_mode_tags() {
   PersistedSettings on;
   CHECK(initializeDefaultSettings(on));
   on.runtime.bookooKeepAwakeWhileMachineOn = true;
+  on.runtime.manageScaleMode = false;
   std::vector<uint8_t> blob = settingsBlob(on);
   PersistedSettings decoded;
   uint32_t malformed = 0;
   CHECK(decodePersistedSettings(blob.data(), blob.size(), decoded, malformed) &&
-        malformed == 0 && decoded.runtime.bookooKeepAwakeWhileMachineOn);
+        malformed == 0 && decoded.runtime.bookooKeepAwakeWhileMachineOn &&
+        !decoded.runtime.manageScaleMode);
   blob = settingsBlobWithBody({});
   PersistedSettings older;
   CHECK(decodePersistedSettings(blob.data(), blob.size(), older, malformed) &&
-        !older.runtime.bookooKeepAwakeWhileMachineOn);
+        !older.runtime.bookooKeepAwakeWhileMachineOn && older.runtime.manageScaleMode);
 }
 
 // Tag 95 replaced the retired mute toggle (55) and level (56). A blob without
@@ -4161,7 +4165,7 @@ const TestCase tests[] = {
     {"P91F", p91f_scale_stock_tone_tags_round_trip},
     {"P91G", p91g_beanconqueror_endpoint_tag},
     {"P91H", p91h_machine_power_control_tag},
-    {"P91I", p91i_bookoo_keep_awake_tag},
+    {"P91I", p91i_bookoo_keep_awake_and_mode_tags},
     {"P91J", p91j_bookoo_volume_migrates_retired_tags},
     {"P91K", p91k_integrations_and_mahlkonig_tags},
     {"P91L", p91l_mahlkonig_identity_store},

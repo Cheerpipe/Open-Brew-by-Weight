@@ -457,7 +457,10 @@ void processScaleWorkerEvents() {
         resetCupSampleEvidence();
         cupPresence.emptyAnchorG = NAN;
         cupPresence.weight.pendingId = 0;
-        if (event.writeSucceeded) notifyCupPresenceTare();
+        // A mode change is no tare: a loaded cup may keep its reading.
+        if (event.writeSucceeded && (event.tareAttempted || cupPresenceIsTared() ||
+                                     cupPresenceState() != CupPresenceState::PRESENT))
+          notifyCupPresenceTare();
         else markCupTareReferenceUncertain();
         break;
       case ScaleEventType::WEIGHT:
@@ -531,6 +534,11 @@ void processScaleWorkerEvents() {
         if (event.cycleId == session.id) {
           session.remoteTimerStarted = event.writeSucceeded;
           session.remoteTimerStartSettled = true;
+          if (event.writeSucceeded) {
+            session.timerCheckGeneration = event.connectionGeneration;
+            session.timerCheckMs = UINT32_MAX;
+            session.timerCheckAtMs = millis();
+          }
           // After a rinse or early end closed the window, the cup is now tared.
           if (event.tareSucceeded && stopperState != StopperState::BREW) notifyCupPresenceTare();
           else if (event.tareSucceeded) applyShotTareResult(event);
@@ -587,6 +595,46 @@ void processScaleWorkerEvents() {
         break;
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Keeping a scale in the right mode: the control task says when the machine is
+// free and what just happened. The worker reads, decides and changes.
+// ---------------------------------------------------------------------------
+struct ScaleModeWatch {
+  uint32_t placementId = 0;  // Newest cup already checked for.
+  bool shotRan = false;      // A shot or rinse ran since the last check.
+  bool machineOn = false;
+};
+ScaleModeWatch scaleModeWatch;
+
+void serviceScaleModeWatch(const ScaleLinkSnapshot &link, bool machineBusy, bool machineOn) {
+  ScaleModeWatch &watch = scaleModeWatch;
+  if (!runtimeConfig.manageScaleMode) {
+    watch = {};
+    publishScaleModePermission(ScaleModePermission::OFF);
+    return;
+  }
+  // Nothing left for anyone to do about that timer: Home stops asking.
+  if (takeScaleTimerRepaired() && !session.active) session.remoteTimerStuck = false;
+  watch.shotRan |= session.active || pendingFinalize.pending;
+  const bool allowed = scaleLinkAvailable(link) && !machineBusy && !session.active &&
+      !pendingFinalize.pending && idleTare.requestId == 0 && !cleaning.active() &&
+      !backflushActive(stopperState) && !maintenanceLease.active &&
+      machineRunState() == MachineRunState::IDLE;
+  if (allowed) {
+    const uint32_t placementId = cupPresencePlacementId();
+    if (watch.shotRan) {
+      requestScaleModeCheck(session.remoteTimerStuck ? ScaleModeTrigger::TIMER_NOT_RUN
+                                                     : ScaleModeTrigger::SHOT_ENDED);
+    } else if (placementId != watch.placementId && placementId != 0) {
+      requestScaleModeCheck(ScaleModeTrigger::CUP_PLACED);
+    } else if (machineOn && !watch.machineOn) {
+      requestScaleModeCheck(ScaleModeTrigger::MACHINE_ON);
+    }
+    watch = {.placementId = placementId, .machineOn = machineOn};
+  }
+  publishScaleModePermission(allowed ? ScaleModePermission::ALLOWED : ScaleModePermission::WAIT);
 }
 
 // ---------------------------------------------------------------------------

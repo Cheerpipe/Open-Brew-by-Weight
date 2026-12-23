@@ -144,15 +144,15 @@ struct ControlStatusFields : ScaleLinkMetrics {
   bool cycleStartedWithScale = false;
   bool cycleAutomaticBrew = false;
   bool cycleTimerOnly = false;
+  bool cycleExtractionExtended = false;
+  bool cycleSlowExtractionExtended = false;
+  bool cycleTargetReachedEarly = false;
   uint32_t cycleFirstDropMs = 0;
   uint32_t cycleRetareAtMs = 0;
   char cycleScaleName[SCALE_FRIENDLY_NAME_MAX_LEN + 1] = {};
   uint32_t cycleRetareFlowFirstDetectedAtMs = 0;
   uint32_t cycleStartedAtMs = 0;
   uint32_t cycleElapsedMs = 0;
-  bool cycleExtractionExtended = false;
-  bool cycleSlowExtractionExtended = false;
-  bool cycleTargetReachedEarly = false;
   float cycleActiveStopWeightG = 0.0f;
   uint32_t cycleExpectedEndMs = 0;  // Forecast cut on the shot clock; 0 = none.
   // SAP display forecast, smoothed by eta::smooth, on the shot clock; 0 = none.
@@ -188,6 +188,8 @@ struct ControlStatusFields : ScaleLinkMetrics {
   bool noScaleShotGuardHold = false;
   bool noScaleShotGuardScaleWasAvailable = false;
   uint32_t noScaleShotGuardCooldownRemainingMs = 0;
+  // Commands and modes of scaleModel, static in the library; null without any.
+  const ScaleCatalog *scaleCatalog = nullptr;
   bool cupStartGuardHold = false;
   MachineRunState machineRunState = MachineRunState::IDLE;
   bool machineStartAckPending = false;
@@ -206,6 +208,7 @@ struct ControlStatusFields : ScaleLinkMetrics {
   UsbSerialEnableSource usbSerialEnableSource = UsbSerialEnableSource::OFF;
   uint8_t bleScanIntensity = 0;
   bool bleScanEnabled = true;
+  bool scaleTimerStuck = false;  // Last start accepted, but the scale's timer never moved.
 };
 
 // The live or just-ended activity's curve (empty otherwise) and the drip
