@@ -1,94 +1,111 @@
 # Web UI screenshots
 
-These captures illustrate the layout in dark and light modes. They are historical examples,
-not a specification of current labels, defaults, build options or permissions.
-The current navigation uses a rounded header bar with icons and names, switches
-to names alone when space is limited, and uses a bottom icon bar on phone-width
-screens (up to 699 pixels wide), even when fewer menu items are visible. Wider
-screens also use the bottom bar if the names cannot fit; the captures below
-predate this layout.
-Home's old No-scale toggle has been replaced by the
-[mode-based policy](settings/no-scale-bbw.md). Use [first setup](GETTING_STARTED.md)
-and the settings guides for current actions.
+See what each page looks like before you install anything. The pictures come
+from a controller on a Linea Micra, running firmware 2.6.0 with a companion.
+They follow the light or dark theme of the device you're reading this on.
 
-## Dark mode
+The account, serial number, network and other private details are examples.
+Some pages look different on yours, because they only show what your machine
+and your settings use.
 
-### Home
+## Home
 
-Shot hero, presets and connection status. The captures predate the current
-Home, which shows the shot hero, presets and equipment; how a shot stops
-comes from the chosen preset, and the protections live in Settings. Remote
-actions depend
-on build policy and Admin unlock: the Actions panel is shown only when remote
-machine control is compiled in and Admin is unlocked.
+Your last shots, your presets and your equipment. See
+[first setup and daily use](GETTING_STARTED.md) for a tour.
 
-![Historical Home screen, taken before the shot hero replaced the last-shot panels](images/screenshot-home-dark.jpeg)
+<table>
+<tr>
+<td width="50%" valign="top"><b>Latest shot</b>: the time, the flow and the yield, over the graph of the shot.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-home-dark.jpeg"><img src="images/screenshot-home-light.jpeg" width="260" alt="Home with the machine turned off, a green card for a 31.9 second shot of 36 grams, and a cleaning reminder"></picture></td>
+<td width="50%" valign="top"><b>Presets and equipment</b>: choose what to brew, and check the machine, the scale and the cup.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-home-presets-dark.jpeg"><img src="images/screenshot-home-presets-light.jpeg" width="260" alt="Home scrolled to six presets with Double Adaptive selected, and the machine, scale and cup below"></picture></td>
+</tr>
+</table>
 
-### Settings
+On a tablet or computer, the menu moves to the top.
 
-The current page has two sections: **Presets**, saved with the selected
-preset, and **Shared settings**, which apply to every preset. The captures
-predate this layout and the old Brew / Machine and scale names. The physical
-switch group depends on the compiled paddle or momentary machine type.
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-home-wide-dark.jpeg"><img src="images/screenshot-home-wide-light.jpeg" width="720" alt="Home on a wide screen, with the menu as a bar of names under the logo"></picture>
 
-![Historical dark Settings screen](images/screenshot-settings-dark.jpeg)
+## Shots
 
-### Statistics
+How your shots are going, and every shot with its graph. See
+[shot history](features/shot-history.md).
 
-See [history](features/shot-history.md) for current eligibility, sorting,
-ratings and export behavior.
+<table>
+<tr>
+<td width="33%" valign="top"><b>Time</b>: how many shots were on recipe, and how much they vary.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-stats-dark.jpeg"><img src="images/screenshot-stats-light.jpeg" width="260" alt="Shots page with the average time and yield, and the Shot time and Shot consistency charts"></picture></td>
+<td width="33%" valign="top"><b>Accuracy</b>: how close each shot came to its target.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-stats-accuracy-dark.jpeg"><img src="images/screenshot-stats-accuracy-light.jpeg" width="260" alt="Recipe timing and Cut accuracy charts for the last ten shots"></picture></td>
+<td width="33%" valign="top"><b>One shot</b>: its figures, your rating and its graph.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-shot-dark.jpeg"><img src="images/screenshot-shot-light.jpeg" width="260" alt="Shot 165 with its details, rating stars and weight graph against the recipe"></picture></td>
+</tr>
+</table>
 
-![Historical dark Statistics screen](images/screenshot-stats-dark.jpeg)
+## History
 
-### Diagnostics
+Every time the machine ran, with shots and rinses in one list. See
+[activation history](features/activation-history.md).
 
-Technical status for problem reports. A single indicator does not establish
-safe actuation. Loop gap is the largest gap between loop starts in the last
-completed five-second window; its value and table breakdown update together
-when the next measurement is available. Loop max is the largest since its last
-**Reset**. The table breaks down the phases from each of those two events, even when the CPU
-profiler is stopped. Delay call measures the pause until the task resumes,
-including scheduling; loop dispatch measures the time from that return to the
-next loop start. Other timing covers the remaining work outside the listed
-phases. The figures may differ slightly from the rounded gap above. Select
-**Reset** beside Loop max to begin a new maximum
-measurement. In Date and time, **Last sync** shows the local date and time of
-the most recent successful NTP sync, including while the device is retrying.
-The current interface also shows the saved time zone and its applied UTC offset
-on separate rows. This historical screenshot predates those rows.
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-history-dark.jpeg"><img src="images/screenshot-history-light.jpeg" width="260" alt="History grouped by day, listing rinses, shots and power on entries with their duration"></picture>
 
-![Historical dark Diagnostics screen](images/screenshot-diagnostic-dark.jpeg)
+## Settings
 
-### Admin
+What each preset does, and the settings all presets share. See
+[presets](features/presets.md) and the [settings guides](README.md#settings).
 
-Administration panel for Web UI access and the controller password, Wi-Fi, OTA,
-and factory reset.
+<table>
+<tr>
+<td width="50%" valign="top"><b>Your presets</b>: tap one to use it and review it.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-settings-dark.jpeg"><img src="images/screenshot-settings-light.jpeg" width="260" alt="Settings with the list of presets, each with its dose, yield, ratio and time"></picture></td>
+<td width="50%" valign="top"><b>One preset</b>: the graph shows when a shot will stop.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-settings-preset-dark.jpeg"><img src="images/screenshot-settings-preset-light.jpeg" width="260" alt="Graph of how the preset stops a shot, above its recipe, machine, fast shots, slow shots, time limits and drip compensation"></picture></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>La Marzocco Cloud</b>: your account and what the controller does with it.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-settings-la-marzocco-dark.jpeg"><img src="images/screenshot-settings-la-marzocco-light.jpeg" width="260" alt="La Marzocco Cloud settings with the account, the selected machine and the machine power options"></picture></td>
+<td width="50%" valign="top"><b>Shared settings</b>: these stay the same whichever preset you use.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-settings-shared-dark.jpeg"><img src="images/screenshot-settings-shared-light.jpeg" width="260" alt="Shared settings list, from Paddle and Quick rinse to Alerts and This device"></picture></td>
+</tr>
+</table>
 
-![Historical dark Admin screen](images/screenshot-admin-dark.jpeg)
+## Diagnostic
 
-## Light mode
+Readings and the log, for when something isn't working. Start with
+[troubleshooting](FAQ.md). The loop timings under **Misc** are explained in
+[Schedulability](SCHEDULABILITY.md).
 
-The same documented controls apply in light mode.
+<table>
+<tr>
+<td width="50%" valign="top"><b>Readings</b>: open only the sections you need.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-diagnostic-dark.jpeg"><img src="images/screenshot-diagnostic-light.jpeg" width="260" alt="Diagnostic page with the States and Machine I/O sections open"></picture></td>
+<td width="50%" valign="top"><b>Log</b>: search it, copy it or export it.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-diagnostic-log-dark.jpeg"><img src="images/screenshot-diagnostic-log-light.jpeg" width="260" alt="Diagnostic log with level and subsystem filters, a search box and recent lines"></picture></td>
+</tr>
+</table>
 
-### Home
+## Admin
 
-![Historical light Home screen](images/screenshot-home-light.jpeg)
+Your network, password, updates and integrations. You need the controller
+password to open it. See [Wi-Fi](settings/wifi.md),
+[Web UI access](settings/web-access.md) and
+[the companion](features/companion.md).
 
-### Settings
+<table>
+<tr>
+<td width="33%" valign="top"><b>All sections</b>: each row shows how it is set now.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-admin-dark.jpeg"><img src="images/screenshot-admin-light.jpeg" width="260" alt="Unlocked Admin page listing its sections, from Firmware to the histories"></picture></td>
+<td width="33%" valign="top"><b>Network</b>: change the Wi-Fi network or the controller name.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-admin-network-dark.jpeg"><img src="images/screenshot-admin-network-light.jpeg" width="260" alt="Network section with the controller name, the network and the IP mode"></picture></td>
+<td width="33%" valign="top"><b>Companion</b>: choose what goes through the companion.<br><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/screenshot-admin-companion-dark.jpeg"><img src="images/screenshot-admin-companion-light.jpeg" width="260" alt="Companion section with the connection state and a switch for each option"></picture></td>
+</tr>
+</table>
 
-![Historical light Settings screen](images/screenshot-settings-light.jpeg)
+## First setup
 
-### Statistics
-
-![Historical light Statistics screen](images/screenshot-stats-light.jpeg)
-
-### Diagnostics
-
-![Historical light Diagnostics screen](images/screenshot-diagnostic-light.jpeg)
-
-### Admin
-
-![Historical light Admin screen](images/screenshot-admin-light.jpeg)
+The screens you see the first time are in the
+[Quickstart](QUICKSTART.md#5-connect-it-to-your-wi-fi).
 
 ## Project banners
 
