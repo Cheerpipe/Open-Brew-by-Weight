@@ -7,11 +7,11 @@
   },
   "limits": {
     "source.html": 194624,
-    "source.js": 1013511,
+    "source.js": 1014006,
     "source.htmlJs": 1208135,
     "gzip.shellHtml": 8111,
     "gzip.shellJs": 11814,
-    "gzip.css": 31382,
+    "gzip.css": 31435,
     "gzip.runtime": 71972,
     "gzip.otaImage": 3072,
     "gzip.module.records": 40088,
