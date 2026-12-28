@@ -4,7 +4,7 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
-## Unreleased
+## 2.7.0 — 2026-12-28
 
 - **Home warns you before the preset changes:** if you chose a preset to load
   when the scale connects, its row on Home now names the one it will replace,
