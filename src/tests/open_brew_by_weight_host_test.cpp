@@ -8043,7 +8043,7 @@ void r23e_crash_test_restart_waits_for_its_audit_record() {
   runLoopAfter(1);
   CHECK(maintenanceLease.active);
   CHECK(crashTestTake() == CrashTestMode::HARDWARE_WATCHDOG);
-  CHECK(crashTestArmed() == CrashTestMode::NONE);
+  CHECK(crashTestTake() == CrashTestMode::NONE);
 }
 
 // The records behind a restart (here an update's) reach flash before the lease

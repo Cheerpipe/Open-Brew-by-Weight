@@ -83,11 +83,8 @@ constexpr uint32_t WALL_CLOCK_RESUME_MIN_UTC = 1700000000U;
 
 class WallClock {
  public:
+#if defined(OPEN_BREW_BY_WEIGHT_HOST_TEST)
   void reset(TimeSyncState state = TimeSyncState::OFF) {
-#if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && \
-    !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
-    portENTER_CRITICAL(&mux_);
-#endif
     state_ = state;
     anchorUtcSec_ = lastSyncUtcSec_ = 0;
     anchorMonotonicMs_ = 0;
@@ -96,11 +93,8 @@ class WallClock {
     consecutiveFailures_ = 0;
     activeServer_[0] = '\0';
     pendingSync_ = false;
-#if !defined(OPEN_BREW_BY_WEIGHT_HOST_TEST) && \
-    !defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
-    portEXIT_CRITICAL(&mux_);
-#endif
   }
+#endif
 
   // A software, panic or watchdog reset keeps the RTC clock NTP last set:
   // start from it, reading as stale, so NTP replaces it at its first chance.

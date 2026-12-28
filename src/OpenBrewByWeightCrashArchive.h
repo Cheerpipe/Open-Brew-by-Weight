@@ -184,7 +184,6 @@ inline bool crashTestArm(CrashTestMode mode) {
   return mode != CrashTestMode::NONE &&
          g_crashTestMode.compare_exchange_strong(none, static_cast<uint8_t>(mode));
 }
-inline CrashTestMode crashTestArmed() { return static_cast<CrashTestMode>(g_crashTestMode.load()); }
 inline CrashTestMode crashTestTake() { return static_cast<CrashTestMode>(g_crashTestMode.exchange(0)); }
 // Returns only for NONE.
 void crashTestRun(CrashTestMode mode);
