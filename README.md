@@ -29,8 +29,7 @@ it's there.
 **Love the details? They're all there when you want them:**
 
 - **Presets** for each coffee, with their own dose, yield and time.
-- **A live timer** on your phone or tablet, usually less than a tenth of a second
-  behind the machine.
+- **A live timer** on your phone or tablet that follows the shot in real time.
 - **Statistics** that show how consistent your shots are.
 - **Your data where you want it**, from Home Assistant and Beanconqueror to
   Visualizer.coffee.
