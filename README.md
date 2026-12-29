@@ -17,10 +17,25 @@ have.
 - ↩️ **Fully reversible!** On the Linea Micra you don't cut a single factory wire,
   so you can take it all out again.
 
-You start the shot with your machine's own paddle or brew button. A small
-controller inside the machine reads your Bluetooth scale and stops the shot at
-your target yield. It learns how much coffee still drips after the stop and
-allows for it in your next shots.
+**Make coffee the way you always do, only better.** Once it's set up, there's no
+app to open, no screen to tap and nothing to adjust before each shot. Turn on your
+scale, place your cup and use your machine's own paddle or brew button.
+
+A small controller hidden inside the machine reads your Bluetooth scale and stops
+the shot at your target yield. It learns how much coffee still drips after the
+stop and allows for it in your next shots. You won't see it, and you can forget
+it's there.
+
+**Love the details? They're all there when you want them:**
+
+- **Presets** for each coffee, with their own dose, yield and time.
+- **A live timer** on your phone or tablet, usually less than a tenth of a second
+  behind the machine.
+- **Statistics** that show how consistent your shots are.
+- **Your data where you want it**, from Home Assistant and Beanconqueror to
+  Visualizer.coffee.
+- **Fine control over the math**, such as the drip correction, how fast it learns
+  and what happens when a shot runs fast or slow.
 
 This is a do-it-yourself project, so you need the skills to wire a controller
 inside your machine.
