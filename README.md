@@ -10,14 +10,20 @@
 Stop every espresso shot at the weight you want, on the machine you already
 have.
 
+- 🔓 **Open source forever.** The code is free to use, change and share.
+- 💸 **Dirt cheap.** About US$30 in parts, plus a Bluetooth scale.
+- 🎯 **Insanely precise.** Set your yield to a tenth of a gram, and it learns from
+  your shots to land closer.
+- ↩️ **Fully reversible!** On the Linea Micra you don't cut a single factory wire,
+  so you can take it all out again.
+
 You start the shot with your machine's own paddle or brew button. A small
 controller inside the machine reads your Bluetooth scale and stops the shot at
 your target yield. It learns how much coffee still drips after the stop and
 allows for it in your next shots.
 
-Open Brew by Weight is free, open-source and do-it-yourself. You need about
-US$30 in parts, a Bluetooth scale, and the skills to wire a controller inside
-your machine.
+This is a do-it-yourself project, so you need the skills to wire a controller
+inside your machine.
 
 > [!WARNING]
 > **You'll work next to mains voltage, hot water, steam and a pressurized
