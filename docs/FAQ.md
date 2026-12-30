@@ -351,11 +351,13 @@ proof of electrical or behavioral compatibility.
 
 In theory, yes, and there are already
 [experimental builds](BUILD_PROFILES.md#experimental-builds-linea-mini-r-and-linea-mini)
-for both. They are untested: the author has neither machine, has no wiring
-diagrams to connect the controller to them, and does not know whether their
-paddle behaves exactly like the Linea Micra's. Treat them as a starting point
-for your own investigation, at your own risk; reports of what you find are
+for both. They're untested, because the author has neither machine. There's no wiring
+diagram for them, and nobody knows yet if their paddle behaves exactly like the Linea
+Micra's. If you try one you do it at your own risk, and reports of what you find are
 welcome.
+
+Each release has the Linea Mini R firmware ready to download, with **UNTESTED** in the
+file name. For the Linea Mini you have to build it yourself.
 
 ### What happens to my Linea Micra when the internet is down?
 

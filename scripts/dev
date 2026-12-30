@@ -84,7 +84,7 @@ BUILD_PROFILES = (
 )
 # Buildable pairs not yet validated on a machine. No gate builds them unless
 # asked with --experimental-pairs, so everyday validation does not pay for
-# them; they carry no release baseline.
+# them; they carry no release baseline. A release marks their files UNTESTED.
 EXPERIMENTAL_BUILD_PROFILES = (
     ("esp32-s3-relay-x1-speaker", "la-marzocco-linea-mini"),
     ("esp32-s3-relay-x1-speaker", "la-marzocco-linea-mini-r"),
@@ -1033,7 +1033,9 @@ def main() -> int:
             confirmed, args = extract_switch(args, "--confirm")
             return execute(command, "R2", [("release", [
                 "./scripts/internal/release", *args, *(["--confirm"] if confirmed else [])])],
-                verbosity, ["Attach the HIL evidence of this release"] if confirmed else [])
+                verbosity, ["Attach the HIL evidence of this release"] if confirmed else [],
+                env_extra={"OPENBREWBYWEIGHT_UNTESTED_MACHINES": " ".join(
+                    machine for _, machine in EXPERIMENTAL_BUILD_PROFILES)})
 
         if verb == "budget":
             run_id, rest = extract_option(args[1:], "--from")

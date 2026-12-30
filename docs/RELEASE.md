@@ -9,10 +9,11 @@ Use this list to publish a firmware version. It assumes the
    version (OTA refuses older images), and add its entry to
    [CHANGELOG](../CHANGELOG.md), turning the `Unreleased` section, if any,
    into that entry. Commit both.
-3. Run `./scripts/dev validate --risk R3`. It builds the development and the
-   release image of every official pair and checks each against its size
-   baseline.
-4. Run `./scripts/dev quality` on the same clean tree. It adds the full
+3. Run `./scripts/dev validate --risk R3 --experimental-pairs`. It builds the
+   development and the release image of every official pair, checks each
+   against its size baseline, and builds the experimental pairs too, because
+   the release publishes the Linea Mini R.
+4. Run `./scripts/dev quality --experimental-pairs` on the same clean tree. It adds the full
    Cppcheck, dead-code and preview checks and is the only gate that fails on
    a size overrun. If its only failed check is `budget-verdict` and the
    growth is reviewed, accept it with `./scripts/dev budget update --from
@@ -27,7 +28,8 @@ Use this list to publish a firmware version. It assumes the
    files first:
 
    ```sh
-   ./scripts/dev release --machine la-marzocco-linea-micra --machine rancilio-silvia-pro-x
+   ./scripts/dev release --machine la-marzocco-linea-micra \
+     --machine rancilio-silvia-pro-x --machine la-marzocco-linea-mini-r
    ```
 
    It refuses to run unless `main` is clean, untracked files included, and
@@ -46,6 +48,13 @@ Use this list to publish a firmware version. It assumes the
      initial OTA metadata and application);
    - `SHA256SUMS.txt` for every file, and `notes.md` with the CHANGELOG entry
      and its links pinned to the tag.
+
+   Every release includes the Linea Mini R, but not the Linea Mini. Machines
+   in `EXPERIMENTAL_BUILD_PROFILES` of `scripts/dev` get `-UNTESTED` after the
+   machine in each file name, as in `…--la-marzocco-linea-mini-r-UNTESTED-ota.bin`,
+   and `notes.md` ends with a warning that names them. The command adds both by
+   itself. Take a machine off that list only after it has been validated on a
+   real one.
 
    The matching `.elf` for crash analysis stays in
    `artifacts/firmware/<hardware>--<machine>/<ELF SHA>/`. Remote machine

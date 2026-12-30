@@ -79,8 +79,7 @@ You need no cable, tools or compiling:
    | Your machine | The file name contains |
    | --- | --- |
    | La Marzocco Linea Micra | `esp32-s3-relay-x1-speaker--la-marzocco-linea-micra` |
-   | La Marzocco Linea Mini (experimental) | `esp32-s3-relay-x1-speaker--la-marzocco-linea-mini`, **not** followed by `-r` |
-   | La Marzocco Linea Mini R (experimental) | `esp32-s3-relay-x1-speaker--la-marzocco-linea-mini-r` |
+   | La Marzocco Linea Mini R (untested) | `esp32-s3-relay-x1-speaker--la-marzocco-linea-mini-r-UNTESTED` |
    | Rancilio Silvia Pro X with a reed switch | `esp32-s3-relay-x1-speaker-reed--rancilio-silvia-pro-x-reed` |
    | Rancilio Silvia Pro X without a reed switch | `esp32-s3-relay-x1-speaker--rancilio-silvia-pro-x` |
 
@@ -98,9 +97,13 @@ You need no cable, tools or compiling:
 > Use only the file for your machine. Firmware for another machine drives the
 > relay differently.
 
-[Experimental builds](BUILD_PROFILES.md) have not been checked on a real
-machine. If the newest release has no file for your machine, that version is not
-available ready-made. Use an older release that has one, or
+A file with **UNTESTED** in its name has never been tried on a real machine, and
+it may not work. Read
+[Experimental builds](BUILD_PROFILES.md#experimental-builds-linea-mini-r-and-linea-mini)
+before you install one. The Linea Mini R file isn't for the Linea Mini, which has
+no ready-made file.
+
+If the newest release has no file for your machine, use an older one that does or
 [build it yourself](BUILD.md).
 
 ## 2. Check the download

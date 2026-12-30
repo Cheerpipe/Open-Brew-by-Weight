@@ -32,6 +32,12 @@ done
   exit 2
 }
 
+# scripts/dev names the experimental machines: their files say UNTESTED.
+[[ -n "${OPENBREWBYWEIGHT_UNTESTED_MACHINES:-}" ]] || {
+  echo 'run ./scripts/dev release, which names the untested machines' >&2
+  exit 2
+}
+
 version="$(tr -d '[:space:]' <VERSION)"
 tag="v$version"
 upstream="$(git rev-parse --abbrev-ref --symbolic-full-name 'main@{upstream}')"
@@ -65,6 +71,7 @@ obbw_idf_source >/dev/null
 out="artifacts/release/$tag"
 rm -rf "$out"
 mkdir -p "$out"
+untested=""
 for machine in "${machines[@]}"; do
   hardware="$(python3 scripts/resolve_build_profiles.py --list | awk -v m="$machine" \
     '$1 == m { found = 1; next } found && /compatible hardware:/ { print $3; exit }')"
@@ -89,6 +96,11 @@ for machine in "${machines[@]}"; do
     exit 1
   }
   name="$out/openbrewbyweight-$version-$variant"
+  if [[ " $OPENBREWBYWEIGHT_UNTESTED_MACHINES " == *" $machine "* ]]; then
+    name+="-UNTESTED"
+    untested+="${untested:+, }$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["display_name"])' \
+      "config/machines/$machine.json")"
+  fi
   cp "$build/openbrewbyweight.bin" "$name-ota.bin"
   cp "$identity" "$name-ota.identity.json"
   (cd "$build" && esptool --chip esp32s3 merge-bin --output "$ROOT/$name-full.bin" @flash_args >/dev/null)
@@ -96,8 +108,20 @@ done
 (cd "$out" && shasum -a 256 openbrewbyweight-* >SHA256SUMS.txt)
 
 base="https://github.com/$repo/blob/$tag/"
-awk -v v="$version" '$0 ~ "^## " v " " { on = 1; next } on && /^## / { exit } on' CHANGELOG.md |
-  sed -E "s#\]\((docs/|[A-Z_]+\.md)#](${base}\1#g" >"$out/notes.md"
+{
+  awk -v v="$version" '$0 ~ "^## " v " " { on = 1; next } on && /^## / { exit } on' CHANGELOG.md |
+    sed -E "s#\]\((docs/|[A-Z_]+\.md)#](${base}\1#g"
+  # Last, so it sits right above the files to download.
+  [[ -z "$untested" ]] || cat <<EOF
+
+> [!WARNING]
+> **UNTESTED: $untested.** The files with UNTESTED in their name have never been tried
+> on a real machine, and they may not work. There's no wiring guide or support for them
+> yet, so you install them at your own risk. Read
+> [Experimental builds](${base}docs/BUILD_PROFILES.md#experimental-builds-linea-mini-r-and-linea-mini)
+> first.
+EOF
+} >"$out/notes.md"
 
 ls -1 "$out"
 if [[ "$confirm" != 1 ]]; then

@@ -10,6 +10,11 @@ Web UI footer.
   diagnostic data, the log history or the crash records, the Web UI tells you what
   private data the file can include, so you can check it before you share it. It also
   reminds you when you copy the log or a section of Diagnostic.
+- **Linea Mini R firmware to download, UNTESTED:** each release now includes it, but
+  nobody has tried it on a real machine and it may not work. There's no wiring guide or
+  support for it yet. Read
+  [Experimental builds](docs/BUILD_PROFILES.md#experimental-builds-linea-mini-r-and-linea-mini)
+  before you install it.
 
 ## 2.8.1 — 2026-12-30
 
