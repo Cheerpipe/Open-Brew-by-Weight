@@ -536,7 +536,229 @@ void testBootAndCrashRecordDetail() {
   assert(auditWorthy(debugCodeDefaultLevel(DebugCode::CRASH_TEST), DebugCode::CRASH_TEST));
 }
 
+static size_t signalChanges(LinkSignalTracker &tracker, uint32_t &nowMs, uint32_t seconds,
+                            int8_t even, int8_t odd) {
+  size_t changes = 0;
+  for (uint32_t i = 0; i < seconds; ++i) {
+    nowMs += 1000;
+    if (tracker.sample(i % 2 == 0 ? even : odd, nowMs) != LinkSignalChange::NONE) ++changes;
+  }
+  return changes;
+}
+
+// A signal idling around the threshold leaves one record at most, whatever
+// the clock does; only a real recovery and the report interval allow more.
+static void testLinkSignalTracker() {
+  // Starts shortly before millis() wraps.
+  uint32_t now = UINT32_MAX - 20000;
+  LinkSignalTracker tracker;
+  tracker.begin(now);
+  assert(signalChanges(tracker, now, 3600, -79, -80) <= 1);
+  assert(signalChanges(tracker, now, 3600, -79, -81) <= 1);
+  assert(tracker.min() == -81 && tracker.ageSeconds(now) == 7200);
+  assert(tracker.mean() == -79 || tracker.mean() == -80);
+
+  // Weak from the start: silent while the link settles, then one record.
+  LinkSignalTracker weak;
+  weak.begin(now);
+  assert(signalChanges(weak, now, 14, -89, -89) == 0);
+  now += 1000;
+  assert(weak.sample(-89, now) == LinkSignalChange::WEAK);
+  assert(weak.average() == -89 && weak.last() == -89);
+  assert(signalChanges(weak, now, 600, -89, -89) == 0);
+  assert(weak.weakSeconds() == 600);
+  // -76 is better, not recovered; -60 is, and says how long it was weak.
+  assert(signalChanges(weak, now, 120, -76, -76) == 0);
+  LinkSignalChange change = LinkSignalChange::NONE;
+  while (change == LinkSignalChange::NONE) change = weak.sample(-60, now += 1000);
+  assert(change == LinkSignalChange::RECOVERED);
+  assert(weak.weakSpellSeconds() >= 720 && weak.weakSpellSeconds() < 730);
+  assert(weak.average() >= LINK_SIGNAL_RECOVERED_DBM && weak.min() == -89);
+  // One bad reading does not move the average far enough.
+  assert(signalChanges(weak, now, 60, -60, -60) == 0);
+  now += 1000;
+  assert(weak.sample(-95, now) == LinkSignalChange::NONE);
+
+  // Two spells inside the report interval are counted, not logged, and the
+  // next record carries them.
+  LinkSignalTracker busy;
+  busy.begin(now);
+  assert(signalChanges(busy, now, 30, -90, -90) == 1);
+  assert(signalChanges(busy, now, 60, -50, -50) == 1);
+  for (int spell = 0; spell < 2; ++spell) {
+    assert(signalChanges(busy, now, 60, -90, -90) == 0);
+    assert(signalChanges(busy, now, 60, -50, -50) == 0);
+  }
+  // A link that drops while weak keeps both the interval and the count.
+  assert(signalChanges(busy, now, 60, -90, -90) == 0);
+  busy.begin(now);
+  assert(signalChanges(busy, now, 60, -90, -90) == 0);
+  assert(signalChanges(busy, now, 600, -90, -90) == 1);
+  const uint8_t mac[6] = {1, 2, 3, 4, 5, 6};
+  assert(busy.takeReport(mac, 6).unreported == 3);
+  assert(busy.takeReport(mac, 6).unreported == 0);
+}
+
+static void checkLinkRecord(DebugCode code, int32_t argument1, int32_t argument2,
+                            const uint8_t *extension, const char *expected) {
+  AuditRecord record;
+  record.code = static_cast<uint8_t>(code);
+  record.argument1 = argument1;
+  record.argument2 = argument2;
+  memcpy(record.extension, extension, sizeof(record.extension));
+  char detail[AUDIT_DETAIL_BYTES];
+  formatAuditRecordDetail(record, detail, sizeof(detail));
+  if (strcmp(detail, expected) != 0) printf("got:  %s\nwant: %s\n", detail, expected);
+  assert(strcmp(detail, expected) == 0);
+}
+
+// Every link layout survives the round trip and reads as one sentence.
+static void testLinkRecords() {
+  const uint8_t mac[6] = {0x92, 0x83, 0xC4, 0xAA, 0x32, 0xCA};
+  uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
+
+  WifiJoinAudit join;
+  snprintf(join.ssid, sizeof(join.ssid), "%s", "My Network");
+  join.security = 3;
+  join.mode = 3;
+  join.offlineS = 3;
+  encodeWifiJoinAudit(join, extension);
+  const StaJoinArguments ap = packStaJoin(mac, 6, -89);
+  checkLinkRecord(DebugCode::STA_CONNECTED, ap.argument1, ap.argument2, extension,
+                  "Wi-Fi joined ch 6 92:83:C4:AA:32:CA at -89 dBm, \"My Network\", WPA2, 11n, "
+                  "after 3s offline");
+  assert(wifiJoinOffline(false, 0, 9000) == WIFI_JOIN_AFTER_BOOT);
+  assert(wifiJoinOffline(true, 0, 9000) == WIFI_JOIN_AFTER_REQUEST);
+  assert(wifiJoinOffline(true, UINT32_MAX - 999, 2000) == 3);
+  assert(wifiJoinOffline(true, 1, 86400000) == WIFI_JOIN_AFTER_REQUEST - 1);
+  // A 32-byte name keeps its last byte, and an unprintable one is not raw.
+  memset(join.ssid, 'x', 31);
+  join.ssid[31] = '\xc3';
+  join.security = 99;
+  join.mode = 0;
+  join.offlineS = WIFI_JOIN_AFTER_BOOT;
+  encodeWifiJoinAudit(join, extension);
+  checkLinkRecord(DebugCode::STA_CONNECTED, ap.argument1, ap.argument2, extension,
+                  "Wi-Fi joined ch 6 92:83:C4:AA:32:CA at -89 dBm, "
+                  "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx?\", security 99, after boot");
+
+  WifiLossAudit loss;
+  memcpy(loss.bssid, mac, sizeof(mac));
+  loss.channel = 6;
+  loss.rssiMin = -91;
+  loss.rssiMean = -78;
+  loss.joinedS = 100000;
+  loss.weakS = 61;
+  memset(extension, 0, sizeof(extension));
+  encodeWifiLossAudit(loss, extension);
+  checkLinkRecord(DebugCode::STA_FAILED, 5, packStaDisconnectDetail(200, -91), extension,
+                  "station connection failed: connection lost (status 5) reason=200 beacon "
+                  "timeout rssi=-91 dBm, ch 6 92:83:C4:AA:32:CA, joined for 27h 46m 40s, "
+                  "min -91 avg -78 dBm, weak for 1m 1s");
+
+  ScaleConnectAudit linked;
+  memcpy(linked.mac, mac, sizeof(mac));
+  snprintf(linked.name, sizeof(linked.name), "%s", "BOOKOO_SC 715097");
+  linked.rssi = -61;
+  linked.readyMs = 2640;
+  linked.failedTries = 1;
+  linked.intensity = static_cast<uint8_t>(BleScanIntensity::BALANCED);
+  linked.intervalUnits = 24;
+  memset(extension, 0, sizeof(extension));
+  encodeScaleConnectAudit(linked, extension);
+  checkLinkRecord(DebugCode::SCALE_CONNECTED, 3, 27, extension,
+                  "scale connected #3: BOOKOO_SC 715097 92:83:C4:AA:32:CA, -61 dBm, ready in 2.6 s, "
+                  "1 failed try, away 27s, link 30 ms, balanced search");
+  linked = ScaleConnectAudit{};
+  encodeScaleConnectAudit(linked, extension);
+  checkLinkRecord(DebugCode::SCALE_CONNECTED, 1, -1, extension,
+                  "scale connected #1: (unknown) 00:00:00:00:00:00, balanced search");
+
+  ScaleDisconnectAudit dropped;
+  memcpy(dropped.mac, mac, sizeof(mac));
+  dropped.linkedS = 72;
+  dropped.rssiLast = -70;
+  dropped.rssiMin = -84;
+  dropped.rssiMean = -66;
+  dropped.weakS = 5;
+  dropped.batteryPct = 80;
+  dropped.longestGapMs = 1250;
+  dropped.gaps = 2;
+  dropped.rejectedPackets = 1;
+  dropped.command = 3;
+  dropped.commandMs = 40;
+  dropped.duringShot = 1;
+  memset(extension, 0, sizeof(extension));
+  encodeScaleDisconnectAudit(dropped, extension);
+  ScaleBleDiagnostics link;
+  link.disconnectOrigin = ScaleBleDisconnectOrigin::Gap;
+  link.disconnectStatus = 0x200 + 0x13;
+  const int32_t reason = 9;  // ScaleDisconnectReason::REMOTE_DISCONNECTED
+  checkLinkRecord(DebugCode::SCALE_DISCONNECTED, reason, packScaleDisconnect(link, false), extension,
+                  "scale disconnected: the scale ended it (0x13), linked for 1m 12s, during a shot, "
+                  "92:83:C4:AA:32:CA, signal -70 min -84 avg -66 dBm, weak for 5s, battery 80%, "
+                  "2 weight gaps up to 1250 ms, 1 rejected packet, 40 ms into reset_timer");
+
+  // Each cause in words; the order to turn off wins, and the client's own
+  // reasons keep their name. A record from before has no cause to add.
+  DebugEvent event;
+  event.code = DebugCode::SCALE_DISCONNECTED;
+  event.argument1 = reason;
+  char text[128];
+  const auto headline = [&](int32_t status, bool poweredOff) {
+    link.disconnectStatus = status;
+    event.argument2 = packScaleDisconnect(link, poweredOff);
+    formatLifecycleDebugMessage(event, text, sizeof(text));
+    return static_cast<const char *>(text);
+  };
+  assert(strcmp(headline(0x08, false), "scale disconnected: signal lost (0x08)") == 0);
+  assert(strcmp(headline(0x215, false), "scale disconnected: the scale powered off (0x15)") == 0);
+  assert(strcmp(headline(0x16, false), "scale disconnected: the controller ended it (0x16)") == 0);
+  assert(strcmp(headline(0x3E, false),
+                "scale disconnected: the connection never settled (0x3E)") == 0);
+  assert(strcmp(headline(0x13, true),
+                "scale disconnected: the controller turned it off (0x13)") == 0);
+  assert(strcmp(headline(0x2A, false), "scale disconnected: remote disconnected (0x2A)") == 0);
+  link.disconnectOrigin = ScaleBleDisconnectOrigin::Local;
+  event.argument1 = 11;  // ScaleDisconnectReason::PACKET_TIMEOUT
+  assert(strcmp(headline(0, false), "scale disconnected: packet timeout") == 0);
+  assert(strcmp(headline(0x213, false), "scale disconnected: packet timeout (0x213)") == 0);
+  event.argument1 = reason;
+  event.argument2 = 0;
+  formatLifecycleDebugMessage(event, text, sizeof(text));
+  assert(strcmp(text, "scale disconnected: remote disconnected") == 0);
+
+  LinkSignalAudit signal;
+  memcpy(signal.mac, mac, sizeof(mac));
+  signal.channel = 6;
+  signal.rssiMin = -91;
+  signal.unreported = 2;
+  memset(extension, 0, sizeof(extension));
+  encodeLinkSignalAudit(signal, extension);
+  checkLinkRecord(DebugCode::LINK_SIGNAL_WEAK, packLinkSignal(DiagnosticLink::WIFI, -81, -84), 0,
+                  extension, "Wi-Fi signal weak: average -81 dBm, last -84, min -91, ch 6 "
+                             "92:83:C4:AA:32:CA, 2 weak spells not logged");
+  signal.channel = 0;
+  signal.unreported = 0;
+  encodeLinkSignalAudit(signal, extension);
+  checkLinkRecord(DebugCode::LINK_SIGNAL_RECOVERED, packLinkSignal(DiagnosticLink::SCALE, -74, -70),
+                  730, extension, "Scale signal recovered: average -74 dBm, last -70, weak for "
+                                  "12m 10s, min -91, 92:83:C4:AA:32:CA");
+
+  // Whatever flash holds, the longest text fits the log's working buffer.
+  for (uint8_t layout = AUDIT_LAYOUT_WIFI_JOIN; layout <= AUDIT_LAYOUT_LINK_SIGNAL; ++layout) {
+    memset(extension, 0xFE, sizeof(extension));
+    extension[0] = layout;
+    char longest[AUDIT_DETAIL_BYTES] = {};
+    size_t used = 0;
+    assert(formatLinkAuditExtension(extension, INT32_MAX, longest, sizeof(longest), used));
+    assert(used == strlen(longest) && used < 300);
+  }
+}
+
 int main() {
+  testLinkSignalTracker();
+  testLinkRecords();
   testClassification();
   testLatchCaptureAndPaging();
   testExcerptTruncation();

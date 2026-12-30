@@ -764,6 +764,8 @@ class EspressoScaleBLE {
   }
   ScaleBleDiagnostics diagnostics() const { return bleDiagnostics; }
   ScaleBleDiagnostics bleDiagnostics = {};
+  ScaleBleBackendHealth backendHealth() const { return health; }
+  ScaleBleBackendHealth health = {};
   const char* lastDisconnectReasonName() const {
     switch (disconnectReason) {
       case ScaleDisconnectReason::NONE: return "none";

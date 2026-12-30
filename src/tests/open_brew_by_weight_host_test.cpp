@@ -2747,6 +2747,75 @@ void r12d_scale_signal_level_keeps_hysteresis_across_publishes() {
   CHECK(level(-57, 6000) == 3);
 }
 
+// Every scale session leaves a record of its start and of its end, and what the
+// audit keeps can also be read in the log, whatever its length.
+void r12g_scale_session_records_its_start_and_end() {
+  resetHarness(false, false);
+  debugLog.clear();
+  auditLog.clear();
+  // Only the first failure of a streak reaches the audit; the log keeps all.
+  scale.disconnectReason = ScaleDisconnectReason::CONNECT_FAILED;
+  logScaleConnectFailed(4);
+  logScaleConnectFailed(4);
+  scale.linkRssiValue = -88;
+  scale.health.lastAdvertisementToReadyMs = 2600;
+  noteScaleLinkParams(24, 0);
+  setScaleConnected(true);
+  const uint32_t connectedAtMs = hostMillis;
+  while (hostMillis - connectedAtMs < 75000) {
+    hostMillis += 1000;
+    serviceScaleLinkRssi(hostMillis);
+  }
+  scale.rejectedPackets = 2;
+  scale.disconnectReason = ScaleDisconnectReason::REMOTE_DISCONNECTED;
+  scale.bleDiagnostics.disconnectOrigin = ScaleBleDisconnectOrigin::Gap;
+  scale.bleDiagnostics.disconnectStatus = 0x213;
+  outboundShotActive = true;
+  setScaleConnected(false);
+  outboundShotActive = false;
+
+  AuditRecord records[AUDIT_RECORD_CAPACITY];
+  const size_t audited = copyAuditEvents(0, records, AUDIT_RECORD_CAPACITY, nullptr);
+  DebugEvent events[DEBUG_EVENT_CAPACITY] = {};
+  const size_t logged = copyDebugEvents(0, events, DEBUG_EVENT_CAPACITY);
+  std::string log;
+  size_t failures = 0;
+  for (size_t i = 0; i < logged; ++i) {
+    char text[DEBUG_EVENT_TEXT_CAPACITY];
+    formatDebugEventMessage(events[i], text, sizeof(text), FW_VERSION);
+    CHECK(strlen(text) < sizeof(text) - 1);
+    if (strncmp(text, "... ", 4) == 0) log.pop_back(), log += ", " + std::string(text + 4) + "\n";
+    else log += std::string(text) + "\n";
+    if (events[i].code == DebugCode::SCALE_CONNECT_FAILED) ++failures;
+  }
+  CHECK(failures == 2);
+  std::vector<std::string> audit;
+  for (size_t i = 0; i < audited; ++i) {
+    char text[AUDIT_DETAIL_BYTES];
+    formatAuditRecordDetail(records[i], text, sizeof(text));
+    CHECK(log.find(text) != std::string::npos);
+    audit.push_back(text);
+  }
+  CHECK(audit.size() == 4);
+  CHECK(audit[0] == "scale connect failed: connect failed (step=connect)");
+  CHECK(audit[1].find(": BOOKOO 01:02:03:04:05:06, -88 dBm, ready in 2.6 s, 2 failed tries, "
+                      "link 30 ms, balanced search") != std::string::npos);
+  CHECK(audit[2] == "Scale signal weak: average -88 dBm, last -88, min -88, 01:02:03:04:05:06");
+  CHECK(audit[3] == "scale disconnected: the scale ended it (0x13), linked for 1m 15s, "
+                    "during a shot, 01:02:03:04:05:06, signal -88 min -88 avg -88 dBm, "
+                    "weak for 1m 0s, 2 rejected packets");
+
+  // The next connection says how long the scale was away, and starts clean.
+  auditLog.clear();
+  hostMillis += 27000;
+  setScaleConnected(true);
+  CHECK(copyAuditEvents(0, records, AUDIT_RECORD_CAPACITY, nullptr) == 1);
+  char text[AUDIT_DETAIL_BYTES];
+  formatAuditRecordDetail(records[0], text, sizeof(text));
+  CHECK(strstr(text, ", away 27s, balanced search") != nullptr);
+  CHECK(strstr(text, "failed") == nullptr);
+}
+
 void r12c_connected_link_rssi_samples_and_clears() {
   resetHarness(false, true);
   scale.linkRssiValue = -64;
@@ -28876,6 +28945,20 @@ void trc06_pre_shot_events_keep_the_latest_per_kind() {
   CHECK(shot_trace_test::decodeCompleted(trace) && trace.preShot.empty());
 }
 
+// A scale that keeps failing to reconnect leaves every try in the shot's trace,
+// although only the first one is a warning.
+void trc06b_every_failed_reconnection_reaches_the_trace() {
+  resetHarness(false, false);
+  shotTrace().hostReset();
+  shotTrace().begin(hostMillis);
+  shotTrace().attachStart(ShotTraceSnapshot{}, 1);
+  for (int i = 0; i < 3; ++i) logScaleConnectFailed(4);
+  shotTrace().complete(1, 1, 1, 1);
+  Trace trace;
+  CHECK(shot_trace_test::decodeCompleted(trace));
+  CHECK(trace.events.size() == 3);
+}
+
 void trc07_paddle_original_mode_blocks_and_releases_the_automation_stop() {
   resetHarness(false, true);
   reachReadyFromBoot();
@@ -30926,6 +31009,7 @@ const TestCase testCases[] = {
     {"R12b2", r12b2_searching_publishes_the_idle_link_once},
     {"R12b3", r12b3_a_quiet_search_logs_its_wait_once_per_session},
     {"R12c", r12c_connected_link_rssi_samples_and_clears},
+    {"R12g", r12g_scale_session_records_its_start_and_end},
     {"R12k", r12k_scale_battery_publishes_steps_and_clears},
     {"R12d", r12d_scale_signal_level_keeps_hysteresis_across_publishes},
     {"R13", r13_full_queue_prevents_stop_without_delaying_relay_open},
@@ -31573,6 +31657,7 @@ const TestCase testCases[] = {
     {"TRC04", trc04_verbose_events_truncate_first_and_time_passes_65_s},
     {"TRC05", trc05_double_buffer_keeps_newest_and_refuses_export_during_a_shot},
     {"TRC06", trc06_pre_shot_events_keep_the_latest_per_kind},
+    {"TRC06b", trc06b_every_failed_reconnection_reaches_the_trace},
     {"TRC07", trc07_paddle_original_mode_blocks_and_releases_the_automation_stop},
     {"TRC08", trc08_slow_window_end_records_weight_line_and_decision},
     {"TRC09", trc09_protection_window_blocks_a_stop_once},

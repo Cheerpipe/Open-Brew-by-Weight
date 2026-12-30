@@ -753,6 +753,7 @@ void startAfterBootRecovery() {
     callbacks.setAuditVerbose = setAuditVerbose;
     callbacks.auditVerboseDeadline = auditVerboseDeadline;
     callbacks.addDebugEvent = addDebugEvent;
+    callbacks.addLinkEvent = addLinkEvent;
     callbacks.reportTaskWatchdogFault = reportTaskWatchdogFault;
     callbacks.requestSafeRestart = requestSafeRestart;
     callbacks.copyShotRecords = copyShotRecords;

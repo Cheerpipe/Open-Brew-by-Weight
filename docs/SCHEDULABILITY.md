@@ -382,6 +382,27 @@ Older firmware reads these records too: the slot keeps its version and
 checksum, so a downgrade lists them with an empty detail instead of
 discarding them.
 
+### Link audit records
+
+Each scale and Wi-Fi link leaves a record when it starts and when it ends. They
+come from readings the owners of both links already take, so they add no radio
+traffic. The Web UI log writes out the same fields, and goes on in a line that starts
+with `...` when they don't fit in one.
+
+| Record | What it holds |
+| --- | --- |
+| `scale connected` | Number of the connection since boot, name (20 characters), address, signal, time from the first advertisement to ready, failed tries since the last connection, time away, link interval and search intensity |
+| `scale disconnected` | Cause and raw status, session length, whether a shot was running, address, last, minimum and average signal, time weak, battery, weight gaps over 250 ms and the longest, rejected packets, and the command in flight |
+| `scale connect failed` | Reason and step, only for the first failure since the last connection |
+| `station connected` | Channel, address and signal of the access point, network name, security, 802.11 mode, and time offline |
+| `station connection failed` | Link state, 802.11 reason and signal, and for a link that had been up also the access point, time joined, minimum and average signal, and time weak |
+| `link signal weak`, `link signal recovered` | Which link, average and last signal, length of the weak spell, minimum, address, and the weak spells left out since the last record |
+
+The signal is averaged over about 16 readings, one a second, and ignored for the
+first 15 s of a link. A link turns weak at an average of −80 dBm and recovers at
+−75 dBm. After a weak record, the next one for the same link waits at least 10
+minutes, across reconnections. An SSID byte outside printable ASCII reads as `?`.
+
 ## Release test
 
 Run the target at the qualified 80 MHz configuration for at least eight hours

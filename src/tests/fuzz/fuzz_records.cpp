@@ -3,6 +3,7 @@
 // stable), a shot curve section, and the binary audit extensions with the
 // text they render into the Web UI log.
 
+#include "OpenBrewByWeightLinkAudit.h"
 #include "OpenBrewByWeightLoopGapAudit.h"
 #include "OpenBrewByWeightSettingsCodec.h"
 #include "OpenBrewByWeightShotCurve.h"
@@ -73,6 +74,7 @@ void auditExtension(const uint8_t *data, size_t size) {
   if (decodeCrashAudit(extension.data(), crash)) formatCrashAudit(crash, text, sizeof(text), used);
   if (decodeLoopStackAudit(extension.data(), stack))
     formatLoopStackAudit(stack, text, sizeof(text), used);
+  (void)formatLinkAuditExtension(extension.data(), INT32_MAX, text, sizeof(text), used);
   FUZZ_CHECK(used < sizeof(text));
   FUZZ_CHECK(fuzzTerminated(text, sizeof(text)));
 }

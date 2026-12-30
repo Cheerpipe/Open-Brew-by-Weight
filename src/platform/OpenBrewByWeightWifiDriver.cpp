@@ -235,15 +235,14 @@ StaLink staLink() { return static_cast<StaLink>(g_staLink.load(std::memory_order
 
 int32_t takeStaDisconnectDetail() { return g_disconnectDetail.exchange(0, std::memory_order_acq_rel); }
 
-int8_t staRssi() {
-  wifi_ap_record_t record = {};
-  if (!staConnected() || esp_wifi_sta_get_ap_info(&record) != ESP_OK) return 0;
-  return record.rssi;
+bool staAccessPoint(wifi_ap_record_t &record) {
+  record = {};
+  return staConnected() && esp_wifi_sta_get_ap_info(&record) == ESP_OK;
 }
 
 bool staBssid(uint8_t bssid[6]) {
   wifi_ap_record_t record = {};
-  if (!staConnected() || esp_wifi_sta_get_ap_info(&record) != ESP_OK) return false;
+  if (!staAccessPoint(record)) return false;
   memcpy(bssid, record.bssid, 6);
   return true;
 }

@@ -2273,11 +2273,15 @@ enum class DebugCode : uint8_t {
   DRIP_LEARNED,         // arg1: new correction; arg2: packDripLearned()
   SHOT_YIELD_CHOSEN,    // arg1: the weight not chosen, INT16_MIN none; arg2: YieldRule
   MACHINE_STOP_UNCONFIRMED, // arg1: 1 the stop was pressed again, 2 still unconfirmed
-  SCALE_TIMER_NOT_RUNNING   // Start accepted, timer still; arg1: its reading (ms)
+  SCALE_TIMER_NOT_RUNNING,  // Start accepted, timer still; arg1: its reading (ms)
+  // A link's average signal crossed a threshold (OpenBrewByWeightLinkAudit.h).
+  // arg1: packLinkSignal(); arg2: seconds the weak spell lasted so far.
+  LINK_SIGNAL_WEAK,
+  LINK_SIGNAL_RECOVERED
 };
 // Codes in use; a code appended above must move this (asserted after
 // debugCodeName).
-constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::SCALE_TIMER_NOT_RUNNING) + 1U;
+constexpr size_t DEBUG_CODE_COUNT = static_cast<size_t>(DebugCode::LINK_SIGNAL_RECOVERED) + 1U;
 
 enum class ScheduledRestartCause : uint8_t {
   NONE = 0,
@@ -2597,6 +2601,7 @@ inline LogLevel debugCodeDefaultLevel(DebugCode code) {
     case DebugCode::SCALE_LATE_TARE_UNDONE:
     case DebugCode::MACHINE_STOP_UNCONFIRMED:
     case DebugCode::SCALE_TIMER_NOT_RUNNING:
+    case DebugCode::LINK_SIGNAL_WEAK:
       return LogLevel::WARNING;
     case DebugCode::OTA_ROLLBACK_ARMED:
     case DebugCode::OTA_ROLLBACK_FAILED:
@@ -2879,6 +2884,8 @@ constexpr const char *debugCodeName(DebugCode code) {
     case DebugCode::RELAY_GPIO_DESYNC: return "relay GPIO desync";
     case DebugCode::CRASH_CAPTURE: return "crash capture";
     case DebugCode::CRASH_TEST: return "crash test";
+    case DebugCode::LINK_SIGNAL_WEAK: return "link signal weak";
+    case DebugCode::LINK_SIGNAL_RECOVERED: return "link signal recovered";
   }
   return "unknown";
 }

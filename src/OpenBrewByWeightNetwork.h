@@ -236,6 +236,9 @@ struct NetworkBridgeCallbacks {
   uint32_t (*debugLogBootId)() = nullptr;
   void (*addDebugEvent)(DebugCategory category, DebugCode code,
                         int32_t argument1, int32_t argument2) = nullptr;
+  void (*addLinkEvent)(DebugCategory category, DebugCode code, int32_t argument1,
+                       int32_t argument2, const uint8_t *extension,
+                       const char *logOnly) = nullptr;
   void (*reportTaskWatchdogFault)() = nullptr;
   void (*requestSafeRestart)() = nullptr;
   size_t (*copyShotRecords)(ShotLogRecord *output, size_t capacity) = nullptr;
@@ -683,6 +686,8 @@ class OpenBrewByWeightNetwork {
   uint32_t staReconnectIntervalMs_ = STA_RECONNECT_INTERVAL_MS;
   uint32_t extendedStatusAtMs_ = 0;
   uint32_t staRssiSampledAtMs_ = 0;
+  LinkSignalTracker staSignal_;
+  WifiLossAudit staLink_;  // the access point of the current link
   uint32_t staConfirmDeadlineMs_ OBBW_GUARDED_BY(dataMux_) = 0;
   uint32_t restartRequestedAtMs_ = 0;
   bool ntpStarted_ = false;
@@ -733,6 +738,9 @@ class OpenBrewByWeightNetwork {
   void applyMdnsName();
   void stopMdns();
   void clearStaLinkMetrics() OBBW_REQUIRES(dataMux_);
+  void logStaJoin(const wifi_ap_record_t &ap, uint32_t now, const char *address,
+                  const char *http);
+  void sampleStaSignal(uint32_t now);
   bool brewRfActive() const;
   bool ensureAccessPoint(uint32_t now, bool force = false);
   void stopSoftApKeepStation();

@@ -1033,8 +1033,8 @@ first) as a plain-text attachment (`openbrewbyweight-audit.txt`): a small header
 with the store state, then one tab-separated line per record — wall time in
 UTC (or `unset` when the record predates clock synchronization), level,
 category, event, and the full detail text. It needs only the active Web UI
-session, since the records hold no secrets; emptying the log still requires
-the Admin unlock.
+session, since the records hold no passwords or keys; emptying the log still requires
+the Admin unlock. The Wi-Fi records do name the network and its access points.
 
 The diagnostic stream carries the audit surface on its own fingerprinted
 frame under `changes.audit`: `state` (`ready` / `unsupported` / `io_error`),
@@ -1045,8 +1045,8 @@ the newest records (`sequence`, `wallSec`, `level`, `category`, `code`,
 human-readable detail, rebuilt from the record's
 stored arguments and excerpt — for example
 `health heap low free=31000 largest=12000 (limits 49152/16384 bytes)`. Loop-gap
-(`health loop gap high`, `health loop gap episode`, `health loop gap stack`), boot (`firmware boot`)
-and crash (`crash capture`) records store a binary context instead of an
+(`health loop gap high`, `health loop gap episode`, `health loop gap stack`), boot (`firmware boot`),
+crash (`crash capture`) and [link](SCHEDULABILITY.md#link-audit-records) records store a binary context instead of an
 excerpt, and their `text` renders it after the headline, up to 767 characters
 in all;
 see [loop-gap audit records](SCHEDULABILITY.md#loop-gap-audit-records). A

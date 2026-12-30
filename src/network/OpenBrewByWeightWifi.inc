@@ -380,6 +380,51 @@ void OpenBrewByWeightNetwork::clearStaLinkMetrics() {
   status_.iface.staBssid[0] = '\0';
 }
 
+// Records which access point a new link belongs to, and why it was made.
+void OpenBrewByWeightNetwork::logStaJoin(const wifi_ap_record_t &ap, uint32_t now,
+                                         const char *address, const char *http) {
+  std::copy(std::begin(ap.bssid), std::end(ap.bssid), staLink_.bssid);
+  staLink_.channel = ap.primary;
+  WifiJoinAudit join;
+  copyCString(join.ssid, sizeof(join.ssid), reinterpret_cast<const char *>(ap.ssid));
+  join.security = static_cast<uint8_t>(ap.authmode);
+  join.mode = ap.phy_11ax ? 4 : ap.phy_11n ? 3 : ap.phy_11g ? 2 : ap.phy_11b ? 1 : 0;
+  join.offlineS = wifiJoinOffline(staEverConnected_, staDownSinceMs_, now);
+  uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
+  encodeWifiJoinAudit(join, extension);
+  char logOnly[48];
+  snprintf(logOnly, sizeof(logOnly), ", IP %s, http %s", address, http);
+  const StaJoinArguments arguments = packStaJoin(ap.bssid, ap.primary, ap.rssi);
+  callbacks_.addLinkEvent(DebugCategory::NETWORK, DebugCode::STA_CONNECTED, arguments.argument1,
+                          arguments.argument2, extension, logOnly);
+}
+
+// Once a second: the signal the Web UI shows, and the average behind the
+// weak-signal records.
+void OpenBrewByWeightNetwork::sampleStaSignal(uint32_t now) {
+  staRssiSampledAtMs_ = now;
+  wifi_ap_record_t ap = {};
+  const bool known = wifidrv::staAccessPoint(ap);
+  dataMux_.lock();
+  status_.staLinkMetricsValid = true;
+  status_.staRssi = ap.rssi;
+  status_.staSignalLevel = connectionSignalLevel(status_.staSignalLevel, true, status_.staRssi);
+  status_.staSignalQualityPct = wifiRssiToSignalQualityPct(ap.rssi);
+  dataMux_.unlock();
+  if (!known) return;
+  staLink_.channel = ap.primary;  // an access point may move its channel
+  const LinkSignalChange change = staSignal_.sample(ap.rssi, now);
+  if (change == LinkSignalChange::NONE) return;
+  uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
+  encodeLinkSignalAudit(staSignal_.takeReport(staLink_.bssid, staLink_.channel), extension);
+  callbacks_.addLinkEvent(
+      DebugCategory::NETWORK,
+      change == LinkSignalChange::WEAK ? DebugCode::LINK_SIGNAL_WEAK
+                                       : DebugCode::LINK_SIGNAL_RECOVERED,
+      packLinkSignal(DiagnosticLink::WIFI, staSignal_.average(), staSignal_.last()),
+      static_cast<int32_t>(staSignal_.weakSpellSeconds()), extension, "");
+}
+
 bool OpenBrewByWeightNetwork::brewRfActive() const {
   return controlCriticalRfActive_.load(std::memory_order_acquire);
 }
@@ -1041,9 +1086,12 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
       status_.iface.staIp[0] = '\0';
       clearStaLinkMetrics();
       dataMux_.unlock();
-      log(DebugCategory::NETWORK, DebugCode::STA_FAILED,
-          static_cast<int32_t>(wifidrv::staLink()),
-          wifidrv::takeStaDisconnectDetail());
+      staLink_.measure(staSignal_, now);
+      uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
+      encodeWifiLossAudit(staLink_, extension);
+      callbacks_.addLinkEvent(DebugCategory::NETWORK, DebugCode::STA_FAILED,
+                              static_cast<int32_t>(wifidrv::staLink()),
+                              wifidrv::takeStaDisconnectDetail(), extension, "");
       stopNtp();
       staNtpEligibleAtMs_ = 0;
       g_wallClock.markDisabled();
@@ -1073,14 +1121,7 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
     if (!status.staLinkMetricsValid || staRssiSampledAtMs_ == 0 ||
         static_cast<uint32_t>(now - staRssiSampledAtMs_) >=
             STA_RSSI_SAMPLE_INTERVAL_MS) {
-      staRssiSampledAtMs_ = now;
-      const int8_t rssi = wifidrv::staRssi();
-      dataMux_.lock();
-      status_.staLinkMetricsValid = true;
-      status_.staRssi = rssi;
-      status_.staSignalLevel = connectionSignalLevel(status_.staSignalLevel, true, status_.staRssi);
-      status_.staSignalQualityPct = wifiRssiToSignalQualityPct(rssi);
-      dataMux_.unlock();
+      sampleStaSignal(now);
     }
     if (!httpStartHeld_ && server_ == nullptr &&
         tickReached(now, httpRetryAtMs_)) {
@@ -1119,25 +1160,19 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
                               tickReached(now, httpRetryAtMs_);
     const bool httpReady = mayStartHttp && startHttpServer();
     httpRetryAtMs_ = httpReady || httpStartHeld_ ? 0 : now + HTTP_RETRY_MS;
-    staEverConnected_ = true;
-    staDownSinceMs_ = 0;
     {
-      const int8_t rssi = wifidrv::staRssi();
+      wifi_ap_record_t ap = {};
+      const bool known = wifidrv::staAccessPoint(ap);
+      staSignal_.begin(now);
+      sampleStaSignal(now);
       char bssidText[18] = {};
-      uint8_t bssid[6] = {};
-      if (wifidrv::staBssid(bssid)) {
-        formatWifiMac(bssid, bssidText, sizeof(bssidText));
-      }
+      if (known) formatWifiMac(ap.bssid, bssidText, sizeof(bssidText));
       char previousAddress[16] = {};
       dataMux_.lock();
       status_.staState = StaState::CONNECTED;
       status_.networkActive = httpReady;
       copyCString(previousAddress, sizeof(previousAddress), status_.iface.staIp);
       copyCString(status_.iface.staIp, sizeof(status_.iface.staIp), address);
-      status_.staLinkMetricsValid = true;
-      status_.staRssi = rssi;
-      status_.staSignalLevel = connectionSignalLevel(status_.staSignalLevel, true, status_.staRssi);
-      status_.staSignalQualityPct = wifiRssiToSignalQualityPct(rssi);
       status_.windowRemainingMs = 0;
       copyCString(status_.iface.staBssid, sizeof(status_.iface.staBssid), bssidText);
       dataMux_.unlock();
@@ -1145,13 +1180,9 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
           strcmp(previousAddress, address) != 0) {
         callbacks_.reportStationIpChange(address);
       }
-      staRssiSampledAtMs_ = now;
-      log(DebugCategory::NETWORK, DebugCode::STA_CONNECTED);
-      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
-                           "WiFi STA connected; IP: %s bssid=%s rssi=%ld http=%s",
-                           address, bssidText[0] != '\0' ? bssidText : "-",
-                           static_cast<long>(rssi),
-                           httpReady ? "up" : (httpStartHeld_ ? "held" : "down"));
+      logStaJoin(ap, now, address, httpReady ? "up" : (httpStartHeld_ ? "held" : "down"));
+      staEverConnected_ = true;
+      staDownSinceMs_ = 0;
     }
     staNtpEligibleAtMs_ = now + NTP_STA_SETTLE_MS;
     ntpRearmPending_ = true;

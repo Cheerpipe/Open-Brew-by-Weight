@@ -78,6 +78,22 @@ If the scale was absent at start, [Scale guard](settings/no-scale-bbw.md)
 controls whether the attempt is blocked or manual. A scale arriving later
 does not retroactively make every manual cycle an automatic one.
 
+To find out why it dropped, look for `scale disconnected` in **Diagnostic → Audit
+log**. The row starts with the cause:
+
+- **signal lost**: the controller stopped hearing the scale. Look at the signal in
+  the same row. Around −80 dBm or weaker, bring the scale closer to the machine.
+- **the scale ended it** or **the scale powered off**: the scale closed the
+  connection. It does this when you turn it off and when it turns itself off, and it
+  doesn't tell the controller which of the two happened.
+- **the controller turned it off**: your scale goes off with the machine because
+  **Turn the scale off with the Micra** is on.
+
+The row also tells you how long the scale was connected, how good the signal was,
+how much battery was left and whether you were pulling a shot. The matching `scale
+connected` row shows how long the scale had been away and how many tries it took to
+come back.
+
 ### Can I place the cup late or brew without weight control?
 
 A cup placed within the [retare window](features/tare-retare.md) can be tared
@@ -164,8 +180,21 @@ the router connection ended and how strong the signal was when it did:
 - **deauthenticated** or **disassociated**: the router ended the connection,
   for example when it restarted, changed channel or removed idle devices.
 
-Any other reason shows as a number only; include it when you report an
+Any other reason shows as a number only. Include it when you report an
 issue.
+
+If you have more than one access point, the log also tells you which one the
+controller is using. Look for `Wi-Fi joined`. The row shows the channel and the
+address of the access point, which tell your access points apart when they all share
+one network name. It shows the signal too, so you can see if the controller picked
+one that is far away. The controller stays with an access point until that connection
+drops, even if a closer one comes back.
+
+A `Wi-Fi signal weak` row means the signal has averaged −80 dBm or worse, and pages
+may load slowly or not at all. A `Wi-Fi signal recovered` row follows once it's back
+to −75 dBm or better. The scale gets the same two rows, so you can tell when it's too
+far from the machine. You'll see at most one pair every 10 minutes, even if the
+signal keeps going up and down.
 
 ### How do I reach the controller the first time?
 
@@ -535,36 +564,49 @@ startup) and right now.
 Attach it to your report along with the diagnostic export. While a shot is
 brewing, the file contains only the startup moments.
 
-To report an issue, include firmware version, board and machine type, scale
-model/firmware, exact gesture/settings, and redacted diagnostic export. The
-export's `audit` section lists rare faults and anomalies the firmware kept
-aside from the rotating log — useful when the problem happened hours or days
-earlier. The same records appear in the **Diagnostic → Audit log** table,
-which survives restarts on its own flash space: the newest records come first,
-five at a time, with small paging buttons to reach the older ones. Each row
-shows what happened in plain words (for example how low the memory fell or
-which task held a lock too long), and tapping a row unfolds the complete
-detail; a slow control-loop entry also names the CPU speed, the tasks that
-held each core and what the controller was doing at that moment, and each
-restart adds a `firmware boot` row with the version, the reset reason, what
-asked for the restart (a firmware update, the Restart button, low memory and so
-on, with the chip's own reset cause in parentheses) and how
-long the previous run lasted, to the minute. A firmware update also adds a row
-for each step: upload started, image staged, boot image switched and image
-confirmed. On a connected La Marzocco, rows also date each time the machine
-turned on or went to standby, what caused it, and each return after losing its
-connection. These context rows appear in a lighter color, so warnings and errors
-stand out at a glance. Phone screens leave out the level column; the unfolded
-detail still shows it. A missing time means the device clock was not yet set, as happens
-after a power cut; the next `clock set` row tells you when that start was.
-**Download**
-saves the whole saved log as a text file, and **Delete** there (or the
-`AUDIT_CLEAR` USB command) removes the records permanently. When a problem is
-actively being hunted, **Hunt 30 m** admits a few extra debug events into the
-audit log for thirty minutes so a rare sequence can be captured; the session
-ends on its own and never changes how the machine is controlled. Never
-include passwords or webhook secrets. [USB HEALTH](SERIAL_CLI.md#diagnostics)
-and [shot history](features/shot-history.md) help explain the observed result.
+To report an issue, include the firmware version, board and machine type, scale
+model and firmware, the exact gesture and settings, and the redacted diagnostic
+export. Never include passwords or webhook secrets.
+
+The export's `audit` section lists rare faults and events the firmware kept aside from
+the rotating log, which helps when the problem happened hours or days earlier. You'll
+find the same records in **Diagnostic → Audit log**. They survive restarts, and the
+newest come first, five at a time.
+
+Each row tells you what happened in plain words, such as how low the memory fell or
+which task held a lock too long. Tap a row to see the complete detail. A slow
+control-loop entry also names the CPU speed, the tasks that held each core and what
+the controller was doing at that moment.
+
+Some rows are there to give you context, and they appear in a lighter color so warnings
+and errors stand out:
+
+- **Restarts:** a `firmware boot` row has the version, the reset reason and how long the
+  previous run lasted. It also names what asked for the restart, such as a firmware
+  update, the Restart button or low memory, with the chip's own reset cause in
+  parentheses.
+- **Updates:** one row for each step, from upload started and image staged to boot image
+  switched and image confirmed.
+- **Your machine:** on a connected La Marzocco, each time it turned on or went to
+  standby, what caused it, and each return after losing its connection.
+- **Your scale and Wi-Fi:** each time they connect or disconnect. See
+  [The scale disconnected](#the-scale-disconnected) and
+  [Wi-Fi drops now and then](#wi-fi-drops-now-and-then).
+
+Phone screens leave out the level column, but you'll see it in the unfolded detail. A
+missing time means the controller's clock wasn't set yet, as happens after a power cut.
+The next `clock set` row tells you when that start was.
+
+**Download** saves the whole audit log as a text file, and **Delete** there removes the
+records for good, just like the `AUDIT_CLEAR` USB command. The file includes the name of
+your Wi-Fi network and the addresses of your access points, which can reveal where you
+live. The diagnostic export includes them too. Remove them before you post either one in
+public.
+
+When you're chasing a problem, **Hunt 30 m** adds a few extra debug events to the audit
+log for thirty minutes, so you can catch a rare sequence. It ends by itself and never
+changes how the machine is controlled. [USB HEALTH](SERIAL_CLI.md#diagnostics) and
+[shot history](features/shot-history.md) help explain what you see.
 
 A `stale scale event rejected` entry means an old weight update or scale
 command was ignored. Its detail names the rejected item and reason; `gen(e/n)`

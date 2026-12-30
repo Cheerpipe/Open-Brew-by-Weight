@@ -29,6 +29,12 @@ constexpr uint8_t AUDIT_LAYOUT_CRASH = 4;
 // packed firmware version, which the version text already carries.
 constexpr uint8_t AUDIT_LAYOUT_BOOT_UPTIME = 5;
 constexpr uint8_t AUDIT_LAYOUT_LOOP_STACK = 6;
+// Layouts 7 to 11 live in OpenBrewByWeightLinkAudit.h.
+constexpr uint8_t AUDIT_LAYOUT_WIFI_JOIN = 7;
+constexpr uint8_t AUDIT_LAYOUT_WIFI_LOSS = 8;
+constexpr uint8_t AUDIT_LAYOUT_SCALE_CONNECT = 9;
+constexpr uint8_t AUDIT_LAYOUT_SCALE_DISCONNECT = 10;
+constexpr uint8_t AUDIT_LAYOUT_LINK_SIGNAL = 11;
 // Room for the longest rendering of any layout, whatever the record holds: a
 // loop gap with every list full and every number saturated takes 750
 // characters (audit_log_host_test measures it). Too much for a small stack.

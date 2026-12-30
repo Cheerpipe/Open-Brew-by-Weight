@@ -147,6 +147,48 @@ inline int32_t packStaDisconnectDetail(uint8_t reason, int8_t rssi) {
   return static_cast<int32_t>(reason | (static_cast<uint8_t>(rssi) << 8));
 }
 
+// STA_CONNECTED arguments: the access point's MAC, its channel and its signal.
+struct StaJoinArguments {
+  int32_t argument1, argument2;
+};
+inline StaJoinArguments packStaJoin(const uint8_t (&bssid)[6], uint8_t channel, int8_t rssi) {
+  return {static_cast<int32_t>(static_cast<uint32_t>(bssid[0]) << 24 | bssid[1] << 16 |
+                               bssid[2] << 8 | bssid[3]),
+          static_cast<int32_t>(static_cast<uint32_t>(bssid[4]) << 24 | bssid[5] << 16 |
+                               channel << 8 | static_cast<uint8_t>(rssi))};
+}
+
+// SCALE_DISCONNECTED argument2: the library's status in 16 bits, a plain HCI
+// reason unless SCALE_DROP_LOCAL is set. 0: older records, or no status.
+constexpr int32_t SCALE_DROP_POWERED_OFF = 1 << 16;  // by the controller's own order
+constexpr int32_t SCALE_DROP_LOCAL = 1 << 17;
+inline int32_t packScaleDisconnect(const ScaleBleDiagnostics &link, bool poweredOff) {
+  // NimBLE adds 0x200 to an HCI reason; its GAP events carry it either way.
+  const bool local = link.disconnectOrigin != ScaleBleDisconnectOrigin::Gap;
+  return (link.disconnectStatus & (local ? 0xFFFF : 0xFF)) | (local ? SCALE_DROP_LOCAL : 0) |
+         (poweredOff ? SCALE_DROP_POWERED_OFF : 0);
+}
+
+// What an HCI reason says about who ended the link. A scale whose auto-off or
+// button turns it off reports 0x13 or 0x15; which of the two is not told.
+inline const char *scaleDropCause(uint8_t hciReason) {
+  switch (hciReason) {
+    case 0x08: return "signal lost";
+    case 0x13: return "the scale ended it";
+    case 0x15: return "the scale powered off";
+    case 0x16: return "the controller ended it";
+    case 0x3E: return "the connection never settled";
+    default: return nullptr;
+  }
+}
+
+// LINK_SIGNAL_* argument1: which link, its average and its last reading.
+enum class DiagnosticLink : uint8_t { WIFI, SCALE };
+inline int32_t packLinkSignal(DiagnosticLink link, int8_t average, int8_t last) {
+  return static_cast<int32_t>(link) | static_cast<uint8_t>(average) << 8 |
+         static_cast<uint8_t>(last) << 16;
+}
+
 // ESP-IDF wifi_err_reason_t values seen on home networks; others print as numbers.
 inline const char *wifiDisconnectReasonName(uint32_t reason) {
   switch (reason) {
@@ -443,6 +485,30 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
       }
       return true;
     }
+    case DebugCode::STA_CONNECTED: {
+      if (event.argument1 == 0 && event.argument2 == 0) return false;
+      const uint32_t high = static_cast<uint32_t>(event.argument1);
+      const uint32_t low = static_cast<uint32_t>(event.argument2);
+      snprintf(message, capacity, "Wi-Fi joined ch %u %02X:%02X:%02X:%02X:%02X:%02X at %d dBm",
+               static_cast<unsigned>(low >> 8 & 0xFFU), static_cast<unsigned>(high >> 24),
+               static_cast<unsigned>(high >> 16 & 0xFFU), static_cast<unsigned>(high >> 8 & 0xFFU),
+               static_cast<unsigned>(high & 0xFFU), static_cast<unsigned>(low >> 24),
+               static_cast<unsigned>(low >> 16 & 0xFFU), static_cast<int8_t>(low));
+      return true;
+    }
+    case DebugCode::LINK_SIGNAL_WEAK:
+    case DebugCode::LINK_SIGNAL_RECOVERED: {
+      const bool weak = event.code == DebugCode::LINK_SIGNAL_WEAK;
+      char spell[24] = {};
+      formatResetUptime(static_cast<uint32_t>(event.argument2), spell, sizeof(spell));
+      snprintf(message, capacity, "%s signal %s: average %d dBm, last %d%s%s",
+               static_cast<uint8_t>(event.argument1) == static_cast<uint8_t>(DiagnosticLink::SCALE)
+                   ? "Scale" : "Wi-Fi",
+               weak ? "weak" : "recovered", static_cast<int8_t>(event.argument1 >> 8),
+               static_cast<int8_t>(event.argument1 >> 16), weak ? "" : ", weak for ",
+               weak ? "" : spell);
+      return true;
+    }
     case DebugCode::SCALE_SCAN_STARTED:
       snprintf(message, capacity, "scale scan started (%s, intensity=%s)",
                event.argument1 == SCALE_SCAN_TARGET_PREFERRED ? "preferred"
@@ -472,14 +538,25 @@ inline bool formatLifecycleDebugMessage(const DebugEvent &event, char *message,
                scaleDisconnectReasonDebugName(event.argument1),
                scaleConnectStepDebugName(event.argument2));
       return true;
-    case DebugCode::SCALE_DISCONNECTED:
-      if (event.argument1 <= 0) {
-        copyCString(message, capacity, debugCodeName(event.code));
-      } else {
-        snprintf(message, capacity, "scale disconnected: %s",
-                 scaleDisconnectReasonDebugName(event.argument1));
-      }
+    case DebugCode::SCALE_CONNECTED:
+      if (event.argument1 == 0) return false;
+      snprintf(message, capacity, "scale connected #%lu",
+               static_cast<unsigned long>(event.argument1));
       return true;
+    case DebugCode::SCALE_DISCONNECTED: {
+      const unsigned status = static_cast<unsigned>(event.argument2 & 0xFFFF);
+      const char *cause = (event.argument2 & SCALE_DROP_POWERED_OFF) != 0
+                              ? "the controller turned it off"
+                          : (event.argument2 & SCALE_DROP_LOCAL) == 0
+                              ? scaleDropCause(static_cast<uint8_t>(status)) : nullptr;
+      if (cause == nullptr && event.argument1 > 0)
+        cause = scaleDisconnectReasonDebugName(event.argument1);
+      char code[16] = {};
+      if (status != 0) snprintf(code, sizeof(code), " (0x%02X)", status);
+      snprintf(message, capacity, "scale disconnected%s%s%s", cause != nullptr ? ": " : "",
+               cause != nullptr ? cause : "", code);
+      return true;
+    }
     case DebugCode::SCALE_PACKET_GAP:
       snprintf(message, capacity, "scale packet gap seq=%ld dt=%ld ms",
                static_cast<long>(event.argument1),
@@ -522,14 +599,17 @@ inline void formatDebugEventMessage(const DebugEvent &event, char *message,
   }
   if (event.text[0] != '\0') {
     // A structured code keeps its headline; the emitter's detail follows it,
-    // as one more field after the power state's comma-separated ones.
+    // as one more field after the power state's comma-separated ones. A link's
+    // detail brings its own punctuation.
     if (formatScaleSampleDebugMessage(event, message, capacity) ||
         formatPersistDebugMessage(event, message, capacity) ||
         formatLifecycleDebugMessage(event, message, capacity)) {
       const size_t used = strlen(message);
       if (used + 1 < capacity)
-        snprintf(message + used, capacity - used,
-                 event.code == DebugCode::MACHINE_POWER_STATE ? ", %s" : " %s", event.text);
+        snprintf(message + used, capacity - used, "%s%s",
+                 event.code == DebugCode::MACHINE_POWER_STATE       ? ", "
+                 : event.text[0] == ',' || event.text[0] == ':' ? "" : " ",
+                 event.text);
     } else {
       copyCString(message, capacity, event.text);
     }

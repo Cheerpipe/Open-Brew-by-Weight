@@ -481,16 +481,55 @@ void addDebugEventAudit(DebugCategory category, DebugCode code, int32_t argument
 
 // Every debug event also reaches the shot trace while its window is open,
 // whatever the log levels retain.
+void addDebugEventAt(LogLevel level, DebugCategory category, DebugCode code,
+                     int32_t argument1, int32_t argument2) {
+  if (shotTrace().capturing()) shotTrace().noteDebug(code, argument1, argument2, millis());
+  logEmit(level, category, code, argument1, argument2);
+}
 void addDebugEvent(DebugCategory category, DebugCode code,
                    int32_t argument1 = 0, int32_t argument2 = 0) {
-  if (shotTrace().capturing()) shotTrace().noteDebug(code, argument1, argument2, millis());
-  logEmit(debugCodeDefaultLevel(code), category, code, argument1, argument2);
+  addDebugEventAt(debugCodeDefaultLevel(code), category, code, argument1, argument2);
 }
 
 void addDebugEventDetail(DebugCategory category, DebugCode code,
                          int32_t argument1, int32_t argument2,
                          const char *detail) {
   addDebugEventAudit(category, code, argument1, argument2, detail, nullptr);
+}
+
+// A link event: the audit keeps its binary extension, and the log writes out
+// the same fields and `logOnly`. A log line holds 127 characters, so a longer
+// text goes on, from a comma, in lines of its own.
+void addLinkEvent(DebugCategory category, DebugCode code, int32_t argument1,
+                  int32_t argument2, const uint8_t *extension, const char *logOnly) {
+  char text[384] = {};
+  size_t used = 0;
+  formatLinkAuditExtension(extension, argument2, text, sizeof(text), used);
+  loop_gap_audit_detail::append(text, sizeof(text), used, "%s", logOnly);
+  DebugEvent headline;
+  headline.code = code;
+  headline.argument1 = argument1;
+  headline.argument2 = argument2;
+  char line[DEBUG_EVENT_TEXT_CAPACITY];
+  formatDebugEventMessage(headline, line, sizeof(line), FW_VERSION);
+  size_t room = sizeof(line) - 1 - strlen(line);
+  const char *rest = text;
+  for (bool first = true; first || *rest != '\0'; first = false) {
+    size_t length = strlen(rest);
+    if (length > room) {
+      for (length = room; length > 1 && rest[length] != ','; --length) {}
+      if (length <= 1) length = room;
+    }
+    snprintf(line, sizeof(line), "%.*s", static_cast<int>(length), rest);
+    if (first) {
+      addDebugEventAudit(category, code, argument1, argument2, line, extension);
+      room = sizeof(line) - 1 - strlen("... ");
+    } else {
+      serialTraceCategoryf(debugCodeDefaultLevel(code), category, "... %s", line);
+    }
+    rest += length;
+    rest += strspn(rest, ", ");
+  }
 }
 
 // Scale profile note path sinks (declared in OpenBrewByWeightScaleProfiler.h).

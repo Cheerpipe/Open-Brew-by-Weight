@@ -41,7 +41,8 @@ StaLink staLink();
 inline bool staConnected() { return staLink() == StaLink::CONNECTED; }
 // Last disconnect as packStaDisconnectDetail, cleared by the read and by staConnect.
 int32_t takeStaDisconnectDetail();
-int8_t staRssi();
+// The associated access point as the driver last heard it; no radio traffic.
+bool staAccessPoint(wifi_ap_record_t &record);
 bool staBssid(uint8_t bssid[6]);
 void staIp(char text[16]);
 void setHostname(const char *host);

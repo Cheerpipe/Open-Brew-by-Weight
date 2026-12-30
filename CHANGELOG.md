@@ -4,6 +4,21 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## Unreleased
+
+- **Find out why your scale or Wi-Fi drops:** the audit log now has a row each time
+  either one connects or disconnects. For the scale it tells you the cause, how long it
+  was connected, its signal and its battery. For the Wi-Fi it tells you which access
+  point the controller joined, by channel and address, and how strong the signal was.
+  See [The scale disconnected](docs/FAQ.md#the-scale-disconnected) and
+  [Wi-Fi drops now and then](docs/FAQ.md#wi-fi-drops-now-and-then).
+- **A warning when the signal gets weak:** the log and the audit log tell you when the
+  Wi-Fi or the scale's signal stays around −80 dBm or worse, and when it's back. A
+  signal that keeps going up and down won't fill them.
+- **Check your files before you share them:** the audit log now includes the name of
+  your Wi-Fi network and the addresses of your access points, which can reveal where you
+  live. Remove them before you post the file in public.
+
 ## 2.8.0 — 2026-12-30
 
 - **Finish your last rinse and turn the machine off with the paddle:** flick the

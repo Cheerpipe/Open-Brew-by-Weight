@@ -170,7 +170,7 @@ if (!codeIncludes(ui, 'id="staIpMode"') ||
     !network.includes('\\"channel\\"') ||
     !network.includes('wifiRssiToSignalQualityPct') ||
     !network.includes('staLinkMetricsValid') ||
-    !network.includes('wifidrv::staRssi()') ||
+    !network.includes('wifidrv::staAccessPoint(ap)') ||
     !network.includes('shouldReuseSavedWifiCredentials') ||
     !network.includes('SETUP_PASSWORD_SAVED_OR_EMPTY') ||
     !network.includes('StaIpMode::STATIC') ||

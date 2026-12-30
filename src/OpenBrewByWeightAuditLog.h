@@ -1,6 +1,7 @@
 #pragma once
 
 #include "OpenBrewByWeightDomain.h"
+#include "OpenBrewByWeightLinkAudit.h"
 #include "OpenBrewByWeightLoopGapAudit.h"
 
 #include <time.h>
@@ -20,6 +21,8 @@ constexpr DebugCode AUDIT_WARNING_ALLOWLIST[] = {
     DebugCode::HEALTH_STACK_LOW,
     DebugCode::BOOT_RECOVERY_STACK,
     DebugCode::BLE_LINK_PARAMS_OVERRIDDEN,
+    DebugCode::SCALE_CONNECT_FAILED,
+    DebugCode::LINK_SIGNAL_WEAK,
     DebugCode::SCALE_LATE_TARE_RECOGNIZED,
     DebugCode::SCALE_LATE_TARE_UNDONE,
     DebugCode::HEALTH_LOOP_GAP,
@@ -39,8 +42,9 @@ constexpr DebugCode AUDIT_WARNING_ALLOWLIST[] = {
 };
 
 // Milestones that date and explain the records around them: each boot, the
-// steps of an update, and the machine turning on, off or coming back. They
-// are ordinary INFO events, a few per boot or per day.
+// steps of an update, the machine turning on, off or coming back, and the start
+// and end of each scale and Wi-Fi link. They are ordinary INFO events, a few per
+// boot or per day.
 constexpr DebugCode AUDIT_MILESTONES[] = {
     DebugCode::BOOT_BANNER,
     DebugCode::BOOT_CLOCK_SET,
@@ -50,6 +54,10 @@ constexpr DebugCode AUDIT_MILESTONES[] = {
     DebugCode::OTA_IMAGE_CONFIRMED,
     DebugCode::MACHINE_POWER_STATE,
     DebugCode::MACHINE_REACHABLE,
+    DebugCode::SCALE_CONNECTED,
+    DebugCode::SCALE_DISCONNECTED,
+    DebugCode::STA_CONNECTED,
+    DebugCode::LINK_SIGNAL_RECOVERED,
 };
 
 // Rare DEBUG events admitted only during an opt-in verbose audit session:
@@ -171,8 +179,8 @@ inline void formatAuditRecordDetail(const AuditRecord &record, char *output,
     if (used >= capacity) used = capacity - 1;
   }
   if (record.extension[0] != AUDIT_LAYOUT_NONE &&
-      formatAuditExtension(record.extension, record.argument2, output, capacity,
-                           used)) {
+      (formatAuditExtension(record.extension, record.argument2, output, capacity, used) ||
+       formatLinkAuditExtension(record.extension, record.argument2, output, capacity, used))) {
     return;
   }
   if (record.textLen > 0 && used + 1 < capacity) {

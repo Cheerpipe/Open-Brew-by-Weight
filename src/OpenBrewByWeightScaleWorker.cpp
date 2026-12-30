@@ -11,6 +11,7 @@
 #endif
 
 #include "OpenBrewByWeightAlert.h"
+#include "OpenBrewByWeightLinkAudit.h"
 #include "OpenBrewByWeightRfCoex.h"
 #include "OpenBrewByWeightSafety.h"
 #include "OpenBrewByWeightScheduling.h"
@@ -20,6 +21,7 @@
 #include <cmath>
 #include <iterator>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #endif  // !OPEN_BREW_BY_WEIGHT_SCALE_WORKER_IN_ORCHESTRATOR
@@ -38,9 +40,14 @@ uint32_t elapsedMs(uint32_t sinceMs);
 extern openbrewbyweight::TaskProfiler taskProfiler;
 void addDebugEvent(openbrewbyweight::DebugCategory category, openbrewbyweight::DebugCode code,
                    int32_t argument1 = 0, int32_t argument2 = 0);
+void addDebugEventAt(openbrewbyweight::LogLevel level, openbrewbyweight::DebugCategory category,
+                     openbrewbyweight::DebugCode code, int32_t argument1, int32_t argument2);
 void addDebugEventDetail(openbrewbyweight::DebugCategory category,
                          openbrewbyweight::DebugCode code, int32_t argument1,
                          int32_t argument2, const char *detail);
+void addLinkEvent(openbrewbyweight::DebugCategory category, openbrewbyweight::DebugCode code,
+                  int32_t argument1, int32_t argument2, const uint8_t *extension,
+                  const char *logOnly);
 void serialTraceCategory(openbrewbyweight::LogLevel level,
                          openbrewbyweight::DebugCategory category,
                          const char *message);
@@ -207,6 +214,19 @@ uint32_t scaleConnectionGeneration OBBW_GUARDED_BY(scaleLinkMux) = 0;
 uint32_t scalePacketSequence OBBW_GUARDED_BY(scaleLinkMux) = 0;
 uint32_t scalePacketGaps OBBW_GUARDED_BY(scaleLinkMux) = 0;
 static uint32_t scaleMaxPacketGapMs OBBW_GUARDED_BY(scaleLinkMux) = 0;
+// What the log and the audit say about the current connection. The scale
+// worker owns it; only the longest gap is written under the link lock.
+struct ScaleLinkSession {
+  LinkSignalTracker signal;
+  uint8_t mac[6] = {};
+  uint32_t gapsBefore = 0, rejectedBefore = 0;
+  uint32_t disconnectedAtMs = 0;  // the previous connection's end
+  uint16_t intervalUnits = 0;     // 1.25 ms units
+  uint8_t failedTries = 0;        // since the last connection
+  bool everDisconnected = false;
+};
+static ScaleLinkSession scaleSession;
+static uint32_t scaleSessionMaxGapMs OBBW_GUARDED_BY(scaleLinkMux) = 0;
 static std::atomic<bool> scaleGapMaxResetRequested{false};
 uint32_t lastScalePacketGapLogMs = 0;
 uint32_t lastScaleWeightAtMs OBBW_GUARDED_BY(scaleLinkMux) = 0;
@@ -419,6 +439,7 @@ void wakeScaleWorkerForFrame() {
 // clamp overrode is a scale that wants a longer interval than the controller
 // allows: rare, and worth keeping in the persistent audit log.
 void noteScaleLinkParams(uint16_t intervalUnits, uint16_t peerIntervalUnits) {
+  scaleSession.intervalUnits = intervalUnits;
   if (peerIntervalUnits == 0) return;
   addDebugEvent(DebugCategory::BLE, DebugCode::BLE_LINK_PARAMS_OVERRIDDEN,
                 static_cast<int32_t>(peerIntervalUnits) * 125 / 100,
@@ -621,6 +642,70 @@ bool scaleLinkAvailable(const ScaleLinkSnapshot &snapshot) {
          elapsedMs(snapshot.workerProgressAtMs) <= SCALE_WORKER_STALE_MS;
 }
 
+void logScaleConnected(uint32_t generation, uint32_t nowMs) {
+  scaleSession.signal.begin(nowMs);
+  ScaleConnectAudit link;
+  // "AA:BB:CC:DD:EE:FF", or empty.
+  const char *digits = scale.address();
+  for (uint8_t &byte : link.mac) {
+    char *end = nullptr;
+    byte = static_cast<uint8_t>(strtoul(digits, &end, 16));
+    digits = *end == ':' ? end + 1 : end;
+  }
+  copyCString(link.name, sizeof(link.name), scale.localName());
+  const int rssi = scale.linkRssi();
+  if (rssi != SCALE_LINK_RSSI_UNAVAILABLE) link.rssi = static_cast<int8_t>(rssi);
+  link.readyMs = saturate16(scale.backendHealth().lastAdvertisementToReadyMs);
+  link.failedTries = scaleSession.failedTries;
+  link.intensity = static_cast<uint8_t>(discoveryScanIntensity());
+  link.intervalUnits = scaleSession.intervalUnits;
+  std::copy(std::begin(link.mac), std::end(link.mac), scaleSession.mac);
+  portENTER_CRITICAL(&scaleLinkMux);
+  scaleSession.gapsBefore = scalePacketGaps;
+  scaleSessionMaxGapMs = 0;
+  portEXIT_CRITICAL(&scaleLinkMux);
+  scaleSession.rejectedBefore = scale.rejectedPacketCount();
+  scaleSession.failedTries = 0;
+  uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
+  encodeScaleConnectAudit(link, extension);
+  char protocol[40];
+  snprintf(protocol, sizeof(protocol), ", %s", scale.connectedProtocolName());
+  addLinkEvent(DebugCategory::SCALE, DebugCode::SCALE_CONNECTED, static_cast<int32_t>(generation),
+               scaleSession.everDisconnected
+                   ? static_cast<int32_t>((nowMs - scaleSession.disconnectedAtMs) / 1000U) : -1,
+               extension, protocol);
+}
+
+void logScaleDisconnected(uint8_t reason, bool poweredOff, uint8_t batteryPct, uint32_t nowMs) {
+  const LinkSignalTracker &signal = scaleSession.signal;
+  const ScaleBleDiagnostics diagnostics = scale.diagnostics();
+  ScaleDisconnectAudit link;
+  std::copy(std::begin(scaleSession.mac), std::end(scaleSession.mac), link.mac);
+  link.linkedS = signal.ageSeconds(nowMs);
+  link.rssiLast = signal.last();
+  link.rssiMin = signal.min();
+  link.rssiMean = signal.mean();
+  link.weakS = saturate16(signal.weakSeconds());
+  link.batteryPct = batteryPct;
+  portENTER_CRITICAL(&scaleLinkMux);
+  const uint32_t gaps = scalePacketGaps - scaleSession.gapsBefore;
+  const uint32_t longestGapMs = scaleSessionMaxGapMs;
+  portEXIT_CRITICAL(&scaleLinkMux);
+  link.gaps = saturate16(gaps);
+  link.longestGapMs = saturate16(longestGapMs);
+  link.rejectedPackets = saturate16(scale.rejectedPacketCount() - scaleSession.rejectedBefore);
+  link.command = diagnostics.disconnectCommand;
+  link.commandMs = saturate16(diagnostics.disconnectCommandElapsedMs);
+  link.duringShot = outboundShotActive.load(std::memory_order_acquire) ? 1 : 0;
+  scaleSession.disconnectedAtMs = nowMs;
+  scaleSession.everDisconnected = true;
+  scaleSession.intervalUnits = 0;
+  uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
+  encodeScaleDisconnectAudit(link, extension);
+  addLinkEvent(DebugCategory::SCALE, DebugCode::SCALE_DISCONNECTED, static_cast<int32_t>(reason),
+               packScaleDisconnect(diagnostics, poweredOff), extension, "");
+}
+
 void setScaleLinkState(ScaleLinkState state) {
   const uint32_t progressAtMs = millis();
   ScaleLinkState previous;
@@ -662,6 +747,7 @@ void setScaleLinkState(ScaleLinkState state) {
     scaleConnecting = false;
   }
   scaleWorkerProgressAtMs = progressAtMs;
+  const uint8_t batteryPct = scaleBatteryValid ? scaleBatteryPct : SCALE_AUDIT_NO_BATTERY;
   if (state != ScaleLinkState::CONNECTED) {
     scaleTimerValid = false;
     scaleTimerMs = 0;
@@ -701,16 +787,9 @@ void setScaleLinkState(ScaleLinkState state) {
                                                                     : disconnectedGeneration,
          .arg1 = state == ScaleLinkState::CONNECTED ? 0U : disconnectReason});
     if (state == ScaleLinkState::CONNECTED) {
-      const char *const name = scale.localName(), *const address = scale.address();
-      char detail[DEBUG_EVENT_TEXT_CAPACITY];
-      snprintf(detail, sizeof(detail), "Scale connected: %s @ %s (%s)",
-               name != nullptr && name[0] != '\0' ? name : "(unknown)",
-               address != nullptr && address[0] != '\0' ? address : "(no address)",
-               scale.connectedProtocolName());
-      addDebugEventDetail(DebugCategory::SCALE, DebugCode::SCALE_CONNECTED, 0, 0, detail);
+      logScaleConnected(connectedGeneration, progressAtMs);
     } else {
-      addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_DISCONNECTED,
-                    static_cast<int32_t>(disconnectReason));
+      logScaleDisconnected(disconnectReason, commandedPowerOff, batteryPct, progressAtMs);
     }
   }
 }
@@ -914,6 +993,7 @@ bool publishScaleEvent(const ScaleEvent &event, bool critical) {
       if (dt > SCALE_STREAM_GAP_MS) {
         ++scalePacketGaps;
         if (dt > scaleMaxPacketGapMs) scaleMaxPacketGapMs = dt;
+        if (dt > scaleSessionMaxGapMs) scaleSessionMaxGapMs = dt;
         streamGapMs = dt;
         scaleWeightUpdateIntervalMs = 0;
       } else if (scaleWeightUpdateIntervalMs == 0) {
@@ -2182,9 +2262,13 @@ void logScaleScanStarted(bool directed, bool restart = false) {
   addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_SCAN_STARTED, target, intensity);
 }
 
+// Only the first failure of a streak is a warning, and so reaches the audit;
+// the next connection's record says how many there were.
 void logScaleConnectFailed(int32_t step) {
-  addDebugEvent(DebugCategory::SCALE, DebugCode::SCALE_CONNECT_FAILED,
-                static_cast<int32_t>(scale.lastDisconnectReason()), step);
+  if (scaleSession.failedTries < UINT8_MAX) ++scaleSession.failedTries;
+  addDebugEventAt(scaleSession.failedTries == 1 ? LogLevel::WARNING : LogLevel::INFO,
+                  DebugCategory::SCALE, DebugCode::SCALE_CONNECT_FAILED,
+                  static_cast<int32_t>(scale.lastDisconnectReason()), step);
 }
 
 bool serviceScaleGattConnecting() {
@@ -2346,6 +2430,7 @@ void resetScaleWorkerRadioStateForHost() {
   scaleLinkRssiValid = false;
   scaleLinkRssi = 0;
   lastScaleLinkRssiSampleMs = 0;
+  scaleSession = {};
   portENTER_CRITICAL(&scaleLinkMux);
   copyCString(scaleProtocolName, sizeof(scaleProtocolName), "none");
   portEXIT_CRITICAL(&scaleLinkMux);
@@ -2379,6 +2464,17 @@ void serviceScaleLinkRssi(uint32_t nowMs) {
   scaleLinkRssiValid = valid;
   scaleLinkRssi = valid ? static_cast<int8_t>(raw) : int8_t{0};
   portEXIT_CRITICAL(&scaleLinkMux);
+  if (!valid) return;
+  LinkSignalTracker &signal = scaleSession.signal;
+  const LinkSignalChange change = signal.sample(static_cast<int8_t>(raw), nowMs);
+  if (change == LinkSignalChange::NONE) return;
+  uint8_t extension[AUDIT_EXTENSION_BYTES] = {};
+  encodeLinkSignalAudit(signal.takeReport(scaleSession.mac, 0), extension);
+  addLinkEvent(DebugCategory::SCALE,
+               change == LinkSignalChange::WEAK ? DebugCode::LINK_SIGNAL_WEAK
+                                                : DebugCode::LINK_SIGNAL_RECOVERED,
+               packLinkSignal(DiagnosticLink::SCALE, signal.average(), signal.last()),
+               static_cast<int32_t>(signal.weakSpellSeconds()), extension, "");
 }
 
 void applyLiveBleScanIntensity(BleScanIntensity intensity) {
