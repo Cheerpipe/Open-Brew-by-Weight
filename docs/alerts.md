@@ -37,11 +37,13 @@ A **Scale touched** ending uses the same completion cue as other automatic
 stops, subject to **Sound alerts** and the available sound output.
 
 [Guided cleaning](features/guided-cleaning.md) plays its own three sounds on
-the local buzzer: a short triple call when it needs you, a rising tune when it
-finishes, and a falling tune when it ends from the machine (the exit gesture)
-or after a long wait. They have no switch of their
+the local buzzer. A short triple call means it needs you, and a rising tune means
+it has finished. A falling tune plays when it ends from the machine (the exit
+gesture) or after a long wait. They have no switch of their
 own: they follow **Sound alerts**, and stay silent when Play alerts on is Scale
-only.
+only. You hear the same falling tune when a second flick of the paddle turns a
+[Quick rinse](settings/quick-rinse.md#rinse-and-turn-the-machine-off) into a rinse
+that also turns the machine off.
 
 A recognized Linea Micra standby wake is relay-only and intentionally silent:
 it does not play shot start/stop, missing-scale, or missing-cup cues. See

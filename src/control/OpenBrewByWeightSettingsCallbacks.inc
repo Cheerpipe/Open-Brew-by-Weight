@@ -61,9 +61,11 @@ const RuntimeSettingsSubscription runtimeSettingsSubscribers[] = {
        if (++idleTareSettingsGeneration == 0) ++idleTareSettingsGeneration;
      }},
     {[](const RuntimeSettingsChange &c) {
-       return c.before.machinePowerControlEnabled != c.after.machinePowerControlEnabled;
+       return c.before.machinePowerControlEnabled != c.after.machinePowerControlEnabled ||
+              rinseDoubleFlickAllowed(c.before) != rinseDoubleFlickAllowed(c.after);
      }, [](const RuntimeConfig &after) {
-       publishMachineIntegrationManualPower(after.machinePowerControlEnabled);
+       publishMachineIntegrationPowerPermissions(after.machinePowerControlEnabled,
+                                                 rinseDoubleFlickAllowed(after));
      }},
     {[](const RuntimeSettingsChange &c) {
        return !c.before.soundAlertsMuted && c.after.soundAlertsMuted;

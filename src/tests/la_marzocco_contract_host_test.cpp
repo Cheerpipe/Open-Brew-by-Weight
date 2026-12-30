@@ -705,6 +705,16 @@ int main() {
   machine.powerState = LaMarzoccoPowerState::OFF;
   assert(!machinePower.service(machine, 0, true));
 
+  // Each origin is logged as its own cause, by the same name.
+  for (const auto origin : {LaMarzoccoRequestOrigin::SCALE, LaMarzoccoRequestOrigin::MANUAL,
+                            LaMarzoccoRequestOrigin::AUTO_SHOT, LaMarzoccoRequestOrigin::AUTO_IDLE,
+                            LaMarzoccoRequestOrigin::DOUBLE_FLICK})
+    assert(std::strcmp(laMarzoccoRequestOriginName(origin),
+                       machinePowerCauseName(laMarzoccoPowerCause(origin))) == 0);
+  // Audit records store the cause: its numbers never move.
+  static_assert(static_cast<uint8_t>(MachinePowerCause::WAKE_GESTURE) == 7 &&
+                static_cast<uint8_t>(MachinePowerCause::DOUBLE_FLICK) == 8);
+
   // Standby rules: after a shot 15 min, idle 60 min.
   constexpr uint32_t kMinute = 60000;
   using Origin = LaMarzoccoRequestOrigin;

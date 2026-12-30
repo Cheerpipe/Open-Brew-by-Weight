@@ -1960,7 +1960,7 @@ optional, and an omitted one keeps its saved value; any other minute value is
 rejected. They accept `bluetoothFallback` too (**Use Bluetooth when the cloud is
 down**, default true), stored apart from the other options: it answers `503
 LA_MARZOCCO_BUSY` in the first moments after a start, before that record is read. The rules send only standby, are authorized by their own switch
-alone, and their commands log as `auto_shot` and `auto_idle`. `select` and `save` optionally accept `connectionType` as exactly `websocket`
+alone, and their commands log as `auto_shot` and `auto_idle`. The paddle's double flick has its own option, the boolean `rinseDoubleFlickStandby` of `POST /api/v1/config` (default false, published as `config.rinseDoubleFlickStandby` on the Settings stream of La Marzocco builds). It sends only standby, needs `rinseEnabled` but not `machinePowerControlEnabled`, and logs as `double_flick`. `select` and `save` optionally accept `connectionType` as exactly `websocket`
 or `api`; missing retains the saved preference. Null, wrong types, unknown
 values and use with any other action are rejected. WebSocket is the default.
 `save` is a patch for an already selected machine: it needs at least one option or `connectionType`, and every option it omits keeps its saved value. `refresh`, `relist`, `acceptPolicy`, `releaseBluetooth`, and `disconnect` accept no additional fields;
@@ -1990,7 +1990,7 @@ The cloud worker then accepts the command unless a scale automation's power
 command is still pending, the cloud already accepted an earlier manual one that
 the machine has not confirmed yet, or a shot started meanwhile (`503
 LA_MARZOCCO_BUSY`). Otherwise the latest manual command replaces an earlier
-manual one or a standby rule's, canceling it if it is being sent.
+manual one, a standby rule's or a double flick's, canceling it if it is being sent.
 `202` means queued, not done, and the Home stream's optimistic overlay and
 power state report the outcome. A manual command the cloud has not accepted
 within 2 minutes is dropped: the power state stays as it was and the Web UI log

@@ -162,6 +162,7 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
   memcpy(customNtp, candidate.ntpServerCustom, sizeof(customNtp));
   static const char *const fields[] = {
       "baseRevision", "goalWeightG", "rinseEnabled", "rinseGestureMs", "rinseDurationMs",
+      "rinseDoubleFlickStandby",
       "operationalWallMs", "autoTare", "autoTareOutsideBrew", "retareAccessoryOutsideBrew", "postTareBaselineGraceMs",
       "canTareStartTimer",
       "scaleTimerStopExtraDelayMs",       "dripDelayMs", "dripSettleMs", "dripMaxWaitMs",
@@ -228,6 +229,8 @@ esp_err_t OpenBrewByWeightNetwork::configHandler(httpd_req_t *request) {
     parseError = validationFailure("FIELD_INTEGER_MS", "rinseGestureMs");
   } else if (!jsonOptionalUnsigned(root, "rinseDurationMs", candidate.rinseDurationMs)) {
     parseError = validationFailure("FIELD_INTEGER_MS", "rinseDurationMs");
+  } else if (!jsonOptionalBoolean(root, "rinseDoubleFlickStandby", candidate.rinseDoubleFlickStandby)) {
+    parseError = validationFailure("FIELD_BOOLEAN", "rinseDoubleFlickStandby");
   } else if (!jsonOptionalUnsigned(root, "operationalWallMs", candidate.operationalWallMs)) {
     parseError = validationFailure("FIELD_INTEGER_MS", "operationalWallMs");
   } else if (jsonFieldPresent(root, "autoTare") &&

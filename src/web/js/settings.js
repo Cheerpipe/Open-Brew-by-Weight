@@ -286,6 +286,7 @@ function machinePayload() {
     rinseEnabled: $("rinseEnabled").checked,
     rinseGestureMs: R.sToMs("rinseGestureS"),
     rinseDurationMs: R.sToMs("rinseDurationS"),
+    rinseDoubleFlickStandby: $("rinseDoubleFlickStandby")?.checked,
     retareWindowMs: R.sToMs("retareWindowS"),
     minimumCupWeightG: R.number("minimumCupWeightG"),
     cupRemovedWeightG: R.number("cupRemovedWeightG"),
@@ -554,6 +555,11 @@ function applyLaMarzoccoStatus(s) {
   $("laMarzoccoSignIn").hidden = connected || choosing || busy;
   $("laMarzoccoChoose").hidden = !choosing;
   $("laMarzoccoConnected").hidden = !connected || changing;
+  const flick = $("rinseDoubleFlickWrap");
+  if (flick && flick.hidden === connected) {
+    flick.hidden = !connected;
+    R.updateConfigGroups(); // Quick rinse's summary names it only while it can act.
+  }
   $("laMarzoccoWifiNote").classList.toggle("hidden", !offline);
   $("laMarzoccoCloudNote").classList.toggle("hidden", !noCloud);
   $("laMarzoccoConnectButton").disabled = !canEdit || offline;
@@ -2725,7 +2731,12 @@ const GROUP_SUMMARIES = {
       : __WEBUI_TEXT__("settings.sum_on_press"),
   rinse: () =>
     on("rinseEnabled")
-      ? R.sub(__WEBUI_TEXT__("settings.sum_seconds"), [val("rinseDurationS")])
+      ? R.sub(
+          on("rinseDoubleFlickStandby") && !$("rinseDoubleFlickWrap").hidden
+            ? __WEBUI_TEXT__("settings.sum_seconds_double_flick")
+            : __WEBUI_TEXT__("settings.sum_seconds"),
+          [val("rinseDurationS")],
+        )
       : OFF,
   scale: () => picked("scalePreference"),
   dripWait: () =>

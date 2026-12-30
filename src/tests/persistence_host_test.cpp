@@ -3749,6 +3749,28 @@ void p91h_machine_power_control_tag() {
         malformed == 1 && !rejected.runtime.machinePowerControlEnabled);
 }
 
+// Tag 105, the double flick, is additive like tag 93: off in every earlier
+// blob, and a malformed value leaves it off.
+void p91n_double_flick_tag() {
+  PersistedSettings on;
+  CHECK(initializeDefaultSettings(on) && !on.runtime.rinseDoubleFlickStandby);
+  on.runtime.rinseDoubleFlickStandby = true;
+  const std::vector<uint8_t> blob = settingsBlob(on);
+  PersistedSettings decoded;
+  uint32_t malformed = 0;
+  CHECK(decodePersistedSettings(blob.data(), blob.size(), decoded, malformed) &&
+        malformed == 0 && decoded.runtime.rinseDoubleFlickStandby);
+  const std::vector<uint8_t> older = settingsBlobWithBody({SETTINGS_GROUP_RUNTIME, 3, 2, 1, 7});
+  PersistedSettings upgraded;
+  CHECK(decodePersistedSettings(older.data(), older.size(), upgraded, malformed) &&
+        malformed == 0 && upgraded.runtime.goalWeightDg == 7 &&
+        !upgraded.runtime.rinseDoubleFlickStandby);
+  const std::vector<uint8_t> invalid = settingsBlobWithBody({SETTINGS_GROUP_RUNTIME, 3, 105, 1, 2});
+  PersistedSettings rejected;
+  CHECK(decodePersistedSettings(invalid.data(), invalid.size(), rejected, malformed) &&
+        malformed == 1 && !rejected.runtime.rinseDoubleFlickStandby);
+}
+
 void p91b_settings_codec_round_trips_and_evolves() {
   // Every persisted member survives an encode/decode round trip.
   PersistedSettings original;
@@ -4165,6 +4187,7 @@ const TestCase tests[] = {
     {"P91F", p91f_scale_stock_tone_tags_round_trip},
     {"P91G", p91g_beanconqueror_endpoint_tag},
     {"P91H", p91h_machine_power_control_tag},
+    {"P91N", p91n_double_flick_tag},
     {"P91I", p91i_bookoo_keep_awake_and_mode_tags},
     {"P91J", p91j_bookoo_volume_migrates_retired_tags},
     {"P91K", p91k_integrations_and_mahlkonig_tags},

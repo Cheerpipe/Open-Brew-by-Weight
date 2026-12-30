@@ -60,8 +60,9 @@ inline constexpr uint32_t kExhaustedCooldownMs = kOptimisticOverlayMs;
 inline constexpr uint32_t kStaleRetentionMs = 15U * 60U * 1000U;
 // How long an undelivered power command stays worth sending once it is due: an
 // automatic standby (scale off or a standby rule) as long as a held state is
-// acted on (kStaleRetentionMs); a power-on with the scale and any manual
-// command only now, not after its owner has walked away.
+// acted on (kStaleRetentionMs); a power-on with the scale, any manual
+// command and a double flick's standby only now, not after their owner has
+// walked away.
 inline constexpr uint32_t kScalePowerOnValidityMs = 2U * 60U * 1000U;
 // A machine cleaning that still waits for the paddle after this long was
 // forgotten, and no longer holds back the standby rules.

@@ -168,25 +168,28 @@ struct LaMarzoccoAdmissionTest {
     return started;
   }
 
-  // Bits 0-1 origin, 2 turn on, 3 shot, 4 outbound shot, 5-6 the waiting
-  // command's origin, 7 one waits, 8 it was accepted, 9 in flight, 10 manual
-  // power allowed. '.' is refused; otherwise whether it cancels what is sent.
+  static constexpr unsigned kOrigins = static_cast<unsigned>(LaMarzoccoRequestOrigin::DOUBLE_FLICK) + 1;
+  // Bits: turn on, shot, outbound shot, a command waits, it was accepted, one
+  // in flight, manual power allowed, double flick allowed. Then the waiting
+  // command's origin, and the new one's. '.' is refused; otherwise whether it
+  // cancels what is being sent.
   static char queues(unsigned i) {
     testNowMs = 5000;
     Service service;
     account(service);
     service.config_.standbyAfterShot = service.config_.standbyWhenIdle = true;
-    service.manualPower_ = bit(i, 10);
-    service.shotActive_.store(bit(i, 3));
-    outboundShotActive.store(bit(i, 4));
-    service.desiredPower_.present = bit(i, 7);
+    service.manualPower_ = bit(i, 6);
+    service.doubleFlickPower_ = bit(i, 7);
+    service.shotActive_.store(bit(i, 1));
+    outboundShotActive.store(bit(i, 2));
+    service.desiredPower_.present = bit(i, 3);
     service.desiredPower_.request.type = LaMarzoccoRequestType::SET_STANDBY;
-    service.desiredPower_.request.origin = static_cast<LaMarzoccoRequestOrigin>(i >> 5 & 3U);
-    service.desiredPower_.commandAccepted = bit(i, 8);
-    service.powerActive_.store(bit(i, 9));
+    service.desiredPower_.request.origin = static_cast<LaMarzoccoRequestOrigin>((i >> 8) % kOrigins);
+    service.desiredPower_.commandAccepted = bit(i, 4);
+    service.powerActive_.store(bit(i, 5));
     LaMarzoccoRequest request;
-    request.type = bit(i, 2) ? LaMarzoccoRequestType::SET_POWER_ON : LaMarzoccoRequestType::SET_STANDBY;
-    request.origin = static_cast<LaMarzoccoRequestOrigin>(i & 3U);
+    request.type = bit(i, 0) ? LaMarzoccoRequestType::SET_POWER_ON : LaMarzoccoRequestType::SET_STANDBY;
+    request.origin = static_cast<LaMarzoccoRequestOrigin>((i >> 8) / kOrigins);
     TaskLockGuard lock(service.mux_);
     if (!service.queueLocked(request)) {
       assert(!service.abortRequested_.load());
@@ -202,7 +205,7 @@ struct LaMarzoccoAdmissionTest {
     table("network change effects", 1U << 11, cancels);
     table("work started", 1U << 12, [](unsigned i) { return starts(i, false); });
     table("work started during a backflush", 1U << 12, [](unsigned i) { return starts(i, true); });
-    table("power commands queued", 1U << 11, queues);
+    table("power commands queued", (1U << 8) * kOrigins * kOrigins, queues);
   }
 };
 }  // namespace openbrewbyweight

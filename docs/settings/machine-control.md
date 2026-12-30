@@ -73,6 +73,9 @@ the new one, for example from Home Assistant: the latest one wins.
   off** in **Settings → La Marzocco Cloud → Machine power** keep working
   exactly as before, whether this switch is on or off. They have their own
   options.
+- **Double flick to rinse and turn the Micra off** in **Settings → Shared settings →
+  Quick rinse** has its own switch too, because it takes someone
+  [at the paddle](quick-rinse.md#rinse-and-turn-the-machine-off).
 - With the switch off, the controller refuses every request to turn the
   machine on or off, whichever app, script or device sends it, including Home
   Assistant and the Companion. It never forwards such a request to the

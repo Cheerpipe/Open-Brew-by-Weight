@@ -230,6 +230,7 @@ bool OpenBrewByWeightNetwork::sendSettingsStream(UiStreamSession &session,
   fields.field("laMarzocco.standbyWhenIdle", bool(standby[2]));
   fields.field("laMarzocco.standbyIdleMinutes", static_cast<unsigned long>(standby[3]));
   fields.field("laMarzocco.bluetoothFallback", bluetoothFallback);
+  fields.field("config.rinseDoubleFlickStandby", bool(config.rinseDoubleFlickStandby));
   fields.field("laMarzocco.phase", "\"%s\"", laMarzoccoPhaseName(micra.phase));
   fields.field("laMarzocco.error", "\"%s\"", laMarzoccoErrorName(micra.error));
   fields.field("laMarzocco.machineOffline", bool(laMarzoccoState[7]));

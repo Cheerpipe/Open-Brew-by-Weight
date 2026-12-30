@@ -26,6 +26,7 @@ LaMarzoccoScalePowerOnTracker scalePowerOn;
 LaMarzoccoMachinePowerTracker machinePower;
 LaMarzoccoAutoStandbyTracker autoStandby;  // Control task only.
 bool autoStandbyBlocked = false;           // Control task only.
+bool doubleFlickStandby = false;           // Asked since the last paddle ON; control task only.
 std::atomic<bool> powerOnAccepted{false};  // By Home, Home Assistant or the scale.
 std::atomic<uint32_t> standbyUndelivered{0};
 uint32_t standbyEpisodes = 0;  // Control task only.
@@ -76,7 +77,21 @@ void publishMachineIntegrationConfig(const PersistedSettings &settings,
   service.publishConfig(settings.laMarzocco, configGeneration);
 }
 
-void publishMachineIntegrationManualPower(bool enabled) { service.publishManualPower(enabled); }
+void publishMachineIntegrationPowerPermissions(bool manual, bool doubleFlick) {
+  service.publishManualPower(manual, doubleFlick);
+}
+
+bool machineIntegrationCanStandby() {
+  return laMarzoccoAccountConfigured.load(std::memory_order_relaxed);
+}
+
+void requestMachineIntegrationStandby() {
+  LaMarzoccoRequest request;
+  request.type = LaMarzoccoRequestType::SET_STANDBY;
+  request.origin = LaMarzoccoRequestOrigin::DOUBLE_FLICK;
+  service.post(request);
+  doubleFlickStandby = true;
+}
 
 void publishMachineIntegrationNetworkState(bool staConnected, bool apActive,
                                            bool shotActive,
@@ -233,6 +248,9 @@ void serviceMachineIntegrationMachinePower(uint32_t now, bool scaleLinkUp,
 }
 
 MachinePhysicalStartDisposition machineIntegrationPhysicalStart(MachineBackflushPermit *permit) {
+  // A paddle ON that a guard blocks leaves no activity and no closed relay.
+  if (doubleFlickStandby) service.withdrawAutomaticStandby();
+  doubleFlickStandby = false;
   return service.physicalStart(permit);
 }
 

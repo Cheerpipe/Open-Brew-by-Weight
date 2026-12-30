@@ -152,6 +152,7 @@ struct LaMarzoccoCancellationTest {
   static void companionRouteNeverReads();
   static void manualPowerGate();
   static void automaticPowerValidity();
+  static void doubleFlickStandby();
   static void run();
 };
 }
@@ -1135,8 +1136,123 @@ void LaMarzoccoCancellationTest::automaticPowerValidity() {
   assert(reachableTrace.size() == 2 && reachableTrace.back() == "machine reachable again after 90 s");
 }
 
+// The double flick's standby is authorized by its own option, waits 2 min like
+// a person's, and any paddle activity before it is accepted withdraws it.
+void LaMarzoccoCancellationTest::doubleFlickStandby() {
+  using Origin = LaMarzoccoRequestOrigin;
+  OpenBrewByWeightLaMarzoccoService service;
+  service.task_ = &service;
+  LaMarzoccoPersistedSettings settings;
+  settings.accountConfigured = true;
+  std::strcpy(settings.selectedSerial, "TEST");
+  settings.options = LA_MARZOCCO_OBSERVE_STATE;
+  settings.standbyAfterShot = settings.standbyWhenIdle = true;
+  service.publishConfig(settings, 1);
+  const auto loop = [&] { try { service.taskLoop(); } catch (const WorkerStopped &) {} };
+  const auto standby = [](Origin origin) {
+    LaMarzoccoRequest result;
+    result.origin = origin;
+    result.type = LaMarzoccoRequestType::SET_STANDBY;
+    return result;
+  };
+  const LaMarzoccoRequest flick = standby(Origin::DOUBLE_FLICK);
+  // Machine control doesn't authorize it, nor the option a screen's command.
+  service.publishManualPower(true);
+  assert(!service.queue(flick));
+  service.publishManualPower(false, true);
+  assert(!service.queue(standby(Origin::MANUAL)));
+  // It never turns the machine on, and a shot refuses it.
+  LaMarzoccoRequest on = flick;
+  on.type = LaMarzoccoRequestType::SET_POWER_ON;
+  assert(!service.queue(on));
+  service.shotActive_.store(true);
+  assert(!service.queue(flick));
+  service.shotActive_.store(false);
+  // It needs no other option, Show power state included.
+  settings.options = 0;
+  service.publishConfig(settings, 2);
+  assert(service.queue(flick) && service.powerRequestCurrent(service.desiredPower_.request, 2));
+  settings.options = LA_MARZOCCO_OBSERVE_STATE;
+  service.publishConfig(settings, 3);
+  assert(service.powerRequestCurrent(service.desiredPower_.request, 3));
+  // Two minutes, not the fifteen of a rule.
+  testNowMs += 2 * 60000 - 1;
+  loop();
+  assert(service.desiredPower_.present);
+  ++testNowMs;
+  loop();
+  assert(!service.desiredPower_.present && powerTrace == "Power command: standby dropped (double_flick): expired");
+  // Once accepted it is delivered: time no longer drops it.
+  assert(service.queue(flick));
+  service.desiredPower_.commandAccepted = true;
+  testNowMs += 60 * 60000;
+  loop();
+  assert(service.desiredPower_.present);
+  service.desiredPower_ = {};
+  // The paddle withdraws one still waiting.
+  assert(service.queue(flick));
+  service.withdrawAutomaticStandby();
+  loop();
+  assert(!service.desiredPower_.present && powerTrace == "Power command: standby dropped (double_flick): activity");
+  // One withdrawn a moment ago may still be there: a new one takes its place.
+  for (const Origin before : {Origin::AUTO_SHOT, Origin::AUTO_IDLE, Origin::DOUBLE_FLICK}) {
+    assert(service.queue(standby(before)));
+    service.withdrawAutomaticStandby();
+    assert(service.desiredPower_.present && service.queue(flick));
+    assert(service.desiredPower_.request.origin == Origin::DOUBLE_FLICK &&
+           service.powerRequestCurrent(service.desiredPower_.request, 3));
+    service.desiredPower_ = {};
+  }
+  // A rule that comes due later neither replaces it nor takes its cause.
+  assert(service.queue(flick));
+  for (const Origin rule : {Origin::AUTO_SHOT, Origin::AUTO_IDLE}) {
+    assert(!service.queue(standby(rule)) && service.desiredPower_.request.origin == Origin::DOUBLE_FLICK);
+    loop();
+    assert(powerTrace == std::string("Power command: standby dropped (") + laMarzoccoRequestOriginName(rule) + "): refused");
+  }
+  // Turning the option, or Quick rinse, off drops it; Machine control doesn't.
+  service.publishManualPower(true, true);
+  service.publishManualPower(false, true);
+  assert(service.desiredPower_.present);
+  service.publishManualPower(false, false);
+  assert(!service.desiredPower_.present &&
+         powerTrace == "Power command: canceled (double_flick), the double flick was turned off");
+  service.publishManualPower(false, true);
+  // The control task posts it without waiting for the lock. What it could not
+  // hand over yet follows the same rules.
+  {
+    TaskLockGuard busy(service.mux_);
+    std::thread([&] {
+      service.post(flick);
+      service.post(standby(Origin::AUTO_IDLE));
+      assert(service.postedPowerPresent_ && service.postedPower_.origin == Origin::DOUBLE_FLICK);
+      service.withdrawAutomaticStandby();
+      assert(!service.postedPowerPresent_);
+      service.post(standby(Origin::AUTO_IDLE));
+      service.post(flick);
+      assert(service.postedPowerPresent_ && service.postedPower_.origin == Origin::DOUBLE_FLICK);
+    }).join();
+  }
+  service.post(flick);
+  assert(service.desiredPower_.present && service.desiredPower_.request.origin == Origin::DOUBLE_FLICK);
+  service.desiredPower_ = {};
+  // The log and the audit log name what asked for it.
+  service.published_.quality = LaMarzoccoObservationQuality::CURRENT;
+  service.published_.powerSource = LaMarzoccoObservationSource::WEBSOCKET;
+  service.published_.powerState = LaMarzoccoPowerState::ON;
+  loop();
+  service.powerLog_.wantedBy = laMarzoccoPowerCause(Origin::DOUBLE_FLICK);
+  service.powerLog_.wanted = LaMarzoccoPowerState::OFF;
+  service.powerLog_.wantedAtMs = testNowMs;
+  testNowMs += 4000;
+  service.published_.powerState = LaMarzoccoPowerState::OFF;
+  loop();
+  assert(powerTrace == "Power state: on -> standby, cause=double_flick, 4 s after it, source=websocket");
+}
+
 int main() {
   LaMarzoccoCancellationTest::automaticPowerValidity();
+  LaMarzoccoCancellationTest::doubleFlickStandby();
   LaMarzoccoCancellationTest::manualPowerGate();
   LaMarzoccoCancellationTest::companionRouteNeverReads();
   LaMarzoccoCancellationTest::postWakeSettledFromPush();

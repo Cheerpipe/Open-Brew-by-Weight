@@ -253,27 +253,32 @@ inline bool laMarzoccoTemperatureCycleRetryable(LaMarzoccoError error) {
          error == LaMarzoccoError::UNCONFIRMED;
 }
 
-// Who asked for a power command: a scale automation or a standby rule, each
-// authorized by its own Settings option, or a person through the Web API,
-// authorized only by Admin → Machine control.
-enum class LaMarzoccoRequestOrigin : uint8_t { SCALE, MANUAL, AUTO_SHOT, AUTO_IDLE };
+// Who asked for a power command: a scale automation, a standby rule or a
+// double flick of the paddle, each authorized by its own Settings option, or a
+// person through the Web API, authorized only by Admin → Machine control.
+enum class LaMarzoccoRequestOrigin : uint8_t { SCALE, MANUAL, AUTO_SHOT, AUTO_IDLE, DOUBLE_FLICK };
 
 inline const char *laMarzoccoRequestOriginName(LaMarzoccoRequestOrigin origin) {
   switch (origin) {
     case LaMarzoccoRequestOrigin::MANUAL: return "manual";
     case LaMarzoccoRequestOrigin::AUTO_SHOT: return "auto_shot";
     case LaMarzoccoRequestOrigin::AUTO_IDLE: return "auto_idle";
+    case LaMarzoccoRequestOrigin::DOUBLE_FLICK: return "double_flick";
     case LaMarzoccoRequestOrigin::SCALE: break;
   }
   return "scale";
 }
 
 constexpr MachinePowerCause laMarzoccoPowerCause(LaMarzoccoRequestOrigin origin) {
-  return static_cast<MachinePowerCause>(static_cast<uint8_t>(MachinePowerCause::SCALE) +
-                                        static_cast<uint8_t>(origin));
+  switch (origin) {
+    case LaMarzoccoRequestOrigin::MANUAL: return MachinePowerCause::MANUAL;
+    case LaMarzoccoRequestOrigin::AUTO_SHOT: return MachinePowerCause::AUTO_SHOT;
+    case LaMarzoccoRequestOrigin::AUTO_IDLE: return MachinePowerCause::AUTO_IDLE;
+    case LaMarzoccoRequestOrigin::DOUBLE_FLICK: return MachinePowerCause::DOUBLE_FLICK;
+    case LaMarzoccoRequestOrigin::SCALE: break;
+  }
+  return MachinePowerCause::SCALE;
 }
-static_assert(laMarzoccoPowerCause(LaMarzoccoRequestOrigin::AUTO_IDLE) == MachinePowerCause::AUTO_IDLE,
-              "MachinePowerCause must follow LaMarzoccoRequestOrigin");
 
 struct LaMarzoccoRequest {
   uint32_t requestId = 0;
