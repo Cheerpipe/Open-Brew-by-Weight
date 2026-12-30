@@ -344,7 +344,9 @@ backflush resolution: a busy cleaning episode refuses the edge (the barista
 presses again), anything else is a normal start, and the atomic ingress fence
 still retires bytes in flight; cleaning admission and wake recognition run
 only under the lock. Contended temperature/power commands and cleaning
-releases wait in loop-owned slots (latest wins per kind) and are applied first
+releases wait in loop-owned slots (latest wins per kind, except that a standby
+rule never replaces a waiting power command, and paddle activity empties the
+slot of a standby that a rule or a double flick asked for) and are applied first
 at the loop's next successful acquire, which the backflush poll forces while
 any is pending. Receive-path
 subscription checks copy only the subscribed

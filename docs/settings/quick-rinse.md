@@ -56,8 +56,9 @@ machine goes to standby.
    the option names your machine instead.
 3. Flick the paddle ON and back OFF, and do it again right away.
 
-You hear a falling tune when the second flick counts. The pump starts only once,
-because the water keeps running through the second flick.
+If the controller has a buzzer and your [alerts](../alerts.md) use it, you hear a
+falling tune when the second flick counts. The pump starts only once, because the
+water keeps running through the second flick.
 
 The second flick has to be over within one more **Rinse gesture** time, counted
 from when you turned the paddle OFF the first time. A slower flick stops the rinse

@@ -59,7 +59,8 @@ class OpenBrewByWeightLaMarzoccoService {
   bool queue(const LaMarzoccoRequest &request);
   // Control task only, for temperature and power commands: never waits on
   // mux_. Contention defers the command to the task's next successful lock,
-  // latest wins per kind, as queue() itself would keep only the newest.
+  // latest wins per kind, but a standby rule never replaces a waiting power
+  // command, as in queue().
   void post(const LaMarzoccoRequest &request);
   bool selectDiscoveredMachine(const char *serial,
                                LaMarzoccoPersistedSettings &settings) const;

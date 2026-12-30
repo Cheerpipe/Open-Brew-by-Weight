@@ -1990,7 +1990,7 @@ The cloud worker then accepts the command unless a scale automation's power
 command is still pending, the cloud already accepted an earlier manual one that
 the machine has not confirmed yet, or a shot started meanwhile (`503
 LA_MARZOCCO_BUSY`). Otherwise the latest manual command replaces an earlier
-manual one or a standby rule's, canceling it if it is being sent.
+manual one, a standby rule's or a double flick's, canceling it if it is being sent.
 `202` means queued, not done, and the Home stream's optimistic overlay and
 power state report the outcome. A manual command the cloud has not accepted
 within 2 minutes is dropped: the power state stays as it was and the Web UI log
