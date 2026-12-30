@@ -622,12 +622,10 @@ void t_rinse_press_demotes_and_pulses() {
   CHECK(!rinseActuationActive);
 }
 
-// The double flick is a paddle's: here the option changes nothing, and any
-// press during the rinse stops it.
-void t_press_during_rinse_ends_it_with_one_stop_pulse() {
+void pressDuringRinseEndsIt(bool doubleFlick) {
   resetMomentaryHarness();
   enableFirmwareRinseForTest();
-  runtimeConfig.rinseDoubleFlickStandby = hostMachineCanStandby = true;
+  runtimeConfig.rinseDoubleFlickStandby = hostMachineCanStandby = doubleFlick;
   runLoopAfter(ACTIVATOR_DEBOUNCE_MS + 1);
   pressDown();
   runLoopAfter(runtimeConfig.rinseGestureMs);
@@ -648,6 +646,11 @@ void t_press_during_rinse_ends_it_with_one_stop_pulse() {
   releaseUp();
   CHECK(stopperState == StopperState::READY);
   CHECK(!getRelaySafetySnapshot().closed);
+}
+
+void t_press_during_rinse_ends_it_with_one_stop_pulse() {
+  // The double flick is a paddle's: here the option changes nothing.
+  for (const bool doubleFlick : {true, false}) pressDuringRinseEndsIt(doubleFlick);
 }
 
 void t_rinse_release_mode_starts_directly() {

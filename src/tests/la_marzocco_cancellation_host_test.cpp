@@ -1182,7 +1182,7 @@ void LaMarzoccoCancellationTest::doubleFlickStandby() {
   ++testNowMs;
   loop();
   assert(!service.desiredPower_.present && powerTrace == "Power command: standby dropped (double_flick): expired");
-  // Once accepted it is delivered: neither time nor the paddle drops it.
+  // Once accepted it is delivered: time no longer drops it.
   assert(service.queue(flick));
   service.desiredPower_.commandAccepted = true;
   testNowMs += 60 * 60000;
