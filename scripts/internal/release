@@ -32,9 +32,9 @@ done
   exit 2
 }
 
-# scripts/dev names the experimental machines: their files say UNTESTED.
-[[ -n "${OPENBREWBYWEIGHT_UNTESTED_MACHINES:-}" ]] || {
-  echo 'run ./scripts/dev release, which names the untested machines' >&2
+# scripts/dev names the tested machines: the files of any other say UNTESTED.
+[[ -n "${OPENBREWBYWEIGHT_TESTED_MACHINES:-}" ]] || {
+  echo 'run ./scripts/dev release, which names the tested machines' >&2
   exit 2
 }
 
@@ -96,7 +96,7 @@ for machine in "${machines[@]}"; do
     exit 1
   }
   name="$out/openbrewbyweight-$version-$variant"
-  if [[ " $OPENBREWBYWEIGHT_UNTESTED_MACHINES " == *" $machine "* ]]; then
+  if [[ " $OPENBREWBYWEIGHT_TESTED_MACHINES " != *" $machine "* ]]; then
     name+="-UNTESTED"
     untested+="${untested:+, }$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["display_name"])' \
       "config/machines/$machine.json")"
@@ -118,8 +118,7 @@ base="https://github.com/$repo/blob/$tag/"
 > **UNTESTED: $untested.** The files with UNTESTED in their name have never been tried
 > on a real machine, and they may not work. There's no wiring guide or support for them
 > yet, so you install them at your own risk. Read
-> [Experimental builds](${base}docs/BUILD_PROFILES.md#experimental-builds-linea-mini-r-and-linea-mini)
-> first.
+> [Does it fit your machine?](${base}README.md#does-it-fit-your-machine) first.
 EOF
 } >"$out/notes.md"
 

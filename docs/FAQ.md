@@ -327,14 +327,20 @@ password, open **Firmware**, and switch on
 
 ### Can I use this firmware with a machine other than Rancilio Silvia Pro X or La Marzocco Linea Micra?
 
-Yes, but first determine and review the correct configuration for that exact
-machine and controller assembly. Identify whether its brew control is momentary
-or maintained/paddle, whether reliable state feedback such as a reed sensor is
-available, how the isolated normally-open relay must connect, and which factory
-defaults match the machine's gestures. Then create complete
-[hardware and machine profiles](BUILD_PROFILES.md) and pass the applicable
-bench and manual tests. A similar connector, brand, or switch appearance is not
-proof of electrical or behavioral compatibility.
+Only the Linea Micra has been tested. There's firmware for the Silvia Pro X too, but
+nobody has tried it on a real one and it may not work.
+
+Any other machine needs its own setup, so find out these things about it first:
+
+- Does its brew control stay where you leave it, like a paddle, or spring back, like a
+  button?
+- Does it have a reliable signal that a shot is running, such as a reed sensor?
+- How does the controller's isolated, normally open relay have to connect to it?
+- Which factory settings match the way you start and stop a shot on it?
+
+Then make its [hardware and machine profiles](BUILD_PROFILES.md) and pass the bench and
+manual tests that apply. A connector or switch that looks the same, or the same brand,
+doesn't prove that a machine is compatible.
 
 - **Boards / wiring:** [Hardware](HARDWARE.md). A GPIO map is not a complete
   machine installation guide.

@@ -676,6 +676,10 @@ Update over Wi-Fi:
 
 ### Rancilio Silvia Pro X
 
+> [!CAUTION]
+> This firmware has never been tested on a real Silvia Pro X, and there's no wiring
+> guide for it yet. It may not work, and you install it at your own risk.
+
 The Silvia Pro X has two builds. Pick the one that matches your installation:
 
 - **With a reed switch** (recommended): you fitted the optional

@@ -49,12 +49,12 @@ Use this list to publish a firmware version. It assumes the
    - `SHA256SUMS.txt` for every file, and `notes.md` with the CHANGELOG entry
      and its links pinned to the tag.
 
-   Every release includes the Linea Mini R, but not the Linea Mini. Machines
-   in `EXPERIMENTAL_BUILD_PROFILES` of `scripts/dev` get `-UNTESTED` after the
-   machine in each file name, as in `…--la-marzocco-linea-mini-r-UNTESTED-ota.bin`,
-   and `notes.md` ends with a warning that names them. The command adds both by
-   itself. Take a machine off that list only after it has been validated on a
-   real one.
+   Every release includes the Linea Mini R, but not the Linea Mini. Only the
+   machines in `TESTED_MACHINES` of `scripts/dev`, today the Linea Micra, ship
+   without a mark. Any other gets `-UNTESTED` after the machine in each file
+   name, as in `…--rancilio-silvia-pro-x-UNTESTED-ota.bin`, and `notes.md` ends
+   with a warning that names it. The command adds both by itself. Add a machine
+   to that list only after it has been validated on a real one.
 
    The matching `.elf` for crash analysis stays in
    `artifacts/firmware/<hardware>--<machine>/<ELF SHA>/`. Remote machine

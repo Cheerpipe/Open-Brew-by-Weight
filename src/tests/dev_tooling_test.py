@@ -390,13 +390,15 @@ for args, message in ((("release",), "at least one --machine"),
     refused = run(*args)
     assert refused.returncode != 0 and message in refused.stdout + refused.stderr, refused
 # A machine nobody has tested is published only with UNTESTED in its files and
-# notes, so the packager refuses to run without the list of those machines.
+# notes, so the packager refuses to run without the list of the tested ones.
 unmarked = subprocess.run([str(INTERNAL / "release"), "--machine", "la-marzocco-linea-mini-r"],
                           cwd=ROOT, text=True, capture_output=True,
                           env={k: v for k, v in os.environ.items()
-                               if k != "OPENBREWBYWEIGHT_UNTESTED_MACHINES"})
-assert unmarked.returncode == 2 and "untested machines" in unmarked.stderr, unmarked
+                               if k != "OPENBREWBYWEIGHT_TESTED_MACHINES"})
+assert unmarked.returncode == 2 and "names the tested machines" in unmarked.stderr, unmarked
 release_text = (INTERNAL / "release").read_text()
+assert dev_module["TESTED_MACHINES"] == ("la-marzocco-linea-micra",), \
+    "add a machine only after validating it on a real one"
 assert 'name+="-UNTESTED"' in release_text and "**UNTESTED: $untested.**" in release_text
 
 # Parallel-agent hardening: gates must name changed paths outside an explicit

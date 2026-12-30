@@ -4,6 +4,12 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## Unreleased
+
+- **The Silvia Pro X files now say UNTESTED:** nobody has tried them on a real Rancilio
+  Silvia Pro X, and that was also true of earlier releases. They may not work, and
+  there's no wiring guide or support for them yet.
+
 ## 2.8.2 — 2026-12-30
 
 - **A reminder before you download private data:** when you download the audit log, the
