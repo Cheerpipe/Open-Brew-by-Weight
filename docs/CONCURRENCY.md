@@ -462,7 +462,11 @@ order on the transient `ota_worker` task through ESP-IDF async requests, so
 the httpd task keeps serving the Web UI stream and API reads during erase and
 write. Those operations hold the OTA mutex for seconds; status readers on
 httpd use `snapshot(false)`, which takes the copy published at the last state
-change or written sector instead of waiting. `stopHttpServer()` refuses new
+change or written sector instead of waiting. The transient `fw_update` task
+installs an online update through the same OTA mutex and session, so it and an
+upload exclude each other. It runs once at a time (`onlineUpdateRunning_`),
+publishes its state under `dataMux_`, and ends at its next read when a cycle
+starts or someone cancels. `stopHttpServer()` refuses new
 OTA jobs and waits, feeding its watchdog, until every accepted job has been
 answered before `httpd_stop` frees the sessions those jobs hold; a range
 write aborts at its next sector once the stop is visible. Maintenance parks

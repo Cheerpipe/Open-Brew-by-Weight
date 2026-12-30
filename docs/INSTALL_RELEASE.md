@@ -49,15 +49,19 @@ Releases older than 2.1.0 have no full file, and their `.bin` file, with no
 
 ## Update to a newer release
 
-You need no cable, tools or compiling:
+You need no cable, tools or compiling. If your version can
+[update from the Web UI](features/ota.md#update-from-the-web-ui), Home tells you when
+there's a new one and you install it there. Otherwise, or without internet, install it
+from a file:
 
 1. Open the [releases page](https://github.com/Cheerpipe/Open-Brew-by-Weight/releases)
    and, under the newest release, open **Assets**.
 2. Download the file ending in `-ota.bin` that contains
    [your board and machine](#1-download-the-firmware).
-3. In the Web UI, open **Admin → Firmware update**, unlock Admin, select the
-   file and choose **Upload and verify**.
-4. When it is verified, choose **Install and restart**.
+3. In the Web UI, open **Admin → Firmware update** and unlock Admin. Choose **Install
+   from a file** and pick the file. In version 2.8.2 and earlier, select the file there
+   and choose **Upload and verify**.
+4. Choose **Install and restart**.
 
 [Firmware updates (OTA)](features/ota.md) explains what to expect while it runs.
 

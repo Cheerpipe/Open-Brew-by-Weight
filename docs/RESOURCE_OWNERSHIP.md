@@ -190,7 +190,10 @@ creation, range writes, commit and discard move to the transient
 subscribed, like httpd) through ESP-IDF async requests, queued in FIFO order
 up to four. The worker borrows the response workspace only to answer, under
 the same mutex. If the queue, the async copy or the task cannot be allocated,
-the request runs on httpd as before and the Web UI log says so. A handler
+the request runs on httpd as before and the Web UI log says so. An online
+check or install runs in the transient `fw_update` task (same stack, core and
+priority, not watchdog subscribed), which calls the OTA service directly and
+owns its HTTPS client and PSRAM buffers until it ends. A handler
 that holds httpd for 500 ms or more, or a request answered `STATUS_BUSY`, is
 reported in the Web UI log with its path only.
 

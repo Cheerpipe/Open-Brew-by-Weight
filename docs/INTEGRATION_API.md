@@ -445,6 +445,9 @@ params substituted in order (see the example above).
 | `NO_MEMORY`                          | The controller doesn't have enough memory for the update right now. Restart it and try again.                          |
 | `NO_TAG`                             | This isn't an Open Brew by Weight firmware file.                                                                       |
 | `OK`                                 | The update is uploaded and checked.                                                                                    |
+| `ONLINE_UPDATE_ACTION_INVALID`       | Choose check, install or cancel, and give the version to install.                                                      |
+| `ONLINE_UPDATE_RUNNING`              | An update is already running. Wait for it to finish.                                                                   |
+| `ONLINE_UPDATE_UNAVAILABLE`          | This firmware isn't an official release, so install updates from a file.                                               |
 | `OTA_ALREADY_FLASHED`                | An update is already installed. Restart the controller to use it.                                                      |
 | `OTA_FLASHED_WAITING_RESTART`        | An update is already installed. Restart the controller to use it.                                                      |
 | `OTA_FLASH_REQUIRES_READY`           | Wait until the machine is idle, then try again.                                                                        |
@@ -1527,6 +1530,11 @@ arrives as `lastCommand`, where an action the current state refuses ends
 is true. It is not a public integration route
 and is unaffected by remote machine control: the barista's paddle or press
 still starts all water.
+
+Every build streams the news of [online updates](ARCHITECTURE.md#online-updates):
+`update.version` (the version on offer, or the one being installed, else empty),
+`update.beta` and `update.running`. `imageConfirmed` is false while a new firmware is
+still on trial. The rest is in `GET /api/v1/updates`, which only the Web UI uses.
 
 Every build streams `companion.requestName` and `companion.requestAddress`
 while a companion asks to pair (empty strings otherwise), and

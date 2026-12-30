@@ -617,6 +617,9 @@ For a Wi-Fi update:
   <kbd>Enter</kbd>. The controller restarts with the new firmware when the
   machine is not brewing, and the command waits until it confirms.
 
+A version you build yourself doesn't look for updates on GitHub. To go back to the
+published ones, [install a release from a file](features/ota.md#install-from-a-file).
+
 [OTA](features/ota.md) explains Wi-Fi updates in detail.
 
 ### La Marzocco Linea Micra

@@ -6,6 +6,15 @@ Web UI footer.
 
 ## Unreleased
 
+- **Update from the Web UI:** your controller looks for a new version on GitHub once a day
+  and tells you on Home. You read what changed and install it with one tap, without
+  looking for files. It never installs anything by itself and never checks or downloads
+  during a shot. GitHub can see your internet address, and you can turn the check off in
+  **Admin → Firmware update**.
+- **Try versions before they're finished:** turn on **Include beta versions** to get new
+  features early, though some may not work well.
+- **Installing from a file is simpler:** choose the file and the page tells you whether
+  it's the right one for your machine, then does the rest.
 - **The Silvia Pro X files now say UNTESTED:** nobody has tried them on a real Rancilio
   Silvia Pro X, and that was also true of earlier releases. They may not work, and
   there's no wiring guide or support for them yet.

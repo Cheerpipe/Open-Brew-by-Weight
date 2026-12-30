@@ -128,8 +128,9 @@ computer. There's no app store involved.
 
 - **[Setup on your phone](docs/QUICKSTART.md#5-connect-it-to-your-wi-fi).** A guided
   page takes you through how you brew, your password and your Wi-Fi.
-- **[Updates over Wi-Fi](docs/features/ota.md).** If a new version can't start, the
-  previous one comes back.
+- **[Updates in one tap](docs/features/ota.md).** The controller looks for a new version on
+  GitHub once a day and tells you. You decide when to install it, and if it can't
+  start, the previous one comes back.
 - **[Forgot the password?](docs/EMERGENCY_RECOVERY.md)** Reset it with the paddle or
   the brew button. You keep your recipes and shots and only set up Wi-Fi again.
 

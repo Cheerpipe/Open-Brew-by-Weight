@@ -114,6 +114,10 @@ waits on the Home stream; the slow poll only catches device-side changes the
 Admin forms show that have no stream projection (network, OTA, webhooks),
 which would otherwise need a stream of their own.
 
+Looking for [a new version](#online-updates) opens a few short connections a day, none
+while the machine is in use, and is a setting people can turn off. Progress polls every
+2 seconds only while someone watches an update.
+
 ## Web UI files and caching
 
 `scripts/gen_web_ui.js` compresses every Web UI file at build time, and the
@@ -379,7 +383,8 @@ profile through the existing dual-slot owner.
 `integrationBeanconqueror`/`integrationMahlkonig` (tags 96/97, on/off when a
 blob predates them), `mahlkonigModel` and `mahlkonigPushCadenceS` (tags 98/99,
 none and 20 s when a blob predates them), `cleaningReminderEnabled` (tag 103,
-on when a blob predates it), webhook preset
+on when a blob predates it), `updateCheckEnabled` and `updateBetaEnabled` (tags 106/107,
+on and off when a blob predates them), webhook preset
 delivery, and Rinse without a scale are current explicit fields.
 Presets never copy the global power settings.
 `touchStopFallbackEnabled` is a device-level runtime field, defaulting to true. Revisions and
@@ -576,6 +581,44 @@ Profile rules are immutable: changing prediction, gain candidates or eligibility
 requires versioned compatibility, not relabeling historical data. Numeric and
 user contracts are in [BBW](features/brew-by-weight.md#cutoff-behavior-and-learning)
 and [shot history](features/shot-history.md).
+
+## Online updates
+
+`OpenBrewByWeightOnlineUpdate.h` decides what may be installed and
+`network/OpenBrewByWeightOnlineUpdate.inc` connects it to the controller. They only
+replace where the image comes from. The OTA service writes, verifies and selects it as
+it does an uploaded file, and first-boot confirmation, rollback and recovery don't know
+the difference.
+
+- **What it reads.** `online-update.json` of GitHub's latest release, over HTTPS with
+  ESP-IDF's certificate bundle. With betas on, it also reads the tags of the 3 newest
+  releases and the file of the highest one. [Releases](RELEASE.md#online-updatejson)
+  describes the file.
+- **Where from.** Only `https`, and only the repository compiled into
+  `FW_UPDATE_REPOSITORY` and GitHub's own storage. `./scripts/dev release` sets the
+  repository. Any other build has none and reports `supported: false`.
+- **What it accepts.** One build with this board's architecture and both compatibility
+  ids, newer than the running version. The UNTESTED mark and the file's name don't take
+  part. The OTA service then checks the whole file's SHA-256, the image's own checks and
+  its identity, and the staged image digest must match the published one before commit.
+  There's no signature: whoever can publish in the repository can publish a version.
+- **When.** 2 minutes after starting and then every 24 hours, retrying a failure once
+  after an hour. After a crash the first check waits a day, so a fault here can't cause
+  a restart loop. It waits while a shot, a rinse, a cleaning or the drip delay runs, a
+  scale connects, or an update awaits confirmation. GitHub redirects each
+  download, so a check opens a few short TLS connections, and some more with betas on.
+- **Task.** The transient `fw_update` task exists only while it checks or installs. Its
+  buffers live in PSRAM. Moving the paddle or pressing the button ends it at once, as it
+  ends an upload.
+- **Interruptions.** A dropped connection resumes with a `Range` request from the last
+  verified offset, up to 5 times without progress. Nothing resumes after a restart.
+- **State.** Offers and errors live in RAM. Only `updateCheckEnabled` and
+  `updateBetaEnabled` are saved. A version this controller already rolled back from
+  isn't announced on Home.
+
+`GET /api/v1/updates` reports it and `POST` accepts `check`, `cancel` and `install` with
+the exact version the person saw; `install` and `cancel` need the
+Admin unlock or the controller password.
 
 ## Live settings notifications
 

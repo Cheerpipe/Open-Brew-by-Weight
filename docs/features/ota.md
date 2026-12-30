@@ -1,25 +1,62 @@
 # OTA
 
-Loading settings during a trial boot never writes them back. Settings saves
-and resets wait until the image is confirmed, retaining the previous durable
-record for rollback. Pending edits remain queued; confirmation does not depend
-on saving those edits. The existing Wi-Fi update, rollback and USB recovery
-paths remain available. Downgrade restrictions above still apply. If a new
-version finds a saved setting it no longer accepts, only that group of
-settings returns to its factory values; Wi-Fi, the controller password, and every
-other group are kept, and the Web UI log notes the repair.
+You can update the controller over Wi-Fi, without opening the machine or using a
+cable. You keep your presets and settings.
 
-Firmware can be updated over Wi-Fi without opening the case or using USB.
-Upload a built image with the project scripts while the controller is on
-your network.
+- **[From the Web UI](#update-from-the-web-ui).** The controller finds the new version
+  and installs it when you say so. This is the easiest way.
+- **[From a file](#install-from-a-file).** For a controller without internet or for a
+  version you built yourself.
+- **[From the command line](#command-line-cli).** For people who develop the firmware.
+
+## Update from the Web UI
+
+The controller looks for a new version on
+[GitHub](https://github.com/Cheerpipe/Open-Brew-by-Weight/releases) soon after it
+starts and then once a day. When it finds one, a card on Home tells you.
+
+1. On the card, choose **See what's new**. You can also open it in **Admin → Firmware
+   update**.
+2. Read what changed and choose **Update now**. If Admin is locked, enter the
+   controller password.
+3. Keep the machine on and don't use it until the update ends, because using it cancels
+   the update. You can close the page.
+4. The controller restarts, and a card on Home tells you how it went.
+
+It never installs anything by itself, and it never checks or downloads during a shot, a
+rinse or a cleaning. Open Brew by Weight has no warranty and you install updates at your
+own risk, so read the [disclaimer](../../README.md#disclaimer) first.
+
+If you aren't ready, close the card with its **×**. It comes back with the next version,
+and **Admin → Firmware update** still offers this one.
+
+### Settings
+
+| Setting | What it does |
+| --- | --- |
+| **Check for updates automatically** | On from the start. The controller contacts GitHub, so GitHub can see your internet address. If you turn it off, you can still choose **Check for updates** whenever you want. |
+| **Include beta versions** | Off from the start. A beta lets you try new features before they're finished, though some may not work well. If you turn it off while you have a beta, you stay on it until the next finished version comes out. It needs the automatic check. |
+
+### If it doesn't update
+
+| What you see | What to do |
+| --- | --- |
+| **Couldn't check for updates** or **Couldn't download the update** | Make sure your Wi-Fi has internet access and try again. Without internet, [install from a file](#install-from-a-file). |
+| **Update cancelled** | Someone used the machine. Try again when nobody is making coffee. |
+| **This update isn't safe to install** | The file didn't match the one that was published, so nothing was installed. Try again later. |
+| **Another update is waiting** | A file you uploaded before is ready in **Admin → Firmware update**. Install it or discard it. |
+| It says to install updates from a file | You have a version you built yourself. [Install a release from a file](#install-from-a-file) once, and from then on it can. |
+| It says nobody has confirmed that the version works on your machine | You can install it, but nobody has tried that version on a machine like yours. |
+
+If a new version can't start, the controller goes back to the one you had. That version
+doesn't show up on Home again, but **Admin → Firmware update** still lets you try it.
 
 ## Requirements
 
 - Authenticate each CLI run using the hidden password prompt or
   `OPENBREWBYWEIGHT_DEVICE_PASSWORD`. Scripts never store it. Do not put secrets
   in command arguments or shared logs.
-- From **Admin → Firmware update**, choose **Unlock Admin** first. The Web UI
-  does not ask for the controller password again.
+- Installing from the Web UI needs Admin unlocked or the controller password.
 - Image must match the board architecture, hardware-profile compatibility ID,
   and machine-profile compatibility ID, and must not be older than the running
   version (downgrades are refused).
@@ -82,6 +119,11 @@ The shot always has priority. The paddle is never blocked by an update.
 - **No planned restart during a shot.** Flash, Admin Restart, and serial `REBOOT` wait until the pour ends and the circuit is open. They do not open the relay to make way for the reset. The shot is kept: the restart also waits, up to 30 seconds, for its drip and its record to be saved. The restart can also take a few seconds to begin while the audit log saves its last entries.
 - Confirming or rolling back a `PENDING_VERIFY` image writes otadata (flash cache off). That write is deferred while a shot is pouring or GATT is up.
 
+While a new version is on trial, the controller doesn't save settings, so the previous
+version still finds its own if it comes back. Your changes are saved once the trial
+ends. If the new version no longer accepts a saved setting, only that group of settings
+goes back to its factory values and the Web UI log says so.
+
 Updates use a dual slot. After reboot, the new image boots as
 `PENDING_VERIFY` and is confirmed when HTTP is available and boot uptime is
 at least 15 s. Opening a browser is not required. A connected scale can defer
@@ -107,28 +149,24 @@ An update over Wi-Fi never changes how the controller's storage is laid out;
 a controller still running a development build from before v1 needs the
 [clean USB installation](../BUILD.md#clean-installation) once.
 
-## How to run
+## Install from a file
 
-OTA can be performed from the Web UI or from the command line. In both cases,
-the controller and the computer must be on the same Wi-Fi network (or the
-controller's SoftAP network).
+Your phone or computer must be on the same Wi-Fi as the controller, or on its own setup
+network, where its address is always `192.168.4.1`.
 
-### Web UI
+1. Download the file for your machine from a
+   [release](../INSTALL_RELEASE.md#update-to-a-newer-release). Its name ends in
+   **`-ota.bin`**. A file that ends in `-full.bin` is only for
+   [installing over USB](../INSTALL_RELEASE.md#which-file-do-you-need).
+2. Open **Admin → Firmware update**, unlock Admin and choose **Install from a file**.
+3. Choose the file. If it isn't the right one, the page tells you which one to choose.
+4. Check the version and choose **Install and restart**.
+5. Keep the page open and don't use the machine, because using it cancels the update.
 
-Open **Admin → Firmware update**, unlock Admin with the controller password, then
-select the firmware file ending in **`-ota.bin`** for your machine. Get it from a
-[release](../INSTALL_RELEASE.md#update-to-a-newer-release) or build it
-yourself; you do not need to compile to update. Never select a `-full.bin`
-file: it is only for [installing over USB](../INSTALL_RELEASE.md#which-file-do-you-need),
-and the page refuses it before uploading anything.
+If the upload stops halfway, **Firmware update** shows how much arrived. Choose the same
+file within 15 minutes to continue, or choose **Discard** to start over.
 
-Choose **Upload and verify**, and when the check finishes, choose **Install and
-restart**. The page waits for the restart and returns to Home with the result.
-
-You can see the controller's IP address in Admin. On the controller's own setup
-network, it's always `192.168.4.1`.
-
-### Command line (CLI)
+## Command line (CLI)
 
 Use the project scripts from the repository root. The CLI authenticates with
 the controller password; enter it at the hidden prompt or supply it through your
@@ -263,6 +301,9 @@ Related: [Wi-Fi](../settings/wifi.md), [AP](../settings/ap.md),
    refused until then.
 
 ## Protocol details and verification
+
+How the controller finds and downloads a version is in
+[Online updates](../ARCHITECTURE.md#online-updates).
 
 Image parsing and identity fields have one canonical reference:
 [OTA image identity contract](ota-image-identity.md).
