@@ -312,4 +312,18 @@
     const busy = await admin(none, {configMutable: false});
     assert(busy[1].includes('when your machine is idle') && !busy[3]);
   })();
+
+  // The daily check stays out of the way of the machine, the radio and recovery.
+  const firmware = fs.readFileSync(path.join(sketchDir, 'network/OpenBrewByWeightOnlineUpdate.inc'), 'utf8');
+  const method = (name) => {
+    const start = firmware.indexOf('OpenBrewByWeightNetwork::' + name + '(');
+    assert(start > 0, name);
+    return firmware.slice(start, firmware.indexOf('\n}\n', start));
+  };
+  const daily = method('serviceOnlineUpdate'), start = daily.indexOf('startOnlineUpdate("", true)');
+  for (const guard of ['firmwareCompatibilityMode()', 'currentSafetyResetIsUnsafe()', '!online', 'updateCheckEnabled',
+    'outboundScaleInhibited()', 'scaleConnecting_', '!onlineUpdateAllowed()', '!ota.confirmed', 'ota.busy', 'ota.imagePending'])
+    assert(daily.includes(guard) && daily.indexOf(guard) < start, `the daily check waits for ${guard}`);
+  for (const guard of ['controlAllowsConfiguration(', '!outboundShotActive', '!outboundRinseActive', '!outboundDripActive'])
+    assert(method('onlineUpdateAllowed').includes(guard), `no update while ${guard}`);
 }
