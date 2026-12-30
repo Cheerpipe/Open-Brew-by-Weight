@@ -851,7 +851,7 @@ Commands and changes name their origin:
 - **auto_shot**: Standby after a shot.
 - **auto_idle**: Standby when idle.
 - **double_flick**:
-  [Double flick to rinse and turn off](quick-rinse.md#rinse-and-turn-the-machine-off).
+  [Double flick to rinse and turn the Micra off](quick-rinse.md#rinse-and-turn-the-machine-off).
 
 A change can also come from the paddle (**wake_gesture**) or be **external**, from
 outside the controller: the machine's own timer, the La Marzocco app or the power

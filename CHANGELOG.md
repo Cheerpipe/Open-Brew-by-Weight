@@ -8,7 +8,7 @@ Web UI footer.
 
 - **Rinse and turn off with the paddle:** on a La Marzocco with a paddle, flick it
   twice in a row to run a Quick rinse and then turn the machine off. It's off until
-  you turn on **Double flick to rinse and turn off** in Quick rinse. See
+  you turn on **Double flick to rinse and turn the Micra off** in Quick rinse. See
   [Rinse and turn the machine off](docs/settings/quick-rinse.md#rinse-and-turn-the-machine-off).
 
 ## 2.7.0 — 2026-12-28

@@ -35,9 +35,9 @@ shot: the group keeps running until you flip the paddle OFF, with no stop by
 weight. Its time counts from when the water first started. The switch can only
 stop a rinse; it never turns one into a shot.
 
-With [Double flick to rinse and turn off](#rinse-and-turn-the-machine-off) on, a
-flick right after the one that started the rinse doesn't stop it. Wait a moment
-and flick once.
+With [Double flick to rinse and turn the Micra off](#rinse-and-turn-the-machine-off)
+on, a flick right after the one that started the rinse doesn't stop it. To stop the
+water, wait until one **Rinse gesture** time is over and flick once.
 
 **Settings → Shared settings → Quick rinse** is shown on paddle, momentary,
 and reed firmware. Home **Start rinse** follows the same Quick rinse setting.
@@ -52,7 +52,8 @@ machine goes to standby.
 1. Connect your [La Marzocco account](linea-micra.md). The option stays hidden
    without one.
 2. In **Settings → Shared settings → Quick rinse**, turn on **Quick rinse** and
-   then **Double flick to rinse and turn off**.
+   then **Double flick to rinse and turn the Micra off**. On a Linea Mini or Mini R
+   the option names your machine instead.
 3. Flick the paddle ON and back OFF, and do it again right away.
 
 You hear a falling tune when the second flick counts. The pump starts only once,
@@ -115,7 +116,7 @@ Machine-level, **Settings → Shared settings → Quick rinse**.
 | **Quick rinse** | Machine profile | ON / OFF | Firmware rinse on/off. On for Linea Micra, Off for every other profile. |
 | **Rinse gesture (s)** | 1 s | 0.1–5 s | Paddle: how long you can leave the paddle ON and still get a rinse when you flip it OFF. Momentary: how long to hold the switch from idle before a rinse starts. |
 | **Rinse duration (s)** | 4 s | 0.5–10 s | How long water runs through the group after a rinse starts. |
-| **Double flick to rinse and turn off** | OFF | ON / OFF, on a La Marzocco with a paddle | A second flick right after the first one runs the whole rinse and then turns the machine off. Shown while a La Marzocco account is connected, and available while **Quick rinse** is on. |
+| **Double flick to rinse and turn the Micra off** | OFF | ON / OFF, on a La Marzocco with a paddle | A second flick right after the first one runs the whole rinse and then turns the machine off. Shown while a La Marzocco account is connected, and available while **Quick rinse** is on. |
 
 Rinses are excluded from shot history by cycle type, not just by duration.
 

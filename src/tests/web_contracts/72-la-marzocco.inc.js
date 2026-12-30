@@ -1322,9 +1322,9 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   const vm = require('vm');
   for (const [name, profile] of Object.entries(profiles)) {
     const {partials} = await webUi.generate({webUiLanguage: 'EN', profile, write: false});
-    const paddleMicra = ['micra', 'mini', 'miniR'].includes(name);
+    const machine = {micra: 'Micra', mini: 'Mini', miniR: 'Mini R'}[name], paddleMicra = !!machine;
     assert.equal(partials.settings.includes('rinseDoubleFlick'), paddleMicra, name);
-    assert.equal(partials.settings.includes('Double flick to rinse and turn off'), paddleMicra, name);
+    assert.equal(partials.settings.includes(`Double flick to rinse and turn the ${machine} off`), paddleMicra, name);
     if (!paddleMicra) continue;
     const group = partials.settings.match(/<details data-g="rinse"[^]*?<\/details>/)[0];
     const ids = [...group.matchAll(/<input\b[^>]*\bid="([^"]+)"/g)].map((match) => match[1]);
