@@ -8,7 +8,8 @@ Web UI footer.
 
 - **A reminder before you download private data:** when you download the audit log, the
   diagnostic data, the log history or the crash records, the Web UI tells you what
-  private data the file can include, so you can check it before you share it.
+  private data the file can include, so you can check it before you share it. It also
+  reminds you when you copy the log or a section of Diagnostic.
 
 ## 2.8.1 — 2026-12-30
 
