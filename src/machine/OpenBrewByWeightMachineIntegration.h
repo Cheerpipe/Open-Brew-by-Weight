@@ -38,7 +38,15 @@ inline void publishMachineIntegrationConfig(const PersistedSettings &,
 inline void publishMachineIntegrationNetworkState(bool, bool, bool,
                                                   bool = false) {}
 inline bool hostMachineManualPower = false;
-inline void publishMachineIntegrationManualPower(bool enabled) { hostMachineManualPower = enabled; }
+inline bool hostMachineDoubleFlickPower = false;
+inline void publishMachineIntegrationPowerPermissions(bool manual, bool doubleFlick) {
+  hostMachineManualPower = manual;
+  hostMachineDoubleFlickPower = doubleFlick;
+}
+inline bool hostMachineCanStandby = false;
+inline bool machineIntegrationCanStandby() { return hostMachineCanStandby; }
+inline uint32_t hostMachineStandbyRequestCount = 0;
+inline uint32_t hostMachineActivityAtStandbyRequest = 0;
 inline void serviceMachineIntegrationScaleLink(uint32_t, bool, uint32_t,
                                                uint8_t, bool, bool) {}
 inline uint32_t hostMachineActivityCount = 0;
@@ -48,6 +56,10 @@ inline void noteMachineIntegrationActivity(uint32_t, HistoryType type, bool empt
   hostMachineEmptyShot = emptyShot;
   ++hostMachineActivityCount;
   hostMachineActivity = type;
+}
+inline void requestMachineIntegrationStandby() {
+  ++hostMachineStandbyRequestCount;
+  hostMachineActivityAtStandbyRequest = hostMachineActivityCount;
 }
 inline void serviceMachineIntegrationMachinePower(uint32_t, bool, bool, bool, bool) {}
 inline MachinePower hostMachinePowerState = MachinePower::UNKNOWN;
@@ -104,9 +116,14 @@ void publishMachineIntegrationConfig(const PersistedSettings &settings,
 void publishMachineIntegrationNetworkState(bool staConnected, bool apActive,
                                            bool shotActive,
                                            bool scaleConnecting = false);
-// Admin → Machine control, from the live runtime settings: off makes the
-// integration refuse every manual power command and drop one still pending.
-void publishMachineIntegrationManualPower(bool enabled);
+// From the live runtime settings: Admin → Machine control for manual power
+// commands, and Quick rinse's double flick for its standby. Off makes the
+// integration refuse that command and drop one still pending.
+void publishMachineIntegrationPowerPermissions(bool manual, bool doubleFlick);
+// Whether there is a machine to put in standby (an account is connected), and
+// the standby a double flick asks for once its rinse has ended. Control task.
+bool machineIntegrationCanStandby();
+void requestMachineIntegrationStandby();
 // Forwards one scale link observation per control loop so the machine
 // integration can apply its own scale power-off policy. The stopper stays a
 // coordinator and owns no machine logic. machineBusy: relay closed or a

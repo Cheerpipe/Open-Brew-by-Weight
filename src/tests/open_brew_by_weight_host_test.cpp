@@ -236,6 +236,10 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   hostMachineReportsPower = false;
   publishScaleKeepAwake(false);
   hostMachineManualPower = false;
+  hostMachineDoubleFlickPower = false;
+  hostMachineCanStandby = false;
+  hostMachineStandbyRequestCount = 0;
+  hostMachineActivityAtStandbyRequest = 0;
   hostBackflushObservations = {};
   hostBackflushReady = false;
   backflushReadyAlertEpisode = 0;
@@ -2888,6 +2892,30 @@ void r14b_machine_power_control_publishes_live() {
     CHECK(runtimeConfig.machinePowerControlEnabled == enabled);
     CHECK(hostMachineManualPower == enabled);
   }
+}
+
+// So does the double flick, which also needs Quick rinse.
+void r14c_double_flick_publishes_live() {
+  resetHarness(false, false);
+  reachReadyFromBoot();
+  CHECK(!runtimeConfig.rinseDoubleFlickStandby && !hostMachineDoubleFlickPower);
+  uint32_t requestId = 143;
+  const auto apply = [&](bool rinse, bool doubleFlick) {
+    WebCommand update;
+    update.type = WebCommandType::APPLY_CONFIG;
+    update.requestId = requestId++;
+    update.config = runtimeConfig;
+    update.config.rinseEnabled = rinse;
+    update.config.rinseDoubleFlickStandby = doubleFlick;
+    CHECK(enqueueWebCommand(update));
+    loop();
+    CHECK(runtimeConfig.rinseDoubleFlickStandby == doubleFlick);
+    CHECK(hostMachineDoubleFlickPower == (rinse && doubleFlick) && !hostMachineManualPower);
+  };
+  apply(true, true);
+  apply(false, true);
+  apply(true, true);
+  apply(true, false);
 }
 
 void r15_gptimer_opens_circuit_without_arduino_or_esp_timer_tasks() {
@@ -5778,6 +5806,9 @@ void w66_web_bookoo_debug_dispatches_actions() {
   }
 }
 
+void enableCupStartGuardForTest();
+void attemptBlockedCupStart();
+
 bool scaleWarningContains(const char *fragment, LogLevel level = LogLevel::WARNING) {
   DebugEvent events[DEBUG_EVENT_CAPACITY] = {};
   const size_t count = copyDebugEvents(0, events, DEBUG_EVENT_CAPACITY);
@@ -5786,6 +5817,295 @@ bool scaleWarningContains(const char *fragment, LogLevel level = LogLevel::WARNI
         strstr(events[i].text, fragment) != nullptr) return true;
   }
   return false;
+}
+
+// Quick rinse's double flick: a second flick, whole within one more gesture
+// time, puts the machine in standby once the rinse has run to its end.
+constexpr const char *kStandbyAsked =
+    "Power request: standby when the rinse ends, the paddle was flicked twice";
+constexpr const char *kStandbyCanceled =
+    "Power request: standby canceled, the rinse didn't run to its end";
+
+bool infoLogged(const char *line) { return scaleWarningContains(line, LogLevel::INFO); }
+
+void flickIntoRinse(bool option = true, bool account = true) {
+  reachReadyFromBoot();
+  runtimeConfig.rinseDoubleFlickStandby = option;
+  hostMachineCanStandby = account;
+  releaseAtPhysicalDuration(startCycle(), 400);
+  CHECK(stopperState == StopperState::RINSE);
+  CHECK(session.rinseFlickedAtMs == hostMillis);
+}
+
+// Its OFF counts `endMs` after the OFF that began the rinse.
+void flickAgain(uint32_t endMs = 400) {
+  setRawPaddle(true);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  CHECK(session.rinseTakeoverAtMs != 0);
+  runLoopAfter(session.rinseFlickedAtMs + endMs - ACTIVATOR_DEBOUNCE_MS - hostMillis);
+  setRawPaddle(false);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+}
+
+void runRinseToItsEnd() {
+  const uint32_t left = runtimeConfig.rinseDurationMs - elapsedMs(session.rinseStartedAtMs);
+  runLoopAfter(left - 1);
+  CHECK(stopperState == StopperState::RINSE && getRelaySafetySnapshot().closed);
+  CHECK(hostMachineStandbyRequestCount == 0);
+  runLoopAfter(1);
+}
+
+void df01_second_flick_turns_the_machine_off_after_the_rinse() {
+  resetHarness(false, false);
+  flickIntoRinse();
+  const RelaySafetySnapshot relay = getRelaySafetySnapshot();
+  const size_t opened = hostRelayOpenWrites;
+  const uint32_t beeps = localBuzzer.acceptedRequests;
+  flickAgain();
+  CHECK(stopperState == StopperState::RINSE && session.standbyAfterRinse);
+  CHECK(infoLogged(kStandbyAsked) && localBuzzer.acceptedRequests == beeps + 1);
+  // The pump started once: the circuit never opened in between.
+  CHECK(getRelaySafetySnapshot().closed && hostRelayOpenWrites == opened);
+  CHECK(getRelaySafetySnapshot().generation == relay.generation);
+  runRinseToItsEnd();
+  CHECK(stopperState == StopperState::READY && !getRelaySafetySnapshot().closed);
+  CHECK(session.endReason == EndReason::RINSE_COMPLETE);
+  CHECK(historyLog.count() == 1 && hostMachineActivity == HistoryType::RINSE);
+  // The rinse's history entry withdraws a pending standby: ours came after it.
+  CHECK(hostMachineStandbyRequestCount == 1);
+  CHECK(hostMachineActivityAtStandbyRequest == hostMachineActivityCount);
+  CHECK(!infoLogged(kStandbyCanceled));
+  runLoopAfter(runtimeConfig.rinseDurationMs);
+  CHECK(hostMachineStandbyRequestCount == 1);
+}
+
+void df02_one_flick_only_rinses() {
+  resetHarness(false, false);
+  flickIntoRinse();
+  runRinseToItsEnd();
+  CHECK(session.endReason == EndReason::RINSE_COMPLETE);
+  CHECK(hostMachineStandbyRequestCount == 0 && !infoLogged("Power request"));
+}
+
+void df03_the_whole_second_flick_fits_in_one_more_gesture_time() {
+  for (const uint32_t late : {0U, 1U}) {
+    for (const uint32_t gestureMs : {500U, 1000U}) {
+      resetHarness(false, false);
+      runtimeConfig.rinseGestureMs = gestureMs;
+      flickIntoRinse();
+      runLoopAfter(100);
+      flickAgain(gestureMs + late);
+      CHECK(session.standbyAfterRinse == (late == 0));
+      CHECK(stopperState == (late == 0 ? StopperState::RINSE : StopperState::READY));
+      if (late == 0) continue;
+      CHECK(session.endReason == EndReason::ACTIVATOR && !getRelaySafetySnapshot().closed);
+      CHECK(!infoLogged("Power request"));
+      runLoopAfter(runtimeConfig.rinseDurationMs);
+      CHECK(hostMachineStandbyRequestCount == 0);
+    }
+  }
+}
+
+// Whatever ends the rinse early, the machine stays on.
+void df04_a_rinse_cut_short_turns_nothing_off() {
+  enum class Cut { FLICK, HOLD, WEB_STOP, LIMIT, FAULT };
+  for (const Cut cut : {Cut::FLICK, Cut::HOLD, Cut::WEB_STOP, Cut::LIMIT, Cut::FAULT}) {
+    resetHarness(false, false);
+    flickIntoRinse();
+    flickAgain();
+    CHECK(session.standbyAfterRinse);
+    EndReason reason = EndReason::ACTIVATOR;
+    switch (cut) {
+      case Cut::FLICK:
+        setRawPaddle(true);
+        runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+        CHECK(stopperState == StopperState::RINSE);
+        setRawPaddle(false);
+        runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+        break;
+      case Cut::HOLD:
+        setRawPaddle(true);
+        runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+        runLoopAfter(runtimeConfig.rinseGestureMs);
+        CHECK(stopperState == StopperState::MANUAL_NO_SCALE && getRelaySafetySnapshot().closed);
+        CHECK(infoLogged(kStandbyCanceled));
+        runLoopAfter(runtimeConfig.rinseDurationMs);
+        CHECK(stopperState == StopperState::MANUAL_NO_SCALE);
+        setRawPaddle(false);
+        runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+        break;
+      case Cut::WEB_STOP: {
+        WebCommand stop;
+        stop.type = WebCommandType::STOP;
+        processWebCommand(stop);
+        reason = EndReason::WEB_STOP;
+        break;
+      }
+      case Cut::LIMIT:
+        hostMillis += HARD_MAX_CIRCUIT_CLOSED_MS;
+        runLoopAfter(0);
+        reason = EndReason::GLOBAL_LIMIT;
+        break;
+      case Cut::FAULT:
+        tripRelaySafety(RelaySafetyFault::INITIALIZATION_FAILED);
+        loop();
+        reason = EndReason::RELAY_SAFETY_FAILURE;
+        break;
+    }
+    CHECK(session.endReason == reason);
+    CHECK(!session.active && !getRelaySafetySnapshot().closed && infoLogged(kStandbyCanceled));
+    runLoopAfter(runtimeConfig.rinseDurationMs);
+    CHECK(hostMachineStandbyRequestCount == 0);
+  }
+}
+
+// A flick that can turn nothing off still stops the water, as it always did.
+void df05_a_flick_that_cannot_turn_it_off_stops_the_rinse() {
+  for (const bool option : {false, true}) {
+    resetHarness(false, false);
+    flickIntoRinse(option, !option);
+    const uint32_t beeps = localBuzzer.acceptedRequests;
+    flickAgain();
+    CHECK(stopperState == StopperState::READY && !getRelaySafetySnapshot().closed);
+    CHECK(session.endReason == EndReason::ACTIVATOR && !infoLogged("Power request"));
+    CHECK(localBuzzer.acceptedRequests - beeps <= 1);
+    runLoopAfter(runtimeConfig.rinseDurationMs);
+    CHECK(hostMachineStandbyRequestCount == 0);
+  }
+  // Quick rinse off: each flick is a short shot of its own.
+  resetHarness(false, false);
+  reachReadyFromBoot();
+  runtimeConfig.rinseEnabled = false;
+  runtimeConfig.rinseDoubleFlickStandby = hostMachineCanStandby = true;
+  for (int flick = 0; flick < 2; ++flick) {
+    releaseAtPhysicalDuration(startCycle(), 400);
+    CHECK(stopperState == StopperState::READY && session.endReason == EndReason::ACTIVATOR);
+  }
+  runLoopAfter(runtimeConfig.rinseDurationMs);
+  CHECK(hostMachineStandbyRequestCount == 0 && !infoLogged("Power request"));
+}
+
+void df06_a_web_rinse_has_no_double_flick() {
+  resetHarness(false, false);
+  reachReadyFromBoot();
+  runtimeConfig.rinseDoubleFlickStandby = hostMachineCanStandby = true;
+  processWebCommand(webControlCommand(WebCommandType::RINSE));
+  CHECK(stopperState == StopperState::RINSE);
+  runLoopAfter(100);
+  releaseAtPhysicalDuration([] {
+    const uint32_t onAt = hostMillis;
+    setRawPaddle(true);
+    runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+    return onAt;
+  }(), 300);
+  runLoopAfter(runtimeConfig.rinseDurationMs);
+  CHECK(!session.active && hostMachineStandbyRequestCount == 0 && !infoLogged("Power request"));
+}
+
+// The second flick can end after a short rinse would have: ON holds its timer,
+// and the accepted OFF lets it end on the next loop.
+void df07_a_second_flick_that_outlasts_the_rinse_ends_it() {
+  resetHarness(false, false);
+  runtimeConfig.rinseDurationMs = 1000;
+  flickIntoRinse();
+  flickAgain(900);
+  CHECK(elapsedMs(session.rinseStartedAtMs) > runtimeConfig.rinseDurationMs);
+  CHECK(session.standbyAfterRinse && hostMachineStandbyRequestCount == 0);
+  runLoopAfter(1);
+  CHECK(stopperState == StopperState::READY && !getRelaySafetySnapshot().closed);
+  CHECK(session.endReason == EndReason::RINSE_COMPLETE && hostMachineStandbyRequestCount == 1);
+  // A rinse over before the second flick leaves it to start another one.
+  resetHarness(false, false);
+  runtimeConfig.rinseDurationMs = 500;
+  flickIntoRinse();
+  runLoopAfter(200);
+  CHECK(stopperState == StopperState::READY);
+  releaseAtPhysicalDuration(startCycle(), 200);
+  CHECK(stopperState == StopperState::RINSE && !session.standbyAfterRinse);
+  runLoopAfter(runtimeConfig.rinseDurationMs);
+  CHECK(hostMachineStandbyRequestCount == 0);
+}
+
+void df08_the_next_rinse_starts_clean() {
+  resetHarness(false, false);
+  flickIntoRinse();
+  flickAgain();
+  runRinseToItsEnd();
+  CHECK(hostMachineStandbyRequestCount == 1);
+  releaseAtPhysicalDuration(startCycle(), 400);
+  CHECK(stopperState == StopperState::RINSE && !session.standbyAfterRinse);
+  runLoopAfter(runtimeConfig.rinseDurationMs);
+  CHECK(session.endReason == EndReason::RINSE_COMPLETE && hostMachineStandbyRequestCount == 1);
+}
+
+void df09_with_the_no_scale_guards() {
+  // Warn once: the first flick uses up the warning, the next two are the
+  // double flick, and two more later are another.
+  resetHarness(false, false);
+  enableNoScaleShotGuardForTest();
+  reachReadyFromBoot();
+  runtimeConfig.rinseDoubleFlickStandby = hostMachineCanStandby = true;
+  const uint32_t firstOnAt = hostMillis;
+  setRawPaddle(true);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  releaseAtPhysicalDuration(firstOnAt, 300);
+  CHECK(!session.active && !noScaleShotGuardArmed);
+  for (uint32_t asked = 1; asked <= 2; ++asked) {
+    releaseAtPhysicalDuration(startCycle(), 400);
+    CHECK(stopperState == StopperState::RINSE);
+    flickAgain();
+    CHECK(session.standbyAfterRinse);
+    runLoopAfter(runtimeConfig.rinseDurationMs);
+    CHECK(session.endReason == EndReason::RINSE_COMPLETE && hostMachineStandbyRequestCount == asked);
+  }
+  // Rinse without a scale: the warning stays, and the first two flicks count.
+  resetHarness(false, false);
+  enableNoScaleShotGuardForTest();
+  runtimeConfig.noScaleBbwMode =
+      packNoScaleBbwMode(static_cast<uint8_t>(NoScaleBbwMode::WARN_ONCE), true);
+  reachReadyFromBoot();
+  runtimeConfig.rinseDoubleFlickStandby = hostMachineCanStandby = true;
+  const uint32_t onAt = hostMillis;
+  setRawPaddle(true);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  releaseAtPhysicalDuration(onAt, 400);
+  CHECK(stopperState == StopperState::RINSE);
+  flickAgain();
+  runRinseToItsEnd();
+  CHECK(hostMachineStandbyRequestCount == 1 && noScaleShotGuardArmed);
+  // Require a scale: no rinse, so nothing to double flick.
+  resetHarness(false, false);
+  enableNoScaleShotGuardForTest();
+  runtimeConfig.noScaleBbwMode = static_cast<uint8_t>(NoScaleBbwMode::REQUIRE_SCALE);
+  reachReadyFromBoot();
+  runtimeConfig.rinseDoubleFlickStandby = hostMachineCanStandby = true;
+  for (int flick = 0; flick < 2; ++flick) {
+    setRawPaddle(true);
+    runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+    setRawPaddle(false);
+    runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+    CHECK(!session.active && !getRelaySafetySnapshot().closed);
+  }
+  runLoopAfter(runtimeConfig.rinseDurationMs);
+  CHECK(hostMachineStandbyRequestCount == 0);
+}
+
+// Every paddle ON reaches the integration, which withdraws a standby still on
+// its way, also when Require cup keeps the relay open.
+void df10_a_blocked_paddle_still_reaches_the_integration() {
+  resetHarness(false, true);
+  flickIntoRinse();
+  flickAgain();
+  runRinseToItsEnd();
+  CHECK(hostMachineStandbyRequestCount == 1);
+  enableCupStartGuardForTest();
+  currentWeight = 0.0f;
+  currentWeightReceivedAtMs = hostMillis;
+  ++currentWeightSequence;
+  const uint32_t starts = hostMachinePhysicalStartCount;
+  const uint32_t activity = hostMachineActivityCount;
+  attemptBlockedCupStart();
+  CHECK(hostMachinePhysicalStartCount == starts + 1 && hostMachineActivityCount == activity);
 }
 
 std::string lastScaleModeLine() {
@@ -30524,6 +30844,16 @@ const TestCase testCases[] = {
     {"T07", t07_scale_prediction_requires_release_after_stop},
     {"T08", t08_on_during_rinse_pauses_rinse_timer},
     {"T09", t09_on_held_through_gesture_turns_rinse_into_manual_shot},
+    {"DF01", df01_second_flick_turns_the_machine_off_after_the_rinse},
+    {"DF02", df02_one_flick_only_rinses},
+    {"DF03", df03_the_whole_second_flick_fits_in_one_more_gesture_time},
+    {"DF04", df04_a_rinse_cut_short_turns_nothing_off},
+    {"DF05", df05_a_flick_that_cannot_turn_it_off_stops_the_rinse},
+    {"DF06", df06_a_web_rinse_has_no_double_flick},
+    {"DF07", df07_a_second_flick_that_outlasts_the_rinse_ends_it},
+    {"DF08", df08_the_next_rinse_starts_clean},
+    {"DF09", df09_with_the_no_scale_guards},
+    {"DF10", df10_a_blocked_paddle_still_reaches_the_integration},
     {"T10", t10_paddle_bounce_does_not_start_cycle},
     {"T11", t11_ble_loss_suspends_brew_without_late_stop},
     {"T12", t12_global_limit_opens_manual_and_brew_cycles},
@@ -30601,6 +30931,7 @@ const TestCase testCases[] = {
     {"R13", r13_full_queue_prevents_stop_without_delaying_relay_open},
     {"R14", r14_invalid_runtime_configuration_is_transactionally_rejected},
     {"R14b", r14b_machine_power_control_publishes_live},
+    {"R14c", r14c_double_flick_publishes_live},
     {"R15", r15_gptimer_opens_circuit_without_arduino_or_esp_timer_tasks},
     {"R15b", r15b_isr_trip_without_session_clears_close_marker},
     {"R15c", r15c_stack_overflow_hook_opens_circuit_then_aborts},

@@ -1960,7 +1960,7 @@ optional, and an omitted one keeps its saved value; any other minute value is
 rejected. They accept `bluetoothFallback` too (**Use Bluetooth when the cloud is
 down**, default true), stored apart from the other options: it answers `503
 LA_MARZOCCO_BUSY` in the first moments after a start, before that record is read. The rules send only standby, are authorized by their own switch
-alone, and their commands log as `auto_shot` and `auto_idle`. `select` and `save` optionally accept `connectionType` as exactly `websocket`
+alone, and their commands log as `auto_shot` and `auto_idle`. The paddle's double flick has its own option, the boolean `rinseDoubleFlickStandby` of `POST /api/v1/config` (default false, published as `config.rinseDoubleFlickStandby` on the Settings stream of La Marzocco builds). It sends only standby, needs `rinseEnabled` but not `machinePowerControlEnabled`, and logs as `double_flick`. `select` and `save` optionally accept `connectionType` as exactly `websocket`
 or `api`; missing retains the saved preference. Null, wrong types, unknown
 values and use with any other action are rejected. WebSocket is the default.
 `save` is a patch for an already selected machine: it needs at least one option or `connectionType`, and every option it omits keeps its saved value. `refresh`, `relist`, `acceptPolicy`, `releaseBluetooth`, and `disconnect` accept no additional fields;

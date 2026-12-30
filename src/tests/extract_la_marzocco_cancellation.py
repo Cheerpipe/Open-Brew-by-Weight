@@ -20,12 +20,12 @@ def definition(name, text=text, source=source):
     return f'#line {line} "{source.as_posix()}"\n' + text[match.start():end]
 
 
-names = ["secureWipe", "secureCopy", "powerAllowed", "automaticStandby", "powerValidityMs",
+names = ["secureWipe", "secureCopy", "powerAllowed", "automaticStandby", "personAsked", "powerValidityMs",
          "sameSessionIdentity",
          "sameCommandRequest", "powerCommandName", "laMarzoccoCloudCallResult"]
 names += ["OpenBrewByWeightLaMarzoccoService::" + name for name in
           ["WorkBuffer", "publishConfig", "publishManualPower", "publishNetworkState", "queue",
-           "queueLocked", "muxWaitAnomalyDue", "reportMuxWaitAnomaly",
+           "queueLocked", "post", "applyPostedLocked", "muxWaitAnomalyDue", "reportMuxWaitAnomaly",
            "mayActNow", "cloudReachable", "networkEligible", "dropPowerLocked", "backflushAbandonedLocked", "cleaningBlocksLocked",
            "taskLoop", "clearSession", "discardAccessToken", "deferObservation",
            "executeObservation",
@@ -38,6 +38,7 @@ output.mkdir(parents=True, exist_ok=True)
     + definition("OpenBrewByWeightLaMarzoccoService::WorkBuffer") + "\n}\n")
 (output / "la_marzocco_websocket_status.inc").write_text(
     definition("powerAllowed") + "\n" + definition("automaticStandby") + "\n" +
+    definition("personAsked") + "\n" +
     definition("secureCopy") + "\n" +
     "\n".join(definition("OpenBrewByWeightLaMarzoccoService::" + name) for name in
               ("currentStatus", "statusLocked", "liveSubscriptionLocked", "statusPoll", "statusPollStale",

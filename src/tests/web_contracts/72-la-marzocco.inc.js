@@ -603,12 +603,12 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
   get('laMarzoccoScaleOffWrap').children = [get('laMarzoccoScaleOffWithMachine')];
   const commands = [];
   const rootClasses = new Set();
-  let actionOk = true, polls = 0;
+  let actionOk = true, polls = 0, repaints = 0;
   get('laMarzoccoSteps').children = [node(), node(), node()];
   const steps = () => get('laMarzoccoSteps').children.map(li => li.className).join();
   const context = vm.createContext({...formatting, __LA_MARZOCCO__: true, $: get, controlsMutable: true,
     laMarzoccoDirty: false, laMarzoccoSignInState: null, laMarzoccoChange: false, ...laMarzoccoClaims(() => 1000),
-    refreshStatus: () => {}, setTimeout: () => { polls++; return 1; },
+    refreshStatus: () => {}, updateConfigGroups: () => { repaints++; }, setTimeout: () => { polls++; return 1; },
     laMarzoccoAction: async action => { commands.push({action}); return actionOk; },
     document: {documentElement: {classList: {toggle(name, on) {
       on ? rootClasses.add(name) : rootClasses.delete(name);
@@ -635,6 +635,12 @@ for (const id of ['dLaMarzoccoPower', 'dLaMarzoccoPowerValue', 'dLaMarzoccoMode'
     apply(base);
     assert.strictEqual(panes(), 'SignIn', 'Only the sign-in form shows before an account is connected');
     assert.strictEqual(get('laMarzoccoProgress').textContent, '');
+    // Quick rinse's double flick needs an account, and its summary is painted
+    // again only when that changes.
+    const flick = accountConfigured => { apply({...base, accountConfigured});
+      return [get('rinseDoubleFlickWrap').hidden, repaints]; };
+    assert.deepStrictEqual([flick(false), flick(true), flick(true), flick(false)],
+        [[true, 1], [false, 2], [false, 2], [true, 3]]);
     apply({...base, apActive: true});
     assert(!get('laMarzoccoWifiNote').classes.has('hidden') && get('laMarzoccoConnectButton').disabled,
         'Sign-in must explain and wait while the setup network is open');
@@ -1197,7 +1203,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
       !laMarzoccoWeb.includes('cJSON_GetArraySize(root) != 2 || !jsonBoolean(root, "on", powerOn)') ||
       !laMarzoccoService.includes('if (request.origin == LaMarzoccoRequestOrigin::MANUAL) return manual;') ||
       !laMarzoccoService.includes('desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL') ||
-      !machineIntegration.includes('service.publishManualPower(enabled)') ||
+      !machineIntegration.includes('service.publishManualPower(manual, doubleFlick)') ||
       !machineIntegration.includes('LaMarzoccoRequestType::SET_STANDBY;\n    service.post(request);') ||
       !machineIntegration.includes('bool queueMachineIntegrationRequest(LaMarzoccoRequest request) {\n' +
           '  request.origin = LaMarzoccoRequestOrigin::MANUAL;\n  const bool queued = service.queue(request);') ||
@@ -1308,4 +1314,50 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   // The firmware gates the route like the buttons' .diagGate.
   assert(/la-marzocco\/ble-test", HTTP_POST, bleTestHandler, false, false,\s+true}/.test(
       read('network/OpenBrewByWeightHttpAuthAssets.inc')));
+}
+// Quick rinse's double flick: last in its group, only in the builds of a La
+// Marzocco with a paddle, named in the collapsed row only while it can act.
+{
+  const assert = require('assert');
+  const vm = require('vm');
+  for (const [name, profile] of Object.entries(profiles)) {
+    const {partials} = await webUi.generate({webUiLanguage: 'EN', profile, write: false});
+    const paddleMicra = ['micra', 'mini', 'miniR'].includes(name);
+    assert.equal(partials.settings.includes('rinseDoubleFlick'), paddleMicra, name);
+    assert.equal(partials.settings.includes('Double flick to rinse and turn off'), paddleMicra, name);
+    if (!paddleMicra) continue;
+    const group = partials.settings.match(/<details data-g="rinse"[^]*?<\/details>/)[0];
+    const ids = [...group.matchAll(/<input\b[^>]*\bid="([^"]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(ids, ['rinseEnabled', 'rinseGestureS', 'rinseDurationS', 'rinseDoubleFlickStandby'], name);
+    assert(!/id="rinseDoubleFlickStandby"[^>]*checked/.test(group), 'Off by default');
+  }
+  const rinse = blockAt(viewJs.settings, 'function machinePayload(');
+  assert(codeIncludes(rinse, 'rinseDoubleFlickStandby:$("rinseDoubleFlickStandby")?.checked'),
+      'The option saves with its neighbors, and a build without it sends nothing');
+  assert(codeIncludes(runtimeJs, 'apply("rinseFlickOpt",!$("rinseEnabled").checked)'),
+      'The option is dimmed, keeping its value, while Quick rinse is off');
+  assert(codeIncludes(runtimeJs, '"rinseDoubleFlickStandby","rinseEnabled",'), 'The saved option loads');
+  const source = rawViewJs.settings;
+  const row = source.slice(source.indexOf('  rinse: () =>'), source.indexOf('  scale: () => picked('));
+  const nodes = {rinseEnabled: {}, rinseDoubleFlickStandby: {}, rinseDoubleFlickWrap: {}};
+  const summary = (enabled, chosen, hidden, build = nodes) => {
+    Object.assign(nodes.rinseEnabled, {checked: enabled});
+    Object.assign(nodes.rinseDoubleFlickStandby, {checked: chosen});
+    Object.assign(nodes.rinseDoubleFlickWrap, {hidden});
+    return vm.runInNewContext(`({${row}}).rinse()`, {OFF: 'Off', val: () => '4',
+      on: (id) => !!build[id]?.checked, $: (id) => build[id] ?? null, R: formatting,
+      __WEBUI_TEXT__: (key) => localeReference.strings[key]});
+  };
+  assert.equal(summary(true, true, false), '4 s + double flick');
+  assert.equal(summary(true, false, false), '4 s');
+  assert.equal(summary(true, true, true), '4 s', 'Without an account the option cannot act');
+  assert.equal(summary(false, true, false), 'Off');
+  assert.equal(summary(true, true, false, {rinseEnabled: nodes.rinseEnabled}), '4 s', 'A build without the option');
+  const integration = fs.readFileSync(
+      path.join(sketchDir, 'machine/OpenBrewByWeightLaMarzoccoIntegration.cpp'), 'utf8');
+  assert(integration.includes('  if (doubleFlickStandby) service.withdrawAutomaticStandby();\n' +
+      '  doubleFlickStandby = false;\n  return service.physicalStart(permit);'),
+      'Any paddle ON withdraws its standby first, also one a start guard then blocks');
+  assert(network.includes('FIELD_BOOLEAN", "rinseDoubleFlickStandby"') &&
+      firmwareCore.includes('candidate.rinseDoubleFlickStandby = command.config.rinseDoubleFlickStandby;'));
 }

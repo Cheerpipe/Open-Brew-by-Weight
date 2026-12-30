@@ -325,6 +325,13 @@ void appendActivationHistory(EndReason reason, bool rinseEnd,
                       type == HistoryType::SHOT && endedCycleBrewedNothing());
 }
 
+void cancelStandbyAfterRinse() {
+  if (!session.standbyAfterRinse) return;
+  session.standbyAfterRinse = false;
+  serialTraceCategory(LogLevel::INFO, DebugCategory::MACHINE,
+                      "Power request: standby canceled, the rinse didn't run to its end");
+}
+
 bool finalizeCycle(EndReason reason, StopperState nextState,
                    bool webStopActuation = false) {
   const ProfileControlObservation profile;
@@ -434,6 +441,7 @@ bool finalizeCycle(EndReason reason, StopperState nextState,
     noScaleShotGuardActivityAtMs = millis();
   }
   session.active = false;
+  if (reason != EndReason::RINSE_COMPLETE || !machineStopAccepted) cancelStandbyAfterRinse();
   outboundShotActive.store(false, std::memory_order_release);
   if (session.awaitingPostTareBaseline && session.appliedTareRequestId == 0) markCupTareReferenceUncertain();
   session.awaitingPostTareBaseline = false;
@@ -579,6 +587,7 @@ bool enterRinse() {
   }
   const uint32_t rinseStartMs = continueSessionRun ? runStartedAtMs : millis();
   session.rinseStartedAtMs = rinseBegin({rinseStartMs, session.config.rinseDurationMs});
+  session.rinseFlickedAtMs = millis();
   session.automaticEnabled = false;
   shot.automaticBrew = false;
   session.calibrationEligible = false;
@@ -602,6 +611,7 @@ bool enterRinse() {
 // The shot keeps the rinse's start, so its time counts from the activation.
 void promoteRinseToManualShot() {
   rinseClear();
+  cancelStandbyAfterRinse();
   session.rinseStartedAtMs = 0;
   session.rinseTakeoverAtMs = 0;
   session.retareEnded = true;
@@ -610,6 +620,15 @@ void promoteRinseToManualShot() {
   interruptMachineIntegration();
   addDebugEvent(DebugCategory::SHOT, DebugCode::MANUAL_CYCLE_STARTED);
   transitionTo(StopperState::MANUAL_NO_SCALE);
+}
+
+// The whole second flick must fit in one more rinse gesture time. Only a
+// paddle's rinse can be taken over; a web rinse ends at the first edge.
+bool secondFlickAsksForStandby() {
+  return rinseDoubleFlickAllowed(runtimeConfig) && !session.standbyAfterRinse &&
+         session.rinseTakeoverAtMs != 0 &&
+         elapsedMs(session.rinseFlickedAtMs) <= runtimeConfig.rinseGestureMs &&
+         machineIntegrationCanStandby();
 }
 
 void enterBrewOrManualFromStart() {
@@ -837,8 +856,15 @@ void stateMachineTask() {
     case StopperState::RINSE:
       // A stop edge ends the rinse at once. A paddle ON takes it over: the
       // rinse timer pauses, and a hold through the rinse gesture keeps the
-      // group running as a manual shot.
-      if (intent.turnedOff) {
+      // group running as a manual shot. A quick second flick asks for standby
+      // instead of stopping: the rinse goes on to its end.
+      if (intent.turnedOff && secondFlickAsksForStandby()) {
+        session.standbyAfterRinse = true;
+        session.rinseTakeoverAtMs = 0;
+        emitAlert(AlertEvent::CLEANING_EXIT);
+        serialTraceCategory(LogLevel::INFO, DebugCategory::MACHINE,
+                            "Power request: standby when the rinse ends, the paddle was flicked twice");
+      } else if (intent.turnedOff) {
         finalizeCycle(EndReason::ACTIVATOR, nextStateForUserHold(intent));
       } else if (intent.turnedOn && machineActivatorHoldsRun()) {
         session.rinseTakeoverAtMs = millis();
@@ -847,7 +873,11 @@ void stateMachineTask() {
           promoteRinseToManualShot();
         }
       } else if (rinseDeadlineReached()) {
-        finalizeCycle(EndReason::RINSE_COMPLETE, nextStateForUserHold(intent));
+        // Only now: the rinse's history entry withdraws a pending standby.
+        if (finalizeCycle(EndReason::RINSE_COMPLETE, nextStateForUserHold(intent)) &&
+            session.standbyAfterRinse) {
+          requestMachineIntegrationStandby();
+        }
       }
       return;
 

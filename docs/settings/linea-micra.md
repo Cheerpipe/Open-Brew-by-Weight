@@ -205,7 +205,7 @@ machine icon in the header then carries a Bluetooth mark, and Home says
 | Over Bluetooth | What you get |
 | --- | --- |
 | Machine on or in standby | Works, read every 10 seconds except during shots with a scale |
-| Turning the machine on and off | Works from Home, Home Assistant, the scale and the standby rules, with the same permissions and limits as always |
+| Turning the machine on and off | Works from Home, Home Assistant, the scale, the standby rules and a double flick of the paddle, with the same permissions and limits as always |
 | Paddle wake gesture | Works |
 | A preset's brew temperature | Works |
 | A preset's steam settings | Waits. Choose the preset again once the cloud is back |
@@ -781,10 +781,12 @@ as a backstop. Both are off by default, and both need a connected account and
 The delay choice appears while its rule is on and is kept while it is off.
 The two rules are independent: whichever runs out first sends the machine to
 standby, and both counts end once the machine is off. Choosing a delay that
-has already passed sends it to standby as soon as you save. When the
-machine goes to standby for any other reason — its own timer, the La Marzocco
-app, Home or the scale — both counts stop too, and turning it back on starts
-the idle count afresh.
+has already passed sends it to standby as soon as you save.
+
+Both counts also stop when the machine goes to standby for any other reason. That
+can be its own timer, the La Marzocco app, Home, the scale or a
+[double flick of the paddle](quick-rinse.md#rinse-and-turn-the-machine-off).
+Turning it back on starts the idle count afresh.
 
 Set the Micra's own standby time in the La Marzocco app to at least the times
 you choose here; otherwise the machine switches itself off first.
@@ -838,15 +840,22 @@ shows just that kind:
 
 | Line | What it tells you |
 | --- | --- |
-| **Power request:** | Someone or something asked: the Web UI, Home Assistant, the scale, or a standby rule |
+| **Power request:** | Someone or something asked: the Web UI, Home Assistant, the scale, a standby rule, or two quick flicks of the paddle |
 | **Power command:** | What happened to that order: sent (over the cloud, the companion or Bluetooth), accepted, confirmed, not needed, retried later, or dropped with the reason (for example `expired`, `shot`, `cleaning` or `activity`) |
 | **Power state:** | What the machine itself reports, such as `on -> standby`, once per change |
 
-Commands and changes name their origin: **scale** (the scale options above),
-**manual** (Home or Home Assistant), **auto_shot** (Standby after a shot) or
-**auto_idle** (Standby when idle). A change can also come from the paddle
-(**wake_gesture**) or be **external**, from outside the controller: the
-machine's own timer, the La Marzocco app or the power switch. It says how long
+Commands and changes name their origin:
+
+- **scale**: the scale options above.
+- **manual**: Home or Home Assistant.
+- **auto_shot**: Standby after a shot.
+- **auto_idle**: Standby when idle.
+- **double_flick**:
+  [Double flick to rinse and turn off](quick-rinse.md#rinse-and-turn-the-machine-off).
+
+A change can also come from the paddle (**wake_gesture**) or be **external**, from
+outside the controller: the machine's own timer, the La Marzocco app or the power
+switch. It says how long
 after the order it was seen, and where it was read. After each start the first
 reading says whether the machine was already on (**first_reading**).
 

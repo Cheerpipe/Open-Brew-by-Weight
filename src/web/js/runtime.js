@@ -4535,6 +4535,7 @@ function updateConfigGroups() {
   apply("laMarzoccoSteamLevelOpt", !$("laMarzoccoSteamEnabled")?.checked);
   apply("touchStopOpt", !$("brewByWeight").checked || !$("avoidAccidentalTouchEnabled").checked);
   apply("slowGuardOpt", !$("slowExtractionGuardEnabled").checked);
+  apply("rinseFlickOpt", !$("rinseEnabled").checked);
   apply("noScaleGuardOpt", $("noScaleBbwMode").value === "off");
   apply("cupProtectOpt", !$("cupProtectionEnabled") || !$("cupProtectionEnabled").checked);
   $("scaleLossOffNote").hidden = $("autoToManualGuardEnabled").checked;
@@ -8852,6 +8853,7 @@ function loadSettingsConfig({ config: c, quickRevert }) {
     "cupProtectionEnabled",
     "stopIfCupRemoved",
     "requireCupToStart",
+    "rinseDoubleFlickStandby",
     "rinseEnabled",
     "noScaleAllowRinseWhileArmed",
   ].forEach((k) => {

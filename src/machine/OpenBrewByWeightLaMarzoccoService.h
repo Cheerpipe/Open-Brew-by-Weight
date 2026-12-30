@@ -39,8 +39,10 @@ class OpenBrewByWeightLaMarzoccoService {
     if (task_ != nullptr) xTaskNotifyGive(task_);
   }
   // Control task: paddle activity or a busy machine withdraws a standby a
-  // rule asked for and the cloud has not taken yet.
+  // rule or a double flick asked for and the cloud has not taken yet, also
+  // one post() still holds.
   void withdrawAutomaticStandby() {
+    if (postedPower_.origin != LaMarzoccoRequestOrigin::SCALE) postedPowerPresent_ = false;
     activityGeneration_.fetch_add(1, std::memory_order_acq_rel);
     if (task_ != nullptr) xTaskNotifyGive(task_);
   }
@@ -48,8 +50,9 @@ class OpenBrewByWeightLaMarzoccoService {
                      uint32_t configGeneration);
   void publishNetworkState(bool staConnected, bool apActive, bool shotActive,
                            bool scaleConnecting);
-  // Admin → Machine control: whether manual power commands are allowed.
-  void publishManualPower(bool enabled);
+  // Admin → Machine control: whether manual power commands are allowed; and
+  // whether a double flick of the paddle may ask for standby.
+  void publishManualPower(bool enabled, bool doubleFlick = false);
   bool queueConnect(uint32_t requestId, const char *username,
                     const char *password);
   bool queueRelist(uint32_t requestId);
@@ -365,6 +368,7 @@ class OpenBrewByWeightLaMarzoccoService {
   mutable TaskMutex mux_;
   LaMarzoccoPersistedSettings config_ OBBW_GUARDED_BY(mux_) = {};
   bool manualPower_ OBBW_GUARDED_BY(mux_) = false;  // see publishManualPower()
+  bool doubleFlickPower_ OBBW_GUARDED_BY(mux_) = false;
   LaMarzoccoPersistedSettings candidate_ OBBW_GUARDED_BY(mux_) = {};
   PendingRequest pending_ OBBW_GUARDED_BY(mux_) = {};
   DesiredTemperature desiredTemperature_ OBBW_GUARDED_BY(mux_) = {};

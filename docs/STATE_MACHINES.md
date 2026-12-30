@@ -332,8 +332,9 @@ Source: `OpenBrewByWeightBrewTypes.h`, orchestrated in `openBrewByWeight.cpp`.
 | Weight cut due | Weight control | `finalizeCycle` with `SCALE_THRESHOLD` or a guard `EndReason`. |
 | Cup removed | Cup presence | Optional cut (`CUP_REMOVED`) if cup-stop is enabled. |
 | A→M deadline | Weight control suspended | Cut (`AUTO_TO_MANUAL_GUARD`) if the guard is enforced. |
-| Rinse duration elapsed | Timer | `RINSE_COMPLETE` → `READY` or `REQUIRES_OFF`, unless a paddle hold has taken the rinse over. |
+| Rinse duration elapsed | Timer | `RINSE_COMPLETE` → `READY` or `REQUIRES_OFF`, unless a paddle hold has taken the rinse over. With `standbyAfterRinse` set, posts the machine's standby after `finalizeCycle` returned true, because the rinse's history entry withdraws pending standbys. |
 | Activator edge during `RINSE` | User intent | Stop edge: end the rinse (`ACTIVATOR`). Paddle ON: take over; OFF ends it, a hold through the rinse gesture continues as `MANUAL_NO_SCALE`. |
+| Second flick during `RINSE` (`rinseDoubleFlickStandby`, La Marzocco account configured) | User intent | An OFF no later than one rinse gesture after the OFF that began the rinse sets `standbyAfterRinse` instead of ending it: the relay stays closed, the timer resumes and `CLEANING_EXIT` plays. Any later flick, hold, Web Stop, limit or fault clears it. Only a rinse the paddle began qualifies, so never a web rinse or a momentary machine. |
 | Web Stop / Web start / rinse | Web command | Same as the activator, but `ControlSource::WEB`. Physical activator always wins (`PHYSICAL_OVERRIDE`). |
 | Safety trip / arm failure | Relay safety | `RELAY_SAFETY_FAILURE` or wall/hard-limit reasons; next state `REQUIRES_OFF` if the activator is ON. |
 | Physical activator while Web cycle | User intent | Immediate finalize, `PHYSICAL_OVERRIDE`. |

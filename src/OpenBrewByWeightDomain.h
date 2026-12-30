@@ -647,6 +647,9 @@ struct RuntimeConfig {
   uint8_t firstTimezoneAutoClockQuality = 0;  // 0 absent, 1 unknown, 2 device UTC
   uint8_t ntpServerPreset = static_cast<uint8_t>(NtpServerPreset::POOL);
   char ntpServerCustom[NTP_SERVER_HOST_CAPACITY] = {};
+  // Quick rinse: a second flick within one more rinseGestureMs puts a La
+  // Marzocco in standby when the rinse ends. Fills padding.
+  bool rinseDoubleFlickStandby = false;
   // Recipe mirror of the active preset (smooth-cut window and side margins).
   bool fastSideEnabled = true;
   uint8_t fastCurveHardnessPct = RAMP_HARDNESS_PCT_UNSET;  // fills padding
@@ -723,6 +726,11 @@ struct RuntimeConfig {
   uint8_t scheduledRestartEnabled = 0;
   uint16_t scheduledRestartMinuteOfDay = 12 * 60;
 };
+
+// Without Quick rinse there is no rinse for a second flick to follow.
+inline bool rinseDoubleFlickAllowed(const RuntimeConfig &config) {
+  return config.rinseEnabled && config.rinseDoubleFlickStandby;
+}
 
 #include "domain/OpenBrewByWeightTimeZoneState.inc"
 

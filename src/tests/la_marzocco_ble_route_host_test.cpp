@@ -1,6 +1,7 @@
 // Bluetooth as the source of the machine's state, over the whole service.
 #include "la_marzocco_service_harness.h"
 #include "machine/OpenBrewByWeightLaMarzoccoMachinePower.h"
+#include "machine/OpenBrewByWeightLaMarzoccoAutoStandby.h"
 
 namespace openbrewbyweight {
 struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
@@ -544,6 +545,84 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
     (void)follow(120000);
     assert(scaleOffs == 1);
   }
+  // A double flick's standby, over each route: the machine's state then drives
+  // everything tied to it as any other standby does.
+  static void theDoubleFlickTurnsItOff() {
+    enum class Via { CLOUD, COMPANION, BLUETOOTH };
+    for (const Via via : {Via::CLOUD, Via::COMPANION, Via::BLUETOOTH}) {
+      auto settings = account();
+      settings.standbyAfterShot = settings.standbyWhenIdle = true;
+      LaMarzoccoBleRouteTest t(settings);
+      t.service.publishManualPower(false, true);  // Machine control stays off.
+      if (via == Via::BLUETOOTH) {
+        t.cut();
+        t.run(60000);
+      } else if (via == Via::COMPANION) {
+        t.service.companionLink(true, true);
+        t.service.companionCredentials(t.service.companionOutbox().credentialsGeneration, true);
+        t.service.companionUpstream({true, 7, 3000});
+        uint32_t frame = 0;
+        const auto full = [&t, &frame] {
+          cJSON *state = cJSON_Parse(machineDashboard(machine.on, 930).c_str());
+          assert(t.service.companionState(LaMarzoccoCompanionStateKind::FULL, {7, frame++}, state,
+                                          t.service.companionIngress()));
+          cJSON_Delete(state);
+        };
+        host::onWait = [&t, full, handled = uint32_t{0}]() mutable {
+          t.service.companionPing(true);
+          const auto box = t.service.companionOutbox();
+          if (box.commandId == 0 || box.commandId == handled) return;
+          assert(box.commandOp == LaMarzoccoCompanionCommandOp::STANDBY);
+          handled = box.commandId;
+          machine.on = false;
+          t.service.companionCommandResult(handled, true, 0);
+          full();
+        };
+        for (int i = 0; i < 30 && t.service.companionRouteStatus().route != LaMarzoccoCompanionRoute::PENDING; ++i)
+          t.run(1000);
+        full();
+        t.run(10000);
+        assert(t.service.companionRouteStatus().route == LaMarzoccoCompanionRoute::COMPANION);
+      }
+      assert(t.status().assumedPower == LaMarzoccoAssumedPower::ON);
+      constexpr uint8_t kScale = LA_MARZOCCO_SCALE_OFF_WITH_MACHINE | LA_MARZOCCO_SCALE_SCAN_BOOST_WHEN_ON |
+          LA_MARZOCCO_SCALE_SCAN_RELAX_WHEN_OFF;
+      LaMarzoccoMachinePowerTracker scale;
+      LaMarzoccoAutoStandbyTracker rules;
+      unsigned scaleOffs = 0;
+      const auto follow = [&](uint32_t ms) {
+        LaMarzoccoRequestOrigin rule = LaMarzoccoRequestOrigin::SCALE;
+        for (uint32_t done = 0; done < ms; done += 250) {
+          t.run(250);
+          scaleOffs += scale.service(t.status(), kScale, true);
+          (void)rules.service(millis(), {t.status().assumedPower}, 15, 60, rule);
+        }
+      };
+      follow(1000);
+      rules.activity(millis(), HistoryType::RINSE);
+      assert(rules.idleArmed() && laMarzoccoScanOverride(t.status(), kScale) == LaMarzoccoScanOverride::AGGRESSIVE);
+      const unsigned before = cloudOrders() + blesim::orders;
+      assert(t.ask(false, LaMarzoccoRequestOrigin::DOUBLE_FLICK));
+      follow(40000);
+      assert(!machine.on && !t.waiting() &&
+             cloudOrders() + blesim::orders == before + (via == Via::COMPANION ? 0U : 1U));
+      assert((via == Via::BLUETOOTH) == (blesim::orders == 1));
+      // Home, Home Assistant, the webhook, idle saving and the scale's
+      // keep-awake read this one state.
+      assert(t.status().assumedPower == LaMarzoccoAssumedPower::OFF && !t.status().effectiveOn &&
+             laMarzoccoMachinePower(t.status().assumedPower) == MachinePower::OFF);
+      assert(host::logged("cause=double_flick") == 1 && host::logged("cause=external") == 0);
+      // The scale goes off once, its search slows down, and both standby
+      // counts end, so nothing says the machine may still be on.
+      assert(scaleOffs == 1 && laMarzoccoScanOverride(t.status(), kScale) == LaMarzoccoScanOverride::RELAXED);
+      assert(!rules.idleArmed() && !rules.afterShotArmed() && !rules.undelivered());
+      // The next paddle ON only wakes the machine.
+      machine.on = true;
+      assert(t.service.physicalStart() == MachinePhysicalStartDisposition::WAKE_PASSTHROUGH);
+      assert(t.status().effectiveOn);
+      host::onWait = {};
+    }
+  }
   static void supervisedBackflushWaitsForTheCloud() {
     LaMarzoccoBleRouteTest t;
     t.cut();
@@ -964,11 +1043,11 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
   static void nothingLeavesAfterItIsWithdrawn() {
     using Origin = LaMarzoccoRequestOrigin;
     const struct { Withdrawn cause; std::vector<Origin> origins; bool temperature; } cases[] = {
-        {Withdrawn::SHOT, {Origin::MANUAL, Origin::SCALE, Origin::AUTO_IDLE}, false},
-        {Withdrawn::CLEANING, {Origin::MANUAL, Origin::SCALE, Origin::AUTO_IDLE}, false},
-        {Withdrawn::PADDLE, {Origin::AUTO_IDLE}, false},
-        {Withdrawn::PERMISSION, {Origin::MANUAL, Origin::SCALE, Origin::AUTO_IDLE}, true},
-        {Withdrawn::ACCOUNT, {Origin::MANUAL, Origin::SCALE, Origin::AUTO_IDLE}, true}};
+        {Withdrawn::SHOT, {Origin::MANUAL, Origin::SCALE, Origin::AUTO_IDLE, Origin::DOUBLE_FLICK}, false},
+        {Withdrawn::CLEANING, {Origin::MANUAL, Origin::SCALE, Origin::AUTO_IDLE, Origin::DOUBLE_FLICK}, false},
+        {Withdrawn::PADDLE, {Origin::AUTO_IDLE, Origin::DOUBLE_FLICK}, false},
+        {Withdrawn::PERMISSION, {Origin::MANUAL, Origin::SCALE, Origin::AUTO_IDLE, Origin::DOUBLE_FLICK}, true},
+        {Withdrawn::ACCOUNT, {Origin::MANUAL, Origin::SCALE, Origin::AUTO_IDLE, Origin::DOUBLE_FLICK}, true}};
     auto settings = presets();
     settings.standbyWhenIdle = true;
     for (const bool overBle : {false, true})
@@ -979,7 +1058,7 @@ struct LaMarzoccoBleRouteTest : LaMarzoccoServiceHarness {
         for (const Origin origin : origins)
           for (uint32_t after = 0; after <= 600; after += 50) {
             LaMarzoccoBleRouteTest t(settings);
-            t.service.publishManualPower(true);
+            t.service.publishManualPower(true, true);
             if (overBle) {
               t.cut();
               t.run(60000);
@@ -1145,6 +1224,7 @@ int main() {
   Test::offlineWithTheCloudUpIsAsToday();
   Test::theWakeGesture();
   Test::theScaleFollowsTheMachine();
+  Test::theDoubleFlickTurnsItOff();
   Test::supervisedBackflushWaitsForTheCloud();
   Test::theSetupNetwork();
   Test::aStartWithoutWifi();

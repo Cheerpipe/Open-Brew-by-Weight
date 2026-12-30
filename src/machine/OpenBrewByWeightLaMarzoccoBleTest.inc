@@ -19,7 +19,7 @@ LaMarzoccoBleTestRefusal OpenBrewByWeightLaMarzoccoService::startBleTest(LaMarzo
   request.type = test == LaMarzoccoBleTest::POWER_ON ? LaMarzoccoRequestType::SET_POWER_ON
                                                      : LaMarzoccoRequestType::SET_STANDBY;
   request.origin = LaMarzoccoRequestOrigin::MANUAL;
-  if (power && !powerAllowed(request, config_, manualPower_)) return LaMarzoccoBleTestRefusal::POWER_DISABLED;
+  if (power && !powerAllowed(request, config_, manualPower_, doubleFlickPower_)) return LaMarzoccoBleTestRefusal::POWER_DISABLED;
   if (!allowed || backflush_.status().busy() || (test == LaMarzoccoBleTest::CONNECT && apActive_.load()))
     return LaMarzoccoBleTestRefusal::CYCLE_ACTIVE;
   if (bleTestStatus_.running || desiredPower_.present || desiredTemperature_.present)

@@ -93,7 +93,8 @@ inline const char *machineRunStateName(MachineRunState state) {
 // What moved the machine's power, for MACHINE_POWER_STATE. Stored in audit
 // records: append only.
 enum class MachinePowerCause : uint8_t {
-  NONE, FIRST_READING, EXTERNAL, SCALE, MANUAL, AUTO_SHOT, AUTO_IDLE, WAKE_GESTURE
+  NONE, FIRST_READING, EXTERNAL, SCALE, MANUAL, AUTO_SHOT, AUTO_IDLE, WAKE_GESTURE,
+  DOUBLE_FLICK
 };
 inline const char *machinePowerCauseName(MachinePowerCause cause) {
   switch (cause) {
@@ -105,6 +106,7 @@ inline const char *machinePowerCauseName(MachinePowerCause cause) {
     case MachinePowerCause::AUTO_SHOT: return "auto_shot";
     case MachinePowerCause::AUTO_IDLE: return "auto_idle";
     case MachinePowerCause::WAKE_GESTURE: return "wake_gesture";
+    case MachinePowerCause::DOUBLE_FLICK: return "double_flick";
   }
   return "unknown";
 }

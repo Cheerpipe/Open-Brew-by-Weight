@@ -161,7 +161,7 @@ function renderLaMarzoccoScript() {
       pick(diagnostic, ['renderLaMarzoccoCloudDiagnostic', 'renderLaMarzoccoWebSocket', 'ensureLaMarzoccoRows']))
       .replace(/\bR\.(?:uiState\.)?/g, '');
   const extra = mockup('micra.js');
-  return 'const __LA_MARZOCCO__ = true, deviceUtcSec = () => Math.floor(Date.now() / 1000);\n' +
+  return 'const __LA_MARZOCCO__ = true, deviceUtcSec = () => Math.floor(Date.now() / 1000), updateConfigGroups = () => {};\n' +
       renderSources([{file: 'src/web/js/settings.js', type: 'js', content}],
       renderOptions()).sources[0].content + (extra ? '\n' + extra : '');
 }

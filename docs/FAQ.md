@@ -358,6 +358,10 @@ rinse**. Your choice is kept across restarts and updates. With it on, the
 controller keeps the group running for its own rinse time, so the machine's
 rinse no longer starts.
 
+You also need the controller's Quick rinse to
+[turn the machine off with a double flick](settings/quick-rinse.md#rinse-and-turn-the-machine-off)
+of the paddle. The machine's own rinse can't do it.
+
 To build firmware that starts with Quick rinse already on, after a fresh
 installation or a factory reset, add the rinse flag to the build:
 

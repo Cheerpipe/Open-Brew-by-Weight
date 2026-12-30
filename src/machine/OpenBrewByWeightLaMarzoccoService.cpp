@@ -347,11 +347,13 @@ void logPresetSettingsSkipped(const LaMarzoccoRequest &request, uint16_t target)
 
 // What authorizes a power command: a scale automation's own option bit for
 // its direction, a standby rule's own switch with Show power state (standby
-// only), or, for a manual one, Admin → Machine control alone.
+// only), the double flick's own option (standby only), or, for a manual one,
+// Admin → Machine control alone.
 bool powerAllowed(const LaMarzoccoRequest &request, const LaMarzoccoPersistedSettings &settings,
-                  bool manual) {
+                  bool manual, bool doubleFlick) {
   if (request.origin == LaMarzoccoRequestOrigin::MANUAL) return manual;
   const bool powerOn = request.type == LaMarzoccoRequestType::SET_POWER_ON;
+  if (request.origin == LaMarzoccoRequestOrigin::DOUBLE_FLICK) return doubleFlick && !powerOn;
   const bool rule = !powerOn && (settings.options & LA_MARZOCCO_OBSERVE_STATE) != 0;
   if (request.origin == LaMarzoccoRequestOrigin::AUTO_SHOT) return rule && settings.standbyAfterShot;
   if (request.origin == LaMarzoccoRequestOrigin::AUTO_IDLE) return rule && settings.standbyWhenIdle;
@@ -359,16 +361,23 @@ bool powerAllowed(const LaMarzoccoRequest &request, const LaMarzoccoPersistedSet
                                       : LA_MARZOCCO_SHUTDOWN_WITH_SCALE)) != 0;
 }
 
+// A standby that paddle activity withdraws: a rule's, or a double flick's.
 bool automaticStandby(const LaMarzoccoRequest &request) {
   return request.origin == LaMarzoccoRequestOrigin::AUTO_SHOT ||
-         request.origin == LaMarzoccoRequestOrigin::AUTO_IDLE;
+         request.origin == LaMarzoccoRequestOrigin::AUTO_IDLE ||
+         request.origin == LaMarzoccoRequestOrigin::DOUBLE_FLICK;
+}
+
+// Somebody asked for it just now, on a screen or with the paddle.
+bool personAsked(const LaMarzoccoRequest &request) {
+  return request.origin == LaMarzoccoRequestOrigin::MANUAL ||
+         request.origin == LaMarzoccoRequestOrigin::DOUBLE_FLICK;
 }
 
 // How long a power command stays worth sending once queued; see
 // kScalePowerOnValidityMs.
 uint32_t powerValidityMs(const LaMarzoccoRequest &request) {
-  return request.type == LaMarzoccoRequestType::SET_POWER_ON ||
-                 request.origin == LaMarzoccoRequestOrigin::MANUAL
+  return request.type == LaMarzoccoRequestType::SET_POWER_ON || personAsked(request)
              ? la_marzocco_timing::kScalePowerOnValidityMs
              : la_marzocco_timing::kStaleRetentionMs;
 }
@@ -537,7 +546,7 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
         desiredTemperature_.machineConfigGeneration = configGeneration;
       }
       if (desiredPower_.present &&
-          powerAllowed(desiredPower_.request, effective, manualPower_)) {
+          powerAllowed(desiredPower_.request, effective, manualPower_, doubleFlickPower_)) {
         desiredPower_.machineConfigGeneration = configGeneration;
       }
     }
@@ -615,7 +624,7 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
       published_.temperatureState = LaMarzoccoTemperatureState::IDLE;
     }
     if (desiredPower_.present &&
-        !powerAllowed(desiredPower_.request, effective, manualPower_)) {
+        !powerAllowed(desiredPower_.request, effective, manualPower_, doubleFlickPower_)) {
       dropPowerLocked("disabled");
       cancelPowerOff = true;
     }
@@ -648,13 +657,16 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
   if (task_ != nullptr) xTaskNotifyGive(task_);
 }
 
-// Admin → Machine control. Turning it off drops a manual command still
-// pending (and aborts one in flight); scale commands are never touched.
-void OpenBrewByWeightLaMarzoccoService::publishManualPower(bool enabled) {
+// Admin → Machine control and the double flick. Losing either drops its
+// command still pending (and aborts one in flight); others are never touched.
+void OpenBrewByWeightLaMarzoccoService::publishManualPower(bool enabled, bool doubleFlick) {
   TaskLockGuard lock(mux_);
   manualPower_ = enabled;
-  const bool cancel = !enabled && desiredPower_.present &&
-                      desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL;
+  doubleFlickPower_ = doubleFlick;
+  const LaMarzoccoRequestOrigin origin = desiredPower_.request.origin;
+  const bool cancel = desiredPower_.present &&
+      ((origin == LaMarzoccoRequestOrigin::MANUAL && !enabled) ||
+       (origin == LaMarzoccoRequestOrigin::DOUBLE_FLICK && !doubleFlick));
   if (cancel) desiredPower_ = {};
   lock.unlock();  // logging takes its own locks; never nest them in mux_
   if (!cancel) return;
@@ -662,7 +674,8 @@ void OpenBrewByWeightLaMarzoccoService::publishManualPower(bool enabled) {
     abortRequested_.store(true, std::memory_order_release);
   if (task_ != nullptr) xTaskNotifyGive(task_);
   serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE,
-                       "Power command: canceled (manual), Machine control was turned off");
+                       "Power command: canceled (%s), %s was turned off", laMarzoccoRequestOriginName(origin),
+                       origin == LaMarzoccoRequestOrigin::MANUAL ? "Machine control" : "the double flick");
 }
 
 void OpenBrewByWeightLaMarzoccoService::publishNetworkState(bool staConnected,
@@ -859,19 +872,20 @@ bool OpenBrewByWeightLaMarzoccoService::queueLocked(const LaMarzoccoRequest &req
   if (request.type == LaMarzoccoRequestType::SET_STANDBY ||
       request.type == LaMarzoccoRequestType::SET_POWER_ON) {
     const uint32_t shotGeneration = shotGeneration_.load(std::memory_order_acquire);
-    // A scale command keeps the latest-wins rule; a manual one replaces a
-    // standby rule's, or a manual one the cloud has not accepted yet; a rule's
-    // never replaces one still in progress.
+    // A scale command keeps the latest-wins rule; a person's, manual or by
+    // double flick, replaces a standby rule's, a double flick's, or a manual
+    // one the cloud has not accepted yet; a rule's never replaces one still in
+    // progress.
     const bool manual = request.origin == LaMarzoccoRequestOrigin::MANUAL;
     const bool replaces = request.origin == LaMarzoccoRequestOrigin::SCALE ||
-        (manual && (automaticStandby(desiredPower_.request) ||
-                    (desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL &&
-                     !desiredPower_.commandAccepted)));
+        (personAsked(request) && (automaticStandby(desiredPower_.request) ||
+                                  (desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL &&
+                                   !desiredPower_.commandAccepted)));
     const bool canceledInFlight = powerActive_.load(std::memory_order_acquire) ||
         desiredPower_.canceledInFlight || desiredPower_.sentOverBle;
     if (task_ == nullptr || !config_.accountConfigured ||
         shotActive_.load(std::memory_order_acquire) || outboundShotActive.load(std::memory_order_acquire) ||
-        !powerAllowed(request, config_, manualPower_) || (desiredPower_.present && !replaces)) {
+        !powerAllowed(request, config_, manualPower_, doubleFlickPower_) || (desiredPower_.present && !replaces)) {
       // The Web API reports a refused manual command; the worker logs the rest.
       if (!manual) {
         powerLog_.dropped = request;
@@ -1252,7 +1266,8 @@ void OpenBrewByWeightLaMarzoccoService::post(const LaMarzoccoRequest &request) {
   if (request.type == LaMarzoccoRequestType::APPLY_MACHINE_SETTINGS) {
     postedTemperature_ = request;
     postedTemperaturePresent_ = true;
-  } else {
+  } else if (!postedPowerPresent_ || request.origin == LaMarzoccoRequestOrigin::SCALE ||
+             personAsked(request)) {  // As queue(): a rule's never replaces another.
     postedPower_ = request;
     postedPowerPresent_ = true;
   }
@@ -1415,10 +1430,9 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       const bool cleaningBusy = backflush_.status().busy();
       const bool powerHeld = cleaningBlocksLocked(desiredPower_.request);
       if (desiredPower_.present) {
-        // A manual command the cloud accepted is delivered and only awaits
+        // A person's command the cloud accepted is delivered and only awaits
         // its confirmation.
-        const bool delivered = desiredPower_.commandAccepted &&
-            desiredPower_.request.origin == LaMarzoccoRequestOrigin::MANUAL;
+        const bool delivered = desiredPower_.commandAccepted && personAsked(desiredPower_.request);
         if (desiredPower_.shotGeneration != shotGeneration_.load(std::memory_order_acquire))
           dropPowerLocked("shot");
         else if (powerHeld)
@@ -1724,7 +1738,7 @@ bool OpenBrewByWeightLaMarzoccoService::powerRequestCurrent(
          desiredPower_.machineConfigGeneration == machineConfigGeneration &&
          sameCommandRequest(desiredPower_.request, request) &&
          configGeneration_ == machineConfigGeneration &&
-         config_.accountConfigured && powerAllowed(request, config_, manualPower_);
+         config_.accountConfigured && powerAllowed(request, config_, manualPower_, doubleFlickPower_);
 }
 
 bool OpenBrewByWeightLaMarzoccoService::identityCurrent(

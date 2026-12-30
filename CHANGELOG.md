@@ -4,6 +4,13 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## Unreleased
+
+- **Rinse and turn off with the paddle:** on a La Marzocco with a paddle, flick it
+  twice in a row to run a Quick rinse and then turn the machine off. It's off until
+  you turn on **Double flick to rinse and turn off** in Quick rinse. See
+  [Rinse and turn the machine off](docs/settings/quick-rinse.md#rinse-and-turn-the-machine-off).
+
 ## 2.7.0 — 2026-12-28
 
 - **Home warns you before the preset changes:** if you chose a preset to load

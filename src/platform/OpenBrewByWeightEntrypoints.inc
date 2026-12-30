@@ -565,7 +565,8 @@ void startAfterBootRecovery() {
                              persistedSettings.scaleHistory);
     publishMachineIntegrationConfig(persistedSettings,
                                     persistedSettings.storageRevision);
-    publishMachineIntegrationManualPower(runtimeConfig.machinePowerControlEnabled);
+    publishMachineIntegrationPowerPermissions(runtimeConfig.machinePowerControlEnabled,
+                                              rinseDoubleFlickAllowed(runtimeConfig));
   }
 #else
   settingsLoaded = settingsDurable = persistenceReady;
