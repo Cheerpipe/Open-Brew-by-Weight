@@ -1294,9 +1294,12 @@ function applyOtaStatus(o) {
   if (!$("otaPanel")) return;
   if (!o) {
     $("otaStatus").textContent = __WEBUI_TEXT__("runtime.firmware_updates_are_unavailable");
-    ["otaVerifyButton", "otaFlashButton", "otaDiscardButton", "otaFile"].forEach((id) => {
-      if ($(id)) $(id).disabled = true;
-    });
+    $("otaControls").hidden = false;
+    ["otaVerifyButton", "otaFlashButton", "otaDiscardButton", "otaFile", "updateFromFile"].forEach(
+      (id) => {
+        if ($(id)) $(id).disabled = true;
+      },
+    );
     return;
   }
   R.uiState.otaLastStatus = o;
@@ -1333,6 +1336,17 @@ function applyOtaStatus(o) {
   $("otaVerifyButton").disabled = !ready;
   $("otaFlashButton").disabled = !ready || !staged;
   $("otaDiscardButton").disabled = !ready || (!staged && !active);
+  $("updateFromFile").disabled = !ready || !!staged;
+  // These controls are only for what the dialog left behind or can't solve.
+  $("otaControls").hidden =
+    !!R.homeStatusCache()?.update?.running ||
+    (o.available &&
+      o.confirmed &&
+      !o.restartPending &&
+      !staged &&
+      !active &&
+      !R.uiState.otaBusy &&
+      !otaCommitStored());
   if (active && o.expectedBytes)
     $("otaProgress").value = Math.round((100 * (o.nextOffset || 0)) / o.expectedBytes);
 }
@@ -1352,8 +1366,27 @@ function otaEndBusy(data, fallbackText, kind) {
   $("otaProgress").value = 0;
   if (data) applyOtaStatus(data);
   else applyOtaStatus(R.uiState.otaLastStatus);
-  if (fallbackText) R.message(fallbackText, kind || "");
+  if (fallbackText) otaSay(fallbackText, kind || "");
   R.refreshStatus();
+}
+// Install from a file asks everything in its dialog (js/update.js) and then
+// goes through the same upload and install as the buttons here. While it does,
+// what they say belongs to that dialog.
+let otaFlow = null;
+const otaSay = (text, kind) => (otaFlow ? otaFlow.say(text, kind) : R.message(text, kind));
+async function otaInstallFile(files, flow) {
+  $("otaFile").files = files;
+  otaFlow = flow;
+  try {
+    await otaUpload();
+    if (flow.cancelled) await otaDiscard();
+    else if (R.uiState.otaLastStatus?.state === "staged") {
+      flow.installing();
+      await otaFlash();
+    }
+  } finally {
+    otaFlow = null;
+  }
 }
 function otaStored() {
   try {
@@ -1460,6 +1493,12 @@ function otaUploadErrorText(session, status, error) {
     return __WEBUI_TEXT__("runtime.the_firmware_upload_session_no_longer_exists");
   return __WEBUI_TEXT__("runtime.the_firmware_upload_failed");
 }
+function otaTooLarge(file) {
+  const slot = R.uiState.otaLastStatus && R.uiState.otaLastStatus.slotBytes;
+  return typeof slot === "number" && file.size > slot
+    ? R.sub(__WEBUI_TEXT__("admin.file_too_large"), [otaKib(file.size), otaKib(slot)])
+    : "";
+}
 async function otaUpload() {
   const files = $("otaFile").files,
     file = files && files[0];
@@ -1468,12 +1507,9 @@ async function otaUpload() {
     return;
   }
   R.clearFieldErrors();
-  const slot = R.uiState.otaLastStatus && R.uiState.otaLastStatus.slotBytes;
-  if (typeof slot === "number" && file.size > slot) {
-    R.showFieldError(
-      "otaFile",
-      R.sub(__WEBUI_TEXT__("admin.file_too_large"), [otaKib(file.size), otaKib(slot)]),
-    );
+  const tooLarge = otaTooLarge(file);
+  if (tooLarge) {
+    R.showFieldError("otaFile", tooLarge);
     return;
   }
   const bar = $("otaProgress");
@@ -1483,7 +1519,7 @@ async function otaUpload() {
   let session = null,
     status;
   try {
-    R.message(__WEBUI_TEXT__("runtime.checking_firmware_identity"));
+    otaSay(__WEBUI_TEXT__("runtime.checking_firmware_identity"), "");
     const identity = await otaFileIdentity(file),
       remote = await otaSend("/api/v1/ota/session", null, OTA_COMMAND_TIMEOUT_MS, "GET");
     session = otaSessionIdentity(identity, remote);
@@ -1503,7 +1539,7 @@ async function otaUpload() {
       throw new Error(__WEBUI_TEXT__("runtime.the_controller_reported_an_invalid_firmware_offset"));
     otaStore(session);
     otaCommitStore(null);
-    while (offset < file.size) {
+    while (offset < file.size && !otaFlow?.cancelled) {
       const end = Math.min(file.size, offset + 65536);
       if (!(await session.verifyRange(offset, end))) {
         const changed = new Error(__WEBUI_TEXT__("runtime.the_firmware_file_changed_while_it_was"));
@@ -1551,6 +1587,7 @@ async function otaUpload() {
       }
       offset = next;
       bar.value = Math.round((100 * offset) / file.size);
+      otaFlow?.progress(bar.value);
     }
     if (
       status.state !== "staged" ||
@@ -1630,7 +1667,10 @@ async function otaFlash() {
     R.message(__WEBUI_TEXT__("runtime.upload_and_verify_a_firmware_image_first"), "warn");
     return;
   }
-  if (!confirm(R.sub(__WEBUI_TEXT__("admin.flash_and_restart_confirm"), [otaTagText(staged)])))
+  if (
+    !otaFlow &&
+    !confirm(R.sub(__WEBUI_TEXT__("admin.flash_and_restart_confirm"), [otaTagText(staged)]))
+  )
     return;
   const saved = otaStored(),
     session = {
@@ -1710,7 +1750,7 @@ async function otaFlash() {
 }
 function otaDiscard() {
   otaBeginBusy();
-  otaSend("/api/v1/ota/abort", null, OTA_COMMAND_TIMEOUT_MS)
+  return otaSend("/api/v1/ota/abort", null, OTA_COMMAND_TIMEOUT_MS)
     .then((data) => {
       otaStore();
       otaCommitStore(null);
@@ -2625,6 +2665,13 @@ export function init() {
     ["newDevicePassword", "confirmDevicePassword"].forEach((id) => ($(id).value = ""));
     setSaveDirty("changeDevicePasswordButton", "", false);
   };
+  $("updateFromFile").onclick = async () =>
+    (await showUpdates())?.openFile({
+      status: () => R.uiState.otaLastStatus,
+      identity: otaFileIdentity,
+      tooLarge: otaTooLarge,
+      install: otaInstallFile,
+    });
   $("otaVerifyButton").onclick = otaUpload;
   $("otaFlashButton").onclick = otaFlash;
   $("otaDiscardButton").onclick = otaDiscard;

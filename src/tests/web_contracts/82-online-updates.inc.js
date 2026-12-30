@@ -61,7 +61,7 @@
     const context = {R, document: {createElement: (tag) => new El(tag), body}, structuredClone, Date, console,
       setTimeout: (run) => timers.push(run), clearTimeout: () => { timers.length = 0; }};
     vm.runInNewContext(updateJs.replace(/^['"]use strict['"];\s*/m, '').replace(/import[^;]*;/, '')
-        .replace(/export /g, '') + ';this.ui = {open, check, refresh, applyStatus, paintAdmin};', context);
+        .replace(/export /g, '') + ';this.ui = {open, openFile, check, refresh, applyStatus, paintAdmin};', context);
     const dialog = () => byId('updateDialog');
     return {ui: context.ui, machine, controller, offer, asked, toasts, flashes, restarts, dialog,
       answers: (run) => { answer = run; },
@@ -231,6 +231,84 @@
       assert(got[0].includes(stateText) && got[1].includes(when), `${JSON.stringify(change)}: ${got}`);
       assert.deepEqual(got.slice(2), [open, canCheck], JSON.stringify(change));
     }
+    // Install from a file: a wrong file never reaches the controller, and the
+    // right one passes by its facts and the warning before anything is sent.
+    const running = {hardware: 'relay', machine: 'micra', packed: 20900};
+    const file = (change = {}) => {
+      const page = setup(), sent = [];
+      let identity = {...running, version: '2.10.0+abcdef01', packed: 21000, ...change};
+      const ota = {state: 'idle', status: () => ({state: ota.state, running}), sent, run: async () => {},
+        tooLarge: (chosen) => chosen.size > 100 ? 'That file is too big.' : '',
+        identity: async () => { if (identity.error) throw new Error(identity.error); return identity; },
+        install: async (files, flow) => { sent.push(files[0].name); await ota.run(flow); }};
+      const pick = async (chosen = {name: 'mine-ota.bin', size: 50}) => {
+        const input = page.dialog().find((el) => el.tag === 'input' && el.type === 'file');
+        input.files = [chosen];
+        await input.onchange();
+      };
+      page.ui.openFile(ota);
+      return {...page, ota, sent, pick, use: (next) => { identity = {...identity, error: '', ...next}; },
+        says: (words) => assert(page.dialog().textContent.includes(words), `${words}: ${page.dialog().textContent}`)};
+    };
+    for (const [change, title, detail] of [
+      [{machine: 'other'}, 'This file is for another machine', 'Choose the file for the'],
+      [{hardware: 'other'}, 'This file is for another machine', 'Choose the file for the'],
+      [{packed: 20800}, 'This version is older than yours', 'You have version 2.9.0.'],
+      [{error: 'This file only works over USB.'}, 'This file only works over USB', 'ends in -ota.bin'],
+    ]) {
+      t = file(change);
+      t.says('Choose a file');
+      await t.pick();
+      t.says(title); t.says(detail);
+      assert(!t.dialog().textContent.includes('Install and restart'), title);
+      t.use({...running, packed: 21000});
+      await t.pick();
+      t.says('Install version 2.10.0?');
+    }
+    t = file();
+    await t.pick({name: 'big.bin', size: 101});
+    t.says('That file is too big.');
+
+    t = file({packed: 20900, version: '2.9.0+99999999'});
+    await t.pick();
+    t.says('Install version 2.9.0?');
+    t.says('mine-ota.bin');
+    const facts = t.dialog().textContent;
+    assert(facts.indexOf('no warranty') > 0 && facts.indexOf('no warranty') < facts.indexOf('Install and restart'));
+    t.machine.configMutable = false;
+    t.ui.applyStatus(t.machine);
+    assert(t.dialog().find((el) => el.tag === 'button' && el.textContent === 'Install and restart').disabled);
+    t.machine.configMutable = true;
+    t.ui.applyStatus(t.machine);
+    assert.equal(t.sent.length, 0);
+    // A failure stays in the dialog, and another try passes by the warning again.
+    t.ota.run = async (flow) => {
+      flow.progress(40);
+      assert.equal(t.dialog().querySelector('progress').value, 40);
+      t.says('Sending it to your controller…');
+      flow.say('The upload stopped.', 'error');
+    };
+    await t.press('Install and restart');
+    t.says("Couldn't install the update"); t.says('The upload stopped.');
+    await t.press('Try again');
+    t.says('no warranty');
+    assert.equal(t.sent.length, 1);
+    // Cancelled: the controller is told, and the page says so in one line.
+    t.ota.run = async (flow) => {
+      await t.press('Cancel update');
+      assert(flow.cancelled);
+      t.says('Cancelling…');
+    };
+    await t.press('Install and restart');
+    assert(!t.dialog().open);
+    assert.deepEqual(t.toasts, [['Update cancelled.', 'ok']]);
+    // Installed: the restart takes over the page.
+    t.ui.openFile(t.ota);
+    await t.pick();
+    t.ota.run = async (flow) => { flow.installing(); t.says('Almost done…'); };
+    await t.press('Install and restart');
+    assert(!t.dialog().open && t.toasts.length === 1);
+
     const busy = await admin(none, {configMutable: false});
     assert(busy[1].includes('when your machine is idle') && !busy[3]);
   })();

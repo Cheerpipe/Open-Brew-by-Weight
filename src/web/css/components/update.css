@@ -29,6 +29,10 @@
   margin: 0 0 0.6rem;
 }
 
+.updDialog p b {
+  white-space: nowrap;
+}
+
 .updNotes {
   margin: 0.6rem 0;
   padding-inline-start: 1.15rem;
@@ -69,9 +73,75 @@
 }
 
 .updPrefs {
+  margin-top: 0.8rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--ln);
+}
+
+.updLink {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  width: fit-content;
+  margin: 0.2rem auto 0;
+  padding: 0.7rem 1rem;
+  color: var(--ac);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.updLink:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.updLink:focus-visible,
+.updPick:focus-within,
+.updChange:focus-within {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+
+.updPick,
+.updDialog .updChange {
+  position: relative;
+  cursor: pointer;
+}
+
+.updPick input,
+.updChange input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.updDialog .updChange {
+  display: block;
+  width: fit-content;
+  margin: 0;
+  padding: 0.25rem 0;
+  color: var(--ac);
+  font-weight: 600;
+}
+
+.updFacts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 1rem;
   margin: 0.8rem 0;
-  padding-block: 0.5rem;
-  border-block: 1px solid var(--ln);
+}
+
+.updFacts dt {
+  color: var(--mu);
+}
+
+.updFacts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .updOff {

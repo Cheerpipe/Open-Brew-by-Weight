@@ -1050,6 +1050,41 @@
         <span class="t">{{webui:admin.check_for_updates}}</span>
       </button>
     </div>
+    <button id="updateFromFile" class="updLink" type="button" disabled>
+      {{webui:admin.install_from_a_file}}
+    </button>
+    <div id="otaControls" hidden>
+      <div id="otaStatus" role="status">—</div>
+      <div id="otaRunning">—</div>
+      <label
+        >{{webui:admin.firmware_file}} <input id="otaFile" type="file" accept=".bin" /><small
+          class="fieldHint"
+          >{{webui:admin.firmware_bin_hint}}</small
+        ></label
+      >
+      <div class="btnBar">
+        <button id="otaVerifyButton" class="btnGlyph mutable" type="button">
+          <span class="g" aria-hidden="true">↑</span
+          ><span class="t">{{webui:admin.upload_and_verify}}</span>
+        </button>
+      </div>
+      <progress id="otaProgress" class="otaProgress hidden" max="100" value="0"></progress>
+      <div id="otaStaged">{{webui:admin.no_verified_image}}</div>
+      <div class="btnBar">
+        <button id="otaFlashButton" class="btnGlyph mutable btnInvert" type="button">
+          <span class="g" aria-hidden="true">▲</span
+          ><span class="t">{{webui:admin.flash_and_restart}}</span></button
+        ><button
+          id="otaDiscardButton"
+          class="btnGlyph mutable btnWarn"
+          title="{{webui:admin.discard_verified_image}}"
+          type="button"
+        >
+          <span class="g" aria-hidden="true">×</span><span class="t">{{webui:admin.discard}}</span>
+        </button>
+      </div>
+      <small>{{webui:admin.the_upload_goes_to_the_spare_slot}}</small>
+    </div>
     <div id="updatesPanel" class="updPrefs">
       <label
         ><input id="updateCheckEnabled" type="checkbox" role="switch" checked />
@@ -1087,36 +1122,6 @@
       </div>
       <small id="updatesDirtyHint" class="warn hidden">{{webui:admin.unsaved_changes}}</small>
     </div>
-    <div id="otaStatus" role="status">—</div>
-    <div id="otaRunning">—</div>
-    <label
-      >{{webui:admin.firmware_file}} <input id="otaFile" type="file" accept=".bin" /><small
-        class="fieldHint"
-        >{{webui:admin.firmware_bin_hint}}</small
-      ></label
-    >
-    <div class="btnBar">
-      <button id="otaVerifyButton" class="btnGlyph mutable" type="button">
-        <span class="g" aria-hidden="true">↑</span
-        ><span class="t">{{webui:admin.upload_and_verify}}</span>
-      </button>
-    </div>
-    <progress id="otaProgress" class="otaProgress hidden" max="100" value="0"></progress>
-    <div id="otaStaged">{{webui:admin.no_verified_image}}</div>
-    <div class="btnBar">
-      <button id="otaFlashButton" class="btnGlyph mutable btnInvert" type="button">
-        <span class="g" aria-hidden="true">▲</span
-        ><span class="t">{{webui:admin.flash_and_restart}}</span></button
-      ><button
-        id="otaDiscardButton"
-        class="btnGlyph mutable btnWarn"
-        title="{{webui:admin.discard_verified_image}}"
-        type="button"
-      >
-        <span class="g" aria-hidden="true">×</span><span class="t">{{webui:admin.discard}}</span>
-      </button>
-    </div>
-    <small>{{webui:admin.the_upload_goes_to_the_spare_slot}}</small>
   </details>
   <details data-g="records" class="cfgGroup">
     <summary>{{webui:admin.records}}</summary>

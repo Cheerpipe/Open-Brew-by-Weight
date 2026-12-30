@@ -40,7 +40,7 @@ async function harness(mode) {
   const source = mode === 'changed' ? Buffer.from(await file.arrayBuffer()) : null;
   const uploadFile = source ?
       {size: source.length, slice: (a, b) => new Blob([source.subarray(a, b)])} : file;
-  const messages = [], patches = [], payloads = [], delays = [], waits = [], flashes = [];
+  const messages = [], asked = [], patches = [], payloads = [], delays = [], waits = [], flashes = [];
   let offset = 0, posts = 0, commits = 0;
   const session = {...identity, transferId: 'test-transfer'};
   const status = () => ({otaProtocolVersion: 3, available: true, safe: true,
@@ -55,7 +55,7 @@ async function harness(mode) {
     staged: {arch: identity.arch, hardware: identity.hardware,
       machine: identity.machine, version: identity.version, packed: identity.packed,
       imageSha256: identity.imageSha256}});
-  const R = {uiState: {}, controlsMutable: true,
+  const R = {uiState: {}, controlsMutable: true, homeStatusCache: () => null,
     message: text => messages.push(text), clearFieldErrors() {}, showFieldError() {},
     beginFirmwareRestartWait: (...args) => waits.push(args), noteFirmwareFlash: note => flashes.push(note),
     formatCommandError: (text, error) => text + ' ' + error.message, refreshStatus() {},
@@ -69,7 +69,7 @@ async function harness(mode) {
   $: key => {
     if (!nodes.has(key)) nodes.set(key, {files: [uploadFile], value: 0, classList: {add() {}, remove() {}}});
     return nodes.get(key);
-  }, confirm: () => true, R});
+  }, confirm: () => { asked.push('confirm'); return true; }, R});
   vm.runInContext(otaSource, context);
   context.otaFileIdentity = parser;
   const send = async (url, body, timeout, method = 'POST', headers = {}) => {
@@ -92,6 +92,10 @@ async function harness(mode) {
       if (mode === 'lost' && patches.length === 1) throw new Error('Device unreachable');
       return status();
     }
+    if (method === 'POST' && url.endsWith('/abort')) {
+      asked.push('abort');
+      return {...status(), sessionActive: false, state: 'idle', transferId: '', staged: null};
+    }
     if (method === 'POST' && url.endsWith('/flash')) {
       commits++;
       throw new Error('Device unreachable');
@@ -111,7 +115,7 @@ async function harness(mode) {
     throw new Error('Unexpected request');
   };
   context.otaSend = send;
-  return {context, session, identity, items, messages, patches, payloads, file, delays, waits, flashes,
+  return {context, asked, session, identity, items, messages, patches, payloads, file, delays, waits, flashes,
     status, setOffset: value => {offset = value;}, commits: () => commits};
 }
 
@@ -383,6 +387,32 @@ function firmwareResultChecks() {
     assert.equal(h.patches.length, 1);
     assert.match(h.messages.at(-1), /changed during the upload/);
     assert.doesNotMatch(h.messages.at(-1), /upload paused|rejected/);
+  }
+  // Install from a file: the dialog already asked, and hears what these steps
+  // say. The requests are the ones of the two buttons.
+  for (const mode of ['lost-commit', 'cancelled', 'refused', 'stalled']) {
+    const h = await harness(mode), said = [], percents = [];
+    let installing = 0;
+    const flow = h.context.flow = {cancelled: false, say: (text, kind) => said.push([text, kind]),
+      installing: () => { installing++; },
+      progress: (percent) => { percents.push(percent); flow.cancelled = mode === 'cancelled'; }};
+    await vm.runInContext('otaInstallFile([otaFileUnderTest], flow)',
+        Object.assign(h.context, {otaFileUnderTest: h.file}));
+    assert.equal(h.messages.length, 0, 'nothing outside the dialog');
+    assert.ok(!h.asked.includes('confirm'), 'and no second question');
+    if (mode === 'lost-commit') {
+      assert.deepEqual([installing, h.commits(), percents.at(-1)], [1, 1, 100]);
+      assert.deepEqual(h.waits, [[7, h.identity.version]]);
+      assert.ok(!said.some(([, kind]) => kind === 'error'));
+    } else {
+      assert.deepEqual([installing, h.commits(), h.waits.length], [0, 0, 0], mode + ' installs nothing');
+      assert.deepEqual(h.asked, mode === 'cancelled' ? ['abort'] : []);
+      if (mode === 'cancelled') assert.deepEqual(h.patches, [0]);
+      else assert.equal(said.at(-1)[1], 'error');
+    }
+    // The buttons still ask, and speak for themselves again.
+    vm.runInContext('otaSay("later", "ok")', h.context);
+    assert.equal(h.messages.at(-1), 'later');
   }
   // A flash the device keeps refusing leaves the same boot staged: no commit
   // expectation may linger to report an unverified update later.

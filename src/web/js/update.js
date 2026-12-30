@@ -7,6 +7,7 @@ const $ = R.$;
 const PATH = "/api/v1/updates",
   POLL_MS = 2000,
   RELEASES_URL = "https://github.com/Cheerpipe/Open-Brew-by-Weight/releases",
+  FILE_ENDING = "-ota.bin",
   DISCLAIMER_URL = "https://github.com/Cheerpipe/Open-Brew-by-Weight#disclaimer";
 let latest = null,
   dialog = null,
@@ -236,6 +237,138 @@ async function cancel() {
   }
 }
 
+// Install from a file: Admin's own upload and install (`ota`), asked for here.
+const picker = (label, ota, className) => {
+  const input = make("input", { type: "file", accept: ".bin" });
+  input.onchange = () => input.files.length && checkFile(input.files, ota);
+  return make("label", { className }, input, make("span", { className: "t", textContent: label }));
+};
+export function openFile(ota, problem) {
+  const [title, detail] = problem ?? [
+      __WEBUI_TEXT__("admin.install_from_a_file"),
+      __WEBUI_TEXT__("update.file_which"),
+    ],
+    note = text(""),
+    [before, after] = detail.split(FILE_ENDING);
+  note.append(before);
+  // In one piece: a line break after its hyphen reads as another name.
+  if (after != null) note.append(make("b", { textContent: FILE_ENDING }), after);
+  if (problem) note.setAttribute("role", "alert");
+  show(
+    "file",
+    title,
+    note,
+    releasesLink(__WEBUI_TEXT__("update.file_find")),
+    buttons(
+      button(__WEBUI_TEXT__("update.file_cancel"), closeDialog),
+      picker(
+        problem
+          ? __WEBUI_TEXT__("update.file_choose_another")
+          : __WEBUI_TEXT__("update.file_choose"),
+        ota,
+        "btnGlyph btnInvert updPick",
+      ),
+    ),
+  );
+}
+// The controller checks all of this again: here it only saves a wasted upload.
+async function checkFile(files, ota) {
+  const { running } = ota.status(),
+    tooLarge = ota.tooLarge(files[0]);
+  if (tooLarge) return openFile(ota, [__WEBUI_TEXT__("update.file_too_large"), tooLarge]);
+  show("reading", __WEBUI_TEXT__("update.file_reading"));
+  let file;
+  try {
+    file = await ota.identity(files[0]);
+  } catch (e) {
+    return openFile(ota, [e.message.replace(/\.$/, ""), __WEBUI_TEXT__("update.file_which")]);
+  }
+  if (page !== "reading") return;
+  if (running && (file.hardware !== running.hardware || file.machine !== running.machine))
+    return openFile(ota, [
+      __WEBUI_TEXT__("update.file_other_machine"),
+      __WEBUI_TEXT__("update.file_which_machine"),
+    ]);
+  if (file.packed < running?.packed)
+    return openFile(ota, [
+      __WEBUI_TEXT__("update.file_older_title"),
+      R.sub(__WEBUI_TEXT__("update.file_older_text"), [runningVersion()]),
+    ]);
+  confirmFile(files, file.version.split("+")[0], ota);
+}
+function confirmFile(files, version, ota) {
+  const go = button(
+      __WEBUI_TEXT__("update.file_install"),
+      () => installFile(files, version, ota),
+      "btnInvert",
+    ),
+    fact = (name, ...value) => [make("dt", { textContent: name }), make("dd", {}, ...value)];
+  show(
+    "confirm",
+    R.sub(__WEBUI_TEXT__("update.file_question"), [version]),
+    make(
+      "dl",
+      { className: "updFacts" },
+      ...fact(
+        __WEBUI_TEXT__("update.file_name"),
+        files[0].name + " ",
+        picker(__WEBUI_TEXT__("update.file_change"), ota, "updChange"),
+      ),
+      ...fact(__WEBUI_TEXT__("update.file_made_for"), __WEBUI_TEXT__("update.file_machine")),
+      ...fact(
+        __WEBUI_TEXT__("update.file_you_have"),
+        R.sub(__WEBUI_TEXT__("update.version"), [runningVersion()]),
+      ),
+    ),
+    text(__WEBUI_TEXT__("update.file_trust")),
+    readyNote(__WEBUI_TEXT__("update.file_what_happens"), go),
+    disclaimer(),
+    buttons(button(__WEBUI_TEXT__("update.file_cancel"), closeDialog), go),
+  );
+}
+async function installFile(files, version, ota) {
+  let problem = "";
+  const stop = button(__WEBUI_TEXT__("update.cancel"), () => {
+      flow.cancelled = stop.disabled = true;
+      $("updateStep").textContent = __WEBUI_TEXT__("update.cancelling");
+    }),
+    flow = {
+      cancelled: false,
+      say: (words, kind) => {
+        if (kind === "error" || kind === "warn") problem = words;
+      },
+      progress: (percent) => (bar.value = percent),
+      installing: () => {
+        stop.disabled = true;
+        $("updateStep").textContent = __WEBUI_TEXT__("update.almost_done");
+      },
+    },
+    bar = showProgress(
+      R.sub(__WEBUI_TEXT__("update.file_installing"), [version]),
+      __WEBUI_TEXT__("update.file_keep_open"),
+      stop,
+    );
+  $("updateStep").textContent = __WEBUI_TEXT__("update.file_sending");
+  await ota.install(files, flow);
+  const open = dialog.open && page === "progress";
+  if (flow.cancelled && ota.status().state !== "staged") problem = "";
+  else if (problem && open)
+    return showProblem([__WEBUI_TEXT__("update.install_failed_title"), problem], () =>
+      confirmFile(files, version, ota),
+    );
+  if (open) closeDialog();
+  if (problem) R.message(problem, "error");
+  else if (flow.cancelled) R.message(__WEBUI_TEXT__("update.cancelled"), "ok");
+}
+
+function showProgress(title, note, stop) {
+  const status = make("p", { id: "updateStep" }),
+    bar = make("progress", { className: "otaProgress", max: 100, value: 0 });
+  status.setAttribute("role", "status");
+  bar.setAttribute("aria-label", __WEBUI_TEXT__("update.progress"));
+  show("progress", title, status, bar, text(note), buttons(stop));
+  return bar;
+}
 function paintProgress() {
   const done = latest.expectedBytes > 0 && latest.receivedBytes >= latest.expectedBytes,
     step =
@@ -246,21 +379,12 @@ function paintProgress() {
           : done
             ? __WEBUI_TEXT__("update.checking_file")
             : __WEBUI_TEXT__("update.downloading");
-  if (page !== "progress") {
-    const status = make("p", { id: "updateStep" }),
-      bar = make("progress", { className: "otaProgress", max: 100, value: 0 }),
-      stop = button(__WEBUI_TEXT__("update.cancel"), cancel);
-    status.setAttribute("role", "status");
-    bar.setAttribute("aria-label", __WEBUI_TEXT__("update.progress"));
-    show(
-      "progress",
+  if (page !== "progress")
+    showProgress(
       R.sub(__WEBUI_TEXT__("update.updating_to"), [following?.version || latest.offer?.version]),
-      status,
-      bar,
-      text(__WEBUI_TEXT__("update.leave_the_paddle")),
-      buttons(stop),
+      __WEBUI_TEXT__("update.leave_the_paddle"),
+      button(__WEBUI_TEXT__("update.cancel"), cancel),
     );
-  }
   if ($("updateStep").textContent !== step) $("updateStep").textContent = step;
   dialog.querySelector("progress").value = latest.expectedBytes
     ? (100 * latest.receivedBytes) / latest.expectedBytes
