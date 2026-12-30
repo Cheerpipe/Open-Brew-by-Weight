@@ -15,9 +15,10 @@ Web UI footer.
   features early, though some may not work well.
 - **Installing from a file is simpler:** choose the file and the page tells you whether
   it's the right one for your machine, then does the rest.
-- **The Silvia Pro X files now say UNTESTED:** nobody has tried them on a real Rancilio
-  Silvia Pro X, and that was also true of earlier releases. They may not work, and
-  there's no wiring guide or support for them yet.
+- **More firmware to download, UNTESTED:** each release now includes the Linea Mini and the
+  Silvia Pro X with a reed switch. The other Silvia Pro X files say UNTESTED too, and that
+  was also true of earlier releases. Nobody has tried any of them on a real machine and
+  they may not work. There's no wiring guide or support for them yet.
 
 ## 2.8.2 — 2026-12-30
 
