@@ -41,7 +41,8 @@ async function authoringSources() {
   const read = (file) => fs.readFileSync(file, 'utf8');
   const raw = {shellHtml: await compactMarkup(read(webUi.sourcePath)), partialHtml: {},
     appJs: read(webUi.appJsPath), runtimeJs: read(path.join(webUi.jsDir, 'runtime.js')),
-    otaImageJs: read(path.join(webUi.jsDir, 'ota-image.js')), viewJs: {},
+    otaImageJs: read(path.join(webUi.jsDir, 'ota-image.js')),
+    updateJs: read(path.join(webUi.jsDir, 'update.js')), viewJs: {},
     swJs: read(webUi.swPath),
     css: compactCss(webUi.cssSourcePaths.map(read).join(''))};
   for (const name of VIEW_NAMES) {
@@ -54,6 +55,7 @@ async function authoringSources() {
     {file: 'app.js', type: 'js', content: raw.appJs},
     {file: 'runtime.js', type: 'js', content: raw.runtimeJs},
     {file: 'ota-image.js', type: 'js', content: raw.otaImageJs},
+    {file: 'update.js', type: 'js', content: raw.updateJs},
     {file: 'sw.js', type: 'js', content: raw.swJs},
     ...JS_FILES.map((name) => ({file: name + '.js', type: 'js', content: raw.viewJs[name]})),
     {file: 'app.css', type: 'css', content: raw.css},
@@ -61,7 +63,8 @@ async function authoringSources() {
   ], {language: 'en', profile: profile()}).sources.map((source) => source.content);
   const localized = {shellHtml: sources.shift(), partialHtml: {}, viewJs: {}};
   for (const name of VIEW_NAMES) localized.partialHtml[name] = sources.shift();
-  [localized.appJs, localized.runtimeJs, localized.otaImageJs, localized.swJs] = sources.splice(0, 4);
+  [localized.appJs, localized.runtimeJs, localized.otaImageJs, localized.updateJs, localized.swJs] =
+      sources.splice(0, 5);
   for (const name of JS_FILES) localized.viewJs[name] = sources.shift();
   localized.css = sources.shift();
   const allHtml = localized.shellHtml.replace(
@@ -72,7 +75,7 @@ async function authoringSources() {
         return `<section id="view-${name}" class="view" data-view="${name}">${
           localized.partialHtml[name]}</section>`;
       });
-  const allJs = [localized.appJs, localized.runtimeJs, localized.otaImageJs,
+  const allJs = [localized.appJs, localized.runtimeJs, localized.otaImageJs, localized.updateJs,
     ...JS_FILES.map((name) => localized.viewJs[name])].join('\n');
   return {raw, localized, allHtml, allJs};
 }
@@ -104,6 +107,7 @@ async function measure() {
     'gzip.css': generated.cssGzip.length,
     'gzip.runtime': sentinel.runtimeGzip.length,
     'gzip.otaImage': generated.otaImageGzip.length,
+    'gzip.update': generated.updateGzip.length,
     ...Object.fromEntries(Object.entries(generated.moduleGzip)
         .map(([file, bytes]) => ['gzip.module.' + file, bytes.length])),
     'gzip.manifest': generated.manifestGzip.length,

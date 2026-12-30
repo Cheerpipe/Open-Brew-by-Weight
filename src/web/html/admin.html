@@ -1041,6 +1041,52 @@
   </details>
   <details id="otaPanel" data-g="update" class="cfgGroup">
     <summary>{{webui:admin.firmware_update}}</summary>
+    <p id="updateState" class="updState" role="status">—</p>
+    <p id="updateWhen" class="updMeta"></p>
+    <div class="btnBar">
+      <button id="updateOpen" class="btnGlyph btnInvert" type="button" hidden>
+        <span class="t">{{webui:update.see_whats_new}}</span></button
+      ><button id="updateCheck" class="btnGlyph" type="button" hidden>
+        <span class="t">{{webui:admin.check_for_updates}}</span>
+      </button>
+    </div>
+    <div id="updatesPanel" class="updPrefs">
+      <label
+        ><input id="updateCheckEnabled" type="checkbox" role="switch" checked />
+        {{webui:admin.update_auto}}<small class="fieldHint"
+          >{{webui:admin.update_auto_hint}}</small
+        ></label
+      >
+      <label
+        ><input id="updateBetaEnabled" type="checkbox" role="switch" />
+        {{webui:admin.update_beta}}<small class="fieldHint"
+          >{{webui:admin.update_beta_hint}}</small
+        ></label
+      >
+      <div class="btnBar">
+        <button
+          id="saveUpdatesButton"
+          class="btnGlyph mutable btnInvert"
+          data-dirty="0"
+          disabled
+          type="button"
+        >
+          <span class="g" aria-hidden="true">✓</span
+          ><span class="t">{{webui:admin.save_update_settings}}</span></button
+        ><button
+          id="revertUpdatesButton"
+          class="btnGlyph mutable btnRevert"
+          data-dirty="0"
+          disabled
+          title="{{webui:runtime.revert_unsaved_changes}}"
+          aria-label="{{webui:runtime.revert_unsaved_changes}}"
+          type="button"
+        >
+          <span class="g" aria-hidden="true">↺</span>
+        </button>
+      </div>
+      <small id="updatesDirtyHint" class="warn hidden">{{webui:admin.unsaved_changes}}</small>
+    </div>
     <div id="otaStatus" role="status">—</div>
     <div id="otaRunning">—</div>
     <label

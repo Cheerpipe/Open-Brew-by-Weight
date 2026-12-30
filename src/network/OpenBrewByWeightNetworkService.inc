@@ -121,6 +121,13 @@ bool OpenBrewByWeightNetwork::stop() {
     }
   }
 
+  // The network task is joined, so nobody starts another update task.
+  onlineUpdateCancel_.store(true, std::memory_order_release);
+  for (uint32_t waited = 0; onlineUpdateRunning_.load(); waited += 100) {
+    if (waited >= NETWORK_STOP_TIMEOUT_MS) return false;
+    vTaskDelay(pdMS_TO_TICKS(100));
+  }
+
   // Network task is joined: no mDNS caller remains, release its task/socket.
   stopMdns();
 
@@ -721,6 +728,7 @@ void OpenBrewByWeightNetwork::service() {
       outboundShotActive.load(std::memory_order_acquire),
       scaleConnecting_.load(std::memory_order_acquire));
   serviceNtp(now, staConnected);
+  serviceOnlineUpdate(now, staConnected && !networkSnapshot.apActive);
 
   const uint8_t apClients = networkSnapshot.apActive ? wifidrv::softApStationCount() : 0;
   dataMux_.lock();

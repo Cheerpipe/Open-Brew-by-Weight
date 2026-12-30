@@ -475,7 +475,7 @@ if (sdkconfigDefaults.includes('CONFIG_BT_LE_SLEEP_ENABLE=y') ||
     const built = await webUi.generate({webUiLanguage: 'EN', profile, write: false});
     const {variant, machine} = profile;
     const markup = [built.html, ...Object.values(built.partials)].join('');
-    const text = [markup, built.js, built.runtimeJs, built.otaImageJs, built.launchJs, built.swJs,
+    const text = [markup, built.js, built.runtimeJs, built.otaImageJs, built.updateJs, built.launchJs, built.swJs,
       built.css, built.manifest, ...Object.values(built.modules)].join('\n');
     if (markup.includes('{{webui-meta:machine-icon}}')) {
       throw new Error(`${variant}: the machine-icon marker must not ship`);

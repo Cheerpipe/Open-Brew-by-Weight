@@ -1,0 +1,83 @@
+/* The update dialog (js/update.js) and Admin → Firmware update. */
+.updDialog {
+  max-width: 30rem;
+}
+
+.updDialog h2 {
+  margin: 0.2rem 0 0.15rem;
+  font-size: 1.25rem;
+}
+
+.updDialog p {
+  margin: 0.5rem 0;
+}
+
+.updDialog a {
+  color: var(--ac);
+}
+
+.updDialog .btnBar {
+  margin-top: 1rem;
+}
+
+.updMeta {
+  color: var(--mu);
+  font-size: 0.86rem;
+}
+
+.updDialog .updMeta {
+  margin: 0 0 0.6rem;
+}
+
+.updNotes {
+  margin: 0.6rem 0;
+  padding-inline-start: 1.15rem;
+}
+
+.updNotes li {
+  margin: 0.5rem 0;
+}
+
+.updNotes li::marker {
+  color: var(--mu);
+}
+
+.updRisk {
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.6rem;
+  background: var(--mw);
+}
+
+.updTag {
+  margin-inline-start: 0.4rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 1rem;
+  background: var(--mw);
+  color: var(--wn);
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.updState {
+  margin: 0.5rem 0 0.1rem;
+  font-weight: 650;
+}
+
+.updState + .updMeta {
+  margin: 0 0 0.4rem;
+}
+
+.updPrefs {
+  margin: 0.8rem 0;
+  padding-block: 0.5rem;
+  border-block: 1px solid var(--ln);
+}
+
+.updOff {
+  color: var(--mu);
+}
+
+.updOff input {
+  opacity: 0.45;
+}

@@ -2656,6 +2656,9 @@ const errorReasonTexts = {
   NO_SHOT_TRACE: __WEBUI_TEXT__("err.no_shot_trace"),
   NO_TAG: __WEBUI_TEXT__("err.no_tag"),
   OK: __WEBUI_TEXT__("err.ok"),
+  ONLINE_UPDATE_ACTION_INVALID: __WEBUI_TEXT__("err.online_update_action_invalid"),
+  ONLINE_UPDATE_RUNNING: __WEBUI_TEXT__("err.online_update_running"),
+  ONLINE_UPDATE_UNAVAILABLE: __WEBUI_TEXT__("err.online_update_unavailable"),
   OTA_ACTION_INVALID: __WEBUI_TEXT__("err.ota_action_invalid"),
   OTA_ALREADY_FLASHED: __WEBUI_TEXT__("err.ota_already_flashed"),
   OTA_FLASHED_WAITING_RESTART: __WEBUI_TEXT__("err.ota_flashed_waiting_restart"),
@@ -3332,7 +3335,9 @@ function firmwareResult(s) {
   } catch {
     // Storage blocked: only the firmware's own rollback record is left.
   }
-  if (!Number.isInteger(s.bootId) || flash?.bootId === s.bootId) return null;
+  // A new image is news once it is confirmed: until then it may still go back.
+  if (!Number.isInteger(s.bootId) || flash?.bootId === s.bootId || s.imageConfirmed === false)
+    return null;
   const image = s.rolledBackImage,
     version = s.firmwareVersion,
     running = s.runningImage,
@@ -6050,6 +6055,8 @@ let homeFrame = null,
   homeStale = true,
   homeReady,
   homeResolve = () => {};
+// js/update.js once loadUpdates() brought it.
+let updates = null;
 // `kept` is the status a reconnect replaces: a Home snapshot that omits the
 // presets the page already holds (same presetsTag) keeps that copy.
 function statusStreamFrame(previous, message, kept) {
@@ -6475,6 +6482,11 @@ function startUiStream() {
           )
         )
           paint(() => applyCleaning(homeFrame.status));
+        if (
+          updates &&
+          Object.keys(data.changes).some((k) => /^(update|cleaning)\.|^configMutable$/.test(k))
+        )
+          paint(() => updates.applyStatus(homeFrame.status));
         if (activeView === "diagnostic") scheduleDiagPaint();
         // Live weight only moves the Settings cup hint.
         if (activeView === "settings")
@@ -9780,6 +9792,21 @@ async function command(path, value = {}, soft, okMsg, failMsg, busyId) {
     }
   });
 }
+// js/update.js, loaded the first time Home or Admin needs it. A failed import
+// stays failed for its URL, so a retry asks for a fresh one.
+let updateFails = 0;
+async function loadUpdates() {
+  if (__LANGUAGE_CHOICE__) await loadViewTexts();
+  try {
+    updates ??= await import(
+      "/js/update.js?v=__FW_ASSET_TAG__" + (updateFails ? "&retry=" + updateFails : "")
+    );
+  } catch (e) {
+    updateFails++;
+    throw e;
+  }
+  return updates;
+}
 // What app.js and Settings do with the language; an image with one has none.
 const languages = __LANGUAGE_CHOICE__
   ? { fetch: fetchLanguage, loadViews: loadViewTexts, note: noteLanguage, save: saveLanguage }
@@ -9792,6 +9819,7 @@ if (__LANGUAGE_CHOICE__) {
 export {
   SHELL_FW_VERSION,
   openCleaning,
+  loadUpdates,
   commandFailMessage,
   offlineView,
   offlineViewNote,

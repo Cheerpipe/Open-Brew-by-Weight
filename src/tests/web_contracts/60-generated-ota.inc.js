@@ -342,6 +342,9 @@ const otaImageRoundTrip =
 if (otaImageRoundTrip !== generated.otaImageJs) {
   throw new Error('Generated gzip OTA image module does not round-trip');
 }
+if (zlib.gunzipSync(generated.updateGzip).toString('utf8') !== generated.updateJs) {
+  throw new Error('Generated gzip update module does not round-trip');
+}
 const makeOtaParser = new Function(
     otaImageJs.replace(/^['"]use strict['"];\s*/m, '')
         .replace(/export\s+/g, '') +
@@ -571,7 +574,7 @@ if (!release.html.includes('data-fw="9.8.7+contract"') ||
   const os = require('os');
   for (const [moduleName, code] of Object.entries({
     app: generated.js, runtime: generated.runtimeJs,
-    'ota-image': generated.otaImageJs, ...generated.modules,
+    'ota-image': generated.otaImageJs, update: generated.updateJs, ...generated.modules,
   })) {
     const file = path.join(os.tmpdir(), `openbrewbyweight-webui-${moduleName}-${process.pid}.mjs`);
     fs.writeFileSync(file, code);

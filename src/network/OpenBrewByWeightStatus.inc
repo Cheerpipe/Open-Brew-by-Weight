@@ -189,6 +189,7 @@ esp_err_t OpenBrewByWeightNetwork::statusHandler(httpd_req_t *request) {
         "\"machinePowerControlEnabled\":%s,"
         "\"integrationBeanconqueror\":%s,\"integrationMahlkonig\":%s,"
         "\"cleaningReminderEnabled\":%s,"
+        "\"updateCheckEnabled\":%s,\"updateBetaEnabled\":%s,"
         "\"idlePowerSavingEnabled\":%s,\"performanceBoostEnabled\":%s,"
         "\"heroCardMode\":\"%s\","
         "\"persistPending\":%s,\"persistFailed\":%s,"
@@ -206,6 +207,8 @@ esp_err_t OpenBrewByWeightNetwork::statusHandler(httpd_req_t *request) {
         control.config.integrationBeanconqueror ? "true" : "false",
         control.config.integrationMahlkonig ? "true" : "false",
         control.config.cleaningReminderEnabled ? "true" : "false",
+        control.config.updateCheckEnabled ? "true" : "false",
+        control.config.updateBetaEnabled ? "true" : "false",
         control.config.idlePowerSavingEnabled ? "true" : "false",
         control.config.performanceBoostEnabled != 0 ? "true" : "false",
         heroCardModeId(control.config.heroCardMode),

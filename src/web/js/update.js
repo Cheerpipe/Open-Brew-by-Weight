@@ -1,0 +1,419 @@
+"use strict";
+import * as R from "./runtime.js?v=__FW_ASSET_TAG__";
+const $ = R.$;
+// Online updates, for Home's card and Admin → Firmware update. The controller
+// checks, downloads and installs by itself: this module only asks for it and
+// shows /api/v1/updates, so closing the page never stops an update.
+const PATH = "/api/v1/updates",
+  POLL_MS = 2000,
+  RELEASES_URL = "https://github.com/Cheerpipe/Open-Brew-by-Weight/releases",
+  DISCLAIMER_URL = "https://github.com/Cheerpipe/Open-Brew-by-Weight#disclaimer";
+let latest = null,
+  dialog = null,
+  // What the open dialog shows: news, password, progress or another page.
+  page = "",
+  // The update this page follows until it ends: the one it started, or one
+  // another page started while the dialog was open here.
+  following = null,
+  cancelling = false,
+  timer = 0,
+  seen = "";
+
+const make = (tag, props, ...children) => {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...children);
+  return el;
+};
+const text = (value, className = "") => make("p", { className, textContent: value });
+const link = (href, textContent) =>
+  make("a", { href, textContent, target: "_blank", rel: "noopener" });
+export function button(textContent, onclick, className = "") {
+  const el = make("button", { type: "button", className: "btnGlyph " + className, onclick });
+  el.append(make("span", { className: "t", textContent }));
+  return el;
+}
+export const buttons = (...items) => make("div", { className: "btnBar" }, ...items);
+// The sentence right above every button that installs.
+export const disclaimer = () =>
+  make(
+    "p",
+    { className: "updRisk" },
+    __WEBUI_TEXT__("update.no_warranty") + " ",
+    link(DISCLAIMER_URL, __WEBUI_TEXT__("update.read_the_disclaimer")),
+  );
+export const releasesLink = (textContent) => make("p", {}, link(RELEASES_URL, textContent));
+export const runningVersion = () => R.firmwareVersion.split("+")[0];
+export const closeDialog = () => dialog?.close();
+
+export function show(name, title, ...content) {
+  page = name;
+  if (!dialog) {
+    dialog = make("dialog", { id: "updateDialog", className: "sheetDialog updDialog" });
+    const grab = make("div", { className: "sheetGrab" }, make("i"));
+    grab.firstChild.setAttribute("aria-hidden", "true");
+    dialog.setAttribute("aria-labelledby", "updateTitle");
+    dialog.append(grab, make("div"));
+    dialog.addEventListener("close", () => (page = ""));
+    document.body.append(R.sheetDialog(dialog));
+  }
+  dialog.lastChild.replaceChildren(make("h2", { id: "updateTitle" }, title), ...content);
+  if (dialog.open) dialog.focus();
+  else R.openModal(dialog);
+}
+
+// Why nothing can be installed right now, empty when it can.
+export function blockedReason(s = R.homeStatusCache()) {
+  const cleaning = s?.cleaning?.status;
+  if (cleaning && cleaning.view !== "idle") return __WEBUI_TEXT__("update.finish_the_cleaning");
+  return s?.configMutable === false ? __WEBUI_TEXT__("update.finish_your_shot") : "";
+}
+// Rewritten by applyStatus, so the button follows a shot that starts or ends.
+export function readyNote(readyText, install) {
+  const note = text("");
+  note.paintReady = () => {
+    const blocked = blockedReason();
+    note.textContent = blocked || readyText;
+    install.disabled = !!blocked;
+  };
+  note.id = "updateReady";
+  note.paintReady();
+  return note;
+}
+
+function problemText(error) {
+  const have = [runningVersion()];
+  return (
+    {
+      busy: [__WEBUI_TEXT__("update.cancelled_title"), __WEBUI_TEXT__("update.paddle_moved")],
+      cancelled: [__WEBUI_TEXT__("update.cancelled_title"), __WEBUI_TEXT__("update.still_running")],
+      no_internet: [
+        __WEBUI_TEXT__("update.download_failed_title"),
+        __WEBUI_TEXT__("update.no_internet"),
+      ],
+      server: [
+        __WEBUI_TEXT__("update.download_failed_title"),
+        __WEBUI_TEXT__("update.github_busy"),
+      ],
+      no_clock: [__WEBUI_TEXT__("update.download_failed_title"), __WEBUI_TEXT__("update.no_clock")],
+      bad_file: [__WEBUI_TEXT__("update.unsafe_title"), __WEBUI_TEXT__("update.unsafe_text")],
+      changed: [__WEBUI_TEXT__("update.changed_title"), __WEBUI_TEXT__("update.changed_text")],
+      no_build: [__WEBUI_TEXT__("update.changed_title"), __WEBUI_TEXT__("update.changed_text")],
+      waiting: [__WEBUI_TEXT__("update.waiting_title"), __WEBUI_TEXT__("update.waiting_text")],
+    }[error]?.map((value) => R.sub(value, have)) ?? [
+      __WEBUI_TEXT__("update.install_failed_title"),
+      R.sub(__WEBUI_TEXT__("update.still_running"), have),
+    ]
+  );
+}
+function showProblem([title, detail], retry = open) {
+  const alert = text(detail);
+  alert.setAttribute("role", "alert");
+  show(
+    "problem",
+    title,
+    alert,
+    buttons(
+      button(__WEBUI_TEXT__("update.close"), closeDialog),
+      button(__WEBUI_TEXT__("update.try_again"), retry, "btnInvert"),
+    ),
+  );
+}
+const showRequestError = (e) =>
+  showProblem([
+    __WEBUI_TEXT__("update.install_failed_title"),
+    R.formatCommandError(__WEBUI_TEXT__("update.request_failed"), e),
+  ]);
+
+function showNews() {
+  const offer = latest.offer,
+    install = button(__WEBUI_TEXT__("update.update_now"), begin, "btnInvert"),
+    title = make("span", {}, R.sub(__WEBUI_TEXT__("update.version"), [offer.version]));
+  if (offer.beta)
+    title.append(make("span", { className: "updTag", textContent: __WEBUI_TEXT__("update.beta") }));
+  show(
+    "news",
+    title,
+    text(
+      R.sub(__WEBUI_TEXT__("update.released"), [
+        R.formatDate(Date.parse(offer.released), { dateStyle: "long", timeZone: "UTC" }),
+        runningVersion(),
+      ]),
+      "updMeta",
+    ),
+    make(
+      "ul",
+      { className: "updNotes" },
+      ...offer.notes.map((note) => {
+        // Published in English, like the rest of the note.
+        const title = note.title && note.title + ":";
+        return make("li", {}, make("b", { textContent: title }), " " + note.text);
+      }),
+    ),
+    releasesLink(__WEBUI_TEXT__("update.all_changes")),
+    ...[
+      offer.rolledBack && __WEBUI_TEXT__("update.rolled_back"),
+      offer.untested && __WEBUI_TEXT__("update.untested"),
+      offer.beta && __WEBUI_TEXT__("update.beta_note"),
+    ]
+      .filter(Boolean)
+      .map((value) => text(value)),
+    readyNote(__WEBUI_TEXT__("update.what_happens"), install),
+    disclaimer(),
+    buttons(button(__WEBUI_TEXT__("update.not_now"), closeDialog), install),
+  );
+}
+
+function begin() {
+  const s = R.homeStatusCache();
+  return R.developmentMode || (s && R.adminUnlockedFor(s)) ? install() : showPassword();
+}
+function showPassword() {
+  const input = make("input", {
+      type: "password",
+      maxLength: 63,
+      autocomplete: "current-password",
+    }),
+    user = make("input", { type: "text", autocomplete: "username", hidden: true }),
+    wrong = make("p", { className: "fieldError", hidden: true }),
+    submit = button(__WEBUI_TEXT__("update.unlock_and_update"), null, "btnInvert"),
+    form = make(
+      "form",
+      { noValidate: true },
+      user,
+      make("label", {}, __WEBUI_TEXT__("update.controller_password") + " ", input),
+      wrong,
+      buttons(button(__WEBUI_TEXT__("update.back"), showNews), submit),
+    );
+  submit.type = "submit";
+  wrong.setAttribute("role", "alert");
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    submit.disabled = true;
+    try {
+      await R.api("/api/v1/admin/unlock", {
+        method: "POST",
+        body: R.body({ password: input.value }),
+      });
+      R.refreshStatus();
+      return await install();
+    } catch (error) {
+      wrong.textContent =
+        error.status === 401 ? __WEBUI_TEXT__("update.wrong_password") : error.message;
+      wrong.hidden = false;
+      input.select();
+    } finally {
+      submit.disabled = false;
+    }
+  };
+  show("password", __WEBUI_TEXT__("update.unlock_title"), form);
+  input.focus();
+}
+
+async function install() {
+  const { version, build, image } = latest.offer;
+  following = { version, build, bootId: R.bootId, mine: true };
+  cancelling = false;
+  // The result card names this version after the restart, whoever is looking.
+  R.noteFirmwareFlash({ version: build, imageSha256: image, bootId: R.bootId });
+  try {
+    await ask({ action: "install", version });
+  } catch (e) {
+    following = null;
+    R.noteFirmwareFlash(null);
+    if (e.status === 401) return showPassword();
+    showRequestError(e);
+  }
+}
+async function cancel() {
+  cancelling = true;
+  paint();
+  try {
+    await ask({ action: "cancel" });
+  } catch (e) {
+    cancelling = false;
+    R.message(R.formatCommandError(__WEBUI_TEXT__("update.cancel_failed"), e), "error");
+    paint();
+  }
+}
+
+function paintProgress() {
+  const done = latest.expectedBytes > 0 && latest.receivedBytes >= latest.expectedBytes,
+    step =
+      latest.job === "restarting"
+        ? __WEBUI_TEXT__("update.almost_done")
+        : cancelling
+          ? __WEBUI_TEXT__("update.cancelling")
+          : done
+            ? __WEBUI_TEXT__("update.checking_file")
+            : __WEBUI_TEXT__("update.downloading");
+  if (page !== "progress") {
+    const status = make("p", { id: "updateStep" }),
+      bar = make("progress", { className: "otaProgress", max: 100, value: 0 }),
+      stop = button(__WEBUI_TEXT__("update.cancel"), cancel);
+    status.setAttribute("role", "status");
+    bar.setAttribute("aria-label", __WEBUI_TEXT__("update.progress"));
+    show(
+      "progress",
+      R.sub(__WEBUI_TEXT__("update.updating_to"), [following?.version || latest.offer?.version]),
+      status,
+      bar,
+      text(__WEBUI_TEXT__("update.leave_the_paddle")),
+      buttons(stop),
+    );
+  }
+  if ($("updateStep").textContent !== step) $("updateStep").textContent = step;
+  dialog.querySelector("progress").value = latest.expectedBytes
+    ? (100 * latest.receivedBytes) / latest.expectedBytes
+    : 0;
+  dialog.querySelector(".btnBar button").disabled = cancelling || latest.job === "restarting";
+}
+
+const installing = () => latest?.job === "downloading" || latest?.job === "restarting";
+// The controller answers a request with its state, so one paint serves all.
+function paint() {
+  if (dialog?.open) {
+    if (installing()) paintProgress();
+    else if (page === "checking" && latest.job === "idle") showOffer();
+    $("updateReady")?.paintReady();
+  }
+  paintAdmin();
+}
+function showOffer() {
+  if (latest.offer) return showNews();
+  show(
+    "current",
+    adminState(),
+    text(R.sub(__WEBUI_TEXT__("update.you_have"), [runningVersion()])),
+    buttons(button(__WEBUI_TEXT__("update.close"), closeDialog)),
+  );
+}
+
+async function ask(action) {
+  clearTimeout(timer);
+  take(await R.api(PATH, action && { method: "POST", body: R.body(action) }));
+}
+function take(next) {
+  latest = next;
+  clearTimeout(timer);
+  if (installing()) following ??= { ...latest.offer, bootId: R.bootId };
+  if (latest.job === "restarting") return restart();
+  if (following && latest.job === "idle") finish();
+  if (latest.job !== "idle") timer = setTimeout(poll, POLL_MS);
+  paint();
+}
+async function poll() {
+  const last = latest;
+  try {
+    await ask();
+  } catch {
+    // The controller restarts right after its last answer: a silence once the
+    // whole image arrived is the restart. Any other one is asked again.
+    if (following && last.expectedBytes > 0 && last.receivedBytes >= last.expectedBytes)
+      return restart();
+    timer = setTimeout(poll, POLL_MS);
+  }
+}
+function restart() {
+  const { bootId, build } = following;
+  following = null;
+  closeDialog();
+  R.beginFirmwareRestartWait(bootId, build);
+}
+// The update ended without a restart.
+function finish() {
+  const { mine } = following,
+    error = latest.installError;
+  following = null;
+  if (mine) R.noteFirmwareFlash(null);
+  if (cancelling && error === "cancelled") {
+    closeDialog();
+    R.message(__WEBUI_TEXT__("update.cancelled"), "ok");
+  } else {
+    const problem = latest.restartNeeded
+      ? [__WEBUI_TEXT__("update.restart_title"), __WEBUI_TEXT__("update.restart_text")]
+      : problemText(error);
+    // With the dialog closed someone may be pulling a shot: one line, no window.
+    if (dialog?.open) showProblem(problem);
+    else if (mine) R.message(problem[1], "error");
+  }
+  cancelling = false;
+}
+
+// Home's card, Admin's button and Try again.
+export async function open() {
+  show("checking", __WEBUI_TEXT__("update.checking"));
+  try {
+    await ask();
+  } catch (e) {
+    showRequestError(e);
+  }
+}
+export async function check() {
+  try {
+    await ask({ action: "check" });
+  } catch (e) {
+    R.message(R.formatCommandError(__WEBUI_TEXT__("update.check_failed"), e), "error");
+  }
+}
+// Admin → Firmware update, each time its section opens.
+export const refresh = () => ask().catch(() => {});
+
+function adminState() {
+  const have = [runningVersion()];
+  if (installing()) return R.sub(__WEBUI_TEXT__("update.updating_to"), [latest.offer?.version]);
+  if (latest.job === "checking") return __WEBUI_TEXT__("update.checking");
+  if (latest.restartNeeded) return __WEBUI_TEXT__("update.restart_text");
+  if (!latest.supported) return R.sub(__WEBUI_TEXT__("update.you_have"), have);
+  const problem = {
+    no_internet: __WEBUI_TEXT__("update.check_no_internet"),
+    server: __WEBUI_TEXT__("update.check_github_busy"),
+    no_clock: __WEBUI_TEXT__("update.check_no_clock"),
+    no_build: __WEBUI_TEXT__("update.no_build"),
+    busy: "",
+    "": "",
+  }[latest.checkError];
+  if (problem !== "") return problem ?? __WEBUI_TEXT__("update.check_failed_later");
+  if (latest.offer) return R.sub(__WEBUI_TEXT__("update.available"), [latest.offer.version]);
+  if (!latest.checkedAtUtcSec) return R.sub(__WEBUI_TEXT__("update.you_have"), have);
+  return latest.runningBeta && !latest.includeBeta
+    ? __WEBUI_TEXT__("update.on_a_beta")
+    : __WEBUI_TEXT__("update.up_to_date");
+}
+function checkedText() {
+  if (!latest.supported) return __WEBUI_TEXT__("err.online_update_unavailable");
+  if (!latest.checkedAtUtcSec) return __WEBUI_TEXT__("update.not_checked");
+  const at = new Date(latest.checkedAtUtcSec * 1e3),
+    time = { hour: "numeric", minute: "2-digit" };
+  return at.toDateString() === new Date().toDateString()
+    ? R.sub(__WEBUI_TEXT__("update.checked_today"), [runningVersion(), R.formatDate(at, time)])
+    : R.sub(__WEBUI_TEXT__("update.checked_on"), [
+        runningVersion(),
+        R.formatDate(at, { ...time, day: "numeric", month: "long" }),
+      ]);
+}
+export function paintAdmin() {
+  const box = $("updateState");
+  if (!box || !latest) return;
+  const checking = latest.job === "checking",
+    offered = !!latest.offer && !checking,
+    blocked = blockedReason() && __WEBUI_TEXT__("update.check_after_the_shot");
+  box.textContent = adminState();
+  $("updateWhen").textContent =
+    latest.supported && !installing() && blocked ? blocked : checkedText();
+  $("updateOpen").hidden = !(offered || installing());
+  $("updateOpen").firstElementChild.textContent = installing()
+    ? __WEBUI_TEXT__("update.see_progress")
+    : __WEBUI_TEXT__("update.see_whats_new");
+  $("updateCheck").hidden = !latest.supported || offered || installing();
+  $("updateCheck").disabled = checking || !!blocked || !R.controlsMutable;
+}
+
+// Every Home frame, whichever page is open.
+export function applyStatus(s) {
+  const key = [s.update?.version, s.update?.running, s.update?.beta].join();
+  $("updateReady")?.paintReady();
+  paintAdmin();
+  if (key === seen) return;
+  seen = key;
+  if (latest?.job === "idle" && (dialog?.open || $("otaPanel")?.open)) refresh();
+}

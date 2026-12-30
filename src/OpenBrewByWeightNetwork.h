@@ -30,6 +30,7 @@
 #include "OpenBrewByWeightWebhook.h"
 #include "network/OpenBrewByWeightCompanionLink.h"
 #include "OpenBrewByWeightMahlkonig.h"
+#include "OpenBrewByWeightOtaImage.h"
 
 #include <atomic>
 
@@ -198,7 +199,7 @@ struct StatsStreamCache;
 // companion's (uiStreamFreeSlot).
 constexpr size_t UI_STREAM_SESSIONS = 3;
 struct UiStreamFingerprints {
-  static constexpr size_t kHomeFields = 154, kDiagFields = 224, kCardFields = 32,
+  static constexpr size_t kHomeFields = 158, kDiagFields = 224, kCardFields = 32,
                           kSettingsFields = 102;
   // The shot card's ten curve scalars (forEachShotCurveScalar) follow its
   // card fields in cardHashes.
@@ -968,6 +969,21 @@ class OpenBrewByWeightNetwork {
   void buildOtaJson(char *buffer, size_t capacity,
                     const ControlGateSnapshot &control, uint32_t bootId);
   void serviceOtaRollback(uint32_t now);
+
+  // Online updates (network/OpenBrewByWeightOnlineUpdate.inc). The check or the
+  // download runs on a transient "fw_update" task, one at a time.
+  friend class OnlineUpdateHttp;
+  static esp_err_t onlineUpdateHandler(httpd_req_t *request);
+  esp_err_t sendOnlineUpdate(httpd_req_t *request, const char *httpStatus);
+  bool startOnlineUpdate(const char *version, bool automatic);
+  static void onlineUpdateTask(void *context);
+  void runOnlineUpdate();
+  bool restartIntoUpdate(uint32_t packedVersion);
+  void serviceOnlineUpdate(uint32_t now, bool online);
+  bool onlineUpdateAllowed() const;
+  bool stationOnline() const;
+  void onlineUpdateNotice(char (&version)[OTA_VERSION_CAPACITY], bool &beta, bool &running) const;
+  std::atomic<bool> onlineUpdateRunning_{false}, onlineUpdateCancel_{false};
   static int otaReadChunk(void *context, uint8_t *buffer, size_t capacity);
   static bool otaTransferStillSafe(void *context);
   static void otaTransferProgress(void *context, uint32_t received,

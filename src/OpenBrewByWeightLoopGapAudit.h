@@ -69,6 +69,7 @@ enum class GapTask : uint8_t {
   NIMBLE_HOST = 22,
   BT_CONTROLLER = 23,
   MAIN = 24,
+  FW_UPDATE = 25,
   OTHER = 254,
 };
 
@@ -108,6 +109,7 @@ constexpr GapTaskName GAP_TASK_NAMES[] = {
     {GapTask::NIMBLE_HOST, "nimble_host"},
     {GapTask::BT_CONTROLLER, "btController"},
     {GapTask::MAIN, "main"},
+    {GapTask::FW_UPDATE, "fw_update"},
 };
 constexpr size_t GAP_TASK_NAME_COUNT = sizeof(GAP_TASK_NAMES) / sizeof(GAP_TASK_NAMES[0]);
 constexpr size_t GAP_TASK_NAME_LIMIT = 16;

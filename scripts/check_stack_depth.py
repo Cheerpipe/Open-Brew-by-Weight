@@ -117,8 +117,9 @@ RECURSION_BOUNDS: tuple[tuple[str, Callable[[], int]], ...] = (
     (r"^lwip_sendto?$", lambda: 2),
     # A listening netconn frees its accepted connections, which never listen.
     (r"^netconn_(?:drain|free)$", lambda: 2),
-    # Bodies nested deeper than this are rejected before any recursive parse.
-    (r"JsonStructureScanner::scanValue\(|^(?:parse_value|cJSON_Delete)$",
+    # Bodies nested deeper than this are rejected before any recursive parse,
+    # and only parts of such a body are printed again.
+    (r"JsonStructureScanner::scanValue\(|^(?:parse_value|print_value|cJSON_Delete)$",
      lambda: source_constant("src/OpenBrewByWeightJsonArena.h",
                              "JSON_DOCUMENT_MAX_DEPTH") + 1),
     # PSA's key and algorithm dispatch makes these mbedTLS recursions reachable
@@ -209,6 +210,19 @@ GATES = (
           r"\bsaveStagedRecord\(")),
     Gate("ota_worker OTA transfer and commit", http_stack, r"::otaWorkerTask\(",
          OTA_WORK, {r"::(?:otaWorkerTask|drainOtaJobs|runOtaJob)\(": OTA_WORK}),
+    # A check or an install: TLS through the same pointers as Mahlkönig's
+    # client, and the OTA service's writes, verification and commit.
+    Gate("fw_update online update", http_stack, r"::onlineUpdateTask\(",
+         (r"::runOnlineInstall\(|runOnlineInstall", r"::runOnlineCheck\(|runOnlineCheck"),
+         {r"^esp_transport_connect_async$": (r"^ssl_connect_async$",),
+          r"^esp_transport_read$": (r"^ssl_read$",),
+          r"^esp_transport_write$": (r"^ssl_write$",),
+          r"^esp_tls_conn_read$": (r"^esp_mbedtls_read$",),
+          r"^esp_tls_conn_write$": (r"^esp_mbedtls_write$",),
+          r"^x509_crt_verify_restartable_ca_cb": (r"^esp_crt_verify_callback$",),
+          r"onlineOpen": (r"OnlineUpdateHttp::open\(",),
+          r"onlineRead": (r"OnlineUpdateHttp::read\(",),
+          r"OpenBrewByWeightOta::writeRange\(": (r"onlineRead",)}),
     # Queue full or no memory: the same work runs inline on the httpd task.
     Gate("httpd inline OTA fallback", http_stack, r"^httpd_thread$", OTA_WORK,
          {**HTTPD_DISPATCH, r"::runOnOtaWorker\(": OTA_WORK}),

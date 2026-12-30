@@ -479,7 +479,7 @@ const CSS_SOURCES = [
   'components/fields.css',
   'views/settings.css', 'views/home.css', 'views/admin.css', 'views/live.css',
   'views/diagnostic.css', 'views/stats.css',
-  'components/bars.css', 'components/toolbars.css', 'components/sheet.css',
+  'components/bars.css', 'components/toolbars.css', 'components/sheet.css', 'components/update.css',
   'views/history.css', 'components/menus.css', 'views/trace.css', 'views/preset.css',
   'global.css', 'views/setup.css',
 ];
@@ -494,7 +494,7 @@ function projectSources() {
     ['html/setup.html', 'html'],
     ...CSS_SOURCES.map((name) => [`css/${name}`, 'css']),
     ['app.js', 'js'], ['sw.js', 'js'], ['js/runtime.js', 'js'],
-    ['js/ota-image.js', 'js'], ['js/home.js', 'js'], ['js/stats.js', 'js'],
+    ['js/ota-image.js', 'js'], ['js/update.js', 'js'], ['js/home.js', 'js'], ['js/stats.js', 'js'],
     ['js/history.js', 'js'], ['js/records.js', 'js'],
     ['js/diagnostic.js', 'js'], ['js/settings.js', 'js'], ['js/admin.js', 'js'],
     ['js/setup.js', 'js'], ['manifest.webmanifest', 'json'],

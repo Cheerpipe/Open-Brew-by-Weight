@@ -640,6 +640,10 @@ struct RuntimeConfig {
   uint32_t operationalWallMs = DEFAULT_OPERATIONAL_WALL_MS;
   // Empty until browser detection or manual selection.
   char timezoneId[TIMEZONE_ID_CAPACITY] = {};
+  // Admin → Software updates: look for new versions once a day, and offer the
+  // betas too, which only counts while the daily check is on. Fill padding.
+  bool updateCheckEnabled = true;
+  bool updateBetaEnabled = false;
   uint64_t firstTimezoneAutoUptimeUs = 0;
   uint32_t firstTimezoneAutoUtcSec = 0;
   uint32_t firstTimezoneAutoBootId = 0;

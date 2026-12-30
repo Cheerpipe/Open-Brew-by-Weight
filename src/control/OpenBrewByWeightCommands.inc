@@ -376,6 +376,8 @@ void processWebCommand(const WebCommand &command) {
       candidate.integrationBeanconqueror = command.config.integrationBeanconqueror;
       candidate.integrationMahlkonig = command.config.integrationMahlkonig;
       candidate.cleaningReminderEnabled = command.config.cleaningReminderEnabled;
+      candidate.updateCheckEnabled = command.config.updateCheckEnabled;
+      candidate.updateBetaEnabled = command.config.updateCheckEnabled && command.config.updateBetaEnabled;
       if (candidate.mahlkonigModel != command.config.mahlkonigModel) {
         serialTraceCategoryf(LogLevel::INFO, DebugCategory::CONFIG, "Mahlkönig grinder: %s",
                              gbsModelId(command.config.mahlkonigModel));

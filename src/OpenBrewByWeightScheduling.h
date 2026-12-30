@@ -74,6 +74,9 @@ constexpr TaskScheduleContract TASK_SCHEDULE_CONTRACTS[] = {
     // Transient: exists only while OTA requests are queued.
     {"ota_worker", 0, 1, 11264, TaskActivation::EVENT_DRIVEN, 0, 0, 0, 30000,
      0, false},
+    // Transient: exists only while it checks for or installs an online update.
+    {"fw_update", 0, 1, 11264, TaskActivation::EVENT_DRIVEN, 0, 0, 0, 30000,
+     0, false},
 };
 
 constexpr size_t TASK_SCHEDULE_CONTRACT_COUNT =

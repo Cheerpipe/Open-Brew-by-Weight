@@ -156,7 +156,7 @@
     for (const profile of [profiles.micra, profiles.silvia]) {
       const pseudo = await webUi.generate({ webUiLanguage: "en-xa", localesDir: fixture.dir, profile, write: false });
       for (const [name, code] of Object.entries({ app: pseudo.js, runtime: pseudo.runtimeJs, launch: pseudo.launchJs,
-        "ota-image": pseudo.otaImageJs, sw: pseudo.swJs, ...pseudo.modules })) noteScript(`${name}.js`, code);
+        "ota-image": pseudo.otaImageJs, update: pseudo.updateJs, sw: pseudo.swJs, ...pseudo.modules })) noteScript(`${name}.js`, code);
       for (const [name, html] of Object.entries({ shell: pseudo.html, ...pseudo.partials })) {
         for (const [token] of html.matchAll(/<(?:[^>"]|"[^"]*")*>|[^<]+/g)) {
           if (token[0] !== "<") note(`${name}.html`, token);

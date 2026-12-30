@@ -267,6 +267,10 @@ if(TARGET persistence_host_test)
     "ERROR_REASON_CATALOG_PATH=\"${CMAKE_SOURCE_DIR}/src/web/locales/en.json\"")
 endif()
 host_test(json_arena_host_test LABEL "host;concurrency")
+# Online updates: the real OTA service against a fake GitHub.
+host_test(online_update_host_test LABEL "host;ota;network")
+target_include_directories(online_update_host_test PRIVATE "${CJSON_INCLUDE_DIR}")
+target_link_libraries(online_update_host_test PRIVATE "${CJSON_LIBRARY}")
 host_test(la_marzocco_observation_host_test
   SOURCES "${CMAKE_SOURCE_DIR}/src/machine/OpenBrewByWeightLaMarzoccoObservation.cpp"
   LABEL "host;network;control;concurrency")

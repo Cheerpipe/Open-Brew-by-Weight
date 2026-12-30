@@ -109,7 +109,8 @@ inline constexpr SettingsField SETTINGS_RUNTIME_FIELDS[] = {
     SF(96, integrationBeanconqueror), SF(97, integrationMahlkonig), SF(98, mahlkonigModel),
     SF(99, mahlkonigPushCadenceS), SF(100, dripSettleMs), SF(101, dripMaxWaitMs),
     SF(102, defaultPresetId), SF(103, cleaningReminderEnabled),
-    SF(104, manageScaleMode), SF(105, rinseDoubleFlickStandby)};
+    SF(104, manageScaleMode), SF(105, rinseDoubleFlickStandby),
+    SF(106, updateCheckEnabled), SF(107, updateBetaEnabled)};
 #undef SF
 
 // Retired runtime tags 55/56: the Bookoo mute toggle and volume level that
@@ -234,7 +235,7 @@ constexpr size_t settingsFieldBytes(const SettingsField (&fields)[N]) {
                          [](size_t bytes, const SettingsField &field) { return bytes + field.size; });
 }
 
-static_assert(settingsFieldBytes(SETTINGS_RUNTIME_FIELDS) + 4 == sizeof(RuntimeConfig),
+static_assert(settingsFieldBytes(SETTINGS_RUNTIME_FIELDS) + 2 == sizeof(RuntimeConfig),
               "every RuntimeConfig member needs a settings field row");
 static_assert(settingsFieldBytes(SETTINGS_PRESET_FIELDS) == sizeof(ShotPreset),
               "every ShotPreset member needs a settings field row");

@@ -15,6 +15,7 @@ const REVERT_BUTTONS = {
   saveIntegrationsButton: "revertIntegrationsButton",
   saveCompanionButton: "revertCompanionButton",
   saveMaintenanceButton: "revertMaintenanceButton",
+  saveUpdatesButton: "revertUpdatesButton",
 };
 function setSaveDirty(id, hintId, dirty) {
   const b = $(id);
@@ -35,6 +36,7 @@ function setSaveDirty(id, hintId, dirty) {
 const formRevisions = {};
 const POWER_KEYS = ["performanceBoostEnabled", "idlePowerSavingEnabled"];
 const INTEGRATION_KEYS = ["integrationBeanconqueror", "integrationMahlkonig"];
+const UPDATE_KEYS = ["updateCheckEnabled", "updateBetaEnabled"];
 // With no feature needing the link nothing shows a companion is alive: the relay
 // session outlives one that went away, so Admin says when it last worked.
 const companionRelayOnly = (c) => c.relay === "ready" && !c.log && !c.archive && !c.lm;
@@ -1186,6 +1188,7 @@ function applyAdminStatus(s) {
     "machinePowerControlEnabled",
     "cleaningReminderEnabled",
     ...INTEGRATION_KEYS,
+    ...UPDATE_KEYS,
   )) {
     const el = $(id),
       v = s.config && s.config[id];
@@ -1199,6 +1202,8 @@ function applyAdminStatus(s) {
           cleaningReminderEnabled: "maintenanceDirty",
           integrationBeanconqueror: "integrationsDirty",
           integrationMahlkonig: "integrationsDirty",
+          updateCheckEnabled: "updatesDirty",
+          updateBetaEnabled: "updatesDirty",
         }[id] || "powerDirty"
       ]
     )
@@ -1217,7 +1222,8 @@ function applyAdminStatus(s) {
     R.uiState.frontendBaseline = R.snapshotControls(
       document.querySelectorAll("#frontendPanel input,#frontendPanel select"),
     );
-  for (const name of ["machineControl", "integrations", "maintenance"])
+  updateBetaAvailable();
+  for (const name of ["machineControl", "integrations", "maintenance", "updates"])
     if (!R.uiState[name + "Dirty"])
       R.uiState[name + "Baseline"] = R.snapshotControls(
         document.querySelectorAll("#" + name + "Panel input"),
@@ -1273,6 +1279,16 @@ function otaStatusText(o) {
   if (o.state === "staged") return __WEBUI_TEXT__("runtime.verified_and_waiting_for_you_to_flash");
   if (!o.safe) return R.sub(__WEBUI_TEXT__("runtime.waiting_for_idle"), [o.lockReason]);
   return __WEBUI_TEXT__("runtime.ready_for_a_firmware_image");
+}
+async function showUpdates(e) {
+  if (e && !$("otaPanel").open) return;
+  try {
+    const updates = await R.loadUpdates();
+    if (e) await updates.refresh();
+    return updates;
+  } catch {
+    $("updateState").textContent = __WEBUI_TEXT__("runtime.device_unreachable");
+  }
 }
 function applyOtaStatus(o) {
   if (!$("otaPanel")) return;
@@ -2074,17 +2090,37 @@ async function saveSwitchSection(name, key, label) {
     b.classList.remove("busy");
   }
 }
-// Admin → Integrations: what Settings shows and the controller serves. One
-// Save writes each switch that changed.
-async function saveIntegrationsSettings() {
-  if (!R.uiState.integrationsDirty) return;
-  const b = $("saveIntegrationsButton");
+// One Save writes each switch that changed: Integrations, what Settings shows
+// and the controller serves, and Firmware update, which versions Home offers.
+const saveIntegrationsSettings = () =>
+  saveSwitches("integrations", INTEGRATION_KEYS, __WEBUI_TEXT__("admin.integrations_setting"));
+async function saveUpdateSettings() {
+  const beta = controlChanged("updateBetaEnabled", R.uiState.updatesBaseline);
+  // Another set of versions counts from now on, so look at once.
+  if (
+    (await saveSwitches("updates", UPDATE_KEYS, __WEBUI_TEXT__("admin.update_settings"))) &&
+    beta &&
+    $("updateCheckEnabled").checked
+  )
+    (await R.loadUpdates()).check();
+}
+// Beta versions reach whoever checks automatically: without it the switch is
+// off and out of reach.
+function updateBetaAvailable() {
+  const on = $("updateCheckEnabled").checked,
+    beta = $("updateBetaEnabled");
+  if (!on) beta.checked = false;
+  beta.disabled = !on || !R.controlsMutable;
+  beta.closest("label").classList.toggle("updOff", !on);
+}
+async function saveSwitches(name, keys, label) {
+  if (!R.uiState[name + "Dirty"]) return;
+  const b = $("save" + name[0].toUpperCase() + name.slice(1) + "Button");
   b.classList.add("busy");
   try {
-    for (const key of INTEGRATION_KEYS)
-      if (controlChanged(key, R.uiState.integrationsBaseline))
-        await saveDurableConfigKey(key, __WEBUI_TEXT__("admin.integrations_setting"));
-    sectionDirty("integrations", false);
+    for (const key of keys)
+      if (controlChanged(key, R.uiState[name + "Baseline"])) await saveDurableConfigKey(key, label);
+    sectionDirty(name, false);
     return true;
   } catch (e) {
     R.message(e.message, "error");
@@ -2286,6 +2322,16 @@ export function init() {
   ])
     sectionChanged("#" + name + "Panel", () => sectionDirty(name, true));
   sectionChanged("#integrationsPanel", () => sectionDirty("integrations", true));
+  sectionChanged("#updatesPanel", () => {
+    updateBetaAvailable();
+    sectionDirty("updates", true);
+  });
+  $("saveUpdatesButton").onclick = saveUpdateSettings;
+  $("revertUpdatesButton").onclick = () => revertSection("updates", updateBetaAvailable);
+  // Asked for only when its section is open: it changes once a day at most.
+  $("otaPanel").addEventListener("toggle", showUpdates);
+  $("updateOpen").onclick = () => showUpdates().then((updates) => updates?.open());
+  $("updateCheck").onclick = () => showUpdates().then((updates) => updates?.check());
   // Two-digit hours and minutes once a value settles (stepper keys or blur).
   for (const id of ["scheduledRestartHour", "scheduledRestartMinute"])
     $(id).addEventListener("change", (e) => {

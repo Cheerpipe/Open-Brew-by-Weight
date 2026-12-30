@@ -97,7 +97,7 @@ if (!codeIncludes(rawViewJs.diagnostic, 'const saveFile=(blob,name)=>R.saveFile(
     /createObjectURL/.test(rawViewJs.diagnostic)) {
   throw new Error('Diagnostic must reuse the runtime download helper');
 }
-const {shellHtml, partialHtml, appJs: appJsSource, runtimeJs, otaImageJs, viewJs, css} =
+const {shellHtml, partialHtml, appJs: appJsSource, runtimeJs, otaImageJs, updateJs, viewJs, css} =
     authoring.localized;
 const {allHtml, allJs} = authoring;
 // Harnesses that run a slice of the runtime prepend its shared UI state and

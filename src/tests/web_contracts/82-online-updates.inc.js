@@ -1,0 +1,237 @@
+// The online update dialog (js/update.js) runs against a minimal DOM and a fake
+// controller: what it shows, when it may ask to install, and how it ends.
+{
+  const assert = require('assert').strict, vm = require('vm');
+  class El {
+    constructor(tag) {
+      Object.assign(this, {tag, children: [], attributes: {}, className: '', hidden: false, disabled: false});
+      this.classList = {contains: (name) => this.className.split(' ').includes(name)};
+      this.listeners = {};
+    }
+    append(...nodes) { this.children.push(...nodes); }
+    replaceChildren(...nodes) { this.children = nodes; }
+    set textContent(value) { this.children = [value]; }
+    get textContent() { return this.children.map((child) => typeof child === 'string' ? child : child.textContent).join(''); }
+    get firstChild() { return this.children[0]; }
+    get firstElementChild() { return this.children[0]; }
+    get lastChild() { return this.children.at(-1); }
+    setAttribute(name, value) { this.attributes[name] = value; }
+    addEventListener(type, run) { this.listeners[type] = run; }
+    find(match) {
+      for (const child of this.children) {
+        if (typeof child === 'string') continue;
+        const hit = match(child) ? child : child.find(match);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    querySelector(selector) {
+      if (selector === 'progress') return this.find((el) => el.tag === 'progress');
+      assert.equal(selector, '.btnBar button');
+      return this.find((el) => el.className === 'btnBar').children[0];
+    }
+    focus() {} select() {}
+    close() { this.open = false; this.listeners.close?.(); }
+  }
+  const body = new El('body'), byId = (id) => body.find((el) => el.id === id);
+  const setup = () => {
+    body.children = [];
+    const timers = [], asked = [], toasts = [], flashes = [], restarts = [];
+    const machine = {configMutable: true, adminUnlocked: true, update: {}};
+    const offer = {version: '2.10.0', build: '2.10.0+abcdef01', beta: false, untested: false, size: 1000,
+      released: '2027-01-12', image: 'ab'.repeat(8), rolledBack: false, notes: [{title: 'Better stops', text: 'Shots stop <b>closer</b>.'}]};
+    const controller = {supported: true, job: 'idle', receivedBytes: 0, expectedBytes: 0, checkedAtUtcSec: 1798761600,
+      checkError: '', installError: '', runningBeta: false, includeBeta: false, restartNeeded: false, offer};
+    let answer = () => {};
+    const R = {
+      $: byId, bootId: 7, firmwareVersion: '2.9.0+11223344', developmentMode: false, controlsMutable: true,
+      sub: formatting.sub, formatDate: formatting.formatDate, body: JSON.stringify,
+      homeStatusCache: () => machine, adminUnlockedFor: (s) => s.adminUnlocked,
+      sheetDialog: (d) => d, openModal: (d) => { d.open = true; },
+      message: (text, kind) => toasts.push([text, kind]), formatCommandError: (fail, e) => fail + ' ' + e.message,
+      refreshStatus() {}, noteFirmwareFlash: (flash) => flashes.push(flash && {...flash}),
+      beginFirmwareRestartWait: (...args) => restarts.push(args),
+      api: async (path, options) => {
+        const sent = options?.body ? JSON.parse(options.body) : null;
+        asked.push(sent ? {path, ...sent} : {path});
+        await answer(path, sent);
+        return structuredClone(controller);
+      },
+    };
+    const context = {R, document: {createElement: (tag) => new El(tag), body}, structuredClone, Date, console,
+      setTimeout: (run) => timers.push(run), clearTimeout: () => { timers.length = 0; }};
+    vm.runInNewContext(updateJs.replace(/^['"]use strict['"];\s*/m, '').replace(/import[^;]*;/, '')
+        .replace(/export /g, '') + ';this.ui = {open, check, refresh, applyStatus, paintAdmin};', context);
+    const dialog = () => byId('updateDialog');
+    return {ui: context.ui, machine, controller, offer, asked, toasts, flashes, restarts, dialog,
+      answers: (run) => { answer = run; },
+      press: async (label) => {
+        const button = dialog().find((el) => el.tag === 'button' && el.textContent === label);
+        assert(button, `the dialog offers ${label}: ${dialog().textContent}`);
+        assert(!button.disabled, `${label} can be pressed`);
+        await button.onclick();
+      },
+      tick: async () => { await timers.pop()?.(); await new Promise(setImmediate); }};
+  };
+  const installs = (asked) => asked.filter(({action}) => action === 'install');
+  const refuse = (status, message) => { throw Object.assign(new Error(message), {status}); };
+
+  await (async () => {
+    // What's new: the notes are plain text, and the warning is above the button.
+    let t = setup();
+    await t.ui.open();
+    const text = t.dialog().textContent;
+    assert(text.includes('Version 2.10.0') && text.includes('You have version 2.9.0.') && text.includes('January 12, 2027'), text);
+    assert(text.includes('Better stops: Shots stop <b>closer</b>.'), 'a note from the network is never markup');
+    assert(text.indexOf('no warranty') > 0 && text.indexOf('no warranty') < text.indexOf('Update now'),
+        'the warning comes before the button that installs');
+    assert(!/Beta|test version|Nobody has confirmed/.test(text), 'a finished, tested version carries no notes');
+    assert.equal(installs(t.asked).length, 0, 'looking installs nothing');
+
+    // A shot blocks the button as it starts, and its end gives it back.
+    t.machine.configMutable = false;
+    t.ui.applyStatus(t.machine);
+    const now = t.dialog().find((el) => el.tag === 'button' && el.textContent === 'Update now');
+    assert(now.disabled && t.dialog().textContent.includes('Finish your shot before you update.'));
+    t.machine.cleaning = {status: {view: 'pump'}};
+    t.ui.applyStatus(t.machine);
+    assert(now.disabled && t.dialog().textContent.includes('Finish the cleaning before you update.'));
+    t.machine.configMutable = true;
+    t.machine.cleaning.status.view = 'idle';
+    t.ui.applyStatus(t.machine);
+    assert(!now.disabled);
+
+    // The accepted version travels with the request; the page follows it to the end.
+    t.controller.job = 'downloading'; t.controller.expectedBytes = 1000; t.controller.offer = {...t.offer, notes: []};
+    await t.press('Update now');
+    assert.deepEqual(installs(t.asked), [{path: '/api/v1/updates', action: 'install', version: '2.10.0'}]);
+    assert.deepEqual(t.flashes, [{version: '2.10.0+abcdef01', imageSha256: 'ab'.repeat(8), bootId: 7}]);
+    t.controller.receivedBytes = 250;
+    await t.tick();
+    assert.equal(t.dialog().querySelector('progress').value, 25);
+    assert(t.dialog().textContent.includes('Downloading…') && t.dialog().textContent.includes('You can close this page.'));
+    t.controller.receivedBytes = 1000;
+    await t.tick();
+    assert(t.dialog().textContent.includes('Checking it…'));
+    // The controller restarts before it can answer again.
+    t.answers(() => refuse(0, 'unreachable'));
+    await t.tick();
+    assert.deepEqual(t.restarts, [[7, '2.10.0+abcdef01']]);
+    assert(!t.dialog().open);
+
+    // A lost answer in the middle isn't the end of the update.
+    t = setup();
+    await t.ui.open();
+    Object.assign(t.controller, {job: 'downloading', expectedBytes: 1000, receivedBytes: 300});
+    await t.press('Update now');
+    t.answers(() => refuse(0, 'unreachable'));
+    await t.tick();
+    assert.deepEqual(t.restarts, []);
+    t.answers(() => {});
+    t.controller.job = 'restarting';
+    await t.tick();
+    assert.deepEqual(t.restarts, [[7, '2.10.0+abcdef01']]);
+
+    // Locked: nothing is asked before the password, and a wrong one says so.
+    t = setup();
+    t.machine.adminUnlocked = false;
+    await t.ui.open();
+    await t.press('Update now');
+    assert.equal(installs(t.asked).length, 0);
+    t.answers((path) => path.endsWith('/unlock') && refuse(401, 'no'));
+    const form = t.dialog().find((el) => el.tag === 'form'), submit = () => form.onsubmit({preventDefault() {}});
+    await submit();
+    assert(t.dialog().textContent.includes("That password isn't right. Try again."));
+    assert.equal(installs(t.asked).length, 0);
+    t.answers(() => {});
+    t.controller.job = 'downloading';
+    await submit();
+    assert.equal(installs(t.asked).length, 1);
+
+    // Cancel waits for the controller to say it stopped.
+    await t.press('Cancel update');
+    assert(t.dialog().open && t.dialog().textContent.includes('Cancelling…'));
+    Object.assign(t.controller, {job: 'idle', installError: 'cancelled'});
+    await t.tick();
+    assert(!t.dialog().open);
+    assert.deepEqual(t.toasts, [['Update cancelled.', 'ok']]);
+    assert.equal(t.flashes.at(-1), null, 'nothing was installed, so no result is expected');
+
+    // Every failure names the version that stays and offers another try.
+    for (const error of ['busy', 'no_internet', 'server', 'no_clock', 'bad_file', 'no_build', 'changed', 'failed', 'new_reason']) {
+      t = setup();
+      await t.ui.open();
+      t.controller.job = 'downloading';
+      await t.press('Update now');
+      Object.assign(t.controller, {job: 'idle', installError: error});
+      await t.tick();
+      assert(/2\.9\.0/.test(t.dialog().textContent), `${error}: ${t.dialog().textContent}`);
+      await t.press('Try again');
+      assert(t.dialog().textContent.includes('no warranty'), 'another try passes by the warning again');
+      assert.equal(installs(t.asked).length, 1, 'and needs another tap');
+    }
+
+    // With the dialog closed the result is one line: someone may be brewing.
+    t = setup();
+    await t.ui.open();
+    t.controller.job = 'downloading';
+    await t.press('Update now');
+    t.dialog().close();
+    Object.assign(t.controller, {job: 'idle', installError: 'busy'});
+    await t.tick();
+    assert(!t.dialog().open && t.toasts.length === 1 && t.toasts[0][1] === 'error');
+
+    // A beta, an untested build and one that already failed here each say so.
+    t = setup();
+    Object.assign(t.offer, {beta: true, untested: true, rolledBack: true});
+    await t.ui.open();
+    for (const words of ['Beta', 'test version', 'Nobody has confirmed', "didn't start properly"])
+      assert(t.dialog().textContent.includes(words), words);
+
+    // Home's card may be older than the controller's answer.
+    t = setup();
+    t.controller.offer = null;
+    await t.ui.open();
+    assert(t.dialog().textContent.includes("You're up to date.") && !t.dialog().textContent.includes('Update now'));
+
+    // Admin: every state has its sentence.
+    const admin = async (change, machineChange = {}) => {
+      const page = setup();
+      for (const id of ['updateState', 'updateWhen', 'updateOpen', 'updateCheck']) {
+        const el = new El('p');
+        el.id = id;
+        el.append(new El('span'));
+        body.append(el);
+      }
+      Object.assign(page.controller, change);
+      Object.assign(page.machine, machineChange);
+      await page.ui.refresh();
+      return ['updateState', 'updateWhen'].map((id) => byId(id).textContent)
+          .concat(!byId('updateOpen').hidden, !byId('updateCheck').hidden && !byId('updateCheck').disabled);
+    };
+    const none = {offer: null}, seen = 'You have version 2.9.0 · Checked on ';
+    const states = [
+      [{}, ['Version 2.10.0 is available.', seen, true, false]],
+      [none, ["You're up to date.", seen, false, true]],
+      [{...none, checkedAtUtcSec: 0}, ['You have version 2.9.0.', 'Not checked yet.', false, true]],
+      [{...none, runningBeta: true}, ['You have a beta version', seen, false, true]],
+      [{...none, runningBeta: true, includeBeta: true}, ["You're up to date.", seen, false, true]],
+      [{...none, checkError: 'no_internet'}, ["Couldn't check for updates. Make sure", seen, false, true]],
+      [{...none, checkError: 'server'}, ["because GitHub isn't answering", seen, false, true]],
+      [{...none, checkError: 'no_clock'}, ["doesn't know the time yet", seen, false, true]],
+      [{...none, checkError: 'no_build'}, ["doesn't include a file for your machine", seen, false, true]],
+      [{...none, checkError: 'bad_file'}, ["Couldn't check for updates. Try again later.", seen, false, true]],
+      [{...none, job: 'checking'}, ['Checking…', seen, false, false]],
+      [{job: 'downloading'}, ['Updating to version 2.10.0', seen, true, false]],
+      [{...none, restartNeeded: true}, ['Restart the controller to use it.', seen, false, true]],
+      [{...none, supported: false, checkedAtUtcSec: 0}, ['You have version 2.9.0.', 'install updates from a file', false, false]],
+    ];
+    for (const [change, [stateText, when, open, canCheck]] of states) {
+      const got = await admin(change);
+      assert(got[0].includes(stateText) && got[1].includes(when), `${JSON.stringify(change)}: ${got}`);
+      assert.deepEqual(got.slice(2), [open, canCheck], JSON.stringify(change));
+    }
+    const busy = await admin(none, {configMutable: false});
+    assert(busy[1].includes('when your machine is idle') && !busy[3]);
+  })();
+}

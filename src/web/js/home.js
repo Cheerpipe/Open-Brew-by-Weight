@@ -103,6 +103,34 @@ export function applyStatus(s) {
   }
   renderLaMarzoccoBoilers();
 }
+// A newer version, until it is closed, or an update running from any page.
+// Never during a shot: it can wait, and nothing can be installed then.
+function renderUpdateCard(s) {
+  const card = $("updateHint"),
+    { version, running } = s.update || {};
+  if (!card) return;
+  card.hidden = !(
+    version &&
+    (running ||
+      (s.configMutable !== false &&
+        !s.liveShot &&
+        !R.cardDismissed("obbwCard:never:update") &&
+        R.cardDismissed(cardKey("update")) !== version))
+  );
+  if (card.hidden) return;
+  card.dataset.version = version;
+  $("updateHintTitle").textContent = R.sub(
+    running ? __WEBUI_TEXT__("home.update_running") : __WEBUI_TEXT__("update.available"),
+    [version],
+  );
+  $("updateHintText").textContent = running
+    ? __WEBUI_TEXT__("home.update_running_text")
+    : R.sub(__WEBUI_TEXT__("update.you_have"), [s.firmwareVersion.split("+")[0]]);
+  $("updateHintDismiss").hidden = running;
+  $("updateHintOpen").firstElementChild.textContent = running
+    ? __WEBUI_TEXT__("update.see_progress")
+    : __WEBUI_TEXT__("update.see_whats_new");
+}
 // A card shows whenever its condition holds, independently of the others.
 // Each browser keeps its own dismissals (see R.cardDismissed): a note closed
 // here stays closed here for good. A companion's pairing request has no
@@ -182,6 +210,7 @@ function renderHints(s) {
     if (el) el.hidden = !(want && !R.cardDismissed(cardKey(id)));
   }
   if ($("scaleOnlyHintUse")) $("scaleOnlyHintUse").disabled = !R.controlsMutable;
+  renderUpdateCard(s);
   // The weekly Full clean reminder, from the controller's own clock: seven
   // days after the last one (or with none on record), never during a shot or
   // a cleaning; its close lasts until the next local day.
@@ -432,6 +461,13 @@ function initMachinePower() {
     }
   });
 }
+async function openUpdates() {
+  try {
+    await (await R.loadUpdates()).open();
+  } catch {
+    R.message(__WEBUI_TEXT__("runtime.device_unreachable"), "error");
+  }
+}
 export function init() {
   if (ready) return;
   ready = true;
@@ -489,6 +525,18 @@ export function init() {
         ["grind", __WEBUI_TEXT__("home.never_grind")],
       );
     };
+  $("updateHintOpen").onclick = openUpdates;
+  $("updateHintDismiss").onclick = () => {
+    const card = $("updateHint"),
+      before = R.cardDismissed(cardKey("update"));
+    R.closeCard(
+      card,
+      __WEBUI_TEXT__("home.closed_until_version"),
+      () => R.dismissCard(cardKey("update"), card.dataset.version),
+      () => R.dismissCard(cardKey("update"), before),
+      ["update", __WEBUI_TEXT__("home.never_update")],
+    );
+  };
   for (const id of [
     "companionHint",
     "companionPairHint",

@@ -71,6 +71,22 @@
   ></div>
 </div>
 <p id="grindHintGbs" class="homeCard ghGbs" role="status" hidden>{{webui:home.gbs_adjusts}}</p>
+<section id="updateHint" class="homeCard infoHint" hidden>
+  <p><strong id="updateHintTitle"></strong> <span id="updateHintText"></span></p>
+  <button
+    id="updateHintDismiss"
+    class="cardClose"
+    type="button"
+    aria-label="{{webui:home.dismiss}}"
+  >
+    ×
+  </button>
+  <div class="btnBar">
+    <button id="updateHintOpen" class="btnGlyph btnInvert" type="button">
+      <span class="t"></span>
+    </button>
+  </div>
+</section>
 <section id="grindHintCard" class="homeCard ghCard" hidden>
   <div class="ghTop">
     <span id="ghTag" class="ghTag"></span><span id="ghConf" class="ghConf"></span>

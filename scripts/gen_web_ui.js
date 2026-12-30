@@ -19,6 +19,7 @@ const htmlDir = path.join(repoRoot, 'src', 'web', 'html');
 const sourcePath = path.join(htmlDir, 'shell.html');
 const appJsPath = path.join(repoRoot, 'src', 'web', 'app.js');
 const otaImageJsPath = path.join(jsDir, 'ota-image.js');
+const updateJsPath = path.join(jsDir, 'update.js');
 const launchJsPath = path.join(jsDir, 'launch.js');
 const swPath = path.join(repoRoot, 'src', 'web', 'sw.js');
 const cssDir = path.join(repoRoot, 'src', 'web', 'css');
@@ -68,7 +69,7 @@ const JS_FILES = [...VIEW_NAMES, ...SHARED_JS];
 const JS_TYPE = 'application/javascript; charset=utf-8';
 // Served paths of the WEB_ASSETS rows, in table order; the firmware registers
 // one exact route per path.
-const ASSET_PATHS = ['/app.js', '/app.css', '/js/runtime.js', '/js/ota-image.js', '/js/launch.js',
+const ASSET_PATHS = ['/app.js', '/app.css', '/js/runtime.js', '/js/ota-image.js', '/js/update.js', '/js/launch.js',
   ...Object.keys(VIEW_MODULES).map((file) => `/js/${file}.js`), '/sw.js',
   '/manifest.webmanifest', '/icons/icon-192.png', '/favicon.ico', '/apple-touch-icon*'];
 // What a language other than the built-in one adds, all behind the firmware's
@@ -465,6 +466,7 @@ async function generate(options = {}) {
   const appJsRaw = fs.readFileSync(appJsPath, 'utf8');
   const runtimeRaw = fs.readFileSync(path.join(jsDir, 'runtime.js'), 'utf8');
   const otaImageRaw = fs.readFileSync(otaImageJsPath, 'utf8');
+  const updateRaw = fs.readFileSync(updateJsPath, 'utf8');
   const viewJsRaw = {};
   for (const name of JS_FILES) {
     const viewPath = path.join(jsDir, `${name}.js`);
@@ -481,6 +483,7 @@ async function generate(options = {}) {
     {file: appJsPath, type: 'js', content: appJsRaw},
     {file: path.join(jsDir, 'runtime.js'), type: 'js', content: runtimeRaw},
     {file: otaImageJsPath, type: 'js', content: otaImageRaw},
+    {file: updateJsPath, type: 'js', content: updateRaw},
     {file: swPath, type: 'js', content: fs.readFileSync(swPath, 'utf8')},
     ...JS_FILES.map((name) => ({file: path.join(jsDir, `${name}.js`),
       type: 'js', content: viewJsRaw[name]})),
@@ -498,6 +501,7 @@ async function generate(options = {}) {
   const localizedAppJs = localized.sources[at++].content;
   const localizedRuntime = localized.sources[at++].content;
   const localizedOtaImage = localized.sources[at++].content;
+  const localizedUpdate = localized.sources[at++].content;
   const localizedSw = localized.sources[at++].content;
   for (const name of JS_FILES) viewJsRaw[name] = localized.sources[at++].content;
   const localizedCss = localized.sources[at++].content;
@@ -548,6 +552,7 @@ async function generate(options = {}) {
         .split('__SW_ASSETS__').join(
             JSON.stringify(ASSET_PATHS.filter((p) => !p.endsWith('*') && p !== '/sw.js')))),
     'ota-image': await script('ota-image', localizedOtaImage),
+    update: await script('update', localizedUpdate),
   };
   for (const [file, views] of Object.entries(VIEW_MODULES)) {
     scripts[file] = await script(file, buildViewModule(file, views, viewJsRaw), partials);
@@ -557,6 +562,7 @@ async function generate(options = {}) {
     appJs: scripts.app.code,
     runtimeJs: scripts.runtime.code,
     otaImageJs: scripts['ota-image'].code,
+    updateJs: scripts.update.code,
     launchJs: scripts.launch.code,
     css: minifyCss(stripClassCss(options.remoteControl === false
         ? stripRemoteControlCss(localizedCss) : localizedCss, excluded)),
@@ -572,7 +578,7 @@ async function generate(options = {}) {
     const lists = (names) => Object.fromEntries(names.map((name) => [name, scripts[name].lists[i]]));
     return {tag: language.locale, name: language.language,
       core: file({locale: localeFacts(language), shell: shell.lists[i], ...lists(['app', 'runtime', 'sw'])}),
-      views: file(lists(['ota-image', ...Object.keys(VIEW_MODULES)])), manifest: manifests[i]};
+      views: file(lists(['ota-image', 'update', ...Object.keys(VIEW_MODULES)])), manifest: manifests[i]};
   });
 
   // The tag fingerprints the exact bytes served (with the placeholder still
@@ -618,7 +624,7 @@ async function generate(options = {}) {
 
 // Every asset except the shell is one row of the WEB_ASSETS table the
 // firmware serves from. PNG artwork is already compressed, so it ships raw.
-async function finish({shellHtml, partials, appJs, runtimeJs, otaImageJs, launchJs, modules, swJs,
+async function finish({shellHtml, partials, appJs, runtimeJs, otaImageJs, updateJs, launchJs, modules, swJs,
                        css, manifest, icon192Raw, icon48Raw, assetTag,
                        version, languageFiles, warnings, write, output}) {
   const text = (path, contentType, value) =>
@@ -628,6 +634,7 @@ async function finish({shellHtml, partials, appJs, runtimeJs, otaImageJs, launch
     text('/app.css', 'text/css; charset=utf-8', css),
     text('/js/runtime.js', JS_TYPE, runtimeJs),
     text('/js/ota-image.js', JS_TYPE, otaImageJs),
+    text('/js/update.js', JS_TYPE, updateJs),
     text('/js/launch.js', JS_TYPE, launchJs),
     ...Object.entries(modules).map(([file, js]) => text(`/js/${file}.js`, JS_TYPE, js)),
     text('/sw.js', JS_TYPE, swJs),
@@ -750,6 +757,7 @@ ${rows}
     js: appJs,
     runtimeJs,
     otaImageJs,
+    updateJs,
     launchJs,
     modules,
     swJs,
@@ -764,6 +772,7 @@ ${rows}
     jsGzip: byPath('/app.js'),
     runtimeGzip: byPath('/js/runtime.js'),
     otaImageGzip: byPath('/js/ota-image.js'),
+    updateGzip: byPath('/js/update.js'),
     moduleGzip,
     manifestGzip: byPath('/manifest.webmanifest'),
     cssGzip: byPath('/app.css'),

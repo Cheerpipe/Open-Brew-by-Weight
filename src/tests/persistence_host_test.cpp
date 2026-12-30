@@ -3590,13 +3590,14 @@ void p91g_beanconqueror_endpoint_tag() {
   CHECK(strcmp(beanconquerorEndpointId(BEANCONQUEROR_GAGGIUINO), "gaggiuino") == 0);
 }
 
-// Tags 96-99 and 103 are additive: an older blob, so every OTA from an
+// Tags 96-99, 103, 106 and 107 are additive: an older blob, so every OTA from an
 // earlier image, starts with Beanconqueror on, the Mahlkönig grinder off and
-// unset, the 20 s cadence and the cleaning reminder on; written values
+// unset, the 20 s cadence, the cleaning reminder on, and the daily update check
+// on without betas; written values
 // round-trip, others repair.
 void p91k_integrations_and_mahlkonig_tags() {
   const std::vector<uint8_t> runtime = {96, 1, 0, 97, 1, 1, 98, 1, GBS_MODEL_E80T, 99, 1, 15,
-                                        103, 1, 0};
+                                        103, 1, 0, 106, 1, 0, 107, 1, 1};
   std::vector<uint8_t> body = {SETTINGS_GROUP_RUNTIME, static_cast<uint8_t>(runtime.size())};
   body.insert(body.end(), runtime.begin(), runtime.end());
   PersistedSettings settings;
@@ -3605,13 +3606,15 @@ void p91k_integrations_and_mahlkonig_tags() {
   CHECK(decodePersistedSettings(blob.data(), blob.size(), settings, malformed) && malformed == 0);
   CHECK(!settings.runtime.integrationBeanconqueror && settings.runtime.integrationMahlkonig &&
         settings.runtime.mahlkonigModel == GBS_MODEL_E80T && settings.runtime.mahlkonigPushCadenceS == 15 &&
-        !settings.runtime.cleaningReminderEnabled);
+        !settings.runtime.cleaningReminderEnabled && !settings.runtime.updateCheckEnabled &&
+        settings.runtime.updateBetaEnabled);
   blob = settingsBlobWithBody({});
   PersistedSettings older;
   CHECK(decodePersistedSettings(blob.data(), blob.size(), older, malformed));
   CHECK(older.runtime.integrationBeanconqueror && !older.runtime.integrationMahlkonig &&
         older.runtime.mahlkonigModel == GBS_MODEL_NONE && older.runtime.mahlkonigPushCadenceS == 20 &&
-        older.runtime.cleaningReminderEnabled);
+        older.runtime.cleaningReminderEnabled && older.runtime.updateCheckEnabled &&
+        !older.runtime.updateBetaEnabled);
   older.runtime.mahlkonigModel = GBS_MODEL_COUNT;
   older.runtime.mahlkonigPushCadenceS = 16;
   CHECK(repairPersistedSettings(older) && older.runtime.mahlkonigModel == GBS_MODEL_NONE &&

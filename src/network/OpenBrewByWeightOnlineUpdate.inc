@@ -1,0 +1,427 @@
+// Online updates (docs/ARCHITECTURE.md#online-updates): the HTTPS client, the
+// transient "fw_update" task that checks or installs, the daily check and
+// /api/v1/updates. OpenBrewByWeightOnlineUpdate.h decides what may be installed,
+// and the OTA service writes it exactly as it writes an uploaded file.
+
+namespace openbrewbyweight {
+namespace {
+
+constexpr uint32_t ONLINE_UPDATE_CONNECT_MS = 15000;
+constexpr int ONLINE_UPDATE_POLL_MS = 1000;
+// Above SPIRAM_MALLOC_ALWAYSINTERNAL (2048): the client's buffers land in PSRAM.
+constexpr int ONLINE_UPDATE_CLIENT_BUFFER = 4096;
+constexpr time_t ONLINE_UPDATE_CLOCK_SET = 1700000000;
+
+// Written by the task and read by httpd and the network task under dataMux_.
+struct OnlineUpdateState {
+  OnlineRelease offer;  // no version when there is nothing newer
+  OnlineUpdateSchedule schedule;
+  OnlineUpdateJob job = OnlineUpdateJob::IDLE;
+  OnlineUpdateError checkError = OnlineUpdateError::NONE, installError = OnlineUpdateError::NONE;
+  bool scheduled = false, automatic = false, runningBeta = false;
+  uint32_t checkedAtUtcSec = 0, received = 0, expected = 0;
+  char requested[OTA_VERSION_CAPACITY] = {};  // empty for a check
+};
+OPEN_BREW_BY_WEIGHT_PSRAM_BSS OnlineUpdateState g_online;
+
+// Apart, so the status it reads isn't on the stack while TLS runs.
+[[gnu::noinline]] void readRunningImage(OtaImageTag &running) {
+  running = OpenBrewByWeightOta::instance().snapshot(false).running;
+}
+
+}  // namespace
+
+class OnlineUpdateHttp final : public OnlineUpdateLink {
+ public:
+  OnlineUpdateHttp(OpenBrewByWeightNetwork &network, bool automatic)
+      : network_(network), automatic_(automatic) {}
+  ~OnlineUpdateHttp() override { close(); }
+
+  int open(const char *url, uint32_t offset) override {
+    close();
+    // A short gap in the Wi-Fi or a scale being found doesn't end the download.
+    const uint32_t waitingAtMs = millis();
+    while ((!network_.stationOnline() || outboundScaleInhibited()) && waiting(waitingAtMs))
+      vTaskDelay(pdMS_TO_TICKS(100));
+    if (!network_.stationOnline()) return 0;
+    esp_http_client_config_t config{};
+    config.url = url;
+    config.timeout_ms = ONLINE_UPDATE_POLL_MS;
+    config.disable_auto_redirect = true;
+    config.crt_bundle_attach = esp_crt_bundle_attach;
+    config.event_handler = httpEvent;
+    config.user_data = this;
+    config.buffer_size = ONLINE_UPDATE_CLIENT_BUFFER;
+    config.buffer_size_tx = ONLINE_UPDATE_CLIENT_BUFFER;
+    config.is_async = true;
+    status_ = 0;
+    location_[0] = '\0';
+    client_ = esp_http_client_init(&config);
+    char range[24];
+    snprintf(range, sizeof(range), "bytes=%lu-", static_cast<unsigned long>(offset));
+    if (client_ == nullptr ||
+        esp_http_client_set_header(client_, "User-Agent", "OpenBrewByWeight/1") != ESP_OK ||
+        (offset != 0 && esp_http_client_set_header(client_, "Range", range) != ESP_OK)) {
+      close();
+      return 0;
+    }
+    const uint32_t startedAtMs = millis();
+    esp_err_t opened;
+    while ((opened = esp_http_client_open(client_, 0)) == ESP_ERR_HTTP_EAGAIN &&
+           waiting(startedAtMs))
+      vTaskDelay(pdMS_TO_TICKS(10));
+    int64_t headers = ESP_FAIL;
+    if (opened == ESP_OK)
+      while ((headers = esp_http_client_fetch_headers(client_)) == -ESP_ERR_HTTP_EAGAIN &&
+             waiting(startedAtMs)) {
+      }
+    if (headers >= 0) return status_;
+    if (stop() == OnlineUpdateError::NONE) {
+      int tlsError = 0, tlsFlags = 0;
+      const int socketErrno = esp_http_client_get_errno(client_);
+      (void)esp_http_client_get_and_clear_last_tls_error(client_, &tlsError, &tlsFlags);
+      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::UPDATE,
+                           "Online update: GitHub didn't answer in %lu ms (error=%s errno=%d "
+                           "tls=-0x%x flags=0x%x)",
+                           static_cast<unsigned long>(millis() - startedAtMs),
+                           esp_err_to_name(opened), socketErrno, -tlsError, tlsFlags);
+    }
+    close();
+    return 0;
+  }
+
+  int64_t length() const override {
+    return client_ == nullptr ? -1 : esp_http_client_get_content_length(client_);
+  }
+  const char *location() const override { return location_[0] == '\0' ? nullptr : location_; }
+
+  int read(uint8_t *buffer, size_t capacity) override {
+    if (client_ == nullptr) return BROKEN;
+    const int got = esp_http_client_read(
+        client_, reinterpret_cast<char *>(buffer),
+        static_cast<int>(std::min<size_t>(capacity, ONLINE_UPDATE_CLIENT_BUFFER)));
+    return got == -ESP_ERR_HTTP_EAGAIN ? NOTHING_YET : got < 0 ? BROKEN : got;
+  }
+
+  void close() override {
+    if (client_ != nullptr) (void)esp_http_client_cleanup(client_);
+    client_ = nullptr;
+  }
+
+  // Keeps the first reason: a paddle flicked back must not hide why it ended.
+  OnlineUpdateError stop() override {
+    if (stopped_ != OnlineUpdateError::NONE) return stopped_;
+    if (network_.onlineUpdateCancel_.load(std::memory_order_acquire))
+      stopped_ = OnlineUpdateError::CANCELLED;
+    else if (!network_.onlineUpdateAllowed() || (automatic_ && outboundScaleInhibited()))
+      stopped_ = OnlineUpdateError::BUSY;
+    return stopped_;
+  }
+
+  uint32_t now() const override { return millis(); }
+
+  void progress(uint32_t received) override {
+    outboundFirmwareUpdateAtMs.store(millis(), std::memory_order_release);
+    TaskLockGuard lock(network_.dataMux_);
+    g_online.received = received;
+  }
+
+ private:
+  bool waiting(uint32_t sinceMs) {
+    return stop() == OnlineUpdateError::NONE && millis() - sinceMs < ONLINE_UPDATE_CONNECT_MS;
+  }
+
+  static esp_err_t httpEvent(esp_http_client_event_t *event) {
+    OnlineUpdateHttp &self = *static_cast<OnlineUpdateHttp *>(event->user_data);
+    if (event->event_id == HTTP_EVENT_ON_STATUS_CODE)
+      self.status_ = *static_cast<const int *>(event->data);
+    else if (event->event_id == HTTP_EVENT_ON_HEADER &&
+             strcasecmp(event->header_key, "Location") == 0 &&
+             strlen(event->header_value) < sizeof(self.location_))
+      strcpy(self.location_, event->header_value);
+    return ESP_OK;
+  }
+
+  OpenBrewByWeightNetwork &network_;
+  const bool automatic_;
+  OnlineUpdateError stopped_ = OnlineUpdateError::NONE;
+  esp_http_client_handle_t client_ = nullptr;
+  int status_ = 0;
+  char location_[ONLINE_UPDATE_URL_CAPACITY] = {};
+};
+
+bool OpenBrewByWeightNetwork::stationOnline() const {
+  TaskLockGuard lock(dataMux_);
+  return status_.staState == StaState::CONNECTED && status_.iface.staIp[0] != '\0';
+}
+
+// Never during a shot, a rinse, a cleaning or the wait for the final weight.
+bool OpenBrewByWeightNetwork::onlineUpdateAllowed() const {
+  return controlAllowsConfiguration(controlGate()) &&
+         !outboundShotActive.load(std::memory_order_acquire) &&
+         !outboundRinseActive.load(std::memory_order_acquire) &&
+         !outboundDripActive.load(std::memory_order_acquire);
+}
+
+// `version` is the one to install, or empty to only check. False when another
+// job is running or the task can't start.
+bool OpenBrewByWeightNetwork::startOnlineUpdate(const char *version, bool automatic) {
+  if (onlineUpdateRunning_.exchange(true)) return false;
+  onlineUpdateCancel_.store(false, std::memory_order_release);
+  {
+    TaskLockGuard lock(dataMux_);
+    g_online.job = version[0] == '\0' ? OnlineUpdateJob::CHECKING : OnlineUpdateJob::DOWNLOADING;
+    g_online.automatic = automatic;
+    g_online.installError = OnlineUpdateError::NONE;
+    g_online.received = 0;
+    g_online.expected = version[0] == '\0' ? 0 : g_online.offer.size;
+    copyCString(g_online.requested, sizeof(g_online.requested), version);
+  }
+  if (xTaskCreatePinnedToCore(onlineUpdateTask, "fw_update", HTTP_SERVER_TASK_STACK_SIZE, this,
+                              tskIDLE_PRIORITY + 1, nullptr, 0) == pdPASS)
+    return true;
+  serialTraceCategory(LogLevel::WARNING, DebugCategory::UPDATE,
+                      "Online update: not enough memory to start");
+  {
+    TaskLockGuard lock(dataMux_);
+    g_online.job = OnlineUpdateJob::IDLE;
+  }
+  onlineUpdateRunning_.store(false);
+  return false;
+}
+
+void OpenBrewByWeightNetwork::onlineUpdateTask(void *context) {
+  OpenBrewByWeightNetwork &self = *static_cast<OpenBrewByWeightNetwork *>(context);
+  self.runOnlineUpdate();
+  self.onlineUpdateRunning_.store(false);
+  vTaskDelete(nullptr);
+}
+
+void OpenBrewByWeightNetwork::runOnlineUpdate() {
+  struct Job {
+    OnlineUpdateWork work;
+    OnlineUpdateHttp link;
+    OnlineUpdateRequest request;
+    Job(OpenBrewByWeightNetwork &network, bool automatic) : link(network, automatic) {}
+  };
+  const uint32_t startedAtMs = millis();
+  char version[OTA_VERSION_CAPACITY];
+  bool automatic, beta;
+  {
+    TaskLockGuard lock(dataMux_);
+    copyCString(version, sizeof(version), g_online.requested);
+    automatic = g_online.automatic;
+    beta = settings_.runtime.updateCheckEnabled && settings_.runtime.updateBetaEnabled;
+  }
+  const bool install = version[0] != '\0';
+  OnlineUpdateCheck check;
+  check.error = OnlineUpdateError::FAILED;
+  uint32_t installedVersion = 0;
+  void *const memory = allocExternal(sizeof(Job));
+  Job *const job = memory == nullptr ? nullptr : new (memory) Job(*this, automatic);
+  if (job != nullptr) {
+    job->request.repository = FW_UPDATE_REPOSITORY;
+    readRunningImage(job->request.running);
+    job->request.beta = beta;
+    if (time(nullptr) < ONLINE_UPDATE_CLOCK_SET) check.error = OnlineUpdateError::NO_CLOCK;
+    else if (!install) check = runOnlineCheck(job->link, job->work, job->request);
+  }
+  OnlineUpdateError error = check.error;
+  if (install && job != nullptr && error != OnlineUpdateError::NO_CLOCK) {
+    outboundFirmwareUpdateAtMs.store(millis(), std::memory_order_release);
+    error = otaRestartPending_.load(std::memory_order_acquire)
+                ? OnlineUpdateError::WAITING
+                : runOnlineInstall(job->link, job->work, job->request, version,
+                                   OpenBrewByWeightOta::instance(), check);
+    if (error == OnlineUpdateError::NONE) installedVersion = check.offer->packed;
+  }
+  const bool restarting = installedVersion != 0 && restartIntoUpdate(installedVersion);
+  const HeapCapSnapshot heap = sampleHeapCaps(false);
+  serialTraceCategoryf(
+      error == OnlineUpdateError::NONE || error == OnlineUpdateError::BUSY ||
+              error == OnlineUpdateError::CANCELLED ? LogLevel::INFO : LogLevel::WARNING,
+      DebugCategory::UPDATE,
+      "Online update: %s%s %s in %lu ms, offered=%s%s (internal free=%lu minimum=%lu "
+      "largest=%lu stack left=%lu)",
+      install ? "install " : automatic ? "daily check" : "check", version,
+      error == OnlineUpdateError::NONE ? "done" : onlineUpdateErrorName(error),
+      static_cast<unsigned long>(millis() - startedAtMs),
+      check.offer == nullptr ? "none" : check.offer->build,
+      check.offer != nullptr && check.offer->beta ? " (beta)" : "",
+      static_cast<unsigned long>(heap.internalFree),
+      static_cast<unsigned long>(heap.internalMinimum),
+      static_cast<unsigned long>(heap.internalLargest),
+      static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
+  {
+    TaskLockGuard lock(dataMux_);
+    const bool checked = check.error == OnlineUpdateError::NONE ||
+                         check.error == OnlineUpdateError::NO_BUILD;
+    if (checked) {
+      g_online.checkedAtUtcSec = static_cast<uint32_t>(time(nullptr));
+      g_online.runningBeta = check.runningBeta;
+      if (check.offer != nullptr) g_online.offer = *check.offer;
+      else clearOnlineRelease(g_online.offer);
+    }
+    // A daily check that met a shot isn't a problem to show: it runs again soon.
+    if (automatic && check.error == OnlineUpdateError::BUSY) {
+      g_online.schedule.postpone(millis());
+    } else {
+      if (!install || checked) g_online.checkError = check.error;
+      if (!install || checked) g_online.schedule.done(millis(), checked);
+    }
+    if (install) g_online.installError = error;
+    g_online.job = restarting ? OnlineUpdateJob::RESTARTING : OnlineUpdateJob::IDLE;
+  }
+  if (job != nullptr) {
+    job->~Job();
+    heapCapsFree(memory);
+  }
+}
+
+// The image is already selected, so it boots on the next restart however it
+// happens. As after a file, the restart itself waits for the control task.
+bool OpenBrewByWeightNetwork::restartIntoUpdate(uint32_t packedVersion) {
+  log(DebugCategory::UPDATE, DebugCode::OTA_FLASH_COMMITTED, static_cast<int32_t>(packedVersion));
+  noteRestartCause(RestartCause::UPDATE);
+  WebCommand command;
+  command.type = WebCommandType::RESTART;
+  command.requestId = allocateRequestId();
+  for (uint8_t attempt = 0; !callbacks_.enqueueWebCommand(command); ++attempt) {
+    if (attempt == 20) return false;
+    vTaskDelay(pdMS_TO_TICKS(250));
+  }
+  otaRestartRequestedAtMs_.store(millis(), std::memory_order_relaxed);
+  otaRestartPending_.store(true, std::memory_order_release);
+  return true;
+}
+
+// Network task: the daily check, only while nothing else needs the radio.
+void OpenBrewByWeightNetwork::serviceOnlineUpdate(uint32_t now, bool online) {
+  if (FW_UPDATE_REPOSITORY[0] == '\0' || firmwareCompatibilityMode()) return;
+  {
+    TaskLockGuard lock(dataMux_);
+    if (!g_online.scheduled) {
+      g_online.scheduled = true;
+      g_online.schedule.begin(now, currentSafetyResetIsUnsafe());
+    }
+    if (!settings_.runtime.updateCheckEnabled || g_online.job != OnlineUpdateJob::IDLE ||
+        !g_online.schedule.due(now))
+      return;
+  }
+  if (!online || time(nullptr) < ONLINE_UPDATE_CLOCK_SET || outboundScaleInhibited() ||
+      scaleConnecting_.load(std::memory_order_acquire) || !onlineUpdateAllowed())
+    return;
+  const OtaPublishedState ota = OpenBrewByWeightOta::publishedState();
+  if (!ota.confirmed || ota.busy || ota.imagePending) return;
+  if (!startOnlineUpdate("", true)) {
+    TaskLockGuard lock(dataMux_);
+    g_online.schedule.postpone(now);
+  }
+}
+
+// Home's card: the version on offer, empty when there is nothing to say. A
+// version that already failed on this controller isn't announced again.
+void OpenBrewByWeightNetwork::onlineUpdateNotice(char (&version)[OTA_VERSION_CAPACITY],
+                                                 bool &beta, bool &running) const {
+  TaskLockGuard lock(dataMux_);
+  const RuntimeConfig &config = settings_.runtime;
+  const OnlineRelease &offer = g_online.offer;
+  running = g_online.job == OnlineUpdateJob::DOWNLOADING ||
+            g_online.job == OnlineUpdateJob::RESTARTING;
+  const bool shown =
+      running || (config.updateCheckEnabled && (!offer.beta || config.updateBetaEnabled) &&
+                  strcmp(offer.imageSha256, OpenBrewByWeightOta::instance().rolledBackImage()) != 0);
+  beta = shown && offer.beta;
+  copyCString(version, sizeof(version), shown ? offer.version : "");
+}
+
+esp_err_t OpenBrewByWeightNetwork::sendOnlineUpdate(httpd_req_t *request, const char *httpStatus) {
+  constexpr size_t capacity = ONLINE_UPDATE_NOTES_CAPACITY + 1024;
+  char *const reply = static_cast<char *>(allocExternal(capacity));
+  if (reply == nullptr) return workBufBusy(request);
+  const OpenBrewByWeightOta &ota = OpenBrewByWeightOta::instance();
+  const bool restartPending = otaRestartPending_.load(std::memory_order_acquire);
+  // Installed, but the restart never came: only someone's tap is missing.
+  const bool installed = ota.snapshot(false).state == OtaState::COMMITTED;
+  const auto text = [](bool value) { return value ? "true" : "false"; };
+  int written;
+  {
+    TaskLockGuard lock(dataMux_);
+    const OnlineRelease &offer = g_online.offer;
+    const bool includeBeta =
+        settings_.runtime.updateCheckEnabled && settings_.runtime.updateBetaEnabled;
+    const bool idle = g_online.job == OnlineUpdateJob::IDLE ||
+                      (g_online.job == OnlineUpdateJob::RESTARTING && !restartPending);
+    written = snprintf(
+        reply, capacity,
+        "{\"supported\":%s,\"job\":\"%s\",\"receivedBytes\":%lu,\"expectedBytes\":%lu,"
+        "\"checkedAtUtcSec\":%lu,\"checkError\":\"%s\",\"installError\":\"%s\","
+        "\"runningBeta\":%s,\"includeBeta\":%s,\"restartNeeded\":%s,\"offer\":",
+        text(FW_UPDATE_REPOSITORY[0] != '\0'),
+        onlineUpdateJobName(idle ? OnlineUpdateJob::IDLE : g_online.job),
+        static_cast<unsigned long>(g_online.received),
+        static_cast<unsigned long>(g_online.expected),
+        static_cast<unsigned long>(g_online.checkedAtUtcSec),
+        onlineUpdateErrorName(g_online.checkError), onlineUpdateErrorName(g_online.installError),
+        text(g_online.runningBeta), text(includeBeta), text(idle && installed));
+    if (offer.version[0] == '\0' || (offer.beta && !includeBeta)) {
+      written += snprintf(reply + written, capacity - written, "null}");
+    } else {
+      // The notes are only read before starting: progress polls leave them out.
+      written += snprintf(
+          reply + written, capacity - written,
+          "{\"version\":\"%s\",\"build\":\"%s\",\"beta\":%s,\"untested\":%s,\"size\":%lu,\"released\":\"%s\","
+          "\"image\":\"%.16s\",\"rolledBack\":%s,\"notes\":%s}}",
+          offer.version, offer.build, text(offer.beta), text(offer.untested),
+          static_cast<unsigned long>(offer.size), offer.released, offer.imageSha256,
+          text(strcmp(offer.imageSha256, ota.rolledBackImage()) == 0), idle ? offer.notes : "[]");
+    }
+  }
+  const esp_err_t sent = sendJson(request, httpStatus, reply);
+  heapCapsFree(reply);
+  return sent;
+}
+
+// GET reports; POST {"action":"check"|"cancel"} or {"action":"install","version":"X.Y.Z"}.
+esp_err_t OpenBrewByWeightNetwork::onlineUpdateHandler(httpd_req_t *request) {
+  OpenBrewByWeightNetwork &self = *instance_;
+  if (request->method == HTTP_GET) return self.sendOnlineUpdate(request, STATUS_OK);
+  const esp_err_t bodyStatus = self.lockJsonBody(request, nullptr, "ONLINE_UPDATE_ACTION_INVALID");
+  if (bodyStatus != ESP_OK) return bodyStatus;
+  cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
+  static const char *const fields[] = {"action", "version"};
+  char action[8] = {}, version[OTA_VERSION_CAPACITY] = {};
+  uint32_t packed = 0;
+  const bool parsed = root != nullptr && jsonHasOnlyUniqueFields(root, fields, 2) &&
+                      jsonString(root, "action", action, sizeof(action), false);
+  const bool install = parsed && strcmp(action, "install") == 0;
+  const bool cancel = parsed && strcmp(action, "cancel") == 0;
+  const bool valid = install ? jsonString(root, "version", version, sizeof(version), false) &&
+                                   parseOnlineVersion(version, packed)
+                             : (cancel || (parsed && strcmp(action, "check") == 0)) &&
+                                   !jsonFieldPresent(root, "version");
+  if (root != nullptr) cJSON_Delete(root);
+  self.unlockJsonBody();
+  if (!valid)
+    return sendError(request, STATUS_UNPROCESSABLE, "INVALID_REQUEST"_api, nullptr,
+                     "ONLINE_UPDATE_ACTION_INVALID"_api);
+  if ((install || cancel) && !self.authorizeOtaRequest(request))
+    return sendError(request, STATUS_UNAUTHORIZED, "DEVICE_PASSWORD_INVALID"_api, nullptr,
+                     "DEVICE_PASSWORD_OR_UNLOCK_REQUIRED"_api);
+  if (cancel) {
+    self.onlineUpdateCancel_.store(true, std::memory_order_release);
+    return self.sendOnlineUpdate(request, STATUS_ACCEPTED);
+  }
+  if (FW_UPDATE_REPOSITORY[0] == '\0')
+    return sendError(request, STATUS_CONFLICT, "ONLINE_UPDATE_UNAVAILABLE"_api, nullptr,
+                     "ONLINE_UPDATE_UNAVAILABLE"_api);
+  if (!self.onlineUpdateAllowed())
+    return sendError(request, STATUS_CONFLICT, "CONFIG_LOCKED_DURING_ACTIVE_CYCLE"_api, nullptr,
+                     "OTA_UPDATE_REQUIRES_READY"_api);
+  if (!self.startOnlineUpdate(version, false))
+    return sendError(request, STATUS_CONFLICT, "ONLINE_UPDATE_RUNNING"_api, nullptr,
+                     "ONLINE_UPDATE_RUNNING"_api);
+  return self.sendOnlineUpdate(request, STATUS_ACCEPTED);
+}
+
+}  // namespace openbrewbyweight

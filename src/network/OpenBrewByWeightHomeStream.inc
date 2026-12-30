@@ -122,6 +122,13 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
   escapeJsonString(network.staChangeSsid, g_work->historyJson, NetworkWorkBuf::kHistoryJson);
   delta.field("wifiChangeSsid", "\"%s\"", g_work->historyJson);
   delta.field("runningImage", "\"%.16s\"", OpenBrewByWeightOta::instance().runningImage());
+  delta.field("imageConfirmed", OpenBrewByWeightOta::publishedState().confirmed);
+  char updateVersion[OTA_VERSION_CAPACITY];
+  bool updateBeta, updateRunning;
+  onlineUpdateNotice(updateVersion, updateBeta, updateRunning);
+  delta.field("update.version", "\"%s\"", updateVersion);
+  delta.field("update.beta", updateBeta);
+  delta.field("update.running", updateRunning);
   delta.field("configMutable", bool(controlAllowsConfiguration(control)));
   delta.field("snapshotStale", bool(control.snapshotStale));
   delta.field("webUiOverrideActive", bool(override));

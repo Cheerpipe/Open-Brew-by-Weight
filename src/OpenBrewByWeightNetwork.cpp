@@ -16,6 +16,7 @@
 #include "network/OpenBrewByWeightUiStreamOps.h"
 #include "OpenBrewByWeightJsonArena.h"
 #include "OpenBrewByWeightShotPredictor.h"
+#include "OpenBrewByWeightOnlineUpdate.h"
 #include "OpenBrewByWeightOta.h"
 #include "OpenBrewByWeightPreferences.h"
 #include "OpenBrewByWeightPowerManagement.h"
@@ -69,6 +70,7 @@
 #include "network/OpenBrewByWeightCompanionStore.h"
 #include "OpenBrewByWeightMahlkonigStore.h"
 #include <arpa/inet.h>
+#include <esp_crt_bundle.h>
 #include <esp_http_client.h>
 #include <mbedtls/ssl.h>
 #include <psa/crypto.h>
@@ -1340,6 +1342,7 @@ OpenBrewByWeightNetwork *OpenBrewByWeightNetwork::instance_ = nullptr;
 #include "network/OpenBrewByWeightIntegrationApi.inc"
 #include "network/OpenBrewByWeightBeanconquerorHttp.inc"
 #include "network/OpenBrewByWeightNetworkOta.inc"
+#include "network/OpenBrewByWeightOnlineUpdate.inc"
 #include "network/OpenBrewByWeightCompanion.inc"
 #include "network/OpenBrewByWeightCompanionAdmin.inc"
 #include "network/OpenBrewByWeightCompanionLog.inc"
