@@ -757,6 +757,8 @@
     "diagnostic.paddle": "Paddle",
     "diagnostic.partition": "Partition",
     "diagnostic.pending_for": "pending {0}s",
+    "diagnostic.private_crash": "This file can include your passwords, and there's no easy way to find or hide them. Share it only with someone you trust.",
+    "diagnostic.private_file": "This file can include your Wi-Fi name and device addresses, which can reveal where you live. Before you share it, read it and hide anything private.",
     "diagnostic.profile_auto": "Start a new recording each time the scale connects",
     "diagnostic.profile_auto_hint": "Each new recording replaces the last one. Download it first if you want to keep it.",
     "diagnostic.profile_capacity": "Capture capacity used",

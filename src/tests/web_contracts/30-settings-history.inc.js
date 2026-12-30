@@ -834,6 +834,32 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
     throw new Error('The Test link must open only the crash test dialog');
   }
 }
+// Files that can hold private data are saved only after the reader agrees.
+{
+  const assert = require('assert').strict, source = viewJs.diagnostic;
+  const run = async (name, notice, agree) => {
+    const asked = [], calls = [];
+    const R = {askConfirm: async (text) => (asked.push(text), agree), message() {},
+      api: async () => (calls.push('api'), {exportSchemaVersion: 1}),
+      apiBinary: () => (calls.push('api'), new Blob([])), refreshStatus: async () => {},
+      noteReachOk() {}, noteReachFail() {}, formatCommandError: String};
+    await new Function('R', '__WEBUI_TEXT__', '$', 'saveFile', 'downloadText',
+        'let auditBusy=false,crashBusy=false;const auditItems=[1];' +
+        ['function askPrivate(', `async function ${name}(`]
+            .map((marker) => blockAt(source, marker)).join('') + `;return ${name}();`)(
+        R, (key) => key, () => ({}), () => calls.push('save'), async () => calls.push('save'));
+    return [asked.length, notice.test(asked[0]), calls.includes('api'), calls.includes('save')];
+  };
+  (async () => {
+    for (const name of ['exportAudit', 'exportDebugData', 'downloadCrashes']) {
+      const notice = name === 'downloadCrashes' ? /include your passwords/ : /hide anything private/;
+      assert.deepEqual(await run(name, notice, false), [1, true, false, false], name + ' cancelled');
+      assert.deepEqual(await run(name, notice, true), [1, true, true, true], name + ' agreed');
+    }
+  })().catch((e) => { console.error(e); process.exitCode = 1; });
+  assert(partialHtml.diagnostic.split('id="logExportDialog"')[1].split('</dialog>')[0]
+      .includes('hide anything private'), 'the log export carries the notice');
+}
 if (!codeIncludes(ui, 'id="shotTable"') ||
     !codeIncludes(ui, 'id="exportShotsButton"') ||
     // D1: Clear lives in Admin, not on Stats.

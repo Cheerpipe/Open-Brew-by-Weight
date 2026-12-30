@@ -600,8 +600,9 @@ The next `clock set` row tells you when that start was.
 **Download** saves the whole audit log as a text file, and **Delete** there removes the
 records for good, just like the `AUDIT_CLEAR` USB command. The file includes the name of
 your Wi-Fi network and the addresses of your access points, which can reveal where you
-live. The diagnostic export includes them too. Remove them before you post either one in
-public.
+live. The diagnostic data and the log history you download include them too. The Web UI
+reminds you before it saves any of them, so read the file and hide what you want to keep
+private before you share it.
 
 When you're chasing a problem, **Hunt 30 m** adds a few extra debug events to the audit
 log for thirty minutes, so you can catch a rare sequence. It ends by itself and never

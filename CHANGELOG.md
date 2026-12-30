@@ -4,6 +4,12 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## Unreleased
+
+- **A reminder before you download private data:** when you download the audit log, the
+  diagnostic data, the log history or the crash records, the Web UI tells you what
+  private data the file can include, so you can check it before you share it.
+
 ## 2.8.1 — 2026-12-30
 
 - **Find out why your scale or Wi-Fi drops:** the audit log now has a row each time

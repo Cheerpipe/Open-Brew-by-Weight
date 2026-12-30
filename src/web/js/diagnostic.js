@@ -1374,7 +1374,12 @@ function applyDiagnosticGuards(s) {
     ),
   );
 }
+// Asks before saving a file that can hold private data; true to go on.
+function askPrivate(text = __WEBUI_TEXT__("diagnostic.private_file")) {
+  return R.askConfirm(text, __WEBUI_TEXT__("diagnostic.log_download"));
+}
 async function exportDebugData() {
+  if (!(await askPrivate())) return;
   const btn = $("exportDebugDataButton");
   btn.disabled = true;
   R.message(__WEBUI_TEXT__("diagnostic.exporting"));
@@ -1695,7 +1700,7 @@ async function downloadText(load, name, failMsg) {
   }
 }
 async function exportAudit() {
-  if (auditBusy || !auditItems.length) return;
+  if (auditBusy || !auditItems.length || !(await askPrivate())) return;
   auditBusy = true;
   await downloadText(
     R.apiBinary("/api/v1/diagnostic/audit"),
@@ -2814,6 +2819,7 @@ function updateCrashRow(s) {
     );
 }
 async function downloadCrashes() {
+  if (!(await askPrivate(__WEBUI_TEXT__("diagnostic.private_crash")))) return;
   crashBusy = true;
   await R.refreshStatus();
   R.message(__WEBUI_TEXT__("diagnostic.downloading"));
