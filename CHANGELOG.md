@@ -4,7 +4,7 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
-## Unreleased
+## 2.8.1 — 2026-12-30
 
 - **Find out why your scale or Wi-Fi drops:** the audit log now has a row each time
   either one connects or disconnects. For the scale it tells you the cause, how long it
