@@ -44,6 +44,15 @@ for compat in "$hardware_compat" "$machine_compat"; do
   fi
 done
 
+# The GitHub repository this build looks for updates in, set only by the release
+# tool. Any other build has none and is updated from a file.
+update_repository=${OPENBREWBYWEIGHT_UPDATE_REPOSITORY:-}
+if [ -n "$update_repository" ] &&
+  ! printf '%s\n' "$update_repository" | grep -Eqx '[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}'; then
+  echo "Invalid update repository: '$update_repository' (expected OWNER/NAME)" >&2
+  exit 1
+fi
+
 ver=$(tr -d '[:space:]' < "$version_file")
 # Exactly MAJOR.MINOR.PATCH without leading zeros (shell arithmetic below
 # would read 08 as invalid octal).
@@ -95,10 +104,12 @@ if [ "$split" = "split" ]; then
   header_identity=""
   namespace_identity='extern "C" const char OPEN_BREW_BY_WEIGHT_FW_IMAGE_TAG[];
 extern const char FW_VERSION[];
+extern const char FW_UPDATE_REPOSITORY[];
 extern const uint32_t FW_BUILD_EPOCH;'
 else
   header_identity="$identity_macros"
   namespace_identity='constexpr char FW_VERSION[] = FW_VERSION_STRING;
+constexpr char FW_UPDATE_REPOSITORY[] = "";
 constexpr uint32_t FW_BUILD_EPOCH = 0;'
 fi
 
@@ -144,6 +155,7 @@ namespace openbrewbyweight {
 
 extern "C" const char OPEN_BREW_BY_WEIGHT_FW_IMAGE_TAG[] = FW_IMAGE_TAG_STRING;
 const char FW_VERSION[] = FW_VERSION_STRING;
+const char FW_UPDATE_REPOSITORY[] = "${update_repository}";
 // The time of this build, so each one relinks this unit and is its own image.
 const uint32_t FW_BUILD_EPOCH = $(date +%s)U;
 

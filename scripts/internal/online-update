@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Makes and edits online-update.json, the file controllers read to find a new version.
+
+Private helper of scripts/internal/release. It never touches the network.
+"""
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+NAME = "online-update.json"
+FORMAT = 1
+# The controller reads at most this much (ONLINE_UPDATE_FILE_MAX in the firmware).
+MAX_BYTES = 12288
+MAX_NOTES = 8
+MAX_NOTE_TITLE = 80
+MAX_NOTE_TEXT = 200
+MARK = "-UNTESTED"
+
+
+def fail(message: str) -> None:
+    raise SystemExit(f"online-update: {message}")
+
+
+def plain(text: str) -> str:
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    return re.sub(r"\s+", " ", text.replace("**", "").replace("`", "")).strip()
+
+
+def shorten(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
+def changelog_notes(changelog: str, version: str) -> list[dict[str, str]]:
+    """The title and first sentence of each top-level entry of the version."""
+    section = re.search(rf"^## {re.escape(version)} .*?$(.*?)(?=^## |\Z)", changelog, re.M | re.S)
+    if not section:
+        fail(f"CHANGELOG.md has no {version} entry")
+    notes = []
+    for entry in re.split(r"^- ", section[1], flags=re.M)[1:]:
+        entry = plain(re.split(r"^\s+- ", entry, flags=re.M)[0])
+        title, colon, text = entry.partition(": ")
+        if not colon:
+            title, text = "", entry
+        sentence = re.match(r".+?[.!?](?= |$)", text)
+        notes.append({"title": shorten(title, MAX_NOTE_TITLE),
+                      "text": shorten(sentence[0] if sentence else text, MAX_NOTE_TEXT)})
+    return notes[:MAX_NOTES]
+
+
+def write(path: Path, document: dict) -> None:
+    data = json.dumps(document, ensure_ascii=False, separators=(",", ":")) + "\n"
+    if len(data.encode()) > MAX_BYTES:
+        fail(f"{NAME} is {len(data.encode())} bytes and controllers read {MAX_BYTES}")
+    path.write_text(data)
+
+
+def make(directory: Path, version: str, released: str, changelog: Path) -> None:
+    builds = []
+    for identity_path in sorted(directory.glob("*-ota.identity.json")):
+        identity = json.loads(identity_path.read_text())
+        image = identity_path.with_name(identity_path.name.replace(".identity.json", ".bin"))
+        data = image.read_bytes()
+        if len(data) != identity["sizeBytes"]:
+            fail(f"{image.name} doesn't match its identity file")
+        builds.append({
+            "arch": identity["arch"], "hardware": identity["hardware"],
+            "machine": identity["machine"], "build": identity["version"], "size": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(), "imageSha256": identity["imageSha256"],
+            "file": image.name, "untested": MARK in image.name})
+    if not builds:
+        fail(f"{directory} has no OTA images")
+    keys = [(b["arch"], b["hardware"], b["machine"]) for b in builds]
+    if len(set(keys)) != len(keys):
+        fail("two images are for the same board and machine")
+    write(directory / NAME, {
+        "format": FORMAT, "version": version, "released": released,
+        "notes": changelog_notes(changelog.read_text(), version), "builds": builds})
+
+
+def check(directory: Path, version: str, commit: str, machines: list[str]) -> None:
+    """The packaged files are the ones of this commit and these machines."""
+    sums = directory / "SHA256SUMS.txt"
+    if not sums.is_file():
+        fail(f"{directory} has no packaged files: run it without --confirm first")
+    listed = dict(reversed(line.split(maxsplit=1)) for line in sums.read_text().splitlines())
+    present = {p.name for p in directory.iterdir()} - {"SHA256SUMS.txt", "notes.md"}
+    if present != set(listed):
+        fail(f"{directory} doesn't have exactly the files of SHA256SUMS.txt")
+    for name, digest in listed.items():
+        if hashlib.sha256((directory / name).read_bytes()).hexdigest() != digest:
+            fail(f"{name} changed after it was packaged")
+    packaged = set()
+    for path in directory.glob("*-ota.identity.json"):
+        built = json.loads(path.read_text())["version"]
+        if built != f"{version}+{commit[:7]}":
+            fail(f"{path.name} is {built}, not this commit: package it again")
+        packaged.add(path.name.removesuffix("-ota.identity.json").removesuffix(MARK).split("--")[-1])
+    if packaged != set(machines):
+        fail(f"the packaged machines are {', '.join(sorted(packaged))}")
+
+
+def mark_tested(directory: Path, machine: str, display_name: str) -> None:
+    """Edits the downloaded texts of a release and prints 'old new' file names."""
+    tag = f"--{machine}{MARK}-"
+    sums = directory / "SHA256SUMS.txt"
+    names = [line.split(maxsplit=1)[1] for line in sums.read_text().splitlines()]
+    renamed = [name for name in names if tag in name]
+    if not renamed:
+        fail(f"that release has no {MARK[1:]} files for {machine}")
+    sums.write_text(sums.read_text().replace(tag, f"--{machine}-"))
+    if (directory / NAME).is_file():
+        document = json.loads((directory / NAME).read_text())
+        for build in document["builds"]:
+            if tag in build["file"]:
+                build["file"] = build["file"].replace(tag, f"--{machine}-")
+                build["untested"] = False
+        write(directory / NAME, document)
+        digest = hashlib.sha256((directory / NAME).read_bytes()).hexdigest()
+        sums.write_text(re.sub(rf"^\w+(?=  {re.escape(NAME)}$)", digest, sums.read_text(), flags=re.M))
+    notes = directory / "notes.md"
+    text = notes.read_text()
+    warning = re.search(r"\n*> \[!WARNING\]\n> \*\*UNTESTED: (.+?)\.\*\*.*\Z", text, re.S)
+    if warning:
+        left = [name for name in warning[1].split(", ") if name != display_name]
+        notes.write_text(text.replace(f"UNTESTED: {warning[1]}.", f"UNTESTED: {', '.join(left)}.")
+                         if left else text[:warning.start()] + "\n")
+    for name in renamed:
+        print(name, name.replace(tag, f"--{machine}-"))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    sub = commands.add_parser("make")
+    sub.add_argument("directory", type=Path)
+    sub.add_argument("version")
+    sub.add_argument("released")
+    sub.add_argument("changelog", type=Path)
+    sub = commands.add_parser("check")
+    sub.add_argument("directory", type=Path)
+    sub.add_argument("version")
+    sub.add_argument("commit")
+    sub.add_argument("machines", nargs="+")
+    sub = commands.add_parser("mark-tested")
+    sub.add_argument("directory", type=Path)
+    sub.add_argument("machine")
+    sub.add_argument("display_name")
+    args = vars(parser.parse_args())
+    {"make": make, "check": check, "mark-tested": mark_tested}[args.pop("command")](**args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

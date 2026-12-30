@@ -3,6 +3,12 @@
 Use this list to publish a firmware version. It assumes the
 [validation policy](../VALIDATION.md) and the [build guide](BUILD.md).
 
+Every version is a beta first. When it has proved itself, that same version, with
+the same number and the same files, becomes the finished one. Controllers with
+**Include beta versions** on are offered it as soon as it's published, and the others
+when it's finished. A beta with a problem is never finished: the fix is the next
+number.
+
 1. Start from the release commit on `main` with a clean tree, untracked files
    included.
 2. Set `VERSION` to the new `MAJOR.MINOR.PATCH`, higher than every published
@@ -12,7 +18,7 @@ Use this list to publish a firmware version. It assumes the
 3. Run `./scripts/dev validate --risk R3 --experimental-pairs`. It builds the
    development and the release image of every official pair, checks each
    against its size baseline, and builds the experimental pairs too, because
-   the release publishes the Linea Mini R.
+   the release publishes them.
 4. Run `./scripts/dev quality --experimental-pairs` on the same clean tree. It adds the full
    Cppcheck, dead-code and preview checks and is the only gate that fails on
    a size overrun. If its only failed check is `budget-verdict` and the
@@ -23,20 +29,20 @@ Use this list to publish a firmware version. It assumes the
 5. Complete the [manual test plan](MANUAL_TEST_PLAN.md) items that apply and
    record the HIL evidence, including one OTA update from the previous
    release.
-6. Push the release commit, then package every published machine. Without
-   `--confirm` the command only builds and packages, so you can inspect the
-   files first:
+6. Push the release commit, then package every machine:
 
    ```sh
    ./scripts/dev release --machine la-marzocco-linea-micra \
-     --machine rancilio-silvia-pro-x --machine la-marzocco-linea-mini-r
+     --machine la-marzocco-linea-mini --machine la-marzocco-linea-mini-r \
+     --machine rancilio-silvia-pro-x --machine rancilio-silvia-pro-x-reed
    ```
 
-   It refuses to run unless `main` is clean, untracked files included, and
+   It refuses to run unless the branch is clean, untracked files included, and
    matches its upstream, the tag does not exist yet, and `CHANGELOG.md` has
-   the version's entry. For each machine it makes a plain `--release` build
-   with the machine's compatible hardware, checks that the image reports
-   `VERSION+<commit>` with no `-dirty`, and writes to
+   the version's entry. The branch is `main`, or `release/X.Y` to
+   [fix a finished version](#fix-a-finished-version). For each machine it makes a
+   plain `--release` build with the machine's compatible hardware, checks that the
+   image reports `VERSION+<commit>` with no `-dirty`, and writes to
    `artifacts/release/vX.Y.Z/`:
 
    - `openbrewbyweight-X.Y.Z-<hardware>--<machine>-ota.bin`, the OTA image
@@ -46,20 +52,100 @@ Use this list to publish a firmware version. It assumes the
      [Which file do you need](INSTALL_RELEASE.md#which-file-do-you-need)),
      merged from the build's `flash_args` (bootloader, partition table,
      initial OTA metadata and application);
+   - `online-update.json`, the [file controllers read](#online-updatejson);
    - `SHA256SUMS.txt` for every file, and `notes.md` with the CHANGELOG entry
      and its links pinned to the tag.
 
-   Every release includes the Linea Mini R, but not the Linea Mini. Only the
-   machines in `TESTED_MACHINES` of `scripts/dev`, today the Linea Micra, ship
-   without a mark. Any other gets `-UNTESTED` after the machine in each file
+   Only the machines in `TESTED_MACHINES` of `scripts/dev`, today the Linea Micra,
+   ship without a mark. Any other gets `-UNTESTED` after the machine in each file
    name, as in `…--rancilio-silvia-pro-x-UNTESTED-ota.bin`, and `notes.md` ends
-   with a warning that names it. The command adds both by itself. Add a machine
-   to that list only after it has been validated on a real one.
+   with a warning that names it. The command adds both by itself.
 
    The matching `.elf` for crash analysis stays in
    `artifacts/firmware/<hardware>--<machine>/<ELF SHA>/`. Remote machine
    control ships only as a separately named, documented opt-in image, which
    this command never builds.
-7. Run the same command with `--confirm`. It rebuilds and repackages, creates
-   the annotated `vX.Y.Z` tag on the release commit, pushes the tag and
-   publishes the GitHub release, marked as the latest, with every file.
+7. Install the packaged `-ota.bin` on a real machine from **Admin → Firmware
+   update** and try it.
+8. Run the same command with `--confirm`. It doesn't build again: it checks that
+   the packaged files are complete, unchanged and from this commit, creates the
+   annotated `vX.Y.Z` tag on it, pushes the tag, and publishes those files as a
+   beta, which GitHub calls a prerelease.
+9. When the beta has proved itself, make it the finished version:
+
+   ```sh
+   ./scripts/dev release --promote X.Y.Z --confirm
+   ```
+
+   It uploads nothing. It refuses a withdrawn version, and one lower than the
+   current finished version.
+
+`--promote`, `--withdraw` and `--mark-tested` only say what they would change when
+`--confirm` is missing.
+
+## Withdraw a version that has a problem
+
+1. If it can cause harm with water, heat or the relay, tell people first to turn
+   off the machine.
+2. Stop offering it:
+
+   ```sh
+   ./scripts/dev release --withdraw X.Y.Z --confirm
+   ```
+
+   It removes `online-update.json` from the release and puts a warning on top of
+   its notes. If the version was finished, the previous finished one takes its
+   place. Its files stay, so the evidence isn't lost.
+3. Publish the fix with a higher number. Controllers that already have the bad
+   version are offered the fix like any other version, and never go back to a
+   lower number.
+4. Add the test that would have caught the problem.
+
+If online updates themselves stopped working, people install the fix
+[from a file](features/ota.md).
+
+## Fix a finished version
+
+When `main` already holds a newer beta, make the fix on a `release/X.Y` branch
+started from the tag of the finished version, raise `PATCH`, and release from that
+branch. The fix is also a beta first. Bring it to `main` too, or the next version
+will have the problem again.
+
+## When someone confirms an untested machine
+
+1. Add the machine to `TESTED_MACHINES` in `scripts/dev` and commit it. From then
+   on its new files don't say UNTESTED.
+2. Rename its files in a version that is already published:
+
+   ```sh
+   ./scripts/dev release --mark-tested <machine> --of X.Y.Z --confirm
+   ```
+
+   The images are never built again. Only their names, `online-update.json`,
+   `SHA256SUMS.txt` and the warning in the notes change.
+
+## online-update.json
+
+`scripts/internal/online-update` makes it from the packaged images, and
+[the controller](ARCHITECTURE.md#online-updates) reads it to learn that a version
+exists. It's one line of JSON, up to 12 KiB:
+
+| Field | Content |
+| --- | --- |
+| `format` | `1`. A controller ignores a file with another number |
+| `version` | `X.Y.Z` |
+| `released` | The day it was packaged, `YYYY-MM-DD` |
+| `notes` | Up to eight entries with a `title` and a `text`: the bold start and the first sentence of each entry of the version in `CHANGELOG.md` |
+| `builds` | One entry for each image: `arch`, `hardware` and `machine` as the image declares them, `build` with its `X.Y.Z+<commit>`, `size`, the file's `sha256`, the `imageSha256` that ESP-IDF reports for it, `file`, and `untested` |
+
+People read those notes in the Web UI before they update, so write the first
+sentence of each CHANGELOG entry to stand on its own.
+
+A version that changes the partition table, the bootloader settings or a
+compatibility revision needs a USB installation. The command then says so and leaves
+`online-update.json` out, so no controller is offered that version.
+
+The packaged images also carry the GitHub repository they are published in, taken
+from the git remote, and look for updates only there. Any other build has none. If
+you publish your own version of the project, your releases update from your
+repository.

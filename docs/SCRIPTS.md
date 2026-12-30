@@ -20,7 +20,10 @@ flash over USB.
 | Fuzz the input parsers | `./scripts/dev test fuzz [--seconds N] [TARGET ...]` |
 | Validate changes | `./scripts/dev validate` |
 | Check the README and the guide paragraphs you changed | `./scripts/check_writing.py` |
-| Package and publish a release | `./scripts/dev release --machine <machine> [--machine <machine> ...] [--confirm]` |
+| Package and publish a beta | `./scripts/dev release --machine <machine> [--machine <machine> ...] [--confirm]` |
+| Make a beta the finished version | `./scripts/dev release --promote X.Y.Z [--confirm]` |
+| Stop offering a version that has a problem | `./scripts/dev release --withdraw X.Y.Z [--confirm]` |
+| Drop UNTESTED from a machine's published files | `./scripts/dev release --mark-tested <machine> --of X.Y.Z [--confirm]` |
 
 Successful firmware builds automatically retain ELF/BIN pairs in
 `artifacts/firmware/<hardware>--<machine>/<ELF SHA>/`, including `build` without
@@ -31,9 +34,12 @@ At the end of every successful command that includes `build`, the terminal
 highlights the absolute build-output folder and the absolute `openbrewbyweight.bin`
 path ready for installation.
 
-`release` packages `VERSION` from a clean, pushed `main`; without `--confirm`
-it only builds and writes the files to `artifacts/release/vX.Y.Z/`. See the
-[release checklist](RELEASE.md).
+`release` packages `VERSION` from a clean, pushed `main` or `release/X.Y` branch.
+Without `--confirm` it only builds and writes the files to
+`artifacts/release/vX.Y.Z/`. With it, it builds nothing: it publishes those same
+files as a beta. `--promote`, `--withdraw` and `--mark-tested` change a published
+release and never build either, and without `--confirm` they only say what would
+change. See the [release checklist](RELEASE.md).
 
 ## Web UI sources
 

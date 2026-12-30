@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
@@ -400,6 +401,152 @@ release_text = (INTERNAL / "release").read_text()
 assert dev_module["TESTED_MACHINES"] == ("la-marzocco-linea-micra",), \
     "add a machine only after validating it on a real one"
 assert 'name+="-UNTESTED"' in release_text and "**UNTESTED: $untested.**" in release_text
+
+# A release is published as a beta and only from the files already tried. The
+# later actions never build: they run here against a fake GitHub.
+for args, message in ((("release", "--promote"), "use one of"),
+                      (("release", "--promote", "2.9"), "needs the X.Y.Z"),
+                      (("release", "--mark-tested", "la-marzocco-linea-mini"), "--of"),
+                      (("release", "--promote", "2.9.0", "--withdraw", "2.9.0"), "use one of")):
+    refused = run(*args)
+    assert refused.returncode != 0 and message in refused.stdout + refused.stderr, refused
+assert "--prerelease \\\n" in release_text and "--verify-tag --latest" not in release_text
+with tempfile.TemporaryDirectory(prefix="ai_temp_release_", dir=ROOT / "temp") as temporary:
+    base = Path(temporary)
+    files = base / "files"
+    files.mkdir()
+    online = str(INTERNAL / "online-update")
+    mini, mini_r = "la-marzocco-linea-mini", "la-marzocco-linea-mini-r"
+    for machine in (mini, mini_r):
+        stem = f"openbrewbyweight-2.9.0-hw--{machine}-UNTESTED-ota"
+        (files / f"{stem}.bin").write_bytes(machine.encode())
+        (files / f"{stem}.identity.json").write_text(json.dumps({
+            "arch": "n16r8", "hardware": "hw-r1", "machine": f"{machine}-r1",
+            "version": "2.9.0+0123456", "sizeBytes": len(machine), "imageSha256": "0" * 64}))
+    changelog = base / "CHANGELOG.md"
+    changelog.write_text("# Changelog\n\n## 2.9.0 — 2027-01-12\n\n- **New `thing`:** it's [here](x.md)\n"
+                         "  now. More text.\n  - A detail.\n- Second, plain.\n\n## 2.8.2 — x\n\n- Old\n")
+
+    def online_update(*args):
+        return subprocess.run([online, *map(str, args)], text=True, capture_output=True)
+
+    def write_sums():
+        (files / "SHA256SUMS.txt").write_text("".join(
+            f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
+            for p in sorted(files.iterdir()) if p.suffix in (".bin", ".json")))
+
+    made = online_update("make", files, "2.9.0", "2027-01-12", changelog)
+    assert made.returncode == 0, made
+    document = json.loads((files / "online-update.json").read_text())
+    assert document["notes"] == [{"title": "New thing", "text": "it's here now."},
+                                 {"title": "", "text": "Second, plain."}], document["notes"]
+    assert [(b["machine"], b["untested"]) for b in document["builds"]] == [
+        (f"{mini}-r1", True), (f"{mini_r}-r1", True)], document["builds"]
+    assert all(b["sha256"] == hashlib.sha256((files / b["file"]).read_bytes()).hexdigest()
+               for b in document["builds"])
+    write_sums()
+    commit = "0123456789"
+    assert online_update("check", files, "2.9.0", commit, mini, mini_r).returncode == 0
+    for args, message in (((("2.9.0", "ffff"), (mini, mini_r)), "not this commit"),
+                          ((("2.9.0", commit), (mini,)), "packaged machines are")):
+        refused = online_update("check", files, *args[0], *args[1])
+        assert refused.returncode != 0 and message in refused.stderr, refused
+    image = next(files.glob("*mini-r*.bin"))
+    original = image.read_bytes()
+    image.write_bytes(b"changed")
+    refused = online_update("check", files, "2.9.0", commit, mini, mini_r)
+    assert refused.returncode != 0 and "changed after" in refused.stderr, refused
+    image.write_bytes(original)
+
+    # The fake GitHub answers from a file and records what it's asked to change.
+    warning = "\n> [!WARNING]\n> **UNTESTED: La Marzocco Linea Mini, La Marzocco Linea Mini R.** The files\n> x.\n"
+    (base / "bin").mkdir()
+    fake = base / "bin/gh"
+    fake.write_text("""#!/usr/bin/env bash
+set -euo pipefail
+case "$1 $2" in
+  "release view") jq -c --arg t "$3" '.[$t]' "$FAKE/state.json" ;;
+  "release list") jq -r 'to_entries[] | select(.value.isPrerelease | not) | .key' "$FAKE/state.json" ;;
+  "release download")
+    while [[ $# -gt 0 ]]; do
+      case "$1" in --dir) dir="$2" ;; --pattern) cp "$FAKE/files/$2" "$dir/" ;; esac
+      shift
+    done ;;
+  "release upload") echo "$*" | sed -E 's#/[^ ]*/##g' >>"$FAKE/log"; cp "${@: -1}" "$FAKE/uploaded.json" ;;
+  *)
+    echo "$*" | sed -E 's#/tmp[^ ]*/|/var[^ ]*/##g' >>"$FAKE/log"
+    [[ "$*" != *"--notes-file -"* ]] || cat >"$FAKE/notes" ;;
+esac
+""")
+    fake.chmod(0o755)
+    repo = base / "repo"
+    subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True)
+    for path in ("scripts/internal/release", "scripts/internal/online-update",
+                 "scripts/openbrewbyweight_idf.sh", f"config/machines/{mini}.json"):
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).symlink_to(ROOT / path)
+    # The script finds its own folder, so it must be a real file here.
+    (repo / "scripts/internal/release").unlink()
+    (repo / "scripts/internal/release").write_text(release_text)
+    (repo / "scripts/internal/release").chmod(0o755)
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    subprocess.run([*git, "remote", "add", "origin", "https://github.com/o/r.git"], check=True)
+    subprocess.run([*git, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+    subprocess.run([*git, "branch", "-q", "--set-upstream-to=origin/main"], check=True)
+
+    def release(*args, tested=mini):
+        (base / "log").write_text("")
+        done = subprocess.run([str(repo / "scripts/internal/release"), *args], text=True,
+                              capture_output=True, env={
+                                  **os.environ, "PATH": f"{base / 'bin'}:{os.environ['PATH']}",
+                                  "FAKE": str(base), "OPENBREWBYWEIGHT_TESTED_MACHINES": tested})
+        return done, (base / "log").read_text().splitlines()
+
+    def published(beta, offered=True):
+        assets = [{"name": p.name, "apiUrl": f"api/{i}"} for i, p in enumerate(sorted(files.iterdir()))
+                  if offered or p.name != "online-update.json"]
+        return {"isPrerelease": beta, "assets": assets, "body": "Notes\n" + warning}
+
+    def state(**tags):
+        (base / "state.json").write_text(json.dumps(
+            {f"v{tag[1:].replace('_', '.')}": value for tag, value in tags.items()}))
+
+    state(v2_10_0=published(True), v2_9_0=published(False), v2_8_2=published(False, False))
+    done, log = release("--promote", "2.10.0")
+    assert done.returncode == 0 and not log and "Nothing changed" in done.stdout, (done, log)
+    done, log = release("--promote", "2.10.0", "--confirm")
+    assert log == ["release edit v2.10.0 -R o/r --prerelease=false --latest"], (done, log)
+    # A finished or withdrawn version, and one older than the finished one.
+    assert release("--promote", "2.9.0", "--confirm")[0].returncode == 1
+    state(v2_10_0=published(True, False), v2_9_0=published(False))
+    assert release("--promote", "2.10.0", "--confirm")[0].returncode == 1
+    state(v2_10_0=published(False), v2_9_0=published(True))
+    done, log = release("--promote", "2.9.0", "--confirm")
+    assert done.returncode == 1 and not log and "older than" in done.stderr, (done, log)
+
+    # Withdrawing a beta only stops offering it; a finished one gives way too.
+    state(v2_10_0=published(True), v2_9_0=published(False))
+    done, log = release("--withdraw", "2.10.0", "--confirm")
+    assert log == ["release delete-asset v2.10.0 online-update.json -R o/r --yes",
+                   "release edit v2.10.0 -R o/r --notes-file -"], (done, log)
+    assert "**Withdrawn.**" in (base / "notes").read_text()
+    state(v2_10_0=published(False), v2_9_0=published(False), v2_8_2=published(False, False))
+    done, log = release("--withdraw", "2.10.0", "--confirm")
+    assert log[1:3] == ["release edit v2.9.0 -R o/r --latest",
+                        "release edit v2.10.0 -R o/r --prerelease"], (done, log)
+
+    # The Linea Mini loses the mark; the Mini R, whose name starts the same, keeps it.
+    state(v2_9_0=published(True))
+    assert release("--mark-tested", mini, "--of", "2.9.0", "--confirm", tested="other")[0].returncode == 1
+    done, log = release("--mark-tested", mini, "--of", "2.9.0", "--confirm")
+    assert done.returncode == 0, done
+    renamed = [line.split("name=")[1].split()[0] for line in log if "PATCH" in line]
+    assert renamed == [f"openbrewbyweight-2.9.0-hw--{mini}-ota{end}" for end in (".bin", ".identity.json")], log
+    after = json.loads((base / "uploaded.json").read_text())
+    assert {b["machine"]: (b["untested"], "UNTESTED" in b["file"]) for b in after["builds"]} == {
+        f"{mini}-r1": (False, False), f"{mini_r}-r1": (True, True)}, after
+    assert {b["sha256"] for b in after["builds"]} == {b["sha256"] for b in document["builds"]}
 
 # Parallel-agent hardening: gates must name changed paths outside an explicit
 # scope instead of silently classifying only what was passed.

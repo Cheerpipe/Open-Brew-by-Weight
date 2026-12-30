@@ -362,8 +362,8 @@ diagram for them, and nobody knows yet if their paddle behaves exactly like the 
 Micra's. If you try one you do it at your own risk, and reports of what you find are
 welcome.
 
-Each release has the Linea Mini R firmware ready to download, with **UNTESTED** in the
-file name. For the Linea Mini you have to build it yourself.
+Each release has the firmware for both ready to download, with **UNTESTED** in the
+file name. Releases up to 2.8.2 don't have the Linea Mini.
 
 ### What happens to my Linea Micra when the internet is down?
 

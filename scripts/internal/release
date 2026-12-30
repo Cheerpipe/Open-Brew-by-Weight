@@ -8,6 +8,8 @@ cd "$ROOT"
 source scripts/openbrewbyweight_idf.sh
 
 confirm=0
+action=package
+version=""
 machines=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -20,6 +22,23 @@ while [[ $# -gt 0 ]]; do
       machines+=("$2")
       shift
       ;;
+    --promote | --withdraw | --mark-tested)
+      [[ "$action" == package && $# -ge 2 ]] || {
+        echo "use one of --promote X.Y.Z, --withdraw X.Y.Z or --mark-tested ID" >&2
+        exit 2
+      }
+      action="${1#--}"
+      if [[ "$action" == mark-tested ]]; then machines+=("$2"); else version="$2"; fi
+      shift
+      ;;
+    --of)
+      [[ $# -ge 2 ]] || {
+        echo '--of needs the X.Y.Z of a published version' >&2
+        exit 2
+      }
+      version="$2"
+      shift
+      ;;
     *)
       echo "unknown release option: $1" >&2
       exit 2
@@ -27,8 +46,12 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
-[[ ${#machines[@]} -gt 0 ]] || {
+[[ ${#machines[@]} -gt 0 || "$action" =~ ^(promote|withdraw)$ ]] || {
   echo 'release needs at least one --machine ID' >&2
+  exit 2
+}
+[[ "$action" == package && -z "$version" || "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+  echo "release needs the X.Y.Z of a published version (--mark-tested takes it from --of)" >&2
   exit 2
 }
 
@@ -38,24 +61,118 @@ done
   exit 2
 }
 
-version="$(tr -d '[:space:]' <VERSION)"
-tag="v$version"
-upstream="$(git rev-parse --abbrev-ref --symbolic-full-name 'main@{upstream}')"
+branch="$(git branch --show-current)"
+upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null ||
+  git rev-parse --abbrev-ref --symbolic-full-name 'main@{upstream}')"
 remote="${upstream%%/*}"
 repo="$(git remote get-url "$remote" | sed -E 's#^(https://github.com/|git@github.com:)##; s#\.git$##')"
+manifest=scripts/internal/online-update
+
+# Both Silvia Pro X builds share a display name.
+display_name() {
+  jq -r .display_name "config/machines/$1.json" | tr -d '\n'
+  [[ "$1" != *-reed ]] || printf ' with a reed switch'
+}
+
+# Every version is published as a beta, which GitHub calls a prerelease. These
+# actions change a published one without building or uploading an image.
+if [[ "$action" != package ]]; then
+  tag="v$version"
+  state="$(gh release view "$tag" -R "$repo" --json isPrerelease,assets,body)"
+  beta="$(jq -r .isPrerelease <<<"$state")"
+  offered="$(jq -r 'any(.assets[]; .name == "online-update.json")' <<<"$state")"
+  # The finished versions, lowest first.
+  finished="$(gh release list -R "$repo" --exclude-drafts --exclude-pre-releases --limit 100 \
+    --json tagName --jq '.[].tagName' | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' | sort -V)"
+fi
+case "$action" in
+  promote)
+    [[ "$beta" == true && "$offered" == true ]] || {
+      echo "$tag is not a beta that controllers can install: it's finished or withdrawn" >&2
+      exit 1
+    }
+    [[ "$(printf '%s\n' "$finished" "$version" | sort -V | tail -1)" == "$version" ]] || {
+      echo "$tag is older than the finished version, $(tail -1 <<<"$finished")" >&2
+      exit 1
+    }
+    echo "$tag becomes the finished version, with the same files."
+    [[ "$confirm" == 1 ]] || {
+      echo 'Nothing changed. Re-run with --confirm.'
+      exit 0
+    }
+    gh release edit "$tag" -R "$repo" --prerelease=false --latest
+    exit 0
+    ;;
+  withdraw)
+    previous="$(grep -vxF "$version" <<<"$finished" | sort -V | awk -v v="$version" '
+      function key(x, p) { split(x, p, "."); return p[1] * 1e10 + p[2] * 1e5 + p[3] }
+      key($0) < key(v) { last = $0 } END { print last }')"
+    [[ "$beta" == true || -n "$previous" ]] || {
+      echo "there is no earlier finished version to go back to" >&2
+      exit 1
+    }
+    echo "$tag stops being offered to controllers and gets a warning in its notes."
+    [[ "$beta" == true ]] || echo "v$previous becomes the finished version again."
+    [[ "$confirm" == 1 ]] || {
+      echo 'Nothing changed. Re-run with --confirm.'
+      exit 0
+    }
+    [[ "$offered" != true ]] || gh release delete-asset "$tag" online-update.json -R "$repo" --yes
+    if [[ "$beta" != true ]]; then
+      gh release edit "v$previous" -R "$repo" --latest
+      gh release edit "$tag" -R "$repo" --prerelease
+    fi
+    body="$(jq -r .body <<<"$state")"
+    [[ "$body" == *"**Withdrawn.**"* ]] || printf '%s\n\n%s\n' "> [!CAUTION]
+> **Withdrawn.** This version has a problem, so don't install it." "$body" |
+      gh release edit "$tag" -R "$repo" --notes-file -
+    exit 0
+    ;;
+  mark-tested)
+    machine="${machines[0]}"
+    [[ " $OPENBREWBYWEIGHT_TESTED_MACHINES " == *" $machine "* ]] || {
+      echo "add $machine to TESTED_MACHINES in scripts/dev first" >&2
+      exit 1
+    }
+    out="$(mktemp -d "${TMPDIR:-/tmp}/openbrewbyweight-tested.XXXXXX")"
+    trap 'rm -rf "$out"' EXIT
+    files=(--pattern SHA256SUMS.txt)
+    [[ "$offered" != true ]] || files+=(--pattern online-update.json)
+    gh release download "$tag" -R "$repo" --dir "$out" "${files[@]}"
+    jq -r .body <<<"$state" >"$out/notes.md"
+    renames="$("$manifest" mark-tested "$out" "$machine" "$(display_name "$machine")")"
+    echo "$renames"
+    [[ "$confirm" == 1 ]] || {
+      echo "Those files of $tag lose UNTESTED. Nothing changed. Re-run with --confirm."
+      exit 0
+    }
+    while read -r old new; do
+      asset="$(jq -r --arg name "$old" '.assets[] | select(.name == $name) | .apiUrl' <<<"$state")"
+      gh api -X PATCH "$asset" -f "name=$new" --silent
+    done <<<"$renames"
+    uploads=("$out/SHA256SUMS.txt")
+    [[ "$offered" != true ]] || uploads+=("$out/online-update.json")
+    gh release upload "$tag" -R "$repo" --clobber "${uploads[@]}"
+    gh release edit "$tag" -R "$repo" --notes-file "$out/notes.md"
+    exit 0
+    ;;
+esac
+
+version="$(tr -d '[:space:]' <VERSION)"
+tag="v$version"
 head="$(git rev-parse HEAD)"
 
-[[ "$(git branch --show-current)" == main ]] || {
-  echo 'release runs on main' >&2
+[[ "$branch" == main || "$branch" == "release/${version%.*}" ]] || {
+  echo "release runs on main, or on release/${version%.*} to fix that version" >&2
   exit 1
 }
 [[ -z "$(git status --porcelain)" ]] || {
   echo 'the working tree must be clean, untracked files included' >&2
   exit 1
 }
-git fetch -q "$remote" main --tags
+git fetch -q "$remote" "$branch" --tags
 [[ "$head" == "$(git rev-parse "$upstream")" ]] || {
-  echo "main must match $upstream: push it first" >&2
+  echo "$branch must match $upstream: push it first" >&2
   exit 1
 }
 ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || {
@@ -67,8 +184,20 @@ grep -q "^## $version " CHANGELOG.md || {
   exit 1
 }
 
-obbw_idf_source >/dev/null
 out="artifacts/release/$tag"
+if [[ "$confirm" == 1 ]]; then
+  # The files people get are the ones already tried, never a new build.
+  "$manifest" check "$out" "$version" "$head" "${machines[@]}"
+  git tag -a "$tag" -m "Open Brew by Weight $version" "$head"
+  git push -q "$remote" "refs/tags/$tag"
+  files=("$out"/openbrewbyweight-* "$out/SHA256SUMS.txt")
+  [[ ! -f "$out/online-update.json" ]] || files+=("$out/online-update.json")
+  gh release create "$tag" -R "$repo" --verify-tag --prerelease \
+    --title "Open Brew by Weight $version" --notes-file "$out/notes.md" "${files[@]}"
+  exit 0
+fi
+
+obbw_idf_source >/dev/null
 rm -rf "$out"
 mkdir -p "$out"
 untested=""
@@ -80,7 +209,9 @@ for machine in "${machines[@]}"; do
     exit 1
   }
   variant="$hardware--$machine"
-  ./scripts/dev build --release --hardware "$hardware" --machine "$machine"
+  # Only these builds look for updates, in the repository that publishes them.
+  OPENBREWBYWEIGHT_UPDATE_REPOSITORY="$repo" \
+    ./scripts/dev build --release --hardware "$hardware" --machine "$machine"
   build="build-idf/$variant"
   identity=""
   for dir in artifacts/firmware/"$variant"/*/; do
@@ -98,14 +229,26 @@ for machine in "${machines[@]}"; do
   name="$out/openbrewbyweight-$version-$variant"
   if [[ " $OPENBREWBYWEIGHT_TESTED_MACHINES " != *" $machine "* ]]; then
     name+="-UNTESTED"
-    untested+="${untested:+, }$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["display_name"])' \
-      "config/machines/$machine.json")"
+    untested+="${untested:+, }$(display_name "$machine")"
   fi
   cp "$build/openbrewbyweight.bin" "$name-ota.bin"
   cp "$identity" "$name-ota.identity.json"
   (cd "$build" && esptool --chip esp32s3 merge-bin --output "$ROOT/$name-full.bin" @flash_args >/dev/null)
 done
-(cd "$out" && shasum -a 256 openbrewbyweight-* >SHA256SUMS.txt)
+# A different partition table, bootloader or compatibility revision needs USB, so
+# that version isn't offered online. ONLINE_BASE has what every controller runs.
+ONLINE_BASE=v2.8.2
+boot_settings() { grep -E '^(# )?CONFIG_(BOOTLOADER|PARTITION_TABLE|ESPTOOLPY)_' | sort; }
+revisions="$(jq -r .compatibility_revision config/hardware/*.json config/machines/*.json | sort -u)"
+if [[ "$revisions" == 1 ]] &&
+  git diff --quiet "$ONLINE_BASE" HEAD -- idf/partitions-n16r8.csv &&
+  cmp -s <(git show "$ONLINE_BASE:idf/sdkconfig.defaults" "$ONLINE_BASE:idf/sdkconfig.defaults.n16r8" | boot_settings) \
+    <(cat idf/sdkconfig.defaults idf/sdkconfig.defaults.n16r8 | boot_settings); then
+  "$manifest" make "$out" "$version" "$(date +%Y-%m-%d)" CHANGELOG.md
+else
+  echo "The partition table, the bootloader or a compatibility revision changed: $tag will NOT be offered online." >&2
+fi
+(cd "$out" && shasum -a 256 ./*.bin ./*.json | sed 's#  \./#  #' >SHA256SUMS.txt)
 
 base="https://github.com/$repo/blob/$tag/"
 {
@@ -123,11 +266,4 @@ EOF
 } >"$out/notes.md"
 
 ls -1 "$out"
-if [[ "$confirm" != 1 ]]; then
-  echo "Dry run: files are in $out. Re-run with --confirm to tag $tag and publish it to $repo."
-  exit 0
-fi
-git tag -a "$tag" -m "Open Brew by Weight $version" "$head"
-git push -q "$remote" "refs/tags/$tag"
-gh release create "$tag" -R "$repo" --verify-tag --latest --title "Open Brew by Weight $version" \
-  --notes-file "$out/notes.md" "$out"/openbrewbyweight-* "$out/SHA256SUMS.txt"
+echo "Files are in $out. Try them, then re-run with --confirm to tag $tag and publish these same files to $repo as a beta."

@@ -92,11 +92,11 @@ identity, and the project's author has neither machine to test them on. They
 may not work, and no support is offered beyond the Linea Micra. If you try one, you do so at your own risk;
 reports of what you find are welcome.
 
-You can download the Linea Mini R firmware ready-made from the
-[releases page](https://github.com/Cheerpipe/Open-Brew-by-Weight/releases). Its
+You can download the firmware for both ready-made from the
+[releases page](https://github.com/Cheerpipe/Open-Brew-by-Weight/releases). Their
 files have **UNTESTED** in their name, and
-[Install a ready-made release](INSTALL_RELEASE.md) explains how to use them. For the
-Linea Mini you have to build it yourself.
+[Install a ready-made release](INSTALL_RELEASE.md) explains how to use them. Releases
+up to 2.8.2 don't have the Linea Mini.
 
 Both use the same ESP32-S3 Relay X1 controller as the Micra. Build and install
 over USB in one command, replacing the port with your controller's:
