@@ -4,12 +4,18 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
-## Unreleased
+## 2.8.0 — 2026-12-30
 
-- **Rinse and turn off with the paddle:** on a La Marzocco with a paddle, flick it
-  twice in a row to run a Quick rinse and then turn the machine off. It's off until
-  you turn on **Double flick to rinse and turn the Micra off** in Quick rinse. See
-  [Rinse and turn the machine off](docs/settings/quick-rinse.md#rinse-and-turn-the-machine-off).
+- **Finish your last rinse and turn the machine off with the paddle:** flick the
+  paddle once for a normal rinse, or twice in a row for the last one of the day. The
+  rinse runs to its end, and then the machine goes to standby.
+  - It works on La Marzocco machines with a paddle and a connected La Marzocco
+    account. So far it has been tested only on a Linea Micra.
+  - It's off until you turn it on. Go to **Settings → Shared settings → Quick rinse**
+    and turn on **Double flick to rinse and turn the Micra off**. Quick rinse has to be
+    on too, and it starts off on the Linea Mini and Mini R.
+  - Changed your mind? Flick the paddle once more and the machine stays on. See
+    [Rinse and turn the machine off](docs/settings/quick-rinse.md#rinse-and-turn-the-machine-off).
 
 ## 2.7.0 — 2026-12-28
 
