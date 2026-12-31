@@ -71,6 +71,25 @@ come from a `--development` build. Never assume console output from a release
 image; the GPIO4 console jumper is the only other route (see
 [USB console jumper](docs/HARDWARE.md#usb-console-jumper)).
 
+## Publishing a release
+
+Never publish a version nobody has tried, not even as a beta. Passing gates
+don't count as trying it, and neither does a `build ota` image, which is another
+file. The order is always:
+
+1. Package it with `./scripts/dev release --machine …` and stop there.
+2. The owner installs that same file with `./scripts/dev ota --release X.Y.Z …`
+   and tries it on their machine.
+3. The owner says, after step 2 and in their own words, that they tried this
+   version and that you should publish it. A request to publish made before
+   that isn't enough: package it, give them the install command and wait.
+4. Only then run the same `release` command with `--tested --confirm`. A change
+   to the firmware after step 2 starts the order again.
+
+Never pass `--tested` on your own judgment, write the `.installed` record by
+hand, or publish with `gh` directly. `--promote` also needs the owner to say
+that the published version works.
+
 ## Field diagnostics are web-only
 
 Production units are installed inside the espresso machine and have no USB

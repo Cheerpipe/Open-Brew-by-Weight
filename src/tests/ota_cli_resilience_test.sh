@@ -347,6 +347,16 @@ for scenario in same-boot wrong-binary pending confirmed legacy; do
   check test "$OBBW_OTA_BOOT_RESULT" = "$result"
 done
 
+# Only a packaged release leaves proof that it started, beside its folder.
+release_root="$(mktemp -d "${TMPDIR:-/tmp}/openbrewbyweight-ota-cli-release.XXXXXX")"
+trap 'rm -rf "$release_root"; rm -f "$body_file" "$image_file" "$chunk_file" "$session_file" "$output_file"' EXIT
+obbw_ota_note_installed
+check test ! -e "$(dirname -- "$image_file").installed"
+mkdir -p "$release_root/artifacts/release/v1.2.3"
+OBBW_OTA_IMAGE="$release_root/artifacts/release/v1.2.3/x-ota.bin"
+obbw_ota_note_installed
+check test "$(cat "$release_root/artifacts/release/v1.2.3.installed")" = "$OBBW_OTA_IMAGE_SHA256"
+
 if (( failures != 0 )); then
   exit 1
 fi

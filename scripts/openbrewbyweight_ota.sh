@@ -392,6 +392,13 @@ obbw_ota_boot_result() {
   fi
 }
 
+# `release --confirm` publishes a packaged version only when one of its images,
+# byte for byte, has started on a controller.
+obbw_ota_note_installed() {
+  [[ "$OBBW_OTA_IMAGE" != */artifacts/release/v*/* ]] ||
+      printf '%s\n' "$OBBW_OTA_IMAGE_SHA256" > "$(dirname -- "$OBBW_OTA_IMAGE").installed"
+}
+
 obbw_ota_cleanup() {
   rm -f "${OBBW_OTA_CURL_CONFIG:-}" "${OBBW_OTA_BODY_FILE:-}" "${OBBW_OTA_SESSION_BODY:-}" "${OBBW_OTA_CHUNK_FILE:-}"
 }
@@ -539,7 +546,10 @@ obbw_ota_run() {
       if obbw_ota_status_quiet; then
         obbw_ota_boot_result
         case "$OBBW_OTA_BOOT_RESULT" in
-          confirmed) echo 'OTA confirmed by the rebooted firmware.'; return 0 ;;
+          confirmed)
+            obbw_ota_note_installed
+            echo 'OTA confirmed by the rebooted firmware.'
+            return 0 ;;
           different-image)
             echo 'The controller booted another image; the requested update was not confirmed.' >&2
             return 1 ;;

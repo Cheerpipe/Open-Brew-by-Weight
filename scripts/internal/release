@@ -8,12 +8,14 @@ cd "$ROOT"
 source scripts/openbrewbyweight_idf.sh
 
 confirm=0
+tested=0
 action=package
 version=""
 machines=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --confirm) confirm=1 ;;
+    --tested) tested=1 ;;
     --machine)
       [[ $# -ge 2 ]] || {
         echo '--machine needs an ID' >&2
@@ -48,6 +50,10 @@ while [[ $# -gt 0 ]]; do
 done
 [[ ${#machines[@]} -gt 0 || "$action" =~ ^(promote|withdraw)$ ]] || {
   echo 'release needs at least one --machine ID' >&2
+  exit 2
+}
+[[ "$action" != package || "$confirm" == "$tested" ]] || {
+  echo 'publishing takes --tested --confirm, only after the owner tried this version and said so' >&2
   exit 2
 }
 [[ "$action" == package && -z "$version" || "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
@@ -193,6 +199,11 @@ out="artifacts/release/$tag"
 if [[ "$confirm" == 1 ]]; then
   # The files people get are the ones already tried, never a new build.
   "$manifest" check "$out" "$version" "$head" "${machines[@]}"
+  installed="$(cat "$out.installed" 2>/dev/null || true)"
+  [[ "$installed" =~ ^[0-9a-f]{64}$ && "$(shasum -a 256 "$out"/*-ota.bin)" == *"$installed"* ]] || {
+    echo "nobody has installed these files: run ./scripts/dev ota --release $version and try it first" >&2
+    exit 1
+  }
   [[ -n "$tagged" ]] || git tag -a "$tag" -m "Open Brew by Weight $version" "$head"
   git push -q "$remote" "refs/tags/$tag"
   files=("$out"/openbrewbyweight-* "$out/SHA256SUMS.txt")
@@ -276,4 +287,4 @@ EOF
 } >"$out/notes.md"
 
 ls -1 "$out"
-echo "Files are in $out. Try them, then re-run with --confirm to tag $tag and publish these same files to $repo as a beta."
+echo "Files are in $out. Install them with ./scripts/dev ota --release $version and try them. Then re-run with --tested --confirm to tag $tag and publish these same files to $repo as a beta."

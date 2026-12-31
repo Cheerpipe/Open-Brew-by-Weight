@@ -601,7 +601,9 @@ def packaged_image(args: list[str]) -> list[str]:
     stem = f"artifacts/release/v{version}/openbrewbyweight-{version}-{hardware}--{machine}"
     for name in (f"{stem}-ota.bin", f"{stem}-UNTESTED-ota.bin"):
         if (ROOT / name).is_file():
-            return [*args, "--image", str(ROOT / name)]
+            # Only a confirmed start lets `release` publish it.
+            wait = [] if "--wait-for-confirmation" in args else ["--wait-for-confirmation"]
+            return [*args, *wait, "--image", str(ROOT / name)]
     raise ValueError(f"{stem}-ota.bin does not exist; package it first with ./scripts/dev release")
 
 
@@ -665,9 +667,10 @@ commands:
   budget update --from RUN_ID
                              raise only the budgets that run exceeded; no rebuild
   profiles                   list exact profile IDs and compatibility
-  release --machine ID [--machine ID ...] [--confirm]
-                             build and package VERSION for each machine; --confirm
-                             tags it and publishes those same files as a beta
+  release --machine ID [--machine ID ...] [--tested --confirm]
+                             build and package VERSION for each machine; once you
+                             installed it with ota --release and tried it,
+                             --tested --confirm publishes those files as a beta
   release --promote X.Y.Z | --withdraw X.Y.Z | --mark-tested ID --of X.Y.Z [--confirm]
                              make a beta the finished version, stop offering a bad
                              version, or drop UNTESTED from one machine's files

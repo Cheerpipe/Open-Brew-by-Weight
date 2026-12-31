@@ -58,18 +58,22 @@ number.
      and its links pinned to the tag.
 
    Only the machines in `TESTED_MACHINES` of `scripts/dev`, today the Linea Micra
-   and the Linea Mini R, ship without a mark. Any other gets `-UNTESTED` after the machine in each file
-   name, as in `…--rancilio-silvia-pro-x-UNTESTED-ota.bin`, and `notes.md` ends
+   and the Linea Mini R, ship without a mark. Any other gets `-UNTESTED` after the
+   machine in each file name, as in `…--rancilio-silvia-pro-x-UNTESTED-ota.bin`, and `notes.md` ends
    with a warning that names it. The command adds both by itself.
 
    The matching `.elf` for crash analysis stays in
    `artifacts/firmware/<hardware>--<machine>/<ELF SHA>/`. Remote machine
    control ships only as a separately named, documented opt-in image, which
    this command never builds.
-7. Install the packaged `-ota.bin` on a real machine and try it, from **Admin →
-   Firmware update** or with
-   [`./scripts/dev ota --release X.Y.Z`](features/ota.md#command-line-cli).
-8. Run the same command with `--confirm`. It doesn't build again: it checks that
+7. Install the packaged image on a real machine with
+   [`./scripts/dev ota --release X.Y.Z`](features/ota.md#command-line-cli) and try it.
+   Pull a few shots by weight. When the controller confirms that it started, the command
+   writes that image's SHA-256 to `artifacts/release/vX.Y.Z.installed`.
+8. Run the command of step 6 again with `--tested --confirm`. `--tested` is your word that
+   you tried this version. It refuses to publish if none of the packaged images is the
+   one in that record, so packaging again means installing again. It doesn't build
+   again: it checks that
    the packaged files are complete, unchanged and from this commit, creates the
    annotated `vX.Y.Z` tag on it, pushes the tag, and publishes those files as a
    beta, which GitHub calls a prerelease. If it stops halfway, run it again: it goes on
@@ -86,6 +90,10 @@ number.
 
 `--promote`, `--withdraw` and `--mark-tested` only say what they would change when
 `--confirm` is missing.
+
+Your controller already has the new version when you publish it, so it never downloads that
+one from GitHub. To try the download itself, go back to the previous version over USB with
+its `-full.bin`, which erases your settings, and then update from the Web UI.
 
 ## Withdraw a version that has a problem
 

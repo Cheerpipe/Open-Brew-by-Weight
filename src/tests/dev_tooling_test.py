@@ -202,7 +202,7 @@ with tempfile.TemporaryDirectory() as packaged_root:
         for machine, package in (("micra", "micra-ota"), ("mini-r", "mini-r-UNTESTED-ota")):
             child = captured_firmware("ota", "--confirm", "--release", "2.9.0", "--hardware",
                                       "relay", f"--machine={machine}")["steps"][0][1]
-            assert child[-2:] == ["--image", str(
+            assert child[-3:] == ["--wait-for-confirmation", "--image", str(
                 packages / f"openbrewbyweight-2.9.0-relay--{package}.bin")], child
             assert "--release" not in child
         for extra in (("2.9.0", "--machine", "mini"), ("2.9.0", "--machine", "silvia"),
@@ -602,8 +602,20 @@ esac
     assert online_update("make", package, "2.9.0", "2027-01-12", changelog).returncode == 0
     write_sums(package)
     (package / "notes.md").write_text("Notes\n")
-    publish = ("--machine", mini, "--machine", mini_r, "--confirm")
+    publish = ("--machine", mini, "--machine", mini_r, "--tested", "--confirm")
     state(v2_8_2=published(False, False))
+    # Nothing leaves before the owner says it's tested and that very file has started
+    # on a controller: another build of the same version doesn't count.
+    installed = package.with_name("v2.9.0.installed")
+    for args in (publish[:-1], (*publish[:-2], "--confirm")):
+        done, log = release(*args)
+        assert done.returncode == 2 and not log and "--tested --confirm" in done.stderr, (done, log)
+    for digest in (None, "", "0" * 64):
+        if digest is not None:
+            installed.write_text(digest + "\n")
+        done, log = release(*publish)
+        assert done.returncode == 1 and not log and "nobody has installed" in done.stderr, (done, log)
+    installed.write_text(hashlib.sha256(next(package.glob("*-ota.bin")).read_bytes()).hexdigest() + "\n")
     (base / "fail").write_text("release create")
     done, log = release(*publish)
     assert done.returncode != 0 and log == ["git push -q origin refs/tags/v2.9.0"], (done, log)
