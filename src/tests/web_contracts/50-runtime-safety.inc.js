@@ -224,7 +224,7 @@ if (network.includes('page == StatusPage::Diagnostic')) {
     'weightUpdateIntervalMs', 'maxPacketGapMs',
     'loopMaxGapMs', 'reedOn', 'controlSource', 'controlState', 'taskWatchdogReady',
     'compileFlags', 'remoteMachineControl', 'hardwareProfile', 'machineProfile',
-    'machineBrand', 'machineModel', 'serial', 'io4',
+    'machineBrand', 'machineModel', 'release', 'idf', 'optimization', 'serial', 'io4',
     'crashCount', 'resetHistory', 'supportedCommands', 'guards'
   ]) {
     if (!diagRegion.includes(field)) {
@@ -273,8 +273,8 @@ if (network.includes('page == StatusPage::Diagnostic')) {
       !codeIncludes(ui, 'dBz') ||
       !codeIncludes(ui, 'dCircuit') ||
       !codeIncludes(ui, 'dArch') ||
-      !codeIncludes(ui, "sub('HW: {0}',[f.hardwareProfile])") ||
-      !codeIncludes(ui, "sub('Machine: {0} ({1})',[f.machineBrand+' '+f.machineModel,f.machineProfile,])") ||
+      !codeIncludes(ui, 'named(f.hardwareProfile)') ||
+      !codeIncludes(ui, 'named(f.machineProfile)') ||
       !codeIncludes(ui, 'dSerialIo4') ||
       !codeIncludes(ui, 'dSerialState') ||
       !codeIncludes(ui, "enabled_jtag:'Enabled (compile flag)'") ||

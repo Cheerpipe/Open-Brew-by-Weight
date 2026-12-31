@@ -797,10 +797,13 @@ bool OpenBrewByWeightNetwork::sendDiagnosticStream(UiStreamSession &session,
   delta.field("compileFlags.remoteMachineControl",
               bool(REMOTE_MACHINE_CONTROL_ENABLED));
   delta.field("compileFlags.arch", "\"%s\"", FW_BOARD_ARCH_STRING);
-  delta.field("compileFlags.hardwareProfile", "\"%s\"", OPEN_BREW_BY_WEIGHT_HARDWARE_PROFILE_ID);
-  delta.field("compileFlags.machineProfile", "\"%s\"", OPEN_BREW_BY_WEIGHT_MACHINE_PROFILE_ID);
+  delta.field("compileFlags.hardwareProfile", "\"%s\"", FW_HARDWARE_COMPAT);
+  delta.field("compileFlags.machineProfile", "\"%s\"", FW_MACHINE_COMPAT);
   delta.field("compileFlags.machineBrand", "\"%s\"", OPEN_BREW_BY_WEIGHT_MACHINE_BRAND);
   delta.field("compileFlags.machineModel", "\"%s\"", OPEN_BREW_BY_WEIGHT_MACHINE_MODEL);
+  delta.field("compileFlags.release", FW_UPDATE_REPOSITORY[0] != '\0');
+  delta.field("compileFlags.idf", "\"%s\"", compiledIdfVersion());
+  delta.field("compileFlags.optimization", "\"%s\"", compiledOptimizationId());
   {
     // Static within a boot; one unit-hash blob replaces the REST array.
     size_t used = 0;

@@ -18,6 +18,7 @@
 #include "OpenBrewByWeightHwmon.h"
 #include "OpenBrewByWeightBbwTypes.h"
 #if defined(ESP_PLATFORM)
+#include "esp_idf_version.h"
 #include "esp_rom_crc.h"
 #endif
 
@@ -254,6 +255,28 @@ static_assert(OPEN_BREW_BY_WEIGHT_ENABLE_BUZZER == 0 ||
 static_assert(!BUZZER_SUPPORT_ENABLED || OPEN_BREW_BY_WEIGHT_SPEAKER_PRESENT == 1,
               "Buzzer support requires speaker hardware");
 #endif
+
+inline const char *compiledOptimizationId() {
+#if defined(CONFIG_COMPILER_OPTIMIZATION_PERF)
+  return "-O2";
+#elif defined(CONFIG_COMPILER_OPTIMIZATION_SIZE)
+  return "-Os";
+#elif defined(CONFIG_COMPILER_OPTIMIZATION_DEBUG)
+  return "-Og";
+#elif defined(CONFIG_COMPILER_OPTIMIZATION_NONE)
+  return "-O0";
+#else
+  return "unknown";
+#endif
+}
+
+inline const char *compiledIdfVersion() {
+#ifdef ESP_PLATFORM
+  return esp_get_idf_version();
+#else
+  return "host";
+#endif
+}
 
 inline const char *compiledBuzzerModeId() {
   if (OPEN_BREW_BY_WEIGHT_ENABLE_BUZZER == 1) {

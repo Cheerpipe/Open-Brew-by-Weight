@@ -742,7 +742,8 @@ esp_err_t OpenBrewByWeightNetwork::debugExportHandler(httpd_req_t *request) {
            "\"arch\":\"%s\",\"hardwareProfile\":\"%s\","
            "\"machineProfile\":\"%s\",\"machineBrand\":\"%s\","
            "\"machineModel\":\"%s\",\"machineType\":\"%s\",\"stopPulseMs\":%lu,"
-           "\"maxSinglePressMs\":%lu,\"development\":%s},",
+           "\"maxSinglePressMs\":%lu,\"development\":%s,\"release\":%s,"
+           "\"idf\":\"%s\",\"optimization\":\"%s\"},",
            c.lastShot.valid ? "true" : "false",
            static_cast<double>(goalWeightDgToGrams(c.lastShot.goalWeightDg)),
            static_cast<unsigned long>(c.lastShot.durationMs),
@@ -752,12 +753,13 @@ esp_err_t OpenBrewByWeightNetwork::debugExportHandler(httpd_req_t *request) {
            c.lastShot.slowExtractionExtended ? "true" : "false",
            compiledBuzzerModeId(),
            REMOTE_MACHINE_CONTROL_ENABLED ? "true" : "false",
-           FW_BOARD_ARCH_STRING, OPEN_BREW_BY_WEIGHT_HARDWARE_PROFILE_ID,
-           OPEN_BREW_BY_WEIGHT_MACHINE_PROFILE_ID, OPEN_BREW_BY_WEIGHT_MACHINE_BRAND,
+           FW_BOARD_ARCH_STRING, FW_HARDWARE_COMPAT, FW_MACHINE_COMPAT, OPEN_BREW_BY_WEIGHT_MACHINE_BRAND,
            OPEN_BREW_BY_WEIGHT_MACHINE_MODEL, compiledMachineTypeId(),
            static_cast<unsigned long>(COMPILED_STOP_PULSE_MS),
            static_cast<unsigned long>(COMPILED_MAX_SINGLE_PRESS_MS),
-           DEVELOPMENT_BUILD ? "true" : "false");
+           DEVELOPMENT_BUILD ? "true" : "false",
+           FW_UPDATE_REPOSITORY[0] != '\0' ? "true" : "false", compiledIdfVersion(),
+           compiledOptimizationId());
 
   ok = ok &&
        debugExportChunkf(

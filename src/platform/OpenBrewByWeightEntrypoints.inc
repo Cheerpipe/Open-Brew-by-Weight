@@ -1082,6 +1082,21 @@ void emitBootAuditRecord() {
   addDebugEventAudit(DebugCategory::BOOT, DebugCode::BOOT_BANNER,
                      static_cast<int32_t>(activationStores.bootId()),
                      safetyResetUptimeSec(safetyResetStatus), nullptr, extension);
+  // The record has no room for the full names, which updates are matched by.
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::BOOT, "Board %s / machine %s",
+                       FW_HARDWARE_COMPAT, FW_MACHINE_COMPAT);
+  serialTraceCategoryf(
+      LogLevel::INFO, DebugCategory::BOOT, "%s build, %s, ESP-IDF %s, %s, buzzer %s%s%s%s%s",
+      FW_UPDATE_REPOSITORY[0] != '\0' ? "Release" : "Own", FW_BOARD_ARCH,
+      compiledIdfVersion(), compiledOptimizationId(), compiledBuzzerModeId(),
+#ifdef CONFIG_SPIRAM_ECC_ENABLE
+      ", PSRAM ECC",
+#else
+      "",
+#endif
+      OPEN_BREW_BY_WEIGHT_ENABLE_JTAG == 1 ? ", JTAG" : "",
+      DEVELOPMENT_BUILD ? ", development" : "",
+      REMOTE_MACHINE_CONTROL_ENABLED ? ", remote control" : "");
 }
 
 bool controlHousekeepingDue(uint32_t now) {

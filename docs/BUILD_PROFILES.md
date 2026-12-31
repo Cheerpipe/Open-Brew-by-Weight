@@ -560,11 +560,16 @@ Generated files are build outputs; edit source profiles instead of editing
 them.
 
 The firmware reports `hardwareProfile`, `machineProfile`, `machineBrand`, and
-`machineModel` in status/build information. Diagnostic's **Compilation** section
-shows the same resolved identity. OTA identity uses the architecture and
-`<id>-r<compatibility_revision>` for both profiles; an image built for a
-different hardware or machine compatibility identity is rejected even when its
-ESP32 memory configuration is identical.
+`machineModel` in status/build information. OTA identity uses the architecture and
+`<id>-r<compatibility_revision>` for both profiles. An image built for a different
+hardware or machine compatibility identity is rejected, even when its ESP32 memory
+configuration is identical.
+
+**Diagnostic → Compile flags** shows the chip, the board and the machine, each with its
+revision. It also shows the build: a published release or built from source, the
+ESP-IDF version and the optimization level. A release carries the repository it updates
+from, so that label is a hint and not proof. Two log lines at each start leave the same
+details in the log.
 
 Architecture-only firmware builds are rejected because `n16r8` does not identify
 a physical board, pinout, relay circuit, or coffee machine.

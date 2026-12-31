@@ -1151,7 +1151,8 @@ function applyDiagnosticStatus(s) {
       disabled: __WEBUI_TEXT__("runtime.disabled"),
     }[ser.state] || "—",
   );
-  const f = s.compileFlags || {};
+  const f = s.compileFlags;
+  if (!f) return;
   t("dBz", f.buzzer);
   t(
     "dCircuit",
@@ -1159,15 +1160,28 @@ function applyDiagnosticStatus(s) {
       ? __WEBUI_TEXT__("runtime.enabled")
       : __WEBUI_TEXT__("runtime.disabled_2"),
   );
+  // Updates match on the full "<name>-r<revision>"; apart they're easier to read.
+  const named = (full = "—") => {
+    const [, name, revision] = /^(.*?)(?:-r(\d+))?$/.exec(full);
+    return (
+      name +
+      " · " +
+      (revision
+        ? R.sub(__WEBUI_TEXT__("diagnostic.revision"), [revision])
+        : __WEBUI_TEXT__("diagnostic.no_revision"))
+    );
+  };
+  t("dArch", "ESP32-S3 · " + f.arch);
+  t("dBoardProfile", named(f.hardwareProfile));
+  t("dMachineProfile", f.machineBrand + " " + f.machineModel + " · " + named(f.machineProfile));
   t(
-    "dArch",
+    "dBuild",
     [
-      f.arch,
-      R.sub(__WEBUI_TEXT__("diagnostic.hardware_profile"), [f.hardwareProfile]),
-      R.sub(__WEBUI_TEXT__("diagnostic.machine_profile"), [
-        f.machineBrand + " " + f.machineModel,
-        f.machineProfile,
-      ]),
+      f.release
+        ? __WEBUI_TEXT__("diagnostic.release_build")
+        : __WEBUI_TEXT__("diagnostic.own_build"),
+      "ESP-IDF " + f.idf,
+      f.optimization.replace("-", ""),
     ].join(" · "),
   );
 }
