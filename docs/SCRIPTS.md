@@ -231,7 +231,9 @@ Upload a built image to a controller on the same network without a USB cable:
 `--host` accepts the controller's station address, or `192.168.4.1` on its
 access point. The hidden prompt, or `OPENBREWBYWEIGHT_DEVICE_PASSWORD`, supplies
 the controller password; commands never take it as an argument. `--image <path>`
-uploads an existing image instead of building. `--yes` answers the commit
+uploads an existing image instead of building, and `--release X.Y.Z` finds by itself
+the one that `./scripts/dev release` packaged for that hardware and machine. With
+`build`, `--release` still selects the release profile. `--yes` answers the commit
 question; `--wait-for-confirmation` independently verifies the rebooted image.
 Transfers are resumable: an interrupted run queries the confirmed offset and
 repeats only the missing ranges. Safety behavior, session details, and

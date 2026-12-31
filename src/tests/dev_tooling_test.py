@@ -7,7 +7,7 @@ import hashlib
 import json
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stderr
 from pathlib import Path
 import os
 import re
@@ -190,6 +190,30 @@ opt_forwarded = captured_firmware("build", "--os")
 assert opt_forwarded["steps"][0][1][-2:] == ["--", "--os"]
 force_forwarded = captured_firmware("build", "--force-sdkconfig-regenerate")
 assert force_forwarded["steps"][0][1][-2:] == ["--", "--force-sdkconfig-regenerate"]
+
+# `ota --release X.Y.Z` uploads the packaged image of exactly that pair, so the
+# file that is tried is the one that gets published. With build it stays the profile.
+with tempfile.TemporaryDirectory() as packaged_root:
+    packages = Path(packaged_root) / "artifacts/release/v2.9.0"
+    packages.mkdir(parents=True)
+    for package in ("mini-r-UNTESTED-ota", "micra-ota", "micra-full", "silvia-UNTESTED-full"):
+        (packages / f"openbrewbyweight-2.9.0-relay--{package}.bin").touch()
+    with patch.dict(dev_module["main"].__globals__, ROOT=Path(packaged_root)):
+        for machine, package in (("micra", "micra-ota"), ("mini-r", "mini-r-UNTESTED-ota")):
+            child = captured_firmware("ota", "--confirm", "--release", "2.9.0", "--hardware",
+                                      "relay", f"--machine={machine}")["steps"][0][1]
+            assert child[-2:] == ["--image", str(
+                packages / f"openbrewbyweight-2.9.0-relay--{package}.bin")], child
+            assert "--release" not in child
+        for extra in (("2.9.0", "--machine", "mini"), ("2.9.0", "--machine", "silvia"),
+                      ("2.8.0", "--machine", "micra"), ("../v2.9.0", "--machine", "micra"),
+                      ("2.9.0",), ("2.9.0", "--machine", "micra", "--image", "other.bin")):
+            with patch.object(sys, "argv", [str(DEV), "ota", "--confirm", "--hardware", "relay",
+                                            "--release", *extra]), \
+                    redirect_stderr(io.StringIO()) as refused:
+                assert dev_module["main"]() == 2, extra
+            assert "--release" in refused.getvalue() or "dev release" in refused.getvalue(), extra
+assert "--release" in captured_firmware("build", "ota", "--confirm", "--release")["steps"][0][1]
 
 # The Web UI design preview server is official tooling dispatched by the facade.
 preview_captured = captured_firmware("preview", "--port", "4174")

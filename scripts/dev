@@ -586,6 +586,24 @@ def firmware_pipeline(verb: str, args: list[str]) -> tuple[tuple[str, ...], list
     return pipeline, args
 
 
+def packaged_image(args: list[str]) -> list[str]:
+    """Replace `ota --release X.Y.Z` with the image `release` packaged for the pair."""
+    version, args = extract_option(args, "--release")
+    if version is None:
+        return args
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError("ota --release needs the X.Y.Z of a packaged version")
+    hardware, rest = extract_option(args, "--hardware")
+    machine, rest = extract_option(rest, "--machine")
+    if not hardware or not machine or any(re.match(r"-i|--image\b", arg) for arg in rest):
+        raise ValueError("ota --release needs --hardware and --machine, and no --image")
+    stem = f"artifacts/release/v{version}/openbrewbyweight-{version}-{hardware}--{machine}"
+    for name in (f"{stem}-ota.bin", f"{stem}-UNTESTED-ota.bin"):
+        if (ROOT / name).is_file():
+            return [*args, "--image", str(ROOT / name)]
+    raise ValueError(f"{stem}-ota.bin does not exist; package it first with ./scripts/dev release")
+
+
 def validate_firmware_options(stages: tuple[str, ...], args: list[str]) -> None:
     selected = set(stages)
     applicability = {
@@ -677,6 +695,7 @@ flash monitor; ota monitor; build flash monitor; build ota monitor.
 
 Profiles: --hardware ID --machine ID
 Standalone flash/OTA: --image PATH (its identity must match the profiles)
+Standalone OTA: --release X.Y.Z (the image ./scripts/dev release packaged)
 Build:  --flags STRING --development | --release (default)
         --no-auth-admin --jtag --webui-language CODES
         --o0 --og --o2 --os (exclusive firmware optimization level)
@@ -1009,6 +1028,8 @@ def main() -> int:
                 return 0
             confirmed, args = extract_switch(args, "--confirm")
             password_stdin, args = extract_switch(args, "--password-stdin")
+            if stages[0] == "ota":
+                args = packaged_image(args)
             validate_firmware_options(stages, args)
             transfer = set(stages).intersection({"flash", "ota"})
             if transfer and not confirmed:

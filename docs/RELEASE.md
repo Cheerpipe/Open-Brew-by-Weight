@@ -66,8 +66,9 @@ number.
    `artifacts/firmware/<hardware>--<machine>/<ELF SHA>/`. Remote machine
    control ships only as a separately named, documented opt-in image, which
    this command never builds.
-7. Install the packaged `-ota.bin` on a real machine from **Admin → Firmware
-   update** and try it.
+7. Install the packaged `-ota.bin` on a real machine and try it, from **Admin →
+   Firmware update** or with
+   [`./scripts/dev ota --release X.Y.Z`](features/ota.md#command-line-cli).
 8. Run the same command with `--confirm`. It doesn't build again: it checks that
    the packaged files are complete, unchanged and from this commit, creates the
    annotated `vX.Y.Z` tag on it, pushes the tag, and publishes those files as a

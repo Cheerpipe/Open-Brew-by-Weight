@@ -232,6 +232,18 @@ For an image already obtained elsewhere, add
 an OTA image, never a `-full.bin` file, and its identity must match the selected
 board.
 
+To install a version you packaged with `./scripts/dev release`, give its number. This
+uploads the same file you will publish:
+
+```sh
+./scripts/dev ota --release X.Y.Z --confirm \
+  --hardware esp32-s3-relay-x1-speaker \
+  --machine la-marzocco-linea-micra --host 192.168.1.50
+```
+
+The Web UI only looks for updates in a packaged or downloaded release. A firmware you
+compile yourself with `build ota` doesn't.
+
 OTA commit consent and post-boot verification are independent:
 
 | Options | Commit behavior | Completion behavior |
