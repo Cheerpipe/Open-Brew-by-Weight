@@ -4,6 +4,58 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.11 — 2026-12-31
+
+This version is a dress rehearsal. 🎭 The firmware is the same as 2.9.10, and what's new is
+this page, which is long and a little messy on purpose. We want to know that you can read
+notes like these on your phone, so we filled them with the best of the last few versions.
+
+If you're already on 2.9.10, you aren't missing any features. ☕
+
+### ☕ In your cup
+
+- **Reach for your cup a little early.** Your shot keeps its yield when you nudge the cup
+  during the last drips.
+- **Hit your target sooner.** Your new presets correct the drip from the very first shot.
+  - The second shot already lands closer.
+  - After three shots, one odd shot doesn't decide it.
+- **Trust "On track" again.** You see those words above the drip chart only when the
+  correction matches your latest shots.
+
+That's the part you can taste. The next one is about the part you'd rather not think about.
+
+### 📡 Behind the scenes
+
+- **Find out why your scale drops.** The audit log tells you the cause, the signal and the
+  battery each time it disconnects.
+- **Sleep through the update check.** Your controller looks for new versions between 2 and
+  3 AM, and it never installs one by itself.
+
+### 🧼 End the day with one flick
+
+This section has no list, because it's a single idea. With a paddle and a connected La
+Marzocco account, you can flick twice for your last rinse, and then the machine goes to
+standby. We've only tested it on a Linea Micra, and it's off until you turn it on.
+
+### 🔧 For the curious
+
+> Going back to an older version can damage your settings, so save your recipes first.
+
+You can install almost any Open Brew by Weight file now, even an older one:
+
+1. Read every warning
+2. Keep a USB cable in mind, because it's the way back if your controller stops working
+3. Stay next to your machine for the first shots
+
+### ✅ What to look at today
+
+- **Scroll all the way down.** You should see an arrow while there's more to read, and it
+  should leave when the buttons show.
+- **Look for anything odd.** If you find a missing line or a broken list, tell us on GitHub.
+
+Did you make it this far? Thank you. 🙌 Your coffee, your presets and your settings stay
+just as they are, and the next version will be much shorter. **Go pull a shot.**
+
 ## 2.9.10 — 2026-12-31
 
 Each version now opens with a few words like these, and so far the Web UI left them on
