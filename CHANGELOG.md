@@ -4,6 +4,17 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.6 — 2026-12-31
+
+- **Clearer messages when a file can't be installed:** the Web UI now says whether the file
+  is for another machine, for another controller board, or needs a USB install, and what
+  to do about it.
+- **Diagnostic shows what your controller was built for:** **Compile flags** has separate
+  rows for the board, the machine and the build, which helps when you ask for support.
+- **Safer builds for people who compile their own firmware:** a build can no longer end up
+  with a machine name that makes the controller refuse every later update. If yours
+  already refuses them, [install this version over USB](docs/INSTALL_RELEASE.md) once.
+
 ## 2.9.5 — 2026-12-31
 
 - **Same as 2.9.4:** only the number changes, to try the faster updates from the Web UI.
