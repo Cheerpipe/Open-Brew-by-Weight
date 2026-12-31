@@ -1374,6 +1374,12 @@ function otaEndBusy(data, fallbackText, kind) {
 // what they say belongs to that dialog.
 let otaFlow = null;
 const otaSay = (text, kind) => (otaFlow ? otaFlow.say(text, kind) : R.message(text, kind));
+const otaFiles = {
+  status: () => R.uiState.otaLastStatus,
+  read: otaReadFile,
+  problem: otaFileProblem,
+  install: otaInstallFile,
+};
 async function otaInstallFile(files, flow) {
   $("otaFile").files = files;
   otaFlow = flow;
@@ -1404,8 +1410,12 @@ function otaStore(v) {
   }
 }
 const OTA_PROTOCOL_VERSION = 3;
-async function otaFileIdentity(file) {
-  return (await import("/js/ota-image.js?v=__FW_ASSET_TAG__")).otaFileIdentity(file);
+async function otaReadFile(file) {
+  const { otaAppImage, otaFileIdentity } = await import("/js/ota-image.js?v=__FW_ASSET_TAG__"),
+    image = await otaAppImage(file),
+    tooLarge = otaTooLarge(image);
+  if (tooLarge) throw Object.assign(new Error(tooLarge), { tooLarge });
+  return { ...(await otaFileIdentity(image)), image, full: image !== file };
 }
 function otaRemoteMatches(identity, status) {
   return !!(
@@ -1420,20 +1430,28 @@ function otaRemoteMatches(identity, status) {
     status.sessionVersion === identity.version
   );
 }
-// What keeps a file off this controller, as a title and what to do. The name
-// before its "-r<revision>" says which machine or board it is.
+// Everything that differs between a file and what the controller runs, worst first. The
+// name before its "-r<revision>" says which machine or board it is. `accepts` ties a
+// person's yes to these differences and to this image, and is empty when all matches.
 function otaFileProblem(file, running) {
-  const same = (key) => file[key].replace(/-r\d+$/, "") === running[key].replace(/-r\d+$/, "");
-  if (!same("machine"))
-    return [
-      __WEBUI_TEXT__("update.file_other_machine"),
-      __WEBUI_TEXT__("update.file_which_machine"),
-    ];
-  if (!same("hardware"))
-    return [__WEBUI_TEXT__("update.file_other_board"), __WEBUI_TEXT__("update.file_which_board")];
-  return file.machine === running.machine && file.hardware === running.hardware
-    ? null
-    : [__WEBUI_TEXT__("update.file_needs_usb"), __WEBUI_TEXT__("update.file_needs_usb_text")];
+  const reasons = [],
+    add = (key, theirs, installed) => reasons.push({ key, file: theirs, installed }),
+    parts = (name) => /^(.*?)(?:-r(\d+))?$/.exec(name),
+    compare = (key, theirs, installed) => {
+      const [, id, revision] = parts(theirs),
+        [, ownId, ownRevision] = parts(installed);
+      if (id !== ownId) add(key, id, ownId);
+      else if (revision !== ownRevision) add(key + "Revision", revision, ownRevision);
+    };
+  if (file.arch === running.arch) compare("board", file.hardware, running.hardware);
+  else add("board", file.arch, running.arch);
+  compare("machine", file.machine, running.machine);
+  if (file.full) add("full");
+  if (file.packed < running.packed) add("older", file.version, running.version);
+  return {
+    reasons,
+    accepts: reasons.length ? JSON.stringify([file.imageSha256, reasons]) : "",
+  };
 }
 function otaSessionIdentity(identity, status) {
   if (!status || status.otaProtocolVersion !== OTA_PROTOCOL_VERSION)
@@ -1442,13 +1460,15 @@ function otaSessionIdentity(identity, status) {
     throw new Error(__WEBUI_TEXT__("runtime.the_running_firmware_has_no_usable_image"));
   if (!status.running)
     throw new Error(__WEBUI_TEXT__("runtime.the_running_firmware_has_no_usable_image"));
-  const problem = otaFileProblem(identity, status.running);
-  if (problem) throw new Error(problem.join(". "));
+  const { accepts } = otaFileProblem(identity, status.running),
+    override = !!accepts;
+  if (override && accepts !== otaFlow?.accepted)
+    throw Object.assign(new Error(__WEBUI_TEXT__("update.file_mismatch")), { mismatch: true });
   const occupied = status.sessionActive || status.state === "staged";
   if (occupied) {
     if (!otaRemoteMatches(identity, status))
       throw new Error(__WEBUI_TEXT__("runtime.another_firmware_image_owns_the_update_slot"));
-    return { ...identity, transferId: status.transferId };
+    return { ...identity, override, transferId: status.transferId };
   }
   const saved = otaStored(),
     same =
@@ -1460,11 +1480,13 @@ function otaSessionIdentity(identity, status) {
       saved.machine === identity.machine &&
       saved.version === identity.version &&
       saved.transferId;
-  return { ...identity, transferId: same ? saved.transferId : R.randomHex(18) };
+  return { ...identity, override, transferId: same ? saved.transferId : R.randomHex(18) };
 }
 function otaSessionBody(session) {
-  const { size, sha256, arch, hardware, machine, version, transferId } = session;
-  return JSON.stringify({ size, sha256, arch, hardware, machine, version, transferId });
+  const { size, sha256, arch, hardware, machine, version, transferId } = session,
+    // Absent unless someone accepted a file that doesn't match.
+    override = session.override || undefined;
+  return JSON.stringify({ size, sha256, arch, hardware, machine, version, transferId, override });
 }
 function otaValidOffset(offset, size) {
   return (
@@ -1509,18 +1531,12 @@ function otaTooLarge(file) {
 }
 // True once this file, and no other, waits in the controller ready to install.
 async function otaUpload() {
-  const files = $("otaFile").files,
-    file = files && files[0];
-  if (!file) {
+  const files = $("otaFile").files;
+  if (!files?.[0]) {
     R.showFieldError("otaFile", __WEBUI_TEXT__("runtime.choose_the_firmware_bin_file_to_upload"));
     return;
   }
   R.clearFieldErrors();
-  const tooLarge = otaTooLarge(file);
-  if (tooLarge) {
-    R.showFieldError("otaFile", tooLarge);
-    return;
-  }
   const bar = $("otaProgress");
   bar.value = 0;
   bar.classList.remove("hidden");
@@ -1529,9 +1545,10 @@ async function otaUpload() {
     status;
   try {
     otaSay(__WEBUI_TEXT__("runtime.checking_firmware_identity"), "");
-    const identity = await otaFileIdentity(file),
-      remote = await otaSend("/api/v1/ota/session", null, OTA_COMMAND_TIMEOUT_MS, "GET");
-    session = otaSessionIdentity(identity, remote);
+    const identity = await otaReadFile(files[0]),
+      file = identity.image;
+    status = await otaSend("/api/v1/ota/session", null, OTA_COMMAND_TIMEOUT_MS, "GET");
+    session = otaSessionIdentity(identity, status);
     status = await otaSend(
       "/api/v1/ota/session",
       otaSessionBody(session),
@@ -1613,6 +1630,13 @@ async function otaUpload() {
     );
     return true;
   } catch (e) {
+    if (e.mismatch) {
+      // The dialog says why, with the status just read.
+      if (otaFlow) otaFlow.mismatch = true;
+      otaEndBusy(status, otaFlow && e.message, "error");
+      if (!otaFlow) (await showUpdates())?.checkFile(files, otaFiles);
+      return;
+    }
     let current = null;
     if (session) {
       try {
@@ -1674,18 +1698,29 @@ function otaCheckBoot(expected, status) {
   R.message(__WEBUI_TEXT__("runtime.ota_confirmed_by_the_rebooted_firmware"), "ok");
   return __WEBUI_TEXT__("runtime.ota_confirmed_by_the_rebooted_firmware");
 }
-async function otaFlash() {
+async function otaFlash(accepted) {
   const current = R.uiState.otaLastStatus,
     staged = current && current.state === "staged" && current.staged;
   if (!staged) {
     R.message(__WEBUI_TEXT__("runtime.upload_and_verify_a_firmware_image_first"), "warn");
     return;
   }
-  if (
-    !otaFlow &&
-    !confirm(R.sub(__WEBUI_TEXT__("admin.flash_and_restart_confirm"), [otaTagText(staged)]))
-  )
-    return;
+  if (!otaFlow) {
+    // An image left waiting may be one that needs accepting: ask here too.
+    const { reasons, accepts } = otaFileProblem(staged, current.running);
+    if (accepts && accepts !== accepted) {
+      const updates = await showUpdates();
+      return updates?.showRisk(staged, reasons, "", () => {
+        updates.closeDialog();
+        return otaFlash(accepts);
+      });
+    }
+    if (
+      !accepts &&
+      !confirm(R.sub(__WEBUI_TEXT__("admin.flash_and_restart_confirm"), [otaTagText(staged)]))
+    )
+      return;
+  }
   const saved = otaStored(),
     session = {
       size: current.expectedBytes,
@@ -2679,16 +2714,9 @@ export function init() {
     ["newDevicePassword", "confirmDevicePassword"].forEach((id) => ($(id).value = ""));
     setSaveDirty("changeDevicePasswordButton", "", false);
   };
-  $("updateFromFile").onclick = async () =>
-    (await showUpdates())?.openFile({
-      status: () => R.uiState.otaLastStatus,
-      identity: otaFileIdentity,
-      problem: otaFileProblem,
-      tooLarge: otaTooLarge,
-      install: otaInstallFile,
-    });
+  $("updateFromFile").onclick = async () => (await showUpdates())?.openFile(otaFiles);
   $("otaVerifyButton").onclick = otaUpload;
-  $("otaFlashButton").onclick = otaFlash;
+  $("otaFlashButton").onclick = () => otaFlash();
   $("otaDiscardButton").onclick = otaDiscard;
   $("clearShotHistoryButton").onclick = () =>
     clearRecords(

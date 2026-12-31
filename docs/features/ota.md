@@ -58,9 +58,10 @@ doesn't show up on Home again, but **Admin → Firmware update** still lets you 
   `OPENBREWBYWEIGHT_DEVICE_PASSWORD`. Scripts never store it. Do not put secrets
   in command arguments or shared logs.
 - Installing from the Web UI needs Admin unlocked or the controller password.
-- The image must be made for the same machine and controller board, with the same
-  [compatibility revisions](ota-image-identity.md#when-the-names-dont-match), and must
-  not be older than the running version (downgrades are refused).
+- The file must be made for the same machine and controller board, with the same
+  [compatibility revisions](ota-image-identity.md#when-the-names-dont-match), and can't
+  be older than your version. You can skip some of this
+  [at your own risk](#install-a-file-that-doesnt-match).
 
 Compatibility mode does not restrict updates: with the [firmware mode
 switch](../settings/firmware-mode.md) off, the Admin **Firmware update**
@@ -160,20 +161,52 @@ network, where its address is always `192.168.4.1`.
    **`-ota.bin`**. A file that ends in `-full.bin` is only for
    [installing over USB](../INSTALL_RELEASE.md#which-file-do-you-need).
 2. Open **Admin → Firmware update**, unlock Admin and choose **Install from a file**.
-3. Choose the file. If it isn't the right one, the page tells you which one to choose.
+3. Choose the file. If it isn't the right one, the page tells you everything that doesn't
+   match and which one to choose.
 4. Check the version and choose **Install and restart**.
 5. Keep the page open and don't use the machine, because using it cancels the update.
 
-If the page doesn't accept the file:
+If the page says **This file doesn't match your controller**, look for your reason:
 
 | What you see | What to do |
 | --- | --- |
-| **This file is for another machine** or **for another controller board** | Download the one for yours. |
-| **This version needs a USB install** | The file is for your machine, but it can't replace your version over Wi-Fi. [Install it over USB](../INSTALL_RELEASE.md) once. You'll lose your presets, shots and settings, and you'll set up Wi-Fi again. After that, updates work over Wi-Fi. |
-| **This version is older than yours** | Choose the same version or a newer one. |
+| **It's for another machine** or **another controller board** | Download the one for yours. |
+| **It's for another revision of your machine** or **your board** | The file can't replace your version over Wi-Fi. [Install it over USB](../INSTALL_RELEASE.md) once. You'll lose your presets, shots and settings, and you'll set up Wi-Fi again. After that, updates work over Wi-Fi. |
+| **It's the file for USB** | Download the one that ends in `-ota.bin`. |
+| **It's older than your version** | Choose the same version or a newer one. |
 
 If the upload stops halfway, **Firmware update** shows how much arrived. Choose the same
 file within 15 minutes to continue, or choose **Discard** to start over.
+
+### Install a file that doesn't match
+
+> [!CAUTION]
+> With another machine's firmware yours may not stop a shot, and hot water can keep
+> running. In the worst case your controller stops working. You'd have to open your
+> machine and [recover it over USB](../EMERGENCY_RECOVERY.md), and you may lose your
+> presets, shots and settings. You're responsible for what happens.
+
+This is for people who test firmware or need to go back to an older version. You can
+install a file for another machine, for another revision of yours, an older version or
+the file for USB. A file for another controller board is never installed, because its
+wiring may be different.
+
+1. Choose the file as above. Under the reasons, choose **install it at your own risk**.
+2. Read what can go wrong and compare **This file** with **Installed**.
+3. Tick the box and choose **Install and restart**.
+4. Stay next to the machine for the first shots, ready to turn it off.
+
+Afterwards:
+
+- **Another machine:** your settings stay, but they were chosen for a different machine.
+  Review them, starting with [Quick rinse](../settings/quick-rinse.md). The controller now
+  takes itself for that other machine, so online updates bring its firmware. To go back,
+  install your machine's file in the same way.
+- **An older version:** you may lose the settings that it didn't have yet, so check them
+  when you update again. If you use the companion and go back to a version before 2.4.0,
+  you may have to pair it again.
+- **Versions up to 2.9.6 can't install a file that doesn't match.** If you install one of
+  them for another machine, the way back is over USB.
 
 ## Command line (CLI)
 
@@ -195,6 +228,15 @@ A different build is never overwritten silently: the CLI explains what the
 slot holds and asks whether to discard it — Y is the default, so pressing
 Enter replaces it and continues. `--discard-ota-session` answers that question
 in advance, and `--yes` assumes yes for unattended runs.
+
+Before the transfer, the CLI compares the image with the running firmware. If they
+don't match it names every reason and stops. `--override` installs the image anyway,
+[at your own risk](#install-a-file-that-doesnt-match), when it's for another machine or
+revision of it, older, or a `-full.bin`, whose app it takes out. Another board is always
+refused.
+
+`--yes` never implies `--override`. A run with `--override` doesn't count as trying a
+packaged release, so `release --tested` still refuses to publish it.
 
 Success after reboot requires a changed `bootId`, the expected running image
 digest and `confirmed: true`. Matching version strings alone are insufficient,
@@ -237,9 +279,8 @@ commit. Use `--host 192.168.4.1` when connected to the controller's AP.
 Use the exact same profile pair that produced the image.
 
 For an image already obtained elsewhere, add
-`--image /path/to/file-ota.bin`; you do not need to compile it again. It must be
-an OTA image, never a `-full.bin` file, and its identity must match the selected
-board.
+`--image /path/to/file-ota.bin`. You don't need to compile it again. Its identity
+must match the selected hardware and machine. With `--override` only the hardware has to.
 
 To install a version you packaged with `./scripts/dev release`, give its number. This
 uploads the same file you will publish:
@@ -316,7 +357,9 @@ Related: [Wi-Fi](../settings/wifi.md), [AP](../settings/ap.md),
 6. For `NO_IDENTITY` or a controller without the resumable session schema,
    install one current image over USB. Do not use `--no-check` or a legacy OTA
    fallback to bypass the incompatibility.
-7. For `OTA_ALREADY_FLASHED`, the new firmware is already selected and only a
+7. For `INVALID_OTA_SESSION` with `--override`, the controller's firmware is older than
+   this option. Install an image that matches it first.
+8. For `OTA_ALREADY_FLASHED`, the new firmware is already selected and only a
    restart is missing. Restart the controller to start it; repeating the CLI
    flash also requests the restart again. A new upload or **Discard** is
    refused until then.
@@ -330,12 +373,18 @@ Image parsing and identity fields have one canonical reference:
 [OTA image identity contract](ota-image-identity.md).
 
 Session POST accepts exactly `size`, `sha256`, `arch`, `hardware`, `machine`,
-`version`, and `transferId`.
-PATCH offsets and non-final lengths must be multiples of 4096; the advertised
+`version`, `transferId`, and an optional boolean `override`. With `override: true` that
+session skips two checks: the machine comparison and `DOWNGRADE`. Every other check stays,
+and the image must carry the board, machine and version the session declared. The
+permission lives in RAM and ends with the session or a restart, so an upload that a
+restart interrupts starts over. Each accepted one leaves a warning in the Web UI log.
+
+PATCH offsets and non-final lengths must be multiples of 4096. The advertised
 maximum remains 65536. On interruption, query the session and reconstruct the
 next range from `nextOffset`, including backward movement after reboot.
+
 `running.imageSha256` and `staged.imageSha256` are the verified appended image
-digest; session `sha256` remains the hash of the entire file, including that
+digest. Session `sha256` remains the hash of the entire file, including that
 digest. `bootState` uses IDF image states (unknown read failure is -2).
 
 `firmwareBuiltAt`, in the Home stream and `/api/v1/status/admin` with no unlock, is

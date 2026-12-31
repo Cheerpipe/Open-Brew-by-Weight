@@ -621,7 +621,7 @@ def validate_firmware_options(stages: tuple[str, ...], args: list[str]) -> None:
         "--image": {"flash", "ota"}, "-i": {"flash", "ota"},
         "--webui-language": {"build"},
         "--no-check": {"flash"}, "--erase-all": {"flash"},
-        "--discard-ota-session": {"ota"}, "--yes": {"ota"},
+        "--discard-ota-session": {"ota"}, "--yes": {"ota"}, "--override": {"ota"},
         "--wait-for-confirmation": {"ota"},
         "--build-dir": set(), "-b": set(), "--output-dir": set(), "-o": set(),
     }
@@ -707,6 +707,7 @@ Build:  --flags STRING --development | --release (default)
         --force-sdkconfig-regenerate (discard local menuconfig choices)
 Flash:  --port PATH --no-check --erase-all
 OTA:    --host HOST --yes --wait-for-confirmation --discard-ota-session
+        --override (an image that doesn't match, at your own risk)
 Monitor: --port PATH --speed BAUD
 
 Flash and OTA require --confirm. OTA credentials come from the hidden prompt,

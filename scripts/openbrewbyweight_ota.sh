@@ -95,33 +95,42 @@ obbw_ota_remote_owns_slot() {
       [[ "$(obbw_ota_field state)" == "staged" ]]
 }
 
-# Says what keeps the image off the controller; nothing when it can go in. The
+# Says everything that keeps the image off the controller; nothing when it can go in.
+# Fails when not even --override can install it: another board, or no identity. The
 # name before its "-r<revision>" is the machine or the board itself.
 obbw_ota_identity_problem() {
-  local hardware machine arch
+  local hardware machine arch packed reasons="" never=0
   hardware="$(obbw_ota_field running.hardware)"
   machine="$(obbw_ota_field running.machine)"
   arch="$(obbw_ota_field running.arch)"
+  packed="$(obbw_ota_field running.packed)"
   if [[ "$(obbw_ota_field runningIdentityValid)" == "false" || -z "$hardware" || -z "$machine" ]]; then
     echo 'The running firmware has no usable Open Brew by Weight image identity.'
     echo 'Update it once over USB before using OTA.'
-    return
+    return 1
   fi
-  if [[ "$arch" == "$OBBW_OTA_IMAGE_ARCH" && "$hardware" == "$OBBW_OTA_IMAGE_HARDWARE" &&
-        "$machine" == "$OBBW_OTA_IMAGE_MACHINE" ]]; then
-    return
+  if [[ "$arch" != "$OBBW_OTA_IMAGE_ARCH" ||
+        "$(sed -E 's/-r[0-9]+$//' <<<"$hardware")" != "$(sed -E 's/-r[0-9]+$//' <<<"$OBBW_OTA_IMAGE_HARDWARE")" ]]; then
+    never=1 reasons+=$'  - It\'s for another controller board.\n'
+  elif [[ "$hardware" != "$OBBW_OTA_IMAGE_HARDWARE" ]]; then
+    never=1 reasons+=$'  - It\'s for another revision of your board, or one is missing.\n'
   fi
   if [[ "$(sed -E 's/-r[0-9]+$//' <<<"$machine")" != "$(sed -E 's/-r[0-9]+$//' <<<"$OBBW_OTA_IMAGE_MACHINE")" ]]; then
-    echo 'This image is for another machine. Use the one built for yours.'
-  elif [[ "$arch" != "$OBBW_OTA_IMAGE_ARCH" ||
-          "$(sed -E 's/-r[0-9]+$//' <<<"$hardware")" != "$(sed -E 's/-r[0-9]+$//' <<<"$OBBW_OTA_IMAGE_HARDWARE")" ]]; then
-    echo 'This image is for another controller board. Use the one built for yours.'
-  else
-    echo 'Same machine and board, but another compatibility revision, or one is missing.'
-    echo 'Install it once over USB. After that OTA works again.'
+    reasons+=$'  - It\'s for another machine.\n'
+  elif [[ "$machine" != "$OBBW_OTA_IMAGE_MACHINE" ]]; then
+    reasons+=$'  - It\'s for another revision of your machine, or one is missing.\n'
   fi
-  printf '  Image:      %s / %s\n  Controller: %s / %s\n' "$OBBW_OTA_IMAGE_HARDWARE" \
-      "$OBBW_OTA_IMAGE_MACHINE" "$hardware" "$machine"
+  [[ "${OBBW_OTA_IMAGE_FULL:-0}" != "1" ]] ||
+      reasons+=$'  - It\'s the file for USB. Over Wi-Fi only the firmware in it gets installed.\n'
+  if [[ "$packed" =~ ^[0-9]+$ ]] && (( OBBW_OTA_IMAGE_PACKED < packed )); then
+    reasons+=$'  - It\'s older than the version on the controller.\n'
+  fi
+  [[ -n "$reasons" ]] || return 0
+  printf "This image doesn't match your controller:\n%s" "$reasons"
+  printf '  Image:      %s / %s / %s\n  Controller: %s / %s / %s\n' "$OBBW_OTA_IMAGE_HARDWARE" \
+      "$OBBW_OTA_IMAGE_MACHINE" "$OBBW_OTA_IMAGE_VERSION" "$hardware" "$machine" \
+      "$(obbw_ota_field running.version)"
+  return "$never"
 }
 
 obbw_ota_remote_matches_image() {
@@ -149,10 +158,12 @@ obbw_ota_protocol_supported() {
 }
 
 obbw_ota_write_session_body() {
-  node -e 'process.stdout.write(JSON.stringify({size:Number(process.argv[1]),sha256:process.argv[2],arch:process.argv[3],hardware:process.argv[4],machine:process.argv[5],version:process.argv[6],transferId:process.argv[7]}))' \
+  # The controller hears about --override only when the image needs it.
+  node -e 'process.stdout.write(JSON.stringify({size:Number(process.argv[1]),sha256:process.argv[2],arch:process.argv[3],hardware:process.argv[4],machine:process.argv[5],version:process.argv[6],transferId:process.argv[7],override:process.argv[8]==="1"||undefined}))' \
       "$OBBW_OTA_IMAGE_SIZE" "$OBBW_OTA_IMAGE_SHA256" "$OBBW_OTA_IMAGE_ARCH" \
       "$OBBW_OTA_IMAGE_HARDWARE" "$OBBW_OTA_IMAGE_MACHINE" \
-      "$OBBW_OTA_IMAGE_VERSION" "$OBBW_OTA_TRANSFER_ID" > "$OBBW_OTA_SESSION_BODY"
+      "$OBBW_OTA_IMAGE_VERSION" "$OBBW_OTA_TRANSFER_ID" "${OBBW_OTA_AT_OWN_RISK:-0}" \
+      > "$OBBW_OTA_SESSION_BODY"
 }
 
 obbw_ota_staged_matches_image() {
@@ -243,6 +254,9 @@ obbw_ota_upload() {
   if ! obbw_ota_request POST /api/v1/ota/session "$OBBW_OTA_SESSION_BODY" 30 ||
       [[ "$OBBW_OTA_HTTP_STATUS" != "200" ]]; then
     obbw_ota_report_failure 'Creating the OTA session'
+    if [[ "${OBBW_OTA_AT_OWN_RISK:-0}" == "1" && "$(obbw_ota_field error)" == "INVALID_OTA_SESSION" ]]; then
+      echo "The controller's firmware doesn't support --override yet. First install an image that matches it." >&2
+    fi
     return 1
   fi
   if ! obbw_ota_remote_matches_transfer; then
@@ -422,21 +436,24 @@ obbw_ota_boot_result() {
 }
 
 # `release --confirm` publishes a packaged version only when one of its images,
-# byte for byte, has started on a controller.
+# byte for byte, has started on a controller. One forced in with --override proves nothing.
 obbw_ota_note_installed() {
-  [[ "$OBBW_OTA_IMAGE" != */artifacts/release/v*/* ]] ||
+  [[ "${OBBW_OTA_OVERRIDE:-0}" == "1" || "$OBBW_OTA_IMAGE" != */artifacts/release/v*/* ]] ||
       printf '%s\n' "$OBBW_OTA_IMAGE_SHA256" > "$(dirname -- "$OBBW_OTA_IMAGE").installed"
 }
 
 obbw_ota_cleanup() {
-  rm -f "${OBBW_OTA_CURL_CONFIG:-}" "${OBBW_OTA_BODY_FILE:-}" "${OBBW_OTA_SESSION_BODY:-}" "${OBBW_OTA_CHUNK_FILE:-}"
+  rm -f "${OBBW_OTA_CURL_CONFIG:-}" "${OBBW_OTA_BODY_FILE:-}" "${OBBW_OTA_SESSION_BODY:-}" \
+      "${OBBW_OTA_CHUNK_FILE:-}" "${OBBW_OTA_APP_FILE:-}"
 }
 
 obbw_ota_run() {
-  # image, requested arch, host, password, yes, wait, skip check, discard conflict
+  # image, requested arch, host, password, yes, wait, skip check, discard conflict,
+  # override
   OBBW_OTA_IMAGE="$1"
   local arch="$2" host="$3" password="$4" yes="$5" wait="$6" \
       skip_local_check="${7:-0}" discard_existing="${8:-0}"
+  OBBW_OTA_OVERRIDE="${9:-0}" OBBW_OTA_AT_OWN_RISK=0 OBBW_OTA_IMAGE_FULL=0
   OBBW_OTA_BASE="http://$host"
 
   for tool in curl node; do
@@ -452,7 +469,12 @@ obbw_ota_run() {
   else
     local tag_json
     echo 'Local image identity:'
-    tag_json="$(node ./scripts/image_tag.js "$OBBW_OTA_IMAGE" --expect-arch "$arch" --json)" || return $?
+    OBBW_OTA_APP_FILE="$(mktemp "${TMPDIR:-/tmp}/openbrewbyweight-ota-app.XXXXXX")"
+    tag_json="$(node ./scripts/image_tag.js "$OBBW_OTA_IMAGE" --expect-arch "$arch" \
+        --extract "$OBBW_OTA_APP_FILE" --json)" || return $?
+    if [[ -s "$OBBW_OTA_APP_FILE" ]]; then
+      OBBW_OTA_IMAGE="$OBBW_OTA_APP_FILE" OBBW_OTA_IMAGE_FULL=1
+    fi
     OBBW_OTA_IMAGE_ARCH="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).arch)' "$tag_json")"
     OBBW_OTA_IMAGE_HARDWARE="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).hardware)' "$tag_json")"
     OBBW_OTA_IMAGE_MACHINE="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).machine)' "$tag_json")"
@@ -495,11 +517,28 @@ obbw_ota_run() {
   printf 'Controller: %s · %s\n' "$(obbw_ota_field running.version)" \
       "$(obbw_ota_field running.arch)"
   OBBW_OTA_PRE_BOOT_ID="$(obbw_ota_field bootId)"
-  local identity_problem
-  identity_problem="$(obbw_ota_identity_problem)"
+  local identity_problem forceable=1
+  identity_problem="$(obbw_ota_identity_problem)" || forceable=0
   if [[ -n "$identity_problem" ]]; then
     printf '%s\n' "$identity_problem" >&2
-    return 1
+    if [[ "$forceable" == "0" ]]; then
+      echo "Use the image built for your board. --override can't install this one." >&2
+      return 1
+    fi
+    if [[ "$OBBW_OTA_OVERRIDE" != "1" ]]; then
+      echo 'Use the image built for your machine that ends in -ota.bin, in the same version or a newer one.' >&2
+      echo "If you know what you're doing, --override installs this one at your own risk." >&2
+      return 1
+    fi
+    OBBW_OTA_AT_OWN_RISK=1
+    cat >&2 <<'EOF'
+HIGH RISK: --override installs it anyway, and you're responsible for what happens.
+  - With another machine's firmware yours may not stop a shot, and hot water can keep running.
+    Stay next to it for the first shots, ready to turn it off.
+  - Going back to an older version can damage your settings.
+  - In the worst case your controller stops working. You'd have to open your machine and
+    recover it over USB, and you may lose your presets, shots and settings.
+EOF
   fi
   if [[ "$(obbw_ota_field safe)" != "true" ]]; then
     printf 'Machine is busy (%s). Wait until Ready.\n' "$(obbw_ota_field lockReason)" >&2

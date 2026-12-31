@@ -1163,9 +1163,11 @@ esp_err_t OpenBrewByWeightNetwork::otaSessionWork(httpd_req_t *request) {
   if (bodyStatus != ESP_OK) return bodyStatus;
   cJSON *root = parseJsonDocument(self.workBuf_->requestBody);
   OtaSessionIdentity identity;
+  bool atOwnRisk = false;
   static const char *const fields[] = {"size", "sha256", "arch", "hardware",
-                                       "machine", "version", "transferId"};
-  const bool parsed = root != nullptr && jsonHasOnlyUniqueFields(root, fields, 7) &&
+                                       "machine", "version", "transferId", "override"};
+  const bool parsed = root != nullptr && jsonHasOnlyUniqueFields(root, fields, 8) &&
+                      jsonOptionalBoolean(root, "override", atOwnRisk) &&
                       jsonUint32(root, "size", identity.size) &&
                       jsonString(root, "sha256", identity.sha256, sizeof(identity.sha256), false) &&
                       jsonString(root, "arch", identity.arch, sizeof(identity.arch), false) &&
@@ -1193,7 +1195,7 @@ esp_err_t OpenBrewByWeightNetwork::otaSessionWork(httpd_req_t *request) {
   self.beginOwnedHeapLifecycle(self.otaHeap_,
                                HeapLifecycleEvent::OTA_SESSION_BEGIN);
   const OtaPublishedState before = OpenBrewByWeightOta::publishedState();
-  const OtaResult result = ota.createSession(identity, millis());
+  const OtaResult result = ota.createSession(identity, millis(), atOwnRisk);
   self.finishOwnedHeapLifecycle(
       self.otaHeap_, result == OtaResult::OK ? HeapLifecycleResult::SUCCESS
                                              : HeapLifecycleResult::FAILURE);
@@ -1206,6 +1208,10 @@ esp_err_t OpenBrewByWeightNetwork::otaSessionWork(httpd_req_t *request) {
                      ApiToken::named(otaResultName(result)), nullptr,
                      ApiToken::named(otaResultName(result)));
   }
+  if (atOwnRisk)
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::UPDATE,
+                         "Installing at your own risk: %s for %s / %s", identity.version,
+                         identity.hardware, identity.machine);
   // A client that reconnects to its own session starts nothing.
   if (!before.busy && !before.imagePending)
     self.log(DebugCategory::UPDATE, DebugCode::OTA_UPLOAD_STARTED,

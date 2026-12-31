@@ -105,6 +105,7 @@ obbw_cli_reset() {
   OBBW_CLI_NO_CHECK=0
   OBBW_CLI_ERASE_ALL=0
   OBBW_CLI_DISCARD_OTA_SESSION=0
+  OBBW_CLI_OVERRIDE=0
   OBBW_CLI_RELEASE=0
   OBBW_CLI_DEVELOPMENT=0
   OBBW_CLI_NO_AUTH_ADMIN=0
@@ -183,6 +184,10 @@ Named parameters (long and short):
       --discard-ota-session
                            Discard a different partial OTA image without
                            asking
+      --override           Install over Wi-Fi an image that doesn't match the
+                           controller, at your own risk: another machine, an
+                           older version or a -full.bin. Never another board.
+                           --yes doesn't imply it
   -h, --help               Show this help
 
 Each parameter comes from the flag, its environment variable, the .openbrewbyweight
@@ -256,6 +261,15 @@ obbw_cli_parse() {
         ;;
       --discard-ota-session=*)
         printf '%s\n' '--discard-ota-session does not take a value.' >&2
+        return 2
+        ;;
+      --override)
+        OBBW_CLI_OVERRIDE=1
+        shift
+        continue
+        ;;
+      --override=*)
+        printf '%s\n' '--override does not take a value.' >&2
         return 2
         ;;
       --development)
@@ -953,6 +967,10 @@ obbw_cli_flags_for() {
     if [[ "$key" == "discard_ota_session" ]]; then
       [[ "$OBBW_CLI_DISCARD_OTA_SESSION" == "1" ]] &&
         OBBW_CLI_FORWARD+=(--discard-ota-session)
+      continue
+    fi
+    if [[ "$key" == "override" ]]; then
+      [[ "$OBBW_CLI_OVERRIDE" == "1" ]] && OBBW_CLI_FORWARD+=(--override)
       continue
     fi
     if [[ "$key" == "development" ]]; then

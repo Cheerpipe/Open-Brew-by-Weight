@@ -1612,6 +1612,11 @@ console.log(
     throw new Error('OTA status must stay on httpd without blocking, and httpd_stop must wait for OTA jobs');
   }
   const session = handler('otaSessionWork');
+  // The permission is a real JSON boolean or a refusal, and reaches only this session.
+  if (!/"override"/.test(session) || !session.includes('jsonOptionalBoolean(root, "override", atOwnRisk)') ||
+      !/createSession\([^;]*atOwnRisk\)/.test(session) || !/atOwnRisk = false/.test(session)) {
+    throw new Error('An override must be an explicit boolean of one OTA session');
+  }
   const abort = handler('otaAbortWork');
   if (session.indexOf('expireSession(') < 0 ||
       session.indexOf('expireSession(') > session.indexOf('sendOtaSnapshot(') ||

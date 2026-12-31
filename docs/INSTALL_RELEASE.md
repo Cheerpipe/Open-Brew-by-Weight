@@ -33,8 +33,8 @@ them apart:
 
 What happens if you mix them up:
 
-- **`-full.bin` in Firmware update:** the page refuses it before uploading
-  anything. Your controller and its settings do not change. Choose the
+- **`-full.bin` in Firmware update:** the page says it's the file for USB before
+  uploading anything. Your controller and its settings don't change. Choose the
   `-ota.bin` file.
 - **`-full.bin` over USB on a working controller:** it works as a new
   installation. It overwrites your settings, including Wi-Fi and the controller

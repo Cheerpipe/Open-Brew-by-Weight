@@ -563,7 +563,9 @@ The firmware reports `hardwareProfile`, `machineProfile`, `machineBrand`, and
 `machineModel` in status/build information. OTA identity uses the architecture and
 `<id>-r<compatibility_revision>` for both profiles. An image built for a different
 hardware or machine compatibility identity is rejected, even when its ESP32 memory
-configuration is identical.
+configuration is identical. Someone can still install another machine's image
+[at their own risk](features/ota.md#install-a-file-that-doesnt-match), but never one for
+another board or another revision of it.
 
 **Diagnostic → Compile flags** shows the chip, the board and the machine, each with its
 revision. It also shows the build: a published release or built from source, the

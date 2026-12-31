@@ -56,7 +56,8 @@ image adopts the server's existing `transferId` and continues from the
 validated `nextOffset`. A different image must explicitly discard the old
 session before it can create a new one.
 
-The session JSON contains only those six identity fields and `transferId`.
+The session JSON contains only those six identity fields, `transferId` and, when
+someone accepts a file that doesn't match, `override`.
 Parser metadata (`packed`, `tagOffset`, `projectName`, `imageSha256`) is local
 and must not be copied into this strict request body.
 
@@ -76,8 +77,22 @@ without their final `-r<digits>`:
 | Another machine, board or `arch` | `ARCH_MISMATCH` | Choose the file for theirs |
 | Same machine and board, another or no revision | `REVISION_MISMATCH` | Install once over USB |
 
+The Web UI and the CLI compare first and name every difference at once. They also refuse a
+lower `packed`, which the controller answers with `DOWNGRADE`, and a `-full.bin`.
+
+`override: true` in the session lets the machine, its revision and a lower `packed`
+differ. `arch` and the whole `hw`, revision included, must always be equal: they stand for
+the pins and the storage layout. The controller also compares the tag's `hw`, `machine`
+and `ver` with the session's, so what the person accepted is what gets installed.
+
+A `-full.bin` starts with the bootloader, so byte 32 doesn't carry the `esp_app_desc_t`
+magic, and it has a partition table at `0x8000`. The Web UI (`otaAppImage`) and the CLI
+(`fullImageApp`) read the first `ota_0` entry there and send only the application in it.
+Sent whole, the controller refuses it.
+
 The Web UI log names the file's board and machine for every refused session, and
-the running ones at each start.
+the running ones at each start. It also names the file of every session accepted with
+`override`.
 
 The controller remains authoritative: local validation is a fast preflight,
 while the controller repeats the header, tag, architecture, hardware profile,

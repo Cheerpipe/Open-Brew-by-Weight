@@ -20,8 +20,9 @@ const restartSource = runtime.slice(runtime.indexOf('// Only the firmware\'s own
     runtime.indexOf('// The firmware says how the last network change ended'));
 const wifiSource = runtime.slice(runtime.indexOf('// The firmware says how the last network change ended'),
     runtime.indexOf('// Each card is moved to the view showing it'));
-const parser = new Function(fs.readFileSync(path.join(jsDir, 'ota-image.js'), 'utf8')
-    .replace(/export\s+/g, '') + ';return otaFileIdentity;')();
+const imageModule = new Function(fs.readFileSync(path.join(jsDir, 'ota-image.js'), 'utf8')
+    .replace(/export\s+/g, '') + ';return {otaAppImage,otaFileIdentity};')();
+const parser = imageModule.otaFileIdentity;
 
 function fixture() {
   const image = Buffer.alloc(131104, 0x5a);
@@ -33,14 +34,30 @@ function fixture() {
   return new Blob([image]);
 }
 
+// The whole flash of a -full.bin: bootloader, partition table, and the app where it says.
+function fullFixture(app, entries = [[1, 0x02, 0x9000, 0x5000], [0, 0x10, 0x20000, 0x380000]]) {
+  const flash = Buffer.alloc(0x20000 + app.length, 0xff);
+  flash[0] = 0xe9; flash.fill(0, 1, 64);
+  entries.forEach(([type, subtype, at, size], i) => {
+    const entry = flash.subarray(0x8000 + i * 32, 0x8020 + i * 32);
+    entry.fill(0);
+    entry.set([0xaa, 0x50, type, subtype]);
+    entry.writeUInt32LE(at, 4); entry.writeUInt32LE(size, 8);
+  });
+  app.copy(flash, 0x20000);
+  return flash;
+}
+
+const IMAGE_IMPORT = 'await import("/js/ota-image.js?v=__FW_ASSET_TAG__")';
 async function harness(mode) {
   const file = fixture(), identity = await parser(file), items = new Map(), nodes = new Map();
   // 'changed' mutates the backing bytes mid-upload, like a parallel build
   // rewriting the image while the browser re-reads each range from disk.
   const source = mode === 'changed' ? Buffer.from(await file.arrayBuffer()) : null;
   const uploadFile = source ?
-      {size: source.length, slice: (a, b) => new Blob([source.subarray(a, b)])} : file;
-  const messages = [], asked = [], patches = [], payloads = [], delays = [], waits = [], flashes = [];
+      {size: source.length, slice: (a, b) => new Blob([source.subarray(a, b)])} :
+      mode === 'full' ? new Blob([fullFixture(Buffer.from(await file.arrayBuffer()))]) : file;
+  const messages = [], asked = [], dialogs = [], patches = [], payloads = [], delays = [], waits = [], flashes = [];
   let offset = 0, posts = 0, commits = 0;
   const session = {...identity, transferId: 'test-transfer'};
   const status = () => ({otaProtocolVersion: 3, available: true, safe: true,
@@ -70,14 +87,19 @@ async function harness(mode) {
     if (!nodes.has(key)) nodes.set(key, {files: [uploadFile], value: 0, classList: {add() {}, remove() {}}});
     return nodes.get(key);
   }, confirm: () => { asked.push('confirm'); return true; }, R});
-  vm.runInContext(otaSource, context);
-  context.otaFileIdentity = parser;
+  R.loadUpdates = async () => ({closeDialog: () => dialogs.push(['close']),
+    checkFile: (...args) => dialogs.push(['check', ...args]), showRisk: (...args) => dialogs.push(['risk', ...args])});
+  // The module is the real one; only a page can import it by its address.
+  assert.ok(otaSource.includes(IMAGE_IMPORT));
+  vm.runInContext(otaSource.replace(IMAGE_IMPORT, 'imageModule'), Object.assign(context, {imageModule}));
   const send = async (url, body, timeout, method = 'POST', headers = {}) => {
     if (method === 'POST' && url.endsWith('/session')) {
       posts++;
       const request = JSON.parse(body); payloads.push(request);
+      // Only an accepted file that doesn't match adds a field to the request.
       assert.deepEqual(Object.keys(request).sort(),
-        ['arch', 'hardware', 'machine', 'sha256', 'size', 'transferId', 'version']);
+        ['arch', 'hardware', 'machine', ...(mode === 'full' ? ['override'] : []), 'sha256', 'size', 'transferId', 'version']);
+      if (mode === 'full') assert.strictEqual(request.override, true);
       if (mode === 'refused') throw Object.assign(new Error('PENDING_VERIFY'), {status: 409});
       return status();
     }
@@ -118,7 +140,7 @@ async function harness(mode) {
     throw new Error('Unexpected request');
   };
   context.otaSend = send;
-  return {context, asked, session, identity, items, messages, patches, payloads, file, delays, waits, flashes,
+  return {context, asked, dialogs, session, identity, items, messages, patches, payloads, file, delays, waits, flashes,
     status, setOffset: value => {offset = value;}, commits: () => commits};
 }
 
@@ -454,18 +476,73 @@ function firmwareResultChecks() {
     context.otaSend('/api/v1/ota', 'chunk', 5, 'PATCH', {'X-OTA-Offset': '0'});
     assert.equal(JSON.stringify(calls), JSON.stringify(['active', ['/api/v1/ota',
       {method: 'PATCH', body: 'chunk', headers: {'X-OTA-Offset': '0'}, timeoutMs: 5}]]));
-    // A wrong image names its cause: the machine, the board, or only the revision.
-    h.context.remote = {...h.status(),
-      running: {...h.status().running, hardware: 'relay-board', machine: 'linea-mini-r'}};
-    for (const [hardware, machine, message] of [
-      ['relay-board-r1', 'linea-mini-r-r1', /^This version needs a USB install\./],
-      ['relay-board', 'linea-mini-r1', /^This file is for another machine\./],
-      ['relay-board-reed-r1', 'linea-mini-r', /^This file is for another controller board\./],
-    ]) {
-      h.context.identity = {...h.identity, hardware, machine};
-      assert.throws(() => vm.runInContext('otaSessionIdentity(identity,remote)', h.context),
-          ({message: said}) => message.test(said));
-    }
+    // Every difference is named, worst first: the board, the machine, the file, the version.
+    const problem = (change, running) => {
+      Object.assign(h.context, {identity: {...h.identity, hardware: 'relay-r1', machine: 'mini-r-r1', ...change},
+        running: {...h.identity, hardware: 'relay-r1', machine: 'mini-r-r1', ...running}});
+      const {reasons, accepts} = vm.runInContext('otaFileProblem(identity,running)', h.context);
+      assert.equal(!!accepts, reasons.length > 0);
+      return Array.from(reasons, ({key}) => key);
+    };
+    assert.deepEqual(problem({}, {}), []);
+    assert.deepEqual(problem({packed: 124}, {}), []);
+    // "mini-r" is a machine, not a revision: only digits after "-r" are one.
+    assert.deepEqual(problem({machine: 'mini-r1'}, {}), ['machine']);
+    assert.deepEqual(problem({machine: 'mini-r'}, {}), ['machineRevision']);
+    assert.deepEqual(problem({hardware: 'relay-r2'}, {}), ['boardRevision']);
+    assert.deepEqual(problem({hardware: 'relay-reed-r1', machine: 'other', full: true, packed: 1}, {}),
+        ['board', 'machine', 'full', 'older']);
+    assert.deepEqual(problem({arch: 'n8r2', hardware: 'relay-r2'}, {}), ['board']);
+  }
+  // A file that doesn't match sends nothing until someone accepted exactly this one.
+  for (const accepted of ['', 'other', 'this']) {
+    const h = await harness('full'), said = [];
+    h.context.identity = {...h.identity, full: true};
+    h.context.remote = h.status();
+    const token = vm.runInContext('otaFileProblem(identity,remote.running).accepts', h.context);
+    const flow = h.context.flow = {accepted: accepted === 'this' ? token : accepted, say: (text, kind) => said.push([text, kind]),
+      installing() {}, progress() {}};
+    await vm.runInContext('otaInstallFile([$("otaFile").files[0]], flow)', h.context);
+    assert.equal(!!flow.mismatch, accepted !== 'this');
+    // The upload is the app inside the -full.bin: the harness compares each piece with it.
+    assert.deepEqual(h.patches, accepted === 'this' ? [0, 65536, 131072] : []);
+    assert.equal(h.payloads.length, accepted === 'this' ? 1 : 0);
+    assert.equal(h.commits() > 0, accepted === 'this');
+    if (accepted !== 'this') assert.deepEqual(said.at(-1), [locale['update.file_mismatch'], 'error']);
+  }
+  // Admin's own upload button never accepts anything: it opens the dialog with the reasons.
+  {
+    const h = await harness('full');
+    await vm.runInContext('otaUpload()', h.context);
+    assert.deepEqual([h.payloads.length, h.patches.length, h.messages.length], [0, 0, 1]);
+    assert.equal(h.dialogs[0][0], 'check');
+    assert.equal(h.context.R.uiState.otaBusy, false);
+  }
+  // An image that was left waiting and doesn't match passes by the same red step.
+  {
+    const h = await harness('lost-commit');
+    h.setOffset(h.file.size);
+    h.context.R.uiState.otaLastStatus = {...h.status(), running: {...h.status().running, machine: 'other-r1'}};
+    await vm.runInContext('otaFlash()', h.context);
+    const [[page, staged, reasons, name, install]] = h.dialogs;
+    assert.deepEqual([page, staged.version, reasons[0].key, name, h.commits()], ['risk', '1.2.3', 'machine', '', 0]);
+    await install();
+    assert.deepEqual([h.dialogs.at(-1)[0], h.dialogs.length, h.commits(), h.asked.length], ['close', 2, 1, 0]);
+  }
+  // Which part of a file is the app: only a whole flash with a partition table is cut.
+  {
+    const app = Buffer.from(await fixture().arrayBuffer()), blob = (bytes) => new Blob([bytes]);
+    const cut = async (bytes) => {
+      const file = blob(bytes), image = await imageModule.otaAppImage(file);
+      return image === file ? null : Buffer.from(await image.arrayBuffer());
+    };
+    assert.deepEqual(await cut(fullFixture(app)), app);
+    assert.equal(await cut(app), null, 'an -ota.bin is taken as it is');
+    assert.equal(await cut(app.subarray(0, 20)), null, 'a cut file too');
+    assert.equal(await cut(fullFixture(app).subarray(0, 0x6000)), null, 'a bootloader has no app');
+    assert.equal(await cut(fullFixture(app, [[1, 0x02, 0x9000, 0x5000]])), null, 'nor does a table without one');
+    const wrong = await imageModule.otaAppImage(blob(fullFixture(app, [[0, 0x10, 0x7fffff00, 0x1000]])));
+    await assert.rejects(parser(wrong), 'a table that points outside the file is refused');
   }
   for (const mode of ['lost-commit', 'wrong-commit', 'booted-commit']) {
     const h = await harness(mode);

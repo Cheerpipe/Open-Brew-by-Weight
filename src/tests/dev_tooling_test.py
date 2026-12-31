@@ -186,6 +186,10 @@ jtag_rejected = run("monitor", "--jtag")
 assert jtag_rejected.returncode == 2 and "does not apply" in jtag_rejected.stderr
 flash_jtag_rejected = run("flash", "monitor", "--jtag")
 assert flash_jtag_rejected.returncode == 2 and "does not apply" in flash_jtag_rejected.stderr
+# A file that doesn't match goes in over Wi-Fi only: USB has its own checks.
+flash_override_rejected = run("flash", "--confirm", "--override")
+assert flash_override_rejected.returncode == 2 and "does not apply" in flash_override_rejected.stderr
+assert "--override" in captured_firmware("ota", "--confirm", "--override")["steps"][0][1]
 opt_forwarded = captured_firmware("build", "--os")
 assert opt_forwarded["steps"][0][1][-2:] == ["--", "--os"]
 force_forwarded = captured_firmware("build", "--force-sdkconfig-regenerate")
@@ -886,13 +890,14 @@ parsed_erase = subprocess.run(
     cwd=ROOT, capture_output=True, text=True)
 assert parsed_erase.returncode == 0, parsed_erase.stderr
 for controls, expected in (((), "0|0|"), (("--yes",), "1|0|--yes"),
+                           (("--override",), "0|0|--override"),
                            (("--wait-for-confirmation",),
                             "0|1|--wait-for-confirmation"),
                            (("--yes", "--wait-for-confirmation"),
                             "1|1|--yes --wait-for-confirmation")):
     parsed_ota_controls = subprocess.run(
         ["bash", "-c", 'source "$1"; shift; obbw_cli_parse "$@"; '
-         'obbw_cli_flags_for yes wait_for_confirmation; '
+         'obbw_cli_flags_for yes wait_for_confirmation override; '
          'printf "%s|%s|%s" "$OBBW_CLI_YES" "$OBBW_CLI_WAIT_FOR_CONFIRMATION" '
          '"${OBBW_CLI_FORWARD[*]}"', "ota-controls",
          str(ROOT / "scripts/openbrewbyweight_cli.sh"), *controls],

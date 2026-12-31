@@ -72,12 +72,12 @@ export function blockedReason(s = R.homeStatusCache()) {
   return s?.configMutable === false ? __WEBUI_TEXT__("update.finish_your_shot") : "";
 }
 // Rewritten by applyStatus, so the button follows a shot that starts or ends.
-export function readyNote(readyText, install) {
+export function readyNote(readyText, install, locked = () => false) {
   const note = text("");
   note.paintReady = () => {
     const blocked = blockedReason();
     note.textContent = blocked || readyText;
-    install.disabled = !!blocked;
+    install.disabled = !!blocked || locked();
   };
   note.id = "updateReady";
   note.paintReady();
@@ -246,16 +246,21 @@ const picker = (label, ota, className) => {
   input.onchange = () => input.files.length && checkFile(input.files, ota);
   return make("label", { className }, input, make("span", { className: "t", textContent: label }));
 };
+// What to do about a file, with the ending of its name in one piece: a line break
+// after its hyphen reads as another name.
+function fileNote(detail) {
+  const note = text(""),
+    [before, ending, after] = detail.split(FILE_ENDING);
+  note.append(before);
+  if (ending) note.append(make("b", { textContent: ending }), after);
+  return note;
+}
 export function openFile(ota, problem) {
   const [title, detail] = problem ?? [
       __WEBUI_TEXT__("admin.install_from_a_file"),
       __WEBUI_TEXT__("update.file_which"),
     ],
-    note = text(""),
-    [before, ending, after] = detail.split(FILE_ENDING);
-  note.append(before);
-  // In one piece: a line break after its hyphen reads as another name.
-  if (ending) note.append(make("b", { textContent: ending }), after);
+    note = fileNote(detail);
   if (problem) note.setAttribute("role", "alert");
   show(
     "file",
@@ -275,64 +280,213 @@ export function openFile(ota, problem) {
   );
 }
 // The controller checks all of this again: here it only saves a wasted upload.
-async function checkFile(files, ota) {
-  const { running } = ota.status(),
-    tooLarge = ota.tooLarge(files[0]);
-  if (tooLarge) return openFile(ota, [__WEBUI_TEXT__("update.file_too_large"), tooLarge]);
+export async function checkFile(files, ota) {
   show("reading", __WEBUI_TEXT__("update.file_reading"));
   let file;
   try {
-    file = await ota.identity(files[0]);
+    file = await ota.read(files[0]);
   } catch (e) {
-    return openFile(ota, [e.message.replace(/\.$/, ""), __WEBUI_TEXT__("update.file_which")]);
+    return openFile(
+      ota,
+      e.tooLarge
+        ? [__WEBUI_TEXT__("update.file_too_large"), e.tooLarge]
+        : [e.message.replace(/\.$/, ""), __WEBUI_TEXT__("update.file_which")],
+    );
   }
   if (page !== "reading") return;
-  const problem = running && ota.problem(file, running);
-  if (problem) return openFile(ota, problem);
-  if (file.packed < running?.packed)
-    return openFile(ota, [
-      __WEBUI_TEXT__("update.file_older_title"),
-      R.sub(__WEBUI_TEXT__("update.file_older_text"), [runningVersion()]),
-    ]);
-  confirmFile(files, file.version.split("+")[0], ota);
+  const { running } = ota.status(),
+    problem = running && ota.problem(file, running);
+  if (problem?.accepts) showReasons(files, file, problem, ota);
+  else confirmFile(files, file, ota);
 }
-function confirmFile(files, version, ota) {
-  const go = button(
-      __WEBUI_TEXT__("update.file_install"),
-      () => installFile(files, version, ota),
-      "btnInvert",
+// What each difference says in the list, what to do instead, and its name when
+// someone installs the file anyway.
+const reasonTexts = (key) =>
+  ({
+    board: [__WEBUI_TEXT__("update.why_board"), __WEBUI_TEXT__("update.file_which_board")],
+    boardRevision: [
+      __WEBUI_TEXT__("update.why_board_revision"),
+      __WEBUI_TEXT__("update.file_needs_usb_text"),
+    ],
+    machine: [
+      __WEBUI_TEXT__("update.why_machine"),
+      __WEBUI_TEXT__("update.file_which_machine"),
+      __WEBUI_TEXT__("update.other_machine"),
+    ],
+    machineRevision: [
+      __WEBUI_TEXT__("update.why_machine_revision"),
+      __WEBUI_TEXT__("update.file_safe_usb"),
+      __WEBUI_TEXT__("update.other_machine_revision"),
+    ],
+    full: [
+      __WEBUI_TEXT__("update.why_full"),
+      __WEBUI_TEXT__("update.file_which_machine"),
+      __WEBUI_TEXT__("update.full_file"),
+    ],
+    older: [
+      __WEBUI_TEXT__("update.why_older"),
+      R.sub(__WEBUI_TEXT__("update.file_older_text"), [runningVersion()]),
+      __WEBUI_TEXT__("update.older_version"),
+    ],
+  })[key];
+// The file doesn't match: every reason, what to do instead, and one quiet way on.
+// Another board has none, because its pins and its flash may be different.
+function showReasons(files, file, { reasons, accepts }, ota) {
+  const texts = reasons.map(({ key }) => reasonTexts(key)),
+    why = make(
+      "div",
+      {},
+      make(
+        "ul",
+        { className: "updWhy" },
+        ...texts.map(([textContent]) => make("li", { textContent })),
+      ),
+      fileNote(texts[0][1]),
     ),
-    fact = (name, ...value) => [make("dt", { textContent: name }), make("dd", {}, ...value)];
+    accept = () =>
+      showRisk(file, reasons, files[0].name, () => installFile(files, file, ota, accept, accepts)),
+    [before, after] = __WEBUI_TEXT__("update.anyway").split("{0}"),
+    anyway = make("button", {
+      type: "button",
+      textContent: __WEBUI_TEXT__("update.anyway_action"),
+      onclick: accept,
+    });
+  why.setAttribute("role", "alert");
+  show(
+    "file",
+    __WEBUI_TEXT__("update.file_mismatch"),
+    why,
+    ...(texts.every(([, , name]) => name)
+      ? [make("p", { className: "updQuiet" }, before, anyway, after)]
+      : []),
+    buttons(
+      button(__WEBUI_TEXT__("update.file_cancel"), closeDialog),
+      picker(__WEBUI_TEXT__("update.file_choose_another"), ota, "btnGlyph btnInvert updPick"),
+    ),
+  );
+}
+// This exact image already ran here and the controller went back.
+const failedBefore = (file) => {
+  const image = R.homeStatusCache()?.rolledBackImage;
+  return image && file.imageSha256.startsWith(image)
+    ? [text(__WEBUI_TEXT__("update.rolled_back"))]
+    : [];
+};
+const facts = (...pairs) =>
+  make(
+    "dl",
+    { className: "updFacts" },
+    ...pairs.flatMap(([name, ...value]) => [
+      make("dt", { textContent: name }),
+      make("dd", {}, ...value),
+    ]),
+  );
+// High risk: each difference, and a box that starts empty every time. Admin also
+// opens it for an image that was left waiting.
+export function showRisk(file, reasons, name, install) {
+  const has = (...keys) => reasons.some(({ key }) => keys.includes(key)),
+    agree = make("input", { type: "checkbox" }),
+    go = button(__WEBUI_TEXT__("update.file_install"), install, "btnDanger"),
+    ready = readyNote(__WEBUI_TEXT__("update.risk_restart"), go, () => !agree.checked),
+    value = (key, part) =>
+      key === "machine"
+        ? part.replace(/(^|-)(.)/g, (_, dash, letter) => (dash && " ") + letter.toUpperCase())
+        : key === "older"
+          ? part.split("+")[0]
+          : part
+            ? R.sub(__WEBUI_TEXT__("update.revision"), [part])
+            : __WEBUI_TEXT__("update.no_revision");
+  agree.onchange = ready.paintReady;
+  show(
+    "risk",
+    __WEBUI_TEXT__("update.risk_title"),
+    make(
+      "div",
+      { className: "updDanger" },
+      make("b", { textContent: __WEBUI_TEXT__("update.risk_high") }),
+      make(
+        "ul",
+        {},
+        ...[
+          has("machine", "machineRevision") && __WEBUI_TEXT__("update.risk_water"),
+          has("older") && __WEBUI_TEXT__("update.risk_settings"),
+          __WEBUI_TEXT__("update.risk_worst"),
+        ]
+          .filter(Boolean)
+          .map((textContent) => make("li", { textContent })),
+      ),
+    ),
+    make("h3", { textContent: __WEBUI_TEXT__("update.risk_differences") }),
+    ...reasons.map((reason) =>
+      make(
+        "div",
+        { className: "updDiff" },
+        make("b", { textContent: reasonTexts(reason.key)[2] }),
+        reason.key === "full"
+          ? text(__WEBUI_TEXT__("update.full_file_text"))
+          : facts(
+              [__WEBUI_TEXT__("update.this_file"), value(reason.key, reason.file)],
+              [__WEBUI_TEXT__("update.installed"), value(reason.key, reason.installed)],
+            ),
+      ),
+    ),
+    ...(name ? [text(name, "updMeta")] : []),
+    ...failedBefore(file),
+    ready,
+    make(
+      "p",
+      {},
+      __WEBUI_TEXT__("update.risk_no_warranty") + " ",
+      link(DISCLAIMER_URL, __WEBUI_TEXT__("update.read_the_disclaimer")),
+    ),
+    make(
+      "label",
+      { className: "updAgree" },
+      agree,
+      make("span", { textContent: __WEBUI_TEXT__("update.risk_accept") }),
+    ),
+    buttons(button(__WEBUI_TEXT__("update.file_cancel"), closeDialog), go),
+  );
+}
+const plainVersion = (file) => file.version.split("+")[0];
+function confirmFile(files, file, ota) {
+  const again = () => confirmFile(files, file, ota),
+    go = button(
+      __WEBUI_TEXT__("update.file_install"),
+      () => installFile(files, file, ota, again),
+      "btnInvert",
+    );
   show(
     "confirm",
-    R.sub(__WEBUI_TEXT__("update.file_question"), [version]),
-    make(
-      "dl",
-      { className: "updFacts" },
-      ...fact(
+    R.sub(__WEBUI_TEXT__("update.file_question"), [plainVersion(file)]),
+    facts(
+      [
         __WEBUI_TEXT__("update.file_name"),
         files[0].name + " ",
         picker(__WEBUI_TEXT__("update.file_change"), ota, "updChange"),
-      ),
-      ...fact(__WEBUI_TEXT__("update.file_made_for"), __WEBUI_TEXT__("update.file_machine")),
-      ...fact(
+      ],
+      [__WEBUI_TEXT__("update.file_made_for"), __WEBUI_TEXT__("update.file_machine")],
+      [
         __WEBUI_TEXT__("update.file_you_have"),
         R.sub(__WEBUI_TEXT__("update.version"), [runningVersion()]),
-      ),
+      ],
     ),
+    ...failedBefore(file),
     text(__WEBUI_TEXT__("update.file_trust")),
     readyNote(__WEBUI_TEXT__("update.file_what_happens"), go),
     disclaimer(),
     buttons(button(__WEBUI_TEXT__("update.file_cancel"), closeDialog), go),
   );
 }
-async function installFile(files, version, ota) {
+// `again` is the step that asked, and `accepted` what someone took on there.
+async function installFile(files, file, ota, again, accepted) {
   let problem = "";
   const stop = button(__WEBUI_TEXT__("update.cancel"), () => {
       flow.cancelled = stop.disabled = true;
       step.textContent = __WEBUI_TEXT__("update.cancelling");
     }),
     flow = {
+      accepted,
       cancelled: false,
       say: (words, kind) => {
         if (kind === "error" || kind === "warn") problem = words;
@@ -344,18 +498,18 @@ async function installFile(files, version, ota) {
       },
     },
     [step, bar] = showProgress(
-      R.sub(__WEBUI_TEXT__("update.file_installing"), [version]),
+      R.sub(__WEBUI_TEXT__("update.file_installing"), [plainVersion(file)]),
       __WEBUI_TEXT__("update.file_keep_open"),
       stop,
     );
   step.textContent = __WEBUI_TEXT__("update.file_sending");
   await ota.install(files, flow);
   const open = dialog.open && page === "progress";
+  // The controller isn't running what it was when they chose the file.
+  if (flow.mismatch && open) return checkFile(files, ota);
   if (flow.cancelled && ota.status().state !== "staged") problem = "";
   else if (problem && open)
-    return showProblem([__WEBUI_TEXT__("update.install_failed_title"), problem], () =>
-      confirmFile(files, version, ota),
-    );
+    return showProblem([__WEBUI_TEXT__("update.install_failed_title"), problem], again);
   // Once installed, the restart takes over whatever is open.
   if (open || !(problem || flow.cancelled)) closeDialog();
   if (problem) R.message(problem, "error");

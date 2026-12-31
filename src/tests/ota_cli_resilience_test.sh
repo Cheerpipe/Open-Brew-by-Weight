@@ -327,28 +327,47 @@ obbw_ota_conflict_decision 0 0 > /dev/null 2>&1
 check test "$OBBW_OTA_DISCARD_REASON" = 'confirmed interactively'
 unset mock_can_prompt mock_discard_answer
 
-# Each kind of wrong image names its own cause and next step.
+# A wrong image names every reason, and only some of them can be overridden.
 identity_case() {
-  printf '{"runningIdentityValid":%s,"running":{"arch":"n16r8","hardware":"%s","machine":"%s"}}' \
-      "${4:-true}" "$1" "$2" > "$OBBW_OTA_BODY_FILE"
-  local problem
+  # controller's arch, board, machine and version number, 1 for a -full.bin, 1 when
+  # --override can install it, then each reason
+  printf '{"runningIdentityValid":%s,"running":{"arch":"%s","hardware":"%s","machine":"%s","packed":%s}}' \
+      "${mock_identity:-true}" "$1" "$2" "$3" "$4" > "$OBBW_OTA_BODY_FILE"
+  local problem label="$*" forceable=1 full="$5" expected="$6" reason
   problem="$(OBBW_OTA_IMAGE_HARDWARE=relay-board-r1 OBBW_OTA_IMAGE_MACHINE=linea-mini-r-r1 \
-      obbw_ota_identity_problem)"
-  if [[ -z "$3" && -n "$problem" ]] || [[ "$problem" != *"$3"* ]]; then
-    printf 'FAIL: %s / %s was explained as: %s\n' "$1" "$2" "$problem" >&2
-    failures=$((failures + 1))
-  fi
+      OBBW_OTA_IMAGE_PACKED=200 OBBW_OTA_IMAGE_FULL="$full" obbw_ota_identity_problem)" || forceable=0
+  shift 6
+  check test "$label: $forceable" = "$label: $expected"
+  check test "$label: $(grep -c '^  - ' <<<"$problem")" = "$label: ${mock_reasons:-$#}"
+  for reason in "$@"; do
+    [[ "$problem" == *"$reason"* ]] || {
+      printf 'FAIL: %s was explained as: %s\n' "$label" "$problem" >&2
+      failures=$((failures + 1))
+    }
+  done
 }
-identity_case relay-board-r1 linea-mini-r-r1 ''
-identity_case relay-board linea-mini-r 'another compatibility revision, or one is missing'
-identity_case relay-board-r2 linea-mini-r-r1 'another compatibility revision, or one is missing'
-identity_case relay-board-r1 linea-mini-r1 'for another machine'
-identity_case relay-board-reed-r1 linea-mini-r-r1 'for another controller board'
-identity_case relay-board-r1 linea-mini-r-r1 'no usable Open Brew by Weight' false
+identity_case n16r8 relay-board-r1 linea-mini-r-r1 200 0 1
+identity_case n16r8 relay-board-r1 linea-mini-r-r1 100 0 1
+identity_case n16r8 relay-board-r1 linea-mini-r1 200 0 1 'for another machine'
+identity_case n16r8 relay-board-r1 linea-mini-r 200 0 1 'another revision of your machine, or one is missing'
+identity_case n16r8 relay-board-r1 linea-mini-r-r1 201 0 1 'older than the version'
+identity_case n16r8 relay-board-r1 linea-mini-r-r1 200 1 1 'the file for USB'
+identity_case n16r8 relay-board-r1 linea-micra-r1 300 1 1 'for another machine' 'the file for USB' 'older than'
+identity_case n16r8 relay-board-r2 linea-mini-r-r1 200 0 0 'another revision of your board, or one is missing'
+identity_case n16r8 relay-board-reed-r1 linea-micra-r1 300 0 0 'another controller board' 'another machine' 'older than'
+identity_case n8r2 relay-board-r1 linea-mini-r-r1 200 0 0 'another controller board'
+mock_identity=false mock_reasons=0
+identity_case n16r8 relay-board-r1 linea-mini-r-r1 200 0 0 'no usable Open Brew by Weight'
+unset mock_identity mock_reasons
 
-# The real POST body must contain only the seven public session fields.
+# The real POST body has only the seven public session fields, and an override when needed.
+session_fields() {
+  node -e 'const x=JSON.parse(require("fs").readFileSync(process.argv[1]));process.stdout.write(Object.keys(x).sort().join()+(x.override===true?"=true":""))' "$OBBW_OTA_SESSION_BODY"
+}
 obbw_ota_write_session_body
-check node -e 'const x=JSON.parse(require("fs").readFileSync(process.argv[1]));if(Object.keys(x).sort().join()!=="arch,hardware,machine,sha256,size,transferId,version")process.exit(1)' "$OBBW_OTA_SESSION_BODY"
+check test "$(session_fields)" = arch,hardware,machine,sha256,size,transferId,version
+OBBW_OTA_AT_OWN_RISK=1 obbw_ota_write_session_body
+check test "$(session_fields)" = arch,hardware,machine,override,sha256,size,transferId,version=true
 
 OBBW_OTA_PRE_BOOT_ID=7
 OBBW_OTA_IMAGE_DIGEST=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
@@ -375,6 +394,92 @@ mkdir -p "$release_root/artifacts/release/v1.2.3"
 OBBW_OTA_IMAGE="$release_root/artifacts/release/v1.2.3/x-ota.bin"
 obbw_ota_note_installed
 check test "$(cat "$release_root/artifacts/release/v1.2.3.installed")" = "$OBBW_OTA_IMAGE_SHA256"
+
+# One forced in with --override doesn't count as tried.
+rm "$release_root/artifacts/release/v1.2.3.installed"
+OBBW_OTA_OVERRIDE=1 obbw_ota_note_installed
+check test ! -e "$release_root/artifacts/release/v1.2.3.installed"
+
+# The whole command, against a controller that runs another machine's newer firmware:
+# refused before anything is sent, --yes included, until --override says otherwise.
+node - "$repo_root/scripts/image_tag.js" "$release_root" <<'EOF'
+const fs = require('fs'), crypto = require('crypto');
+const {fullImageApp} = require(process.argv[2]), root = process.argv[3];
+const app = Buffer.alloc(8192, 0x5a);
+app[0] = 0xe9; app[12] = 9; app[13] = 0; app[23] = 1;
+app.writeUInt32LE(0xabcd5432, 32);
+app.fill(0, 80, 112); app.write('openbrewbyweight', 80);
+app.write('OPENBREWBYWEIGHT_FW_TAG_V2|arch=n16r8|hw=relay-r1|machine=micra-r1|ver=1.2.3|packed=200|END', 320);
+crypto.createHash('sha256').update(app.subarray(0, -32)).digest().copy(app, app.length - 32);
+fs.writeFileSync(root + '/x-ota.bin', app);
+// A whole flash: bootloader, partition table with data and app entries, and the app.
+const flash = Buffer.alloc(0x20000 + app.length, 0xff);
+flash.fill(0, 0, 64); flash[0] = 0xe9;
+[[1, 2, 0x9000, 0x5000], [0, 0x10, 0x20000, 0x380000]].forEach(([type, subtype, at, size], i) => {
+  const entry = flash.subarray(0x8000 + i * 32, 0x8020 + i * 32);
+  entry.fill(0); entry.set([0xaa, 0x50, type, subtype]);
+  entry.writeUInt32LE(at, 4); entry.writeUInt32LE(size, 8);
+});
+app.copy(flash, 0x20000);
+fs.writeFileSync(root + '/x-full.bin', flash);
+if (!fullImageApp(flash).equals(app) || fullImageApp(app) || fullImageApp(flash.subarray(0, 0x6000)))
+  process.exit(1);
+EOF
+cd "$repo_root"
+posted=""
+obbw_ota_request() {
+  OBBW_OTA_CURL_EXIT=0 OBBW_OTA_HTTP_STATUS=200
+  if [[ "$1 $2" == 'GET /api/v1/ota' ]]; then
+    printf '{"otaProtocolVersion":3,"available":true,"safe":true,"state":"idle","bootId":7,"runningIdentityValid":true,"running":{"arch":"n16r8","hardware":"%s","machine":"%s","version":"1.3.0","packed":%s}}' \
+        "${mock_board:-relay-r1}" "$mock_machine" "$mock_packed" > "$OBBW_OTA_BODY_FILE"
+    return 0
+  fi
+  posted="$posted$1 $2;"
+  cp "$OBBW_OTA_SESSION_BODY" "$release_root/sent.json"
+  printf '{"error":"INVALID_OTA_SESSION"}' > "$OBBW_OTA_BODY_FILE"
+  OBBW_OTA_HTTP_STATUS=422
+}
+run_ota() {
+  # image, yes, override; sets run_output
+  posted="" run_output=""
+  if obbw_ota_run "$release_root/$1" n16r8 host password "$2" 0 0 0 "$3" > "$output_file" 2>&1; then
+    echo "FAIL: $* ended well" >&2
+    failures=$((failures + 1))
+  fi
+  run_output="$(<"$output_file")"
+  obbw_ota_cleanup
+}
+says() {
+  [[ "$run_output" == *"$1"* ]] || {
+    printf 'FAIL: "%s" is missing in: %s\n' "$1" "$run_output" >&2
+    failures=$((failures + 1))
+  }
+}
+mock_machine=mini-r-r1 mock_packed=300
+for yes in 0 1; do
+  run_ota x-full.bin "$yes" 0
+  check test -z "$posted"
+  says 'for another machine'; says 'the file for USB'; says 'older than the version'
+  says '--override installs this one at your own risk'
+done
+run_ota x-full.bin 1 1
+check test "$posted" = 'POST /api/v1/ota/session;'
+says 'HIGH RISK'; says "doesn't support --override yet"
+check node -e 'const x=require(process.argv[1]);if(x.override!==true||x.size!==8192||x.machine!=="micra-r1")process.exit(1)' "$release_root/sent.json"
+# Another board isn't installed whatever the flags are.
+mock_board=relay-reed-r1
+run_ota x-ota.bin 1 1
+check test -z "$posted"
+says "--override can't install this one"
+# An image that matches is sent as always, with the flag or without it.
+unset mock_board
+mock_machine=micra-r1 mock_packed=200
+for override in 0 1; do
+  run_ota x-ota.bin 1 "$override"
+  check test "$posted" = 'POST /api/v1/ota/session;'
+  check node -e 'if("override" in JSON.parse(require("fs").readFileSync(process.argv[1])))process.exit(1)' "$release_root/sent.json"
+  [[ "$run_output" != *'HIGH RISK'* ]] || { echo 'FAIL: a matching image got the warning' >&2; failures=$((failures + 1)); }
+done
 
 if (( failures != 0 )); then
   exit 1

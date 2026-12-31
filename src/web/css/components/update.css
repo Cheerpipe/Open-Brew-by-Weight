@@ -144,6 +144,85 @@
   overflow-wrap: anywhere;
 }
 
+/* A file that doesn't match, and installing it anyway. */
+.updWhy {
+  margin: 0.4rem 0 0.7rem;
+  padding-inline-start: 1.15rem;
+  font-weight: 650;
+}
+
+.updWhy li {
+  margin: 0.25rem 0;
+}
+
+.updDialog .updQuiet {
+  margin-top: 0.9rem;
+  color: var(--mu);
+  font-size: 0.86rem;
+}
+
+.updQuiet button {
+  all: unset;
+  padding: 0.35rem 0;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.updQuiet button:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+
+.updDanger {
+  margin: 0.7rem 0;
+  padding: 0.8rem 0.9rem;
+  border: 2px solid var(--dn);
+  border-radius: 0.7rem;
+  background: var(--me);
+}
+
+.updDanger b {
+  color: var(--dn);
+}
+
+.updDanger ul {
+  margin: 0.3rem 0 0;
+  padding-inline-start: 1.1rem;
+}
+
+.updDanger li + li {
+  margin-top: 0.4rem;
+}
+
+.updDialog h3 {
+  margin: 0.9rem 0 0.3rem;
+  font-size: 1rem;
+}
+
+.updDiff {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--ln);
+}
+
+.updDiff p,
+.updDiff .updFacts {
+  margin: 0.2rem 0 0;
+}
+
+.updAgree {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+.updAgree input {
+  flex: none;
+  margin-top: 0.2rem;
+}
+
 .updOff {
   color: var(--mu);
 }

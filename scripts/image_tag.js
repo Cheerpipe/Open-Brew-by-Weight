@@ -6,6 +6,9 @@
 //
 //   node scripts/image_tag.js <image.bin> [--expect-arch n16r8] [--json]
 //
+// A -full.bin is the whole flash for USB, so it's refused unless --extract FILE
+// asks for the application in it. FILE stays empty for any other image.
+//
 // Exits non-zero when the file is not a usable Open Brew by Weight image, so
 // the build can fail loudly rather than shipping a binary the controller would
 // reject.
@@ -104,8 +107,25 @@ function findImageTag(buffer) {
   }
 }
 
+// The application inside a whole flash image, which its own partition table finds.
+// Null for any other file. The Web UI does the same in src/web/js/ota-image.js.
+function fullImageApp(file) {
+  if (file.length < 0x8020 || file[0] !== ESP_IMAGE_MAGIC ||
+      file.readUInt32LE(APP_DESC_OFFSET) === APP_DESC_MAGIC) return null;
+  for (let at = 0x8000; at + 32 <= file.length && file.readUInt16LE(at) === 0x50aa; at += 32) {
+    // Type 0 is an app and subtype 0x10 the first OTA slot.
+    if (file[at + 2] === 0 && file[at + 3] === 0x10) {
+      const start = file.readUInt32LE(at + 4);
+      return file.subarray(start, start + file.readUInt32LE(at + 8));
+    }
+  }
+  return null;
+}
+
 function inspectImage(filePath) {
-  const buffer = fs.readFileSync(filePath);
+  const file = fs.readFileSync(filePath);
+  const fullApp = fullImageApp(file);
+  const buffer = fullApp || file;
   const problems = [];
   if (buffer.length < APP_DESC_OFFSET + 256) {
     problems.push('file is too short to be an application image');
@@ -145,7 +165,7 @@ function inspectImage(filePath) {
     problems.push(
         `marker ${TAG_PREFIX}… not found (built without scripts/dev build?)`);
   }
-  return {problems, tag, sizeBytes: buffer.length, projectName,
+  return {problems, tag, fullApp, sizeBytes: buffer.length, projectName,
     elfSha256: buffer.subarray(APP_DESC_ELF_SHA256_OFFSET,
         APP_DESC_ELF_SHA256_OFFSET + 32).toString('hex'),
     imageSha256: buffer.subarray(buffer.length - IMAGE_HASH_BYTES).toString('hex')};
@@ -156,11 +176,15 @@ function main(argv) {
   let expectArch = '';
   let expectHardware = '';
   let expectMachine = '';
+  let extract = '';
   let asJson = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--json') {
       asJson = true;
+    } else if (arg === '--extract') {
+      extract = argv[i + 1] || '';
+      i += 1;
     } else if (arg === '--expect-arch') {
       expectArch = argv[i + 1] || '';
       i += 1;
@@ -194,6 +218,10 @@ function main(argv) {
   }
 
   const result = inspectImage(filePath);
+  if (result.fullApp && !extract) {
+    result.problems.unshift(
+        'this file has the whole flash for USB: use the one that ends in -ota.bin');
+  }
   if (expectArch && result.tag && result.tag.arch !== expectArch) {
     result.problems.push(
         `image declares arch=${result.tag.arch} but expected ${expectArch}`);
@@ -216,6 +244,7 @@ function main(argv) {
     return 1;
   }
 
+  if (result.fullApp) fs.writeFileSync(extract, result.fullApp);
   if (asJson) {
     process.stdout.write(JSON.stringify({
       arch: result.tag.arch,
@@ -244,4 +273,4 @@ if (require.main === module) {
   process.exit(main(process.argv.slice(2)));
 }
 
-module.exports = {findImageTag, inspectImage};
+module.exports = {findImageTag, fullImageApp, inspectImage};

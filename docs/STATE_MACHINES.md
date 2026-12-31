@@ -1190,6 +1190,11 @@ Source: `OpenBrewByWeightOta.h`. Product notes: [OTA](features/ota.md).
 **command outcomes**, not states. A second upload while the new image
 has not confirmed HTTP is refused.
 
+A session created with `override: true` accepts another machine's image or an older one.
+The flag belongs to that session: it's cleared when the session ends, isn't in the journal,
+and each reconnection sets it again. After a restart in `RECEIVING`, a range sent without
+reconnecting has no permission and drops the upload.
+
 ---
 
 ## 17. Web command pipeline (`CommandResultState`)

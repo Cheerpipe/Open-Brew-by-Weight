@@ -195,6 +195,20 @@ function imageHeader(bytes) {
   return project;
 }
 
+// A -full.bin is the whole flash for USB: OTA can install only the app in it, which
+// its own partition table finds. Any other file comes back as it is.
+export async function otaAppImage(file) {
+  const start = new Uint8Array(await file.slice(0, 0x8c00).arrayBuffer()),
+    view = new DataView(start.buffer),
+    word = (at) => (at + 4 <= start.length ? view.getUint32(at, true) : 0);
+  if (start[0] === 0xe9 && word(32) !== 0xabcd5432)
+    for (let at = 0x8000; (word(at) & 0xffff) === 0x50aa; at += 32)
+      // Type 0 is an app and subtype 0x10 the first OTA slot.
+      if (start[at + 2] === 0 && start[at + 3] === 0x10)
+        return file.slice(word(at + 4), word(at + 4) + word(at + 8));
+  return file;
+}
+
 export async function otaFileIdentity(file) {
   if (!file || file.size < IMAGE_PREFIX_BYTES + IMAGE_HASH_BYTES)
     throw new Error(__WEBUI_TEXT__("ota.this_file_is_too_short_to_be_2"));

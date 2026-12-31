@@ -247,7 +247,10 @@ class OpenBrewByWeightOta {
 
   // Starts (or reconnects to) a resumable transfer.  This does not erase or
   // write flash; the first range validates the image header before begin().
-  OtaResult createSession(const OtaSessionIdentity &identity, uint32_t now);
+  // `atOwnRisk` lets this session install another machine's image or an older
+  // one. Every accepted request sets it again, and a restart forgets it.
+  OtaResult createSession(const OtaSessionIdentity &identity, uint32_t now,
+                          bool atOwnRisk = false);
   // Writes exactly one contiguous range. `offset` must be nextOffset(). A
   // completed duplicate is reported as OFFSET_MISMATCH to the HTTP layer,
   // which answers 208 without touching flash.
@@ -342,6 +345,7 @@ class OpenBrewByWeightOta {
   uint32_t sessionLastActivityMs_ OBBW_GUARDED_BY(mutex_) = 0;
   uint32_t sessionGeneration_ OBBW_GUARDED_BY(mutex_) = 0;
   OtaSessionIdentity session_ OBBW_GUARDED_BY(mutex_) = {};
+  bool atOwnRisk_ OBBW_GUARDED_BY(mutex_) = false;
   char lastChunkSha256_[OTA_SHA256_HEX_CAPACITY] OBBW_GUARDED_BY(mutex_) = {};
   uint32_t lastChunkOffset_ OBBW_GUARDED_BY(mutex_) = 0;
   uint32_t lastChunkLength_ OBBW_GUARDED_BY(mutex_) = 0;

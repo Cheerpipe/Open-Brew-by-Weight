@@ -128,29 +128,33 @@ bool sameText(const char *left, const char *right, size_t capacity) {
   return strncmp(left, right, capacity) == 0;
 }
 
-// `image` is a session's declared identity or the tag found in its bytes.
+// `image` is a session's declared identity or the tag found in its bytes. At their
+// own risk someone may install another machine's image, never another board's.
 template <typename Identity>
-OtaResult matchRunning(const Identity &image, const OtaImageTag &running) {
+OtaResult matchRunning(const Identity &image, const OtaImageTag &running, bool atOwnRisk) {
   if (!sameText(image.arch, running.arch, OTA_ARCH_CAPACITY) ||
       !otaSameProfile(image.hardware, running.hardware) ||
-      !otaSameProfile(image.machine, running.machine)) {
+      (!atOwnRisk && !otaSameProfile(image.machine, running.machine))) {
     return OtaResult::ARCH_MISMATCH;
   }
   return sameText(image.hardware, running.hardware, OTA_PROFILE_COMPAT_CAPACITY) &&
-                 sameText(image.machine, running.machine, OTA_PROFILE_COMPAT_CAPACITY)
+                 (atOwnRisk ||
+                  sameText(image.machine, running.machine, OTA_PROFILE_COMPAT_CAPACITY))
              ? OtaResult::OK
              : OtaResult::REVISION_MISMATCH;
 }
 
 OtaResult checkTag(const OtaImageTag &tag, const OtaImageTag &running,
-                   const OtaSessionIdentity &session) {
+                   const OtaSessionIdentity &session, bool atOwnRisk) {
   if (!otaArchIsUsable(tag.arch)) return OtaResult::NO_TAG;
-  const OtaResult match = matchRunning(tag, running);
+  const OtaResult match = matchRunning(tag, running, atOwnRisk);
   if (match != OtaResult::OK) return match;
   if (!sameText(tag.arch, session.arch, OTA_ARCH_CAPACITY)) return OtaResult::ARCH_MISMATCH;
-  if (!sameText(tag.version, session.version, OTA_VERSION_CAPACITY))
+  if (!sameText(tag.version, session.version, OTA_VERSION_CAPACITY) ||
+      !sameText(tag.hardware, session.hardware, OTA_PROFILE_COMPAT_CAPACITY) ||
+      !sameText(tag.machine, session.machine, OTA_PROFILE_COMPAT_CAPACITY))
     return OtaResult::SESSION_IDENTITY_MISMATCH;
-  return tag.packed < FW_VERSION_PACKED ? OtaResult::DOWNGRADE : OtaResult::OK;
+  return !atOwnRisk && tag.packed < FW_VERSION_PACKED ? OtaResult::DOWNGRADE : OtaResult::OK;
 }
 
 bool sameSession(const OtaSessionIdentity &left,
@@ -621,6 +625,7 @@ void OpenBrewByWeightOta::clearSession(bool abortHandle) {
   sessionActive_ = false;
   sessionLastActivityMs_ = 0;
   session_ = OtaSessionIdentity{};
+  atOwnRisk_ = false;
   lastChunkSha256_[0] = '\0';
   lastChunkOffset_ = 0;
   lastChunkLength_ = 0;
@@ -658,7 +663,7 @@ void OpenBrewByWeightOta::expireSession(uint32_t now, bool flashAllowed, bool wa
 }
 
 OtaResult OpenBrewByWeightOta::createSession(const OtaSessionIdentity &identity,
-                                        uint32_t now) {
+                                        uint32_t now, bool atOwnRisk) {
   TaskLockGuard lock(mutex_);
   if (!started_ || !available_) {
     return OtaResult::UNAVAILABLE;
@@ -691,17 +696,19 @@ OtaResult OpenBrewByWeightOta::createSession(const OtaSessionIdentity &identity,
       identity.transferId[0] == '\0' || identity.version[0] == '\0') {
     return OtaResult::SESSION_IDENTITY_MISMATCH;
   }
-  const OtaResult match = matchRunning(identity, runningTag_);
+  const OtaResult match = matchRunning(identity, runningTag_, atOwnRisk);
   if (match != OtaResult::OK) return match;
   if (sessionActive_ || stagedValid_) {
-    return sameSession(session_, identity) ? OtaResult::OK
-                                           : OtaResult::SESSION_CONFLICT;
+    if (!sameSession(session_, identity)) return OtaResult::SESSION_CONFLICT;
+    atOwnRisk_ = atOwnRisk;
+    return OtaResult::OK;
   }
 
   // A record surviving an earlier discard or a failed boot-time read could
   // otherwise shadow this session's lower generation until its checkpoint.
   if (!removeSessionJournal()) return OtaResult::JOURNAL_FAILED;
   session_ = identity;
+  atOwnRisk_ = atOwnRisk;
   ++sessionGeneration_;
   sessionActive_ = true;
   sessionLastActivityMs_ = now;
@@ -907,7 +914,7 @@ OtaResult OpenBrewByWeightOta::writeRange(const char *transferId, uint32_t offse
     // slot, while the final SHA-256 remains the authoritative whole-image
     // check.
     if (scanner_.found()) {
-      failure = checkTag(scanner_.tag(), runningTag_, session_);
+      failure = checkTag(scanner_.tag(), runningTag_, session_, atOwnRisk_);
       if (failure != OtaResult::OK) break;
     }
   }
@@ -961,7 +968,7 @@ OtaResult OpenBrewByWeightOta::writeRange(const char *transferId, uint32_t offse
   }
   if (!scanner_.found()) return finishFailure(OtaResult::NO_TAG);
   const OtaImageTag &tag = scanner_.tag();
-  const OtaResult tagResult = checkTag(tag, runningTag_, session_);
+  const OtaResult tagResult = checkTag(tag, runningTag_, session_, atOwnRisk_);
   if (tagResult != OtaResult::OK) return finishFailure(tagResult);
 
   // esp_ota_end re-reads the whole slot and verifies the appended SHA-256, so

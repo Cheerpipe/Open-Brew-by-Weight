@@ -48,6 +48,10 @@ When a different image owns the update slot, an interactive run explains the
 situation and asks whether to discard it (Y is the default). --discard-ota-session
 answers that question in advance; matching images resume automatically and
 never need the flag.
+
+An image that doesn't match the controller is refused with every reason. Use
+--override to install it at your own risk when it's for another machine, older
+or a -full.bin. Another board is never installed, and --yes never implies it.
 EOF
 }
 
@@ -81,12 +85,16 @@ command -v node >/dev/null 2>&1 || {
   echo "node not found on PATH (needed to verify the firmware image)." >&2
   exit 127
 }
+# With --override the image may be for another machine than the profile's. A -full.bin
+# passes here because the comparison with the controller names every reason at once.
+expected=(--expect-hardware "$OPENBREWBYWEIGHT_HARDWARE_COMPAT")
+[[ "$OBBW_CLI_OVERRIDE" == "1" ]] ||
+  expected+=(--expect-machine "$OPENBREWBYWEIGHT_MACHINE_COMPAT")
 node ./scripts/image_tag.js "$image" --expect-arch "$OPENBREWBYWEIGHT_ARCH" \
-  --expect-hardware "$OPENBREWBYWEIGHT_HARDWARE_COMPAT" \
-  --expect-machine "$OPENBREWBYWEIGHT_MACHINE_COMPAT" >/dev/null
+  "${expected[@]}" --extract /dev/null >/dev/null
 
 trap obbw_ota_cleanup EXIT
 obbw_ota_run "$image" "$OPENBREWBYWEIGHT_ARCH" "$(obbw_get host)" \
   "$(obbw_get password)" "$OBBW_CLI_YES" "$OBBW_CLI_WAIT_FOR_CONFIRMATION" \
-  "$OBBW_CLI_NO_CHECK" "$OBBW_CLI_DISCARD_OTA_SESSION" || exit $?
+  "$OBBW_CLI_NO_CHECK" "$OBBW_CLI_DISCARD_OTA_SESSION" "$OBBW_CLI_OVERRIDE" || exit $?
 obbw_cli_save

@@ -14,6 +14,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -502,8 +503,24 @@ struct Install : Checked {
   std::unique_ptr<OpenBrewByWeightOta> ota;
   OnlineUpdateCheck check;
 
+  // Someone accepted another machine's older file, and then discarded it.
+  void overrideOnce() {
+    OtaSessionIdentity file{};
+    file.size = 65536;
+    std::strcpy(file.sha256, kDigest.c_str());
+    std::strcpy(file.arch, "n16r8");
+    std::strcpy(file.hardware, "relay-x1");
+    std::strcpy(file.machine, "la-marzocco-linea-mini");
+    std::strcpy(file.version, "1.0.0");
+    std::strcpy(file.transferId, "at-own-risk-0123456");
+    CHECK(ota->createSession(file, hostMillis) == OtaResult::ARCH_MISMATCH);
+    CHECK(ota->createSession(file, hostMillis, true) == OtaResult::OK);
+    CHECK(ota->discard() == OtaResult::OK);
+  }
+
   explicit Install(const std::string &version = "90.1.0", const std::string &tagMachine = "",
-                   size_t size = 5 * OTA_TRANSFER_CHUNK_BYTES + 31) {
+                   size_t size = 5 * OTA_TRANSFER_CHUNK_BYTES + 31,
+                   std::optional<uint32_t> tagPacked = std::nullopt) {
     reset();
     ota = OtaHostTestAccess::fresh();
     build = versioned(version);
@@ -520,7 +537,7 @@ struct Install : Checked {
     CHECK(parseOnlineVersion(version.c_str(), packed));
     const std::string tag = std::string(prefix) + "arch=n16r8|hw=relay-x1|machine=" +
                             (tagMachine.empty() ? build.machine : tagMachine) + "|ver=" +
-                            build.build + "|packed=" + std::to_string(packed) + "|END";
+                            build.build + "|packed=" + std::to_string(tagPacked.value_or(packed)) + "|END";
     image.replace(512, tag.size(), tag);
     build.size = std::to_string(image.size());
     build.sha256 = hash(image);
@@ -685,6 +702,13 @@ void testInstallRejectsAnotherImage() {
   {
     Install t("90.1.0", "la-marzocco-linea-mini");  // Published under the wrong machine.
     rejects(t, OnlineUpdateError::BAD_FILE, true);
+  }
+  {
+    // The permission of a file someone forced in never reaches an online update.
+    Install t("90.1.0", "", 5 * OTA_TRANSFER_CHUNK_BYTES + 31, 1);
+    t.overrideOnce();
+    rejects(t, OnlineUpdateError::BAD_FILE, true);
+    CHECK(t.github.noted(": DOWNGRADE"));
   }
   {
     Install t;

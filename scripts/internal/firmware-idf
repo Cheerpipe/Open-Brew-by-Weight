@@ -112,7 +112,7 @@ for stage in "${stages[@]}"; do
       "$INTERNAL_DIR/flash-idf" ${OBBW_CLI_FORWARD[@]+"${OBBW_CLI_FORWARD[@]}"}
       ;;
     ota)
-      obbw_cli_flags_for hardware_config machine_config host image yes wait_for_confirmation no_check discard_ota_session
+      obbw_cli_flags_for hardware_config machine_config host image yes wait_for_confirmation no_check discard_ota_session override
       obbw_cli_export_secrets
       "$INTERNAL_DIR/ota-idf" ${OBBW_CLI_FORWARD[@]+"${OBBW_CLI_FORWARD[@]}"}
       ;;

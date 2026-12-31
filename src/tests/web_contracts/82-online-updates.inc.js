@@ -61,7 +61,7 @@
     const context = {R, document: {createElement: (tag) => new El(tag), body}, structuredClone, Date, console,
       setTimeout: (run) => timers.push(run), clearTimeout: () => { timers.length = 0; }};
     vm.runInNewContext(updateJs.replace(/^['"]use strict['"];\s*/m, '').replace(/import[^;]*;/, '')
-        .replace(/export /g, '') + ';this.ui = {open, openFile, check, refresh, applyStatus, paintAdmin};', context);
+        .replace(/export /g, '') + ';this.ui = {open, openFile, showRisk, check, refresh, applyStatus, paintAdmin};', context);
     const dialog = () => byId('updateDialog');
     return {ui: context.ui, machine, controller, offer, asked, toasts, flashes, restarts, dialog,
       answers: (run) => { answer = run; },
@@ -284,15 +284,14 @@
     }
     // Install from a file: a wrong file never reaches the controller, and the
     // right one passes by its facts and the warning before anything is sent.
-    const running = {hardware: 'relay-r1', machine: 'micra-r1', packed: 20900};
+    const running = {arch: 'n16r8', hardware: 'relay-r1', machine: 'acme-micra-r1', version: '2.9.0+11223344', packed: 20900};
     const problem = new Function(viewJs.admin.match(/function otaFileProblem[\s\S]*?\n}\n/)[0] +
         ';return otaFileProblem;')();
     const file = (change = {}) => {
       const page = setup(), sent = [];
-      let identity = {...running, version: '2.10.0+abcdef01', packed: 21000, ...change};
+      let identity = {...running, version: '2.10.0+abcdef01', packed: 21000, imageSha256: 'cd'.repeat(32), ...change};
       const ota = {state: 'idle', status: () => ({state: ota.state, running}), sent, problem, run: async () => {},
-        tooLarge: (chosen) => chosen.size > 100 ? 'That file is too big.' : '',
-        identity: async () => { if (identity.error) throw new Error(identity.error); return identity; },
+        read: async () => { if (identity.error) throw Object.assign(new Error(identity.error), identity); return identity; },
         install: async (files, flow) => { sent.push(files[0].name); await ota.run(flow); }};
       const pick = async (chosen = {name: 'mine-ota.bin', size: 50}) => {
         const input = page.dialog().find((el) => el.tag === 'input' && el.type === 'file');
@@ -303,30 +302,97 @@
       return {...page, ota, sent, pick, use: (next) => { identity = {...identity, error: '', ...next}; },
         says: (words) => assert(page.dialog().textContent.includes(words), `${words}: ${page.dialog().textContent}`)};
     };
-    for (const [change, title, detail] of [
-      [{machine: 'other'}, 'This file is for another machine', 'Choose the file for the'],
-      [{hardware: 'other'}, 'This file is for another controller board', 'Choose the file for your board'],
-      [{machine: 'micra'}, 'This version needs a USB install', 'ends in -full.bin over USB once'],
-      [{packed: 20800}, 'This version is older than yours', 'You have version 2.9.0.'],
-      [{error: 'This file only works over USB.'}, 'This file only works over USB', 'ends in -ota.bin'],
+    const button = (words) => t.dialog().find((el) => el.tag === 'button' && el.textContent === words);
+    const anyway = 'install it at your own risk', box = () => t.dialog().find((el) => el.type === 'checkbox');
+    const older = {packed: 20800, version: '2.8.0+99999999'};
+    // Every reason is listed, worst first. Another board has no way on.
+    for (const [change, reasons, detail, risky] of [
+      [{machine: 'other'}, ["It's for another machine"], 'You have the firmware for the', true],
+      [{machine: 'acme-micra-r2'}, ["It's for another revision of your machine"], 'over USB once', true],
+      [{full: true}, ["It's the file for USB"], 'ends in -ota.bin', true],
+      [older, ["It's older than your version"], 'You have version 2.9.0.', true],
+      [{...older, full: true, machine: 'other'},
+        ["It's for another machine", "It's the file for USB", "It's older than your version"], 'You have the firmware for the', true],
+      [{hardware: 'other'}, ["It's for another controller board"], 'Choose the file for your board', false],
+      [{arch: 'n8r2'}, ["It's for another controller board"], 'Choose the file for your board', false],
+      [{hardware: 'relay-r2'}, ["It's for another revision of your board"], 'over USB once', false],
+      [{...older, hardware: 'other', machine: 'other'},
+        ["It's for another controller board", "It's for another machine", "It's older than your version"],
+        'Choose the file for your board', false],
     ]) {
       t = file(change);
       t.says('Choose a file');
       await t.pick();
-      t.says(title); t.says(detail);
-      assert(!t.dialog().textContent.includes('Install and restart'), title);
-      t.use({...running, packed: 21000});
+      const name = JSON.stringify(change);
+      t.says("This file doesn't match your controller"); t.says(detail);
+      assert.deepEqual(t.dialog().find((el) => el.className === 'updWhy').children.map((el) => el.textContent), reasons, name);
+      assert(!button('Install and restart'), name);
+      assert.equal(!!button(anyway), risky, name);
+      if (risky) {
+        await t.press(anyway);
+        t.says('High risk'); t.says('recover it over USB'); t.says('no warranty');
+        assert.equal(t.dialog().textContent.includes('hot water can keep running'), 'machine' in change, name);
+        assert.equal(t.dialog().textContent.includes('can damage your settings'), 'packed' in change, name);
+        assert.equal(t.dialog().textContent.includes('Over Wi-Fi only the firmware'), !!change.full, name);
+        assert(button('Install and restart').disabled, name);
+        t.ui.openFile(t.ota);
+      }
+      assert.equal(t.sent.length, 0);
+      t.use({...running, version: '2.10.0+abcdef01', packed: 21000, full: false});
       await t.pick();
       t.says('Install version 2.10.0?');
     }
-    t = file();
-    await t.pick({name: 'big.bin', size: 101});
-    t.says('That file is too big.');
+    // What can't be read says why, and the right file still follows.
+    for (const [change, title, detail] of [
+      [{error: 'This file only works over USB.'}, 'This file only works over USB', 'ends in -ota.bin'],
+      [{error: 'x', tooLarge: 'That file is too big.'}, 'This file is too large', 'That file is too big.'],
+    ]) {
+      t = file(change);
+      await t.pick();
+      t.says(title); t.says(detail);
+      assert(!button(anyway) && !button('Install and restart'), title);
+    }
+
+    // At their own risk: nothing is sent before the box is ticked, and never during a shot.
+    t = file({machine: 'acme-mini-r'});
+    t.machine.rolledBackImage = 'cd'.repeat(8);
+    await t.pick();
+    await t.press(anyway);
+    t.says('This fileAcme Mini R'); t.says('InstalledAcme Micra');
+    t.says("didn't start properly on your controller before");
+    const tick = (checked) => { box().checked = checked; box().onchange(); return button('Install and restart').disabled; };
+    assert.deepEqual([tick(true), tick(false), tick(true)], [false, true, false]);
+    for (const [idle, locked] of [[false, true], [true, false]]) {
+      t.machine.configMutable = idle;
+      t.ui.applyStatus(t.machine);
+      assert.equal(button('Install and restart').disabled, locked);
+    }
+    // They accepted this image with these differences, and nothing else.
+    const accepted = [];
+    t.ota.run = async (flow) => { accepted.push(flow.accepted); flow.say('The upload stopped.', 'error'); };
+    await t.press('Install and restart');
+    assert.deepEqual(JSON.parse(accepted[0]), ['cd'.repeat(32), [{key: 'machine', file: 'acme-mini-r', installed: 'acme-micra'}]]);
+    await t.press('Try again');
+    assert(!box().checked && button('Install and restart').disabled, 'each try is accepted again');
+    // The controller changed meanwhile: back to the reasons, not to a plain error.
+    tick(true);
+    t.ota.run = async (flow) => { flow.mismatch = true; flow.say('It changed.', 'error'); };
+    await t.press('Install and restart');
+    t.says("This file doesn't match your controller");
+    // An image left waiting has no file name.
+    let installed = 0;
+    t.ui.showRisk({version: '2.8.0', imageSha256: 'ee'}, [{key: 'machineRevision', file: undefined, installed: '1'}], '',
+        () => installed++);
+    t.says('No revision'); t.says('Revision 1');
+    tick(true);
+    await t.press('Install and restart');
+    assert.equal(installed, 1);
 
     t = file({packed: 20900, version: '2.9.0+99999999'});
     await t.pick();
     t.says('Install version 2.9.0?');
     t.says('mine-ota.bin');
+    assert(!box(), 'a file that matches asks for nothing else');
     const facts = t.dialog().textContent;
     assert(facts.indexOf('no warranty') > 0 && facts.indexOf('no warranty') < facts.indexOf('Install and restart'));
     t.machine.configMutable = false;
@@ -337,6 +403,7 @@
     assert.equal(t.sent.length, 0);
     // A failure stays in the dialog, and another try passes by the warning again.
     t.ota.run = async (flow) => {
+      assert.equal(flow.accepted, undefined);
       flow.progress(40);
       assert.equal(t.dialog().querySelector('progress').value, 40);
       t.says('Sending it to your controller…');

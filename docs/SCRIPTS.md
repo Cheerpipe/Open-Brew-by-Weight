@@ -237,6 +237,9 @@ uploads an existing image instead of building, and `--release X.Y.Z` finds by it
 the one that `./scripts/dev release` packaged for that hardware and machine. With
 `build`, `--release` still selects the release profile. `--yes` answers the commit
 question; `--wait-for-confirmation` independently verifies the rebooted image.
+An image that doesn't match the controller is refused with every reason. `--override`
+installs it [at your own risk](features/ota.md#install-a-file-that-doesnt-match), except
+for another board, and `--yes` never implies it.
 Transfers are resumable: an interrupted run queries the confirmed offset and
 repeats only the missing ranges. Safety behavior, session details, and
 troubleshooting: [OTA](features/ota.md).

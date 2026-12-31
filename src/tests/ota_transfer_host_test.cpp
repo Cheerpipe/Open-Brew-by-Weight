@@ -48,7 +48,10 @@ void reset(esp_ota_img_states_t state = ESP_OTA_IMG_VALID) {
 struct Image {
   std::vector<uint8_t> bytes;
   OtaSessionIdentity identity;
-  explicit Image(size_t size = 65536) : bytes(size, 0xA5) {
+  explicit Image(size_t size = 65536, const char *machine = FW_MACHINE_COMPAT_STRING,
+                 const char *hardware = FW_HARDWARE_COMPAT_STRING,
+                 const char *packed = FW_VERSION_PACKED_STRING, const char *arch = "n16r8")
+      : bytes(size, 0xA5) {
     std::fill(bytes.begin(), bytes.begin() + OTA_IMAGE_PREFIX_BYTES, 0);
     bytes[0] = OTA_ESP_IMAGE_MAGIC;
     bytes[12] = 9;
@@ -58,15 +61,13 @@ struct Image {
                 OTA_EXPECTED_PROJECT_NAME);
     char prefix[OTA_TAG_PREFIX_CAPACITY];
     otaTagPrefix(prefix, sizeof(prefix));
-    const std::string tag = std::string(prefix) + "arch=n16r8|hw=" +
-        FW_HARDWARE_COMPAT_STRING + "|machine=" + FW_MACHINE_COMPAT_STRING +
-        "|ver=" + FW_VERSION_STRING + "|packed=" +
-        FW_VERSION_PACKED_STRING + "|END";
+    const std::string tag = std::string(prefix) + "arch=" + arch + "|hw=" + hardware +
+        "|machine=" + machine + "|ver=" + FW_VERSION_STRING + "|packed=" + packed + "|END";
     std::memcpy(bytes.data() + 512, tag.data(), tag.size());
     identity.size = static_cast<uint32_t>(size);
-    std::strcpy(identity.arch, "n16r8");
-    std::strcpy(identity.hardware, FW_HARDWARE_COMPAT_STRING);
-    std::strcpy(identity.machine, FW_MACHINE_COMPAT_STRING);
+    std::strcpy(identity.arch, arch);
+    std::strcpy(identity.hardware, hardware);
+    std::strcpy(identity.machine, machine);
     std::strcpy(identity.version, FW_VERSION_STRING);
     std::strcpy(identity.transferId, "test-transfer-012345");
     psa_hash_operation_t hash = PSA_HASH_OPERATION_INIT;
@@ -424,6 +425,116 @@ void testRollbackDoesNotConfirmOnFailure() {
   CHECK(ota->snapshot().confirmed);
 }
 
+OtaResult sendAll(OpenBrewByWeightOta &ota, const Image &image) {
+  Stream stream{image.bytes};
+  return ota.writeRange(kTransfer, 0, image.identity.size, stream.io(), hostMillis);
+}
+
+void testOwnRiskSkipsOnlyTheMachineAndTheVersion() {
+  const char *const other = "another-machine-r1", *const revision = FW_MACHINE_COMPAT_STRING "-r9";
+  const char *const board = FW_HARDWARE_COMPAT_STRING, *const now = FW_VERSION_PACKED_STRING;
+  const struct { const char *machine, *packed; OtaResult session; } allowed[] = {
+      {other, now, OtaResult::ARCH_MISMATCH},
+      {revision, now, OtaResult::REVISION_MISMATCH},
+      {FW_MACHINE_COMPAT_STRING, "1", OtaResult::OK},
+      {other, "1", OtaResult::ARCH_MISMATCH},
+  };
+  for (const auto &file : allowed) {
+    reset();
+    auto ota = OtaHostTestAccess::fresh();
+    const Image image(65536, file.machine, board, file.packed);
+    // Without the permission nothing changes: an older one is refused by its own tag.
+    CHECK(ota->createSession(image.identity, hostMillis) == file.session);
+    if (file.session == OtaResult::OK) CHECK(sendAll(*ota, image) == OtaResult::DOWNGRADE);
+    CHECK(!ota->snapshot().sessionActive);
+    CHECK(ota->createSession(image.identity, hostMillis, true) == OtaResult::OK);
+    CHECK(sendAll(*ota, image) == OtaResult::OK && ota->snapshot().stagedValid);
+    CHECK(ota->commit() == OtaResult::OK);
+  }
+  // Another board, another revision of it or another memory never goes in.
+  const struct { const char *hardware, *arch; OtaResult result; } refused[] = {
+      {"another-board-r1", "n16r8", OtaResult::ARCH_MISMATCH},
+      {FW_HARDWARE_COMPAT_STRING "-r9", "n16r8", OtaResult::REVISION_MISMATCH},
+      {board, "n8r2", OtaResult::ARCH_MISMATCH},
+  };
+  for (const auto &file : refused) {
+    reset();
+    auto ota = OtaHostTestAccess::fresh();
+    const Image image(65536, other, file.hardware, "1", file.arch);
+    CHECK(ota->createSession(image.identity, hostMillis, true) == file.result);
+    // Nor when the session declares the right one and the file doesn't.
+    Image lying(65536, other, file.hardware, now, file.arch);
+    std::strcpy(lying.identity.hardware, board);
+    std::strcpy(lying.identity.arch, "n16r8");
+    CHECK(ota->createSession(lying.identity, hostMillis, true) == OtaResult::OK);
+    CHECK(sendAll(*ota, lying) == file.result && !ota->snapshot().stagedValid);
+  }
+  // What was accepted is what gets installed: the file must be the declared machine's.
+  reset();
+  auto ota = OtaHostTestAccess::fresh();
+  Image swapped(65536, other);
+  std::strcpy(swapped.identity.machine, "a-third-machine-r1");
+  CHECK(ota->createSession(swapped.identity, hostMillis, true) == OtaResult::OK);
+  CHECK(sendAll(*ota, swapped) == OtaResult::SESSION_IDENTITY_MISMATCH);
+  // The file itself is checked as always.
+  Image image(65536, other);
+  for (const OtaResult expected : {OtaResult::HASH_MISMATCH, OtaResult::BAD_IMAGE,
+                                   OtaResult::TOO_LARGE, OtaResult::VERIFY_FAILED}) {
+    reset();
+    ota = OtaHostTestAccess::fresh();
+    Image broken = image;
+    if (expected == OtaResult::HASH_MISMATCH) broken.bytes.back() ^= 1;
+    if (expected == OtaResult::BAD_IMAGE) broken.bytes[OTA_APP_DESC_PROJECT_NAME_OFFSET] = 'x';
+    if (expected == OtaResult::TOO_LARGE) broken.identity.size = 5U * 1024U * 1024U;
+    if (expected == OtaResult::VERIFY_FAILED) ota_host::endError = ESP_FAIL;
+    const OtaResult session = ota->createSession(broken.identity, hostMillis, true);
+    CHECK((session == OtaResult::OK ? sendAll(*ota, broken) : session) == expected);
+  }
+}
+
+void testOwnRiskEndsWithItsSession() {
+  const Image other(OTA_JOURNAL_CHECKPOINT_BYTES + 2 * OTA_TRANSFER_CHUNK_BYTES, "another-machine-r1");
+  const auto send = [&other](OpenBrewByWeightOta &ota, uint32_t offset) {
+    Stream stream{other.bytes};
+    stream.position = offset;
+    return ota.writeRange(kTransfer, offset, OTA_TRANSFER_CHUNK_BYTES, stream.io(), hostMillis);
+  };
+  const auto upload = [&](OpenBrewByWeightOta &ota) {
+    CHECK(ota.createSession(other.identity, hostMillis, true) == OtaResult::OK);
+    for (uint32_t offset = 0; offset <= OTA_JOURNAL_CHECKPOINT_BYTES;
+         offset += OTA_TRANSFER_CHUNK_BYTES) CHECK(send(ota, offset) == OtaResult::OK);
+  };
+  for (bool acceptedAgain : {false, true}) {
+    reset();
+    auto ota = OtaHostTestAccess::fresh();
+    upload(*ota);
+    ota.reset();  // A restart keeps the bytes, not the permission.
+    ota = OtaHostTestAccess::fresh();
+    CHECK(ota->snapshot().nextOffset == OTA_JOURNAL_CHECKPOINT_BYTES);
+    CHECK(ota->createSession(other.identity, hostMillis) == OtaResult::ARCH_MISMATCH);
+    if (acceptedAgain) CHECK(ota->createSession(other.identity, hostMillis, true) == OtaResult::OK);
+    CHECK(send(*ota, OTA_JOURNAL_CHECKPOINT_BYTES) ==
+          (acceptedAgain ? OtaResult::OK : OtaResult::ARCH_MISMATCH));
+    CHECK(ota->snapshot().sessionActive == acceptedAgain);
+  }
+  // The next request decides again, also for the same session.
+  const Image older(65536, FW_MACHINE_COMPAT_STRING, FW_HARDWARE_COMPAT_STRING, "1");
+  for (int end = 0; end < 4; ++end) {
+    reset();
+    auto ota = OtaHostTestAccess::fresh();
+    CHECK(ota->createSession(older.identity, hostMillis, true) == OtaResult::OK);
+    if (end == 1) CHECK(ota->discard() == OtaResult::OK);
+    if (end == 2) {
+      ota_host::writeError = ESP_FAIL;
+      CHECK(sendAll(*ota, older) == OtaResult::WRITE_FAILED);
+      ota_host::writeError = ESP_OK;
+    }
+    if (end == 3) ota->expireSession(hostMillis + 15U * 60U * 1000U, true);
+    CHECK(ota->createSession(older.identity, hostMillis) == OtaResult::OK);
+    CHECK(sendAll(*ota, older) == OtaResult::DOWNGRADE);
+  }
+}
+
 int main() {
   testFragmentedHeaderAndTail();
   testInterruptedRangeAndAlignment();
@@ -438,5 +549,7 @@ int main() {
   testConfirmationRetryAndStateRecovery();
   testRolledBackImageIsReportedFromTheSpareSlot();
   testRollbackDoesNotConfirmOnFailure();
+  testOwnRiskSkipsOnlyTheMachineAndTheVersion();
+  testOwnRiskEndsWithItsSession();
   std::cout << "OTA functional transfer, checkpoint and boot service tests passed\n";
 }
