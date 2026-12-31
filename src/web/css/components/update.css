@@ -96,17 +96,17 @@
   cursor: default;
 }
 
+.updPick,
+.updDialog .updChange {
+  position: relative;
+  cursor: pointer;
+}
+
 .updLink:focus-visible,
 .updPick:focus-within,
 .updChange:focus-within {
   outline: 2px solid var(--ac);
   outline-offset: 2px;
-}
-
-.updPick,
-.updDialog .updChange {
-  position: relative;
-  cursor: pointer;
 }
 
 .updPick input,
