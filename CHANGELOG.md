@@ -4,6 +4,13 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.4 — 2026-12-31
+
+- **Faster updates:** looking for a new version and getting ready to download it takes
+  much less time, because the controller connects to GitHub once instead of several times.
+- **Update window:** on a computer or a tablet it looks like the rest of the Web UI,
+  without the thick border.
+
 ## 2.9.3 — 2026-12-31
 
 - **The update check doesn't restart the controller anymore:** 2.9.0 and 2.9.1 could
