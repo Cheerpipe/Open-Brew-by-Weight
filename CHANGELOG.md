@@ -4,6 +4,27 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.16 — 2026-12-31
+
+Your controller now has a better memory for the access point near your machine. In 2.9.15 one
+bad moment was enough to forget it, and that was a bit harsh. Now it gets three chances. 📶
+
+- **Know this before you update.** We haven't tried this version on a machine yet, and it
+  changes how your controller joins your Wi-Fi. If you count on it for tomorrow's coffee, wait
+  for the next one. If you install it and your controller doesn't come back, restart it.
+- **Keep your near access point in mind.** Your controller now remembers the one it usually
+  joins until it's missing three times in a row. Before, missing it once could be enough to
+  settle for a far one.
+- **Take an access point away without a fuss.** If you remove or replace one, your controller
+  stops looking for it after three connections. Until now, it could make you wait a few extra
+  seconds every time.
+- **Let it learn your home again.** The first time you connect after updating, your controller
+  searches twice, because it starts with a clean memory. There's nothing for you to do.
+- **Follow the count in the log.** You can see when the usual one is missing, and how many
+  times in a row. Open Diagnostic and look for the rows that start with "Wi-Fi choice".
+- **Everything else stays the same.** Your coffee, your presets and your settings don't
+  change.
+
 ## 2.9.15 — 2026-12-31
 
 2.9.14 taught your controller to look twice for a good Wi-Fi signal. We then had every line of
