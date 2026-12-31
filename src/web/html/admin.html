@@ -468,13 +468,12 @@
         ><b>{{webui:admin.hidden_notes}}</b> <span id="hiddenNotesState" role="status"></span
       ></span>
     </div>
-    <small class="fieldHint">{{webui:admin.hidden_notes_hint}}</small>
-    <div class="btnBar">
-      <button id="restoreNotesButton" class="btnGlyph mutable" type="button">
-        <span class="g" aria-hidden="true">↺</span
-        ><span class="t">{{webui:admin.show_hidden_notes}}</span>
-      </button>
-    </div>
+    <small class="fieldHint"
+      >{{webui:admin.hidden_notes_hint}}
+      <button id="restoreNotesButton" class="inlineAction mutable" type="button">
+        {{webui:admin.show_hidden_notes}}
+      </button></small
+    >
   </details>
   <details id="integrationsPanel" data-g="integrations" class="cfgGroup">
     <summary>{{webui:admin.integrations}}</summary>

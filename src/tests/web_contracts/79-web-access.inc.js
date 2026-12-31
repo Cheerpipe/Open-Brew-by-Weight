@@ -506,7 +506,7 @@
   for (const k of Object.keys(notesStore)) if (!/^obbwCard:(image|wifi|scaleRec|rollback)$/.test(k)) delete notesStore[k];
   renderHidden(true);
   assert.equal(adminNodes.hiddenNotesState.textContent, 'Back on Home', 'Occurrence acknowledgements are not counted');
-  assert.ok(codeIncludes(partialHtml.admin, '<button id="restoreNotesButton" class="btnGlyph mutable" type="button">') &&
+  assert.ok(codeIncludes(partialHtml.admin, '<button id="restoreNotesButton" class="inlineAction mutable" type="button">') &&
       codeIncludes(viewJs.admin, 'for(const k of cardKeys())if(!/^obbwCard:(image|rollback)$/.test(k))R.dismissCard(k,"");renderHiddenNotes();'),
       'Admin restores hidden notes in this browser, firmware acknowledgements aside');
 }
