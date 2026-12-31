@@ -173,7 +173,6 @@ python3 ./scripts/resolve_build_profiles.py \
 obbw_idf_emit_opt_overlay
 
 ./scripts/gen_version.sh "$OPENBREWBYWEIGHT_ARCH" \
-  "$OPENBREWBYWEIGHT_HARDWARE_COMPAT" "$OPENBREWBYWEIGHT_MACHINE_COMPAT" \
   "$OPENBREWBYWEIGHT_GENERATED_DIR/OpenBrewByWeightVersion.h" split
 
 # Generate the Web UI after the firmware identity header so the baked cache

@@ -13,11 +13,22 @@
 #include "OpenBrewByWeightPsram.h"
 #include "OpenBrewByWeightPreferences.h"
 #include "OpenBrewByWeightSettingsWriteAdmission.h"
+#include "OpenBrewByWeightBuildProfile.h"
 #include <OpenBrewByWeightVersion.h>
 
 #include <string.h>
 
+#include <string_view>
+
 namespace openbrewbyweight {
+
+// A name typed by hand would leave a controller that refuses every release.
+static_assert(std::string_view(FW_HARDWARE_COMPAT) == OPEN_BREW_BY_WEIGHT_HARDWARE_COMPAT &&
+                  std::string_view(FW_MACHINE_COMPAT) == OPEN_BREW_BY_WEIGHT_MACHINE_COMPAT,
+              "Firmware identity doesn't match the build profile. Build with ./scripts/dev build.");
+static_assert(sizeof(FW_HARDWARE_COMPAT) <= OTA_PROFILE_COMPAT_CAPACITY &&
+                  sizeof(FW_MACHINE_COMPAT) <= OTA_PROFILE_COMPAT_CAPACITY,
+              "The board or machine name is too long for the OTA image tag.");
 
 // The identity marker every flashable Open Brew by Weight image carries. It has
 // external linkage and is read back by begin(), which is what keeps the linker

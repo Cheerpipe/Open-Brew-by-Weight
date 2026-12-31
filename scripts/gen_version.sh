@@ -1,48 +1,33 @@
 #!/bin/sh
 # Generates the firmware identity header at the requested output path.
 #
-# Usage: gen_version.sh [board_arch] [hardware_compat] [machine_compat] [output] [split]
+# Usage: gen_version.sh [board_arch] [output] [split]
 #
 # board_arch is the OTA compatibility key (n16r8). It is baked into the
 # image tag so the controller can refuse a binary built for another board.
-# An n16r8 image also needs both profile compatibility IDs. Callers that do not
-# produce a flashable image (host tests) omit all three; the resulting
-# "unknown" arch never matches a real controller, which is the safe outcome.
+# The board and machine names come from the resolved build profile, never from
+# here. Callers that do not produce a flashable image (host tests) omit the
+# arch; the resulting "unknown" never matches a real controller, which is the
+# safe outcome.
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 version_file="$root/VERSION"
-output=${4:-$root/src/OpenBrewByWeightVersion.h}
+output=${2:-$root/src/OpenBrewByWeightVersion.h}
 
 arch=${1:-unknown}
-hardware_compat=${2:-unknown}
-machine_compat=${3:-unknown}
-split=${5:-}
+split=${3:-}
+if [ "$#" -gt 3 ] || { [ -n "$split" ] && [ "$split" != split ]; }; then
+  echo "Usage: gen_version.sh [board_arch] [output] [split]. Build with ./scripts/dev build." >&2
+  exit 1
+fi
 case "$arch" in
-  n16r8)
-    if [ "$#" -lt 3 ]; then
-      echo "An n16r8 image needs hardware and machine compatibility IDs." >&2
-      exit 1
-    fi
-    ;;
-  unknown) ;;
+  n16r8|unknown) ;;
   *)
     echo "Invalid board arch: '$arch' (expected n16r8 or unknown)" >&2
     exit 1
     ;;
 esac
-for compat in "$hardware_compat" "$machine_compat"; do
-  case "$compat" in
-    ''|*[!a-z0-9-]*)
-      echo "Invalid profile compatibility ID: '$compat'" >&2
-      exit 1
-      ;;
-  esac
-  if [ "${#compat}" -gt 63 ]; then
-    echo "Profile compatibility ID is longer than 63 characters: '$compat'" >&2
-    exit 1
-  fi
-done
 
 # The GitHub repository this build looks for updates in, set only by the release
 # tool. Any other build has none and is updated from a file.
@@ -122,9 +107,11 @@ cat > "$output.tmp.$$" <<EOF
 
 #include <stdint.h>
 
+#include "OpenBrewByWeightBuildProfile.h"
+
 #define FW_BOARD_ARCH_STRING "${arch}"
-#define FW_HARDWARE_COMPAT_STRING "${hardware_compat}"
-#define FW_MACHINE_COMPAT_STRING "${machine_compat}"
+#define FW_HARDWARE_COMPAT_STRING OPEN_BREW_BY_WEIGHT_HARDWARE_COMPAT
+#define FW_MACHINE_COMPAT_STRING OPEN_BREW_BY_WEIGHT_MACHINE_COMPAT
 #define FW_VERSION_PACKED_STRING "${packed}"
 ${header_identity}
 
@@ -167,4 +154,4 @@ EOF
     mv "$source_output.tmp.$$" "$source_output"
   fi
 fi
-echo "Generated $output ($build_id, arch=$arch, hw=$hardware_compat, machine=$machine_compat)"
+echo "Generated $output ($build_id, arch=$arch)"

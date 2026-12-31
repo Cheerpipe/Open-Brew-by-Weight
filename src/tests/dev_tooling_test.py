@@ -1117,17 +1117,37 @@ with tempfile.TemporaryDirectory(prefix="openbrewbyweight-version-") as temporar
     fake_git.chmod(0o755)
     output = Path(temporary) / "version.h"
     env = dict(os.environ, PATH=f"{temporary}:{os.environ['PATH']}")
-    command = ["sh", str(ROOT / "scripts/gen_version.sh"), "n16r8", "hw",
-               "machine", str(output)]
+    command = ["sh", str(ROOT / "scripts/gen_version.sh"), "n16r8", str(output)]
     assert subprocess.run(command, env=env, capture_output=True).returncode == 0
     release = (ROOT / "VERSION").read_text().strip()
     assert f'{release}+unknown' in output.read_text()
+    # The board and machine names come from the profile alone: the old arguments
+    # are refused, and a header that carries typed names can't compile.
+    typed = subprocess.run([*command[:3], "board", "machine", str(output), "split"],
+                           env=env, capture_output=True, text=True)
+    assert typed.returncode == 1 and "./scripts/dev build" in typed.stderr, typed
+    identity = Path(temporary) / "identity"
+    identity.mkdir()
+    (identity / "OpenBrewByWeightBuildProfileGenerated.h").write_text("\n".join(
+        f"#define OPEN_BREW_BY_WEIGHT_{kind}_{name} {value}" for kind, name, value in (
+            ("HARDWARE", "PROFILE_ID", '"board"'), ("MACHINE", "PROFILE_ID", '"mini-r"'),
+            ("HARDWARE", "COMPATIBILITY_REVISION", 1),
+            ("MACHINE", "COMPATIBILITY_REVISION", 12))) + "\n")
+    derived = output.read_text()
+    for header, compiles in (
+            (derived, True),
+            (derived.replace(" OPEN_BREW_BY_WEIGHT_MACHINE_COMPAT\n", ' "mini-r"\n'), False)):
+        (identity / "OpenBrewByWeightVersion.h").write_text(header)
+        built = subprocess.run(
+            ["c++", "-std=gnu++26", "-fsyntax-only", f"-I{identity}", f"-I{ROOT / 'src'}",
+             str(ROOT / "src/tests/ota_transfer_host_test.cpp")], text=True, capture_output=True)
+        assert (built.returncode == 0) == compiles, built.stderr
+        assert compiles or "Build with ./scripts/dev build" in built.stderr, built.stderr
     # VERSION is strict MAJOR.MINOR.PATCH; untracked files mark the build dirty.
     version_root = Path(temporary) / "repo"
     (version_root / "scripts").mkdir(parents=True)
     shutil.copy2(ROOT / "scripts/gen_version.sh", version_root / "scripts")
-    version_command = ["sh", str(version_root / "scripts/gen_version.sh"), "n16r8", "hw",
-                       "machine", str(output)]
+    version_command = ["sh", str(version_root / "scripts/gen_version.sh"), "n16r8", str(output)]
     for invalid in ("1", "1.0", "1.0.0.0", "01.0.0", "1.0.0-rc1", "v1.0.0"):
         (version_root / "VERSION").write_text(invalid + "\n")
         assert subprocess.run(version_command, env=env, capture_output=True).returncode == 1, \

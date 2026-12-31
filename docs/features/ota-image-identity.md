@@ -29,8 +29,12 @@ OPENBREWBYWEIGHT_FW_TAG_V2|arch=<arch>|hw=<hardware>|machine=<machine>|ver=<vers
   is never a compatibility condition.
 - `arch` contains 1–15 lowercase ASCII letters or digits and cannot be
   `unknown`.
-- `hw` and `machine` contain their profile IDs plus compatibility revisions.
-  Each value contains 1–63 lowercase ASCII letters, digits, or hyphens.
+- `hw` and `machine` are `<id>-r<compatibility_revision>`, for example
+  `la-marzocco-linea-mini-r-r1`: the machine `la-marzocco-linea-mini-r`, revision
+  1. Each value contains 1–63 lowercase ASCII letters, digits, or hyphens.
+- The firmware composes both from the resolved build profile
+  (`OpenBrewByWeightBuildProfile.h`). `gen_version.sh` takes no names, and a build
+  whose names disagree with its profile doesn't compile.
 - `ver` contains 1–47 ASCII letters, digits, `.`, `+`, `-`, or `_`.
 - `packed` is an unsigned decimal 32-bit integer with at most 10 digits.
 - The parser body, including `|END`, is limited to 256 bytes.
