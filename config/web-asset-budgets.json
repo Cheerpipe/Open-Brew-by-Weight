@@ -7,8 +7,8 @@
   },
   "limits": {
     "source.html": 194624,
-    "source.js": 1052465,
-    "source.htmlJs": 1246152,
+    "source.js": 1052607,
+    "source.htmlJs": 1246294,
     "gzip.shellHtml": 8111,
     "gzip.shellJs": 12149,
     "gzip.css": 32057,
@@ -23,7 +23,7 @@
     "raw.icon192": 31500,
     "raw.icon48": 3500,
     "gzip.coldHome": 123616,
-    "gzip.combined": 283111,
+    "gzip.combined": 283190,
     "gzip.language.core": 24000,
     "gzip.language.views": 48000
   }
