@@ -29,6 +29,10 @@ focused profiles are:
 | `ota` | Exercises OTA host logic plus command-line and Web resilience cases | After changing firmware-update behavior or its interfaces |
 | `tooling` | Checks the developer command facade, risk classification, and validation contracts | After changing scripts or repository workflow rules |
 
+Every host test, the scale library's included, compiles as C++26 like the firmware
+itself. The computer's own compiler still isn't the board's GCC, so the firmware build
+in the R3 gate has the final word.
+
 Every host build also turns on the C++ standard library's own checks
 (`_GLIBCXX_ASSERTIONS` for libstdc++, the extensive hardening mode for libc++),
 so an out-of-range container or `std::span` index stops the test instead of

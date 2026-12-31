@@ -8,6 +8,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 #include <sys/time.h>
 #include "machine/OpenBrewByWeightLaMarzoccoPublicIdentityCache.h"
 #include "machine/OpenBrewByWeightLaMarzoccoService.h"

@@ -24,7 +24,7 @@ function(fuzz_target name)
       COMMAND ${name} "${CMAKE_CURRENT_SOURCE_DIR}/corpus/${name}")
     set_tests_properties(${name}_replay PROPERTIES LABELS "host;fuzz-replay")
   endif()
-  target_compile_features(${name} PRIVATE cxx_std_20)
+  target_compile_features(${name} PRIVATE cxx_std_26)
   target_compile_options(${name} PRIVATE ${common_options})
   target_compile_definitions(${name} PRIVATE OPEN_BREW_BY_WEIGHT_HOST_TEST)
   target_include_directories(${name} PRIVATE "${CMAKE_SOURCE_DIR}/src"

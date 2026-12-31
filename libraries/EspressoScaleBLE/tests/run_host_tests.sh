@@ -7,7 +7,7 @@ mkdir -p "$build_dir"
 
 compiler="${CXX:-c++}"
 common_flags=(
-    -std=c++11
+    -std=gnu++26
     -Wall
     -Wextra
     -Werror
@@ -57,7 +57,7 @@ ASAN_OPTIONS=detect_leaks=0 "$build_dir/nimble_advertisement_test"
 
 ASAN_OPTIONS=detect_leaks=0 "$build_dir/nimble_resilience_test"
 
-"$compiler" "${common_flags[@]}" -std=c++17 \
+"$compiler" "${common_flags[@]}" \
   -DESPRESSO_SCALE_BLE_HOST_TEST -fsanitize=address,undefined \
   -fno-omit-frame-pointer \
   "$repo_root/src/ScaleProtocolCommon.cpp" \

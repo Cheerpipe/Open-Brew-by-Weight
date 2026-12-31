@@ -160,6 +160,7 @@
   const binary = path.join(directory, 'field-writer-' + process.pid);
   const native = `
 #include <cassert>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdint>

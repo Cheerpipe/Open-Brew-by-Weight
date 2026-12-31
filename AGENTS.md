@@ -148,6 +148,11 @@ quality`, on demand and before each release tag, and only its run can accept
 reviewed overruns with `./scripts/dev budget update --from <run-id>`; see
 [Size budgets and parallel work](VALIDATION.md#size-budgets-and-parallel-work).
 
+Tests use the firmware's C++ standard (`gnu++26` today) and, wherever they can
+run on the computer, its tools and versions. When the firmware moves to another
+standard, move every host test, fuzz target, and script that compiles C++ in the
+same change. Never lower a test's standard to make it compile: fix the code.
+
 Firmware compile checks and examples use the canonical development pair
 `--hardware esp32-s3-relay-x1-speaker --machine la-marzocco-linea-micra`, the
 project's reference machine; select another supported pair only when the
