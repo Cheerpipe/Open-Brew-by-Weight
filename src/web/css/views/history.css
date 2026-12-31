@@ -1412,19 +1412,13 @@
   min-height: 3rem;
 }
 
-/* The confirm and pairing dialogs' centred box on wider screens; on phones
-   they rise as sheets (components/sheet.css) with full-width answers, and the
-   preset rename sheet takes over from the card's in-place edit. */
+/* The confirm and pairing dialogs (components/sheet.css) are narrow boxes on
+   wider screens. On phones they have full-width answers, and the preset rename
+   sheet takes over from the card's in-place edit. */
 @media (width >= 700px) {
   #confirmDialog,
   #pairDialog {
-    border: 1px solid var(--ln);
-    border-radius: var(--r);
-    padding: 1rem;
-    max-width: min(22rem, calc(100vw - 2rem));
-    background: var(--sf);
-    color: var(--fg);
-    box-shadow: 0 1rem 3rem rgb(0 0 0 / 25%);
+    max-width: 22rem;
   }
 }
 
@@ -1469,11 +1463,4 @@
     min-height: 3rem;
     font-size: 1.05rem;
   }
-}
-
-#presetRenameDialog::backdrop,
-#confirmDialog::backdrop,
-#pairDialog::backdrop,
-#shotTraceDialog::backdrop {
-  background: rgb(21 21 21 / 65%);
 }

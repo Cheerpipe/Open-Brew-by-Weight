@@ -3,13 +3,8 @@
    screen, its filter pinned while the events scroll. */
 @media (width >= 700px) {
   #shotTraceDialog {
-    border: 1px solid var(--ln);
-    border-radius: var(--r);
-    padding: 1rem;
     width: min(48rem, calc(100vw - 2rem));
     max-height: calc(100vh - 2rem);
-    background: var(--sf);
-    color: var(--fg);
   }
 }
 

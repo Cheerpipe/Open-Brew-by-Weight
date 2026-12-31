@@ -196,8 +196,23 @@ the confirmation step a destructive menu item swaps in. */
   cursor: pointer;
 }
 
-/* A modal dialog keeps its own centred box on wider screens and rises as a
-bottom sheet on phones, its handle pinned while its content scrolls. */
+.sheetDialog::backdrop {
+  background: rgb(21 21 21 / 65%);
+}
+
+/* A modal dialog is a centred box on wider screens and rises as a bottom
+sheet on phones, its handle pinned while its content scrolls. */
+@media (width >= 700px) {
+  .sheetDialog {
+    padding: 1rem;
+    border: 1px solid var(--ln);
+    border-radius: var(--r);
+    background: var(--sf);
+    color: var(--fg);
+    box-shadow: var(--popSh);
+  }
+}
+
 @media (width < 700px) {
   .sheetDialog {
     inset: auto 0 0;
