@@ -92,8 +92,11 @@ number.
 `--confirm` is missing.
 
 Your controller already has the new version when you publish it, so it never downloads that
-one from GitHub. To try the download itself, go back to the previous version over USB with
-its `-full.bin`, which erases your settings, and then update from the Web UI.
+one from GitHub. To try the download itself, raise `PATCH` without any other change, package
+it and publish it with `--force --confirm` instead of `--tested --confirm`. Then update from
+the Web UI. `--force` skips the installation and your word that you tried it, and still
+checks that the files are complete, unchanged and from this commit. Don't use it for a
+version that changes the firmware.
 
 ## Withdraw a version that has a problem
 

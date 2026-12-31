@@ -86,8 +86,12 @@ file. The order is always:
 4. Only then run the same `release` command with `--tested --confirm`. A change
    to the firmware after step 2 starts the order again.
 
-Never pass `--tested` on your own judgment, write the `.installed` record by
-hand, or publish with `gh` directly. `--promote` also needs the owner to say
+The only exception is `--force --confirm`, which publishes a version untried. Use
+it only when the owner asks, in their own words, to publish that specific
+version without trying it. That permission covers no other version.
+
+Never pass `--tested` or `--force` on your own judgment, write the `.installed`
+record by hand, or publish with `gh` directly. `--promote` also needs the owner to say
 that the published version works.
 
 ## Field diagnostics are web-only

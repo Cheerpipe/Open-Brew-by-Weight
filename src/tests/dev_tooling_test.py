@@ -607,7 +607,8 @@ esac
     # Nothing leaves before the owner says it's tested and that very file has started
     # on a controller: another build of the same version doesn't count.
     installed = package.with_name("v2.9.0.installed")
-    for args in (publish[:-1], (*publish[:-2], "--confirm")):
+    for args in (publish[:-1], (*publish[:-2], "--confirm"), (*publish[:-2], "--force"),
+                 (*publish, "--force"), ("--promote", "2.9.0", "--force", "--confirm")):
         done, log = release(*args)
         assert done.returncode == 2 and not log and "--tested --confirm" in done.stderr, (done, log)
     for digest in (None, "", "0" * 64):
@@ -615,6 +616,17 @@ esac
             installed.write_text(digest + "\n")
         done, log = release(*publish)
         assert done.returncode == 1 and not log and "nobody has installed" in done.stderr, (done, log)
+    # --force only skips that: the files must still be whole and unchanged.
+    forced = (*publish[:-2], "--force", "--confirm")
+    image = next(package.glob("*-ota.bin"))
+    original = image.read_bytes()
+    image.write_bytes(b"changed")
+    done, log = release(*forced)
+    assert done.returncode != 0 and not log and "changed after" in done.stderr, (done, log)
+    image.write_bytes(original)
+    (base / "fail").write_text("release create")
+    done, log = release(*forced)
+    assert log == ["git push -q origin refs/tags/v2.9.0"], (done, log)
     installed.write_text(hashlib.sha256(next(package.glob("*-ota.bin")).read_bytes()).hexdigest() + "\n")
     (base / "fail").write_text("release create")
     done, log = release(*publish)

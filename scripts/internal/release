@@ -9,6 +9,7 @@ source scripts/openbrewbyweight_idf.sh
 
 confirm=0
 tested=0
+force=0
 action=package
 version=""
 machines=()
@@ -16,6 +17,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --confirm) confirm=1 ;;
     --tested) tested=1 ;;
+    --force) force=1 ;;
     --machine)
       [[ $# -ge 2 ]] || {
         echo '--machine needs an ID' >&2
@@ -52,8 +54,9 @@ done
   echo 'release needs at least one --machine ID' >&2
   exit 2
 }
-[[ "$action" != package || "$confirm" == "$tested" ]] || {
+[[ "$action" == package && "$confirm" == $((tested + force)) || "$action" != package && $((tested + force)) == 0 ]] || {
   echo 'publishing takes --tested --confirm, only after the owner tried this version and said so' >&2
+  echo '(--force --confirm publishes it untried, only when the owner asks for that version)' >&2
   exit 2
 }
 [[ "$action" == package && -z "$version" || "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
@@ -200,7 +203,7 @@ if [[ "$confirm" == 1 ]]; then
   # The files people get are the ones already tried, never a new build.
   "$manifest" check "$out" "$version" "$head" "${machines[@]}"
   installed="$(cat "$out.installed" 2>/dev/null || true)"
-  [[ "$installed" =~ ^[0-9a-f]{64}$ && "$(shasum -a 256 "$out"/*-ota.bin)" == *"$installed"* ]] || {
+  [[ "$force" == 1 || "$installed" =~ ^[0-9a-f]{64}$ && "$(shasum -a 256 "$out"/*-ota.bin)" == *"$installed"* ]] || {
     echo "nobody has installed these files: run ./scripts/dev ota --release $version and try it first" >&2
     exit 1
   }

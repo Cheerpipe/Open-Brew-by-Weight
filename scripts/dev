@@ -671,6 +671,7 @@ commands:
                              build and package VERSION for each machine; once you
                              installed it with ota --release and tried it,
                              --tested --confirm publishes those files as a beta
+                             (--force --confirm publishes them untried)
   release --promote X.Y.Z | --withdraw X.Y.Z | --mark-tested ID --of X.Y.Z [--confirm]
                              make a beta the finished version, stop offering a bad
                              version, or drop UNTESTED from one machine's files
