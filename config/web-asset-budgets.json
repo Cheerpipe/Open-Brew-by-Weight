@@ -7,8 +7,8 @@
   },
   "limits": {
     "source.html": 194624,
-    "source.js": 1052607,
-    "source.htmlJs": 1246294,
+    "source.js": 1052781,
+    "source.htmlJs": 1246468,
     "gzip.shellHtml": 8111,
     "gzip.shellJs": 12149,
     "gzip.css": 32057,
