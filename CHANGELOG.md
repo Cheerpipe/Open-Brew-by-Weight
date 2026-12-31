@@ -4,6 +4,13 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.2 — 2026-12-30
+
+- **The update check doesn't restart the controller anymore:** 2.9.0 and 2.9.1 could
+  restart it about two minutes after it started, so both were withdrawn. If you have one
+  of them, turn off **Check for updates automatically** and install this version
+  [from a file](docs/features/ota.md#install-from-a-file).
+
 ## 2.9.1 — 2026-12-30
 
 - **Looks for updates at night:** the daily check now happens between 2 and 3 AM, when
