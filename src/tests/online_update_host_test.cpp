@@ -731,6 +731,9 @@ void testDailyCheck() {
     CHECK(!schedule.due(now + ONLINE_UPDATE_DAY_MS - 1) && schedule.due(now + ONLINE_UPDATE_DAY_MS));
     schedule.done(now, true);
     CHECK(!schedule.due(now + ONLINE_UPDATE_DAY_MS - 1) && schedule.due(now + ONLINE_UPDATE_DAY_MS));
+    // Due while the setting is off or without Wi-Fi: weeks later it still is.
+    for (uint32_t days = 1; days < 60; ++days)
+      CHECK(schedule.due(now + days * ONLINE_UPDATE_DAY_MS));
     schedule.begin(start, true);
     CHECK(!schedule.due(start + ONLINE_UPDATE_DAY_MS - 1));
   }

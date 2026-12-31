@@ -324,6 +324,8 @@
   for (const guard of ['firmwareCompatibilityMode()', 'currentSafetyResetIsUnsafe()', '!online', 'updateCheckEnabled',
     'outboundScaleInhibited()', 'scaleConnecting_', '!onlineUpdateAllowed()', '!ota.confirmed', 'ota.busy', 'ota.imagePending'])
     assert(daily.includes(guard) && daily.indexOf(guard) < start, `the daily check waits for ${guard}`);
+  assert(daily.indexOf('schedule.due(now)') < daily.indexOf('updateCheckEnabled'),
+      'the schedule sees every tick, also with the setting off');
   // No connection starts while a scale is being found, not even after waiting.
   const link = firmware.slice(firmware.indexOf('class OnlineUpdateHttp'), firmware.indexOf('OpenBrewByWeightNetwork::stationOnline('));
   assert(/while \(!mayConnect\(\)\) \{\s*if \(!waiting\(waitingAtMs\)\) return 0;/.test(link) &&

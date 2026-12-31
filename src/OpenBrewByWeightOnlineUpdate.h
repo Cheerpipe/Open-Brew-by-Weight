@@ -596,18 +596,25 @@ inline OnlineUpdateError runOnlineInstall(OnlineUpdateLink &link, OnlineUpdateWo
 class OnlineUpdateSchedule {
  public:
   void begin(uint32_t now, bool afterCrash) {
-    dueAtMs_ = now + (afterCrash ? ONLINE_UPDATE_DAY_MS : ONLINE_UPDATE_FIRST_CHECK_MS);
+    wait(now, afterCrash ? ONLINE_UPDATE_DAY_MS : ONLINE_UPDATE_FIRST_CHECK_MS);
   }
-  void postpone(uint32_t now) { dueAtMs_ = now + ONLINE_UPDATE_POSTPONE_MS; }
-  bool due(uint32_t now) const { return tickReached(now, dueAtMs_); }
+  void postpone(uint32_t now) { wait(now, ONLINE_UPDATE_POSTPONE_MS); }
+  // Stays due until a check ends, however long the setting is off or there's no
+  // Wi-Fi: a tick alone reads as the future again after 25 days.
+  bool due(uint32_t now) { return due_ = due_ || tickReached(now, dueAtMs_); }
   void done(uint32_t now, bool ok) {
     retried_ = !ok && !retried_;
-    dueAtMs_ = now + (retried_ ? ONLINE_UPDATE_RETRY_MS : ONLINE_UPDATE_DAY_MS);
+    wait(now, retried_ ? ONLINE_UPDATE_RETRY_MS : ONLINE_UPDATE_DAY_MS);
   }
 
  private:
+  void wait(uint32_t now, uint32_t ms) {
+    dueAtMs_ = now + ms;
+    due_ = false;
+  }
+
   uint32_t dueAtMs_ = 0;
-  bool retried_ = false;
+  bool retried_ = false, due_ = false;
 };
 
 }  // namespace openbrewbyweight

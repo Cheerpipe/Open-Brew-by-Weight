@@ -305,8 +305,8 @@ void OpenBrewByWeightNetwork::serviceOnlineUpdate(uint32_t now, bool online) {
       g_online.scheduled = true;
       g_online.schedule.begin(now, currentSafetyResetIsUnsafe());
     }
-    if (!settings_.runtime.updateCheckEnabled || g_online.job != OnlineUpdateJob::IDLE ||
-        !g_online.schedule.due(now))
+    if (!g_online.schedule.due(now) || !settings_.runtime.updateCheckEnabled ||
+        g_online.job != OnlineUpdateJob::IDLE)
       return;
   }
   if (!online || time(nullptr) < ONLINE_UPDATE_CLOCK_SET || outboundScaleInhibited() ||
