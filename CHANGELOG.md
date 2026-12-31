@@ -4,6 +4,15 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.13 — 2026-12-31
+
+Same features, new number. 2.9.12 changed how your controller reads about new versions, so it
+needs a newer one to read about. Here it is, and we kept it short this time. ☕
+
+- **Everything from 2.9.12.** You get the same features, and your coffee, your presets and
+  your settings stay just as they are. There's nothing to do and no rush.
+- **Catch up in one go.** If you skipped a few versions, you get everything new since yours.
+
 ## 2.9.12 — 2026-12-31
 
 We got carried away writing about new versions, and we wondered what happens if we write too
