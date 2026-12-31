@@ -4,6 +4,27 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.14 — 2026-12-31
+
+Do you have two access points at home? Then your controller may have joined the far one while
+the near one sat a few steps away. Ours did, right after an update, so now it looks again
+before it settles. 📶
+
+- **Know this before you update.** We haven't tried this version on a machine yet, and it
+  changes how your controller joins your Wi-Fi. If you count on it for tomorrow's coffee, wait
+  for the next one. If you install it and your controller doesn't come back, restart it.
+- **Get the strong signal, not the first one.** Your controller now looks again when the
+  access point it usually joins doesn't answer. It joins the strongest one it hears, and it
+  gives that one a second chance before it tries another. Joining can take a few seconds
+  longer when the usual one is missing.
+- **Brew without interruptions.** Your controller only searches while it's joining your
+  Wi-Fi. Did you add a closer access point? Restart the controller and it will choose again.
+- **See why it chose that one.** You can now read in the log which access points it heard, how
+  strong they were and which ones failed. Open Diagnostic and look for the rows that start with
+  "Wi-Fi choice".
+- **Everything else stays the same.** Your coffee, your presets and your settings don't
+  change, and there's nothing to set up.
+
 ## 2.9.13 — 2026-12-31
 
 Same features, new number. 2.9.12 changed how your controller reads about new versions, so it
