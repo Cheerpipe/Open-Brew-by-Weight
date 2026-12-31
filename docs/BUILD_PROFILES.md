@@ -33,8 +33,8 @@ The initial profiles are:
 | `config/machines/rancilio-silvia-pro-x.json` | Rancilio Silvia Pro X, momentary button without machine-state feedback |
 | `config/machines/rancilio-silvia-pro-x-reed.json` | Rancilio Silvia Pro X, momentary button with required reed feedback |
 | `config/machines/la-marzocco-linea-micra.json` | La Marzocco Linea Micra, maintained paddle input plus cloud power observation and optional wake-gesture recognition |
-| `config/machines/la-marzocco-linea-mini-r.json` | La Marzocco Linea Mini R. Experimental: the Linea Micra profile with its own identity and cloud model, not yet validated on a machine and not an officially supported build |
-| `config/machines/la-marzocco-linea-mini.json` | La Marzocco Linea Mini. Experimental under the same terms; its cloud features need the machine's IoT board |
+| `config/machines/la-marzocco-linea-mini-r.json` | La Marzocco Linea Mini R. Experimental: the Linea Micra profile with its own identity and cloud model, confirmed by two users but not an officially supported build |
+| `config/machines/la-marzocco-linea-mini.json` | La Marzocco Linea Mini. Experimental and not tested on a machine. Its cloud features need the machine's IoT board |
 
 The Linea Micra is this project's reference machine: the command examples
 throughout the documentation select the `esp32-s3-relay-x1-speaker` hardware
@@ -88,15 +88,18 @@ No flash, OTA upload, or hardware action is part of `build`.
 
 The Linea Mini R and Linea Mini profiles are **experimental**. They reuse the
 Linea Micra firmware, guided cleaning included, with each machine's own
-identity, and the project's author has neither machine to test them on. They
-may not work, and no support is offered beyond the Linea Micra. If you try one, you do so at your own risk;
-reports of what you find are welcome.
+identity, and the project's author has neither machine to test them on. Two people
+have confirmed that the firmware works on their Linea Mini R. Nobody has confirmed the
+Linea Mini, so it may not work.
+
+No support is offered beyond the Linea Micra, and if you try one you do it at your own
+risk. Reports of what you find are welcome.
 
 You can download the firmware for both ready-made from the
-[releases page](https://github.com/Cheerpipe/Open-Brew-by-Weight/releases). Their
-files have **UNTESTED** in their name, and
-[Install a ready-made release](INSTALL_RELEASE.md) explains how to use them. Releases
-up to 2.8.2 don't have the Linea Mini.
+[releases page](https://github.com/Cheerpipe/Open-Brew-by-Weight/releases), and
+[Install a ready-made release](INSTALL_RELEASE.md) explains how to use it. The Linea
+Mini's files have **UNTESTED** in their name. The Linea Mini R's have it only up to
+2.9.0. Releases up to 2.8.2 don't have the Linea Mini.
 
 Both use the same ESP32-S3 Relay X1 controller as the Micra. Build and install
 over USB in one command, replacing the port with your controller's:

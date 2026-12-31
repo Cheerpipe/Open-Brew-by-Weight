@@ -8,6 +8,8 @@ Web UI footer.
 
 - **The first update you can install from the Web UI:** it works the same as 2.9.0. It's
   here to check that updates arrive and install well from start to finish.
+- **The Linea Mini R isn't UNTESTED anymore:** two people confirmed that it works on
+  theirs. The Linea Mini and the Silvia Pro X keep the mark.
 
 ## 2.9.0 — 2026-12-30
 

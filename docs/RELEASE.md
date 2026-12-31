@@ -57,8 +57,8 @@ number.
    - `SHA256SUMS.txt` for every file, and `notes.md` with the CHANGELOG entry
      and its links pinned to the tag.
 
-   Only the machines in `TESTED_MACHINES` of `scripts/dev`, today the Linea Micra,
-   ship without a mark. Any other gets `-UNTESTED` after the machine in each file
+   Only the machines in `TESTED_MACHINES` of `scripts/dev`, today the Linea Micra
+   and the Linea Mini R, ship without a mark. Any other gets `-UNTESTED` after the machine in each file
    name, as in `…--rancilio-silvia-pro-x-UNTESTED-ota.bin`, and `notes.md` ends
    with a warning that names it. The command adds both by itself.
 

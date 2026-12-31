@@ -422,8 +422,8 @@ unmarked = subprocess.run([str(INTERNAL / "release"), "--machine", "la-marzocco-
                                if k != "OPENBREWBYWEIGHT_TESTED_MACHINES"})
 assert unmarked.returncode == 2 and "names the tested machines" in unmarked.stderr, unmarked
 release_text = (INTERNAL / "release").read_text()
-assert dev_module["TESTED_MACHINES"] == ("la-marzocco-linea-micra",), \
-    "add a machine only after validating it on a real one"
+assert dev_module["TESTED_MACHINES"] == ("la-marzocco-linea-micra", "la-marzocco-linea-mini-r"), \
+    "add a machine only after someone confirms it on a real one"
 assert 'name+="-UNTESTED"' in release_text and "**UNTESTED: $untested.**" in release_text
 # The warning and --mark-tested tell machines apart by the profile's own name.
 assert 'display_name() { jq -r .display_name "config/machines/$1.json"; }' in release_text

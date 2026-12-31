@@ -84,7 +84,7 @@ from a file:
    | --- | --- |
    | La Marzocco Linea Micra | `esp32-s3-relay-x1-speaker--la-marzocco-linea-micra` |
    | La Marzocco Linea Mini (untested) | `esp32-s3-relay-x1-speaker--la-marzocco-linea-mini-UNTESTED` |
-   | La Marzocco Linea Mini R (untested) | `esp32-s3-relay-x1-speaker--la-marzocco-linea-mini-r-UNTESTED` |
+   | La Marzocco Linea Mini R | `esp32-s3-relay-x1-speaker--la-marzocco-linea-mini-r` |
    | Rancilio Silvia Pro X with a reed switch (untested) | `esp32-s3-relay-x1-speaker-reed--rancilio-silvia-pro-x-reed` |
    | Rancilio Silvia Pro X without a reed switch (untested) | `esp32-s3-relay-x1-speaker--rancilio-silvia-pro-x` |
 
@@ -104,9 +104,12 @@ from a file:
 
 A file with **UNTESTED** in its name has never been tried on a real machine, and
 it may not work. Read [Does it fit your machine?](../README.md#does-it-fit-your-machine)
-before you install one. The Silvia Pro X files are untested too, although their name
-doesn't say so in 2.8.2 and earlier. The Linea Mini and the Linea Mini R have
-different files, so check the whole name.
+before you install one.
+
+The Silvia Pro X files are untested too, although their name
+doesn't say so in 2.8.2 and earlier. The Linea Mini R's name has the mark only up to
+2.9.0. The Linea Mini and the Linea Mini R have different files, so check the whole
+name.
 
 If the newest release has no file for your machine, use an older one that does or
 [build it yourself](BUILD.md).

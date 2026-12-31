@@ -82,15 +82,16 @@ BUILD_PROFILES = (
     ("esp32-s3-relay-x1-speaker", "rancilio-silvia-pro-x"),
     ("esp32-s3-relay-x1-speaker-reed", "rancilio-silvia-pro-x-reed"),
 )
-# Buildable pairs not yet validated on a machine. No gate builds them unless
+# Buildable pairs still experimental. No gate builds them unless
 # asked with --experimental-pairs, so everyday validation does not pay for
 # them; they carry no release baseline.
 EXPERIMENTAL_BUILD_PROFILES = (
     ("esp32-s3-relay-x1-speaker", "la-marzocco-linea-mini"),
     ("esp32-s3-relay-x1-speaker", "la-marzocco-linea-mini-r"),
 )
-# Machines validated on a real one. A release marks every other one UNTESTED.
-TESTED_MACHINES = ("la-marzocco-linea-micra",)
+# Machines confirmed on a real one, by the author or by users. A release marks
+# every other one UNTESTED.
+TESTED_MACHINES = ("la-marzocco-linea-micra", "la-marzocco-linea-mini-r")
 EXPERIMENTAL_PAIRS_ENV = "OPENBREWBYWEIGHT_EXPERIMENTAL_PAIRS"
 
 
@@ -659,8 +660,8 @@ commands:
   validate [--risk R0..R3] [--webui-language CODES] [--experimental-pairs] [PATH ...]
   quality [--webui-language CODES] [--experimental-pairs]
                              full Cppcheck, dead code, preview, and budget evidence;
-                             --experimental-pairs also builds the pairs not yet
-                             validated on a machine
+                             --experimental-pairs also builds the experimental
+                             pairs
   budget update --from RUN_ID
                              raise only the budgets that run exceeded; no rebuild
   profiles                   list exact profile IDs and compatibility

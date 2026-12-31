@@ -54,7 +54,8 @@ inside your machine.
 | Your machine | What to expect |
 | --- | --- |
 | La Marzocco Linea Micra | The machine this project is built and tested on. It has a complete wiring guide. |
-| La Marzocco Linea Mini and Mini R, Rancilio Silvia Pro X | Not tested. There's [firmware for each](docs/BUILD_PROFILES.md), but no wiring guide or support yet, and it may not work. |
+| La Marzocco Linea Mini R | Two people have confirmed that it works on theirs. There's [firmware for it](docs/BUILD_PROFILES.md), but no wiring guide or support yet. |
+| La Marzocco Linea Mini, Rancilio Silvia Pro X | Not tested. There's [firmware for each](docs/BUILD_PROFILES.md), but no wiring guide or support yet, and it may not work. |
 | Another machine with a paddle or brew button | It may work, but you'll have to work out the wiring and [make your own profile](docs/BUILD_PROFILES.md). |
 
 On a machine with a brew button, the controller may not always know that a shot is

@@ -661,8 +661,8 @@ Update over Wi-Fi:
 ### La Marzocco Linea Mini R
 
 > [!CAUTION]
-> Experimental. This build has never been tested on a real Linea Mini R, and
-> there is no wiring guide for it yet. See
+> Experimental. Two people have confirmed that it works on their Linea Mini R, but
+> there's no wiring guide for it yet. See
 > [Experimental builds](BUILD_PROFILES.md#experimental-builds-linea-mini-r-and-linea-mini).
 
 First installation over USB:

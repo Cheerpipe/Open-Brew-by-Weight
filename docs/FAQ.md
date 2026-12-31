@@ -355,15 +355,16 @@ doesn't prove that a machine is compatible.
 
 ### Does it work with the La Marzocco Linea Mini or Linea Mini R?
 
-In theory, yes, and there are already
-[experimental builds](BUILD_PROFILES.md#experimental-builds-linea-mini-r-and-linea-mini)
-for both. They're untested, because the author has neither machine. There's no wiring
-diagram for them, and nobody knows yet if their paddle behaves exactly like the Linea
-Micra's. If you try one you do it at your own risk, and reports of what you find are
-welcome.
+Two people have confirmed that it works on their Linea Mini R. Nobody has confirmed
+the Linea Mini yet, and its paddle may not behave exactly like the Linea Micra's.
 
-Each release has the firmware for both ready to download, with **UNTESTED** in the
-file name. Releases up to 2.8.2 don't have the Linea Mini.
+There are
+[experimental builds](BUILD_PROFILES.md#experimental-builds-linea-mini-r-and-linea-mini)
+for both. The author has neither machine and there's no wiring diagram for them, so if
+you try one you do it at your own risk. Reports of what you find are welcome.
+
+Each release has the firmware for both ready to download. The Linea Mini's has
+**UNTESTED** in the file name, and releases up to 2.8.2 don't have it.
 
 ### What happens to my Linea Micra when the internet is down?
 
