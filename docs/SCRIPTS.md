@@ -20,6 +20,7 @@ flash over USB.
 | Fuzz the input parsers | `./scripts/dev test fuzz [--seconds N] [TARGET ...]` |
 | Validate changes | `./scripts/dev validate` |
 | Check the README and the guide paragraphs you changed | `./scripts/check_writing.py` |
+| Check that a changelog entry is welcoming | `./scripts/check_changelog.py [X.Y.Z ...]` |
 | Package a version | `./scripts/dev release --machine <machine> [--machine <machine> ...]` |
 | Install the packaged version to try it | `./scripts/dev ota --release X.Y.Z --confirm --hardware <hardware> --machine <machine>` |
 | Publish it as a beta once you tried it | `./scripts/dev release --machine <machine> [--machine <machine> ...] --tested --confirm` |

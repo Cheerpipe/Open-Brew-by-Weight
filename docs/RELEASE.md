@@ -14,7 +14,8 @@ number.
 2. Set `VERSION` to the new `MAJOR.MINOR.PATCH`, higher than every published
    version (OTA refuses older images), and add its entry to
    [CHANGELOG](../CHANGELOG.md), turning the `Unreleased` section, if any,
-   into that entry. Commit both.
+   into that entry. Write it as [good news](UX_WRITING.md#changelog-entries), and try it
+   with `./scripts/check_changelog.py X.Y.Z`. Commit both.
 3. Run `./scripts/dev validate --risk R3 --experimental-pairs`. It builds the
    development and the release image of every official pair, checks each
    against its size baseline, and builds the experimental pairs too, because
@@ -39,7 +40,7 @@ number.
 
    It refuses to run unless the branch is clean, untracked files included, and
    matches its upstream, the tag does not exist yet, and `CHANGELOG.md` has
-   the version's entry. The branch is `main`, or `release/X.Y` to
+   the version's entry, written the way the check asks. The branch is `main`, or `release/X.Y` to
    [fix a finished version](#fix-a-finished-version). For each machine it makes a
    plain `--release` build with the machine's compatible hardware, checks that the
    image reports `VERSION+<commit>` with no `-dirty` and carries this repository, and
@@ -156,7 +157,8 @@ exists. It's one line of JSON, up to 12 KiB:
 | `builds` | One entry for each image: `arch`, `hardware` and `machine` as the image declares them, `build` with its `X.Y.Z+<commit>`, `size`, the file's `sha256`, the `imageSha256` that ESP-IDF reports for it, `file`, and `untested` |
 
 People read those notes in the Web UI before they update, so write the first
-sentence of each CHANGELOG entry to stand on its own.
+sentence of each CHANGELOG item to stand on its own. The opening before the list
+shows only on GitHub.
 
 A version that changes the partition table, the bootloader settings or a
 compatibility revision needs a USB installation. The command then says so and leaves

@@ -193,10 +193,7 @@ if [[ -n "$tagged" ]] && { [[ "$confirm" != 1 || "$tagged" != "$head" ]] ||
   echo "$tag already exists" >&2
   exit 1
 fi
-grep -q "^## $version " CHANGELOG.md || {
-  echo "CHANGELOG.md has no $version entry" >&2
-  exit 1
-}
+scripts/check_changelog.py "$version" >&2 || exit 1
 
 out="artifacts/release/$tag"
 if [[ "$confirm" == 1 ]]; then

@@ -978,8 +978,11 @@ def main() -> int:
                 risk = override
             writing = subprocess.run([sys.executable, "scripts/check_writing.py", *(
                 paths or changed_paths())], cwd=ROOT, text=True, capture_output=True)
-            doc_errors = markdown_errors() + (
-                (writing.stdout + writing.stderr).splitlines() if writing.returncode else [])
+            changelog = subprocess.run([sys.executable, "scripts/check_changelog.py"],
+                                       cwd=ROOT, text=True, capture_output=True)
+            doc_errors = markdown_errors() + [
+                line for check in (writing, changelog) if check.returncode
+                for line in (check.stdout + check.stderr).splitlines()]
             prelude = [*writing.stdout.splitlines(), *(f"{r} {p}" for p, r in details),
                        *(f"warning: changed path outside requested scope: {p}"
                          for p in uncovered_changes(paths)),

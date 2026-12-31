@@ -6,19 +6,29 @@ Web UI footer.
 
 ## 2.9.8 — 2026-12-31
 
-- **Same as 2.9.7:** only the number changes, to try updating from the Web UI. If you come
-  from an older version, you also get everything in 2.9.7.
+This one is small and easy: we made it to try out updating from the Web UI. Everything you
+like about 2.9.7 is still here, and your presets and settings stay just as you left them.
+
+- **Everything from 2.9.7:** you get the same features under a new number, so there's
+  nothing to relearn. If you're coming from an older version, you get all of it at once.
 
 ## 2.9.7 — 2026-12-31
 
-- **Install a file that doesn't match:** from this version on, you can go back to an older
-  version over Wi-Fi, or try another machine's firmware, at your own risk. An older version
-  can damage your settings, and another machine's firmware may not stop a shot. In the worst
-  case your controller stops working and you have to recover it over USB. Read
-  [what can go wrong](docs/features/ota.md#install-a-file-that-doesnt-match) first. A file
-  for another controller board is still refused.
-- **Every reason at once:** when a file doesn't match your controller, the Web UI lists
-  everything that's different and tells you which file to choose.
+If you love to experiment, this version is for you. You can now go back to an earlier
+version, or try another machine's firmware, without opening your machine to reach the USB
+port.
+
+- **Go back whenever you like:** you can install an older version from the Web UI, but it
+  can damage your settings, so write down your favorite recipes first.
+- **Try another machine's firmware:** you can install that too, but it may not stop your
+  shots, so stay next to your machine and be ready to turn it off. Hot water can keep
+  running, so take the first ones slowly.
+- **Know the way back before you start:** in the worst case your controller stops working,
+  and you'd have to open your machine and recover it over USB. Everything you need to know
+  is in [Install a file that doesn't match](docs/features/ota.md#install-a-file-that-doesnt-match).
+- **No more guessing about a file:** when you choose one that doesn't match your
+  controller, you see every reason at once and which file to choose instead. A file for
+  another controller board still stays out, to protect yours.
 
 ## 2.9.6 — 2026-12-31
 

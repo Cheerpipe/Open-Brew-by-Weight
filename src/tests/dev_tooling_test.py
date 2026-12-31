@@ -99,6 +99,27 @@ with tempfile.TemporaryDirectory(prefix="openbrewbyweight-writing-") as temporar
         readme.write_text(readme.read_text().replace("# Home", "# Home; sweet"))
         assert check()[0].startswith("README.md:1: has a semicolon"), check()
 
+# A changelog entry welcomes people, talks to them and doesn't shut doors.
+with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
+    changelog_check = runpy.run_path(str(ROOT / "scripts/check_changelog.py"))
+welcoming = ("\nYour first shot just got easier. Pick a preset and enjoy it.\n\n"
+             "- **A quicker start:** you can pull a shot right away. The rest works as before.\n"
+             "- **Your scale stays awake:** it waits for the next shot.\n  - It's off at first.\n")
+assert changelog_check["entry_problems"](welcoming) == []
+for old, new, why in (
+        ("Your first shot just got easier. Pick a preset and enjoy it.", "", "needs an opening"),
+        ("Your first shot just got easier. Pick a preset and enjoy it.", "Faster starts.", "needs an opening"),
+        ("you can pull a shot", "the controller pulls a shot", 'needs "you"'),
+        ("**A quicker start:** you", "You", "needs a title"),
+        ("A quicker start", "Fixed the start", "about our work"),
+        ("The rest works as before.", "Other files are refused.", "sounds hostile"),
+        ("It's off at first.", "You must turn it on.", "sounds hostile"),
+        ("The rest works as before.", "Great; really.", "semicolon"),
+        ("easier. Pick a preset and enjoy it.", "easier! Enjoy it!", "exclamation")):
+    assert old in welcoming
+    found = changelog_check["entry_problems"](welcoming.replace(old, new))
+    assert any(why in problem for problem in found), (why, found)
+
 
 def run(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run([str(DEV), "--verbosity", "compact", *args],
@@ -533,7 +554,7 @@ esac
     fake_git.chmod(0o755)
     repo = base / "repo"
     subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True)
-    for path in ("scripts/internal/release", "scripts/internal/online-update",
+    for path in ("scripts/internal/release", "scripts/internal/online-update", "scripts/check_changelog.py",
                  "scripts/openbrewbyweight_idf.sh", f"config/machines/{mini}.json"):
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
         (repo / path).symlink_to(ROOT / path)
@@ -543,7 +564,8 @@ esac
     (repo / "scripts/internal/release").chmod(0o755)
     git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
     (repo / "VERSION").write_text("2.9.0\n")
-    (repo / "CHANGELOG.md").write_text(changelog.read_text())
+    entry = "# Changelog\n\n## 2.9.0 — 2027-01-12\n" + welcoming
+    (repo / "CHANGELOG.md").write_text(entry)
     (repo / ".gitignore").write_text("artifacts/\n")
     subprocess.run([*git, "add", "-A"], check=True)
     subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
@@ -670,6 +692,9 @@ esac
         assert done.returncode != 0 and not log and message in done.stderr, (changes, done)
 
     packaged("would build", tag="v2.8.2")
+    packaged("needs an opening", **{"CHANGELOG.md": "## 2.9.0 — x\n\n- **You:** you.\n"})
+    packaged("CHANGELOG.md 2.9.0: has no entry", **{"CHANGELOG.md": "# Changelog\n"})
+    (repo / "CHANGELOG.md").write_text(entry)
     packaged("would build", **{"idf/sdkconfig.defaults.n16r8": "CONFIG_OTHER=2\n"})
     raised = {"config/hardware/relay.json": '{"compatibility_revision": 2}'}
     for change in ({"idf/partitions-n16r8.csv": "app0 bigger\n"},

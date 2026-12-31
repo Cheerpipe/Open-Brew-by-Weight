@@ -2,7 +2,8 @@
 
 This guide says who reads our texts, what they are doing at that moment, and
 how a text gets made. Follow it for anything a person reads: the Web UI, the
-companion's page, notifications, the README files and the user guides.
+companion's page, notifications, the README files, the user guides and the
+[changelog](#changelog-entries).
 
 The style rules and the word list are in **Writing for people** in
 [AGENTS.md](../AGENTS.md). They help you write a sentence well. This guide
@@ -37,6 +38,7 @@ much to say, more than the profile does.
 | **Make coffee** | Home, live view, sounds, notifications | Hands busy, seconds to spare | What is happening and what to do, in one glance |
 | **Dial in** | Presets, Shots, live chart | Curious, cup in hand | What each value does to the coffee, when to change it, and which way |
 | **Make it yours** | Other settings, Admin, integrations | Focused, wants to finish | What changes, and any side effect that would surprise them |
+| **Get an update** | Changelog, the release page, the update window | Curious, and a little wary of change | What they get, why they'll like it, and what to watch out for |
 | **Fix a problem** | Errors, Diagnostic, Troubleshooting | Annoyed, maybe without coffee | What went wrong, what to do now, and whether they can still brew |
 
 Short is right for **Make coffee**. It can be wrong for **Dial in**, where a
@@ -205,6 +207,38 @@ is about coffee.
   tray before you start, because the cleaning water drains into it.
 - **Reassurance:** You can reset the password at the machine. You'll keep your
   recipes and shots, but you'll have to set up Wi-Fi again.
+
+## Changelog entries
+
+An update asks people to change something that already makes good coffee. The entry has to
+earn that trust, and it should be a pleasure to read. The rules are in **Make a changelog
+feel like good news** in [AGENTS.md](../AGENTS.md).
+
+1. List what changed, and beside each change write who notices it and when. Leave out
+   anything nobody would notice.
+2. Write the opening last. It's the welcome: one to three sentences with the best news.
+3. Write each item as `- **Title:** first sentence.` and add details after it. The title and
+   that sentence are all the Web UI shows.
+4. Check the risks one by one against the guide, and name each one in the first sentence of
+   its item. A friendly entry that hides one is worse than a dry one.
+5. Read it aloud. Then ask someone who hasn't seen it: "Do you know what you get? Do you
+   feel like updating? Did any sentence scold you?"
+
+`scripts/check_changelog.py` checks what a program can: the opening, the titles, that each
+item talks to the reader, and words that shut a door, such as "refused" or "must".
+`validate` runs it on the entries you changed, and `release` on the version it packages, even
+with `--force`. It also applies the rules of `scripts/check_writing.py`.
+
+> **Cold.** Install a file that doesn't match: from this version on, you can go back to an
+> older version over Wi-Fi, or try another machine's firmware, at your own risk. A file for
+> another controller board is still refused.
+
+> **Welcoming.** If you love to experiment, this version is for you. You can now go back to
+> an earlier version, or try another machine's firmware, without opening your machine to
+> reach the USB port.
+
+Both are true. The second one starts from what the reader enjoys, and the risks follow in
+their own items, as clear as before.
 
 ## Example: Drip correction
 

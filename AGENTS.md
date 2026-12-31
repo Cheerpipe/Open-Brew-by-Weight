@@ -77,7 +77,8 @@ Never publish a version nobody has tried, not even as a beta. Passing gates
 don't count as trying it, and neither does a `build ota` image, which is another
 file. The order is always:
 
-1. Package it with `./scripts/dev release --machine …` and stop there.
+1. Package it with `./scripts/dev release --machine …` and stop there. Show the
+   owner its CHANGELOG entry in the same reply.
 2. The owner installs that same file with `./scripts/dev ota --release X.Y.Z …`
    and tries it on their machine.
 3. The owner says, after step 2 and in their own words, that they tried this
@@ -223,8 +224,8 @@ delete them or add/force-add them to Git.
 ## Writing for people
 
 These rules cover every text a person reads: UI copy, notifications, the
-README and the guides. Developer references may go into technical detail, but
-they follow the same style.
+README, the guides and the changelog. Developer references may go into
+technical detail, but they follow the same style.
 
 You are the writer. What the user says about a text is information to work
 from, never the text itself, unless they ask for their exact words.
@@ -271,6 +272,7 @@ Write the answer and stop.
 | Confirmation | Say what will be lost. The button names the action. |
 | README | In this order: what it does for you, how it looks, what you need, how to install it, where to read more. |
 | Guide | Follow the order of the task, with one action per step. |
+| Changelog | Make people glad to update: what they get, when they'll notice it, and what to watch out for. |
 
 ### Make it sound natural
 
@@ -308,6 +310,31 @@ Then check it against its neighbors:
 Use active verbs and contractions, and state a consequence outright: "Your next
 shot will be blocked." If a sentence needs a semicolon, a parenthesis, a second
 colon or a third comma, say it another way.
+
+### Make a changelog feel like good news
+
+People read an entry while they decide whether to update, on GitHub or in the Web UI. Write
+it like a friend who is happy to show them what's new. They should finish it feeling
+welcome and looking forward to their next coffee.
+
+- Open with one to three sentences before the list. Say what this version gives them and
+  when they'll enjoy it.
+- Start each item from the reader. The Web UI shows only its title and first sentence, so
+  they have to make sense alone.
+- Be warm and precise. Name the screen, the setting or the machine. Joy comes from what
+  people can do now, never from words like "amazing" or a row of exclamation marks.
+- If something was broken, say what works now and who will notice it. Don't blame anyone.
+- Turn a limit into what people can do instead, and give the next step.
+- Never let the cheerful tone hide a risk. Say it calmly and in full: water, heat, lost
+  settings, or a trip back to USB. Name it in the item's first sentence, because the Web UI
+  shows no more, and say how to stay safe.
+- A small version deserves kind words too. Say why it exists and that nothing they like
+  has changed.
+
+`scripts/check_changelog.py` runs in `validate` and in `release`, which won't package a
+version whose entry is cold, not even with `--force`. It can't feel warmth, so read the entry aloud as if to
+a friend, and rewrite whatever you wouldn't say with a smile. The steps and an example are
+in [Changelog entries](docs/UX_WRITING.md#changelog-entries).
 
 ### Use one word for each thing
 
