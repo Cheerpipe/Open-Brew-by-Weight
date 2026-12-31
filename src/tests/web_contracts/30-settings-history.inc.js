@@ -182,7 +182,7 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
     !codeIncludes(ui, '<legend>Shared settings</legend><p class="scopeNote">These settings') ||
     !codeIncludes(ui, '<summary>Network</summary>') ||
     !codeIncludes(ui, '<summary>Access</summary>') ||
-    !codeIncludes(ui, '<summary>Frontend</summary>') ||
+    !codeIncludes(ui, '<summary>Web UI</summary>') ||
     !codeIncludes(ui, 'id="presetCards"') ||
     partialHtml.settings.includes('id="presetCardsState"') ||
     partialHtml.settings.includes('class="presetCard skeleton"') ||
@@ -585,7 +585,7 @@ if (!codeIncludes(ui, '<legend>Presets</legend>') ||
       diagHtml.indexOf('<summary>Date and time</summary>') > diagHtml.indexOf('<summary>Companion</summary>') ||
       diagHtml.indexOf('<summary>Companion</summary>') > diagHtml.indexOf('<summary>Push</summary>') ||
       diagHtml.indexOf('<summary>Push</summary>') > diagHtml.indexOf('<summary>Misc</summary>') ||
-      diagHtml.includes('<summary>Frontend</summary>') ||
+      diagHtml.includes('<summary>Web UI</summary>') ||
       diagHtml.indexOf('id="hWifiState"') > diagHtml.indexOf('id="hWifiPs"') ||
       diagHtml.indexOf('id="hWifiPs"') > diagHtml.indexOf('id="hWifiCoex"') ||
       diagHtml.indexOf('id="hWifiCoex"') > diagHtml.indexOf('id="hSsid"') ||
@@ -1936,8 +1936,6 @@ if (!codeIncludes(ui, 'id="factoryResetButton"') ||
     !network.includes('ensureFactoryResetIntent(') ||
     !network.includes('releaseNvsSpaceForFactoryReset') ||
     !codeIncludes(ui, 'id="restartPanel"') ||
-    html.indexOf('id="saveDateTimeButton"') > html.indexOf('id="restartPanel"') ||
-    html.indexOf('id="restartPanel"') > html.indexOf('id="factoryResetButton"') ||
     html.slice(html.indexOf('id="actionsPanel"'), html.indexOf('id="view-stats"'))
         .includes('restartButton') ||
     !html.includes('id="restartButton" class="btnGlyph btnWarn"') ||

@@ -7,11 +7,11 @@ Replacing the factory password later, at any time, turns the same protection
 on by itself — the first time only, so switching the sign-in off afterwards
 is your decision and it stays yours.
 
-Controllers set up before this protection existed keep working as they were:
-anyone on your Wi-Fi can open their Web UI, and Home shows a short note about
-it, with a **Set up** button that takes you to the panel below. Its **×**
-hides the note on that phone or browser; **Admin → Frontend → Show hidden notes
-again** there brings it back.
+Controllers set up before this protection existed keep working as they were, so
+anyone on your Wi-Fi can open their Web UI. Home shows a short note about it,
+with a **Set up** button that takes you to the panel below. Its **×** hides the
+note on that phone or browser. To bring it back there, use **Admin → Web UI →
+Show hidden notes again**.
 
 ## Turn the password on
 

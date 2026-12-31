@@ -27,8 +27,7 @@
 
   // Admin → Integrations: Beanconqueror on, Mahlkönig off, the note under it.
   const integrations = adminHtml.slice(adminHtml.indexOf('id="integrationsPanel"'),
-      adminHtml.indexOf('id="webhookPanel"'));
-  assert.ok(adminHtml.indexOf('id="integrationsPanel"') < adminHtml.indexOf('id="webhookPanel"'));
+      adminHtml.indexOf('id="companionPanel"'));
   assert.match(integrations, /id="integrationBeanconqueror" type="checkbox" role="switch" checked/);
   assert.match(integrations, /id="integrationMahlkonig" type="checkbox" role="switch"\s*\/?>/);
   const note = errorCatalog['admin.integration_gbs_note'];

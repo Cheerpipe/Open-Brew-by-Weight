@@ -350,14 +350,17 @@ the target was in the cup, enough to know where the shot was heading.
 
 The card's color follows the result: green on recipe, red when fast and blue
 when slow. While a shot runs with the default **By forecast** colors, the card
-fades from coffee brown toward the color the controller expects — growing
-stronger as the shot progresses and its confidence grows — and a slow shot
-shows the weight it is heading for (**Slow, about 28 g at 36 s**), while a
-stalled one says where it is heading (**Stalled, heading for ~22 g**).
+fades from coffee brown toward the color the controller expects. The color grows
+stronger as the shot progresses and the forecast gets surer.
+
+A slow shot shows the weight it is heading for, such as **Slow, about 28 g at 36 s**.
+A stalled one says where it is heading, such as **Stalled, heading for ~22 g**.
+
 You can choose clock-based colors, or keep the usual brand color, in
-[Admin → Frontend → Shot card colors](../settings/theme.md#shot-card-colors).
+[Settings → This device → Shot card colors](../settings/theme.md#shot-card-colors).
+
 The timer comes from the controller and pauses on screen if the connection is
-lost; **Reconnecting…** indicates that the displayed result may be stale.
+lost. **Reconnecting…** means that the result you see may be out of date.
 
 If an activation is not a good shot, the page that observed it keeps its
 result for 30 seconds after analysis finishes, then returns to the latest good

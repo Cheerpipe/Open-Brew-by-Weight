@@ -868,7 +868,7 @@ html:is([data-nav-layout="icons"], [data-nav-layout="text"]) {
   align-items: baseline;
   flex-wrap: wrap;
   gap: 0.15rem;
-  margin: 0 0 0.55rem;
+  margin: 1.5rem 1rem -0.75rem;
   color: var(--mu);
   font-size: 0.82rem;
   line-height: 1.35;
@@ -1653,8 +1653,7 @@ body.homeAdminActions .view[data-view="home"]:not(.hidden) ~ .pageFooter {
 
 /* Cards sit farther from each other than their content sits from their own
    edges, so each title reads as part of its card, not of the one above. */
-fieldset,
-#adminControls {
+fieldset {
   min-width: 0;
   margin: 1.5rem 0;
   padding: 0.5rem 1rem;

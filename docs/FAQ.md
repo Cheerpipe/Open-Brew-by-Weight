@@ -325,7 +325,7 @@ the network. See
 The [firmware mode](settings/firmware-mode.md) switch is off: the controller
 is running as a transparent pass-through and every other tab is hidden. This is
 how a new or factory-reset controller starts. Unlock Admin with the controller
-password, open **Firmware**, and switch on
+password, open **Open Brew by Weight**, and switch on
 **Turn on Open Brew by Weight**.
 
 ## Hardware and compatibility
@@ -423,18 +423,18 @@ After a watchdog/panic reset, the relay is forced open and the interrupted shot
 does not resume. Persistent hardware/feedback faults may still block starting.
 An open K1 cannot stop a welded contact; see [isolation](HARDWARE.md#isolation-must).
 
-The **Diagnostic** page is always available at the address `/diagnostic`, even
-when its tab is hidden from the menu (Admin → Frontend → **Show diagnostic
-page** only shows or hides that tab) and in compatibility mode. Its
-measurements keep recording either way. While the page is open, its
-**States**, **Machine I/O**, and **Scale** sections — including the scale's
-timer — update on their own several times per second, so readings such as the
-relay, the switch, the cup, and the weight stay current without reloading;
-every other section refreshes every few seconds. The page finishes loading
-when those sections have arrived. New log entries appear automatically while
-Diagnostic is open, and leaving the page stops its live updates. Each time you
-open the page, the log starts over with its newest 500 lines; scrolling up
-brings in older stored history 500 lines at a time.
+The **Diagnostic** page is always available at the address `/diagnostic`, also in
+compatibility mode. **Admin → Web UI → Show diagnostic page** only shows or hides
+its tab in the menu. Its measurements keep recording either way.
+
+While the page is open, its **States**, **Machine I/O** and **Scale** sections,
+including the scale's timer, update several times per second. You can follow the relay,
+the switch, the cup and the weight without reloading. Every other section refreshes
+every few seconds. The page finishes loading when those sections have arrived.
+
+New log entries appear automatically while Diagnostic is open, and leaving the page
+stops its live updates. Each time you open the page, the log starts over with its
+newest 500 lines. Scroll up to bring in older ones, 500 lines at a time.
 
 Tap **Subsystem** to follow one topic, or several at once: the list says what
 each covers, such as **machine** for the machine's power and boilers or **shot**

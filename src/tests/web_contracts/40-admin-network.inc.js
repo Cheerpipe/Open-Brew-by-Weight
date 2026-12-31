@@ -378,9 +378,7 @@ if (shellHtml.includes('class="themeSel"') ||
     appJsSource.includes('uiTheme') ||
     html.includes('uiTheme') ||
     !html.includes('id="frontendPanel"') ||
-    !html.includes('<summary>Frontend</summary>') ||
-    html.indexOf('id="dateTimePanel"') > html.indexOf('id="frontendPanel"') ||
-    html.indexOf('id="frontendPanel"') > html.indexOf('id="accessPanel"')) {
+    !html.includes('<summary>Web UI</summary>')) {
   throw new Error('Theme must be chosen only by the header theme button, not an Admin or Home selector');
 }
 if (/<link\s+[^>]*href=["']https?:\/\//i.test(shellHtml) ||

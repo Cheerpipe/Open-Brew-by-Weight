@@ -1541,13 +1541,18 @@ if (!codeIncludes(js, 'withPollGate(async()=>{if(scanBusy||!webUiPollingActive()
     }
   }
 
-  // Admin page layout: the update lives between Restart and Factory reset.
-  const restartAt = html.indexOf('id="restartPanel"');
-  const otaAt = html.indexOf('id="otaPanel"');
-  const factoryAt = html.indexOf('id="factoryResetButton"');
-  if (restartAt < 0 || otaAt < 0 || factoryAt < 0 ||
-      !(restartAt < otaAt && otaAt < factoryAt)) {
-    throw new Error('Admin OTA panel must sit between Restart and Factory reset');
+  // Admin page layout: titled cards, from the master switch to Factory reset.
+  // Companion's hint sends people to Integrations "above".
+  const cards = [...partialHtml.admin.matchAll(/<fieldset><legend>([^<]*)<\/legend>(.*?)<\/fieldset>/gs)]
+      .map(([, title, rows]) => [title, ...[...rows.matchAll(/data-g="(\w+)"/g)].map(m => m[1])].join(' '));
+  if (cards.join('; ') !== [
+    'Machine firmware machine maintenance',
+    'Connections ble network access',
+    'Apps and services integrations companion webhooks events',
+    'Preferences frontend clock energy',
+    'Controller update restart schedule records reset',
+  ].join('; ')) {
+    throw new Error('Admin cards or their rows changed: ' + cards.join('; '));
   }
   for (const id of [
     'otaStatus', 'otaRunning', 'otaStaged', 'otaFile',

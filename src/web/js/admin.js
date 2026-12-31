@@ -1874,7 +1874,7 @@ function ensureUiOverridePanel() {
     '</span><span class="t">' +
     __WEBUI_HTML__("runtime.unlock_1_min") +
     '</span></button></div><small id="uiOverrideHint"></small>';
-  const s = document.querySelector("#adminControls .adminSession");
+  const s = document.querySelector("#adminControls legend");
   if (s) s.after(p);
   const b = $("uiOverrideButton");
   if (b && !b.dataset.bound) {

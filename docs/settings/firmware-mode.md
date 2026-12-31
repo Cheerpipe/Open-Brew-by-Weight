@@ -33,14 +33,12 @@ transparent:
   the scale Bluetooth connection, time sync, and the Linea Micra cloud
   connection all stop working.
 - The web interface shows only the **Admin** page. Every other tab is hidden
-  and any address other than Admin's takes you there; the **Diagnostic**
-  address is the one exception, because support may need its measurements.
-  Inside Admin you keep Network, Power
-  management, Frontend, Access, Restart, Firmware update, and
-  Factory reset. The controls of disabled features are hidden with them:
-  the Bluetooth section and its scan-mode options inside Power management,
-  Date & time (clock sync and time zone), Webhooks and, on Linea Micra
-  builds, Companion and Machine control.
+  and any other address takes you there. Only the **Diagnostic** address still
+  opens, because support may need its measurements.
+- Admin hides what can't work meanwhile: BLE and its scan mode, Date & time,
+  Machine control, Maintenance and everything under **Apps and services**. The
+  other rows stay, so you can still change your Wi-Fi, update the controller or
+  turn everything back on.
 - Recovery mode, firmware updates over Wi-Fi (OTA), and the USB serial CLI
   keep working, so you can always reach the controller.
 
@@ -66,15 +64,17 @@ off, like a new controller.
 
 ## Where to find it
 
-**Admin** (unlock with the controller password) **→ Firmware → Turn on Open Brew
-by Weight**, or the brewing step of the
-[first-time setup page](ap.md#first-connection) while the switch is off. The
-change takes effect after **Save firmware settings** and the restart that
-follows. On the setup page, the choice is saved in its first part (with your
-password), before and independently of Wi-Fi, and applied on the restart
-after the setup network closes or when you select **Finish and restart**. Unplug-level safety behavior does not change: the relay
-still opens on power loss, and a hardware safety fault still stops the
-machine in both modes.
+1. Unlock **Admin** with the controller password.
+2. Open **Open Brew by Weight**, the first row, and move the switch.
+3. Tap **Save and restart**. The change takes effect when the controller is back.
+
+While the switch is off, you can also turn it on in the brewing step of the
+[first-time setup page](ap.md#first-connection). That choice is saved with your
+password, whether or not you set up Wi-Fi. It takes effect when you select
+**Finish and restart**, or on the restart after the setup network closes.
+
+Safety is the same in both modes. The relay opens if the power goes out, and a
+hardware safety fault still stops the machine.
 
 | Setting | Default | Notes |
 | --- | --- | --- |

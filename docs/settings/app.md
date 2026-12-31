@@ -7,9 +7,9 @@ keep their own. Tabs and windows of the same browser share the same choices.
 In a browser tab, the group leaves out the settings marked *installed app only*.
 
 The [preset lock](../features/presets.md#lock-the-preset-list-on-home) on
-Home is kept the same way, per device, though you set it on Home itself, and so
-are the Home notes and cards you close, which **Admin → Frontend → Show hidden
-notes again** brings back.
+Home is kept the same way, per device, though you set it on Home itself. So are
+the Home notes and cards you close. To bring them back, use **Admin → Web UI →
+Show hidden notes again**.
 
 Like the [theme](theme.md), these choices live in the browser's own storage.
 Clearing its data returns them to their defaults, and a
@@ -62,9 +62,9 @@ Clearing its data returns them to their defaults, and a
 - **Show battery percentage** adds your scale's charge as a number next to
   the battery icon at the top of the screen. It is off until you turn it on.
   Without it, tap the Bluetooth icon to read the percentage.
-- **Hero card** picks which Home shot card this device shows — the recipe
-  graph of **Technical** or the full-color **Colorful** card — overriding the
-  machine's choice in Admin → Frontend for this device only. See
+- **Hero card** picks which Home shot card this device shows: the recipe
+  graph of **Technical** or the full-color **Colorful** card. It replaces the
+  choice in **Admin → Web UI** for this device only. See
   [Hero card](theme.md#hero-card) for what each one shows.
 - **Shot card colors** chooses how the Home shot card uses color; see
   [Shot card colors](theme.md#shot-card-colors) for what each mode does.

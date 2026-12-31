@@ -57,9 +57,9 @@ looking at is wider. On the Technical card, a swipe that starts on the graph's
 dot moves the dot instead. The older shots load together with Home, and while a
 shot is running the card stays on it until it ends.
 
-The machine's default is chosen in **Admin → Frontend**, and every browser
+The machine's default is chosen in **Admin → Web UI**, and every browser
 and installed app follows it. Each browser or installed app can pick its own in
-[**Settings → This device**](app.md) — handy when the phone on the
+[**Settings → This device**](app.md). That's handy when the phone on the
 counter wants the graph while a laptop elsewhere keeps the colorful card.
 Double-tapping the card still opens the full-screen live view in both looks.
 

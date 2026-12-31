@@ -203,16 +203,17 @@ for an exact estimate. It also says how sure it is (**Early read**,
 the comfortable middle of it and where your shots sit. The card never changes
 a setting and never counts clicks or steps: only you know your grinder.
 
-You don't need to tell the controller when you adjust the grind; it notices the
+You don't need to tell the controller when you adjust the grind. It notices the
 change from your next shots and starts reading the new setting. Use
 **Relearn**, on the card or in **Settings → Presets**, after a new bag or a
-change to your dose, basket or grinder. The **×** in the card's corner hides
-it on that phone or browser until the advice changes: another direction, a
-firmer suggestion or a new grind setting brings it back. The strip that
-replaces it also offers **Don't show again**, which turns grind advice off on
-that phone or browser while the controller keeps learning. **Show hidden notes
-again**, in **Admin → Frontend**, brings back every hidden piece of advice in
-that browser at once.
+change to your dose, basket or grinder.
+
+The **×** in the card's corner hides it on that phone or browser until the advice
+changes. Another direction, a firmer suggestion or a new grind setting brings it back.
+The strip that replaces it also offers **Don't show again**, which turns grind advice
+off on that phone or browser while the controller keeps learning. To bring back every
+hidden piece of advice in that browser at once, use **Show hidden notes again** in
+**Admin → Web UI**.
 
 With a [Mahlkönig grinder](../settings/mahlkonig.md) that received your
 active preset's last shot, the grinder corrects the grind itself, so Home

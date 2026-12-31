@@ -245,7 +245,7 @@ params substituted in order (see the example above).
 | `FACTORY_RESET_NOT_CONFIRMED`            | The factory reset wasn't explicitly confirmed.                                                                             |
 | `FACTORY_RESET_REQUIRES_IDLE`            | Wait until the machine is idle, then try again.                                                                            |
 | `FIRMWARE_MODE_REQUIRES_IDLE`            | Wait until the machine is idle, then try again.                                                                            |
-| `FIRMWARE_MODE_SAVE_FAILED`              | Couldn't save the firmware mode. Try again.                                                                                |
+| `FIRMWARE_MODE_SAVE_FAILED`              | Couldn't turn Open Brew by Weight on or off. Try again.                                                                    |
 | `HOST_NOT_ALLOWED`                       | Open the controller by its IP address or its .local name.                                                                  |
 | `INVALID_LA_MARZOCCO_CONFIG`             | Some La Marzocco settings aren't valid. Check them and try again.                                                          |
 | `INVALID_WEBHOOK`                        | Use an http:// address without a user name or password in it. HTTPS isn't supported.                                       |

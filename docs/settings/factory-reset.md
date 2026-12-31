@@ -31,35 +31,38 @@ records. The controller must be idle, as for a single delete.
 
 ## What is erased
 
-Wi-Fi (STA and last-known-good network), workflow settings, presets,
-calibration (including the learned offset), preferred scale,
-shot history, activation history, and saved crash records on 16 MB controllers.
-The saved time zone and its first-detection record are also erased; the next
-authorized Web UI setup can detect a zone again.
-A paired [companion](../features/companion.md) is forgotten on the controller,
-but it keeps everything it copied, including its shot archive: pair the
-controller with it again and the archive carries on, with your history from
-before the reset kept as an earlier history.
-On Linea Micra firmware it also erases
-the cloud account credentials, installation key, selected machine, and session,
-along with the machine's Bluetooth key and address. **Use Bluetooth when the
-cloud is down** returns to on.
-Presets return to the six factory presets (Double · Adaptive, Single · Adaptive,
-Double · Fixed, Single · Fixed, Ristretto and Manual) with Manual active. Its
-three integration options return to ON, and factory presets return to their
-recipe brew temperatures — 91.0 °C, with Ristretto at 92.0 °C — with the steam
-boiler on at level 3. Performance boost, Idle power saving, Wi-Fi sleep, and the BLE scan
-mode return to their factory values: Performance boost on, Idle power saving
-on, Wi-Fi sleep on, and Balanced scan mode. The machine-aware scale search options return to off. The controller
-password returns to **`ineedacoffee`** and the controller name to
-**`openbrewbyweight`**. The [Web UI password](web-access.md) turns off, every
-remembered device and Home Assistant's access are forgotten, and Home shows
-the access note again in every browser that hasn't closed it. A reset doesn't
-touch what each phone or browser closed on Home, because each keeps its own
-choices: to bring back its closed notes and grind advice, use **Show hidden
-notes again** in **Admin → Frontend** there. The [firmware mode](firmware-mode.md) switch is
-left off, so the machine works as usual until you choose how to brew on the
-setup page or in Admin. The device then restarts.
+- Your Wi-Fi network, including the last one that worked.
+- Your settings, presets, calibration with its learned offset, and preferred scale.
+- Your shot history and activation history, and the saved crash records on 16 MB
+  controllers.
+- The time zone. The next time you set up the Web UI, it can detect the zone again.
+- On Linea Micra firmware, the cloud account, installation key, selected machine and
+  session, and the machine's Bluetooth key and address.
+- The [Web UI password](web-access.md), every remembered device and Home Assistant's
+  access. Home shows the access note again in every browser that hasn't closed it.
+
+The controller also forgets a paired [companion](../features/companion.md), but the
+companion keeps everything it copied, including its shot archive. Pair them again and
+the archive carries on, with your shots from before the reset as an earlier history.
+
+These values return to how they came:
+
+- The six factory presets: Double · Adaptive, Single · Adaptive, Double · Fixed,
+  Single · Fixed, Ristretto and Manual. Manual is the active one.
+- On Linea Micra firmware, the presets brew at 91.0 °C, with Ristretto at 92.0 °C, and
+  the steam boiler is on at level 3. The three integration options and **Use Bluetooth
+  when the cloud is down** are on, and the scale search options are off.
+- Performance boost, Idle power saving and Wi-Fi sleep are on, and the BLE scan mode is
+  Balanced.
+- The controller password is **`ineedacoffee`** and the controller name is
+  **`openbrewbyweight`**.
+
+A reset doesn't touch what each phone or browser closed on Home, because each keeps its
+own choices. To bring back its closed notes and grind advice, use **Show hidden notes
+again** in **Admin → Web UI** there.
+
+[Open Brew by Weight](firmware-mode.md) is left off, so the machine works as usual until
+you choose how to brew on the setup page or in Admin. The controller then restarts.
 
 ## Ways to run it
 

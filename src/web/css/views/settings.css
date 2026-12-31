@@ -356,8 +356,14 @@ html:not(.pwaApp) .pwaOnly {
   border-bottom: 1px solid var(--ln);
 }
 
-#adminControls > .cfgGroup:last-child {
-  border-bottom: 1px solid var(--ln);
+/* An Admin card starts with its title, so its first row needs no line above, and
+   a card whose rows are all hidden (Open Brew by Weight off) hides with them. */
+#adminControls .cfgGroup:not(details .cfgGroup, .cfgGroup:not(.hidden) ~ *) {
+  border-top: 0;
+}
+
+#adminControls > fieldset:not(:has(> .cfgGroup:not(.hidden))) {
+  display: none;
 }
 
 #laMarzoccoLinkedNote:not([hidden]) + .cfgGroup {

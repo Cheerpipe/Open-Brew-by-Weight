@@ -117,8 +117,8 @@ stays hidden and also offers **Don't show again**, which turns that kind of
 card off on this phone or browser. Cards that report a problem, such as a
 failed update or a Wi-Fi change that didn't work, never offer it.
 
-To see again everything this phone or browser hides, open **Admin → Frontend**
-and tap **Show hidden notes again**; **Hidden notes** above it says how many
+To see again everything this phone or browser hides, open **Admin → Web UI**
+and tap **Show hidden notes again**. **Hidden notes** above it says how many
 there are and which kinds you turned off.
 
 Home updates automatically when its information changes. In **Equipment → Scale**,
@@ -183,25 +183,26 @@ Use the rounded navigation bar to open Home, Stats, History, Settings,
 Diagnostics or Admin. When there is enough room, it sits beneath the logo,
 matches the content width and shows an icon beside each section name. As the
 window narrows, the icons disappear first. When the names no longer fit, the
-bar moves to the bottom and shows icons only. The current page is highlighted.
-You can also drag that highlight sideways with a finger or the mouse: each
-section opens as the highlight settles over it, and you stay on the last one
-when you let go. The highlight moves like a drop of liquid: it stretches as it
-travels and settles with a gentle bounce. If your device is set to reduce
+bar moves to the bottom and shows icons only.
+
+The current page is highlighted. You can also drag that highlight sideways with a
+finger or the mouse. Each section opens as the highlight settles over it, and you
+stay on the last one when you let go. The highlight stretches like a drop of liquid
+as it travels and settles with a gentle bounce. If your device is set to reduce
 motion, it jumps straight to the new section instead.
+
 With navigation in the header, the gray area is visible at the top of the page.
-The whole header stays in place while you scroll: the logo, the connection
-indicators and the menu remain visible and the page's content passes
-underneath them.
-Diagnostics appears only when **Show diagnostic page** is enabled in
-**Admin → Frontend**; hiding it gives the other buttons more room. While it is
-hidden, its actions (profilers, resets, tare, heap map, diagnostic data
-download) also need Admin unlocked and stay dimmed until you unlock it. The
-scale recording, the log and the audit log download for whoever is using the
-controller. Deleting the audit log and the crash records always needs Admin,
-so those actions stay dimmed while it is locked.
-The phone header keeps its compact size at all times, with the logo and
-connection icons always visible.
+The whole header stays in place while you scroll, so you always see the logo, the
+connection indicators and the menu. On a phone the header stays compact, with the
+logo and connection icons always visible.
+
+Diagnostics appears only when **Show diagnostic page** is on in
+**Admin → Web UI**. Hiding it gives the other buttons more room.
+
+While Diagnostics is hidden, its actions stay dimmed until you unlock Admin. These are
+the profilers, resets, tare, heap map and diagnostic data download. The scale
+recording, the log and the audit log download for whoever is using the controller.
+Deleting the audit log and the crash records always needs Admin.
 
 **Where a page opens**: choosing a page from the menu always shows it from the
 top with every collapsible section closed. The browser's Back and Forward
@@ -256,12 +257,13 @@ longer than that, reach it through a reverse proxy that serves it over HTTPS,
 which lets the browser keep the whole app until the next firmware update.
 
 **Admin unlock** is an additional password check for privileged actions.
-The **Firmware** section in Admin holds a master switch that can turn every
-brewing feature off and leave the controller as a transparent pass-through;
-see [firmware mode](settings/firmware-mode.md).
 It stays renewed while Admin is open, or expires 15 minutes after the last
 privileged action. **Lock** closes it immediately without releasing the browser
 claim. Most configuration changes require an idle machine.
+
+To use the machine as if the controller weren't there, open
+**Admin → Open Brew by Weight** and turn it off. Your settings are kept. See
+[firmware mode](settings/firmware-mode.md).
 
 Open any Web UI page to set up the time zone from this phone or computer when
 the controller is idle; unlocking Admin is not required. Setup continues until
