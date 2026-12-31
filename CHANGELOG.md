@@ -4,7 +4,7 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
-## Unreleased
+## 2.9.0 — 2026-12-30
 
 - **Update from the Web UI:** your controller looks for a new version on GitHub once a day
   and tells you on Home. You read what changed and install it with one tap, without
