@@ -194,6 +194,56 @@
     await t.ui.open();
     assert(t.dialog().textContent.includes("You're up to date.") && !t.dialog().textContent.includes('Update now'));
 
+    // Another version comes out while someone reads the notes: the button still
+    // asks for the one they read, and the controller decides.
+    for (const next of ['2.11.0', null]) {
+      t = setup();
+      await t.ui.open();
+      t.controller.offer = next && {...t.offer, version: next, build: next + '+99999999'};
+      t.ui.applyStatus({...t.machine, update: {version: next}});
+      await new Promise(setImmediate);
+      await t.press('Update now');
+      assert.deepEqual(installs(t.asked).map(({version}) => version), ['2.10.0']);
+      assert.equal(t.flashes[0].version, '2.10.0+abcdef01');
+    }
+    // Back from the password, with nothing on offer any more.
+    t = setup();
+    t.machine.adminUnlocked = false;
+    await t.ui.open();
+    await t.press('Update now');
+    t.controller.offer = null;
+    t.ui.applyStatus({...t.machine, update: {version: ''}});
+    await new Promise(setImmediate);
+    await t.press('Back');
+    assert(t.dialog().textContent.includes("You're up to date."));
+
+    // The controller had no memory to start: its first answer already says so.
+    t = setup();
+    await t.ui.open();
+    t.controller.installError = 'failed';
+    await t.press('Update now');
+    assert(t.dialog().textContent.includes("Couldn't install the update"));
+
+    // It restarted between two polls: an idle controller without an error is the
+    // new boot, never a failed update.
+    t = setup();
+    await t.ui.open();
+    Object.assign(t.controller, {job: 'downloading', expectedBytes: 1000, receivedBytes: 900});
+    await t.press('Update now');
+    t.answers(() => refuse(0, 'unreachable'));
+    await t.tick();
+    t.answers(() => {});
+    Object.assign(t.controller, {job: 'idle', installError: '', receivedBytes: 0, expectedBytes: 0, offer: null});
+    await t.tick();
+    assert.deepEqual(t.restarts, [[7, '2.10.0+abcdef01']]);
+    assert(!t.dialog().open && t.toasts.length === 0 && t.flashes.at(-1) !== null);
+
+    // Installed, and the restart never came: it isn't offered again.
+    t = setup();
+    t.controller.restartNeeded = true;
+    await t.ui.open();
+    assert(t.dialog().textContent.includes('Restart the controller to use it.') && !t.dialog().textContent.includes('Update now'));
+
     // Admin: every state has its sentence.
     const admin = async (change, machineChange = {}) => {
       const page = setup();
@@ -223,6 +273,7 @@
       [{...none, checkError: 'bad_file'}, ["Couldn't check for updates. Try again later.", seen, false, true]],
       [{...none, job: 'checking'}, ['Checking…', seen, false, false]],
       [{job: 'downloading'}, ['Updating to version 2.10.0', seen, true, false]],
+      [{restartNeeded: true}, ['Restart the controller to use it.', seen, false, true]],
       [{...none, restartNeeded: true}, ['Restart the controller to use it.', seen, false, true]],
       [{...none, supported: false, checkedAtUtcSec: 0}, ['You have version 2.9.0.', 'install updates from a file', false, false]],
     ];
@@ -302,6 +353,17 @@
     await t.press('Install and restart');
     assert(!t.dialog().open);
     assert.deepEqual(t.toasts, [['Update cancelled.', 'ok']]);
+    // Someone closed the dialog and looked at something else meanwhile.
+    t.ui.openFile(t.ota);
+    await t.pick();
+    t.ota.run = async (flow) => {
+      t.dialog().close();
+      await t.ui.open();
+      flow.progress(70);
+      flow.installing();
+    };
+    await t.press('Install and restart');
+    assert(!t.dialog().open && t.toasts.length === 1, 'the restart takes over the page');
     // Installed: the restart takes over the page.
     t.ui.openFile(t.ota);
     await t.pick();
@@ -336,6 +398,8 @@
   const begin = method('startOnlineUpdate');
   assert.equal(begin.split('return false;').length, 2);
   assert(begin.includes('exchange(true)) return false;') && begin.includes('OnlineUpdateError::FAILED'));
+  // Once the restart gave up, Home stops saying that it's updating.
+  assert(/RESTARTING && restartPending/.test(method('onlineUpdateNotice')));
   for (const guard of ['controlAllowsConfiguration(', '!outboundShotActive', '!outboundRinseActive', '!outboundDripActive'])
     assert(method('onlineUpdateAllowed').includes(guard), `no update while ${guard}`);
 }

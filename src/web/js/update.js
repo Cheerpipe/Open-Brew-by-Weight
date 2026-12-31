@@ -13,6 +13,9 @@ let latest = null,
   dialog = null,
   // What the open dialog shows: news, password, progress or another page.
   page = "",
+  // The version whose notes are on screen: the only one Update now asks for,
+  // whatever the controller finds meanwhile.
+  shown = null,
   // The update this page follows until it ends: the one it started, or one
   // another page started while the dialog was open here.
   following = null,
@@ -126,7 +129,7 @@ const showRequestError = (e) =>
   ]);
 
 function showNews() {
-  const offer = latest.offer,
+  const offer = (shown = latest.offer),
     install = button(__WEBUI_TEXT__("update.update_now"), begin, "btnInvert"),
     title = make("span", {}, R.sub(__WEBUI_TEXT__("update.version"), [offer.version]));
   if (offer.beta)
@@ -183,7 +186,7 @@ function showPassword() {
       user,
       make("label", {}, __WEBUI_TEXT__("update.controller_password") + " ", input),
       wrong,
-      buttons(button(__WEBUI_TEXT__("update.back"), showNews), submit),
+      buttons(button(__WEBUI_TEXT__("update.back"), showOffer), submit),
     );
   submit.type = "submit";
   wrong.setAttribute("role", "alert");
@@ -211,7 +214,7 @@ function showPassword() {
 }
 
 async function install() {
-  const { version, build, image } = latest.offer;
+  const { version, build, image } = shown;
   following = { version, build, bootId: R.bootId, mine: true };
   cancelling = false;
   // The result card names this version after the restart, whoever is looking.
@@ -330,7 +333,7 @@ async function installFile(files, version, ota) {
   let problem = "";
   const stop = button(__WEBUI_TEXT__("update.cancel"), () => {
       flow.cancelled = stop.disabled = true;
-      $("updateStep").textContent = __WEBUI_TEXT__("update.cancelling");
+      step.textContent = __WEBUI_TEXT__("update.cancelling");
     }),
     flow = {
       cancelled: false,
@@ -340,15 +343,15 @@ async function installFile(files, version, ota) {
       progress: (percent) => (bar.value = percent),
       installing: () => {
         stop.disabled = true;
-        $("updateStep").textContent = __WEBUI_TEXT__("update.almost_done");
+        step.textContent = __WEBUI_TEXT__("update.almost_done");
       },
     },
-    bar = showProgress(
+    [step, bar] = showProgress(
       R.sub(__WEBUI_TEXT__("update.file_installing"), [version]),
       __WEBUI_TEXT__("update.file_keep_open"),
       stop,
     );
-  $("updateStep").textContent = __WEBUI_TEXT__("update.file_sending");
+  step.textContent = __WEBUI_TEXT__("update.file_sending");
   await ota.install(files, flow);
   const open = dialog.open && page === "progress";
   if (flow.cancelled && ota.status().state !== "staged") problem = "";
@@ -356,7 +359,8 @@ async function installFile(files, version, ota) {
     return showProblem([__WEBUI_TEXT__("update.install_failed_title"), problem], () =>
       confirmFile(files, version, ota),
     );
-  if (open) closeDialog();
+  // Once installed, the restart takes over whatever is open.
+  if (open || !(problem || flow.cancelled)) closeDialog();
   if (problem) R.message(problem, "error");
   else if (flow.cancelled) R.message(__WEBUI_TEXT__("update.cancelled"), "ok");
 }
@@ -367,7 +371,7 @@ function showProgress(title, note, stop) {
   status.setAttribute("role", "status");
   bar.setAttribute("aria-label", __WEBUI_TEXT__("update.progress"));
   show("progress", title, status, bar, text(note), buttons(stop));
-  return bar;
+  return [status, bar];
 }
 function paintProgress() {
   const done = latest.expectedBytes > 0 && latest.receivedBytes >= latest.expectedBytes,
@@ -403,7 +407,7 @@ function paint() {
   paintAdmin();
 }
 function showOffer() {
-  if (latest.offer) return showNews();
+  if (latest.offer && !latest.restartNeeded) return showNews();
   show(
     "current",
     adminState(),
@@ -447,6 +451,9 @@ function restart() {
 function finish() {
   const { mine } = following,
     error = latest.installError;
+  // Every ending has an error or needs the restart: neither means that the
+  // controller restarted between two polls and is the new boot already.
+  if (!error && !latest.restartNeeded) return restart();
   following = null;
   if (mine) R.noteFirmwareFlash(null);
   if (cancelling && error === "cancelled") {
@@ -519,7 +526,7 @@ export function paintAdmin() {
   const box = $("updateState");
   if (!box || !latest) return;
   const checking = latest.job === "checking",
-    offered = !!latest.offer && !checking,
+    offered = !!latest.offer && !checking && !latest.restartNeeded,
     blocked = blockedReason() && __WEBUI_TEXT__("update.check_after_the_shot");
   box.textContent = adminState();
   $("updateWhen").textContent =

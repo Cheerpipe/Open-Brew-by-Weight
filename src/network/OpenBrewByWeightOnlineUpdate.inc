@@ -325,11 +325,12 @@ void OpenBrewByWeightNetwork::serviceOnlineUpdate(uint32_t now, bool online) {
 // version that already failed on this controller isn't announced again.
 void OpenBrewByWeightNetwork::onlineUpdateNotice(char (&version)[OTA_VERSION_CAPACITY],
                                                  bool &beta, bool &running) const {
+  const bool restartPending = otaRestartPending_.load(std::memory_order_acquire);
   TaskLockGuard lock(dataMux_);
   const RuntimeConfig &config = settings_.runtime;
   const OnlineRelease &offer = g_online.offer;
   running = g_online.job == OnlineUpdateJob::DOWNLOADING ||
-            g_online.job == OnlineUpdateJob::RESTARTING;
+            (g_online.job == OnlineUpdateJob::RESTARTING && restartPending);
   const bool shown =
       running || (config.updateCheckEnabled && (!offer.beta || config.updateBetaEnabled) &&
                   strcmp(offer.imageSha256, OpenBrewByWeightOta::instance().rolledBackImage()) != 0);
