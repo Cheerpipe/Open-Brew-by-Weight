@@ -74,6 +74,8 @@ def changelog_notes(changelog: str, version: str) -> list[dict[str, str]]:
     while note_bytes(notes) > MAX_NOTES_BYTES and lines:
         lines.pop()
         notes[0]["body"] = "\n".join([*lines, "There's more in the full list."])
+    if note_bytes(notes) > MAX_NOTES_BYTES:
+        fail(f"the first items of {version} are too long for controllers: shorten them")
     return notes
 
 

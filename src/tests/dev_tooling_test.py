@@ -521,6 +521,11 @@ with tempfile.TemporaryDirectory(prefix="ai_temp_release_", dir=ROOT / "temp") a
     notes = notes_of(entry.format("".join(item.format(f"{i} ñ") for i in range(90))), "2.9.0")
     assert len(notes) == 8 and 3900 < len(json.dumps(notes, ensure_ascii=False, separators=(",", ":")).encode()) <= 4032
     assert notes[0]["body"].endswith(" this.\nThere's more in the full list."), notes[0]["body"][-90:]
+    try:
+        notes_of("## 2.9.0 — x\n\n" + f"- **{'🎭' * 80}.** {'🎭' * 200}\n" * 8, "2.9.0")
+        raise AssertionError("notes that controllers refuse were packaged")
+    except SystemExit as refused:
+        assert "too long for controllers" in str(refused), refused
     assert all(b["sha256"] == hashlib.sha256((files / b["file"]).read_bytes()).hexdigest()
                for b in document["builds"])
     write_sums(files)
