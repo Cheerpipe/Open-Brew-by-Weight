@@ -3664,9 +3664,11 @@ void p91m_wifi_usual_ap_store() {
   strcpy(usual.ssid, "Home");
   usual.bssid[5] = 0x43;
   usual.channel = 11;
+  usual.missed = 2;
   CHECK(saveWifiUsualAp(usual));
   const WifiUsualAp loaded = loadWifiUsualAp();
   CHECK(memcmp(&loaded, &usual, sizeof(usual)) == 0);
+  CHECK(saveWifiUsualAp(WifiUsualAp{}) && loadWifiUsualAp().channel == 0);
   WifiUsualApStored bad;
   bad.ap = usual;
   bad.ap.channel = 15;

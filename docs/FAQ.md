@@ -191,7 +191,7 @@ one that is far away.
 
 When it connects, the controller searches for the strongest one, and looks again if the one
 it usually joins doesn't answer. The `Wi-Fi choice` rows right before `Wi-Fi joined` show
-which ones it heard, how strong they were and which ones failed. The last of those rows
+which ones it heard, how strong they were and which ones failed. The row right after it
 tells you why it chose that one. After that the controller stays there until the connection
 drops, even if a closer one comes back. Restart it to make it choose again.
 

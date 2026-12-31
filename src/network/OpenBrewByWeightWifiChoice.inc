@@ -197,14 +197,24 @@ void OpenBrewByWeightNetwork::logStaChoice(const wifi_ap_record_t &ap, uint32_t 
                        DebugCategory::NETWORK,
                        "Wi-Fi choice: ch %u at %d dBm, %s, %lu ms", ap.primary, ap.rssi, why,
                        static_cast<unsigned long>(now - staConnectStartedAtMs_));
-  if (ap.rssi < WIFI_JOIN_GOOD_DBM) return;
+  if (!staJoin_.active()) return;  // this link chose nothing
   WifiUsualAp joined;
   copyCString(joined.ssid, sizeof(joined.ssid), reinterpret_cast<const char *>(ap.ssid));
   std::copy(std::begin(ap.bssid), std::end(ap.bssid), joined.bssid);
   joined.channel = ap.primary;
-  if (memcmp(&joined, &staUsualAp_, sizeof(joined)) == 0) return;
-  staUsualAp_ = joined;
+  const WifiUsualAp before = staUsualAp_;
+  staJoin_.remember(staUsualAp_, joined, ap.rssi);
+  if (memcmp(&before, &staUsualAp_, sizeof(before)) == 0) return;
   staUsualApUnsaved_ = true;
+  if (staUsualAp_.missed != 0)
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                         "Wi-Fi choice: the usual one is missing, %u of %u before it's forgotten",
+                         staUsualAp_.missed, WIFI_USUAL_MISSES);
+  else if (before.missed + 1U == WIFI_USUAL_MISSES && staJoin_.usualMissing() &&
+           memcmp(before.bssid, ap.bssid, sizeof(ap.bssid)) != 0)
+    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                         "Wi-Fi choice: the usual one, ch %u, was missing %u times in a row, "
+                         "forgotten", before.channel, WIFI_USUAL_MISSES);
 }
 
 // One try: without it, the next start only searches without knowing which is missing.
@@ -213,6 +223,8 @@ void OpenBrewByWeightNetwork::saveUsualAp() {
   char bssid[18] = {};
   formatWifiMac(staUsualAp_.bssid, bssid, sizeof(bssid));
   const bool saved = saveWifiUsualAp(staUsualAp_);
+  // Its own row already told these.
+  if (saved && (staUsualAp_.channel == 0 || staUsualAp_.missed != 0)) return;
   serialTraceCategoryf(saved ? LogLevel::INFO : LogLevel::WARNING, DebugCategory::NETWORK,
                        "Wi-Fi choice: %s ch %u %s as the usual access point",
                        saved ? "saved" : "couldn't save", staUsualAp_.channel, bssid);

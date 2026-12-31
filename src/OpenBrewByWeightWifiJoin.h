@@ -19,12 +19,15 @@ constexpr uint8_t WIFI_JOIN_LOOKS = 5;  // at the usual access point's channel
 constexpr uint32_t WIFI_JOIN_LOOK_EVERY_MS = 400;
 constexpr uint8_t WIFI_JOIN_FIRST_TRIES = 2;  // the strongest; the others get one
 constexpr size_t WIFI_JOIN_CANDIDATES = 8;
+constexpr uint8_t WIFI_USUAL_MISSES = 3;  // links in a row without it, then it's forgotten
 
-// The last access point that joined with a good signal.
+// The strongest access point that joined with a good signal.
 struct WifiUsualAp {
   char ssid[33] = {};
   uint8_t bssid[6] = {};
   uint8_t channel = 0;  // 0: none yet
+  uint8_t missed = 0;   // links in a row that didn't hear it
+  uint8_t reserved[3] = {};  // no padding: compared and stored as bytes
 };
 
 struct WifiCandidate {
@@ -55,12 +58,34 @@ class WifiJoin {
     step_ = WifiJoinStep::SEARCH;
   }
   void cancel() { step_ = WifiJoinStep::IDLE; }
+
+  // What to look for next time, now that this attempt joined that one: missing
+  // once, or refusing the join, isn't a reason to forget the usual one.
+  void remember(WifiUsualAp &usual, const WifiUsualAp &joined, int8_t rssi) const {
+    const bool good = rssi >= WIFI_JOIN_GOOD_DBM;
+    if (usual_.channel == 0) {
+      if (good) usual = joined;
+    } else if (memcmp(joined.bssid, usual_.bssid, sizeof(joined.bssid)) == 0) {
+      usual = joined;
+    } else if (!usualHeard_) {
+      if (++usual.missed >= WIFI_USUAL_MISSES) usual = good ? joined : WifiUsualAp{};
+    } else if (good && choice_ == 1) {
+      usual = joined;
+    } else {
+      usual = usual_;
+      usual.missed = 0;
+    }
+  }
+
   // The station has its address: the next link starts with the whole sequence.
   void joined() { *this = WifiJoin{}; }
 
   void heard(const uint8_t (&bssid)[6], uint8_t channel, int8_t rssi) {
     // Even when the list is full of stronger ones: it isn't missing.
-    if (memcmp(usual_.bssid, bssid, sizeof(bssid)) == 0) usualHeard_ = true;
+    if (memcmp(usual_.bssid, bssid, sizeof(bssid)) == 0) {
+      usualHeard_ = true;
+      usual_.channel = channel;
+    }
     WifiCandidate *found = find(bssid);
     if (found == nullptr) {
       if (count_ < WIFI_JOIN_CANDIDATES) {
@@ -86,7 +111,9 @@ class WifiJoin {
         step_ = WifiJoinStep::LOOK;
         return;
       }
-      if ((best == nullptr || best->rssi < WIFI_JOIN_GOOD_DBM) && searches_ < WIFI_JOIN_SEARCHES) {
+      // Without a usual one, nothing tells that a stronger one is missing.
+      if ((best == nullptr || best->rssi < WIFI_JOIN_GOOD_DBM || usual_.channel == 0) &&
+          searches_ < WIFI_JOIN_SEARCHES) {
         step_ = WifiJoinStep::SEARCH;
         return;
       }

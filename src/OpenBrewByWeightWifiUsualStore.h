@@ -12,14 +12,14 @@
 namespace openbrewbyweight {
 
 constexpr const char *WIFI_USUAL_AP_KEY = "wifi_ap";
-constexpr uint32_t WIFI_USUAL_AP_MAGIC = 0x57415031U;  // "WAP1"
+constexpr uint32_t WIFI_USUAL_AP_MAGIC = 0x57415032U;  // "WAP2"
 
 struct WifiUsualApStored {
   uint32_t magic = WIFI_USUAL_AP_MAGIC;
   WifiUsualAp ap;
   uint32_t checksum = 0;
 };
-static_assert(sizeof(WifiUsualApStored) == 48, "wifi_ap blob layout changed");
+static_assert(sizeof(WifiUsualApStored) == 52, "wifi_ap blob layout changed");
 
 inline uint32_t wifiUsualApChecksum(const WifiUsualApStored &stored) {
   return webAccessFnv(&stored, offsetof(WifiUsualApStored, checksum));
@@ -41,6 +41,7 @@ inline WifiUsualAp loadWifiUsualAp() {
 }
 
 inline bool saveWifiUsualAp(const WifiUsualAp &ap) {
+  if (ap.channel == 0) return eraseSettingsNvsKey(NvsSubsystem::SETTINGS, WIFI_USUAL_AP_KEY);
   WifiUsualApStored stored;
   stored.ap = ap;
   stored.checksum = wifiUsualApChecksum(stored);

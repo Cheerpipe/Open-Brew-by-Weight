@@ -146,13 +146,84 @@ void nothingHeardLeavesItToTheDriver() {
   }
 }
 
+WifiUsualAp ap(const uint8_t (&bssid)[6], uint8_t channel) {
+  WifiUsualAp joined = near();
+  memcpy(joined.bssid, bssid, sizeof(bssid));
+  joined.channel = channel;
+  return joined;
+}
+bool same(const WifiUsualAp &a, const WifiUsualAp &b) { return memcmp(&a, &b, sizeof(a)) == 0; }
+
+// Joins the far one without hearing the usual one.
+void missTheUsualOne(WifiUsualAp &usual, int8_t rssi) {
+  WifiJoin join;
+  join.begin(usual, "Home");
+  join.heard(kFar, 8, rssi);
+  while (join.searching()) join.searched();
+  join.remember(usual, ap(kFar, 8), rssi);
+}
+
+void threeMissesInARowForgetTheUsualOne() {
+  WifiUsualAp usual = near();
+  for (uint8_t missed = 1; missed < WIFI_USUAL_MISSES; ++missed) {
+    missTheUsualOne(usual, -60);
+    CHECK(usual.channel == 3 && usual.missed == missed);
+  }
+  missTheUsualOne(usual, -60);
+  CHECK(same(usual, ap(kFar, 8)));
+  // A weak one doesn't take its place, and nothing is looked for any more.
+  usual = near();
+  for (int miss = 0; miss < WIFI_USUAL_MISSES; ++miss) missTheUsualOne(usual, -86);
+  CHECK(same(usual, WifiUsualAp{}));
+  // Hearing it starts the count again, even if it's weak or found by the driver.
+  usual = near();
+  missTheUsualOne(usual, -60);
+  WifiJoin join;
+  join.begin(usual, "Home");
+  join.remember(usual, near(), -80);
+  CHECK(same(usual, near()));
+}
+
+void whatElseKeepsOrReplacesTheUsualOne() {
+  // It was heard, on another channel now, and refused the join: still the one to look for.
+  WifiUsualAp usual = near();
+  usual.missed = 2;
+  WifiJoin join;
+  join.begin(usual, "Home");
+  join.heard(kNear, 6, -59);
+  join.heard(kFar, 8, -70);
+  join.searched();
+  join.failed(204);
+  join.failed(204);
+  CHECK(on(join, kFar));
+  join.remember(usual, ap(kFar, 8), -70);
+  CHECK(same(usual, ap(kNear, 6)));
+  // A stronger one was heard next to it.
+  join.begin(usual, "Home");
+  join.heard(kNear, 6, -70);
+  join.heard(kFar, 8, -50);
+  join.searched();
+  join.remember(usual, ap(kFar, 8), -50);
+  CHECK(same(usual, ap(kFar, 8)));
+  // A weak one on another network leaves this network's alone; a good one doesn't.
+  WifiUsualAp other = ap(kThird, 1);
+  strcpy(other.ssid, "Other");
+  join.begin(usual, "Other");
+  join.remember(usual, other, -80);
+  CHECK(same(usual, ap(kFar, 8)));
+  join.remember(usual, other, -60);
+  CHECK(same(usual, other));
+}
+
 void anotherNetworkHasNoUsualOne() {
   WifiJoin join;
   join.begin(near(), "Other");
   CHECK(join.usual().channel == 0);
   join.heard(kFar, 8, -60);
   join.searched();
-  CHECK(on(join, kFar));
+  CHECK(join.step() == Step::SEARCH);  // A stronger one may be missing.
+  join.searched();
+  CHECK(on(join, kFar) && join.searches() == 2);
   join.cancel();
   CHECK(!join.active() && !join.searching());
 }
@@ -166,6 +237,7 @@ void theStrongestFitInTheList() {
   }
   join.heard(kFar, 1, -95);
   CHECK(join.count() == WIFI_JOIN_CANDIDATES);
+  join.searched();
   join.searched();
   CHECK(join.target().bssid[0] == 19 && join.target().rssi == -71);
   // The usual one, too weak for the list, was heard all the same.
@@ -187,6 +259,8 @@ int main() {
   aWeakOneNeedsASecondSearch();
   theStrongestIsTriedTwiceBeforeAnother();
   nothingHeardLeavesItToTheDriver();
+  threeMissesInARowForgetTheUsualOne();
+  whatElseKeepsOrReplacesTheUsualOne();
   anotherNetworkHasNoUsualOne();
   theStrongestFitInTheList();
   return 0;

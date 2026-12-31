@@ -257,9 +257,9 @@ void looksAreSpacedAndEveryRowFits() {
   CHECK(wifidrv::connects == 3 && network.staJoin_.choice() == 2 && wifidrv::published == 0);
   clockMs = 60999;
   network.logStaChoice(record(2, 13, -101), clockMs);
-  CHECK(rows.back() == "Wi-Fi choice: ch 13 at -101 dBm, ch 13 at -100 dBm was stronger and failed "
+  CHECK(rows.end()[-2] == "Wi-Fi choice: ch 13 at -101 dBm, ch 13 at -100 dBm was stronger and failed "
                        "2 times, reason=204 handshake timeout, 59999 ms");
-  CHECK(!network.staUsualApUnsaved_);
+  CHECK(network.staUsualAp_.channel == 14 && network.staUsualAp_.missed == 1);
   while (network.staJoin_.active()) {
     wifidrv::failure = 204;
     pass(network, 1000);
@@ -273,6 +273,9 @@ void aGoodOneIsRememberedOnce() {
   network.begin("Home");
   wifidrv::finishScan({record(7, 3, -59), record(8, 8, -86)});
   pass(network);
+  CHECK(network.staJoin_.step() == WifiJoinStep::SEARCH);  // None yet: twice.
+  wifidrv::finishScan({});
+  pass(network);
   CHECK(network.staJoin_.step() == WifiJoinStep::JOIN && network.staJoin_.target().channel == 3);
   network.logStaChoice(record(7, 3, -58), clockMs);
   CHECK(network.staUsualApUnsaved_ && rowsWith("the strongest of 2") == 1);
@@ -280,8 +283,31 @@ void aGoodOneIsRememberedOnce() {
   CHECK(flash.channel == 3 && flash.bssid[0] == 7 && strcmp(flash.ssid, "Home") == 0);
   network.logStaChoice(record(7, 3, -60), clockMs);
   CHECK(!network.staUsualApUnsaved_);  // No second write.
-  network.logStaChoice(record(8, 8, -86), clockMs);
+  // An address renewed without an attempt says nothing about the others.
+  network.staJoin_.joined();
+  network.logStaChoice(record(8, 8, -60), clockMs);
   CHECK(!network.staUsualApUnsaved_ && network.staUsualAp_.channel == 3);
+}
+
+// The count survives restarts, and each link says where it stands.
+void aMissingOneIsForgottenAtTheThirdLink() {
+  (void)fresh(true);
+  for (int link = 1; link <= WIFI_USUAL_MISSES; ++link) {
+    OpenBrewByWeightNetwork network;
+    network.begin("Home");
+    while (network.staJoin_.searching()) {
+      if (wifidrv::scanning) wifidrv::finishScan({record(8, 8, -86)});
+      pass(network);
+    }
+    network.logStaChoice(record(8, 8, -86), clockMs);
+    CHECK(network.staUsualApUnsaved_);
+    network.saveUsualAp();
+    CHECK(flash.missed == link % WIFI_USUAL_MISSES);
+  }
+  CHECK(flash.channel == 0 && rowsWith("is missing, 1 of 3") == 1 &&
+        rowsWith("is missing, 2 of 3") == 1 && rowsWith("ch 14, was missing 3 times in a row") == 1);
+  CHECK(rowsWith("as the usual access point") == 0);
+  for (const std::string &row : rows) CHECK(row.size() < DEBUG_EVENT_TEXT_CAPACITY);
 }
 
 }  // namespace
@@ -291,5 +317,6 @@ int main() {
   aStuckRadioDoesNotEatTheAttempt();
   looksAreSpacedAndEveryRowFits();
   aGoodOneIsRememberedOnce();
+  aMissingOneIsForgottenAtTheThirdLink();
   return 0;
 }
