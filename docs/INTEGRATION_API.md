@@ -446,7 +446,7 @@ params substituted in order (see the example above).
 | `NO_TAG`                             | This isn't an Open Brew by Weight firmware file.                                                                       |
 | `OK`                                 | The update is uploaded and checked.                                                                                    |
 | `ONLINE_UPDATE_ACTION_INVALID`       | Choose check, install or cancel, and give the version to install.                                                      |
-| `ONLINE_UPDATE_RUNNING`              | An update is already running. Wait for it to finish.                                                                   |
+| `ONLINE_UPDATE_RUNNING`              | The controller is already checking for updates or installing one. Try again in a minute.                               |
 | `ONLINE_UPDATE_UNAVAILABLE`          | This firmware isn't an official release, so install updates from a file.                                               |
 | `OTA_ALREADY_FLASHED`                | An update is already installed. Restart the controller to use it.                                                      |
 | `OTA_FLASHED_WAITING_RESTART`        | An update is already installed. Restart the controller to use it.                                                      |

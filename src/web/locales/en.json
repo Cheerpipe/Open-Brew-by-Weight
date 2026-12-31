@@ -1164,7 +1164,7 @@
     "err.nothing_staged": "Upload a firmware file first.",
     "err.ok": "The update is uploaded and checked.",
     "err.online_update_action_invalid": "Choose check, install or cancel, and give the version to install.",
-    "err.online_update_running": "An update is already running. Wait for it to finish.",
+    "err.online_update_running": "The controller is already checking for updates or installing one. Try again in a minute.",
     "err.online_update_unavailable": "This firmware isn't an official release, so install updates from a file.",
     "err.ota_action_invalid": "action must be start, stop, or delete.",
     "err.ota_already_flashed": "An update is already installed. Restart the controller to use it.",

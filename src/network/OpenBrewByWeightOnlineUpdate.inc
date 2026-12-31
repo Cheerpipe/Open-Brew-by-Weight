@@ -165,7 +165,8 @@ bool OpenBrewByWeightNetwork::onlineUpdateAllowed() const {
 }
 
 // `version` is the one to install, or empty to only check. False when another
-// job is running or the task can't start.
+// job is running. Too little memory for the task ends the job at once, as any
+// other failure does.
 bool OpenBrewByWeightNetwork::startOnlineUpdate(const char *version, bool automatic) {
   if (onlineUpdateRunning_.exchange(true)) return false;
   onlineUpdateCancel_.store(false, std::memory_order_release);
@@ -173,7 +174,8 @@ bool OpenBrewByWeightNetwork::startOnlineUpdate(const char *version, bool automa
     TaskLockGuard lock(dataMux_);
     g_online.job = version[0] == '\0' ? OnlineUpdateJob::CHECKING : OnlineUpdateJob::DOWNLOADING;
     g_online.automatic = automatic;
-    g_online.installError = OnlineUpdateError::NONE;
+    // A page may still be about to read how the last install ended.
+    if (version[0] != '\0') g_online.installError = OnlineUpdateError::NONE;
     g_online.received = 0;
     g_online.expected = version[0] == '\0' ? 0 : g_online.offer.size;
     copyCString(g_online.requested, sizeof(g_online.requested), version);
@@ -186,9 +188,11 @@ bool OpenBrewByWeightNetwork::startOnlineUpdate(const char *version, bool automa
   {
     TaskLockGuard lock(dataMux_);
     g_online.job = OnlineUpdateJob::IDLE;
+    (version[0] == '\0' ? g_online.checkError : g_online.installError) = OnlineUpdateError::FAILED;
+    if (version[0] == '\0') g_online.schedule.done(millis(), false);
   }
   onlineUpdateRunning_.store(false);
-  return false;
+  return true;
 }
 
 void OpenBrewByWeightNetwork::onlineUpdateTask(void *context) {
@@ -314,10 +318,7 @@ void OpenBrewByWeightNetwork::serviceOnlineUpdate(uint32_t now, bool online) {
     return;
   const OtaPublishedState ota = OpenBrewByWeightOta::publishedState();
   if (!ota.confirmed || ota.busy || ota.imagePending) return;
-  if (!startOnlineUpdate("", true)) {
-    TaskLockGuard lock(dataMux_);
-    g_online.schedule.postpone(now);
-  }
+  (void)startOnlineUpdate("", true);
 }
 
 // Home's card: the version on offer, empty when there is nothing to say. A

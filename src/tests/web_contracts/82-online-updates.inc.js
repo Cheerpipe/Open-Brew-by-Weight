@@ -332,6 +332,10 @@
       /mayConnect\(\) const \{ return network_\.stationOnline\(\) && !outboundScaleInhibited\(\); \}/.test(link));
   // Every wait of an install asks stop(), which keeps the machine's Bluetooth quiet.
   assert(/stop\(\) override \{\s*if \(install_\) outboundFirmwareUpdateAtMs\.store\(millis\(\)/.test(link));
+  // Too little memory is its own failure, never "another one is running".
+  const begin = method('startOnlineUpdate');
+  assert.equal(begin.split('return false;').length, 2);
+  assert(begin.includes('exchange(true)) return false;') && begin.includes('OnlineUpdateError::FAILED'));
   for (const guard of ['controlAllowsConfiguration(', '!outboundShotActive', '!outboundRinseActive', '!outboundDripActive'])
     assert(method('onlineUpdateAllowed').includes(guard), `no update while ${guard}`);
 }
