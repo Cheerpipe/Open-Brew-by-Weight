@@ -589,8 +589,10 @@ a physical board, pinout, relay circuit, or coffee machine.
    new machine needs no Web UI change: its build takes the icon and names from
    the profile.
 5. Increment `compatibility_revision` whenever the same ID changes in a way
-   that must block cross-installation OTA. Use a new ID when it represents a
-   different assembled controller or machine integration.
+   that must block cross-installation OTA. A different partition table or bootloader
+   needs a new revision of every hardware profile, and `release` stops without it. Use a
+   new ID when it represents a different assembled controller or machine integration,
+   other wiring or GPIOs included.
 6. Run the profile contract test, the Web UI checks, and an exact named build:
 
    ```sh

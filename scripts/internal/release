@@ -216,6 +216,26 @@ if [[ "$confirm" == 1 ]]; then
   exit 0
 fi
 
+# An update over Wi-Fi changes neither the partition table nor the bootloader. When one
+# changes, only a new compatibility revision keeps these files off the boards that still
+# have the old one. ONLINE_BASE has what every controller runs.
+ONLINE_BASE=v2.8.2
+boot_settings() { grep -E '^(# )?CONFIG_(BOOTLOADER|PARTITION_TABLE|ESPTOOLPY)_' | sort; }
+same_layout=0
+if git diff --quiet "$ONLINE_BASE" HEAD -- idf/partitions-n16r8.csv &&
+  cmp -s <(git show "$ONLINE_BASE:idf/sdkconfig.defaults" "$ONLINE_BASE:idf/sdkconfig.defaults.n16r8" | boot_settings) \
+    <(cat idf/sdkconfig.defaults idf/sdkconfig.defaults.n16r8 | boot_settings); then
+  same_layout=1
+fi
+for board in config/hardware/*.json; do
+  # A board newer than ONLINE_BASE has no old files to mix with.
+  before="$(git show "$ONLINE_BASE:$board" 2>/dev/null | jq -r .compatibility_revision || true)"
+  [[ "$same_layout" == 1 || "$before" != "$(jq -r .compatibility_revision "$board")" ]] || {
+    echo "the partition table or the bootloader changed: raise compatibility_revision in $board first" >&2
+    exit 1
+  }
+done
+
 obbw_idf_source >/dev/null
 rm -rf "$out"
 mkdir -p "$out"
@@ -260,14 +280,9 @@ for machine in "${machines[@]}"; do
   (cd "$build" && esptool --chip esp32s3 merge-bin --output "$ROOT/$name-full.bin" @flash_args >/dev/null)
 done
 # A different partition table, bootloader or compatibility revision needs USB, so
-# that version isn't offered online. ONLINE_BASE has what every controller runs.
-ONLINE_BASE=v2.8.2
-boot_settings() { grep -E '^(# )?CONFIG_(BOOTLOADER|PARTITION_TABLE|ESPTOOLPY)_' | sort; }
+# that version isn't offered online.
 revisions="$(jq -r .compatibility_revision config/hardware/*.json config/machines/*.json | sort -u)"
-if [[ "$revisions" == 1 ]] &&
-  git diff --quiet "$ONLINE_BASE" HEAD -- idf/partitions-n16r8.csv &&
-  cmp -s <(git show "$ONLINE_BASE:idf/sdkconfig.defaults" "$ONLINE_BASE:idf/sdkconfig.defaults.n16r8" | boot_settings) \
-    <(cat idf/sdkconfig.defaults idf/sdkconfig.defaults.n16r8 | boot_settings); then
+if [[ "$revisions" == 1 && "$same_layout" == 1 ]]; then
   "$manifest" make "$out" "$version" "$(date +%Y-%m-%d)" CHANGELOG.md
 else
   echo "The partition table, the bootloader or a compatibility revision changed: $tag will NOT be offered online." >&2

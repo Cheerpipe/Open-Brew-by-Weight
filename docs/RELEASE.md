@@ -162,6 +162,11 @@ A version that changes the partition table, the bootloader settings or a
 compatibility revision needs a USB installation. The command then says so and leaves
 `online-update.json` out, so no controller is offered that version.
 
+For the partition table and the bootloader settings that isn't enough, because anyone can
+download the `-ota.bin` and install it by hand. `release` refuses to package that version
+until every profile in `config/hardware` has a higher `compatibility_revision`, which
+makes every controller refuse the file, `--override` included.
+
 The packaged images also carry the GitHub repository they are published in, taken
 from the git remote, and look for updates only there. Any other build has none. If
 you publish your own version of the project, your releases update from your

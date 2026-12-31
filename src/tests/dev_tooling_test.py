@@ -647,6 +647,39 @@ esac
     done, log = release(*publish)
     assert done.returncode == 1 and not log and "already exists" in done.stderr, (done, log)
 
+    # A changed partition table or bootloader isn't packaged until the board says so with
+    # another revision. Packaging itself stops at ESP-IDF, which isn't here.
+    subprocess.run([*git, "tag", "-d", "v2.9.0"], check=True, capture_output=True)
+    (repo / "scripts/openbrewbyweight_idf.sh").unlink()
+    (repo / "scripts/openbrewbyweight_idf.sh").write_text(
+        "obbw_idf_source() { echo 'would build' >&2; exit 3; }\n")
+    layout = {"idf/partitions-n16r8.csv": "app0\n", "idf/sdkconfig.defaults": "CONFIG_BOOTLOADER_X=y\n",
+              "idf/sdkconfig.defaults.n16r8": "CONFIG_OTHER=1\n",
+              "config/hardware/relay.json": '{"compatibility_revision": 1}'}
+
+    def packaged(message, tag=None, **changes):
+        for path, text in {**layout, **changes}.items():
+            (repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (repo / path).write_text(text)
+        subprocess.run([*git, "add", "-A"], check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+        subprocess.run([*git, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+        if tag:
+            subprocess.run([*git, "tag", "-f", tag], check=True, capture_output=True)
+        done, log = release("--machine", mini)
+        assert done.returncode != 0 and not log and message in done.stderr, (changes, done)
+
+    packaged("would build", tag="v2.8.2")
+    packaged("would build", **{"idf/sdkconfig.defaults.n16r8": "CONFIG_OTHER=2\n"})
+    raised = {"config/hardware/relay.json": '{"compatibility_revision": 2}'}
+    for change in ({"idf/partitions-n16r8.csv": "app0 bigger\n"},
+                   {"idf/sdkconfig.defaults": "CONFIG_BOOTLOADER_X=n\n"}):
+        packaged("raise compatibility_revision in config/hardware/relay.json", **change)
+        packaged("would build", **change, **raised)
+    packaged("raise compatibility_revision in config/hardware/relay.json",
+             **{"idf/partitions-n16r8.csv": "app0 bigger\n",
+                "config/hardware/new.json": '{"compatibility_revision": 1}'})
+
     # The Linea Mini loses the mark; the Mini R, whose name starts the same, keeps it.
     unmarked_files = {p.name: p.read_bytes() for p in files.iterdir()}
     state(v2_9_0=published(True))
