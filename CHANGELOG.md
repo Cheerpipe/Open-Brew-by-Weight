@@ -4,6 +4,19 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.12 — 2026-12-31
+
+We got carried away writing about new versions, and we wondered what happens if we write too
+much. The honest answer was that your controller could turn an update down because of its
+notes. That never happened, and now it can't.
+
+- **Update no matter what we write.** You can now install a version even if its notes are
+  too long or arrive broken. Until now that could hide the whole update from you.
+- **Read more before you decide.** You now get more than twice as much text in the update
+  window. If we ever write more than that, the last line tells you, and the rest is on GitHub.
+- **Everything else stays the same.** Your coffee, your presets and your settings don't
+  change, and there's nothing to set up.
+
 ## 2.9.11 — 2026-12-31
 
 This version is a dress rehearsal. 🎭 The firmware is the same as 2.9.10, and what's new is
