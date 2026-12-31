@@ -401,6 +401,11 @@ release_text = (INTERNAL / "release").read_text()
 assert dev_module["TESTED_MACHINES"] == ("la-marzocco-linea-micra",), \
     "add a machine only after validating it on a real one"
 assert 'name+="-UNTESTED"' in release_text and "**UNTESTED: $untested.**" in release_text
+# The warning and --mark-tested tell machines apart by the profile's own name.
+assert 'display_name() { jq -r .display_name "config/machines/$1.json"; }' in release_text
+machine_names = [json.loads(path.read_text())["display_name"]
+                 for path in (ROOT / "config/machines").glob("*.json")]
+assert len(set(machine_names)) == len(machine_names)
 
 # A release is published as a beta and only from the files already tried. The
 # later actions never build: they run here against a fake GitHub.

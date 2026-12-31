@@ -68,11 +68,7 @@ remote="${upstream%%/*}"
 repo="$(git remote get-url "$remote" | sed -E 's#^(https://github.com/|git@github.com:)##; s#\.git$##')"
 manifest=scripts/internal/online-update
 
-# Both Silvia Pro X builds share a display name.
-display_name() {
-  jq -r .display_name "config/machines/$1.json" | tr -d '\n'
-  [[ "$1" != *-reed ]] || printf ' with a reed switch'
-}
+display_name() { jq -r .display_name "config/machines/$1.json"; }
 
 # Every version is published as a beta, which GitHub calls a prerelease. These
 # actions change a published one without building or uploading an image.
