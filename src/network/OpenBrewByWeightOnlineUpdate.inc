@@ -33,17 +33,18 @@ OPEN_BREW_BY_WEIGHT_PSRAM_BSS OnlineUpdateState g_online;
 
 class OnlineUpdateHttp final : public OnlineUpdateLink {
  public:
-  OnlineUpdateHttp(OpenBrewByWeightNetwork &network, bool automatic)
-      : network_(network), automatic_(automatic) {}
+  OnlineUpdateHttp(OpenBrewByWeightNetwork &network, bool automatic, bool install)
+      : network_(network), automatic_(automatic), install_(install) {}
   ~OnlineUpdateHttp() override { close(); }
 
   int open(const char *url, uint32_t offset) override {
     close();
     // A short gap in the Wi-Fi or a scale being found doesn't end the download.
     const uint32_t waitingAtMs = millis();
-    while ((!network_.stationOnline() || outboundScaleInhibited()) && waiting(waitingAtMs))
-      vTaskDelay(pdMS_TO_TICKS(100));
-    if (!network_.stationOnline()) return 0;
+    while (!mayConnect()) {
+      if (!waiting(waitingAtMs)) return 0;
+      rest();
+    }
     esp_http_client_config_t config{};
     config.url = url;
     config.timeout_ms = ONLINE_UPDATE_POLL_MS;
@@ -54,7 +55,6 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
     config.buffer_size = ONLINE_UPDATE_CLIENT_BUFFER;
     config.buffer_size_tx = ONLINE_UPDATE_CLIENT_BUFFER;
     config.is_async = true;
-    status_ = 0;
     location_[0] = '\0';
     client_ = esp_http_client_init(&config);
     char range[24];
@@ -75,7 +75,7 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
       while ((headers = esp_http_client_fetch_headers(client_)) == -ESP_ERR_HTTP_EAGAIN &&
              waiting(startedAtMs)) {
       }
-    if (headers >= 0) return status_;
+    if (headers >= 0) return esp_http_client_get_status_code(client_);
     if (stop() == OnlineUpdateError::NONE) {
       int tlsError = 0, tlsFlags = 0;
       const int socketErrno = esp_http_client_get_errno(client_);
@@ -109,7 +109,10 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
   }
 
   // Keeps the first reason: a paddle flicked back must not hide why it ended.
+  // Asked at least once a second, so an install that waits for the network still
+  // keeps Bluetooth with the machine quiet.
   OnlineUpdateError stop() override {
+    if (install_) outboundFirmwareUpdateAtMs.store(millis(), std::memory_order_release);
     if (stopped_ != OnlineUpdateError::NONE) return stopped_;
     if (network_.onlineUpdateCancel_.load(std::memory_order_acquire))
       stopped_ = OnlineUpdateError::CANCELLED;
@@ -118,35 +121,33 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
     return stopped_;
   }
 
+  void rest() override { vTaskDelay(pdMS_TO_TICKS(100)); }
   uint32_t now() const override { return millis(); }
 
   void progress(uint32_t received) override {
-    outboundFirmwareUpdateAtMs.store(millis(), std::memory_order_release);
     TaskLockGuard lock(network_.dataMux_);
     g_online.received = received;
   }
 
  private:
+  bool mayConnect() const { return network_.stationOnline() && !outboundScaleInhibited(); }
   bool waiting(uint32_t sinceMs) {
     return stop() == OnlineUpdateError::NONE && millis() - sinceMs < ONLINE_UPDATE_CONNECT_MS;
   }
 
   static esp_err_t httpEvent(esp_http_client_event_t *event) {
     OnlineUpdateHttp &self = *static_cast<OnlineUpdateHttp *>(event->user_data);
-    if (event->event_id == HTTP_EVENT_ON_STATUS_CODE)
-      self.status_ = *static_cast<const int *>(event->data);
-    else if (event->event_id == HTTP_EVENT_ON_HEADER &&
-             strcasecmp(event->header_key, "Location") == 0 &&
-             strlen(event->header_value) < sizeof(self.location_))
+    if (event->event_id == HTTP_EVENT_ON_HEADER &&
+        strcasecmp(event->header_key, "Location") == 0 &&
+        strlen(event->header_value) < sizeof(self.location_))
       strcpy(self.location_, event->header_value);
     return ESP_OK;
   }
 
   OpenBrewByWeightNetwork &network_;
-  const bool automatic_;
+  const bool automatic_, install_;
   OnlineUpdateError stopped_ = OnlineUpdateError::NONE;
   esp_http_client_handle_t client_ = nullptr;
-  int status_ = 0;
   char location_[ONLINE_UPDATE_URL_CAPACITY] = {};
 };
 
@@ -202,7 +203,8 @@ void OpenBrewByWeightNetwork::runOnlineUpdate() {
     OnlineUpdateWork work;
     OnlineUpdateHttp link;
     OnlineUpdateRequest request;
-    Job(OpenBrewByWeightNetwork &network, bool automatic) : link(network, automatic) {}
+    Job(OpenBrewByWeightNetwork &network, bool automatic, bool install)
+        : link(network, automatic, install) {}
   };
   const uint32_t startedAtMs = millis();
   char version[OTA_VERSION_CAPACITY];
@@ -218,7 +220,7 @@ void OpenBrewByWeightNetwork::runOnlineUpdate() {
   check.error = OnlineUpdateError::FAILED;
   uint32_t installedVersion = 0;
   void *const memory = allocExternal(sizeof(Job));
-  Job *const job = memory == nullptr ? nullptr : new (memory) Job(*this, automatic);
+  Job *const job = memory == nullptr ? nullptr : new (memory) Job(*this, automatic, install);
   if (job != nullptr) {
     job->request.repository = FW_UPDATE_REPOSITORY;
     readRunningImage(job->request.running);
@@ -228,7 +230,6 @@ void OpenBrewByWeightNetwork::runOnlineUpdate() {
   }
   OnlineUpdateError error = check.error;
   if (install && job != nullptr && error != OnlineUpdateError::NO_CLOCK) {
-    outboundFirmwareUpdateAtMs.store(millis(), std::memory_order_release);
     error = otaRestartPending_.load(std::memory_order_acquire)
                 ? OnlineUpdateError::WAITING
                 : runOnlineInstall(job->link, job->work, job->request, version,

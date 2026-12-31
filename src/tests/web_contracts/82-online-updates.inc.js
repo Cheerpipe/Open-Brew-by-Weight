@@ -324,6 +324,12 @@
   for (const guard of ['firmwareCompatibilityMode()', 'currentSafetyResetIsUnsafe()', '!online', 'updateCheckEnabled',
     'outboundScaleInhibited()', 'scaleConnecting_', '!onlineUpdateAllowed()', '!ota.confirmed', 'ota.busy', 'ota.imagePending'])
     assert(daily.includes(guard) && daily.indexOf(guard) < start, `the daily check waits for ${guard}`);
+  // No connection starts while a scale is being found, not even after waiting.
+  const link = firmware.slice(firmware.indexOf('class OnlineUpdateHttp'), firmware.indexOf('OpenBrewByWeightNetwork::stationOnline('));
+  assert(/while \(!mayConnect\(\)\) \{\s*if \(!waiting\(waitingAtMs\)\) return 0;/.test(link) &&
+      /mayConnect\(\) const \{ return network_\.stationOnline\(\) && !outboundScaleInhibited\(\); \}/.test(link));
+  // Every wait of an install asks stop(), which keeps the machine's Bluetooth quiet.
+  assert(/stop\(\) override \{\s*if \(install_\) outboundFirmwareUpdateAtMs\.store\(millis\(\)/.test(link));
   for (const guard of ['controlAllowsConfiguration(', '!outboundShotActive', '!outboundRinseActive', '!outboundDripActive'])
     assert(method('onlineUpdateAllowed').includes(guard), `no update while ${guard}`);
 }

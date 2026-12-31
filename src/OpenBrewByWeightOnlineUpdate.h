@@ -26,6 +26,7 @@ constexpr int ONLINE_UPDATE_NOTES_MAX = 8;
 constexpr uint8_t ONLINE_UPDATE_REDIRECTS = 3;
 constexpr uint8_t ONLINE_UPDATE_RECENT_RELEASES = 3;
 constexpr uint8_t ONLINE_UPDATE_RECONNECTS = 5;  // in a row, without 64 KiB between them
+constexpr uint32_t ONLINE_UPDATE_RECONNECT_WAIT_MS = 10000;  // after one that didn't connect
 constexpr uint32_t ONLINE_UPDATE_STALL_MS = 15000;
 constexpr uint32_t ONLINE_UPDATE_DOWNLOAD_MS = 15U * 60U * 1000U;
 constexpr uint32_t ONLINE_UPDATE_FIRST_CHECK_MS = 2U * 60U * 1000U;
@@ -274,6 +275,7 @@ class OnlineUpdateLink {
   virtual void close() = 0;
   // NONE while the work may go on.
   virtual OnlineUpdateError stop() = 0;
+  virtual void rest() = 0;  // a moment, without traffic
   virtual uint32_t now() const = 0;
   virtual void progress(uint32_t received) = 0;
 };
@@ -457,13 +459,15 @@ inline OnlineUpdateError onlineOtaError(OtaResult result) {
 }
 
 // Opens the image from `offset` on, only if GitHub offers exactly what's left.
+// `status` is GitHub's last answer, 0 for none.
 inline OnlineUpdateError onlineOpenImage(OnlineUpdateLink &link, OnlineUpdateWork &work,
                                          const OnlineUpdateRequest &request,
-                                         const OnlineRelease &release, uint32_t offset) {
+                                         const OnlineRelease &release, uint32_t offset,
+                                         int &status) {
   link.close();
   snprintf(work.url, sizeof(work.url), "https://github.com/%s/releases/download/v%s/%s",
            request.repository, release.version, release.file);
-  int status = 0;
+  status = 0;
   const OnlineUpdateError error = onlineOpen(link, work, request.repository, offset, status);
   if (error != OnlineUpdateError::NONE) return error;
   if (status == 404) return OnlineUpdateError::CHANGED;
@@ -499,12 +503,23 @@ inline OnlineUpdateError onlineTransfer(OnlineUpdateLink &link, OnlineUpdateWork
   // The connection opened before the session starts at the first byte.
   bool connected = offset == 0;
   uint8_t reconnects = 0;
+  int status = 0;
   while (offset < release.size) {
     if (link.now() - startedAtMs >= ONLINE_UPDATE_DOWNLOAD_MS) return OnlineUpdateError::NO_INTERNET;
     if (!connected) {
-      const OnlineUpdateError error = onlineOpenImage(link, work, request, release, offset);
-      if (error == OnlineUpdateError::NO_INTERNET && ++reconnects <= ONLINE_UPDATE_RECONNECTS)
+      const OnlineUpdateError error =
+          onlineOpenImage(link, work, request, release, offset, status);
+      // No answer, or one that only says to come back later: both may pass.
+      const bool passing = error == OnlineUpdateError::NO_INTERNET ||
+                           (error == OnlineUpdateError::SERVER && (status == 429 || status >= 500));
+      if (passing && ++reconnects <= ONLINE_UPDATE_RECONNECTS) {
+        link.close();
+        const uint32_t failedAtMs = link.now();
+        while (link.stop() == OnlineUpdateError::NONE &&
+               link.now() - failedAtMs < ONLINE_UPDATE_RECONNECT_WAIT_MS)
+          link.rest();
         continue;
+      }
       if (error != OnlineUpdateError::NONE) return error;
       connected = true;
     }
@@ -551,7 +566,8 @@ inline OnlineUpdateError runOnlineInstall(OnlineUpdateLink &link, OnlineUpdateWo
   snprintf(identity.transferId, sizeof(identity.transferId), "online-%.32s", release.sha256);
 
   // Connect first, so a failure here hasn't erased the previous firmware yet.
-  OnlineUpdateError error = detail::onlineOpenImage(link, work, request, release, 0);
+  int status = 0;
+  OnlineUpdateError error = detail::onlineOpenImage(link, work, request, release, 0, status);
   if (error == OnlineUpdateError::NONE) {
     const OtaResult created = ota.createSession(identity, link.now());
     if (created != OtaResult::OK) {

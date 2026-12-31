@@ -605,13 +605,16 @@ the difference.
 - **When.** 2 minutes after starting and then every 24 hours, retrying a failure once
   after an hour. After a crash the first check waits a day, so a fault here can't cause
   a restart loop. It waits while a shot, a rinse, a cleaning or the drip delay runs, a
-  scale connects, or an update awaits confirmation. GitHub redirects each
+  scale connects, or an update awaits confirmation. A check or install someone asks for
+  gives a scale that's connecting up to 15 seconds to finish. GitHub redirects each
   download, so a check opens a few short TLS connections, and some more with betas on.
 - **Task.** The transient `fw_update` task exists only while it checks or installs. Its
   buffers live in PSRAM. Moving the paddle or pressing the button ends it at once, as it
   ends an upload.
 - **Interruptions.** A dropped connection resumes with a `Range` request from the last
-  verified offset, up to 5 times without progress. Nothing resumes after a restart.
+  verified offset, up to 5 times without progress. When GitHub doesn't answer, or answers
+  429 or 5xx, it waits 10 seconds before the next try. Any other unexpected answer ends
+  the download. Nothing resumes after a restart.
 - **State.** Offers and errors live in RAM. Only `updateCheckEnabled` and
   `updateBetaEnabled` are saved. A version this controller already rolled back from
   isn't announced on Home.

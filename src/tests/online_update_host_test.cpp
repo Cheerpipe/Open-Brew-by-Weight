@@ -13,6 +13,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace openbrewbyweight {
@@ -229,11 +230,17 @@ struct Github : OnlineUpdateLink {
   std::string current, next;
   const Answer *answer = nullptr;
   size_t position = 0, openedAt = 0, piece = 1500;
-  size_t breakEvery = SIZE_MAX, sinceOpen = 0;
+  size_t breakEvery = SIZE_MAX, sinceOpen = 0, stalls = 0;
   size_t stopAtByte = SIZE_MAX, delivered = 0, stallAtByte = SIZE_MAX;
   bool offline = false, ignoreRange = false;
+  // A cut once this many bytes arrived: it lasts outageMs, and new requests get
+  // outageStatus meanwhile (0: nobody answers).
+  size_t outageAtByte = SIZE_MAX;
+  uint32_t outageMs = 0, outageSinceMs = 0;
+  int outageStatus = 0;
+  std::function<void()> whileWaiting;  // what someone does before the next try
   OnlineUpdateError stopped = OnlineUpdateError::NONE;
-  uint32_t reported = 0;
+  uint32_t reported = 0, readMs = 0;
 
   int open(const char *url, uint32_t offset) override {
     hostMillis += 10;
@@ -241,6 +248,7 @@ struct Github : OnlineUpdateLink {
     offsets.push_back(offset);
     current = url;
     if (offline) return 0;
+    if (outageSinceMs != 0 && hostMillis - outageSinceMs < outageMs) return outageStatus;
     static const Answer notFound{404, "", "", -2};
     const auto found = answers.find(current);
     answer = found == answers.end() ? &notFound : &found->second;
@@ -256,9 +264,15 @@ struct Github : OnlineUpdateLink {
   int read(uint8_t *buffer, size_t capacity) override {
     if (delivered >= stallAtByte) {
       hostMillis += 500;
+      CHECK(++stalls < 1000);  // Someone always gives up.
       return NOTHING_YET;
     }
+    hostMillis += readMs;
     if (sinceOpen >= breakEvery) return BROKEN;
+    if (outageSinceMs == 0 && delivered >= outageAtByte) {
+      outageSinceMs = hostMillis;
+      return BROKEN;
+    }
     const size_t got = std::min({capacity, piece, answer->body.size() - position});
     std::memcpy(buffer, answer->body.data() + position, got);
     position += got;
@@ -268,6 +282,10 @@ struct Github : OnlineUpdateLink {
     return static_cast<int>(got);
   }
   void close() override {}
+  void rest() override {
+    hostMillis += 100;
+    if (whileWaiting) std::exchange(whileWaiting, nullptr)();
+  }
   OnlineUpdateError stop() override { return stopped; }
   uint32_t now() const override { return hostMillis; }
   void progress(uint32_t received) override { reported = received; }
@@ -377,7 +395,9 @@ void testCheckFailures() {
   CHECK(error() == OnlineUpdateError::BAD_FILE);
   CHECK(t.github.asked.size() == asked + 3);  // Never contacts the other site.
   file = {302, "", kStorage + "90.1.0", -2};
+  const size_t circle = t.github.asked.size();
   CHECK(error() == OnlineUpdateError::SERVER);  // Redirects in a circle.
+  CHECK(t.github.asked.size() == circle + 1 + ONLINE_UPDATE_REDIRECTS);
   file = {302, "", kStorage + std::string(ONLINE_UPDATE_URL_CAPACITY, 'x'), -2};
   CHECK(error() == OnlineUpdateError::SERVER);
   file = {200, good, "", -2};
@@ -402,6 +422,9 @@ void testBetaTroubleKeepsTheFinishedVersion() {
   CHECK(check.error == OnlineUpdateError::NONE && offered(check) == "90.1.0");
   check = t.run(request(true, "90.1.0"));
   CHECK(check.error == OnlineUpdateError::SERVER && offered(check).empty());
+  // A list without an end isn't read forever.
+  t.github.answers[kList] = {200, std::string(ONLINE_UPDATE_RELEASES_MAX + 1, ' '), "", -2};
+  CHECK(t.run(request(true, "90.1.0")).error == OnlineUpdateError::SERVER);
   // The finished version has nothing for this machine and the beta does.
   Build other = versioned("90.1.0");
   other.machine = "la-marzocco-linea-mini";
@@ -518,6 +541,43 @@ void testInstallSurvivesCuts() {
   ignored.expectUntouched();
 }
 
+void testInstallWaitsOutAnOutage() {
+  // Wi-Fi up without internet fails at once, and GitHub may be overloaded: both
+  // pass by themselves, so what already arrived isn't thrown away.
+  for (int status : {0, 429, 500, 503}) {
+    Install t;
+    t.github.outageAtByte = 150000;
+    t.github.outageMs = 20000;
+    t.github.outageStatus = status;
+    CHECK(t.run() == OnlineUpdateError::NONE);
+    CHECK(t.ota->snapshot().state == OtaState::COMMITTED && ota_host::begins == 1);
+  }
+  Install endless;
+  endless.github.outageAtByte = 150000;
+  endless.github.outageMs = ONLINE_UPDATE_DOWNLOAD_MS;
+  endless.github.outageStatus = 503;
+  CHECK(endless.run() == OnlineUpdateError::SERVER);
+  CHECK(hostMillis < ONLINE_UPDATE_DOWNLOAD_MS);
+  endless.expectUntouched();
+  // An answer that won't change ends it without waiting.
+  for (int status : {200, 403, 404}) {
+    Install definite;
+    definite.github.outageAtByte = 150000;
+    definite.github.outageMs = 20000;
+    definite.github.outageStatus = status;
+    CHECK(definite.run() == (status == 404 ? OnlineUpdateError::CHANGED : OnlineUpdateError::SERVER));
+    CHECK(hostMillis - definite.github.outageSinceMs < 1000);
+    definite.expectUntouched();
+  }
+  Install cancelled;
+  cancelled.github.outageAtByte = 150000;
+  cancelled.github.outageMs = 20000;
+  cancelled.github.whileWaiting = [&] { cancelled.github.stopped = OnlineUpdateError::CANCELLED; };
+  CHECK(cancelled.run() == OnlineUpdateError::CANCELLED);
+  CHECK(hostMillis - cancelled.github.outageSinceMs < 1000);
+  cancelled.expectUntouched();
+}
+
 void testInstallStops() {
   // Every place a shot, a cancel or a lost connection can fall in.
   for (size_t at : {size_t(1), size_t(4096), size_t(70000), size_t(200000)}) {
@@ -538,6 +598,10 @@ void testInstallStops() {
   CHECK(stalled.run() == OnlineUpdateError::NO_INTERNET);
   CHECK(hostMillis < ONLINE_UPDATE_DOWNLOAD_MS);
   stalled.expectUntouched();
+  Install slow;  // Never stops arriving, and would take the whole evening.
+  slow.github.readMs = 5000;
+  CHECK(slow.run() == OnlineUpdateError::NO_INTERNET);
+  slow.expectUntouched();
 }
 
 void testInstallRejectsAnotherImage() {
@@ -627,6 +691,15 @@ void testInstallLeavesOtherUpdatesAlone() {
   CHECK(t.run() == OnlineUpdateError::WAITING);
   CHECK(t.ota->snapshot().sessionActive);
   CHECK(std::string(t.ota->snapshot().session.transferId) == "from-a-file-0123456");
+  // Someone discards this download while it waits, and starts a file.
+  Install replaced;
+  replaced.github.outageAtByte = 150000;
+  replaced.github.outageMs = 5000;
+  replaced.github.whileWaiting = [&] {
+    CHECK(replaced.ota->discard() == OtaResult::OK && fileUpdate(replaced) == OtaResult::OK);
+  };
+  CHECK(replaced.run() != OnlineUpdateError::NONE);
+  CHECK(std::string(replaced.ota->snapshot().session.transferId) == "from-a-file-0123456");
   // Until this firmware is confirmed the previous one must stay in its slot.
   Install pending;
   reset(ESP_OTA_IMG_PENDING_VERIFY);
@@ -677,6 +750,7 @@ int main() {
   testBetaTroubleKeepsTheFinishedVersion();
   testInstall();
   testInstallSurvivesCuts();
+  testInstallWaitsOutAnOutage();
   testInstallStops();
   testInstallRejectsAnotherImage();
   testInstallNeedsTheVersionTheyAccepted();
