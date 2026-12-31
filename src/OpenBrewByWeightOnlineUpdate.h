@@ -27,6 +27,7 @@ constexpr uint8_t ONLINE_UPDATE_REDIRECTS = 3;
 constexpr uint8_t ONLINE_UPDATE_RECENT_RELEASES = 3;
 constexpr uint8_t ONLINE_UPDATE_RECONNECTS = 5;  // in a row, without 64 KiB between them
 constexpr uint32_t ONLINE_UPDATE_RECONNECT_WAIT_MS = 10000;  // after one that didn't connect
+constexpr size_t ONLINE_UPDATE_NOTE_CAPACITY = 112;
 constexpr uint32_t ONLINE_UPDATE_STALL_MS = 15000;
 constexpr uint32_t ONLINE_UPDATE_DOWNLOAD_MS = 15U * 60U * 1000U;
 constexpr uint32_t ONLINE_UPDATE_FIRST_CHECK_MS = 2U * 60U * 1000U;
@@ -274,6 +275,9 @@ class OnlineUpdateLink {
   virtual void rest() = 0;  // a moment, without traffic
   virtual uint32_t now() const = 0;
   virtual void progress(uint32_t received) = 0;
+  // One line for the log, up to ONLINE_UPDATE_NOTE_CAPACITY. The error a person sees
+  // covers many causes, so each one leaves its own line here.
+  [[gnu::format(printf, 3, 4)]] virtual void note(bool problem, const char *format, ...) = 0;
 };
 
 struct OnlineUpdateWork {
@@ -302,15 +306,23 @@ inline int onlineRead(OnlineUpdateLink &link, uint8_t *buffer, size_t capacity) 
   while ((got = link.read(buffer, capacity)) == OnlineUpdateLink::NOTHING_YET)
     if (link.stop() != OnlineUpdateError::NONE ||
         link.now() - startedAtMs >= ONLINE_UPDATE_STALL_MS)
-      return OnlineUpdateLink::BROKEN;
-  return got;
+      break;
+  if (got < 0 && link.stop() == OnlineUpdateError::NONE)
+    link.note(true, "the connection broke after %lu ms without data",
+              static_cast<unsigned long>(link.now() - startedAtMs));
+  return got == OnlineUpdateLink::NOTHING_YET ? OnlineUpdateLink::BROKEN : got;
 }
 
 // Opens work.url and follows GitHub's redirects. `status` is the last answer.
 inline OnlineUpdateError onlineOpen(OnlineUpdateLink &link, OnlineUpdateWork &work,
                                     const char *repository, uint32_t offset, int &status) {
   for (uint8_t hop = 0; hop <= ONLINE_UPDATE_REDIRECTS; ++hop) {
-    if (!onlineUpdateUrlAllowed(work.url, repository)) return OnlineUpdateError::BAD_FILE;
+    if (!onlineUpdateUrlAllowed(work.url, repository)) {
+      // Without the query: it may carry a signature.
+      link.note(true, "address refused: %.*s",
+                static_cast<int>(std::min<size_t>(strcspn(work.url, "?"), 80)), work.url);
+      return OnlineUpdateError::BAD_FILE;
+    }
     OnlineUpdateError stopped = link.stop();
     if (stopped == OnlineUpdateError::NONE) {
       status = link.open(work.url, offset);
@@ -320,9 +332,15 @@ inline OnlineUpdateError onlineOpen(OnlineUpdateLink &link, OnlineUpdateWork &wo
     if (status == 0) return OnlineUpdateError::NO_INTERNET;
     if (status < 300 || status >= 400) return OnlineUpdateError::NONE;
     const char *const next = link.location();
-    if (next == nullptr || strlen(next) >= sizeof(work.url)) return OnlineUpdateError::SERVER;
+    if (next == nullptr || strlen(next) >= sizeof(work.url)) break;
     memcpy(work.url, next, strlen(next) + 1);
   }
+  link.note(true, "the redirect leads nowhere, http=%d", status);
+  return OnlineUpdateError::SERVER;
+}
+
+inline OnlineUpdateError onlineUnexpected(OnlineUpdateLink &link, const char *what, int status) {
+  link.note(true, "GitHub answered http=%d for %s", status, what);
   return OnlineUpdateError::SERVER;
 }
 
@@ -334,21 +352,33 @@ inline OnlineUpdateError onlineFetch(OnlineUpdateLink &link, OnlineUpdateWork &w
   OnlineUpdateError error = onlineOpen(link, work, request.repository, 0, status);
   missing = error == OnlineUpdateError::NONE && status == 404;
   if (error != OnlineUpdateError::NONE || missing) return error;
-  if (status != 200) return OnlineUpdateError::SERVER;
+  if (status != 200) return onlineUnexpected(link, "the version file", status);
   size_t used = 0;
   int got;
   while ((got = onlineRead(link, reinterpret_cast<uint8_t *>(work.text) + used,
                            sizeof(work.text) - used)) > 0) {
     used += static_cast<size_t>(got);
-    if (used >= sizeof(work.text)) return OnlineUpdateError::BAD_FILE;
+    if (used >= sizeof(work.text)) break;
   }
   error = link.stop();
   if (error != OnlineUpdateError::NONE) return error;
-  if (got < 0 || (link.length() >= 0 && static_cast<int64_t>(used) != link.length()))
+  if (used < sizeof(work.text) &&
+      (got < 0 || (link.length() >= 0 && static_cast<int64_t>(used) != link.length()))) {
+    link.note(true, "the version file stopped at %u of %lld bytes", static_cast<unsigned>(used),
+              static_cast<long long>(link.length()));
     return OnlineUpdateError::NO_INTERNET;
-  if (memchr(work.text, '\0', used) != nullptr) return OnlineUpdateError::BAD_FILE;
-  work.text[used] = '\0';
-  return parseOnlineUpdateFile(work.text, request.running, release);
+  }
+  if (used >= sizeof(work.text) || memchr(work.text, '\0', used) != nullptr) {
+    error = OnlineUpdateError::BAD_FILE;
+  } else {
+    work.text[used] = '\0';
+    error = parseOnlineUpdateFile(work.text, request.running, release);
+  }
+  if (error == OnlineUpdateError::NO_BUILD)
+    link.note(true, "%s has nothing for %.40s", release.version, request.running.machine);
+  else if (error != OnlineUpdateError::NONE)
+    link.note(true, "the version file isn't valid, %u bytes", static_cast<unsigned>(used));
+  return error;
 }
 
 inline OnlineUpdateError onlineNewestTag(OnlineUpdateLink &link, OnlineUpdateWork &work,
@@ -357,7 +387,7 @@ inline OnlineUpdateError onlineNewestTag(OnlineUpdateLink &link, OnlineUpdateWor
   int status = 0;
   const OnlineUpdateError error = onlineOpen(link, work, repository, 0, status);
   if (error != OnlineUpdateError::NONE) return error;
-  if (status != 200) return OnlineUpdateError::SERVER;
+  if (status != 200) return onlineUnexpected(link, "the list of releases", status);
   size_t total = 0;
   while (tags.releases() < ONLINE_UPDATE_RECENT_RELEASES) {
     const int got = onlineRead(link, reinterpret_cast<uint8_t *>(work.text), 4096);
@@ -365,7 +395,10 @@ inline OnlineUpdateError onlineNewestTag(OnlineUpdateLink &link, OnlineUpdateWor
     if (got < 0)
       return link.stop() != OnlineUpdateError::NONE ? link.stop() : OnlineUpdateError::NO_INTERNET;
     total += static_cast<size_t>(got);
-    if (total > ONLINE_UPDATE_RELEASES_MAX) return OnlineUpdateError::SERVER;
+    if (total > ONLINE_UPDATE_RELEASES_MAX) {
+      link.note(true, "the list of releases doesn't end, %u bytes", static_cast<unsigned>(total));
+      return OnlineUpdateError::SERVER;
+    }
     tags.feed(reinterpret_cast<const uint8_t *>(work.text), static_cast<size_t>(got));
   }
   return OnlineUpdateError::NONE;
@@ -405,6 +438,7 @@ inline OnlineUpdateCheck runOnlineCheck(OnlineUpdateLink &link, OnlineUpdateWork
         check.offer = &beta;
         check.error = OnlineUpdateError::NONE;
       } else {
+        link.note(true, "the file of %s says %s", tags.version(), beta.version);
         error = OnlineUpdateError::BAD_FILE;
       }
     }
@@ -460,10 +494,15 @@ inline OnlineUpdateError onlineOpenImage(OnlineUpdateLink &link, OnlineUpdateWor
   status = 0;
   const OnlineUpdateError error = onlineOpen(link, work, request.repository, offset, status);
   if (error != OnlineUpdateError::NONE) return error;
-  if (status == 404) return OnlineUpdateError::CHANGED;
-  if (status != (offset == 0 ? 200 : 206)) return OnlineUpdateError::SERVER;
-  return link.length() == static_cast<int64_t>(release.size - offset)
-             ? OnlineUpdateError::NONE : OnlineUpdateError::BAD_FILE;
+  if (status != (offset == 0 ? 200 : 206)) {
+    const OnlineUpdateError unexpected = onlineUnexpected(link, "the image", status);
+    return status == 404 ? OnlineUpdateError::CHANGED : unexpected;
+  }
+  if (link.length() == static_cast<int64_t>(release.size - offset)) return OnlineUpdateError::NONE;
+  link.note(true, "the image has %lld bytes left, expected %lu",
+            static_cast<long long>(link.length()),
+            static_cast<unsigned long>(release.size - offset));
+  return OnlineUpdateError::BAD_FILE;
 }
 
 // A status is over a kilobyte: these keep it off the stack while TLS runs.
@@ -495,7 +534,11 @@ inline OnlineUpdateError onlineTransfer(OnlineUpdateLink &link, OnlineUpdateWork
   uint8_t reconnects = 0;
   int status = 0;
   while (offset < release.size) {
-    if (link.now() - startedAtMs >= ONLINE_UPDATE_DOWNLOAD_MS) return OnlineUpdateError::NO_INTERNET;
+    if (link.now() - startedAtMs >= ONLINE_UPDATE_DOWNLOAD_MS) {
+      link.note(true, "too slow, %lu of %lu bytes", static_cast<unsigned long>(offset),
+                static_cast<unsigned long>(release.size));
+      return OnlineUpdateError::NO_INTERNET;
+    }
     if (!connected) {
       const OnlineUpdateError error =
           onlineOpenImage(link, work, request, release, offset, status);
@@ -503,6 +546,8 @@ inline OnlineUpdateError onlineTransfer(OnlineUpdateLink &link, OnlineUpdateWork
       const bool passing = error == OnlineUpdateError::NO_INTERNET ||
                            (error == OnlineUpdateError::SERVER && (status == 429 || status >= 500));
       if (passing && ++reconnects <= ONLINE_UPDATE_RECONNECTS) {
+        link.note(true, "try %u of %u in 10 s, from byte %lu", reconnects,
+                  ONLINE_UPDATE_RECONNECTS, static_cast<unsigned long>(offset));
         const uint32_t failedAtMs = link.now();
         while (link.stop() == OnlineUpdateError::NONE &&
                link.now() - failedAtMs < ONLINE_UPDATE_RECONNECT_WAIT_MS)
@@ -522,11 +567,15 @@ inline OnlineUpdateError onlineTransfer(OnlineUpdateLink &link, OnlineUpdateWork
       reconnects = 0;
       continue;
     }
+    link.note(true, "the update stopped at byte %lu: %s", static_cast<unsigned long>(offset),
+              otaResultName(result));
     if (result != OtaResult::RECEIVE_FAILED || ++reconnects > ONLINE_UPDATE_RECONNECTS)
       return onlineOtaError(result);
     offset = onlineNextOffset(ota);
     connected = false;
   }
+  link.note(false, "downloaded %lu KiB in %lu ms", static_cast<unsigned long>(release.size / 1024U),
+            static_cast<unsigned long>(link.now() - startedAtMs));
   return OnlineUpdateError::NONE;
 }
 
@@ -541,8 +590,11 @@ inline OnlineUpdateError runOnlineInstall(OnlineUpdateLink &link, OnlineUpdateWo
   // Read the file again: the version may have been withdrawn or replaced.
   check = runOnlineCheck(link, work, request);
   if (check.error != OnlineUpdateError::NONE) return check.error;
-  if (check.offer == nullptr || strcmp(check.offer->version, version) != 0)
+  if (check.offer == nullptr || strcmp(check.offer->version, version) != 0) {
+    link.note(true, "GitHub now offers %s instead of %s",
+              check.offer == nullptr ? "nothing" : check.offer->version, version);
     return OnlineUpdateError::CHANGED;
+  }
   const OnlineRelease &release = *check.offer;
 
   OtaSessionIdentity identity;
@@ -559,14 +611,23 @@ inline OnlineUpdateError runOnlineInstall(OnlineUpdateLink &link, OnlineUpdateWo
   OnlineUpdateError error = detail::onlineOpenImage(link, work, request, release, 0, status);
   if (error == OnlineUpdateError::NONE) {
     const OtaResult created = ota.createSession(identity, link.now());
-    if (created != OtaResult::OK) return detail::onlineOtaError(created);
+    if (created != OtaResult::OK) {
+      link.note(true, "the update can't start: %s", otaResultName(created));
+      return detail::onlineOtaError(created);
+    }
     error = detail::onlineTransfer(link, work, request, release, identity.transferId, ota);
     if (error == OnlineUpdateError::NONE) {
       if (!detail::onlineSessionIs(ota, identity.transferId) ||
-          !detail::onlineStaged(ota, release.imageSha256))
+          !detail::onlineStaged(ota, release.imageSha256)) {
+        link.note(true, "the stored image isn't the published one");
         error = OnlineUpdateError::BAD_FILE;
-      else if ((error = link.stop()) == OnlineUpdateError::NONE)
-        error = ota.commit() == OtaResult::OK ? OnlineUpdateError::NONE : OnlineUpdateError::FAILED;
+      } else if ((error = link.stop()) == OnlineUpdateError::NONE) {
+        const OtaResult committed = ota.commit();
+        if (committed != OtaResult::OK) {
+          link.note(true, "the new image can't be selected: %s", otaResultName(committed));
+          error = OnlineUpdateError::FAILED;
+        }
+      }
     }
     if (error != OnlineUpdateError::NONE &&
         detail::onlineSessionIs(ota, identity.transferId))
@@ -596,6 +657,7 @@ class OnlineUpdateSchedule {
   // Stays due until a check ends, however long the setting is off or there's no
   // Wi-Fi: a tick alone reads as the future again after 25 days.
   bool due(uint32_t now) { return due_ = due_ || tickReached(now, dueAtMs_); }
+  uint32_t waitMs(uint32_t now) const { return due_ ? 0 : dueAtMs_ - now; }
   void done(uint32_t now, bool ok, uint32_t nightWaitMs) {
     retried_ = !ok && !retried_;
     wait(now, retried_ ? ONLINE_UPDATE_RETRY_MS : nightWaitMs);

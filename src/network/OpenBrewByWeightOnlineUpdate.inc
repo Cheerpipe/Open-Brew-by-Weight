@@ -97,8 +97,28 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
   uint32_t now() const override { return millis(); }
 
   void progress(uint32_t received) override {
-    TaskLockGuard lock(network_.dataMux_);
-    g_online.received = received;
+    uint32_t expected;
+    {
+      TaskLockGuard lock(network_.dataMux_);
+      g_online.received = received;
+      expected = g_online.expected;
+    }
+    const uint32_t quarter =
+        expected == 0 ? 0 : static_cast<uint32_t>(uint64_t{received} * 4U / expected);
+    if (quarter == loggedQuarter_) return;
+    loggedQuarter_ = quarter;
+    note(false, "received %lu/%lu KiB", static_cast<unsigned long>(received / 1024U),
+         static_cast<unsigned long>(expected / 1024U));
+  }
+
+  void note(bool problem, const char *format, ...) override {
+    char text[ONLINE_UPDATE_NOTE_CAPACITY];
+    va_list arguments;
+    va_start(arguments, format);
+    vsnprintf(text, sizeof(text), format, arguments);
+    va_end(arguments);
+    serialTraceCategoryf(problem ? LogLevel::WARNING : LogLevel::INFO, DebugCategory::UPDATE,
+                         "Online update: %s", text);
   }
 
  private:
@@ -149,6 +169,11 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
       close(client);
       return 0;
     }
+    // What the log calls this request. The storage's address carries a signature.
+    char what[40];
+    const char *const path = strstr(url, "/releases");
+    if (storage_) snprintf(what, sizeof(what), "storage from %lu", static_cast<unsigned long>(offset));
+    else snprintf(what, sizeof(what), "%s", path == nullptr ? "" : path + sizeof("/releases") - 1);
     const uint32_t startedAtMs = millis();
     const uint32_t limitMs = reused ? ONLINE_UPDATE_REUSED_ANSWER_MS : ONLINE_UPDATE_ANSWER_MS;
     esp_err_t opened;
@@ -164,10 +189,11 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
     if (headers >= 0) {
       const int status = esp_http_client_get_status_code(client);
       serialTraceCategoryf(LogLevel::DEBUG, DebugCategory::UPDATE,
-                           "Online update: http=%d %s in %lu ms, answered in %lu ms, "
-                           "CPU %lu MHz", status, reused ? "reused" : "connected",
+                           "Online update: GET %s http=%d %s %lu ms, answered %lu ms, %lldB, "
+                           "%luMHz", what, status, reused ? "reused" : "connected",
                            static_cast<unsigned long>(connectedMs),
                            static_cast<unsigned long>(millis() - startedAtMs),
+                           static_cast<long long>(length()),
                            static_cast<unsigned long>(cpuFrequencyMhz()));
       return status;
     }
@@ -176,9 +202,8 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
       const int socketErrno = esp_http_client_get_errno(client);
       (void)esp_http_client_get_and_clear_last_tls_error(client, &tlsError, &tlsFlags);
       serialTraceCategoryf(reused ? LogLevel::DEBUG : LogLevel::WARNING, DebugCategory::UPDATE,
-                           "Online update: %s in %lu ms (error=%s errno=%d tls=-0x%x flags=0x%x)",
-                           reused ? "the open connection didn't answer, connecting again"
-                                  : "GitHub didn't answer",
+                           "Online update: %.20s: %s %lu ms (%s errno=%d tls=-0x%x flags=0x%x)",
+                           what, reused ? "reconnects after" : "no answer in",
                            static_cast<unsigned long>(millis() - startedAtMs),
                            esp_err_to_name(opened), socketErrno, -tlsError, tlsFlags);
     }
@@ -200,6 +225,7 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
   OnlineUpdateError stopped_ = OnlineUpdateError::NONE;
   esp_http_client_handle_t clients_[2] = {};  // github.com, its storage
   bool storage_ = false;                      // which one has the current answer
+  uint32_t loggedQuarter_ = 0;
   char location_[ONLINE_UPDATE_URL_CAPACITY] = {};
 };
 
@@ -226,6 +252,12 @@ static void noteOnlineCheck(OnlineUpdateError error, bool ok, const char *timezo
   (void)timeZoneOffsetAtOrUtc(timezoneId, static_cast<uint32_t>(utcSec), offsetMinutes);
   g_online.schedule.done(millis(), ok, onlineUpdateNightWaitMs(
       static_cast<uint32_t>(utcSec + offsetMinutes * 60), esp_random()));
+}
+
+static void logNextOnlineCheck(uint32_t waitMs) {
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::UPDATE,
+                       "Online update: next check in %lu min",
+                       static_cast<unsigned long>(waitMs / 60000U));
 }
 
 // `version` is the one to install, or empty to only check. False when another
@@ -297,6 +329,9 @@ void OpenBrewByWeightNetwork::runOnlineUpdate() {
     job->request.repository = FW_UPDATE_REPOSITORY;
     readRunningImage(job->request.running);
     job->request.beta = beta;
+    job->link.note(false, "%s %s from %s, betas %s",
+                   install ? "install" : automatic ? "daily check" : "check", version,
+                   FW_VERSION, beta ? "on" : "off");
     if (time(nullptr) < ONLINE_UPDATE_CLOCK_SET) check.error = OnlineUpdateError::NO_CLOCK;
     else if (!install) check = runOnlineCheck(job->link, job->work, job->request);
   }
@@ -314,17 +349,20 @@ void OpenBrewByWeightNetwork::runOnlineUpdate() {
       error == OnlineUpdateError::NONE || error == OnlineUpdateError::BUSY ||
               error == OnlineUpdateError::CANCELLED ? LogLevel::INFO : LogLevel::WARNING,
       DebugCategory::UPDATE,
-      "Online update: %s%s %s in %lu ms, offered=%s%s (internal free=%lu minimum=%lu "
-      "largest=%lu stack left=%lu)",
+      "Online update: %s%s %s in %lu ms, offered=%s%s",
       install ? "install " : automatic ? "daily check" : "check", version,
       error == OnlineUpdateError::NONE ? "done" : onlineUpdateErrorName(error),
       static_cast<unsigned long>(millis() - startedAtMs),
       check.offer == nullptr ? "none" : check.offer->build,
-      check.offer != nullptr && check.offer->beta ? " (beta)" : "",
+      check.offer != nullptr && check.offer->beta ? " (beta)" : "");
+  serialTraceCategoryf(
+      LogLevel::DEBUG, DebugCategory::UPDATE,
+      "Online update: internal free=%lu minimum=%lu largest=%lu stack left=%lu",
       static_cast<unsigned long>(heap.internalFree),
       static_cast<unsigned long>(heap.internalMinimum),
       static_cast<unsigned long>(heap.internalLargest),
       static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
+  uint32_t nextCheckMs = 0;
   {
     TaskLockGuard lock(dataMux_);
     const bool checked = check.error == OnlineUpdateError::NONE ||
@@ -341,9 +379,11 @@ void OpenBrewByWeightNetwork::runOnlineUpdate() {
     } else if (!install || checked) {
       noteOnlineCheck(check.error, checked, settings_.runtime.timezoneId);
     }
+    nextCheckMs = settings_.runtime.updateCheckEnabled ? g_online.schedule.waitMs(millis()) : 0;
     if (install) g_online.installError = error;
     g_online.job = restarting ? OnlineUpdateJob::RESTARTING : OnlineUpdateJob::IDLE;
   }
+  if (nextCheckMs != 0) logNextOnlineCheck(nextCheckMs);
   if (job != nullptr) {
     job->~Job();
     heapCapsFree(memory);
@@ -370,12 +410,19 @@ bool OpenBrewByWeightNetwork::restartIntoUpdate(uint32_t packedVersion) {
 // Network task: the daily check, only while nothing else needs the radio.
 void OpenBrewByWeightNetwork::serviceOnlineUpdate(uint32_t now, bool online) {
   if (FW_UPDATE_REPOSITORY[0] == '\0' || firmwareCompatibilityMode()) return;
+  if (!g_online.scheduled) {
+    const bool afterCrash = currentSafetyResetIsUnsafe();
+    bool enabled;
+    {
+      TaskLockGuard lock(dataMux_);
+      g_online.scheduled = true;
+      g_online.schedule.begin(now, afterCrash);
+      enabled = settings_.runtime.updateCheckEnabled;
+    }
+    if (enabled) logNextOnlineCheck(afterCrash ? ONLINE_UPDATE_DAY_MS : ONLINE_UPDATE_FIRST_CHECK_MS);
+  }
   {
     TaskLockGuard lock(dataMux_);
-    if (!g_online.scheduled) {
-      g_online.scheduled = true;
-      g_online.schedule.begin(now, currentSafetyResetIsUnsafe());
-    }
     if (!g_online.schedule.due(now) || !settings_.runtime.updateCheckEnabled ||
         g_online.job != OnlineUpdateJob::IDLE)
       return;

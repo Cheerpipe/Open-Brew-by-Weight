@@ -621,13 +621,17 @@ the difference.
   chip verifies in software, for seconds and without a pause. The task therefore runs at
   idle priority, so core 0's idle task still feeds its watchdog, and at 160 MHz whatever
   the power settings, except during a shot. It only uses `github.com` and its storage,
-  because `api.github.com` hangs up on a handshake that takes about 10 seconds. The Web UI
-  log has the time and the CPU speed of each request, and whether it `connected` or
-  `reused` a connection.
+  because `api.github.com` hangs up on a handshake that takes about 10 seconds.
 - **Interruptions.** A dropped connection resumes with a `Range` request from the last
   verified offset, up to 5 times without progress. When GitHub doesn't answer, or answers
   429 or 5xx, it waits 10 seconds before the next try. Any other unexpected answer ends
   the download. Nothing resumes after a restart.
+- **Log.** Every line in the Web UI log starts with `Online update:`. INFO has the start
+  with the running version, each quarter of the download, the result and when the next
+  check is. A warning gives the cause of each failure, such as GitHub's answer or the OTA
+  service's own result, because the error on screen covers several causes. DEBUG has each
+  request, its answer, its size, its times and the CPU speed, and the memory at the end.
+  The storage's address is never logged, because it carries a signature.
 - **State.** Offers and errors live in RAM. Only `updateCheckEnabled` and
   `updateBetaEnabled` are saved. A version this controller already rolled back from
   isn't announced on Home.

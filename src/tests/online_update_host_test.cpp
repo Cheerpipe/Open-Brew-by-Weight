@@ -7,6 +7,8 @@
 #include "../OpenBrewByWeightOnlineUpdate.h"
 
 #include <algorithm>
+#include <cstdarg>
+#include <cstdio>
 #include <cstdlib>
 #include <functional>
 #include <iostream>
@@ -251,8 +253,12 @@ struct Github : OnlineUpdateLink {
     asked.push_back(url);
     offsets.push_back(offset);
     current = url;
+    unanswered = offline;
     if (offline) return 0;
-    if (outageSinceMs != 0 && hostMillis - outageSinceMs < outageMs) return outageStatus;
+    if (outageSinceMs != 0 && hostMillis - outageSinceMs < outageMs) {
+      unanswered = outageStatus == 0;
+      return outageStatus;
+    }
     static const Answer notFound{404, "", "", -2};
     const auto found = answers.find(current);
     answer = found == answers.end() ? &notFound : &found->second;
@@ -292,6 +298,30 @@ struct Github : OnlineUpdateLink {
   OnlineUpdateError stop() override { return stopped; }
   uint32_t now() const override { return hostMillis; }
   void progress(uint32_t received) override { reported = received; }
+  std::vector<std::string> notes;
+  bool unanswered = false;
+  void note(bool problem, const char *format, ...) override {
+    char text[ONLINE_UPDATE_NOTE_CAPACITY];
+    va_list arguments;
+    va_start(arguments, format);
+    const int length = std::vsnprintf(text, sizeof(text), format, arguments);
+    va_end(arguments);
+    CHECK(length > 0 && length < static_cast<int>(sizeof(text)));  // The log never cuts one.
+    notes.push_back((problem ? "! " : "") + std::string(text));
+  }
+  bool noted(const char *text) const {
+    return std::any_of(notes.begin(), notes.end(),
+                       [&](const std::string &note) { return note.find(text) != std::string::npos; });
+  }
+
+  // What a person sees names a kind of failure: the log always has its cause, or the
+  // connection's own line when nobody answered.
+  OnlineUpdateError explained(OnlineUpdateError error) {
+    if (error != OnlineUpdateError::NONE && error != OnlineUpdateError::CANCELLED &&
+        error != OnlineUpdateError::BUSY)
+      CHECK(unanswered || noted("! "));
+    return error;
+  }
 
   // A finished version, reached through the redirects GitHub really uses.
   void finished(const std::string &json, const std::string &version) {
@@ -322,7 +352,10 @@ struct Checked {
   Github github;
   std::unique_ptr<OnlineUpdateWork> work{new OnlineUpdateWork};
   OnlineUpdateCheck run(const OnlineUpdateRequest &wanted) {
-    return runOnlineCheck(github, *work, wanted);
+    github.notes.clear();
+    const OnlineUpdateCheck check = runOnlineCheck(github, *work, wanted);
+    github.explained(check.error);
+    return check;
   }
 };
 
@@ -397,6 +430,9 @@ void testCheckFailures() {
   const size_t asked = t.github.asked.size();
   CHECK(error() == OnlineUpdateError::BAD_FILE);
   CHECK(t.github.asked.size() == asked + 3);  // Never contacts the other site.
+  CHECK(t.github.noted("! address refused: https://evil.example/online-update.json"));
+  file.location = "https://evil.example/x?sig=secret";
+  CHECK(error() == OnlineUpdateError::BAD_FILE && !t.github.noted("secret"));
   file = {302, "", kStorage + "90.1.0", -2};
   const size_t circle = t.github.asked.size();
   CHECK(error() == OnlineUpdateError::SERVER);  // Redirects in a circle.
@@ -497,7 +533,8 @@ struct Install : Checked {
     github.finished(document({build}, version), version);
   }
   OnlineUpdateError run(const char *version = "90.1.0") {
-    return runOnlineInstall(github, *work, request(), version, *ota, check);
+    github.notes.clear();
+    return github.explained(runOnlineInstall(github, *work, request(), version, *ota, check));
   }
   // Nothing half-installed: the controller keeps its firmware and may try again.
   void expectUntouched() {
@@ -515,6 +552,7 @@ void testInstall() {
   CHECK(std::equal(t.image.begin(), t.image.end(),
                    reinterpret_cast<const char *>(ota_host::flash.data())));
   CHECK(t.github.reported == t.image.size());
+  CHECK(t.github.noted("downloaded 320 KiB in ") && !t.github.noted("! "));
   CHECK(std::count(t.github.asked.begin(), t.github.asked.end(), t.imageUrl) == 1);
 }
 
@@ -642,6 +680,7 @@ void testInstallRejectsAnotherImage() {
     Install t;
     t.github.answers[t.imageUrl].body[100000] ^= 1;
     rejects(t, OnlineUpdateError::BAD_FILE, true);
+    CHECK(t.github.noted("! the update stopped at byte 327680: OTA_SHA256_MISMATCH"));
   }
   {
     Install t("90.1.0", "la-marzocco-linea-mini");  // Published under the wrong machine.
