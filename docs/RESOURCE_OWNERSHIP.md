@@ -193,7 +193,9 @@ the same mutex. If the queue, the async copy or the task cannot be allocated,
 the request runs on httpd as before and the Web UI log says so. An online
 check or install runs in the transient `fw_update` task (same stack and core,
 idle priority, not watchdog subscribed), which calls the OTA service directly and
-owns its HTTPS client and PSRAM buffers until it ends. A handler
+owns its two HTTPS clients, one for `github.com` and one for its storage, and its PSRAM
+buffers until it ends. The second socket is open only while it reads the version's file
+or the image, and the first closes when the image starts. A handler
 that holds httpd for 500 ms or more, or a request answered `STATUS_BUSY`, is
 reported in the Web UI log with its path only.
 

@@ -263,13 +263,12 @@ class OnlineUpdateLink {
   static constexpr int NOTHING_YET = -1, BROKEN = -2;
   virtual ~OnlineUpdateLink() = default;
   // Asks for the file from `offset` on. Returns the HTTP status, 0 if GitHub
-  // couldn't be reached.
+  // couldn't be reached. What the previous answer left unread is gone.
   virtual int open(const char *url, uint32_t offset) = 0;
   virtual int64_t length() const = 0;  // of the body; negative if undeclared
   virtual const char *location() const = 0;
   // Bytes read, 0 at the end, NOTHING_YET after a short wait, or BROKEN.
   virtual int read(uint8_t *buffer, size_t capacity) = 0;
-  virtual void close() = 0;
   // NONE while the work may go on.
   virtual OnlineUpdateError stop() = 0;
   virtual void rest() = 0;  // a moment, without traffic
@@ -323,7 +322,6 @@ inline OnlineUpdateError onlineOpen(OnlineUpdateLink &link, OnlineUpdateWork &wo
     const char *const next = link.location();
     if (next == nullptr || strlen(next) >= sizeof(work.url)) return OnlineUpdateError::SERVER;
     memcpy(work.url, next, strlen(next) + 1);
-    link.close();
   }
   return OnlineUpdateError::SERVER;
 }
@@ -385,7 +383,6 @@ inline OnlineUpdateCheck runOnlineCheck(OnlineUpdateLink &link, OnlineUpdateWork
            "https://github.com/%s/releases/latest/download/online-update.json",
            request.repository);
   check.error = detail::onlineFetch(link, work, request, finished, missing);
-  link.close();
   if (check.error != OnlineUpdateError::NONE && check.error != OnlineUpdateError::NO_BUILD)
     return check;
   check.runningBeta = finished.packed < request.running.packed;
@@ -395,7 +392,6 @@ inline OnlineUpdateCheck runOnlineCheck(OnlineUpdateLink &link, OnlineUpdateWork
 
   OnlineTagScanner tags;
   OnlineUpdateError error = detail::onlineNewestTag(link, work, request.repository, tags);
-  link.close();
   const uint32_t known =
       finished.packed > request.running.packed ? finished.packed : request.running.packed;
   if (error == OnlineUpdateError::NONE && tags.highest() > known) {
@@ -403,7 +399,6 @@ inline OnlineUpdateCheck runOnlineCheck(OnlineUpdateLink &link, OnlineUpdateWork
              "https://github.com/%s/releases/download/v%s/online-update.json",
              request.repository, tags.version());
     error = detail::onlineFetch(link, work, request, beta, missing);
-    link.close();
     if (error == OnlineUpdateError::NONE && !missing) {
       if (beta.packed == tags.highest()) {
         beta.beta = true;
@@ -460,7 +455,6 @@ inline OnlineUpdateError onlineOpenImage(OnlineUpdateLink &link, OnlineUpdateWor
                                          const OnlineUpdateRequest &request,
                                          const OnlineRelease &release, uint32_t offset,
                                          int &status) {
-  link.close();
   snprintf(work.url, sizeof(work.url), "https://github.com/%s/releases/download/v%s/%s",
            request.repository, release.version, release.file);
   status = 0;
@@ -509,7 +503,6 @@ inline OnlineUpdateError onlineTransfer(OnlineUpdateLink &link, OnlineUpdateWork
       const bool passing = error == OnlineUpdateError::NO_INTERNET ||
                            (error == OnlineUpdateError::SERVER && (status == 429 || status >= 500));
       if (passing && ++reconnects <= ONLINE_UPDATE_RECONNECTS) {
-        link.close();
         const uint32_t failedAtMs = link.now();
         while (link.stop() == OnlineUpdateError::NONE &&
                link.now() - failedAtMs < ONLINE_UPDATE_RECONNECT_WAIT_MS)
@@ -566,10 +559,7 @@ inline OnlineUpdateError runOnlineInstall(OnlineUpdateLink &link, OnlineUpdateWo
   OnlineUpdateError error = detail::onlineOpenImage(link, work, request, release, 0, status);
   if (error == OnlineUpdateError::NONE) {
     const OtaResult created = ota.createSession(identity, link.now());
-    if (created != OtaResult::OK) {
-      link.close();
-      return detail::onlineOtaError(created);
-    }
+    if (created != OtaResult::OK) return detail::onlineOtaError(created);
     error = detail::onlineTransfer(link, work, request, release, identity.transferId, ota);
     if (error == OnlineUpdateError::NONE) {
       if (!detail::onlineSessionIs(ota, identity.transferId) ||
@@ -582,7 +572,6 @@ inline OnlineUpdateError runOnlineInstall(OnlineUpdateLink &link, OnlineUpdateWo
         detail::onlineSessionIs(ota, identity.transferId))
       (void)ota.discard();
   }
-  link.close();
   return error;
 }
 

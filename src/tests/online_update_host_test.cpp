@@ -285,7 +285,6 @@ struct Github : OnlineUpdateLink {
     if (delivered >= stopAtByte) stopped = OnlineUpdateError::BUSY;
     return static_cast<int>(got);
   }
-  void close() override {}
   void rest() override {
     hostMillis += 100;
     if (whileWaiting) std::exchange(whileWaiting, nullptr)();

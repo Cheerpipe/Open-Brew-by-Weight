@@ -9,6 +9,11 @@ namespace {
 constexpr uint32_t ONLINE_UPDATE_CONNECT_MS = 15000;
 // Verifying GitHub's certificates takes most of it.
 constexpr uint32_t ONLINE_UPDATE_ANSWER_MS = 30000;
+// An open connection answers in well under a second, or GitHub already closed it.
+constexpr uint32_t ONLINE_UPDATE_REUSED_ANSWER_MS = 5000;
+// What's worth reading of an old answer to keep its connection: the feed, not an image.
+constexpr int64_t ONLINE_UPDATE_LEFTOVER_MAX = 128 * 1024;
+constexpr char ONLINE_UPDATE_SITE[] = "https://github.com/";
 constexpr int ONLINE_UPDATE_POLL_MS = 1000;
 // Above SPIRAM_MALLOC_ALWAYSINTERNAL (2048): the client's buffers land in PSRAM.
 constexpr int ONLINE_UPDATE_CLIENT_BUFFER = 4096;
@@ -33,90 +38,46 @@ OPEN_BREW_BY_WEIGHT_PSRAM_BSS OnlineUpdateState g_online;
 
 }  // namespace
 
+// Keeps a connection to github.com and another to its storage between requests,
+// because verifying github.com's certificates takes this chip over 5 seconds.
 class OnlineUpdateHttp final : public OnlineUpdateLink {
  public:
   OnlineUpdateHttp(OpenBrewByWeightNetwork &network, bool automatic, bool install)
       : network_(network), automatic_(automatic), install_(install) {}
-  ~OnlineUpdateHttp() override { close(); }
+  ~OnlineUpdateHttp() override {
+    for (esp_http_client_handle_t &client : clients_) close(client);
+  }
 
   int open(const char *url, uint32_t offset) override {
-    close();
-    // A short gap in the Wi-Fi or a scale being found doesn't end the download.
-    const uint32_t waitingAtMs = millis();
-    while (!mayConnect()) {
-      if (!waiting(waitingAtMs, ONLINE_UPDATE_CONNECT_MS)) return 0;
-      rest();
-    }
-    esp_http_client_config_t config{};
-    config.url = url;
-    config.timeout_ms = ONLINE_UPDATE_POLL_MS;
-    config.disable_auto_redirect = true;
-    config.crt_bundle_attach = esp_crt_bundle_attach;
-    config.event_handler = httpEvent;
-    config.user_data = this;
-    config.buffer_size = ONLINE_UPDATE_CLIENT_BUFFER;
-    config.buffer_size_tx = ONLINE_UPDATE_CLIENT_BUFFER;
-    config.is_async = true;
-    location_[0] = '\0';
-    client_ = esp_http_client_init(&config);
-    char range[24];
-    snprintf(range, sizeof(range), "bytes=%lu-", static_cast<unsigned long>(offset));
-    if (client_ == nullptr ||
-        esp_http_client_set_header(client_, "User-Agent", "OpenBrewByWeight/1") != ESP_OK ||
-        (offset != 0 && esp_http_client_set_header(client_, "Range", range) != ESP_OK)) {
-      close();
-      return 0;
-    }
-    const uint32_t startedAtMs = millis();
-    esp_err_t opened;
-    while ((opened = esp_http_client_open(client_, 0)) == ESP_ERR_HTTP_EAGAIN &&
-           waiting(startedAtMs, ONLINE_UPDATE_ANSWER_MS))
-      vTaskDelay(pdMS_TO_TICKS(10));
-    const uint32_t connectedMs = millis() - startedAtMs;
-    int64_t headers = ESP_FAIL;
-    if (opened == ESP_OK)
-      while ((headers = esp_http_client_fetch_headers(client_)) == -ESP_ERR_HTTP_EAGAIN &&
-             waiting(startedAtMs, ONLINE_UPDATE_ANSWER_MS)) {
+    storage_ = strncmp(url, ONLINE_UPDATE_SITE, sizeof(ONLINE_UPDATE_SITE) - 1) != 0;
+    for (bool reuse = true;; reuse = false) {
+      // A short gap in the Wi-Fi or a scale being found doesn't end the download.
+      const uint32_t waitingAtMs = millis();
+      while (!mayConnect()) {
+        if (!waiting(waitingAtMs, ONLINE_UPDATE_CONNECT_MS)) return 0;
+        rest();
       }
-    if (headers >= 0) {
-      const int status = esp_http_client_get_status_code(client_);
-      serialTraceCategoryf(LogLevel::DEBUG, DebugCategory::UPDATE,
-                           "Online update: http=%d connected in %lu ms, answered in %lu ms, "
-                           "CPU %lu MHz", status, static_cast<unsigned long>(connectedMs),
-                           static_cast<unsigned long>(millis() - startedAtMs),
-                           static_cast<unsigned long>(cpuFrequencyMhz()));
-      return status;
+      const bool reused = reuse && finishAnswer() &&
+                          esp_http_client_set_url(clients_[storage_], url) == ESP_OK;
+      const int status = ask(url, offset, reused);
+      // The image takes minutes: github.com doesn't stay connected for nothing.
+      if (storage_ && length() > ONLINE_UPDATE_LEFTOVER_MAX) close(clients_[0]);
+      if (status != 0 || !reused || stop() != OnlineUpdateError::NONE) return status;
     }
-    if (stop() == OnlineUpdateError::NONE) {
-      int tlsError = 0, tlsFlags = 0;
-      const int socketErrno = esp_http_client_get_errno(client_);
-      (void)esp_http_client_get_and_clear_last_tls_error(client_, &tlsError, &tlsFlags);
-      serialTraceCategoryf(LogLevel::WARNING, DebugCategory::UPDATE,
-                           "Online update: GitHub didn't answer in %lu ms (error=%s errno=%d "
-                           "tls=-0x%x flags=0x%x)",
-                           static_cast<unsigned long>(millis() - startedAtMs),
-                           esp_err_to_name(opened), socketErrno, -tlsError, tlsFlags);
-    }
-    close();
-    return 0;
   }
 
   int64_t length() const override {
-    return client_ == nullptr ? -1 : esp_http_client_get_content_length(client_);
+    return clients_[storage_] == nullptr
+               ? -1 : esp_http_client_get_content_length(clients_[storage_]);
   }
   const char *location() const override { return location_[0] == '\0' ? nullptr : location_; }
 
   int read(uint8_t *buffer, size_t capacity) override {
-    if (client_ == nullptr) return BROKEN;
+    if (clients_[storage_] == nullptr) return BROKEN;
     const int got = esp_http_client_read(
-        client_, reinterpret_cast<char *>(buffer),
+        clients_[storage_], reinterpret_cast<char *>(buffer),
         static_cast<int>(std::min<size_t>(capacity, ONLINE_UPDATE_CLIENT_BUFFER)));
     return got == -ESP_ERR_HTTP_EAGAIN ? NOTHING_YET : got < 0 ? BROKEN : got;
-  }
-
-  void close() override {
-    if (client_ != nullptr) (void)esp_http_client_cleanup(client_);
-    client_ = nullptr;
   }
 
   // Keeps the first reason: a paddle flicked back must not hide why it ended.
@@ -146,6 +107,85 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
     return stop() == OnlineUpdateError::NONE && millis() - sinceMs < limitMs;
   }
 
+  static void close(esp_http_client_handle_t &client) {
+    if (client != nullptr) (void)esp_http_client_cleanup(client);
+    client = nullptr;
+  }
+
+  // Reads what the last answer left, so its connection can take another request.
+  // location_ is free until the next answer.
+  bool finishAnswer() {
+    if (length() < 0 || length() > ONLINE_UPDATE_LEFTOVER_MAX) return false;
+    const uint32_t startedAtMs = millis();
+    int got;
+    while ((got = read(reinterpret_cast<uint8_t *>(location_), sizeof(location_))) > 0)
+      if (!waiting(startedAtMs, ONLINE_UPDATE_REUSED_ANSWER_MS)) return false;
+    return got == 0;
+  }
+
+  int ask(const char *url, uint32_t offset, bool reused) {
+    esp_http_client_handle_t &client = clients_[storage_];
+    location_[0] = '\0';
+    if (!reused) {
+      close(client);
+      esp_http_client_config_t config{};
+      config.url = url;
+      config.timeout_ms = ONLINE_UPDATE_POLL_MS;
+      config.disable_auto_redirect = true;
+      config.crt_bundle_attach = esp_crt_bundle_attach;
+      config.event_handler = httpEvent;
+      config.user_data = this;
+      config.buffer_size = ONLINE_UPDATE_CLIENT_BUFFER;
+      config.buffer_size_tx = ONLINE_UPDATE_CLIENT_BUFFER;
+      config.is_async = true;
+      client = esp_http_client_init(&config);
+    }
+    char range[24];
+    snprintf(range, sizeof(range), "bytes=%lu-", static_cast<unsigned long>(offset));
+    if (client != nullptr) (void)esp_http_client_delete_header(client, "Range");
+    if (client == nullptr ||
+        esp_http_client_set_header(client, "User-Agent", "OpenBrewByWeight/1") != ESP_OK ||
+        (offset != 0 && esp_http_client_set_header(client, "Range", range) != ESP_OK)) {
+      close(client);
+      return 0;
+    }
+    const uint32_t startedAtMs = millis();
+    const uint32_t limitMs = reused ? ONLINE_UPDATE_REUSED_ANSWER_MS : ONLINE_UPDATE_ANSWER_MS;
+    esp_err_t opened;
+    while ((opened = esp_http_client_open(client, 0)) == ESP_ERR_HTTP_EAGAIN &&
+           waiting(startedAtMs, limitMs))
+      vTaskDelay(pdMS_TO_TICKS(10));
+    const uint32_t connectedMs = millis() - startedAtMs;
+    int64_t headers = ESP_FAIL;
+    if (opened == ESP_OK)
+      while ((headers = esp_http_client_fetch_headers(client)) == -ESP_ERR_HTTP_EAGAIN &&
+             waiting(startedAtMs, limitMs)) {
+      }
+    if (headers >= 0) {
+      const int status = esp_http_client_get_status_code(client);
+      serialTraceCategoryf(LogLevel::DEBUG, DebugCategory::UPDATE,
+                           "Online update: http=%d %s in %lu ms, answered in %lu ms, "
+                           "CPU %lu MHz", status, reused ? "reused" : "connected",
+                           static_cast<unsigned long>(connectedMs),
+                           static_cast<unsigned long>(millis() - startedAtMs),
+                           static_cast<unsigned long>(cpuFrequencyMhz()));
+      return status;
+    }
+    if (stop() == OnlineUpdateError::NONE) {
+      int tlsError = 0, tlsFlags = 0;
+      const int socketErrno = esp_http_client_get_errno(client);
+      (void)esp_http_client_get_and_clear_last_tls_error(client, &tlsError, &tlsFlags);
+      serialTraceCategoryf(reused ? LogLevel::DEBUG : LogLevel::WARNING, DebugCategory::UPDATE,
+                           "Online update: %s in %lu ms (error=%s errno=%d tls=-0x%x flags=0x%x)",
+                           reused ? "the open connection didn't answer, connecting again"
+                                  : "GitHub didn't answer",
+                           static_cast<unsigned long>(millis() - startedAtMs),
+                           esp_err_to_name(opened), socketErrno, -tlsError, tlsFlags);
+    }
+    close(client);
+    return 0;
+  }
+
   static esp_err_t httpEvent(esp_http_client_event_t *event) {
     OnlineUpdateHttp &self = *static_cast<OnlineUpdateHttp *>(event->user_data);
     if (event->event_id == HTTP_EVENT_ON_HEADER &&
@@ -158,7 +198,8 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
   OpenBrewByWeightNetwork &network_;
   const bool automatic_, install_;
   OnlineUpdateError stopped_ = OnlineUpdateError::NONE;
-  esp_http_client_handle_t client_ = nullptr;
+  esp_http_client_handle_t clients_[2] = {};  // github.com, its storage
+  bool storage_ = false;                      // which one has the current answer
   char location_[ONLINE_UPDATE_URL_CAPACITY] = {};
 };
 

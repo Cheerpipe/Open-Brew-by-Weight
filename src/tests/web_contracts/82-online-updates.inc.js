@@ -40,7 +40,7 @@
     const machine = {configMutable: true, adminUnlocked: true, update: {}};
     const offer = {version: '2.10.0', build: '2.10.0+abcdef01', beta: false, untested: false, size: 1000,
       released: '2027-01-12', image: 'ab'.repeat(8), rolledBack: false, notes: [{title: 'Better stops', text: 'Shots stop <b>closer</b>.'}]};
-    const controller = {supported: true, job: 'idle', receivedBytes: 0, expectedBytes: 0, checkedAtUtcSec: 1798761600,
+    const controller = {supported: true, job: 'idle', receivedBytes: 0, expectedBytes: 0, checkedAtUtcSec: 1700000000,
       checkError: '', installError: '', runningBeta: false, includeBeta: false, restartNeeded: false, offer};
     let answer = () => {};
     const R = {
@@ -392,6 +392,11 @@
   const link = firmware.slice(firmware.indexOf('class OnlineUpdateHttp'), firmware.indexOf('OpenBrewByWeightNetwork::stationOnline('));
   assert(/while \(!mayConnect\(\)\) \{\s*if \(!waiting\(waitingAtMs, ONLINE_UPDATE_CONNECT_MS\)\) return 0;/.test(link) &&
       /mayConnect\(\) const \{ return network_\.stationOnline\(\) && !outboundScaleInhibited\(\); \}/.test(link));
+  // A kept connection is only a shortcut: its last answer is read to the end first, and
+  // when it doesn't answer, a new one asks again and waits its turn like the first.
+  assert(/for \(bool reuse = true;; reuse = false\) \{[\s\S]*!mayConnect\(\)[\s\S]*reuse && finishAnswer\(\) &&\s*esp_http_client_set_url/.test(link) &&
+      link.includes('if (status != 0 || !reused || stop() != OnlineUpdateError::NONE) return status;') &&
+      link.includes('esp_http_client_delete_header(client, "Range")'));
   // Every wait of an install asks stop(), which keeps the machine's Bluetooth quiet.
   assert(/stop\(\) override \{\s*if \(install_\) outboundFirmwareUpdateAtMs\.store\(millis\(\)/.test(link));
   // Too little memory is its own failure, never "another one is running".

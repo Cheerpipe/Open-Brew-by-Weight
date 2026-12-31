@@ -608,8 +608,13 @@ the difference.
   Nothing is checked until the clock is set. After a crash the first check waits a day,
   so a fault here can't cause a restart loop. It waits while a shot, a rinse, a cleaning
   or the drip delay runs, a scale connects, or an update awaits confirmation. A check or install someone asks for
-  gives a scale that's connecting up to 15 seconds to finish. GitHub redirects each
-  download, so a check opens a few short TLS connections, and some more with betas on.
+  gives a scale that's connecting up to 15 seconds to finish.
+- **Connections.** GitHub redirects each download to its storage. The task keeps one
+  connection to `github.com` and another to the storage, so each site verifies its
+  certificates once per check or install. Before reusing one it reads what's left of the
+  previous answer. If GitHub closed it, or it doesn't answer in 5 seconds, the task
+  connects again. The one to `github.com` closes when the image starts to arrive, because
+  that takes minutes.
 - **Task.** The transient `fw_update` task exists only while it checks or installs. Its
   buffers live in PSRAM. Moving the paddle or pressing the button cancels it, and the task
   ends when its current step does. `github.com` uses ECDSA P-384 certificates, which this
@@ -617,7 +622,8 @@ the difference.
   idle priority, so core 0's idle task still feeds its watchdog, and at 160 MHz whatever
   the power settings, except during a shot. It only uses `github.com` and its storage,
   because `api.github.com` hangs up on a handshake that takes about 10 seconds. The Web UI
-  log has the time and the CPU speed of each connection.
+  log has the time and the CPU speed of each request, and whether it `connected` or
+  `reused` a connection.
 - **Interruptions.** A dropped connection resumes with a `Range` request from the last
   verified offset, up to 5 times without progress. When GitHub doesn't answer, or answers
   429 or 5xx, it waits 10 seconds before the next try. Any other unexpected answer ends
