@@ -4,6 +4,17 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.9 — 2026-12-31
+
+Another easy one, with nothing new to learn. We're trying updates from the Web UI once
+more, so that yours go smoothly. Your coffee, your presets and your settings stay just as
+they are.
+
+- **Everything from 2.9.8, just as you know it:** you get the same features under a new
+  number. Update whenever it suits you, because there's no rush.
+- **Good news if you skipped a few versions:** you get everything new since yours in one
+  go. The notes of each version tell you what's waiting for you.
+
 ## 2.9.8 — 2026-12-31
 
 This one is small and easy: we made it to try out updating from the Web UI. Everything you
