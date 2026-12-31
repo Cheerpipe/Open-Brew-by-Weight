@@ -40,6 +40,8 @@ enum class OtaResult : uint8_t {
   // A verified image is already selected for the next boot; only a restart
   // remains. Appended so existing numeric results keep their values.
   COMMITTED,
+  // Same machine and board, but another or no "-r<revision>": needs USB.
+  REVISION_MISMATCH,
 };
 
 inline const char *otaResultName(OtaResult result) {
@@ -73,6 +75,7 @@ inline const char *otaResultName(OtaResult result) {
     case OtaResult::JOURNAL_FAILED: return "OTA_JOURNAL_FAILED";
     case OtaResult::INTERNAL: return "INTERNAL";
     case OtaResult::COMMITTED: return "OTA_ALREADY_FLASHED";
+    case OtaResult::REVISION_MISMATCH: return "REVISION_MISMATCH";
   }
   return "UNKNOWN";
 }

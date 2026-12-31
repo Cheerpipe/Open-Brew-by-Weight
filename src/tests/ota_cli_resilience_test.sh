@@ -327,6 +327,25 @@ obbw_ota_conflict_decision 0 0 > /dev/null 2>&1
 check test "$OBBW_OTA_DISCARD_REASON" = 'confirmed interactively'
 unset mock_can_prompt mock_discard_answer
 
+# Each kind of wrong image names its own cause and next step.
+identity_case() {
+  printf '{"runningIdentityValid":%s,"running":{"arch":"n16r8","hardware":"%s","machine":"%s"}}' \
+      "${4:-true}" "$1" "$2" > "$OBBW_OTA_BODY_FILE"
+  local problem
+  problem="$(OBBW_OTA_IMAGE_HARDWARE=relay-board-r1 OBBW_OTA_IMAGE_MACHINE=linea-mini-r-r1 \
+      obbw_ota_identity_problem)"
+  if [[ -z "$3" && -n "$problem" ]] || [[ "$problem" != *"$3"* ]]; then
+    printf 'FAIL: %s / %s was explained as: %s\n' "$1" "$2" "$problem" >&2
+    failures=$((failures + 1))
+  fi
+}
+identity_case relay-board-r1 linea-mini-r-r1 ''
+identity_case relay-board linea-mini-r 'another compatibility revision, or one is missing'
+identity_case relay-board-r2 linea-mini-r-r1 'another compatibility revision, or one is missing'
+identity_case relay-board-r1 linea-mini-r1 'for another machine'
+identity_case relay-board-reed-r1 linea-mini-r-r1 'for another controller board'
+identity_case relay-board-r1 linea-mini-r-r1 'no usable Open Brew by Weight' false
+
 # The real POST body must contain only the seven public session fields.
 obbw_ota_write_session_body
 check node -e 'const x=JSON.parse(require("fs").readFileSync(process.argv[1]));if(Object.keys(x).sort().join()!=="arch,hardware,machine,sha256,size,transferId,version")process.exit(1)' "$OBBW_OTA_SESSION_BODY"

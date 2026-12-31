@@ -95,6 +95,35 @@ obbw_ota_remote_owns_slot() {
       [[ "$(obbw_ota_field state)" == "staged" ]]
 }
 
+# Says what keeps the image off the controller; nothing when it can go in. The
+# name before its "-r<revision>" is the machine or the board itself.
+obbw_ota_identity_problem() {
+  local hardware machine arch
+  hardware="$(obbw_ota_field running.hardware)"
+  machine="$(obbw_ota_field running.machine)"
+  arch="$(obbw_ota_field running.arch)"
+  if [[ "$(obbw_ota_field runningIdentityValid)" == "false" || -z "$hardware" || -z "$machine" ]]; then
+    echo 'The running firmware has no usable Open Brew by Weight image identity.'
+    echo 'Update it once over USB before using OTA.'
+    return
+  fi
+  if [[ "$arch" == "$OBBW_OTA_IMAGE_ARCH" && "$hardware" == "$OBBW_OTA_IMAGE_HARDWARE" &&
+        "$machine" == "$OBBW_OTA_IMAGE_MACHINE" ]]; then
+    return
+  fi
+  if [[ "$(sed -E 's/-r[0-9]+$//' <<<"$machine")" != "$(sed -E 's/-r[0-9]+$//' <<<"$OBBW_OTA_IMAGE_MACHINE")" ]]; then
+    echo 'This image is for another machine. Use the one built for yours.'
+  elif [[ "$arch" != "$OBBW_OTA_IMAGE_ARCH" ||
+          "$(sed -E 's/-r[0-9]+$//' <<<"$hardware")" != "$(sed -E 's/-r[0-9]+$//' <<<"$OBBW_OTA_IMAGE_HARDWARE")" ]]; then
+    echo 'This image is for another controller board. Use the one built for yours.'
+  else
+    echo 'Same machine and board, but another compatibility revision, or one is missing.'
+    echo 'Install it once over USB. After that OTA works again.'
+  fi
+  printf '  Image:      %s / %s\n  Controller: %s / %s\n' "$OBBW_OTA_IMAGE_HARDWARE" \
+      "$OBBW_OTA_IMAGE_MACHINE" "$hardware" "$machine"
+}
+
 obbw_ota_remote_matches_image() {
   [[ -n "$(obbw_ota_field transferId)" ]] &&
       [[ "$(obbw_ota_field sha256)" == "$OBBW_OTA_IMAGE_SHA256" ]] &&
@@ -466,12 +495,10 @@ obbw_ota_run() {
   printf 'Controller: %s · %s\n' "$(obbw_ota_field running.version)" \
       "$(obbw_ota_field running.arch)"
   OBBW_OTA_PRE_BOOT_ID="$(obbw_ota_field bootId)"
-  if [[ "$(obbw_ota_field runningIdentityValid)" == "false" ]] ||
-      [[ "$(obbw_ota_field running.arch)" != "$OBBW_OTA_IMAGE_ARCH" ]] ||
-      [[ "$(obbw_ota_field running.hardware)" != "$OBBW_OTA_IMAGE_HARDWARE" ]] ||
-      [[ "$(obbw_ota_field running.machine)" != "$OBBW_OTA_IMAGE_MACHINE" ]]; then
-    echo 'The running firmware has no usable Open Brew by Weight image identity.' >&2
-    echo 'Update it once over USB before using OTA.' >&2
+  local identity_problem
+  identity_problem="$(obbw_ota_identity_problem)"
+  if [[ -n "$identity_problem" ]]; then
+    printf '%s\n' "$identity_problem" >&2
     return 1
   fi
   if [[ "$(obbw_ota_field safe)" != "true" ]]; then

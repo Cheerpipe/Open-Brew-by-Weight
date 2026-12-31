@@ -58,9 +58,9 @@ doesn't show up on Home again, but **Admin → Firmware update** still lets you 
   `OPENBREWBYWEIGHT_DEVICE_PASSWORD`. Scripts never store it. Do not put secrets
   in command arguments or shared logs.
 - Installing from the Web UI needs Admin unlocked or the controller password.
-- Image must match the board architecture, hardware-profile compatibility ID,
-  and machine-profile compatibility ID, and must not be older than the running
-  version (downgrades are refused).
+- The image must be made for the same machine and controller board, with the same
+  [compatibility revisions](ota-image-identity.md#when-the-names-dont-match), and must
+  not be older than the running version (downgrades are refused).
 
 Compatibility mode does not restrict updates: with the [firmware mode
 switch](../settings/firmware-mode.md) off, the Admin **Firmware update**
@@ -163,6 +163,14 @@ network, where its address is always `192.168.4.1`.
 3. Choose the file. If it isn't the right one, the page tells you which one to choose.
 4. Check the version and choose **Install and restart**.
 5. Keep the page open and don't use the machine, because using it cancels the update.
+
+If the page doesn't accept the file:
+
+| What you see | What to do |
+| --- | --- |
+| **This file is for another machine** or **for another controller board** | Download the one for yours. |
+| **This version needs a USB install** | The file is for your machine, but it can't replace your version over Wi-Fi. [Install it over USB](../INSTALL_RELEASE.md) once. You'll lose your presets, shots and settings, and you'll set up Wi-Fi again. After that, updates work over Wi-Fi. |
+| **This version is older than yours** | Choose the same version or a newer one. |
 
 If the upload stops halfway, **Firmware update** shows how much arrived. Choose the same
 file within 15 minutes to continue, or choose **Discard** to start over.

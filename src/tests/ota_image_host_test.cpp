@@ -161,6 +161,14 @@ void testTagBodyRejectsMalformedInput() {
   const std::string badArch = "arch=N16R8|ver=1.0.0|packed=1|END";
   CHECK(!parseOtaImageTagBody(badArch.c_str(), badArch.size(), parsed));
 
+  CHECK(openbrewbyweight::otaSameProfile("linea-mini-r-r1", "linea-mini-r"));
+  CHECK(openbrewbyweight::otaSameProfile("linea-mini-r-r1", "linea-mini-r-r12"));
+  CHECK(!openbrewbyweight::otaSameProfile("linea-mini-r1", "linea-mini-r"));
+  CHECK(!openbrewbyweight::otaSameProfile("linea-mini-r", "linea-mini"));
+  CHECK(!openbrewbyweight::otaSameProfile("relay-board-reed-r1", "relay-board-r1"));
+  CHECK(!openbrewbyweight::otaSameProfile("r1", "r2"));
+  CHECK(!openbrewbyweight::otaSameProfile("-r1", ""));
+
   const std::string emptyArch = "arch=|ver=1.0.0|packed=1|END";
   CHECK(!parseOtaImageTagBody(emptyArch.c_str(), emptyArch.size(), parsed));
 

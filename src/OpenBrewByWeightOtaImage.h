@@ -95,6 +95,21 @@ inline bool otaProfileIsUsable(const char *profile) {
   return true;
 }
 
+// Same board or machine, whatever its "-r<revision>" says or lacks. The digits
+// tell a revision from a name: la-marzocco-linea-mini-r is a machine.
+inline bool otaSameProfile(const char *left, const char *right) {
+  const auto idLength = [](const char *name) {
+    const size_t length = strlen(name);
+    size_t end = length;
+    while (end > 0 && name[end - 1] >= '0' && name[end - 1] <= '9') --end;
+    return end < length && end > 2 && name[end - 1] == 'r' && name[end - 2] == '-'
+               ? end - 2
+               : length;
+  };
+  const size_t length = idLength(left);
+  return length == idLength(right) && memcmp(left, right, length) == 0;
+}
+
 // "unknown" is what gen_version.sh emits when no board was named. Refusing it
 // on both sides keeps an image that was never built for a real controller from
 // ever matching one.

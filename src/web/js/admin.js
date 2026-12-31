@@ -1420,6 +1420,21 @@ function otaRemoteMatches(identity, status) {
     status.sessionVersion === identity.version
   );
 }
+// What keeps a file off this controller, as a title and what to do. The name
+// before its "-r<revision>" says which machine or board it is.
+function otaFileProblem(file, running) {
+  const same = (key) => file[key].replace(/-r\d+$/, "") === running[key].replace(/-r\d+$/, "");
+  if (!same("machine"))
+    return [
+      __WEBUI_TEXT__("update.file_other_machine"),
+      __WEBUI_TEXT__("update.file_which_machine"),
+    ];
+  if (!same("hardware"))
+    return [__WEBUI_TEXT__("update.file_other_board"), __WEBUI_TEXT__("update.file_which_board")];
+  return file.machine === running.machine && file.hardware === running.hardware
+    ? null
+    : [__WEBUI_TEXT__("update.file_needs_usb"), __WEBUI_TEXT__("update.file_needs_usb_text")];
+}
 function otaSessionIdentity(identity, status) {
   if (!status || status.otaProtocolVersion !== OTA_PROTOCOL_VERSION)
     throw new Error(__WEBUI_TEXT__("runtime.this_controller_does_not_support_the_resumable"));
@@ -1427,15 +1442,8 @@ function otaSessionIdentity(identity, status) {
     throw new Error(__WEBUI_TEXT__("runtime.the_running_firmware_has_no_usable_image"));
   if (!status.running)
     throw new Error(__WEBUI_TEXT__("runtime.the_running_firmware_has_no_usable_image"));
-  if (identity.hardware !== status.running.hardware || identity.machine !== status.running.machine)
-    throw new Error(
-      R.sub(__WEBUI_TEXT__("runtime.ota_image_for_another_profile"), [
-        identity.hardware,
-        identity.machine,
-        status.running.hardware,
-        status.running.machine,
-      ]),
-    );
+  const problem = otaFileProblem(identity, status.running);
+  if (problem) throw new Error(problem.join(". "));
   const occupied = status.sessionActive || status.state === "staged";
   if (occupied) {
     if (!otaRemoteMatches(identity, status))
@@ -2675,6 +2683,7 @@ export function init() {
     (await showUpdates())?.openFile({
       status: () => R.uiState.otaLastStatus,
       identity: otaFileIdentity,
+      problem: otaFileProblem,
       tooLarge: otaTooLarge,
       install: otaInstallFile,
     });

@@ -888,6 +888,7 @@ HttpStatus otaResultHttpStatus(OtaResult result) {
     case OtaResult::BAD_IMAGE:
     case OtaResult::NO_TAG:
     case OtaResult::ARCH_MISMATCH:
+    case OtaResult::REVISION_MISMATCH:
     case OtaResult::DOWNGRADE: return STATUS_UNPROCESSABLE;
     case OtaResult::INVALID_RANGE: return STATUS_BAD_REQUEST;
     case OtaResult::HASH_MISMATCH: return STATUS_UNPROCESSABLE;
@@ -1197,6 +1198,10 @@ esp_err_t OpenBrewByWeightNetwork::otaSessionWork(httpd_req_t *request) {
       self.otaHeap_, result == OtaResult::OK ? HeapLifecycleResult::SUCCESS
                                              : HeapLifecycleResult::FAILURE);
   if (result != OtaResult::OK) {
+    // The boot log names this controller's own board and machine.
+    serialTraceCategoryf(LogLevel::WARNING, DebugCategory::UPDATE,
+                         "Upload refused (%s): file for %s / %s", otaResultName(result),
+                         identity.hardware, identity.machine);
     return sendError(request, otaResultHttpStatus(result),
                      ApiToken::named(otaResultName(result)), nullptr,
                      ApiToken::named(otaResultName(result)));

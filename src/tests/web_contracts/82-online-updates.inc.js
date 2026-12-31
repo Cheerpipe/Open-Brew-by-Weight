@@ -284,11 +284,13 @@
     }
     // Install from a file: a wrong file never reaches the controller, and the
     // right one passes by its facts and the warning before anything is sent.
-    const running = {hardware: 'relay', machine: 'micra', packed: 20900};
+    const running = {hardware: 'relay-r1', machine: 'micra-r1', packed: 20900};
+    const problem = new Function(viewJs.admin.match(/function otaFileProblem[\s\S]*?\n}\n/)[0] +
+        ';return otaFileProblem;')();
     const file = (change = {}) => {
       const page = setup(), sent = [];
       let identity = {...running, version: '2.10.0+abcdef01', packed: 21000, ...change};
-      const ota = {state: 'idle', status: () => ({state: ota.state, running}), sent, run: async () => {},
+      const ota = {state: 'idle', status: () => ({state: ota.state, running}), sent, problem, run: async () => {},
         tooLarge: (chosen) => chosen.size > 100 ? 'That file is too big.' : '',
         identity: async () => { if (identity.error) throw new Error(identity.error); return identity; },
         install: async (files, flow) => { sent.push(files[0].name); await ota.run(flow); }};
@@ -303,7 +305,8 @@
     };
     for (const [change, title, detail] of [
       [{machine: 'other'}, 'This file is for another machine', 'Choose the file for the'],
-      [{hardware: 'other'}, 'This file is for another machine', 'Choose the file for the'],
+      [{hardware: 'other'}, 'This file is for another controller board', 'Choose the file for your board'],
+      [{machine: 'micra'}, 'This version needs a USB install', 'ends in -full.bin over USB once'],
       [{packed: 20800}, 'This version is older than yours', 'You have version 2.9.0.'],
       [{error: 'This file only works over USB.'}, 'This file only works over USB', 'ends in -ota.bin'],
     ]) {

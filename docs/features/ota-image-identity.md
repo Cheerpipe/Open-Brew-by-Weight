@@ -65,6 +65,20 @@ content, excluding its final 32 bytes. It is different from session `sha256`,
 which covers the entire `.bin`. Match it to `running.imageSha256`, require a
 new `bootId`, and then require `confirmed` before declaring OTA success.
 
+## When the names don't match
+
+An image installs only when `arch`, `hw` and `machine` equal the running ones.
+The controller, the Web UI and the CLI tell the cases apart by comparing the names
+without their final `-r<digits>`:
+
+| Difference | Result | What the person does |
+| --- | --- | --- |
+| Another machine, board or `arch` | `ARCH_MISMATCH` | Choose the file for theirs |
+| Same machine and board, another or no revision | `REVISION_MISMATCH` | Install once over USB |
+
+The Web UI log names the file's board and machine for every refused session, and
+the running ones at each start.
+
 The controller remains authoritative: local validation is a fast preflight,
 while the controller repeats the header, tag, architecture, hardware profile,
 machine profile, version, complete SHA-256, and ESP image verification before

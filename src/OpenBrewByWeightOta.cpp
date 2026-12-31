@@ -128,6 +128,31 @@ bool sameText(const char *left, const char *right, size_t capacity) {
   return strncmp(left, right, capacity) == 0;
 }
 
+// `image` is a session's declared identity or the tag found in its bytes.
+template <typename Identity>
+OtaResult matchRunning(const Identity &image, const OtaImageTag &running) {
+  if (!sameText(image.arch, running.arch, OTA_ARCH_CAPACITY) ||
+      !otaSameProfile(image.hardware, running.hardware) ||
+      !otaSameProfile(image.machine, running.machine)) {
+    return OtaResult::ARCH_MISMATCH;
+  }
+  return sameText(image.hardware, running.hardware, OTA_PROFILE_COMPAT_CAPACITY) &&
+                 sameText(image.machine, running.machine, OTA_PROFILE_COMPAT_CAPACITY)
+             ? OtaResult::OK
+             : OtaResult::REVISION_MISMATCH;
+}
+
+OtaResult checkTag(const OtaImageTag &tag, const OtaImageTag &running,
+                   const OtaSessionIdentity &session) {
+  if (!otaArchIsUsable(tag.arch)) return OtaResult::NO_TAG;
+  const OtaResult match = matchRunning(tag, running);
+  if (match != OtaResult::OK) return match;
+  if (!sameText(tag.arch, session.arch, OTA_ARCH_CAPACITY)) return OtaResult::ARCH_MISMATCH;
+  if (!sameText(tag.version, session.version, OTA_VERSION_CAPACITY))
+    return OtaResult::SESSION_IDENTITY_MISMATCH;
+  return tag.packed < FW_VERSION_PACKED ? OtaResult::DOWNGRADE : OtaResult::OK;
+}
+
 bool sameSession(const OtaSessionIdentity &left,
                  const OtaSessionIdentity &right) {
   return left.size == right.size &&
@@ -666,13 +691,8 @@ OtaResult OpenBrewByWeightOta::createSession(const OtaSessionIdentity &identity,
       identity.transferId[0] == '\0' || identity.version[0] == '\0') {
     return OtaResult::SESSION_IDENTITY_MISMATCH;
   }
-  if (!sameText(identity.arch, runningTag_.arch, OTA_ARCH_CAPACITY) ||
-      !sameText(identity.hardware, runningTag_.hardware,
-                OTA_PROFILE_COMPAT_CAPACITY) ||
-      !sameText(identity.machine, runningTag_.machine,
-                OTA_PROFILE_COMPAT_CAPACITY)) {
-    return OtaResult::ARCH_MISMATCH;
-  }
+  const OtaResult match = matchRunning(identity, runningTag_);
+  if (match != OtaResult::OK) return match;
   if (sessionActive_ || stagedValid_) {
     return sameSession(session_, identity) ? OtaResult::OK
                                            : OtaResult::SESSION_CONFLICT;
@@ -887,28 +907,8 @@ OtaResult OpenBrewByWeightOta::writeRange(const char *transferId, uint32_t offse
     // slot, while the final SHA-256 remains the authoritative whole-image
     // check.
     if (scanner_.found()) {
-      const OtaImageTag &tag = scanner_.tag();
-      if (!otaArchIsUsable(tag.arch)) {
-        failure = OtaResult::NO_TAG;
-        break;
-      }
-      if (!sameText(tag.arch, runningTag_.arch, OTA_ARCH_CAPACITY) ||
-          !sameText(tag.hardware, runningTag_.hardware,
-                    OTA_PROFILE_COMPAT_CAPACITY) ||
-          !sameText(tag.machine, runningTag_.machine,
-                    OTA_PROFILE_COMPAT_CAPACITY) ||
-          !sameText(tag.arch, session_.arch, OTA_ARCH_CAPACITY)) {
-        failure = OtaResult::ARCH_MISMATCH;
-        break;
-      }
-      if (!sameText(tag.version, session_.version, OTA_VERSION_CAPACITY)) {
-        failure = OtaResult::SESSION_IDENTITY_MISMATCH;
-        break;
-      }
-      if (tag.packed < FW_VERSION_PACKED) {
-        failure = OtaResult::DOWNGRADE;
-        break;
-      }
+      failure = checkTag(scanner_.tag(), runningTag_, session_);
+      if (failure != OtaResult::OK) break;
     }
   }
   if (io.progress != nullptr) io.progress(io.context, receivedBytes_, expectedBytes_);
@@ -961,19 +961,8 @@ OtaResult OpenBrewByWeightOta::writeRange(const char *transferId, uint32_t offse
   }
   if (!scanner_.found()) return finishFailure(OtaResult::NO_TAG);
   const OtaImageTag &tag = scanner_.tag();
-  if (!otaArchIsUsable(tag.arch)) return finishFailure(OtaResult::NO_TAG);
-  if (!sameText(tag.arch, runningTag_.arch, OTA_ARCH_CAPACITY) ||
-      !sameText(tag.hardware, runningTag_.hardware,
-                OTA_PROFILE_COMPAT_CAPACITY) ||
-      !sameText(tag.machine, runningTag_.machine,
-                OTA_PROFILE_COMPAT_CAPACITY) ||
-      !sameText(tag.arch, session_.arch, OTA_ARCH_CAPACITY)) {
-    return finishFailure(OtaResult::ARCH_MISMATCH);
-  }
-  if (!sameText(tag.version, session_.version, OTA_VERSION_CAPACITY)) {
-    return finishFailure(OtaResult::SESSION_IDENTITY_MISMATCH);
-  }
-  if (tag.packed < FW_VERSION_PACKED) return finishFailure(OtaResult::DOWNGRADE);
+  const OtaResult tagResult = checkTag(tag, runningTag_, session_);
+  if (tagResult != OtaResult::OK) return finishFailure(tagResult);
 
   // esp_ota_end re-reads the whole slot and verifies the appended SHA-256, so
   // a transfer that was silently corrupted in flight fails here.

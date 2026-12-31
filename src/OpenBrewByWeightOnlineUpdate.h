@@ -475,6 +475,7 @@ inline OnlineUpdateError onlineOtaError(OtaResult result) {
     case OtaResult::BAD_IMAGE:
     case OtaResult::NO_TAG:
     case OtaResult::ARCH_MISMATCH:
+    case OtaResult::REVISION_MISMATCH:
     case OtaResult::DOWNGRADE:
     case OtaResult::VERIFY_FAILED:
     case OtaResult::SESSION_IDENTITY_MISMATCH:

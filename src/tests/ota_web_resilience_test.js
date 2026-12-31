@@ -454,11 +454,18 @@ function firmwareResultChecks() {
     context.otaSend('/api/v1/ota', 'chunk', 5, 'PATCH', {'X-OTA-Offset': '0'});
     assert.equal(JSON.stringify(calls), JSON.stringify(['active', ['/api/v1/ota',
       {method: 'PATCH', body: 'chunk', headers: {'X-OTA-Offset': '0'}, timeoutMs: 5}]]));
-    // An image for another hardware or machine profile names both profiles.
-    h.context.identity = {...h.identity, machine: 'other-machine'};
-    h.context.remote = h.status();
-    assert.throws(() => vm.runInContext('otaSessionIdentity(identity,remote)', h.context),
-        /for legacy on other-machine, but this controller runs legacy on legacy/);
+    // A wrong image names its cause: the machine, the board, or only the revision.
+    h.context.remote = {...h.status(),
+      running: {...h.status().running, hardware: 'relay-board', machine: 'linea-mini-r'}};
+    for (const [hardware, machine, message] of [
+      ['relay-board-r1', 'linea-mini-r-r1', /^This version needs a USB install\./],
+      ['relay-board', 'linea-mini-r1', /^This file is for another machine\./],
+      ['relay-board-reed-r1', 'linea-mini-r', /^This file is for another controller board\./],
+    ]) {
+      h.context.identity = {...h.identity, hardware, machine};
+      assert.throws(() => vm.runInContext('otaSessionIdentity(identity,remote)', h.context),
+          ({message: said}) => message.test(said));
+    }
   }
   for (const mode of ['lost-commit', 'wrong-commit', 'booted-commit']) {
     const h = await harness(mode);

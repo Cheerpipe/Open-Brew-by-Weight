@@ -104,6 +104,11 @@ void testFragmentedHeaderAndTail() {
   reset();
   auto ota = OtaHostTestAccess::fresh();
   Image image(65536 + 31);
+  OtaSessionIdentity other = image.identity;
+  std::strcpy(other.machine, FW_MACHINE_COMPAT_STRING "-r2");
+  CHECK(ota->createSession(other, hostMillis) == OtaResult::REVISION_MISMATCH);
+  std::strcpy(other.hardware, "another-board");
+  CHECK(ota->createSession(other, hostMillis) == OtaResult::ARCH_MISMATCH);
   CHECK(ota->createSession(image.identity, hostMillis) == OtaResult::OK);
   CHECK(ota->publishedState().busy && !ota->publishedState().imagePending);
   Stream stream{image.bytes};

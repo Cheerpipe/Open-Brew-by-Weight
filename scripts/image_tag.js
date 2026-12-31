@@ -198,13 +198,14 @@ function main(argv) {
     result.problems.push(
         `image declares arch=${result.tag.arch} but expected ${expectArch}`);
   }
-  if (expectHardware && result.tag && result.tag.hw !== expectHardware) {
-    result.problems.push(
-        `image declares hardware=${result.tag.hw} but expected ${expectHardware}`);
-  }
-  if (expectMachine && result.tag && result.tag.machine !== expectMachine) {
-    result.problems.push(
-        `image declares machine=${result.tag.machine} but expected ${expectMachine}`);
+  // The name before its "-r<revision>" is the board or the machine itself.
+  const named = (name) => name.replace(/-r\d+$/, '');
+  for (const [what, actual, expected] of [['board', result.tag?.hw, expectHardware],
+    ['machine', result.tag?.machine, expectMachine]]) {
+    if (!actual || !expected || actual === expected) continue;
+    result.problems.push(named(actual) === named(expected) ?
+        `right ${what}, another compatibility revision: ${actual} (expected ${expected})` :
+        `this image is for another ${what}: ${actual} (expected ${expected})`);
   }
 
   if (result.problems.length > 0) {

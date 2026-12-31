@@ -7,7 +7,7 @@ const $ = R.$;
 const PATH = "/api/v1/updates",
   POLL_MS = 2000,
   RELEASES_URL = "https://github.com/Cheerpipe/Open-Brew-by-Weight/releases",
-  FILE_ENDING = "-ota.bin",
+  FILE_ENDING = /(-(?:ota|full)\.bin)/,
   DISCLAIMER_URL = "https://github.com/Cheerpipe/Open-Brew-by-Weight#disclaimer";
 let latest = null,
   dialog = null,
@@ -252,10 +252,10 @@ export function openFile(ota, problem) {
       __WEBUI_TEXT__("update.file_which"),
     ],
     note = text(""),
-    [before, after] = detail.split(FILE_ENDING);
+    [before, ending, after] = detail.split(FILE_ENDING);
   note.append(before);
   // In one piece: a line break after its hyphen reads as another name.
-  if (after != null) note.append(make("b", { textContent: FILE_ENDING }), after);
+  if (ending) note.append(make("b", { textContent: ending }), after);
   if (problem) note.setAttribute("role", "alert");
   show(
     "file",
@@ -287,11 +287,8 @@ async function checkFile(files, ota) {
     return openFile(ota, [e.message.replace(/\.$/, ""), __WEBUI_TEXT__("update.file_which")]);
   }
   if (page !== "reading") return;
-  if (running && (file.hardware !== running.hardware || file.machine !== running.machine))
-    return openFile(ota, [
-      __WEBUI_TEXT__("update.file_other_machine"),
-      __WEBUI_TEXT__("update.file_which_machine"),
-    ]);
+  const problem = running && ota.problem(file, running);
+  if (problem) return openFile(ota, problem);
   if (file.packed < running?.packed)
     return openFile(ota, [
       __WEBUI_TEXT__("update.file_older_title"),

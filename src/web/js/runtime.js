@@ -2721,6 +2721,7 @@ const errorReasonTexts = {
   RESTART_QUEUE_BUSY: __WEBUI_TEXT__("err.restart_queue_busy"),
   RESTART_REQUIRES_EMPTY_OBJECT: __WEBUI_TEXT__("err.restart_requires_empty_object"),
   RINSE_REQUIRES_READY: __WEBUI_TEXT__("err.rinse_requires_ready"),
+  REVISION_MISMATCH: __WEBUI_TEXT__("err.revision_mismatch"),
   SAFETY_LOST: __WEBUI_TEXT__("err.safety_lost"),
   SAVE_BUSY: __WEBUI_TEXT__("err.save_busy"),
   SCALE_ACTION_INVALID: __WEBUI_TEXT__("err.scale_action_invalid"),

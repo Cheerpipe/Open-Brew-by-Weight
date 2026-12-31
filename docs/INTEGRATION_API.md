@@ -432,7 +432,7 @@ params substituted in order (see the example above).
 
 | Reason                               | `message` sentence                                                                                                     |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `ARCH_MISMATCH`                      | This file is for a different machine or board. Choose the one for yours.                                               |
+| `ARCH_MISMATCH`                      | This file is for another machine or controller board. Choose the one for yours that ends in -ota.bin.                  |
 | `BAD_IMAGE`                          | This isn't a firmware file for the controller. Choose the file for your machine that ends in -ota.bin.                 |
 | `BAD_LENGTH`                         | This file is too small to be a firmware update.                                                                        |
 | `BUSY`                               | Another firmware update is already running.                                                                            |
@@ -468,6 +468,7 @@ params substituted in order (see the example above).
 | `OTA_UPDATE_REQUIRES_READY`          | Wait until the machine is idle, then try again.                                                                        |
 | `PENDING_VERIFY`                     | The controller is still checking the version it's running. Try again in a moment.                                      |
 | `RECEIVE_FAILED`                     | The upload was interrupted. Choose the same file to continue.                                                          |
+| `REVISION_MISMATCH`                  | Install this version over USB once, with the file that ends in -full.bin. You'll lose your presets, shots and settings. |
 | `SAFETY_LOST`                        | The paddle moved or a shot started, so the update was canceled. Upload the file again.                                 |
 | `SESSION_REQUIRED`                   | Create an OTA session before sending image ranges.                                                                     |
 | `TOO_LARGE`                          | This firmware file is too big for the controller.                                                                      |
