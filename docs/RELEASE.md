@@ -42,7 +42,8 @@ number.
    the version's entry. The branch is `main`, or `release/X.Y` to
    [fix a finished version](#fix-a-finished-version). For each machine it makes a
    plain `--release` build with the machine's compatible hardware, checks that the
-   image reports `VERSION+<commit>` with no `-dirty`, and writes to
+   image reports `VERSION+<commit>` with no `-dirty` and carries this repository, and
+   writes to
    `artifacts/release/vX.Y.Z/`:
 
    - `openbrewbyweight-X.Y.Z-<hardware>--<machine>-ota.bin`, the OTA image
@@ -70,7 +71,9 @@ number.
 8. Run the same command with `--confirm`. It doesn't build again: it checks that
    the packaged files are complete, unchanged and from this commit, creates the
    annotated `vX.Y.Z` tag on it, pushes the tag, and publishes those files as a
-   beta, which GitHub calls a prerelease.
+   beta, which GitHub calls a prerelease. If it stops halfway, run it again: it goes on
+   when the tag is on this commit and has no release yet. If it says that the tag
+   exists, look for an unfinished draft on the releases page, delete it and run it again.
 9. When the beta has proved itself, make it the finished version:
 
    ```sh
@@ -122,7 +125,9 @@ will have the problem again.
    ```
 
    The images are never built again. Only their names, `online-update.json`,
-   `SHA256SUMS.txt` and the warning in the notes change.
+   `SHA256SUMS.txt` and the warning in the notes change. While it runs, a controller that
+   starts updating to that version may say it was replaced, and another try works. If it
+   stops halfway, run it again.
 
 ## online-update.json
 

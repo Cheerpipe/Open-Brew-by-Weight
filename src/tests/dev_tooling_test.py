@@ -430,10 +430,10 @@ with tempfile.TemporaryDirectory(prefix="ai_temp_release_", dir=ROOT / "temp") a
     def online_update(*args):
         return subprocess.run([online, *map(str, args)], text=True, capture_output=True)
 
-    def write_sums():
-        (files / "SHA256SUMS.txt").write_text("".join(
+    def write_sums(directory):
+        (directory / "SHA256SUMS.txt").write_text("".join(
             f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
-            for p in sorted(files.iterdir()) if p.suffix in (".bin", ".json")))
+            for p in sorted(directory.iterdir()) if p.suffix in (".bin", ".json")))
 
     made = online_update("make", files, "2.9.0", "2027-01-12", changelog)
     assert made.returncode == 0, made
@@ -444,7 +444,7 @@ with tempfile.TemporaryDirectory(prefix="ai_temp_release_", dir=ROOT / "temp") a
         (f"{mini}-r1", True), (f"{mini_r}-r1", True)], document["builds"]
     assert all(b["sha256"] == hashlib.sha256((files / b["file"]).read_bytes()).hexdigest()
                for b in document["builds"])
-    write_sums()
+    write_sums(files)
     commit = "0123456789"
     assert online_update("check", files, "2.9.0", commit, mini, mini_r).returncode == 0
     for args, message in (((("2.9.0", "ffff"), (mini, mini_r)), "not this commit"),
@@ -464,21 +464,40 @@ with tempfile.TemporaryDirectory(prefix="ai_temp_release_", dir=ROOT / "temp") a
     fake = base / "bin/gh"
     fake.write_text("""#!/usr/bin/env bash
 set -euo pipefail
+if [[ -f "$FAKE/fail" && "$*" == *"$(cat "$FAKE/fail")"* ]]; then
+  rm "$FAKE/fail"
+  exit 1
+fi
 case "$1 $2" in
-  "release view") jq -c --arg t "$3" '.[$t]' "$FAKE/state.json" ;;
+  "release view") jq -ce --arg t "$3" '.[$t]' "$FAKE/state.json" ;;
   "release list") jq -r 'to_entries[] | select(.value.isPrerelease | not) | .key' "$FAKE/state.json" ;;
   "release download")
     while [[ $# -gt 0 ]]; do
       case "$1" in --dir) dir="$2" ;; --pattern) cp "$FAKE/files/$2" "$dir/" ;; esac
       shift
     done ;;
-  "release upload") echo "$*" | sed -E 's#/[^ ]*/##g' >>"$FAKE/log"; cp "${@: -1}" "$FAKE/uploaded.json" ;;
+  "release upload") echo "$*" | sed -E 's#/[^ ]*/##g' >>"$FAKE/log"; cp "${@:7}" "$FAKE/files/" ;;
+  "api -X")
+    [[ "$3" == PATCH && -n "$4" ]] || exit 1
+    echo "$*" >>"$FAKE/log"
+    jq --arg url "$4" --arg name "${6#name=}" \
+      '(.[].assets[] | select(.apiUrl == $url)).name = $name' "$FAKE/state.json" >"$FAKE/next"
+    mv "$FAKE/next" "$FAKE/state.json" ;;
   *)
     echo "$*" | sed -E 's#/tmp[^ ]*/|/var[^ ]*/##g' >>"$FAKE/log"
     [[ "$*" != *"--notes-file -"* ]] || cat >"$FAKE/notes" ;;
 esac
 """)
     fake.chmod(0o755)
+    fake_git = base / "bin/git"
+    fake_git.write_text(f"""#!/usr/bin/env bash
+case "$1" in
+  fetch) ;;
+  push) echo "git $*" >>"$FAKE/log" ;;
+  *) exec "{shutil.which('git')}" -c user.name=t -c user.email=t@t "$@" ;;
+esac
+""")
+    fake_git.chmod(0o755)
     repo = base / "repo"
     subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True)
     for path in ("scripts/internal/release", "scripts/internal/online-update",
@@ -490,7 +509,11 @@ esac
     (repo / "scripts/internal/release").write_text(release_text)
     (repo / "scripts/internal/release").chmod(0o755)
     git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
-    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    (repo / "VERSION").write_text("2.9.0\n")
+    (repo / "CHANGELOG.md").write_text(changelog.read_text())
+    (repo / ".gitignore").write_text("artifacts/\n")
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
     subprocess.run([*git, "remote", "add", "origin", "https://github.com/o/r.git"], check=True)
     subprocess.run([*git, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
     subprocess.run([*git, "branch", "-q", "--set-upstream-to=origin/main"], check=True)
@@ -535,18 +558,64 @@ esac
     done, log = release("--withdraw", "2.10.0", "--confirm")
     assert log[1:3] == ["release edit v2.9.0 -R o/r --latest",
                         "release edit v2.10.0 -R o/r --prerelease"], (done, log)
+    # The only finished version has none to give way to, and says so.
+    state(v2_10_0=published(True), v2_9_0=published(False))
+    done, log = release("--withdraw", "2.9.0", "--confirm")
+    assert done.returncode == 1 and not log and "no earlier finished" in done.stderr, (done, log)
+
+    # Publishing sends the packaged files, and goes on after stopping halfway.
+    head = subprocess.run([*git, "rev-parse", "HEAD"], check=True, text=True,
+                          capture_output=True).stdout.strip()
+    package = repo / "artifacts/release/v2.9.0"
+    shutil.copytree(files, package)
+    for path in package.glob("*.identity.json"):
+        path.write_text(path.read_text().replace("2.9.0+0123456", f"2.9.0+{head[:7]}"))
+    assert online_update("make", package, "2.9.0", "2027-01-12", changelog).returncode == 0
+    write_sums(package)
+    (package / "notes.md").write_text("Notes\n")
+    publish = ("--machine", mini, "--machine", mini_r, "--confirm")
+    state(v2_8_2=published(False, False))
+    (base / "fail").write_text("release create")
+    done, log = release(*publish)
+    assert done.returncode != 0 and log == ["git push -q origin refs/tags/v2.9.0"], (done, log)
+    done, log = release(*publish)
+    assert done.returncode == 0 and log[0] == "git push -q origin refs/tags/v2.9.0", (done, log)
+    assert log[1].startswith("release create v2.9.0 -R o/r --verify-tag --prerelease"), log
+    assert all(p.name in log[1] for p in package.iterdir()), log
+    state(v2_9_0=published(True))
+    done, log = release(*publish)
+    assert done.returncode == 1 and not log and "already exists" in done.stderr, (done, log)
+    state(v2_8_2=published(False, False))
+    subprocess.run([*git, "tag", "-f", "v2.9.0", "HEAD^{tree}"], check=True, capture_output=True)
+    done, log = release(*publish)
+    assert done.returncode == 1 and not log and "already exists" in done.stderr, (done, log)
 
     # The Linea Mini loses the mark; the Mini R, whose name starts the same, keeps it.
+    unmarked_files = {p.name: p.read_bytes() for p in files.iterdir()}
     state(v2_9_0=published(True))
     assert release("--mark-tested", mini, "--of", "2.9.0", "--confirm", tested="other")[0].returncode == 1
     done, log = release("--mark-tested", mini, "--of", "2.9.0", "--confirm")
     assert done.returncode == 0, done
     renamed = [line.split("name=")[1].split()[0] for line in log if "PATCH" in line]
     assert renamed == [f"openbrewbyweight-2.9.0-hw--{mini}-ota{end}" for end in (".bin", ".identity.json")], log
-    after = json.loads((base / "uploaded.json").read_text())
+    after = json.loads((files / "online-update.json").read_text())
     assert {b["machine"]: (b["untested"], "UNTESTED" in b["file"]) for b in after["builds"]} == {
         f"{mini}-r1": (False, False), f"{mini_r}-r1": (True, True)}, after
     assert {b["sha256"] for b in after["builds"]} == {b["sha256"] for b in document["builds"]}
+    marked = {p.name: p.read_bytes() for p in files.iterdir() if p.suffix not in (".bin",)}
+    # Wherever it stops, running it again finishes the same change.
+    for step in ("identity.json --silent", "/online-update.json", "--notes-file", "/SHA256SUMS.txt"):
+        for name, data in unmarked_files.items():
+            (files / name).write_bytes(data)
+        state(v2_9_0=published(True))
+        (base / "fail").write_text(step)
+        assert release("--mark-tested", mini, "--of", "2.9.0", "--confirm")[0].returncode != 0, step
+        assert not (base / "fail").exists(), step
+        done, log = release("--mark-tested", mini, "--of", "2.9.0", "--confirm")
+        assert done.returncode == 0, (step, done)
+        assert {p.name: p.read_bytes() for p in files.iterdir() if p.suffix not in (".bin",)} == marked, step
+        names = {a["name"] for a in json.loads((base / "state.json").read_text())["v2.9.0"]["assets"]}
+        assert {b["file"] for b in after["builds"]} <= names, (step, names)
 
 # Parallel-agent hardening: gates must name changed paths outside an explicit
 # scope instead of silently classifying only what was passed.

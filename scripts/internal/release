@@ -104,9 +104,9 @@ case "$action" in
     exit 0
     ;;
   withdraw)
-    previous="$(grep -vxF "$version" <<<"$finished" | sort -V | awk -v v="$version" '
+    previous="$(awk -v v="$version" '
       function key(x, p) { split(x, p, "."); return p[1] * 1e10 + p[2] * 1e5 + p[3] }
-      key($0) < key(v) { last = $0 } END { print last }')"
+      $0 != "" && key($0) < key(v) { last = $0 } END { print last }' <<<"$finished")"
     [[ "$beta" == true || -n "$previous" ]] || {
       echo "there is no earlier finished version to go back to" >&2
       exit 1
@@ -146,14 +146,19 @@ case "$action" in
       echo "Those files of $tag lose UNTESTED. Nothing changed. Re-run with --confirm."
       exit 0
     }
+    # SHA256SUMS.txt goes last: its old names are how another run knows what's left.
+    # gh deletes a file before it sends the new one, so ours stay if it stops.
+    trap 'echo "It stopped halfway: run it again. If $tag lost online-update.json or SHA256SUMS.txt, first upload the one in $out." >&2' EXIT
     while read -r old new; do
       asset="$(jq -r --arg name "$old" '.assets[] | select(.name == $name) | .apiUrl' <<<"$state")"
+      [[ -n "$asset" ]] || continue
       gh api -X PATCH "$asset" -f "name=$new" --silent
     done <<<"$renames"
-    uploads=("$out/SHA256SUMS.txt")
-    [[ "$offered" != true ]] || uploads+=("$out/online-update.json")
-    gh release upload "$tag" -R "$repo" --clobber "${uploads[@]}"
+    [[ "$offered" != true ]] || gh release upload "$tag" -R "$repo" --clobber "$out/online-update.json"
     gh release edit "$tag" -R "$repo" --notes-file "$out/notes.md"
+    gh release upload "$tag" -R "$repo" --clobber "$out/SHA256SUMS.txt"
+    trap - EXIT
+    rm -rf "$out"
     exit 0
     ;;
 esac
@@ -175,10 +180,14 @@ git fetch -q "$remote" "$branch" --tags
   echo "$branch must match $upstream: push it first" >&2
   exit 1
 }
-! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || {
+# Publishing that stopped halfway leaves the tag on this commit without a release:
+# only then does --confirm go on with it.
+tagged="$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || git tag -l "$tag")"
+if [[ -n "$tagged" ]] && { [[ "$confirm" != 1 || "$tagged" != "$head" ]] ||
+  gh release view "$tag" -R "$repo" --json tagName >/dev/null 2>&1; }; then
   echo "$tag already exists" >&2
   exit 1
-}
+fi
 grep -q "^## $version " CHANGELOG.md || {
   echo "CHANGELOG.md has no $version entry" >&2
   exit 1
@@ -188,7 +197,7 @@ out="artifacts/release/$tag"
 if [[ "$confirm" == 1 ]]; then
   # The files people get are the ones already tried, never a new build.
   "$manifest" check "$out" "$version" "$head" "${machines[@]}"
-  git tag -a "$tag" -m "Open Brew by Weight $version" "$head"
+  [[ -n "$tagged" ]] || git tag -a "$tag" -m "Open Brew by Weight $version" "$head"
   git push -q "$remote" "refs/tags/$tag"
   files=("$out"/openbrewbyweight-* "$out/SHA256SUMS.txt")
   [[ ! -f "$out/online-update.json" ]] || files+=("$out/online-update.json")
@@ -224,6 +233,11 @@ for machine in "${machines[@]}"; do
   built="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$identity")"
   [[ "$built" == "$version+${head:0:7}" ]] || {
     echo "$variant reports $built, not a clean $version" >&2
+    exit 1
+  }
+  # Without it that controller would never see another version.
+  grep -aqF "$repo" "$build/openbrewbyweight.bin" || {
+    echo "$variant doesn't carry the repository it updates from, $repo" >&2
     exit 1
   }
   name="$out/openbrewbyweight-$version-$variant"
