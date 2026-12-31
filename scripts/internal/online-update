@@ -13,11 +13,13 @@ from pathlib import Path
 
 NAME = "online-update.json"
 FORMAT = 1
-# The controller reads at most this much (ONLINE_UPDATE_FILE_MAX in the firmware).
+# Versions before 2.9.12 refuse a larger file, more notes or longer ones, and then they
+# can't update. Newer ones read 32 KB (ONLINE_UPDATE_FILE_MAX in the firmware) and offer a
+# version even without its notes.
 MAX_BYTES = 12288
-# Controllers refuse a file with more notes or longer ones, and then they can't update.
 MAX_NOTES = 8
 MAX_NOTES_BYTES = 4096 - 64  # ONLINE_UPDATE_NOTES_CAPACITY, less room to write them
+CUT = "There's more in the full list."
 MAX_NOTE_TITLE = 80
 MAX_NOTE_TEXT = 200
 MARK = "-UNTESTED"
@@ -36,18 +38,28 @@ def plain(text: str) -> str:
     return flat(text.replace("**", ""))
 
 
-def note_bytes(notes: list[dict[str, str]]) -> int:
-    return len(json.dumps(notes, ensure_ascii=False, separators=(",", ":")).encode())
+def compact(value) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
 def shorten(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
 
 
-def changelog_notes(changelog: str, version: str) -> list[dict[str, str]]:
-    """The version's entry, as much of it as controllers can keep.
+def cut(lines: list[str], target: dict, field: str, fits) -> list[str]:
+    """Puts as many lines as fit in a field, says when some are missing, and returns those."""
+    kept = len(lines)
+    target[field] = "\n".join(lines)
+    while not fits() and kept:
+        kept -= 1
+        target[field] = "\n".join([*lines[:kept], CUT])
+    return lines[kept:]
 
-    The first note carries it whole in `body`, one line for each item, heading or
+
+def changelog_notes(changelog: str, version: str) -> tuple[list[dict[str, str]], list[str]]:
+    """The notes of the version's entry, and the lines of the entry they have no room for.
+
+    The first note carries the entry in `body`, one line for each item, heading or
     paragraph. Versions before 2.9.10 ignore that field and list every note, so the
     notes themselves are the title and first sentence of the first items.
     """
@@ -69,18 +81,16 @@ def changelog_notes(changelog: str, version: str) -> list[dict[str, str]]:
              re.split(r"\n\s*\n|\n(?=\s*(?:[-*+] |\d+[.)] |[|>#]))|(?<=\n)(#.*)\n", section[1])
              if (line := flat(part or ""))]
     if not notes:
-        return notes
-    notes[0]["body"] = "\n".join(lines)
-    while note_bytes(notes) > MAX_NOTES_BYTES and lines:
-        lines.pop()
-        notes[0]["body"] = "\n".join([*lines, "There's more in the full list."])
-    if note_bytes(notes) > MAX_NOTES_BYTES:
-        fail(f"the first items of {version} are too long for controllers: shorten them")
-    return notes
+        return notes, []
+    notes[0]["body"] = CUT
+    while len(compact(notes).encode()) > MAX_NOTES_BYTES:
+        longest = max(notes, key=lambda note: len(note["text"]))
+        longest["text"] = shorten(longest["text"], len(longest["text"]) // 2)
+    return notes, cut(lines, notes[0], "body", lambda: len(compact(notes).encode()) <= MAX_NOTES_BYTES)
 
 
 def write(path: Path, document: dict) -> None:
-    data = json.dumps(document, ensure_ascii=False, separators=(",", ":")) + "\n"
+    data = compact(document) + "\n"
     if len(data.encode()) > MAX_BYTES:
         fail(f"{NAME} is {len(data.encode())} bytes and controllers read {MAX_BYTES}")
     path.write_text(data)
@@ -104,9 +114,12 @@ def make(directory: Path, version: str, released: str, changelog: Path) -> None:
     keys = [(b["arch"], b["hardware"], b["machine"]) for b in builds]
     if len(set(keys)) != len(keys):
         fail("two images are for the same board and machine")
-    write(directory / NAME, {
-        "format": FORMAT, "version": version, "released": released,
-        "notes": changelog_notes(changelog.read_text(), version), "builds": builds})
+    notes, rest = changelog_notes(changelog.read_text(), version)
+    document = {"format": FORMAT, "version": version, "released": released, "notes": notes,
+                "builds": builds}
+    if rest:
+        cut(rest, document, "more", lambda: len(compact(document).encode()) < MAX_BYTES)
+    write(directory / NAME, document)
 
 
 def check(directory: Path, version: str, commit: str, machines: list[str]) -> None:

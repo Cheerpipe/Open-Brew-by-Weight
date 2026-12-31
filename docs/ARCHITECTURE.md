@@ -598,8 +598,8 @@ the difference.
   `FW_UPDATE_REPOSITORY` and GitHub's own storage. `./scripts/dev release` sets the
   repository. Any other build has none and reports `supported: false`.
 - **What it accepts.** One build with this board's architecture and both compatibility
-  ids, newer than the running version. The UNTESTED mark and the file's name don't take
-  part. The OTA service then checks the whole file's SHA-256, the image's own checks and
+  ids, newer than the running version. The UNTESTED mark, the file's name and the notes
+  don't take part. The OTA service then checks the whole file's SHA-256, the image's own checks and
   its identity, and the staged image digest must match the published one before commit.
   There's no signature: whoever can publish in the repository can publish a version.
 - **When.** 2 minutes after starting and then every night at a random moment between 2

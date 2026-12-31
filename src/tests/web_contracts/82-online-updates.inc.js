@@ -107,6 +107,15 @@
     await t.ui.open();
     assert.deepEqual([...t.dialog().lastChild.children].slice(2, 8).map((el) => el.tag + ' ' + el.textContent),
         ['p Hello.', 'ul A. News.B', 'p Also', 'p 1. One', 'ul C', 'p > Bye now.']);
+    // A long one goes on in another field, in place of the line that says there's more.
+    t.controller.offer = {...t.offer, notes: [{title: 'Old', text: 'Old.', body: 'Hello.\n- A\nMore on GitHub.'}], more: '- B\nBye.'};
+    await t.ui.open();
+    assert.deepEqual([...t.dialog().lastChild.children].slice(2, 5).map((el) => el.tag + ' ' + el.textContent),
+        ['p Hello.', 'ul AB', 'p Bye.']);
+    t.controller.offer = {...t.offer, notes: [], more: ''};
+    await t.ui.open();
+    assert(t.dialog().lastChild.children[2].textContent.includes('GitHub'), 'without notes, the link to them');
+    assert(t.dialog().textContent.includes('Update now'), 'a version without notes can be installed');
     assert(more.hidden && t.dialog().lastChild.children.at(-1) === more, 'text that fits has no arrow');
     t.controller.offer = t.offer;
     await t.ui.open();

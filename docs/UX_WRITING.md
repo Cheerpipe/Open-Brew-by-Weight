@@ -238,8 +238,8 @@ items in a row begin the same way, rewrite the second.
 2. Write each item as `- **Title.** First sentence.` and add one to three more sentences.
    The Web UI shows the whole entry, but versions before 2.9.10 show only the title and
    the first sentence of eight items. If the story comes first there, people read about a
-   problem and never learn that it's solved. Put every risk among the first items,
-   because a very long entry is cut at the end.
+   problem and never learn that it's solved. Put every risk among the first items, because
+   an entry of more than about 10 KB is cut at the end there. On GitHub it's always whole.
 3. Check the risks one by one against the guide, and name each one in the first sentence of
    its item. A friendly entry that hides one is worse than a dry one.
 4. Write the opening last, in one to three sentences for a small version and a short

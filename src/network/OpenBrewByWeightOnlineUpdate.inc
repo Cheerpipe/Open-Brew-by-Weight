@@ -453,7 +453,7 @@ void OpenBrewByWeightNetwork::onlineUpdateNotice(char (&version)[OTA_VERSION_CAP
 }
 
 esp_err_t OpenBrewByWeightNetwork::sendOnlineUpdate(httpd_req_t *request, const char *httpStatus) {
-  constexpr size_t capacity = ONLINE_UPDATE_NOTES_CAPACITY + 1024;
+  constexpr size_t capacity = ONLINE_UPDATE_NOTES_CAPACITY + ONLINE_UPDATE_MORE_CAPACITY + 1024;
   char *const reply = static_cast<char *>(allocExternal(capacity));
   if (reply == nullptr) return workBufBusy(request);
   const OpenBrewByWeightOta &ota = OpenBrewByWeightOta::instance();
@@ -488,10 +488,10 @@ esp_err_t OpenBrewByWeightNetwork::sendOnlineUpdate(httpd_req_t *request, const 
       written += snprintf(
           reply + written, capacity - written,
           "{\"version\":\"%s\",\"build\":\"%s\",\"beta\":%s,\"untested\":%s,\"size\":%lu,\"released\":\"%s\","
-          "\"image\":\"%.16s\",\"rolledBack\":%s,\"notes\":%s}}",
+          "\"image\":\"%.16s\",\"rolledBack\":%s,\"notes\":%s,\"more\":%s}}",
           offer.version, offer.build, text(offer.beta), text(offer.untested),
           static_cast<unsigned long>(offer.size), offer.released, offer.imageSha256,
-          text(strcmp(offer.imageSha256, ota.rolledBackImage()) == 0), idle ? offer.notes : "[]");
+          text(strcmp(offer.imageSha256, ota.rolledBackImage()) == 0), idle ? offer.notes : "[]", idle ? offer.more : "\"\"");
     }
   }
   const esp_err_t sent = sendJson(request, httpStatus, reply);

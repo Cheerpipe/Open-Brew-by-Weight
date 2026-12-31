@@ -506,7 +506,8 @@ with tempfile.TemporaryDirectory(prefix="ai_temp_release_", dir=ROOT / "temp") a
     notes_of = runpy.run_path(str(online), run_name="packager")["changelog_notes"]
     entry = "## 2.9.0 — x\n\nHello\n**you**.\n\n### More\n{}\nAlso:\n\n1. One\n\n- Last.\n\nBye.\n\n## 2.8.0 — x\n\n- Old.\n"
     item = "- **Item {}.** You see it.\n  [Not](x) this.\n  - Nor this.\n"
-    notes = notes_of(entry.format(item.format(0)), "2.9.0")
+    notes, rest = notes_of(entry.format(item.format(0)), "2.9.0")
+    assert not rest, rest
     assert notes[0].pop("body").split("\n") == [
         "Hello **you**.", "### More", "- **Item 0.** You see it. Not this.", "- Nor this.",
         "Also:", "1. One", "- Last.", "Bye."], notes
@@ -515,17 +516,26 @@ with tempfile.TemporaryDirectory(prefix="ai_temp_release_", dir=ROOT / "temp") a
     for text, body, first in (
             ("Just\na note. For you.\n\nBye.", "Just a note. For you.\nBye.", "Just a note."),
             ("Hi.\n* **A.** One.\n+ B\n\nMid.\n\n1. C\n2. D\n> E", "Hi.\n- **A.** One.\n- B\nMid.\n1. C\n2. D\n> E", "One.")):
-        notes = notes_of(f"## 2.9.0 — x\n\n{text}\n\n## 2.8.0 — x\n", "2.9.0")
+        notes, _ = notes_of(f"## 2.9.0 — x\n\n{text}\n\n## 2.8.0 — x\n", "2.9.0")
         assert (notes[0]["body"], notes[0]["text"]) == (body, first), notes
-    # What doesn't fit is left out by whole lines, because controllers refuse longer notes.
-    notes = notes_of(entry.format("".join(item.format(f"{i} ñ") for i in range(90))), "2.9.0")
-    assert len(notes) == 8 and 3900 < len(json.dumps(notes, ensure_ascii=False, separators=(",", ":")).encode()) <= 4032
-    assert notes[0]["body"].endswith(" this.\nThere's more in the full list."), notes[0]["body"][-90:]
-    try:
-        notes_of("## 2.9.0 — x\n\n" + f"- **{'🎭' * 80}.** {'🎭' * 200}\n" * 8, "2.9.0")
-        raise AssertionError("notes that controllers refuse were packaged")
-    except SystemExit as refused:
-        assert "too long for controllers" in str(refused), refused
+    # What doesn't fit goes on in `more`, by whole lines, and the file says when it's cut.
+    def size(value):
+        return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
+    for items, text, too_long in ((40, "ñ", False), (400, "ñ", False), (1500, "ñ", True),
+                                  (20, "🎭" * 200, True), (9, '"' * 200, False), (2, "word " * 5000, True)):
+        big = "".join(f"- **{text[:80]} {i}.** {text}\n" for i in range(items))
+        notes, rest = notes_of(entry.format(big), "2.9.0")
+        assert len(notes) <= 8 and size(notes) <= 4032, (items, size(notes))
+        assert notes[0]["body"].endswith("There's more in the full list.") == bool(rest)
+        changelog.write_text(entry.format(big))
+        for name in ("SHA256SUMS.txt", "online-update.json"):
+            (files / name).unlink(missing_ok=True)
+        assert online_update("make", files, "2.9.0", "2027-01-12", changelog).returncode == 0, items
+        large = json.loads((files / "online-update.json").read_text())
+        assert (files / "online-update.json").stat().st_size <= 12288 and len(large["builds"]) == 2
+        shown = notes[0]["body"].split("\n")[:-1] + large["more"].split("\n") if rest else notes[0]["body"].split("\n")
+        cut = shown[-1] == "There's more in the full list."
+        assert cut == too_long and (cut or shown[-1] == "Bye."), (items, shown[-2:])
     assert all(b["sha256"] == hashlib.sha256((files / b["file"]).read_bytes()).hexdigest()
                for b in document["builds"])
     write_sums(files)

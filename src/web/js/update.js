@@ -148,10 +148,13 @@ const showRequestError = (e) =>
   ]);
 
 // The version's entry in the changelog, published in English: each line is an item, a
-// heading or a paragraph, and anything else is shown as it was written.
-function entry(body = "") {
-  const shown = [];
-  for (const line of body.split("\n")) {
+// heading or a paragraph, and anything else is shown as it was written. The first note
+// ends by saying that there's more, and `more` takes the place of that line.
+function entry({ notes, more }) {
+  const lines = notes[0]?.body?.split("\n") ?? [],
+    shown = [];
+  if (more) lines.splice(-1, 1, ...more.split("\n"));
+  for (const line of lines) {
     const [, mark, words] = /^(- |#+ )?(.*)$/.exec(line),
       runs = words.split("**").map((run, i) => (i % 2 ? make("b", { textContent: run }) : run));
     if (mark !== "- ") shown.push(make("p", {}, ...(mark ? [make("b", {}, ...runs)] : runs)));
@@ -178,7 +181,7 @@ function showNews() {
       ]),
       "updMeta",
     ),
-    ...entry(offer.notes[0]?.body),
+    ...entry(offer),
     releasesLink(__WEBUI_TEXT__("update.all_changes")),
     ...[
       offer.rolledBack && __WEBUI_TEXT__("update.rolled_back"),

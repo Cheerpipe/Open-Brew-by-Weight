@@ -185,15 +185,35 @@ void testEveryFieldIsChecked() {
        {std::string(""), std::string("<!DOCTYPE html><html></html>"), std::string("null"),
         std::string("[]"), std::string("{}"), good + "x", good.substr(0, good.size() - 1),
         document({Build{}}, "90.1"), document({Build{}}, "90.01.0"), document({Build{}}, "90.1.0", "2"),
-        document({Build{}}, "90.1.0", "\"1\""), document({Build{}}, "90.1.0", "1", "\"x\""),
-        document({Build{}}, "90.1.0", "1", "[\"x\"]"),
-        document({Build{}}, "90.1.0", "1", "[{\"title\":1,\"text\":\"x\"}]"),
-        document({Build{}}, "90.1.0", "1",
-                 "[{\"title\":\"\",\"text\":\"" + std::string(5000, 'x') + "\"}]"),
+        document({Build{}}, "90.1.0", "\"1\""),
         document({Build{}}, "90.1.0", "1",
                  "[{\"title\":\"\",\"text\":\"" + std::string(ONLINE_UPDATE_FILE_MAX, 'x') + "\"}]"),
         std::string(200, '[') + std::string(200, ']')})
     CHECK(parse(bad, release) == OnlineUpdateError::BAD_FILE);
+}
+
+// Nothing in the texts can keep a version from being installed.
+void testNotesNeverStopAnUpdate() {
+  OnlineRelease release;
+  const std::string fine = "[{\"title\":\"\",\"text\":\"x\"}]", big(ONLINE_UPDATE_MORE_CAPACITY, 'x');
+  const auto with = [](const std::string &notes) { return document({Build{}}, "90.1.0", "1", notes); };
+  std::string nine = "[";
+  for (int i = 0; i < 9; ++i) nine += (i ? "," : "") + fine.substr(1, fine.size() - 2);
+  for (const std::string &bad :
+       {std::string("\"x\""), std::string("null"), std::string("[\"x\"]"),
+        std::string("[{\"title\":1,\"text\":\"x\"}]"), nine + "]",
+        "[{\"title\":\"\",\"text\":\"" + std::string(5000, 'x') + "\"}]", "[],\"more\":\"" + big + "\"",
+        std::string("[],\"more\":7")}) {
+    CHECK(parse(with(bad), release) == OnlineUpdateError::NONE);
+    CHECK(release.notesLost && release.size == 100000);
+    CHECK(std::string(release.notes) == "[]" && std::string(release.more) == "\"\"");
+  }
+  // The same text arrives whole when it fits, however it's written.
+  const std::string text = std::string(20000, 'x') + "\\n\\\"\xF0\x9F\x8E\xAD";
+  CHECK(parse(with(fine + ",\"more\":\"" + text + "\""), release) == OnlineUpdateError::NONE);
+  CHECK(!release.notesLost && release.notes == fine && release.more == "\"" + text + "\"");
+  CHECK(parse(with(fine), release) == OnlineUpdateError::NONE);
+  CHECK(!release.notesLost && std::string(release.more) == "\"\"");
 }
 
 std::string list(const std::vector<std::string> &tags) {
@@ -425,6 +445,8 @@ void testCheckFailures() {
   CHECK(error() == OnlineUpdateError::NO_INTERNET);
   file = {200, good, "", -1};  // GitHub may not declare a length.
   CHECK(error() == OnlineUpdateError::NONE);
+  file = {200, document({versioned("90.1.0")}, "90.1.0", "1", "7"), "", -2};
+  CHECK(error() == OnlineUpdateError::NONE && t.github.noted("! 90.1.0 is offered without all its notes"));
   file = {200, good + std::string(1, '\0'), "", -2};
   CHECK(error() == OnlineUpdateError::BAD_FILE);
   file = {200, std::string(ONLINE_UPDATE_FILE_MAX + 1, ' '), "", -2};
@@ -828,6 +850,7 @@ int main() {
   testAddresses();
   testOnlyThisMachine();
   testEveryFieldIsChecked();
+  testNotesNeverStopAnUpdate();
   testTagsAreFoundAcrossPieces();
   testWhichVersionIsOffered();
   testOnlyBetasPublished();

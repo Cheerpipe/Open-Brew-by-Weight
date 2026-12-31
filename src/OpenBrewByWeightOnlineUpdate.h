@@ -16,9 +16,11 @@
 
 namespace openbrewbyweight {
 
-// scripts/internal/online-update refuses to write a larger file.
-constexpr size_t ONLINE_UPDATE_FILE_MAX = 12288;
+// scripts/internal/online-update writes smaller ones while versions before 2.9.12,
+// which read 12 KB, are in use.
+constexpr size_t ONLINE_UPDATE_FILE_MAX = 32768;
 constexpr size_t ONLINE_UPDATE_NOTES_CAPACITY = 4096;
+constexpr size_t ONLINE_UPDATE_MORE_CAPACITY = 24576;
 constexpr size_t ONLINE_UPDATE_NAME_CAPACITY = 160;
 constexpr size_t ONLINE_UPDATE_URL_CAPACITY = 2048;
 constexpr size_t ONLINE_UPDATE_RELEASES_MAX = 512U * 1024U;
@@ -117,16 +119,19 @@ inline bool onlineUpdateUrlAllowed(const char *url, const char *repository) {
 struct OnlineRelease {
   uint32_t packed = 0, size = 0;
   bool untested = false, beta = false;
+  bool notesLost = false;  // some didn't fit or weren't valid
   char version[OTA_VERSION_CAPACITY] = {};
   char build[OTA_VERSION_CAPACITY] = {};
   char released[11] = {};
   char sha256[OTA_SHA256_HEX_CAPACITY] = {};
   char imageSha256[OTA_SHA256_HEX_CAPACITY] = {};
   char file[ONLINE_UPDATE_NAME_CAPACITY] = {};
-  char notes[ONLINE_UPDATE_NOTES_CAPACITY] = {};  // JSON, for the Web UI
+  // JSON for the Web UI: the notes, and a string with the lines that follow them.
+  char notes[ONLINE_UPDATE_NOTES_CAPACITY] = {};
+  char more[ONLINE_UPDATE_MORE_CAPACITY] = {};
 };
 
-// In place: assigning an empty one would put 4 KB on the caller's stack.
+// In place: assigning an empty one would put 28 KB on the caller's stack.
 inline void clearOnlineRelease(OnlineRelease &release) {
   memset(static_cast<void *>(&release), 0, sizeof(release));
 }
@@ -160,6 +165,22 @@ inline bool onlineNotes(const cJSON *notes, char output[ONLINE_UPDATE_NOTES_CAPA
                                  ONLINE_UPDATE_NOTES_CAPACITY, 0) != 0;
 }
 
+// Text only: whatever is wrong with it, the version can still be installed.
+inline void onlineNews(const cJSON *root, OnlineRelease &out) {
+  if (!onlineNotes(cJSON_GetObjectItemCaseSensitive(root, "notes"), out.notes)) {
+    memcpy(out.notes, "[]", sizeof("[]"));
+    out.notesLost = true;
+  }
+  const cJSON *const more = cJSON_GetObjectItemCaseSensitive(root, "more");
+  if (more != nullptr &&
+      (out.notesLost || !cJSON_IsString(more) ||
+       !cJSON_PrintPreallocated(const_cast<cJSON *>(more), out.more, sizeof(out.more), 0))) {
+    out.more[0] = '\0';
+    out.notesLost = true;
+  }
+  if (out.more[0] == '\0') memcpy(out.more, "\"\"", sizeof("\"\""));
+}
+
 inline OnlineUpdateError onlineRelease(const cJSON *root, const OtaImageTag &running,
                                        OnlineRelease &out) {
   const cJSON *const format = cJSON_GetObjectItemCaseSensitive(root, "format");
@@ -167,9 +188,9 @@ inline OnlineUpdateError onlineRelease(const cJSON *root, const OtaImageTag &run
   if (!cJSON_IsNumber(format) || format->valuedouble != 1.0 || !cJSON_IsArray(builds) ||
       !onlineText(root, "version", out.version, sizeof(out.version), "0123456789.") ||
       !parseOnlineVersion(out.version, out.packed) ||
-      !onlineText(root, "released", out.released, sizeof(out.released), "0123456789-") ||
-      !onlineNotes(cJSON_GetObjectItemCaseSensitive(root, "notes"), out.notes))
+      !onlineText(root, "released", out.released, sizeof(out.released), "0123456789-"))
     return OnlineUpdateError::BAD_FILE;
+  onlineNews(root, out);
   const cJSON *build = nullptr, *mine = nullptr;
   cJSON_ArrayForEach(build, builds) {
     char arch[OTA_ARCH_CAPACITY], hardware[OTA_PROFILE_COMPAT_CAPACITY],
@@ -378,6 +399,9 @@ inline OnlineUpdateError onlineFetch(OnlineUpdateLink &link, OnlineUpdateWork &w
     link.note(true, "%s has nothing for %.40s", release.version, request.running.machine);
   else if (error != OnlineUpdateError::NONE)
     link.note(true, "the version file isn't valid, %u bytes", static_cast<unsigned>(used));
+  else if (release.notesLost)
+    link.note(true, "%s is offered without all its notes, %u bytes", release.version,
+              static_cast<unsigned>(used));
   return error;
 }
 
