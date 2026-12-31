@@ -4,6 +4,17 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.7 — 2026-12-31
+
+- **Install a file that doesn't match:** from this version on, you can go back to an older
+  version over Wi-Fi, or try another machine's firmware, at your own risk. An older version
+  can damage your settings, and another machine's firmware may not stop a shot. In the worst
+  case your controller stops working and you have to recover it over USB. Read
+  [what can go wrong](docs/features/ota.md#install-a-file-that-doesnt-match) first. A file
+  for another controller board is still refused.
+- **Every reason at once:** when a file doesn't match your controller, the Web UI lists
+  everything that's different and tells you which file to choose.
+
 ## 2.9.6 — 2026-12-31
 
 - **Clearer messages when a file can't be installed:** the Web UI now says whether the file
