@@ -14,6 +14,7 @@ bool servicePowerManagement(bool physicalEdge = false,
   reportMachinePowerChange(inputs.machinePower, inputs.machineBusy);
   inputs.physicalEdge = physicalEdge;
   inputs.webActive = powerWebActive(now);
+  inputs.updating = powerUpdating.load(std::memory_order_acquire);
   inputs.maintenance = maintenanceLease.active ||
       powerNetworkBusy.load(std::memory_order_acquire) ||
       usbSerialEnableSource != UsbSerialEnableSource::OFF ||

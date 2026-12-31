@@ -41,7 +41,7 @@ namespace {
 const std::string kRepository = "Cheerpipe/Open-Brew-by-Weight";
 const std::string kSite = "https://github.com/" + kRepository + "/releases/";
 const std::string kLatest = kSite + "latest/download/online-update.json";
-const std::string kList = "https://api.github.com/repos/" + kRepository + "/releases?per_page=3";
+const std::string kList = "https://github.com/" + kRepository + "/releases.atom";
 const std::string kStorage = "https://release-assets.githubusercontent.com/";
 const std::string kDigest(64, 'a');
 const std::string kStagedDigest = [] {
@@ -106,6 +106,7 @@ void testAddresses() {
   for (const std::string &bad :
        {std::string(""), "http://github.com/" + kRepository + "/releases/x",
         std::string("https://github.com/someone/else/releases/x"),
+        std::string("https://github.com/someone/else/releases.atom"),
         "https://github.com/" + kRepository + "-evil/releases/x", kSite + "../../../x/y",
         std::string("https://githubusercontent.com/x"),
         std::string("https://evil-githubusercontent.com/x"),
@@ -191,26 +192,29 @@ void testEveryFieldIsChecked() {
 }
 
 std::string list(const std::vector<std::string> &tags) {
-  std::string json = "[";
+  std::string feed = "<feed><id>tag:github.com,2008:https://github.com/" + kRepository +
+                     "/releases</id>";
   for (const std::string &tag : tags)
-    json += "{\"url\":\"u\",\"tag_name\": \"" + tag +
-            "\",\"body\":\"fake \\\"tag_name\\\":\\\"v200.0.0\\\" here\"},";
-  return json + "]";
+    feed += "<entry><id>tag:github.com,2008:Repository/1308835467/" + tag +
+            "</id><link href=\"" + kSite + "tag/" + tag + "\"/><content>"
+            "&lt;id>tag:github.com,2008:Repository/1/v200.0.0&lt;/id></content></entry>";
+  return feed + "</feed>";
 }
 
 void testTagsAreFoundAcrossPieces() {
-  const std::string json = list({"v90.9.0", "v90.10.0", "nightly"});
-  for (size_t piece : {size_t(1), size_t(7), json.size()}) {
+  const std::string feed = list({"v90.9.0", "v90.10.0", "nightly"});
+  for (size_t piece : {size_t(1), size_t(7), feed.size()}) {
     OnlineTagScanner tags;
-    for (size_t at = 0; at < json.size(); at += piece)
-      tags.feed(reinterpret_cast<const uint8_t *>(json.data()) + at,
-                std::min(piece, json.size() - at));
+    for (size_t at = 0; at < feed.size(); at += piece)
+      tags.feed(reinterpret_cast<const uint8_t *>(feed.data()) + at,
+                std::min(piece, feed.size() - at));
     CHECK(tags.releases() == 3 && std::string(tags.version()) == "90.10.0");
     CHECK(tags.highest() == (90U << 24 | 10U << 16));
   }
   OnlineTagScanner none;
-  const std::string bad = "{\"tag_name\":null,\"tag_name\":\"2.9.0\",\"tag_name\":\"v" +
-                          std::string(60, '9') + "\"}";
+  const std::string id = "<id>tag:github.com,2008:Repository/1/";
+  const std::string bad = id + "</id>" + id + "2.9.0</id>" + id + "v" + std::string(60, '9') +
+                          "</id><id><id>tag:github.com,2008:Repository/";
   none.feed(reinterpret_cast<const uint8_t *>(bad.data()), bad.size());
   CHECK(none.highest() == 0);
 }

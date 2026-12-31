@@ -711,7 +711,7 @@ inline void formatLoopGapAudit(const LoopGapAudit &gap, char *output, size_t cap
            gap.core0MissedTicks4ms * 4U, gap.core1MissedTicks4ms * 4U);
   }
   append(output, capacity, used, "; CPU %u MHz, profile %s", gap.cpuMhz,
-         gap.powerProfile <= static_cast<uint8_t>(PowerProfile::MACHINE_ON)
+         gap.powerProfile <= static_cast<uint8_t>(PowerProfile::UPDATING)
              ? powerProfileName(static_cast<PowerProfile>(gap.powerProfile))
              : "unknown");
   append(output, capacity, used, "; phases");

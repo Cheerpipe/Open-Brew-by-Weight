@@ -345,7 +345,7 @@ void testExportLineHoldsTheLongestDetail() {
   LoopGapAudit gap;
   gap.idleMs = gap.delayMs = gap.dispatchMs = gap.core0IdleMs = 65535;
   gap.powerProfile = longestLabel([](uint8_t id) {
-    return id <= static_cast<uint8_t>(PowerProfile::MACHINE_ON)
+    return id <= static_cast<uint8_t>(PowerProfile::UPDATING)
                ? powerProfileName(static_cast<PowerProfile>(id)) : "unknown";
   });
   gap.cpuMhz = 240;

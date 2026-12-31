@@ -13,6 +13,7 @@ inline std::atomic<bool> powerScaleBusy{false};
 // the scale worker, the only owner of Bluetooth sleep, keeps the radio awake.
 inline std::atomic<bool> powerBleClientBusy{false};
 inline std::atomic<bool> powerNetworkBusy{true};
+inline std::atomic<bool> powerUpdating{false};
 inline std::atomic<PowerProfile> powerAppliedProfile{PowerProfile::OFF};
 inline std::atomic<PowerProfile> powerRequestedProfile{PowerProfile::OFF};
 inline std::atomic<int> powerClockError{0};

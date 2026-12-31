@@ -6,18 +6,20 @@ namespace openbrewbyweight {
 
 enum class PowerProfile : uint8_t {
   OFF, IDLE, WAITING, WORKING, MANUAL, COOLDOWN, WEB, MAINTENANCE, SETTLING,
-  MACHINE_ON
+  MACHINE_ON, UPDATING
 };
 
 inline const char *powerProfileName(PowerProfile profile) {
   static const char *const names[] = {
       "off", "idle", "waiting", "working", "manual", "cooldown", "web",
-      "maintenance", "settling", "machine-on"};
+      "maintenance", "settling", "machine-on", "updating"};
   return names[static_cast<uint8_t>(profile)];
 }
 
-// The scale-window profiles reach 160 MHz only with Performance boost on.
+// The scale-window profiles reach 160 MHz only with Performance boost on. An
+// online update always does: GitHub hangs up on a slow secure connection.
 inline int powerMaxMhz(PowerProfile profile, bool boost) {
+  if (profile == PowerProfile::UPDATING) return 160;
   return boost && (profile == PowerProfile::WORKING || profile == PowerProfile::WAITING)
              ? 160 : 80;
 }
@@ -42,6 +44,7 @@ struct PowerInputs {
   bool physicalEdge = false;
   bool webActive = false;
   bool maintenance = false;
+  bool updating = false;  // Checks for or downloads an online update.
 };
 
 // Control owner only. Timers govern energy, never actuation or shot duration.
@@ -79,6 +82,7 @@ class PowerPolicy {
       else if (in.machinePower == MachinePower::ON) desired = PowerProfile::MACHINE_ON;
       else if (cooldown_) desired = PowerProfile::COOLDOWN;
     }
+    if (in.updating && !in.machineBusy) desired = PowerProfile::UPDATING;
     if (desired != PowerProfile::IDLE) idlePending_ = false;
     else {
       if (!idlePending_) {

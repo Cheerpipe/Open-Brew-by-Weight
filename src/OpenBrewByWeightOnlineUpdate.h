@@ -99,7 +99,7 @@ inline bool parseOnlineVersion(const char *text, uint32_t &packed) {
 inline bool onlineUpdateUrlAllowed(const char *url, const char *repository) {
   char prefix[ONLINE_UPDATE_NAME_CAPACITY];
   for (const char *format : {"https://github.com/%s/releases/",
-                             "https://api.github.com/repos/%s/releases?"}) {
+                             "https://github.com/%s/releases.atom"}) {
     const int length = snprintf(prefix, sizeof(prefix), format, repository);
     if (length > 0 && static_cast<size_t>(length) < sizeof(prefix) &&
         strncmp(url, prefix, static_cast<size_t>(length)) == 0)
@@ -216,9 +216,9 @@ inline OnlineUpdateError parseOnlineUpdateFile(const char *text, const OtaImageT
   return error;
 }
 
-// Finds the highest "tag_name":"vX.Y.Z" in GitHub's list of releases as it goes
-// by, because the list is far larger than what's worth keeping. Quotes inside a
-// release's text arrive escaped, so they can't imitate the field.
+// Finds the highest <id>…Repository/123/vX.Y.Z</id> in GitHub's feed of releases as
+// it goes by, because the feed is far larger than what's worth keeping. A "<" inside
+// a release's text arrives escaped, so it can't imitate the field.
 class OnlineTagScanner {
  public:
   void feed(const uint8_t *bytes, size_t length) {
@@ -230,31 +230,28 @@ class OnlineTagScanner {
 
  private:
   void feed(char c) {
-    static constexpr char field[] = "\"tag_name\":";
+    static constexpr char field[] = "<id>tag:github.com,2008:Repository/";
     if (matched_ < sizeof(field) - 1) {
       matched_ = c == field[matched_] ? matched_ + 1 : c == field[0] ? 1 : 0;
-    } else if (!inValue_) {
-      if (c == '"') inValue_ = true;
-      else if (c != ' ') matched_ = 0;
       used_ = 0;
-    } else if (c == '"' || used_ + 1 >= sizeof(value_)) {
+    } else if (c == '/') {
+      used_ = 0;  // the repository's number came first
+    } else if (c == '<' || used_ + 1 >= sizeof(value_)) {
       value_[used_] = '\0';
       uint32_t packed = 0;
-      if (c == '"' && value_[0] == 'v' && parseOnlineVersion(value_ + 1, packed) &&
+      if (c == '<' && value_[0] == 'v' && parseOnlineVersion(value_ + 1, packed) &&
           packed > highest_) {
         highest_ = packed;
         memcpy(version_, value_ + 1, used_);
       }
       ++releases_;
       matched_ = 0;
-      inValue_ = false;
     } else {
       value_[used_++] = c;
     }
   }
 
   size_t matched_ = 0, used_ = 0;
-  bool inValue_ = false;
   uint8_t releases_ = 0;
   uint32_t highest_ = 0;
   char value_[20] = {}, version_[20] = {};
@@ -358,8 +355,7 @@ inline OnlineUpdateError onlineFetch(OnlineUpdateLink &link, OnlineUpdateWork &w
 
 inline OnlineUpdateError onlineNewestTag(OnlineUpdateLink &link, OnlineUpdateWork &work,
                                          const char *repository, OnlineTagScanner &tags) {
-  snprintf(work.url, sizeof(work.url), "https://api.github.com/repos/%s/releases?per_page=%u",
-           repository, static_cast<unsigned>(ONLINE_UPDATE_RECENT_RELEASES));
+  snprintf(work.url, sizeof(work.url), "https://github.com/%s/releases.atom", repository);
   int status = 0;
   const OnlineUpdateError error = onlineOpen(link, work, repository, 0, status);
   if (error != OnlineUpdateError::NONE) return error;

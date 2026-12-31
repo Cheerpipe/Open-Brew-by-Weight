@@ -29,6 +29,7 @@ constexpr uint8_t SCALE_WORKER_TASK_PRIORITY_OFFSET = 1;
 // Telemetry shares the core 0 best-effort priority so CPU and heap sampling
 // keeps running while httpd/network_manager saturate core 0.
 constexpr uint8_t HEALTH_TASK_PRIORITY_OFFSET = 1;
+constexpr uint8_t FW_UPDATE_TASK_PRIORITY_OFFSET = 0;
 
 enum class TaskActivation : uint8_t {
   PERIODIC,
@@ -75,7 +76,7 @@ constexpr TaskScheduleContract TASK_SCHEDULE_CONTRACTS[] = {
     {"ota_worker", 0, 1, 11264, TaskActivation::EVENT_DRIVEN, 0, 0, 0, 30000,
      0, false},
     // Transient: exists only while it checks for or installs an online update.
-    {"fw_update", 0, 1, 11264, TaskActivation::EVENT_DRIVEN, 0, 0, 0, 30000,
+    {"fw_update", 0, FW_UPDATE_TASK_PRIORITY_OFFSET, 11264, TaskActivation::EVENT_DRIVEN, 0, 0, 0, 30000,
      0, false},
 };
 
@@ -84,6 +85,9 @@ constexpr size_t TASK_SCHEDULE_CONTRACT_COUNT =
 
 static_assert(CONTROL_TASK_PRIORITY_OFFSET > SCALE_WORKER_TASK_PRIORITY_OFFSET,
               "control must preempt the scale worker on their shared core");
+static_assert(FW_UPDATE_TASK_PRIORITY_OFFSET == 0,
+              "GitHub's certificates take seconds to verify without a pause: above "
+              "idle that starves core 0's idle task and its watchdog restarts us");
 static_assert(CONTROL_SERVICE_DEADLINE_MS < 200,
               "control deadline must precede health warning threshold");
 static_assert(CONTROL_HOUSEKEEPING_INTERVAL_MS <= CONTROL_SERVICE_DEADLINE_MS,

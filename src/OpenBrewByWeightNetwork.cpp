@@ -24,6 +24,7 @@
 #include "OpenBrewByWeightRecovery.h"
 #include "OpenBrewByWeightResetGuard.h"
 #include "OpenBrewByWeightScheduledRestart.h"
+#include "OpenBrewByWeightScheduling.h"
 #include "OpenBrewByWeightCrashArchive.h"
 #include "OpenBrewByWeightSerialCli.h"
 #include "OpenBrewByWeightScaleWorker.h"

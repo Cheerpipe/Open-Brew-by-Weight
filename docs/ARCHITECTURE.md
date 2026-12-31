@@ -592,7 +592,7 @@ the difference.
 
 - **What it reads.** `online-update.json` of GitHub's latest release, over HTTPS with
   ESP-IDF's certificate bundle. With betas on, it also reads the tags of the 3 newest
-  releases and the file of the highest one. [Releases](RELEASE.md#online-updatejson)
+  releases, from the repository's Atom feed, and the file of the highest one. [Releases](RELEASE.md#online-updatejson)
   describes the file.
 - **Where from.** Only `https`, and only the repository compiled into
   `FW_UPDATE_REPOSITORY` and GitHub's own storage. `./scripts/dev release` sets the
@@ -606,13 +606,18 @@ the difference.
   and 3 AM in the controller's timezone, or UTC without one, retrying a failure once
   after an hour. The check after starting covers a controller that's off at night.
   Nothing is checked until the clock is set. After a crash the first check waits a day,
-  so a fault here can't cause a restart loop. It waits while a shot, a rinse, a cleaning or the drip delay runs, a
-  scale connects, or an update awaits confirmation. A check or install someone asks for
+  so a fault here can't cause a restart loop. It waits while a shot, a rinse, a cleaning
+  or the drip delay runs, a scale connects, or an update awaits confirmation. A check or install someone asks for
   gives a scale that's connecting up to 15 seconds to finish. GitHub redirects each
   download, so a check opens a few short TLS connections, and some more with betas on.
 - **Task.** The transient `fw_update` task exists only while it checks or installs. Its
-  buffers live in PSRAM. Moving the paddle or pressing the button ends it at once, as it
-  ends an upload.
+  buffers live in PSRAM. Moving the paddle or pressing the button cancels it, and the task
+  ends when its current step does. `github.com` uses ECDSA P-384 certificates, which this
+  chip verifies in software, for seconds and without a pause. The task therefore runs at
+  idle priority, so core 0's idle task still feeds its watchdog, and at 160 MHz whatever
+  the power settings, except during a shot. It only uses `github.com` and its storage,
+  because `api.github.com` hangs up on a handshake that takes about 10 seconds. The Web UI
+  log has the time and the CPU speed of each connection.
 - **Interruptions.** A dropped connection resumes with a `Range` request from the last
   verified offset, up to 5 times without progress. When GitHub doesn't answer, or answers
   429 or 5xx, it waits 10 seconds before the next try. Any other unexpected answer ends

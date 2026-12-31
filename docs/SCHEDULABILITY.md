@@ -46,7 +46,7 @@ subscribed nor part of control. Stack values are configured bytes in ESP-IDF.
 | mdns | event-driven (action queue) | n/a | n/a | 1 | freed once in network stop | 4096 | 0 | no |
 | httpd | framework event | n/a | n/a | idle+1 | 2500 ms response workspace; 30000 ms OTA receive only when the worker cannot start | 11264 | 0 | no |
 | ota_worker | transient, while OTA requests are queued | n/a | n/a | idle+1 | 30000 ms OTA receive budget | 11264 | 0 | no |
-| fw_update | transient, while it checks or installs an online update | n/a | n/a | idle+1 | 15000 ms connection | 11264 | 0 | no |
+| fw_update | transient, while it checks or installs an online update | n/a | n/a | idle, because verifying GitHub's certificates takes seconds without a pause and core 0's idle task must keep running | 30000 ms connection and answer | 11264 | 0 | no |
 | webhook | event-driven | n/a | n/a | idle | 1800 ms HTTP | 4608 | 0 | no |
 | lm_cloud | event-driven | n/a | n/a | idle | 10000 ms per HTTPS request | 8192 | 0 | no |
 | websocket_task | SDK transport events | n/a | n/a | 1 | 10000 ms network timeout | 6144 | 0 | no |

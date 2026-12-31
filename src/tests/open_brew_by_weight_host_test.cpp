@@ -99,6 +99,7 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   powerPolicy = PowerPolicy{};
   powerWebUntilMs.store(0);
   powerNetworkBusy.store(false);
+  powerUpdating.store(false);
   powerScaleBusy.store(false);
   powerClockError.store(0);
   powerBleError.store(0);
@@ -19222,6 +19223,7 @@ void f14_relay_timer_initialization_rolls_back_partial_handles() {
 void f13_schedule_contract_and_snapshot_evidence_are_explicit() {
   CHECK(TASK_SCHEDULE_CONTRACT_COUNT == 11);
   CHECK(strcmp(TASK_SCHEDULE_CONTRACTS[10].name, "fw_update") == 0);
+  CHECK(TASK_SCHEDULE_CONTRACTS[10].priorityOffset == 0);
   CHECK(strcmp(TASK_SCHEDULE_CONTRACTS[9].name, "ota_worker") == 0);
   CHECK(TASK_SCHEDULE_CONTRACTS[9].configuredStackBytes ==
         TASK_SCHEDULE_CONTRACTS[5].configuredStackBytes);

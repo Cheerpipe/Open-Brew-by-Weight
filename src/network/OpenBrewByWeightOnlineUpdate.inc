@@ -7,6 +7,8 @@ namespace openbrewbyweight {
 namespace {
 
 constexpr uint32_t ONLINE_UPDATE_CONNECT_MS = 15000;
+// Verifying GitHub's certificates takes most of it.
+constexpr uint32_t ONLINE_UPDATE_ANSWER_MS = 30000;
 constexpr int ONLINE_UPDATE_POLL_MS = 1000;
 // Above SPIRAM_MALLOC_ALWAYSINTERNAL (2048): the client's buffers land in PSRAM.
 constexpr int ONLINE_UPDATE_CLIENT_BUFFER = 4096;
@@ -42,7 +44,7 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
     // A short gap in the Wi-Fi or a scale being found doesn't end the download.
     const uint32_t waitingAtMs = millis();
     while (!mayConnect()) {
-      if (!waiting(waitingAtMs)) return 0;
+      if (!waiting(waitingAtMs, ONLINE_UPDATE_CONNECT_MS)) return 0;
       rest();
     }
     esp_http_client_config_t config{};
@@ -68,14 +70,23 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
     const uint32_t startedAtMs = millis();
     esp_err_t opened;
     while ((opened = esp_http_client_open(client_, 0)) == ESP_ERR_HTTP_EAGAIN &&
-           waiting(startedAtMs))
+           waiting(startedAtMs, ONLINE_UPDATE_ANSWER_MS))
       vTaskDelay(pdMS_TO_TICKS(10));
+    const uint32_t connectedMs = millis() - startedAtMs;
     int64_t headers = ESP_FAIL;
     if (opened == ESP_OK)
       while ((headers = esp_http_client_fetch_headers(client_)) == -ESP_ERR_HTTP_EAGAIN &&
-             waiting(startedAtMs)) {
+             waiting(startedAtMs, ONLINE_UPDATE_ANSWER_MS)) {
       }
-    if (headers >= 0) return esp_http_client_get_status_code(client_);
+    if (headers >= 0) {
+      const int status = esp_http_client_get_status_code(client_);
+      serialTraceCategoryf(LogLevel::DEBUG, DebugCategory::UPDATE,
+                           "Online update: http=%d connected in %lu ms, answered in %lu ms, "
+                           "CPU %lu MHz", status, static_cast<unsigned long>(connectedMs),
+                           static_cast<unsigned long>(millis() - startedAtMs),
+                           static_cast<unsigned long>(cpuFrequencyMhz()));
+      return status;
+    }
     if (stop() == OnlineUpdateError::NONE) {
       int tlsError = 0, tlsFlags = 0;
       const int socketErrno = esp_http_client_get_errno(client_);
@@ -131,8 +142,8 @@ class OnlineUpdateHttp final : public OnlineUpdateLink {
 
  private:
   bool mayConnect() const { return network_.stationOnline() && !outboundScaleInhibited(); }
-  bool waiting(uint32_t sinceMs) {
-    return stop() == OnlineUpdateError::NONE && millis() - sinceMs < ONLINE_UPDATE_CONNECT_MS;
+  bool waiting(uint32_t sinceMs, uint32_t limitMs) {
+    return stop() == OnlineUpdateError::NONE && millis() - sinceMs < limitMs;
   }
 
   static esp_err_t httpEvent(esp_http_client_event_t *event) {
@@ -181,6 +192,7 @@ static void noteOnlineCheck(OnlineUpdateError error, bool ok, const char *timezo
 // other failure does.
 bool OpenBrewByWeightNetwork::startOnlineUpdate(const char *version, bool automatic) {
   if (onlineUpdateRunning_.exchange(true)) return false;
+  powerUpdating.store(true, std::memory_order_release);
   onlineUpdateCancel_.store(false, std::memory_order_release);
   {
     TaskLockGuard lock(dataMux_);
@@ -193,7 +205,8 @@ bool OpenBrewByWeightNetwork::startOnlineUpdate(const char *version, bool automa
     copyCString(g_online.requested, sizeof(g_online.requested), version);
   }
   if (xTaskCreatePinnedToCore(onlineUpdateTask, "fw_update", HTTP_SERVER_TASK_STACK_SIZE, this,
-                              tskIDLE_PRIORITY + 1, nullptr, 0) == pdPASS)
+                              tskIDLE_PRIORITY + FW_UPDATE_TASK_PRIORITY_OFFSET, nullptr,
+                              0) == pdPASS)
     return true;
   serialTraceCategory(LogLevel::WARNING, DebugCategory::UPDATE,
                       "Online update: not enough memory to start");
@@ -203,6 +216,7 @@ bool OpenBrewByWeightNetwork::startOnlineUpdate(const char *version, bool automa
     if (version[0] != '\0') g_online.installError = OnlineUpdateError::FAILED;
     else noteOnlineCheck(OnlineUpdateError::FAILED, false, settings_.runtime.timezoneId);
   }
+  powerUpdating.store(false, std::memory_order_release);
   onlineUpdateRunning_.store(false);
   return true;
 }
@@ -210,6 +224,7 @@ bool OpenBrewByWeightNetwork::startOnlineUpdate(const char *version, bool automa
 void OpenBrewByWeightNetwork::onlineUpdateTask(void *context) {
   OpenBrewByWeightNetwork &self = *static_cast<OpenBrewByWeightNetwork *>(context);
   self.runOnlineUpdate();
+  powerUpdating.store(false, std::memory_order_release);
   self.onlineUpdateRunning_.store(false);
   vTaskDelete(nullptr);
 }

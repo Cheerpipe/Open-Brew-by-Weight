@@ -53,10 +53,11 @@ setting, and the existing persistence worker retries it.
 | on | off | 40–80 MHz after 1 s of stable idle, Bluetooth controller modem sleep | Fixed 80 MHz, Bluetooth awake | Fixed 80 MHz |
 | off | on | Fixed 80 MHz, Bluetooth awake | Fixed 160 MHz, Bluetooth awake | Fixed 80 MHz |
 
-AP provisioning, STA reconnect, OTA and other maintenance, and the USB console
+Looking for an online update, or downloading it, always runs at a fixed 160 MHz unless a
+shot is running. AP provisioning, STA reconnect, OTA and other maintenance, and the USB console
 keep at least 80 MHz with every combination. The saved Wi-Fi sleep preference
 and BLE scan mode apply unchanged in every row. A scale window that overlaps a
-shot uses the scale column; the highest current demand wins.
+shot uses the scale column. The highest current demand wins.
 
 Forty MHz is an eligible minimum: radio drivers can hold the CPU at 80 MHz.
 The Admin status shows the instantaneous CPU clock and configured range, not

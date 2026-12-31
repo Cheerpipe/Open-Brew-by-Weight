@@ -93,6 +93,22 @@ int main() {
   assert(powerMinMhz(PowerProfile::WAITING, false) == 80);
   assert(powerMaxMhz(PowerProfile::WORKING, false) == 80);
   assert(powerMaxMhz(PowerProfile::MACHINE_ON, true) == 80);
+  // An online update runs at 160 MHz whatever the settings, never during a shot.
+  for (const bool on : {false, true}) {
+    PowerPolicy update;
+    PowerInputs online;
+    online.idleSaving = online.performanceBoost = on;
+    online.updating = true;
+    assert(update.update(0, online) == PowerProfile::UPDATING);
+    assert(powerMinMhz(PowerProfile::UPDATING, on) == 160);
+    assert(powerMaxMhz(PowerProfile::UPDATING, on) == 160);
+    online.scaleBusy = true;
+    assert(update.update(1, online) == PowerProfile::UPDATING);
+    online.machineBusy = true;
+    assert(update.update(2, online) == (on ? PowerProfile::WORKING : PowerProfile::OFF));
+    online.machineBusy = online.scaleBusy = online.updating = false;
+    assert(update.update(3, online) != PowerProfile::UPDATING);
+  }
   policy = PowerPolicy{};
   in = PowerInputs{};
   in.idleSaving = true;  // Idle saving alone: 40 MHz idle, 80 MHz scale window.
