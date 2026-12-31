@@ -322,10 +322,10 @@ friend what's new: relaxed, proud, honest and a little playful.
   story or a contributor: include one only if the owner told you about it.
 - **Title each item with what people can do or enjoy.** Use two to eight words and end with
   a period: "Go back to an older version."
-- **Give the news in the first sentence, and any risk with it.** The Web UI shows only the
-  opening and each item's title and first sentence, so they have to make sense alone.
-- **Put first what people need before they update.** With more than seven items the Web UI
-  shows six and says how many are left, so every risk goes among the first six.
+- **Give the news in the first sentence, and any risk with it.** Versions before
+  2.9.10 show only each item's title and first sentence, so they have to make sense alone.
+- **Put first what people need before they update.** Those versions show eight items, and
+  newer ones cut a very long entry at the end, so every risk goes among the first items.
 - **Then tell the story.** In one to three more sentences, say what was awkward until now,
   when they'll notice the change, or where to find it.
 - **Show a real moment.** "When you reach for the cup a little early" says more than "if the

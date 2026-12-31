@@ -77,7 +77,7 @@ struct Build {
 
 std::string document(const std::vector<Build> &builds, const std::string &version = "90.1.0",
                      const std::string &format = "1",
-                     const std::string &notes = "[{\"title\":\"\",\"text\":\"Faster.\"}]") {
+                     const std::string &notes = "[{\"title\":\"\",\"text\":\"Faster.\",\"body\":\"Hi.\"}]") {
   std::string json = "{\"format\":" + format + ",\"version\":\"" + version +
                      "\",\"released\":\"2027-01-05\",\"notes\":" + notes + ",\"builds\":[";
   for (size_t i = 0; i < builds.size(); ++i) json += (i ? "," : "") + builds[i].json();
@@ -140,7 +140,9 @@ void testOnlyThisMachine() {
     CHECK(parse(document(builds), release, controller("90.0.0", machine)) == OnlineUpdateError::NONE);
     CHECK(release.file == std::string("openbrewbyweight-") + machine + "-UNTESTED-ota.bin");
     CHECK(release.untested && release.size == 100000 && release.packed == (90U << 24 | 1U << 16));
-    CHECK(std::string(release.notes) == "[{\"title\":\"\",\"text\":\"Faster.\"}]");
+    // Whole: the Web UI reads the version's entry from another field.
+  CHECK(std::string(release.notes) ==
+        "[{\"title\":\"\",\"text\":\"Faster.\",\"body\":\"Hi.\"}]");
   }
   CHECK(parse(document(builds), release, controller("90.0.0", "la-marzocco")) ==
         OnlineUpdateError::NO_BUILD);

@@ -153,13 +153,13 @@ exists. It's one line of JSON, up to 12 KiB:
 | `format` | `1`. A controller ignores a file with another number |
 | `version` | `X.Y.Z` |
 | `released` | The day it was packaged, `YYYY-MM-DD` |
-| `notes` | Up to eight entries with a `title` and a `text`, from the version's entry in `CHANGELOG.md`. The opening comes first, without a title and up to 400 characters. Each item gives its bold start and its first sentence. With more than seven items, the first six are followed by one without a title that says how many are left |
+| `notes` | Up to eight entries with a `title` and a `text`, the bold start and the first sentence of each item of the version in `CHANGELOG.md`. The first one also has a `body` with the whole entry, one line for each item, heading or paragraph. All of them take 4 KB at most, so a very long `body` leaves out its last lines and says so |
 | `builds` | One entry for each image: `arch`, `hardware` and `machine` as the image declares them, `build` with its `X.Y.Z+<commit>`, `size`, the file's `sha256`, the `imageSha256` that ESP-IDF reports for it, `file`, and `untested` |
 
-People read those notes in the Web UI before they update, so write the first
-sentence of each CHANGELOG item to stand on its own. Eight is a hard limit, because
-a controller refuses a file with more notes and then can't update. Versions before
-2.9.10 show the entries without a title as items of the list.
+People read `body` in the Web UI before they update. Versions before 2.9.10 list the
+notes instead, so write the first sentence of each CHANGELOG item to stand on its own.
+Eight notes and 4 KB are hard limits, because a controller refuses a file that goes over
+them and then can't update.
 
 A version that changes the partition table, the bootloader settings or a
 compatibility revision needs a USB installation. The command then says so and leaves

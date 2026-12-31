@@ -40,7 +40,7 @@
     const timers = [], asked = [], toasts = [], flashes = [], restarts = [], resized = [];
     const machine = {configMutable: true, adminUnlocked: true, update: {}};
     const offer = {version: '2.10.0', build: '2.10.0+abcdef01', beta: false, untested: false, size: 1000,
-      released: '2027-01-12', image: 'ab'.repeat(8), rolledBack: false, notes: [{title: 'Better stops', text: 'Shots stop <b>closer</b>.'}]};
+      released: '2027-01-12', image: 'ab'.repeat(8), rolledBack: false, notes: [{title: 'Old', text: 'Old.', body: '- **Better stops.** Shots stop <b>closer</b>.'}]};
     const controller = {supported: true, job: 'idle', receivedBytes: 0, expectedBytes: 0, checkedAtUtcSec: 1700000000,
       checkError: '', installError: '', runningBeta: false, includeBeta: false, restartNeeded: false, offer};
     let answer = () => {};
@@ -101,13 +101,12 @@
     assert(t.dialog().scrollTop === 700 && more.hidden);
     Object.assign(t.dialog(), {scrollHeight: 600, scrollTop: 0});
 
-    // The opening comes before the list, and how many changes are left after it.
-    t.controller.offer = {...t.offer, notes: [{title: '', text: 'Hello.'}, ...t.offer.notes, {title: '', text: '24 more.'}]};
+    // The whole entry shows as it was written, and what isn't known shows as text.
+    t.controller.offer = {...t.offer, notes: [{title: 'Old', text: 'Old.', body: ['Hello.', '- **A.** News.', '- B',
+      '## Also', '1. One', '- C', '> Bye **now**.'].join('\n')}]};
     await t.ui.open();
-    const at = (match) => t.dialog().lastChild.children.findIndex(match);
-    const [opening, list, rest] = [at((el) => el.textContent === 'Hello.'), at((el) => el.tag === 'ul'), at((el) => el.textContent === '24 more.')];
-    assert(opening > 0 && opening < list && list < rest, 'the paragraphs surround the list');
-    assert.equal(t.dialog().lastChild.children[list].children.length, 1, 'a paragraph is no item of the list');
+    assert.deepEqual([...t.dialog().lastChild.children].slice(2, 8).map((el) => el.tag + ' ' + el.textContent),
+        ['p Hello.', 'ul A. News.B', 'p Also', 'p 1. One', 'ul C', 'p > Bye now.']);
     assert(more.hidden && t.dialog().lastChild.children.at(-1) === more, 'text that fits has no arrow');
     t.controller.offer = t.offer;
     await t.ui.open();

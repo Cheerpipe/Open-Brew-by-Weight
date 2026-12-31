@@ -147,9 +147,21 @@ const showRequestError = (e) =>
     R.formatCommandError(__WEBUI_TEXT__("update.request_failed"), e),
   ]);
 
-// The notes are published in English. One without a title is a paragraph: the
-// version's opening, before the list, or how many changes are left, after it.
-const paragraphs = (notes) => notes.filter((note) => !note.title).map((note) => text(note.text));
+// The version's entry in the changelog, published in English: each line is an item, a
+// heading or a paragraph, and anything else is shown as it was written.
+function entry(body = "") {
+  const shown = [];
+  for (const line of body.split("\n")) {
+    const [, mark, words] = /^(- |#+ )?(.*)$/.exec(line),
+      runs = words.split("**").map((run, i) => (i % 2 ? make("b", { textContent: run }) : run));
+    if (mark !== "- ") shown.push(make("p", {}, ...(mark ? [make("b", {}, ...runs)] : runs)));
+    else {
+      if (shown.at(-1)?.className !== "updNotes") shown.push(make("ul", { className: "updNotes" }));
+      shown.at(-1).append(make("li", {}, ...runs));
+    }
+  }
+  return shown;
+}
 function showNews() {
   const offer = (shown = latest.offer),
     install = button(__WEBUI_TEXT__("update.update_now"), begin, "btnInvert"),
@@ -166,17 +178,7 @@ function showNews() {
       ]),
       "updMeta",
     ),
-    ...paragraphs(offer.notes.slice(0, 1)),
-    make(
-      "ul",
-      { className: "updNotes" },
-      ...offer.notes
-        .filter((note) => note.title)
-        .map((note) =>
-          make("li", {}, make("b", { textContent: note.title + "." }), " " + note.text),
-        ),
-    ),
-    ...paragraphs(offer.notes.slice(1)),
+    ...entry(offer.notes[0]?.body),
     releasesLink(__WEBUI_TEXT__("update.all_changes")),
     ...[
       offer.rolledBack && __WEBUI_TEXT__("update.rolled_back"),

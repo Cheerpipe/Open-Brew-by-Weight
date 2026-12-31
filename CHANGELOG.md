@@ -7,19 +7,16 @@ Web UI footer.
 ## 2.9.10 — 2026-12-31
 
 Each version now opens with a few words like these, and so far the Web UI left them on
-GitHub. That was a little rude of us. From the next version on, you'll read them before you
-update, and a long list will tell you when there's more. The window where you update still
-comes from the version you have, so it can't show off just yet. 👋
+GitHub. That was a little rude of us. From the next version on, you'll read everything we
+write before you update. The window where you update still comes from the version you have,
+so it can't show off just yet. 👋
 
-- **Read the welcome too.** You now see how each version begins, right above the list of
-  changes. It's where we tell you what a version is about, so you can decide whether
-  it's for you.
+- **Read the whole story.** You now see everything we tell you about a new version, not only
+  the first sentence of each change. You no longer have to open GitHub to find out why
+  something changed.
 - **See when there's more below.** If the notes don't fit on your screen, the text now fades
   out and an arrow takes you down. It leaves when you reach the buttons. No more guessing
   whether you've read it all.
-- **Know how many changes are left.** For a big version, you now see the first six
-  changes and how many more there are. Until now the list stopped at eight without a word.
-  The rest is one tap away on GitHub.
 - **Everything else stays the same.** Your coffee, your presets and your settings don't
   change, and there's nothing to set up.
 

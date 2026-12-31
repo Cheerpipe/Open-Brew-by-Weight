@@ -15,9 +15,9 @@ NAME = "online-update.json"
 FORMAT = 1
 # The controller reads at most this much (ONLINE_UPDATE_FILE_MAX in the firmware).
 MAX_BYTES = 12288
-# Controllers refuse a file with more notes, and then they can't update.
+# Controllers refuse a file with more notes or longer ones, and then they can't update.
 MAX_NOTES = 8
-MAX_OPENING = 400
+MAX_NOTES_BYTES = 4096 - 64  # ONLINE_UPDATE_NOTES_CAPACITY, less room to write them
 MAX_NOTE_TITLE = 80
 MAX_NOTE_TEXT = 200
 MARK = "-UNTESTED"
@@ -27,9 +27,17 @@ def fail(message: str) -> None:
     raise SystemExit(f"online-update: {message}")
 
 
-def plain(text: str) -> str:
+def flat(text: str) -> str:
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
-    return re.sub(r"\s+", " ", text.replace("**", "").replace("`", "")).strip()
+    return re.sub(r"\s+", " ", text.replace("`", "")).strip()
+
+
+def plain(text: str) -> str:
+    return flat(text.replace("**", ""))
+
+
+def note_bytes(notes: list[dict[str, str]]) -> int:
+    return len(json.dumps(notes, ensure_ascii=False, separators=(",", ":")).encode())
 
 
 def shorten(text: str, limit: int) -> str:
@@ -37,29 +45,36 @@ def shorten(text: str, limit: int) -> str:
 
 
 def changelog_notes(changelog: str, version: str) -> list[dict[str, str]]:
-    """The version's opening, and the title and first sentence of its first items.
+    """The version's entry, as much of it as controllers can keep.
 
-    A note without a title is a paragraph: the opening, or how many items are left.
+    The first note carries it whole in `body`, one line for each item, heading or
+    paragraph. Versions before 2.9.10 ignore that field and list every note, so the
+    notes themselves are the title and first sentence of the first items.
     """
     section = re.search(rf"^## {re.escape(version)} .*?$(.*?)(?=^## |\Z)", changelog, re.M | re.S)
     if not section:
         fail(f"CHANGELOG.md has no {version} entry")
-    opening, *entries = re.split(r"^- ", section[1], flags=re.M)
-    lead = [{"title": "", "text": shorten(plain(opening), MAX_OPENING)}] if plain(opening) else []
     notes = []
-    for entry in entries:
-        entry = re.split(r"^\s+- ", entry, flags=re.M)[0]
+    # A version without a list still needs a note to carry its text.
+    for entry in re.split(r"^[-*+] ", section[1], flags=re.M)[1:] or section[1].split("\n\n")[1:2]:
+        entry = re.split(r"^\s+[-*+] ", entry, flags=re.M)[0]
         # The Web UI puts its own colon after the title.
         bold = re.match(r"\*\*(.+?)[.:]\*\*\s+(.*)", entry, re.S)
         title, text = map(plain, bold.groups() if bold else ("", entry))
         sentence = re.match(r".+?[.!?](?= |$)", text)
         notes.append({"title": shorten(title, MAX_NOTE_TITLE),
                       "text": shorten(sentence[0] if sentence else text, MAX_NOTE_TEXT)})
-    room = MAX_NOTES - len(lead)
-    if len(notes) > room:
-        notes[room - 1:] = [{"title": "", "text":
-                             f"There are {len(notes) - room + 1} more changes in the full list."}]
-    return lead + notes
+    notes = notes[:MAX_NOTES]
+    lines = [re.sub(r"^[*+] ", "- ", line) for part in
+             re.split(r"\n\s*\n|\n(?=\s*(?:[-*+] |\d+[.)] |[|>#]))|(?<=\n)(#.*)\n", section[1])
+             if (line := flat(part or ""))]
+    if not notes:
+        return notes
+    notes[0]["body"] = "\n".join(lines)
+    while note_bytes(notes) > MAX_NOTES_BYTES and lines:
+        lines.pop()
+        notes[0]["body"] = "\n".join([*lines, "There's more in the full list."])
+    return notes
 
 
 def write(path: Path, document: dict) -> None:

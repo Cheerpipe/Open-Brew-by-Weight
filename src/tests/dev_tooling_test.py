@@ -118,7 +118,6 @@ for old, new, why in (
         ("The rest works as before.", "Other files are refused.", "sounds hostile"),
         ("It's off at first.", "You must turn it on.", "sounds hostile"),
         ("The rest works as before.", "Great; really.", "semicolon"),
-        ("Pick a preset and enjoy it.", "Pick a preset and enjoy it. " * 15, "opening of more than 400"),
         ("easier. Pick a preset and enjoy it.", "easier! Enjoy it!", "exclamation")):
     assert old in welcoming
     found = changelog_check["entry_problems"](welcoming.replace(old, new))
@@ -496,22 +495,32 @@ with tempfile.TemporaryDirectory(prefix="ai_temp_release_", dir=ROOT / "temp") a
     made = online_update("make", files, "2.9.0", "2027-01-12", changelog)
     assert made.returncode == 0, made
     document = json.loads((files / "online-update.json").read_text())
+    assert document["notes"][0].pop("body").startswith("- **New thing.** It's here now: look. More text.\n- A detail.")
     assert document["notes"] == [{"title": "New thing", "text": "It's here now: look."},
                                  {"title": "Old", "text": "it's fine."},
                                  {"title": "", "text": "Second, plain."}], document["notes"]
     assert [(b["machine"], b["untested"]) for b in document["builds"]] == [
         (f"{mini}-r1", True), (f"{mini_r}-r1", True)], document["builds"]
-    # The opening goes first. Controllers take eight notes, so a long list ends by
-    # saying how many are left.
-    packager = runpy.run_path(str(online), run_name="packager")
-    assert packager["MAX_OPENING"] == changelog_check["OPENING_MAX"]
-    for items, listed, left in ((2, 2, None), (7, 7, None), (8, 6, 2), (30, 6, 24)):
-        notes = packager["changelog_notes"]("## 2.9.0 — x\n\nHello\nyou.\n\n" + "".join(
-            f"- **Item {i}.** You see it. Not this.\n" for i in range(items)), "2.9.0")
-        assert notes.pop(0) == {"title": "", "text": "Hello you."}
-        if left:
-            assert notes.pop() == {"title": "", "text": f"There are {left} more changes in the full list."}
-        assert notes == [{"title": f"Item {i}", "text": "You see it."} for i in range(listed)], (items, notes)
+    # The first note carries the whole entry, whatever it's made of. Older versions ignore
+    # that field and list the notes, eight at most.
+    notes_of = runpy.run_path(str(online), run_name="packager")["changelog_notes"]
+    entry = "## 2.9.0 — x\n\nHello\n**you**.\n\n### More\n{}\nAlso:\n\n1. One\n\n- Last.\n\nBye.\n\n## 2.8.0 — x\n\n- Old.\n"
+    item = "- **Item {}.** You see it.\n  [Not](x) this.\n  - Nor this.\n"
+    notes = notes_of(entry.format(item.format(0)), "2.9.0")
+    assert notes[0].pop("body").split("\n") == [
+        "Hello **you**.", "### More", "- **Item 0.** You see it. Not this.", "- Nor this.",
+        "Also:", "1. One", "- Last.", "Bye."], notes
+    assert notes == [{"title": "Item 0", "text": "You see it."}, {"title": "", "text": "Last."}], notes
+    # No structure is taken for granted: only text, other bullets, numbers and quotes.
+    for text, body, first in (
+            ("Just\na note. For you.\n\nBye.", "Just a note. For you.\nBye.", "Just a note."),
+            ("Hi.\n* **A.** One.\n+ B\n\nMid.\n\n1. C\n2. D\n> E", "Hi.\n- **A.** One.\n- B\nMid.\n1. C\n2. D\n> E", "One.")):
+        notes = notes_of(f"## 2.9.0 — x\n\n{text}\n\n## 2.8.0 — x\n", "2.9.0")
+        assert (notes[0]["body"], notes[0]["text"]) == (body, first), notes
+    # What doesn't fit is left out by whole lines, because controllers refuse longer notes.
+    notes = notes_of(entry.format("".join(item.format(f"{i} ñ") for i in range(90))), "2.9.0")
+    assert len(notes) == 8 and 3900 < len(json.dumps(notes, ensure_ascii=False, separators=(",", ":")).encode()) <= 4032
+    assert notes[0]["body"].endswith(" this.\nThere's more in the full list."), notes[0]["body"][-90:]
     assert all(b["sha256"] == hashlib.sha256((files / b["file"]).read_bytes()).hexdigest()
                for b in document["builds"])
     write_sums(files)
