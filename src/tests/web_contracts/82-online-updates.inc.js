@@ -390,7 +390,7 @@
       'the schedule sees every tick, also with the setting off');
   // No connection starts while a scale is being found, not even after waiting.
   const link = firmware.slice(firmware.indexOf('class OnlineUpdateHttp'), firmware.indexOf('OpenBrewByWeightNetwork::stationOnline('));
-  assert(/while \(!mayConnect\(\)\) \{\s*if \(!waiting\(waitingAtMs\)\) return 0;/.test(link) &&
+  assert(/while \(!mayConnect\(\)\) \{\s*if \(!waiting\(waitingAtMs, ONLINE_UPDATE_CONNECT_MS\)\) return 0;/.test(link) &&
       /mayConnect\(\) const \{ return network_\.stationOnline\(\) && !outboundScaleInhibited\(\); \}/.test(link));
   // Every wait of an install asks stop(), which keeps the machine's Bluetooth quiet.
   assert(/stop\(\) override \{\s*if \(install_\) outboundFirmwareUpdateAtMs\.store\(millis\(\)/.test(link));
@@ -398,6 +398,12 @@
   const begin = method('startOnlineUpdate');
   assert.equal(begin.split('return false;').length, 2);
   assert(begin.includes('exchange(true)) return false;') && begin.includes('OnlineUpdateError::FAILED'));
+  // Verifying GitHub's certificates must leave core 0's idle task its turns, and the
+  // faster CPU clock ends with the task, also when the task can't start.
+  assert(begin.includes('tskIDLE_PRIORITY + FW_UPDATE_TASK_PRIORITY_OFFSET'));
+  assert.equal(firmware.split('powerUpdating.store(true').length, 2);
+  assert(/^[\s\S]*powerUpdating\.store\(true[\s\S]*== pdPASS\)[\s\S]*powerUpdating\.store\(false/.test(begin));
+  assert.equal(firmware.split('powerUpdating.store(false').length, 3);
   // Once the restart gave up, Home stops saying that it's updating.
   assert(/RESTARTING && restartPending/.test(method('onlineUpdateNotice')));
   for (const guard of ['controlAllowsConfiguration(', '!outboundShotActive', '!outboundRinseActive', '!outboundDripActive'])
