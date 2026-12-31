@@ -171,7 +171,7 @@ If the page says **This file doesn't match your controller**, look for your reas
 | What you see | What to do |
 | --- | --- |
 | **It's for another machine** or **another controller board** | Download the one for yours. |
-| **It's for another revision of your machine** or **your board** | The file can't replace your version over Wi-Fi. [Install it over USB](../INSTALL_RELEASE.md) once. You'll lose your presets, shots and settings, and you'll set up Wi-Fi again. After that, updates work over Wi-Fi. |
+| **It's for another revision of your machine** or **your board** | [Install it over USB](../INSTALL_RELEASE.md) once. You'll lose your presets, shots and settings, and you'll set up Wi-Fi again. After that, updates work over Wi-Fi. |
 | **It's the file for USB** | Download the one that ends in `-ota.bin`. |
 | **It's older than your version** | Choose the same version or a newer one. |
 
@@ -203,8 +203,8 @@ Afterwards:
   takes itself for that other machine, so online updates bring its firmware. To go back,
   install your machine's file in the same way.
 - **An older version:** you may lose the settings that it didn't have yet, so check them
-  when you update again. If you use the companion and go back to a version before 2.4.0,
-  you may have to pair it again.
+  when you update again. If you use the companion and go back to version 2.0.0,
+  you'll have to pair it again.
 - **Versions up to 2.9.6 can't install a file that doesn't match.** If you install one of
   them for another machine, the way back is over USB.
 
