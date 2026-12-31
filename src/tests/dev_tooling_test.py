@@ -676,9 +676,18 @@ esac
                    {"idf/sdkconfig.defaults": "CONFIG_BOOTLOADER_X=n\n"}):
         packaged("raise compatibility_revision in config/hardware/relay.json", **change)
         packaged("would build", **change, **raised)
-    packaged("raise compatibility_revision in config/hardware/relay.json",
-             **{"idf/partitions-n16r8.csv": "app0 bigger\n",
-                "config/hardware/new.json": '{"compatibility_revision": 1}'})
+    # Any published version counts, not only the first: a board that came later, and a
+    # second change. A comment, or a fix for the version before the change, stays free.
+    bigger = {"idf/partitions-n16r8.csv": "app0 bigger\n"}
+    biggest = {"idf/partitions-n16r8.csv": "app0 biggest\n"}
+    new, new_raised = ({"config/hardware/new.json": '{"compatibility_revision": %d}' % n} for n in (1, 2))
+    packaged("would build", **bigger, **raised, **new)
+    packaged("would build", tag="v2.8.3", **new)
+    packaged("raise compatibility_revision in config/hardware/new.json", **bigger, **raised, **new)
+    packaged("would build", tag="v2.8.4", **bigger, **raised, **new_raised)
+    packaged("raise compatibility_revision in config/hardware/relay.json", **biggest, **raised,
+             **{"config/hardware/new.json": '{"compatibility_revision": 3}'})
+    packaged("would build", **{"idf/partitions-n16r8.csv": "# note\napp0\n"}, **new)
 
     # The Linea Mini loses the mark; the Mini R, whose name starts the same, keeps it.
     unmarked_files = {p.name: p.read_bytes() for p in files.iterdir()}

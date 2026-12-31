@@ -164,8 +164,9 @@ compatibility revision needs a USB installation. The command then says so and le
 
 For the partition table and the bootloader settings that isn't enough, because anyone can
 download the `-ota.bin` and install it by hand. `release` refuses to package that version
-until every profile in `config/hardware` has a higher `compatibility_revision`, which
-makes every controller refuse the file, `--override` included.
+while a profile in `config/hardware` keeps the `compatibility_revision` it had in any
+published version with the old ones, so raise it in every profile. Then every controller
+refuses the file, `--override` included.
 
 The packaged images also carry the GitHub repository they are published in, taken
 from the git remote, and look for updates only there. Any other build has none. If
