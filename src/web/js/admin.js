@@ -1378,9 +1378,9 @@ async function otaInstallFile(files, flow) {
   $("otaFile").files = files;
   otaFlow = flow;
   try {
-    await otaUpload();
+    if (!(await otaUpload())) return;
     if (flow.cancelled) await otaDiscard();
-    else if (R.uiState.otaLastStatus?.state === "staged") {
+    else {
       flow.installing();
       await otaFlash();
     }
@@ -1499,6 +1499,7 @@ function otaTooLarge(file) {
     ? R.sub(__WEBUI_TEXT__("admin.file_too_large"), [otaKib(file.size), otaKib(slot)])
     : "";
 }
+// True once this file, and no other, waits in the controller ready to install.
 async function otaUpload() {
   const files = $("otaFile").files,
     file = files && files[0];
@@ -1602,6 +1603,7 @@ async function otaUpload() {
       R.sub(__WEBUI_TEXT__("runtime.firmware_verified"), [otaTagText(status.staged)]),
       "ok",
     );
+    return true;
   } catch (e) {
     let current = null;
     if (session) {
@@ -1609,6 +1611,10 @@ async function otaUpload() {
         current = await otaSend("/api/v1/ota/session", null, OTA_COMMAND_TIMEOUT_MS, "GET");
       } catch {
         // Unreachable controller: report the upload error without its session state.
+      }
+      if (otaFlow?.cancelled && otaRemoteMatches(session, current)) {
+        await otaDiscard();
+        return;
       }
     }
     otaEndBusy(current, R.formatCommandError(otaUploadErrorText(session, current, e), e), "error");

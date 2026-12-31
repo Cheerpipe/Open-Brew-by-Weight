@@ -89,6 +89,8 @@ async function harness(mode) {
       if (mode === 'rewind' && patches.length === 2) {offset = 4096; throw new Error('Device unreachable');}
       if (mode === 'stalled' || mode === 'expired') throw new Error('Device unreachable');
       offset = at + body.size;
+      if (mode === 'other-version' && offset === file.size)
+        return {...status(), staged: {...status().staged, version: '9.9.9'}};
       if (mode === 'lost' && patches.length === 1) throw new Error('Device unreachable');
       return status();
     }
@@ -101,6 +103,7 @@ async function harness(mode) {
       throw new Error('Device unreachable');
     }
     if (method === 'GET') {
+      if (mode === 'other-staged') return {...status(), state: 'staged', transferId: 'other', sha256: 'f'.repeat(64)};
       if (mode === 'expired' && patches.length) return {...status(), sessionActive: false, state: 'idle', transferId: ''};
       if (commits) {
         if (mode === 'wrong-commit') return {...status(), state: 'committed', restartPending: true, transferId: 'other'};
@@ -390,10 +393,13 @@ function firmwareResultChecks() {
   }
   // Install from a file: the dialog already asked, and hears what these steps
   // say. The requests are the ones of the two buttons.
-  for (const mode of ['lost-commit', 'cancelled', 'refused', 'stalled']) {
-    const h = await harness(mode), said = [], percents = [];
+  for (const mode of ['lost-commit', 'cancelled', 'refused', 'stalled', 'other-staged', 'other-version',
+    'other-cancelled']) {
+    const h = await harness(mode === 'other-cancelled' ? 'other-staged' : mode), said = [], percents = [];
     let installing = 0;
-    const flow = h.context.flow = {cancelled: false, say: (text, kind) => said.push([text, kind]),
+    // Another screen left its own image waiting: this file isn't that one.
+    if (mode.startsWith('other-')) h.context.R.uiState.otaLastStatus = {...h.status(), state: 'staged'};
+    const flow = h.context.flow = {cancelled: mode === 'other-cancelled', say: (text, kind) => said.push([text, kind]),
       installing: () => { installing++; },
       progress: (percent) => { percents.push(percent); flow.cancelled = mode === 'cancelled'; }};
     await vm.runInContext('otaInstallFile([otaFileUnderTest], flow)',
