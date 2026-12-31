@@ -1,3 +1,14 @@
+/* Beside the title of a row that has news. */
+.newChip {
+  flex: none;
+  padding: 0.1rem 0.5rem;
+  border-radius: 2rem;
+  background: var(--pri);
+  color: var(--on);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
 /* Admin → Access: signed-in devices, each with an in-row confirmation. */
 #accessDevices,
 #accessDevices + .accessRow {

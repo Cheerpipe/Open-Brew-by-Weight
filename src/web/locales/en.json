@@ -8,6 +8,7 @@
     "yearPattern": "{0} {1}"
   },
   "notes": {
+    "admin.new_chip": "Small label beside a section that has news, such as a new version; not a button",
     "home.brew": "Section label: how the last extraction ended or how the current one goes",
     "home.cup": "The cup standing on the scale",
     "home.dose_in": "Ground coffee that went into the basket",
@@ -295,6 +296,7 @@
       "one": "Ready: {0} network",
       "other": "Ready: {0} networks"
     },
+    "admin.new_chip": "New",
     "admin.new_device_password": "New controller password",
     "admin.new_password_not_saved_yet": "The new password isn't saved yet. Try again when nothing is running.",
     "admin.no_deliveries_yet": "No deliveries yet.",
@@ -386,10 +388,11 @@
     "admin.static_ip": "Static IP",
     "admin.sum_cleaning_rinse": "Rinse needed",
     "admin.sum_cleaning_running": "Cleaning in progress",
+    "admin.sum_companion_asks": "Wants to pair",
     "admin.sum_companion_connected": "Connected to {0}",
     "admin.sum_companion_disconnected": "Not connected to {0}",
+    "admin.sum_companion_ready": "Ready to pair",
     "admin.sum_companion_relay": "Web UI relay with {0}",
-    "admin.sum_companion_request": "“{0}” wants to connect",
     "admin.sum_companion_update": "Can't connect to {0}: update needed",
     "admin.sum_no_password": "No password",
     "admin.sum_not_paired": "Not paired",

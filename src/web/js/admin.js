@@ -669,6 +669,7 @@ function showCompanionPairing(c) {
 function applyCompanionStatus(c) {
   if (!c || !$("companionPanel")) return;
   companionState = c;
+  renderAdminRows();
   const busy = showCompanionPairing(c);
   const r = !c.paired && c.request,
     here = R.uiState.companionHere,
@@ -2300,6 +2301,19 @@ async function saveScheduledRestart() {
 // sections' data-g names.
 const onOff = (id) =>
   $(id)?.checked ? __WEBUI_TEXT__("runtime.on_2") : __WEBUI_TEXT__("runtime.off_2");
+// What a row says while it has news, marked with its "New" chip.
+const updateNews = () => {
+  const u = R.homeStatusCache()?.update;
+  return (!u?.running && u?.version) || "";
+};
+const companionNews = () =>
+  companionState?.paired
+    ? ""
+    : companionState?.request
+      ? __WEBUI_TEXT__("admin.sum_companion_asks")
+      : R.companionPairable()
+        ? __WEBUI_TEXT__("admin.sum_companion_ready")
+        : "";
 const ADMIN_SUMMARIES = {
   firmware: () => onOff("firmwareModeEnabled"),
   ble: () => onOff("bleEnabled"),
@@ -2347,13 +2361,10 @@ const ADMIN_SUMMARIES = {
     $("loginEnabled").checked
       ? __WEBUI_TEXT__("admin.sum_password_required")
       : __WEBUI_TEXT__("admin.sum_no_password"),
-  update: () => document.documentElement.dataset.fw,
+  update: () => updateNews() || document.documentElement.dataset.fw,
   companion: () => {
     const c = companionState;
-    if (!c?.paired)
-      return c?.request
-        ? R.sub(__WEBUI_TEXT__("admin.sum_companion_request"), [c.request.name])
-        : __WEBUI_TEXT__("admin.sum_not_paired");
+    if (!c?.paired) return companionNews() || __WEBUI_TEXT__("admin.sum_not_paired");
     return R.sub(
       c.link === "open"
         ? __WEBUI_TEXT__("admin.sum_companion_connected")
@@ -2366,7 +2377,11 @@ const ADMIN_SUMMARIES = {
     );
   },
 };
-const renderAdminRows = () => R.renderGroupRows($("view-admin"), ADMIN_SUMMARIES);
+const renderAdminRows = () => {
+  R.renderGroupRows($("view-admin"), ADMIN_SUMMARIES);
+  $("updateNew").hidden = !updateNews();
+  $("companionNew").hidden = !companionNews();
+};
 // Clear empties a whole list as this screen shows it; opened directly with a
 // companion keeping a copy, the confirmation says its older records go too.
 // The record views' models empty here and their pages follow the store.

@@ -25,10 +25,37 @@
       codeIncludes(blockAt(readSources(['network/OpenBrewByWeightCompanionRelay.inc']),
           'void OpenBrewByWeightNetwork::closeRelayedUiStreams('), 'companionRelayedStreamsEnd(uiStreams_'),
       'Forget and Web UI off close the relayed ui-stream');
-  assert.ok(admin.includes('<details id="companionPanel" data-g="companion" class="cfgGroup"><summary>Companion</summary>') &&
+  assert.ok(admin.includes('<details id="companionPanel" data-g="companion" class="cfgGroup"><summary>Companion <span id="companionNew" class="newChip" hidden>New</span></summary>') &&
       admin.indexOf('id="accessPanel"') < admin.indexOf('id="companionPanel"') &&
       admin.indexOf('id="companionPanel"') < admin.indexOf('id="scheduledRestartPanel"'),
       'Admin → Companion follows Access in every build');
+  // A row with news says it and shows its "New" chip: a version the controller
+  // offers, unless it is being installed, and a companion waiting to be paired.
+  {
+    assert.ok(admin.includes('<summary>Firmware update <span id="updateNew" class="newChip" hidden>New</span></summary>'));
+    const source = fs.readFileSync(path.join(sketchDir, 'web/js/admin.js'), 'utf8');
+    const rows = (update, companion, pairable = false) => {
+      const els = {updateNew: {}, companionNew: {}}, said = {};
+      vm.runInNewContext('let companionState = companion;\n' +
+          source.slice(source.indexOf('const updateNews ='), source.indexOf('// Clear empties a whole list')) +
+          '\nrenderAdminRows();', {
+        companion, $: (id) => els[id] ?? id, __WEBUI_TEXT__: (key) => errorCatalog[key],
+        document: {documentElement: {dataset: {fw: '2.9.16'}}}, companionRelayOnly: () => false,
+        R: {homeStatusCache: () => update && {update}, companionPairable: () => pairable,
+          sub: (text, [name]) => text.replace('{0}', () => name),
+          renderGroupRows: (_, of) => { for (const k of ['update', 'companion']) said[k] = of[k](); }},
+      });
+      return [said.update, !els.updateNew.hidden, said.companion, !els.companionNew.hidden];
+    };
+    assert.deepEqual(rows(null, null), ['2.9.16', false, 'Not paired', false], 'nothing known yet');
+    assert.deepEqual(rows({version: '', running: false}, {paired: false}), ['2.9.16', false, 'Not paired', false]);
+    assert.deepEqual(rows({version: '2.9.17', running: false}, {paired: false, request: {name: 'home'}}),
+        ['2.9.17', true, 'Wants to pair', true]);
+    assert.deepEqual(rows({version: '2.9.17', running: true}, {paired: false}, true),
+        ['2.9.16', false, 'Ready to pair', true]);
+    assert.deepEqual(rows(null, {paired: true, link: 'open', name: 'home'}, true),
+        ['2.9.16', false, 'Connected to home', false]);
+  }
   // The glyph ships once in the shell sprite defs: the header indicator draws
   // it on every view and the Admin device list reuses it through <use>.
   assert.ok(rawShellHtml.includes('<symbol id="g-companion" viewBox') &&

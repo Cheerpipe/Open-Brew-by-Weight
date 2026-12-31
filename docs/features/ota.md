@@ -29,7 +29,7 @@ rinse or a cleaning. Open Brew by Weight has no warranty and you install updates
 own risk, so read the [disclaimer](../../README.md#disclaimer) first.
 
 If you aren't ready, close the card with its **×**. It comes back with the next version,
-and **Admin → Firmware update** still offers this one.
+and **Admin → Firmware update** still offers this one, marked **New**.
 
 ### Settings
 

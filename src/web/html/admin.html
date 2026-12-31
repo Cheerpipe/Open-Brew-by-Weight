@@ -548,7 +548,10 @@
       <small id="integrationsDirtyHint" class="warn hidden">{{webui:admin.unsaved_changes}}</small>
     </details>
     <details id="companionPanel" data-g="companion" class="cfgGroup">
-      <summary>{{webui:admin.companion}}</summary>
+      <summary>
+        {{webui:admin.companion}}
+        <span id="companionNew" class="newChip" hidden>{{webui:admin.new_chip}}</span>
+      </summary>
       <form id="companionConnect" class="enterForm" novalidate>
         <p class="fieldHint">
           {{webui:admin.companion_intro}}<span class="laMarzoccoOnly">
@@ -981,7 +984,10 @@
   <fieldset>
     <legend>{{webui:admin.card_controller}}</legend>
     <details id="otaPanel" data-g="update" class="cfgGroup">
-      <summary>{{webui:admin.firmware_update}}</summary>
+      <summary>
+        {{webui:admin.firmware_update}}
+        <span id="updateNew" class="newChip" hidden>{{webui:admin.new_chip}}</span>
+      </summary>
       <p id="updateState" class="updState" role="status">—</p>
       <p id="updateWhen" class="updMeta"></p>
       <div class="btnBar">
