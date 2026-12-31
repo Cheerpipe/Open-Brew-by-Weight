@@ -164,6 +164,18 @@ bool OpenBrewByWeightNetwork::onlineUpdateAllowed() const {
          !outboundDripActive.load(std::memory_order_acquire);
 }
 
+// With dataMux_ held: how a check ended and when the next one is. Without the time
+// there's no night to wait for, so the next one stays as it was.
+static void noteOnlineCheck(OnlineUpdateError error, bool ok, const char *timezoneId) {
+  g_online.checkError = error;
+  const time_t utcSec = time(nullptr);
+  if (utcSec < ONLINE_UPDATE_CLOCK_SET) return;
+  int16_t offsetMinutes = 0;
+  (void)timeZoneOffsetAtOrUtc(timezoneId, static_cast<uint32_t>(utcSec), offsetMinutes);
+  g_online.schedule.done(millis(), ok, onlineUpdateNightWaitMs(
+      static_cast<uint32_t>(utcSec + offsetMinutes * 60), esp_random()));
+}
+
 // `version` is the one to install, or empty to only check. False when another
 // job is running. Too little memory for the task ends the job at once, as any
 // other failure does.
@@ -188,8 +200,8 @@ bool OpenBrewByWeightNetwork::startOnlineUpdate(const char *version, bool automa
   {
     TaskLockGuard lock(dataMux_);
     g_online.job = OnlineUpdateJob::IDLE;
-    (version[0] == '\0' ? g_online.checkError : g_online.installError) = OnlineUpdateError::FAILED;
-    if (version[0] == '\0') g_online.schedule.done(millis(), false);
+    if (version[0] != '\0') g_online.installError = OnlineUpdateError::FAILED;
+    else noteOnlineCheck(OnlineUpdateError::FAILED, false, settings_.runtime.timezoneId);
   }
   onlineUpdateRunning_.store(false);
   return true;
@@ -270,9 +282,8 @@ void OpenBrewByWeightNetwork::runOnlineUpdate() {
     // A daily check that met a shot isn't a problem to show: it runs again soon.
     if (automatic && check.error == OnlineUpdateError::BUSY) {
       g_online.schedule.postpone(millis());
-    } else {
-      if (!install || checked) g_online.checkError = check.error;
-      if (!install || checked) g_online.schedule.done(millis(), checked);
+    } else if (!install || checked) {
+      noteOnlineCheck(check.error, checked, settings_.runtime.timezoneId);
     }
     if (install) g_online.installError = error;
     g_online.job = restarting ? OnlineUpdateJob::RESTARTING : OnlineUpdateJob::IDLE;

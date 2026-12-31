@@ -717,20 +717,34 @@ void testInstallLeavesOtherUpdatesAlone() {
   flash.expectUntouched();
 }
 
+void testNightWait() {
+  constexpr uint32_t hour = 3600, midnight = 20000U * 24U * hour;
+  for (uint32_t minute = 0; minute < 24U * 60U; ++minute)
+    for (uint32_t random : {0U, 1800U, 3599U, UINT32_MAX}) {
+      const uint32_t local = midnight + minute * 60U;
+      const uint32_t wait = onlineUpdateNightWaitMs(local, random) / 1000U;
+      const uint32_t at = (local + wait) % (24U * hour);
+      CHECK(at >= 2U * hour && at < 3U * hour);
+      CHECK(wait >= hour && wait < 25U * hour);
+    }
+  CHECK(onlineUpdateNightWaitMs(midnight + 8U * hour, 600) == (18U * hour + 600U) * 1000U);
+}
+
 void testDailyCheck() {
+  constexpr uint32_t night = 18U * 60U * 60U * 1000U;
   for (uint32_t start : {0U, UINT32_MAX - 1000U}) {
     OnlineUpdateSchedule schedule;
     schedule.begin(start, false);
     CHECK(!schedule.due(start + ONLINE_UPDATE_FIRST_CHECK_MS - 1));
     uint32_t now = start + ONLINE_UPDATE_FIRST_CHECK_MS;
     CHECK(schedule.due(now));
-    schedule.done(now, false);
+    schedule.done(now, false, night);
     CHECK(!schedule.due(now + ONLINE_UPDATE_RETRY_MS - 1) && schedule.due(now + ONLINE_UPDATE_RETRY_MS));
     now += ONLINE_UPDATE_RETRY_MS;
-    schedule.done(now, false);  // A second failure waits for tomorrow.
-    CHECK(!schedule.due(now + ONLINE_UPDATE_DAY_MS - 1) && schedule.due(now + ONLINE_UPDATE_DAY_MS));
-    schedule.done(now, true);
-    CHECK(!schedule.due(now + ONLINE_UPDATE_DAY_MS - 1) && schedule.due(now + ONLINE_UPDATE_DAY_MS));
+    schedule.done(now, false, night);  // A second failure waits for the night.
+    CHECK(!schedule.due(now + night - 1) && schedule.due(now + night));
+    schedule.done(now, true, night);
+    CHECK(!schedule.due(now + night - 1) && schedule.due(now + night));
     // Due while the setting is off or without Wi-Fi: weeks later it still is.
     for (uint32_t days = 1; days < 60; ++days)
       CHECK(schedule.due(now + days * ONLINE_UPDATE_DAY_MS));
@@ -758,6 +772,7 @@ int main() {
   testInstallRejectsAnotherImage();
   testInstallNeedsTheVersionTheyAccepted();
   testInstallLeavesOtherUpdatesAlone();
+  testNightWait();
   testDailyCheck();
   std::cout << "online update tests passed\n";
 }

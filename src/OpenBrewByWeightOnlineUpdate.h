@@ -590,7 +590,16 @@ inline OnlineUpdateError runOnlineInstall(OnlineUpdateLink &link, OnlineUpdateWo
   return error;
 }
 
-// When to look by itself: soon after starting and then once a day. It lives only
+// From this local time to the next check, between 2 and 3 AM: nobody is making
+// coffee, and spreading it keeps controllers from asking GitHub all at once. One
+// that just ran, or is about to, counts as tonight's.
+inline uint32_t onlineUpdateNightWaitMs(uint32_t localSec, uint32_t random) {
+  constexpr uint32_t hour = 60U * 60U, day = 24U * hour;
+  const uint32_t wait = (2U * hour + random % hour + day - localSec % day) % day;
+  return (wait < hour ? wait + day : wait) * 1000U;
+}
+
+// When to look by itself: soon after starting and then every night. It lives only
 // in memory. After a crash it waits a whole day, so a fault in this code could
 // never restart the controller again and again.
 class OnlineUpdateSchedule {
@@ -602,9 +611,9 @@ class OnlineUpdateSchedule {
   // Stays due until a check ends, however long the setting is off or there's no
   // Wi-Fi: a tick alone reads as the future again after 25 days.
   bool due(uint32_t now) { return due_ = due_ || tickReached(now, dueAtMs_); }
-  void done(uint32_t now, bool ok) {
+  void done(uint32_t now, bool ok, uint32_t nightWaitMs) {
     retried_ = !ok && !retried_;
-    wait(now, retried_ ? ONLINE_UPDATE_RETRY_MS : ONLINE_UPDATE_DAY_MS);
+    wait(now, retried_ ? ONLINE_UPDATE_RETRY_MS : nightWaitMs);
   }
 
  private:

@@ -602,9 +602,11 @@ the difference.
   part. The OTA service then checks the whole file's SHA-256, the image's own checks and
   its identity, and the staged image digest must match the published one before commit.
   There's no signature: whoever can publish in the repository can publish a version.
-- **When.** 2 minutes after starting and then every 24 hours, retrying a failure once
-  after an hour. After a crash the first check waits a day, so a fault here can't cause
-  a restart loop. It waits while a shot, a rinse, a cleaning or the drip delay runs, a
+- **When.** 2 minutes after starting and then every night at a random moment between 2
+  and 3 AM in the controller's timezone, or UTC without one, retrying a failure once
+  after an hour. The check after starting covers a controller that's off at night.
+  Nothing is checked until the clock is set. After a crash the first check waits a day,
+  so a fault here can't cause a restart loop. It waits while a shot, a rinse, a cleaning or the drip delay runs, a
   scale connects, or an update awaits confirmation. A check or install someone asks for
   gives a scale that's connecting up to 15 seconds to finish. GitHub redirects each
   download, so a check opens a few short TLS connections, and some more with betas on.

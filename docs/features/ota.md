@@ -13,7 +13,8 @@ cable. You keep your presets and settings.
 
 The controller looks for a new version on
 [GitHub](https://github.com/Cheerpipe/Open-Brew-by-Weight/releases) soon after it
-starts and then once a day. When it finds one, a card on Home tells you.
+starts and then every night between 2 and 3 AM. When it finds one, a card on Home tells
+you.
 
 1. On the card, choose **See what's new**. You can also open it in **Admin → Firmware
    update**.

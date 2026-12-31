@@ -6,8 +6,9 @@ Web UI footer.
 
 ## 2.9.1 — 2026-12-30
 
-- **The first update you can install from the Web UI:** it works the same as 2.9.0. It's
-  here to check that updates arrive and install well from start to finish.
+- **Looks for updates at night:** the daily check now happens between 2 and 3 AM, when
+  you aren't making coffee. The controller still looks once soon after it starts, in case
+  you turn it off at night.
 - **The Linea Mini R isn't UNTESTED anymore:** two people confirmed that it works on
   theirs. The Linea Mini and the Silvia Pro X keep the mark.
 
