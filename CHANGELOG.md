@@ -4,6 +4,29 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.17 — 2026-12-31
+
+Admin finally looks like someone tidied it up. Its long list is now five small cards, and a
+**New** beside a section tells you when something is waiting for you. ✨
+
+- **Know this before you update.** We haven't tried this version on a machine yet, and it
+  includes the Wi-Fi change from 2.9.16, which was just as new. If you count on your
+  controller for tomorrow's coffee, wait for the next one. If you install it and your
+  controller doesn't come back to your Wi-Fi, restart it.
+- **Find your way around Admin.** Everything now sits in five cards: Machine, Connections,
+  Apps and services, Preferences and Controller. Until now, you had to read the whole list to
+  find one thing.
+- **Learn two new names.** Firmware is now called Open Brew by Weight, because that's what
+  you turn on and off there, and Frontend is now called Web UI. They do the same as before.
+- **Spot a new version in Admin.** Firmware update now says **New** and shows the version you
+  can install. Did you close the card on Home a little too soon? It's still there when you
+  feel like updating.
+- **See when a companion is waiting.** Companion now says **New** when one wants to pair with
+  your controller, or when you opened the page through one that isn't paired yet. Open that
+  section to finish.
+- **Everything else stays the same.** Your coffee, your presets and your settings don't
+  change.
+
 ## 2.9.16 — 2026-12-31
 
 Your controller now has a better memory for the access point near your machine. In 2.9.15 one
