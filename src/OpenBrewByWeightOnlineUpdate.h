@@ -126,13 +126,17 @@ struct OnlineRelease {
   char sha256[OTA_SHA256_HEX_CAPACITY] = {};
   char imageSha256[OTA_SHA256_HEX_CAPACITY] = {};
   char file[ONLINE_UPDATE_NAME_CAPACITY] = {};
-  // JSON for the Web UI: the notes, and a string with the lines that follow them.
-  char notes[ONLINE_UPDATE_NOTES_CAPACITY] = {};
-  char more[ONLINE_UPDATE_MORE_CAPACITY] = {};
+  char notes[ONLINE_UPDATE_NOTES_CAPACITY] = {};  // JSON, for the Web UI
+};
+
+// As it's read. Whoever keeps the release copies only the text there is.
+struct OnlineReleaseFile : OnlineRelease {
+  char more[ONLINE_UPDATE_MORE_CAPACITY] = {};  // a JSON string, the lines after the notes
 };
 
 // In place: assigning an empty one would put 28 KB on the caller's stack.
-inline void clearOnlineRelease(OnlineRelease &release) {
+template <typename Release>
+void clearOnlineRelease(Release &release) {
   memset(static_cast<void *>(&release), 0, sizeof(release));
 }
 
@@ -166,7 +170,7 @@ inline bool onlineNotes(const cJSON *notes, char output[ONLINE_UPDATE_NOTES_CAPA
 }
 
 // Text only: whatever is wrong with it, the version can still be installed.
-inline void onlineNews(const cJSON *root, OnlineRelease &out) {
+inline void onlineNews(const cJSON *root, OnlineReleaseFile &out) {
   if (!onlineNotes(cJSON_GetObjectItemCaseSensitive(root, "notes"), out.notes)) {
     memcpy(out.notes, "[]", sizeof("[]"));
     out.notesLost = true;
@@ -182,7 +186,7 @@ inline void onlineNews(const cJSON *root, OnlineRelease &out) {
 }
 
 inline OnlineUpdateError onlineRelease(const cJSON *root, const OtaImageTag &running,
-                                       OnlineRelease &out) {
+                                       OnlineReleaseFile &out) {
   const cJSON *const format = cJSON_GetObjectItemCaseSensitive(root, "format");
   const cJSON *const builds = cJSON_GetObjectItemCaseSensitive(root, "builds");
   if (!cJSON_IsNumber(format) || format->valuedouble != 1.0 || !cJSON_IsArray(builds) ||
@@ -229,7 +233,7 @@ inline OnlineUpdateError onlineRelease(const cJSON *root, const OtaImageTag &run
 
 // Reads online-update.json. On NO_BUILD only the version is filled in.
 inline OnlineUpdateError parseOnlineUpdateFile(const char *text, const OtaImageTag &running,
-                                               OnlineRelease &out) {
+                                               OnlineReleaseFile &out) {
   clearOnlineRelease(out);
   cJSON *const root = parseJsonDocumentWithinLimits(text, ONLINE_UPDATE_FILE_MAX, 512, 6);
   const OnlineUpdateError error =
@@ -304,7 +308,7 @@ class OnlineUpdateLink {
 struct OnlineUpdateWork {
   char text[ONLINE_UPDATE_FILE_MAX + 1] = {};
   char url[ONLINE_UPDATE_URL_CAPACITY] = {};
-  OnlineRelease found[2] = {};
+  OnlineReleaseFile found[2] = {};
 };
 
 struct OnlineUpdateRequest {
@@ -316,7 +320,7 @@ struct OnlineUpdateRequest {
 struct OnlineUpdateCheck {
   OnlineUpdateError error = OnlineUpdateError::NONE;
   bool runningBeta = false;              // newer than the finished version
-  const OnlineRelease *offer = nullptr;  // in the work buffer
+  const OnlineReleaseFile *offer = nullptr;  // in the work buffer
 };
 
 namespace detail {
@@ -367,7 +371,7 @@ inline OnlineUpdateError onlineUnexpected(OnlineUpdateLink &link, const char *wh
 
 // The version's online-update.json. `missing` when GitHub has none.
 inline OnlineUpdateError onlineFetch(OnlineUpdateLink &link, OnlineUpdateWork &work,
-                                     const OnlineUpdateRequest &request, OnlineRelease &release,
+                                     const OnlineUpdateRequest &request, OnlineReleaseFile &release,
                                      bool &missing) {
   int status = 0;
   OnlineUpdateError error = onlineOpen(link, work, request.repository, 0, status);
@@ -434,7 +438,7 @@ inline OnlineUpdateCheck runOnlineCheck(OnlineUpdateLink &link, OnlineUpdateWork
                                         const OnlineUpdateRequest &request) {
   OnlineUpdateCheck check;
   bool missing = false;
-  OnlineRelease &finished = work.found[0], &beta = work.found[1];
+  OnlineReleaseFile &finished = work.found[0], &beta = work.found[1];
   clearOnlineRelease(finished);
   snprintf(work.url, sizeof(work.url),
            "https://github.com/%s/releases/latest/download/online-update.json",

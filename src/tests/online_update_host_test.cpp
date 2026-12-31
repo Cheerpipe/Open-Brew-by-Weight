@@ -84,7 +84,7 @@ std::string document(const std::vector<Build> &builds, const std::string &versio
   return json + "]}";
 }
 
-OnlineUpdateError parse(const std::string &json, OnlineRelease &release,
+OnlineUpdateError parse(const std::string &json, OnlineReleaseFile &release,
                         const OtaImageTag &running = controller()) {
   return parseOnlineUpdateFile(json.c_str(), running, release);
 }
@@ -135,7 +135,7 @@ void testOnlyThisMachine() {
     build.untested = "true";
     builds.push_back(build);
   }
-  OnlineRelease release;
+  OnlineReleaseFile release;
   for (const char *machine : machines) {
     CHECK(parse(document(builds), release, controller("90.0.0", machine)) == OnlineUpdateError::NONE);
     CHECK(release.file == std::string("openbrewbyweight-") + machine + "-UNTESTED-ota.bin");
@@ -157,7 +157,7 @@ void testOnlyThisMachine() {
 }
 
 void testEveryFieldIsChecked() {
-  OnlineRelease release;
+  OnlineReleaseFile release;
   CHECK(parse(document({Build{}}), release) == OnlineUpdateError::NONE);
   const std::vector<std::function<void(Build &)>> changes = {
       [](Build &b) { b.build = "90.1.1+abc1234"; }, [](Build &b) { b.build = "90.1.0"; },
@@ -194,7 +194,7 @@ void testEveryFieldIsChecked() {
 
 // Nothing in the texts can keep a version from being installed.
 void testNotesNeverStopAnUpdate() {
-  OnlineRelease release;
+  OnlineReleaseFile release;
   const std::string fine = "[{\"title\":\"\",\"text\":\"x\"}]", big(ONLINE_UPDATE_MORE_CAPACITY, 'x');
   const auto with = [](const std::string &notes) { return document({Build{}}, "90.1.0", "1", notes); };
   std::string nine = "[";

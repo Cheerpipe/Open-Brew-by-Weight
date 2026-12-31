@@ -21,7 +21,8 @@ constexpr time_t ONLINE_UPDATE_CLOCK_SET = 1700000000;
 
 // Written by the task and read by httpd and the network task under dataMux_.
 struct OnlineUpdateState {
-  OnlineRelease offer;  // no version when there is nothing newer
+  OnlineRelease offer;   // no version when there is nothing newer
+  char *more = nullptr;  // its text after the notes, in PSRAM only while there is some
   OnlineUpdateSchedule schedule;
   OnlineUpdateJob job = OnlineUpdateJob::IDLE;
   OnlineUpdateError checkError = OnlineUpdateError::NONE, installError = OnlineUpdateError::NONE;
@@ -363,6 +364,9 @@ void OpenBrewByWeightNetwork::runOnlineUpdate() {
       static_cast<unsigned long>(heap.internalLargest),
       static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
   uint32_t nextCheckMs = 0;
+  const size_t moreSize = check.offer == nullptr ? 0 : strlen(check.offer->more) + 1;
+  char *more = moreSize == 0 ? nullptr : static_cast<char *>(allocExternal(moreSize));
+  if (more != nullptr) memcpy(more, check.offer->more, moreSize);
   {
     TaskLockGuard lock(dataMux_);
     const bool checked = check.error == OnlineUpdateError::NONE ||
@@ -372,6 +376,7 @@ void OpenBrewByWeightNetwork::runOnlineUpdate() {
       g_online.runningBeta = check.runningBeta;
       if (check.offer != nullptr) g_online.offer = *check.offer;
       else clearOnlineRelease(g_online.offer);
+      std::swap(g_online.more, more);
     }
     // A daily check that met a shot isn't a problem to show: it runs again soon.
     if (automatic && check.error == OnlineUpdateError::BUSY) {
@@ -383,6 +388,7 @@ void OpenBrewByWeightNetwork::runOnlineUpdate() {
     if (install) g_online.installError = error;
     g_online.job = restarting ? OnlineUpdateJob::RESTARTING : OnlineUpdateJob::IDLE;
   }
+  heapCapsFree(more);
   if (nextCheckMs != 0) logNextOnlineCheck(nextCheckMs);
   if (job != nullptr) {
     job->~Job();
@@ -491,7 +497,8 @@ esp_err_t OpenBrewByWeightNetwork::sendOnlineUpdate(httpd_req_t *request, const 
           "\"image\":\"%.16s\",\"rolledBack\":%s,\"notes\":%s,\"more\":%s}}",
           offer.version, offer.build, text(offer.beta), text(offer.untested),
           static_cast<unsigned long>(offer.size), offer.released, offer.imageSha256,
-          text(strcmp(offer.imageSha256, ota.rolledBackImage()) == 0), idle ? offer.notes : "[]", idle ? offer.more : "\"\"");
+          text(strcmp(offer.imageSha256, ota.rolledBackImage()) == 0), idle ? offer.notes : "[]",
+          idle && g_online.more != nullptr ? g_online.more : "\"\"");
     }
   }
   const esp_err_t sent = sendJson(request, httpStatus, reply);
