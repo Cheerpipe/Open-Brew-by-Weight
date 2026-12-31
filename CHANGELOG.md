@@ -4,6 +4,11 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.1 — 2026-12-30
+
+- **The first update you can install from the Web UI:** it works the same as 2.9.0. It's
+  here to check that updates arrive and install well from start to finish.
+
 ## 2.9.0 — 2026-12-30
 
 - **Update from the Web UI:** your controller looks for a new version on GitHub once a day
