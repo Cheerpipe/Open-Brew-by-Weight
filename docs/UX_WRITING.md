@@ -237,11 +237,13 @@ items in a row begin the same way, rewrite the second.
    anything nobody would notice.
 2. Write each item as `- **Title.** First sentence.` and add one to three more sentences.
    Only the title and the first sentence reach the Web UI. If the story comes first there,
-   people read about a problem and never learn that it's solved.
+   people read about a problem and never learn that it's solved. With more than seven
+   items, it shows the first six and says how many are left, so put every risk there.
 3. Check the risks one by one against the guide, and name each one in the first sentence of
    its item. A friendly entry that hides one is worse than a dry one.
 4. Write the opening last, in one to three sentences for a small version and a short
-   paragraph for a big one. Begin with the best news, not with the version number.
+   paragraph of up to 400 characters for a big one. The Web UI shows it above the list.
+   Begin with the best news, not with the version number.
 5. Read it aloud. Then ask someone who hasn't seen it: "Do you know what you get? Do you
    feel like updating? Did any sentence scold you?"
 

@@ -31,12 +31,13 @@
       return this.find((el) => el.className === 'btnBar').children[0];
     }
     focus() {} select() {}
+    scrollBy({top}) { this.scrollTop = Math.min(this.scrollTop + top, this.scrollHeight - this.clientHeight); this.listeners.scroll(); }
     close() { this.open = false; this.listeners.close?.(); }
   }
   const body = new El('body'), byId = (id) => body.find((el) => el.id === id);
   const setup = () => {
     body.children = [];
-    const timers = [], asked = [], toasts = [], flashes = [], restarts = [];
+    const timers = [], asked = [], toasts = [], flashes = [], restarts = [], resized = [];
     const machine = {configMutable: true, adminUnlocked: true, update: {}};
     const offer = {version: '2.10.0', build: '2.10.0+abcdef01', beta: false, untested: false, size: 1000,
       released: '2027-01-12', image: 'ab'.repeat(8), rolledBack: false, notes: [{title: 'Better stops', text: 'Shots stop <b>closer</b>.'}]};
@@ -59,11 +60,12 @@
       },
     };
     const context = {R, document: {createElement: (tag) => new El(tag), body}, structuredClone, Date, console,
+      matchMedia: () => ({matches: true}), ResizeObserver: class { constructor(run) { resized.push(run); } observe() {} },
       setTimeout: (run) => timers.push(run), clearTimeout: () => { timers.length = 0; }};
     vm.runInNewContext(updateJs.replace(/^['"]use strict['"];\s*/m, '').replace(/import[^;]*;/, '')
         .replace(/export /g, '') + ';this.ui = {open, openFile, showRisk, check, refresh, applyStatus, paintAdmin};', context);
     const dialog = () => byId('updateDialog');
-    return {ui: context.ui, machine, controller, offer, asked, toasts, flashes, restarts, dialog,
+    return {ui: context.ui, machine, controller, offer, asked, toasts, flashes, restarts, dialog, resized,
       answers: (run) => { answer = run; },
       press: async (label) => {
         const button = dialog().find((el) => el.tag === 'button' && el.textContent === label);
@@ -82,11 +84,33 @@
     await t.ui.open();
     const text = t.dialog().textContent;
     assert(text.includes('Version 2.10.0') && text.includes('You have version 2.9.0.') && text.includes('January 12, 2027'), text);
-    assert(text.includes('Better stops: Shots stop <b>closer</b>.'), 'a note from the network is never markup');
+    assert(text.includes('Better stops. Shots stop <b>closer</b>.'), 'a note from the network is never markup');
     assert(text.indexOf('no warranty') > 0 && text.indexOf('no warranty') < text.indexOf('Update now'),
         'the warning comes before the button that installs');
     assert(!/Beta|test version|Nobody has confirmed/.test(text), 'a finished, tested version carries no notes');
     assert.equal(installs(t.asked).length, 0, 'looking installs nothing');
+
+    // While the text goes on below, an arrow scrolls it. It leaves once the buttons show.
+    const more = t.dialog().find((el) => el.className === 'updMore');
+    Object.assign(t.dialog(), {clientHeight: 600, scrollHeight: 1300, scrollTop: 0});
+    t.resized[0]();
+    assert(!more.hidden && more.attributes['aria-hidden'] === 'true');
+    more.onclick();
+    assert(t.dialog().scrollTop === 450 && !more.hidden);
+    more.onclick();
+    assert(t.dialog().scrollTop === 700 && more.hidden);
+    Object.assign(t.dialog(), {scrollHeight: 600, scrollTop: 0});
+
+    // The opening comes before the list, and how many changes are left after it.
+    t.controller.offer = {...t.offer, notes: [{title: '', text: 'Hello.'}, ...t.offer.notes, {title: '', text: '24 more.'}]};
+    await t.ui.open();
+    const at = (match) => t.dialog().lastChild.children.findIndex(match);
+    const [opening, list, rest] = [at((el) => el.textContent === 'Hello.'), at((el) => el.tag === 'ul'), at((el) => el.textContent === '24 more.')];
+    assert(opening > 0 && opening < list && list < rest, 'the paragraphs surround the list');
+    assert.equal(t.dialog().lastChild.children[list].children.length, 1, 'a paragraph is no item of the list');
+    assert(more.hidden && t.dialog().lastChild.children.at(-1) === more, 'text that fits has no arrow');
+    t.controller.offer = t.offer;
+    await t.ui.open();
 
     // A shot blocks the button as it starts, and its end gives it back.
     t.machine.configMutable = false;

@@ -3,6 +3,64 @@
   max-width: 30rem;
 }
 
+/* The space at the end belongs to the content, so no text shows below the fade. */
+.sheetDialog.updDialog {
+  padding-bottom: 0;
+}
+
+.updDialog > :last-child {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+}
+
+@media (width < 700px) {
+  .sheetDialog.updDialog {
+    max-height: 88dvh;
+  }
+}
+
+/* While there's more below: the text fades out, and an arrow scrolls down. */
+.updMore {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  height: 0;
+  pointer-events: none;
+}
+
+.updMore::before {
+  content: "";
+  position: absolute;
+  inset: auto -1rem 0;
+  height: 6.5rem;
+  background: linear-gradient(transparent, var(--sf) 85%);
+}
+
+.updMore button {
+  all: unset;
+  position: absolute;
+  bottom: calc(0.7rem + env(safe-area-inset-bottom));
+  inset-inline-start: calc(50% - 1.375rem);
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--ac);
+  color: var(--on);
+  box-shadow: var(--popSh);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.updMore svg {
+  width: 1.35rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .updDialog h2 {
   margin: 0.2rem 0 0.15rem;
   font-size: 1.25rem;

@@ -118,6 +118,7 @@ for old, new, why in (
         ("The rest works as before.", "Other files are refused.", "sounds hostile"),
         ("It's off at first.", "You must turn it on.", "sounds hostile"),
         ("The rest works as before.", "Great; really.", "semicolon"),
+        ("Pick a preset and enjoy it.", "Pick a preset and enjoy it. " * 15, "opening of more than 400"),
         ("easier. Pick a preset and enjoy it.", "easier! Enjoy it!", "exclamation")):
     assert old in welcoming
     found = changelog_check["entry_problems"](welcoming.replace(old, new))
@@ -500,6 +501,17 @@ with tempfile.TemporaryDirectory(prefix="ai_temp_release_", dir=ROOT / "temp") a
                                  {"title": "", "text": "Second, plain."}], document["notes"]
     assert [(b["machine"], b["untested"]) for b in document["builds"]] == [
         (f"{mini}-r1", True), (f"{mini_r}-r1", True)], document["builds"]
+    # The opening goes first. Controllers take eight notes, so a long list ends by
+    # saying how many are left.
+    packager = runpy.run_path(str(online), run_name="packager")
+    assert packager["MAX_OPENING"] == changelog_check["OPENING_MAX"]
+    for items, listed, left in ((2, 2, None), (7, 7, None), (8, 6, 2), (30, 6, 24)):
+        notes = packager["changelog_notes"]("## 2.9.0 — x\n\nHello\nyou.\n\n" + "".join(
+            f"- **Item {i}.** You see it. Not this.\n" for i in range(items)), "2.9.0")
+        assert notes.pop(0) == {"title": "", "text": "Hello you."}
+        if left:
+            assert notes.pop() == {"title": "", "text": f"There are {left} more changes in the full list."}
+        assert notes == [{"title": f"Item {i}", "text": "You see it."} for i in range(listed)], (items, notes)
     assert all(b["sha256"] == hashlib.sha256((files / b["file"]).read_bytes()).hexdigest()
                for b in document["builds"])
     write_sums(files)

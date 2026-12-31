@@ -323,7 +323,9 @@ friend what's new: relaxed, proud, honest and a little playful.
 - **Title each item with what people can do or enjoy.** Use two to eight words and end with
   a period: "Go back to an older version."
 - **Give the news in the first sentence, and any risk with it.** The Web UI shows only the
-  title and that sentence, so they have to make sense alone.
+  opening and each item's title and first sentence, so they have to make sense alone.
+- **Put first what people need before they update.** With more than seven items the Web UI
+  shows six and says how many are left, so every risk goes among the first six.
 - **Then tell the story.** In one to three more sentences, say what was awkward until now,
   when they'll notice the change, or where to find it.
 - **Show a real moment.** "When you reach for the cup a little early" says more than "if the

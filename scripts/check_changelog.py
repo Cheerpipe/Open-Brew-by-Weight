@@ -16,6 +16,8 @@ from check_writing import git, plain, problems
 READER = re.compile(r"\byou(r|rs|'\w+)?\b", re.IGNORECASE)
 COLD = re.compile(r"\b(must|not allowed|(refus|reject|forbid|prohibit|den(y|ie))\w*)\b", re.IGNORECASE)
 TITLE = re.compile(r"\*\*(.+?)\.\*\*\s+(.*)", re.DOTALL)
+# The Web UI cuts a longer one (MAX_OPENING in scripts/internal/online-update).
+OPENING_MAX = 400
 OUR_WORK = re.compile(r"(bug|fix|chang|remov|minor|misc|various)", re.IGNORECASE)
 
 
@@ -31,6 +33,8 @@ def entry_problems(entry: str) -> list[str]:
     found = []
     if not READER.search(plain(opening)):
         found.append("needs an opening before the list: tell people what this version gives them")
+    if len(plain(opening)) > OPENING_MAX:
+        found.append(f"has an opening of more than {OPENING_MAX} characters: the Web UI would cut it")
     if plain(entry).count("!") > 1:
         found.append("has more than one exclamation mark: let the good news speak")
     for item in items:

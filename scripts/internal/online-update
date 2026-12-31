@@ -15,7 +15,9 @@ NAME = "online-update.json"
 FORMAT = 1
 # The controller reads at most this much (ONLINE_UPDATE_FILE_MAX in the firmware).
 MAX_BYTES = 12288
+# Controllers refuse a file with more notes, and then they can't update.
 MAX_NOTES = 8
+MAX_OPENING = 400
 MAX_NOTE_TITLE = 80
 MAX_NOTE_TEXT = 200
 MARK = "-UNTESTED"
@@ -35,12 +37,17 @@ def shorten(text: str, limit: int) -> str:
 
 
 def changelog_notes(changelog: str, version: str) -> list[dict[str, str]]:
-    """The title and first sentence of each top-level entry of the version."""
+    """The version's opening, and the title and first sentence of its first items.
+
+    A note without a title is a paragraph: the opening, or how many items are left.
+    """
     section = re.search(rf"^## {re.escape(version)} .*?$(.*?)(?=^## |\Z)", changelog, re.M | re.S)
     if not section:
         fail(f"CHANGELOG.md has no {version} entry")
+    opening, *entries = re.split(r"^- ", section[1], flags=re.M)
+    lead = [{"title": "", "text": shorten(plain(opening), MAX_OPENING)}] if plain(opening) else []
     notes = []
-    for entry in re.split(r"^- ", section[1], flags=re.M)[1:]:
+    for entry in entries:
         entry = re.split(r"^\s+- ", entry, flags=re.M)[0]
         # The Web UI puts its own colon after the title.
         bold = re.match(r"\*\*(.+?)[.:]\*\*\s+(.*)", entry, re.S)
@@ -48,7 +55,11 @@ def changelog_notes(changelog: str, version: str) -> list[dict[str, str]]:
         sentence = re.match(r".+?[.!?](?= |$)", text)
         notes.append({"title": shorten(title, MAX_NOTE_TITLE),
                       "text": shorten(sentence[0] if sentence else text, MAX_NOTE_TEXT)})
-    return notes[:MAX_NOTES]
+    room = MAX_NOTES - len(lead)
+    if len(notes) > room:
+        notes[room - 1:] = [{"title": "", "text":
+                             f"There are {len(notes) - room + 1} more changes in the full list."}]
+    return lead + notes
 
 
 def write(path: Path, document: dict) -> None:

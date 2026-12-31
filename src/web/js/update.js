@@ -49,6 +49,22 @@ export const releasesLink = (textContent) => make("p", {}, link(RELEASES_URL, te
 export const runningVersion = () => R.firmwareVersion.split("+")[0];
 export const closeDialog = () => dialog?.close();
 
+// Notes can be longer than the screen: a fade and an arrow say that they go on,
+// until the buttons show. Screen readers and the keyboard reach the rest anyway.
+const more = make("div", {
+    className: "updMore",
+    innerHTML:
+      '<button type="button" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6" /></svg></button>',
+    onclick: () =>
+      dialog.scrollBy({
+        top: dialog.clientHeight * 0.75,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      }),
+  }),
+  paintMore = () =>
+    (more.hidden = dialog.scrollHeight - dialog.clientHeight - dialog.scrollTop < 56);
+more.setAttribute("aria-hidden", "true");
+
 export function show(name, title, ...content) {
   page = name;
   if (!dialog) {
@@ -58,11 +74,14 @@ export function show(name, title, ...content) {
     dialog.setAttribute("aria-labelledby", "updateTitle");
     dialog.append(grab, make("div"));
     dialog.addEventListener("close", () => (page = ""));
+    dialog.addEventListener("scroll", paintMore, { passive: true });
+    new ResizeObserver(paintMore).observe(dialog);
     document.body.append(R.sheetDialog(dialog));
   }
-  dialog.lastChild.replaceChildren(make("h2", { id: "updateTitle" }, title), ...content);
+  dialog.lastChild.replaceChildren(make("h2", { id: "updateTitle" }, title), ...content, more);
   if (dialog.open) dialog.focus();
   else R.openModal(dialog);
+  paintMore();
 }
 
 // Why nothing can be installed right now, empty when it can.
@@ -128,6 +147,9 @@ const showRequestError = (e) =>
     R.formatCommandError(__WEBUI_TEXT__("update.request_failed"), e),
   ]);
 
+// The notes are published in English. One without a title is a paragraph: the
+// version's opening, before the list, or how many changes are left, after it.
+const paragraphs = (notes) => notes.filter((note) => !note.title).map((note) => text(note.text));
 function showNews() {
   const offer = (shown = latest.offer),
     install = button(__WEBUI_TEXT__("update.update_now"), begin, "btnInvert"),
@@ -144,15 +166,17 @@ function showNews() {
       ]),
       "updMeta",
     ),
+    ...paragraphs(offer.notes.slice(0, 1)),
     make(
       "ul",
       { className: "updNotes" },
-      ...offer.notes.map((note) => {
-        // Published in English, like the rest of the note.
-        const title = note.title && note.title + ":";
-        return make("li", {}, make("b", { textContent: title }), " " + note.text);
-      }),
+      ...offer.notes
+        .filter((note) => note.title)
+        .map((note) =>
+          make("li", {}, make("b", { textContent: note.title + "." }), " " + note.text),
+        ),
     ),
+    ...paragraphs(offer.notes.slice(1)),
     releasesLink(__WEBUI_TEXT__("update.all_changes")),
     ...[
       offer.rolledBack && __WEBUI_TEXT__("update.rolled_back"),
