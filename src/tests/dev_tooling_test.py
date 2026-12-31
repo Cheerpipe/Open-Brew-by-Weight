@@ -103,14 +103,17 @@ with tempfile.TemporaryDirectory(prefix="openbrewbyweight-writing-") as temporar
 with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
     changelog_check = runpy.run_path(str(ROOT / "scripts/check_changelog.py"))
 welcoming = ("\nYour first shot just got easier. Pick a preset and enjoy it.\n\n"
-             "- **A quicker start:** you can pull a shot right away. The rest works as before.\n"
-             "- **Your scale stays awake:** it waits for the next shot.\n  - It's off at first.\n")
+             "- **A quicker start.** You can pull a shot right away. The rest works as before.\n"
+             "- **Your scale stays awake.** It waits for the next shot.\n  - It's off at first.\n")
 assert changelog_check["entry_problems"](welcoming) == []
 for old, new, why in (
         ("Your first shot just got easier. Pick a preset and enjoy it.", "", "needs an opening"),
         ("Your first shot just got easier. Pick a preset and enjoy it.", "Faster starts.", "needs an opening"),
-        ("you can pull a shot", "the controller pulls a shot", 'needs "you"'),
-        ("**A quicker start:** you", "You", "needs a title"),
+        ("You can pull a shot", "The controller pulls a shot", 'needs "you"'),
+        ("**A quicker start.** You", "You", "needs a title"),
+        ("A quicker start.", "A quicker start:", "needs a title"),
+        ("A quicker start", "Faster", "two to eight words"),
+        ("A quicker start", "A much quicker start for each of your shots", "two to eight words"),
         ("A quicker start", "Fixed the start", "about our work"),
         ("The rest works as before.", "Other files are refused.", "sounds hostile"),
         ("It's off at first.", "You must turn it on.", "sounds hostile"),
@@ -478,8 +481,8 @@ with tempfile.TemporaryDirectory(prefix="ai_temp_release_", dir=ROOT / "temp") a
             "arch": "n16r8", "hardware": "hw-r1", "machine": f"{machine}-r1",
             "version": "2.9.0+0123456", "sizeBytes": len(machine), "imageSha256": "0" * 64}))
     changelog = base / "CHANGELOG.md"
-    changelog.write_text("# Changelog\n\n## 2.9.0 — 2027-01-12\n\n- **New `thing`:** it's [here](x.md)\n"
-                         "  now. More text.\n  - A detail.\n- Second, plain.\n\n## 2.8.2 — x\n\n- Old\n")
+    changelog.write_text("# Changelog\n\n## 2.9.0 — 2027-01-12\n\n- **New `thing`.** It's [here](x.md)\n"
+                         "  now: look. More text.\n  - A detail.\n- **Old:** it's fine.\n- Second, plain.\n\n## 2.8.2 — x\n\n- Old\n")
 
     def online_update(*args):
         return subprocess.run([online, *map(str, args)], text=True, capture_output=True)
@@ -492,7 +495,8 @@ with tempfile.TemporaryDirectory(prefix="ai_temp_release_", dir=ROOT / "temp") a
     made = online_update("make", files, "2.9.0", "2027-01-12", changelog)
     assert made.returncode == 0, made
     document = json.loads((files / "online-update.json").read_text())
-    assert document["notes"] == [{"title": "New thing", "text": "it's here now."},
+    assert document["notes"] == [{"title": "New thing", "text": "It's here now: look."},
+                                 {"title": "Old", "text": "it's fine."},
                                  {"title": "", "text": "Second, plain."}], document["notes"]
     assert [(b["machine"], b["untested"]) for b in document["builds"]] == [
         (f"{mini}-r1", True), (f"{mini_r}-r1", True)], document["builds"]
@@ -692,7 +696,7 @@ esac
         assert done.returncode != 0 and not log and message in done.stderr, (changes, done)
 
     packaged("would build", tag="v2.8.2")
-    packaged("needs an opening", **{"CHANGELOG.md": "## 2.9.0 — x\n\n- **You:** you.\n"})
+    packaged("needs an opening", **{"CHANGELOG.md": "## 2.9.0 — x\n\n- **For you.** Yours.\n"})
     packaged("CHANGELOG.md 2.9.0: has no entry", **{"CHANGELOG.md": "# Changelog\n"})
     (repo / "CHANGELOG.md").write_text(entry)
     packaged("would build", **{"idf/sdkconfig.defaults.n16r8": "CONFIG_OTHER=2\n"})

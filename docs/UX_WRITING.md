@@ -214,13 +214,34 @@ An update asks people to change something that already makes good coffee. The en
 earn that trust, and it should be a pleasure to read. The rules are in **Make a changelog
 feel like good news** in [AGENTS.md](../AGENTS.md).
 
+### How it sounds
+
+It sounds like one person talking to another, never like a product talking about itself.
+
+| Habit | Like this | Not like this |
+| --- | --- | --- |
+| The title is something to enjoy | Go back to an older version. | Version downgrade support |
+| The news comes first, in one breath | You can now install an older version from the Web UI. | It is now possible to perform installations of previous versions. |
+| Then the moment they know | Until now, that meant opening your machine to reach the USB port. | This was previously a limitation. |
+| A question, answered right away | Changed your mind? Flick the paddle once more and the machine stays on. | The operation can be cancelled by means of a second flick. |
+| A dry aside, once | That's a lot of work for a change of heart. | An amazing new experience!!! |
+| Plain honesty | So far it has been tested only on a Linea Micra. | Works on La Marzocco machines. |
+| No jokes near a risk | It can damage your settings, so write down your recipes first. | What could possibly go wrong? |
+
+Most sentences have around thirteen words. Follow a long one with a short one. If three
+items in a row begin the same way, rewrite the second.
+
+### Write it
+
 1. List what changed, and beside each change write who notices it and when. Leave out
    anything nobody would notice.
-2. Write the opening last. It's the welcome: one to three sentences with the best news.
-3. Write each item as `- **Title:** first sentence.` and add details after it. The title and
-   that sentence are all the Web UI shows.
-4. Check the risks one by one against the guide, and name each one in the first sentence of
+2. Write each item as `- **Title.** First sentence.` and add one to three more sentences.
+   Only the title and the first sentence reach the Web UI. If the story comes first there,
+   people read about a problem and never learn that it's solved.
+3. Check the risks one by one against the guide, and name each one in the first sentence of
    its item. A friendly entry that hides one is worse than a dry one.
+4. Write the opening last, in one to three sentences for a small version and a short
+   paragraph for a big one. Begin with the best news, not with the version number.
 5. Read it aloud. Then ask someone who hasn't seen it: "Do you know what you get? Do you
    feel like updating? Did any sentence scold you?"
 
@@ -229,16 +250,18 @@ item talks to the reader, and words that shut a door, such as "refused" or "must
 `validate` runs it on the entries you changed, and `release` on the version it packages, even
 with `--force`. It also applies the rules of `scripts/check_writing.py`.
 
-> **Cold.** Install a file that doesn't match: from this version on, you can go back to an
-> older version over Wi-Fi, or try another machine's firmware, at your own risk. A file for
-> another controller board is still refused.
+### An item, before and after
 
-> **Welcoming.** If you love to experiment, this version is for you. You can now go back to
-> an earlier version, or try another machine's firmware, without opening your machine to
-> reach the USB port.
+> **Dry.** A nudged cup no longer lowers your yield: if the weight drops while the last drips
+> fall or after they settle, the shot now keeps the weight from before the drop. Before, a
+> small drop was saved as your yield, so a shot that hit its target could look short.
 
-Both are true. The second one starts from what the reader enjoys, and the risks follow in
-their own items, as clear as before.
+> **Ours.** Reach for your cup a little early. Your shot now keeps its yield when you nudge
+> the cup during the last drips or right after them. Until now, a shot that hit its target
+> could look short because of it. Good coffee makes people impatient.
+
+Both say the same. The second one starts with something the reader does every morning, gives
+the news in one sentence, and only then explains what used to happen.
 
 ## Example: Drip correction
 

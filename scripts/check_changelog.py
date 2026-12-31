@@ -15,6 +15,7 @@ from check_writing import git, plain, problems
 
 READER = re.compile(r"\byou(r|rs|'\w+)?\b", re.IGNORECASE)
 COLD = re.compile(r"\b(must|not allowed|(refus|reject|forbid|prohibit|den(y|ie))\w*)\b", re.IGNORECASE)
+TITLE = re.compile(r"\*\*(.+?)\.\*\*\s+(.*)", re.DOTALL)
 OUR_WORK = re.compile(r"(bug|fix|chang|remov|minor|misc|various)", re.IGNORECASE)
 
 
@@ -33,13 +34,13 @@ def entry_problems(entry: str) -> list[str]:
     if plain(entry).count("!") > 1:
         found.append("has more than one exclamation mark: let the good news speak")
     for item in items:
-        title, colon, text = item.partition(":** ")
-        name = plain(title).lstrip("* ")
-        if not (title.startswith("**") and colon):
-            found.append(f"needs a title in bold that ends with a colon: {name[:60]}")
+        title = TITLE.match(item)
+        name, text = map(plain, title.groups() if title else (item[:60], ""))
+        if not title or not 2 <= len(name.split()) <= 8:
+            found.append(f"needs a title in bold, of two to eight words, that ends with a period: {name}")
         elif OUR_WORK.match(name):
             found.append(f"has a title about our work: say what people get: {name}")
-        elif not READER.search(name + " " + re.split(r"(?<=[.!?])\s", plain(text))[0]):
+        elif not READER.search(name + " " + re.split(r"(?<=[.!?])\s", text)[0]):
             found.append(f'needs "you" in its title or first sentence, what the Web UI shows: {name}')
     for text in map(plain, re.split(r"^\s*- |\n\s*\n", entry, flags=re.MULTILINE)):
         cold = COLD.search(text)

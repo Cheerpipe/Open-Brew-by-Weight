@@ -314,27 +314,36 @@ colon or a third comma, say it another way.
 ### Make a changelog feel like good news
 
 People read an entry while they decide whether to update, on GitHub or in the Web UI. Write
-it like a friend who is happy to show them what's new. They should finish it feeling
-welcome and looking forward to their next coffee.
+it the way someone who builds this, and makes coffee with it every morning, would tell a
+friend what's new: relaxed, proud, honest and a little playful.
 
-- Open with one to three sentences before the list. Say what this version gives them and
-  when they'll enjoy it.
-- Start each item from the reader. The Web UI shows only its title and first sentence, so
-  they have to make sense alone.
-- Be warm and precise. Name the screen, the setting or the machine. Joy comes from what
-  people can do now, never from words like "amazing" or a row of exclamation marks.
-- If something was broken, say what works now and who will notice it. Don't blame anyone.
-- Turn a limit into what people can do instead, and give the next step.
-- Never let the cheerful tone hide a risk. Say it calmly and in full: water, heat, lost
-  settings, or a trip back to USB. Name it in the item's first sentence, because the Web UI
-  shows no more, and say how to stay safe.
-- A small version deserves kind words too. Say why it exists and that nothing they like
-  has changed.
+- **Open like a person.** Start with the news you'd tell a friend first and say why it
+  matters, then gather the rest in one sentence. Speak as "we". Never make up a favorite, a
+  story or a contributor: include one only if the owner told you about it.
+- **Title each item with what people can do or enjoy.** Use two to eight words and end with
+  a period: "Go back to an older version."
+- **Give the news in the first sentence, and any risk with it.** The Web UI shows only the
+  title and that sentence, so they have to make sense alone.
+- **Then tell the story.** In one to three more sentences, say what was awkward until now,
+  when they'll notice the change, or where to find it.
+- **Show a real moment.** "When you reach for the cup a little early" says more than "if the
+  weight drops".
+- **Change the rhythm.** Most sentences are short, and a few are very short. Ask the
+  question the reader has in mind, and answer it right away.
+- **Stay modest.** Admit what was clumsy, without blaming anyone, and say what isn't ready
+  yet. One dry aside per version is welcome. Words like "amazing" and rows of exclamation
+  marks aren't. An emoji or two can close a sentence of the opening, never an item.
+- **Drop the jokes when something can go wrong.** For water, heat, lost settings, a trip
+  back to USB or anything people have to change, say plainly what happens, who it affects,
+  what to do and what can't be undone. If there's nothing to do, say that too.
+- **Turn a limit or a removal into the next step.** Give the reason in a few words and what
+  to use instead.
+- **Keep a small version small.** Say why it exists and that nothing they like has changed.
 
 `scripts/check_changelog.py` runs in `validate` and in `release`, which won't package a
-version whose entry is cold, not even with `--force`. It can't feel warmth, so read the entry aloud as if to
-a friend, and rewrite whatever you wouldn't say with a smile. The steps and an example are
-in [Changelog entries](docs/UX_WRITING.md#changelog-entries).
+version whose entry is cold, not even with `--force`. It can't feel warmth, so read the
+entry aloud as if to a friend, and rewrite whatever you wouldn't say with a smile. The
+steps and examples are in [Changelog entries](docs/UX_WRITING.md#changelog-entries).
 
 ### Use one word for each thing
 

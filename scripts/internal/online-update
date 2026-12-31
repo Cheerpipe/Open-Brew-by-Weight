@@ -41,10 +41,10 @@ def changelog_notes(changelog: str, version: str) -> list[dict[str, str]]:
         fail(f"CHANGELOG.md has no {version} entry")
     notes = []
     for entry in re.split(r"^- ", section[1], flags=re.M)[1:]:
-        entry = plain(re.split(r"^\s+- ", entry, flags=re.M)[0])
-        title, colon, text = entry.partition(": ")
-        if not colon:
-            title, text = "", entry
+        entry = re.split(r"^\s+- ", entry, flags=re.M)[0]
+        # The Web UI puts its own colon after the title.
+        bold = re.match(r"\*\*(.+?)[.:]\*\*\s+(.*)", entry, re.S)
+        title, text = map(plain, bold.groups() if bold else ("", entry))
         sentence = re.match(r".+?[.!?](?= |$)", text)
         notes.append({"title": shorten(title, MAX_NOTE_TITLE),
                       "text": shorten(sentence[0] if sentence else text, MAX_NOTE_TEXT)})

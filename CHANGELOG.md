@@ -6,40 +6,39 @@ Web UI footer.
 
 ## 2.9.9 — 2026-12-31
 
-Another easy one, with nothing new to learn. We're trying updates from the Web UI once
-more, so that yours go smoothly. Your coffee, your presets and your settings stay just as
-they are.
+We're sending one more small update through the Web UI, just to watch it arrive. Your coffee
+won't taste any different, and that's the plan. ☕
 
-- **Everything from 2.9.8, just as you know it:** you get the same features under a new
-  number. Update whenever it suits you, because there's no rush.
-- **Good news if you skipped a few versions:** you get everything new since yours in one
-  go. The notes of each version tell you what's waiting for you.
+- **Everything from 2.9.8.** You get the same features under a new number, and your presets
+  and settings stay just as you left them. There's nothing to do and no rush.
+- **Catch up in one go.** If you skipped a few versions, you get everything new since yours.
+  The notes of each version tell you what's waiting for you.
 
 ## 2.9.8 — 2026-12-31
 
-This one is small and easy: we made it to try out updating from the Web UI. Everything you
-like about 2.9.7 is still here, and your presets and settings stay just as you left them.
+Same features, new number. We made this version to try updating from the Web UI, so you can
+think of it as a warm-up rinse.
 
-- **Everything from 2.9.7:** you get the same features under a new number, so there's
-  nothing to relearn. If you're coming from an older version, you get all of it at once.
+- **Everything from 2.9.7.** You keep the same features, your presets and your settings, so
+  there's nothing to relearn. Coming from an older version? You get all of it at once.
 
 ## 2.9.7 — 2026-12-31
 
-If you love to experiment, this version is for you. You can now go back to an earlier
-version, or try another machine's firmware, without opening your machine to reach the USB
-port.
+This one is for everyone who likes to tinker. Until now, going back to an older version meant
+opening your machine to reach the USB port, and that's a lot of work for a change of heart.
+Now you can do it from the Web UI. It has real risks, so we put each one up front.
 
-- **Go back whenever you like:** you can install an older version from the Web UI, but it
-  can damage your settings, so write down your favorite recipes first.
-- **Try another machine's firmware:** you can install that too, but it may not stop your
+- **Go back to an older version.** You can install one from the Web UI, but it can damage
+  your settings, so write down your favorite recipes first.
+- **Try another machine's firmware.** You can install that too, but it may not stop your
   shots, so stay next to your machine and be ready to turn it off. Hot water can keep
   running, so take the first ones slowly.
-- **Know the way back before you start:** in the worst case your controller stops working,
-  and you'd have to open your machine and recover it over USB. Everything you need to know
-  is in [Install a file that doesn't match](docs/features/ota.md#install-a-file-that-doesnt-match).
-- **No more guessing about a file:** when you choose one that doesn't match your
-  controller, you see every reason at once and which file to choose instead. A file for
-  another controller board still stays out, to protect yours.
+- **Know the way back first.** In the worst case your controller stops working, and you'd
+  have to open your machine and recover it over USB. Before you start, read
+  [Install a file that doesn't match](docs/features/ota.md#install-a-file-that-doesnt-match).
+- **See every reason at once.** When a file doesn't match your controller, you now see
+  everything that's different and which file to choose instead. A file for another
+  controller board still stays out, to protect yours.
 
 ## 2.9.6 — 2026-12-31
 
