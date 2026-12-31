@@ -4,6 +4,11 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.8 — 2026-12-31
+
+- **Same as 2.9.7:** only the number changes, to try updating from the Web UI. If you come
+  from an older version, you also get everything in 2.9.7.
+
 ## 2.9.7 — 2026-12-31
 
 - **Install a file that doesn't match:** from this version on, you can go back to an older
