@@ -664,11 +664,6 @@ bool OpenBrewByWeightNetwork::beginStationConnect(const NetworkSettingsSnapshot 
   staReconnectAttemptAtMs_ = staConnectStartedAtMs_;
   // A user action, link loss or settings change resets the backoff the retry path doubles.
   staReconnectIntervalMs_ = STA_RECONNECT_INTERVAL_MS;
-  // No BSSID pre-scan lock: an incomplete scan (BLE coexistence) often sees only
-  // the weak BSS and forces sticky association; the driver scans all channels
-  // and sorts by RSSI.
-  serialTraceCategory(LogLevel::INFO, DebugCategory::NETWORK,
-                      "WiFi STA associating with all-channel RSSI sort");
   // Enable STA and wait for STA_START before connecting: a connect while the
   // start handler runs can fail with ESP_ERR_WIFI_STOP_STATE (12308).
   if (!wifidrv::staBegin()) {
@@ -680,23 +675,7 @@ bool OpenBrewByWeightNetwork::beginStationConnect(const NetworkSettingsSnapshot 
   applyWifiPowerSave();
   // HT20: each burst leaves half the channel free for the BLE scale link.
   (void)esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW20);
-  wifidrv::StaticIpv4 address = {};
-  const bool staticIp = settings.staIpMode == static_cast<uint8_t>(StaIpMode::STATIC);
-  if (staticIp) {
-    memcpy(address.ip, settings.staIp, 4);
-    memcpy(address.gateway, settings.staGateway, 4);
-    memcpy(address.netmask, settings.staNetmask, 4);
-    memcpy(address.dns1, settings.staDns1, 4);
-    memcpy(address.dns2, settings.staDns2, 4);
-  }
-  if (!wifidrv::staConnect(settings.staSsid, settings.staOpen ? nullptr : settings.staPassword,
-                           staticIp ? &address : nullptr)) {
-    setStaState(StaState::DISCONNECTED);
-    finishOwnedHeapLifecycle(wifiHeap_, HeapLifecycleResult::FAILURE);
-    serialTraceCategory(LogLevel::WARNING, DebugCategory::NETWORK,
-                        "WiFi STA connect request failed");
-    return false;
-  }
+  startStaJoin(settings.staSsid);
   return true;
 }
 
@@ -1047,6 +1026,7 @@ void OpenBrewByWeightNetwork::stopNetwork() {
 }
 
 void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
+  serviceStaJoin(now);
   NetworkStatusSnapshot status = snapshot();
   // A configured STA stops only in esp_restart()'s shutdown: not a link failure.
   if (!status.wifiConfigured || wifidrv::staLink() == wifidrv::StaLink::STOPPED) return;
@@ -1118,6 +1098,7 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
       return;
     }
     serviceSoftApTeardown(status, now);
+    if (staUsualApUnsaved_ && networkFlashWriteAllowed()) saveUsualAp();
     if (!status.staLinkMetricsValid || staRssiSampledAtMs_ == 0 ||
         static_cast<uint32_t>(now - staRssiSampledAtMs_) >=
             STA_RSSI_SAMPLE_INTERVAL_MS) {
@@ -1181,6 +1162,8 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
         callbacks_.reportStationIpChange(address);
       }
       logStaJoin(ap, now, address, httpReady ? "up" : (httpStartHeld_ ? "held" : "down"));
+      if (known) logStaChoice(ap, now);
+      staJoin_.cancel();
       staEverConnected_ = true;
       staDownSinceMs_ = 0;
     }
@@ -1377,6 +1360,9 @@ void OpenBrewByWeightNetwork::serviceWifiScan(uint32_t now) {
     }
     return;
   }
+
+  // The radio does one scan at a time, and the station's own ends in seconds.
+  if (requested && state == WifiScanState::QUEUED && staJoin_.searching()) return;
 
   if (requested && state == WifiScanState::QUEUED) {
     const int16_t result = wifidrv::scanStart();

@@ -36,6 +36,9 @@ bool g_started = false;
 char g_hostname[33] = {};
 std::atomic<uint8_t> g_staLink{static_cast<uint8_t>(StaLink::STOPPED)};
 std::atomic<int32_t> g_disconnectDetail{0};
+// Between staBegin and an IP address; g_joinTry: staConnect chose the access point.
+std::atomic<bool> g_joining{false}, g_joinTry{false};
+std::atomic<uint8_t> g_joinFailure{0};
 // Event task only: the first association failure of the boot retries once.
 bool g_firstDisconnect = true;
 
@@ -61,6 +64,12 @@ static_assert(WIFI_REASON_AUTH_EXPIRE == 2 && WIFI_REASON_ASSOC_LEAVE == 8 &&
 void onStaDisconnected(const wifi_event_sta_disconnected_t &event) {
   const uint8_t reason = event.reason == 0 ? uint8_t(WIFI_REASON_UNSPECIFIED) : event.reason;
   g_disconnectDetail.store(packStaDisconnectDetail(reason, event.rssi), std::memory_order_release);
+  // Our own disconnect (8) may still report the link that staConnect replaced.
+  if (reason != WIFI_REASON_ASSOC_LEAVE && g_joinTry.exchange(false)) {
+    setLink(StaLink::DISCONNECTED);
+    g_joinFailure.store(reason, std::memory_order_release);
+    return;
+  }
   const StaDisconnectStep step = staDisconnectStep(reason, g_firstDisconnect, staLink());
   setLink(step.link);
   if (!step.retry) return;
@@ -70,7 +79,11 @@ void onStaDisconnected(const wifi_event_sta_disconnected_t &event) {
 
 void onEvent(void *, esp_event_base_t base, int32_t id, void *data) {
   if (base == IP_EVENT) {
-    if (id == IP_EVENT_STA_GOT_IP) setLink(StaLink::CONNECTED);
+    if (id == IP_EVENT_STA_GOT_IP) {
+      g_joining.store(false);
+      g_joinTry.store(false);
+      setLink(StaLink::CONNECTED);
+    }
     if (id == IP_EVENT_STA_LOST_IP) setLink(StaLink::IDLE);
     return;
   }
@@ -175,11 +188,16 @@ wifi_mode_t mode() {
 }
 
 bool staBegin() {
-  return setMode(static_cast<wifi_mode_t>(mode() | WIFI_MODE_STA)) &&
-         waitStarted(STA_STARTED, "Wi-Fi station");
+  if (!setMode(static_cast<wifi_mode_t>(mode() | WIFI_MODE_STA)) ||
+      !waitStarted(STA_STARTED, "Wi-Fi station")) return false;
+  // The outcome of an earlier attempt says nothing about this one.
+  setLink(StaLink::DISCONNECTED);
+  g_joining.store(true);
+  return true;
 }
 
-bool staConnect(const char *ssid, const char *password, const StaticIpv4 *address) {
+bool staConnect(const char *ssid, const char *password, const StaticIpv4 *address,
+                const StaAccessPoint *ap) {
   if (g_sta == nullptr || ssid == nullptr || ssid[0] == '\0' || strlen(ssid) > 32 ||
       (password != nullptr && strlen(password) > 64)) {
     ESP_LOGE(TAG, "station connect refused: not started or invalid SSID/password");
@@ -188,6 +206,13 @@ bool staConnect(const char *ssid, const char *password, const StaticIpv4 *addres
   wifi_config_t config = {};
   config.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
   config.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
+  // Only for this attempt: every reconnect chooses again.
+  if (ap != nullptr) {
+    config.sta.scan_method = WIFI_FAST_SCAN;
+    config.sta.channel = ap->channel;
+    config.sta.bssid_set = true;
+    memcpy(config.sta.bssid, ap->bssid, sizeof(config.sta.bssid));
+  }
   config.sta.threshold.rssi = -127;
   config.sta.pmf_cfg.capable = true;
   memcpy(config.sta.ssid, ssid, strlen(ssid));
@@ -224,10 +249,24 @@ bool staConnect(const char *ssid, const char *password, const StaticIpv4 *addres
     }
   }
   g_disconnectDetail.store(0, std::memory_order_release);
+  g_joinFailure.store(0);
+  g_joinTry.store(ap != nullptr);
   return ok(esp_wifi_connect(), "esp_wifi_connect");
 }
 
+bool staJoining() { return g_joining.load(); }
+
+uint8_t takeStaJoinFailure() { return g_joinFailure.exchange(0, std::memory_order_acquire); }
+
+void staJoinFailed(uint8_t reason) {
+  g_joining.store(false);
+  setLink(staDisconnectStep(reason, false, StaLink::DISCONNECTED).link);
+}
+
 void staDisconnect() {
+  g_joining.store(false);
+  g_joinTry.store(false);
+  g_joinFailure.store(0);
   if (mode() & WIFI_MODE_STA) (void)ok(esp_wifi_disconnect(), "esp_wifi_disconnect");
 }
 
@@ -333,11 +372,17 @@ uint8_t softApStationCount() {
   return (mode() & WIFI_MODE_AP) && esp_wifi_ap_get_sta_list(&clients) == ESP_OK ? clients.num : 0;
 }
 
-int16_t scanStart() {
+int16_t scanStart(const char *ssid, uint8_t channel) {
   if (g_events != nullptr && (xEventGroupGetBits(g_events) & SCANNING)) return SCAN_RUNNING;
   if (!setMode(static_cast<wifi_mode_t>(mode() | WIFI_MODE_STA))) return SCAN_FAILED;
   scanDelete();
   wifi_scan_config_t config = {};
+  static uint8_t name[33];  // read by the driver while it scans
+  if (ssid != nullptr) {
+    strlcpy(reinterpret_cast<char *>(name), ssid, sizeof(name));
+    config.ssid = name;
+    config.channel = channel;
+  }
   config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
   config.scan_time.active.min = 100;
   config.scan_time.active.max = 120;

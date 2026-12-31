@@ -32,11 +32,22 @@ bool setMode(wifi_mode_t mode);
 wifi_mode_t mode();
 
 // Station: staBegin enables it and waits for STA_START; staConnect sets the
-// network (all-channel scan, strongest BSS first) and the address, DHCP when
-// address is null, then associates. No automatic reconnect.
+// network and the address, DHCP when address is null, then associates with
+// that access point only, or with the strongest of an all-channel scan when ap
+// is null. No automatic reconnect. staDisconnect also ends staJoining().
+struct StaAccessPoint {
+  const uint8_t (&bssid)[6];
+  uint8_t channel;
+};
 bool staBegin();
-bool staConnect(const char *ssid, const char *password, const StaticIpv4 *address);
+bool staConnect(const char *ssid, const char *password, const StaticIpv4 *address,
+                const StaAccessPoint *ap);
 void staDisconnect();
+bool staJoining();  // since staBegin, until an IP address or staDisconnect
+// The 802.11 reason of a failed staConnect with an access point, once; 0: none.
+// The link stays DISCONNECTED until staJoinFailed publishes that reason.
+uint8_t takeStaJoinFailure();
+void staJoinFailed(uint8_t reason);
 StaLink staLink();
 inline bool staConnected() { return staLink() == StaLink::CONNECTED; }
 // Last disconnect as packStaDisconnectDetail, cleared by the read and by staConnect.
@@ -53,9 +64,10 @@ bool softApStart(const char *ssid, const char *password, const uint8_t address[4
 void softApStop();
 uint8_t softApStationCount();
 
-// Active scan, 100-120 ms per channel. scanComplete returns SCAN_RUNNING,
-// SCAN_FAILED or the number of records; scanNext pops them one by one.
-int16_t scanStart();
+// Active scan, 100-120 ms per channel, of one network and channel when they're
+// given. scanComplete returns SCAN_RUNNING, SCAN_FAILED or the number of
+// records; scanNext pops them one by one.
+int16_t scanStart(const char *ssid = nullptr, uint8_t channel = 0);
 int16_t scanComplete();
 bool scanNext(wifi_ap_record_t &record);
 void scanDelete();

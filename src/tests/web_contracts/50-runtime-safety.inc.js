@@ -445,8 +445,11 @@ if (!network.includes('wifidrv::setMode(WIFI_MODE_STA)') ||
     !network.includes('beginStationConnect') ||
     !wifiDriver.includes('config.sta.scan_method = WIFI_ALL_CHANNEL_SCAN') ||
     !wifiDriver.includes('config.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL') ||
-    /bssid_set|esp_wifi_set_storage\(WIFI_STORAGE_FLASH/.test(wifiDriver) ||
-    !network.includes('all-channel RSSI sort') ||
+    wifiDriver.includes('esp_wifi_set_storage(WIFI_STORAGE_FLASH') ||
+    (wifiDriver.match(/bssid_set/g) || []).length !== 1 ||
+    !/if \(ap != nullptr\) \{[^}]*bssid_set = true/.test(wifiDriver) ||
+    (network.match(/associateStation\(&ap\)/g) || []).length !== 1 ||
+    (network.match(/staJoin_\.begin\(/g) || []).length !== 1 ||
     !network.includes('brewRfActive()') ||
     !network.includes('associate deferred; brew RF active') ||
     !network.includes('associate aborted; brew RF active') ||
@@ -462,7 +465,7 @@ if (!network.includes('wifidrv::setMode(WIFI_MODE_STA)') ||
     !network.includes('wifiScanInProgress') ||
     !network.includes('STA_RECOVERY_ATTEMPT_MS')) {
   throw new Error(
-      'Network must use STA-first boot, SoftAP when unassociated, WIFI_AP_STA while retrying STA, pause retries during Wi-Fi scan, and associate via IDF all-channel RSSI sort (no incomplete BSSID lock)');
+      'Network must use STA-first boot, SoftAP when unassociated, WIFI_AP_STA while retrying STA, pause retries during Wi-Fi scan, and choose the access point again on every attempt, only from WifiJoin (one incomplete search must not lock a weak one)');
 }
 {
   const beginStaStart = network.indexOf(

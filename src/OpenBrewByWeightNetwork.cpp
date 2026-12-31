@@ -70,6 +70,7 @@
 #include "OpenBrewByWeightIntegrationRequest.h"
 #include "network/OpenBrewByWeightCompanionStore.h"
 #include "OpenBrewByWeightMahlkonigStore.h"
+#include "OpenBrewByWeightWifiUsualStore.h"
 #include <arpa/inet.h>
 #include <esp_crt_bundle.h>
 #include <esp_http_client.h>
@@ -1328,6 +1329,7 @@ OpenBrewByWeightNetwork *OpenBrewByWeightNetwork::instance_ = nullptr;
 // Behavior-preserving service fragments; kept in this translation unit.
 #include "network/OpenBrewByWeightNetworkService.inc"
 #include "network/OpenBrewByWeightWifi.inc"
+#include "network/OpenBrewByWeightWifiChoice.inc"
 #include "network/OpenBrewByWeightHttpLifecycle.inc"
 #include "network/OpenBrewByWeightHttpAuthAssets.inc"
 #include "network/OpenBrewByWeightWebAccessHttp.inc"

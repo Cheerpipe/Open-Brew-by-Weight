@@ -22,6 +22,7 @@
 
 #include <esp_http_server.h>
 #include <esp_wifi.h>
+#include "OpenBrewByWeightWifiJoin.h"
 #include "platform/OpenBrewByWeightWifiDriver.h"
 #include "OpenBrewByWeightRfCoex.h"
 
@@ -362,6 +363,7 @@ class OpenBrewByWeightNetwork {
   void clearStagedLaMarzocco(uint32_t requestId);
   void overlayLiveShotSettings(PersistedSettings &settings);
   static constexpr uint32_t STA_CONNECT_TIMEOUT_MS = 25000;
+  static constexpr uint32_t STA_SEARCH_TIMEOUT_MS = 5000;  // a search takes about 1.5 s
   static constexpr uint32_t STA_RECOVERY_ATTEMPT_MS = 60000;
   // Onboarding (/setup live apply) attempts age out sooner: a wrong
   // password can leave the driver mid-status (AUTH_EXPIRE keeps the last
@@ -689,6 +691,11 @@ class OpenBrewByWeightNetwork {
   uint32_t staRssiSampledAtMs_ = 0;
   LinkSignalTracker staSignal_;
   WifiLossAudit staLink_;  // the access point of the current link
+  WifiJoin staJoin_;       // chooses the access point of the next link
+  WifiUsualAp staUsualAp_;
+  bool staUsualApLoaded_ = false, staUsualApUnsaved_ = false;
+  bool staSearchRunning_ = false;
+  uint32_t staJoinStepAtMs_ = 0;  // the search or try in progress began
   uint32_t staConfirmDeadlineMs_ OBBW_GUARDED_BY(dataMux_) = 0;
   uint32_t restartRequestedAtMs_ = 0;
   bool ntpStarted_ = false;
@@ -731,6 +738,13 @@ class OpenBrewByWeightNetwork {
   NetworkSettingsSnapshot networkSettingsSnapshot();
   void startStation(const NetworkSettingsSnapshot &settings, uint32_t now);
   bool beginStationConnect(const NetworkSettingsSnapshot &settings, uint32_t now);
+  void startStaJoin(const char *ssid);
+  void serviceStaJoin(uint32_t now);
+  void finishStaSearch(uint32_t now);
+  void startStaJoinStep(uint32_t now);
+  bool associateStation(const wifidrv::StaAccessPoint *ap);
+  void logStaChoice(const wifi_ap_record_t &ap, uint32_t now);
+  void saveUsualAp();
   void applyWifiPowerSave(bool apStarting = false);
   // mDNS responder (network-task-only ownership). ensureMdns() starts the
   // component once Wi-Fi comes up; applyMdnsName() publishes the persisted

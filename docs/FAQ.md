@@ -187,8 +187,13 @@ If you have more than one access point, the log also tells you which one the
 controller is using. Look for `Wi-Fi joined`. The row shows the channel and the
 address of the access point, which tell your access points apart when they all share
 one network name. It shows the signal too, so you can see if the controller picked
-one that is far away. The controller stays with an access point until that connection
-drops, even if a closer one comes back.
+one that is far away.
+
+When it connects, the controller searches for the strongest one, and looks again if the one
+it usually joins doesn't answer. The `Wi-Fi choice` rows right before `Wi-Fi joined` show
+which ones it heard, how strong they were and which ones failed. The last of those rows
+tells you why it chose that one. After that the controller stays there until the connection
+drops, even if a closer one comes back. Restart it to make it choose again.
 
 A `Wi-Fi signal weak` row means the signal has averaged −80 dBm or worse, and pages
 may load slowly or not at all. A `Wi-Fi signal recovered` row follows once it's back

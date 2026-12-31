@@ -13,6 +13,7 @@
 #include "OpenBrewByWeightAuditStore.h"
 #include "OpenBrewByWeightWebAccessStore.h"
 #include "OpenBrewByWeightMahlkonigStore.h"
+#include "OpenBrewByWeightWifiUsualStore.h"
 #include "machine/OpenBrewByWeightLaMarzoccoBleStore.h"
 #include "network/OpenBrewByWeightCompanionStore.h"
 
@@ -128,6 +129,7 @@ inline bool resetAllDurableStores(PersistedSettings &settings,
     defined(OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST)
   if (!clearFirmwareMode() || !eraseWebAccessStored() ||
       !eraseGbsIdentity() ||
+      !eraseSettingsNvsKey(NvsSubsystem::SETTINGS, WIFI_USUAL_AP_KEY) ||
       !eraseSettingsNvsKey(NvsSubsystem::SETTINGS, QUICK_START_KEY) ||
       !eraseSettingsNvsKey(NvsSubsystem::SETTINGS, BBW_LEARNING_KEY) ||
       !eraseSettingsNvsKey(NvsSubsystem::SETTINGS, LA_MARZOCCO_REJECTED_KEY) ||

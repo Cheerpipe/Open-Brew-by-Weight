@@ -2218,7 +2218,13 @@ void p58_reset_all_durable_stores_and_mid_fail_keeps_settings() {
   strcpy(machine.token, "token");
   CHECK(saveLaMarzoccoBle(machine) && loadLaMarzoccoBle(machine) == SettingsBlobLoad::LOADED);
 
+  WifiUsualAp usual;
+  strcpy(usual.ssid, "Home");
+  usual.channel = 3;
+  CHECK(saveWifiUsualAp(usual) && loadWifiUsualAp().channel == 3);
+
   CHECK(resetAllDurableStores(settings, ble, log, history, lastShot));
+  CHECK(loadWifiUsualAp().channel == 0);
   CHECK(loadLaMarzoccoBle(machine) == SettingsBlobLoad::MISSING && machine.token[0] == '\0');
   // The Mahlkönig pairing goes with a factory reset.
   CHECK(loadGbsIdentity(grinder) == SettingsBlobLoad::MISSING && !grinder.paired);
@@ -3650,6 +3656,28 @@ void p91l_mahlkonig_identity_store() {
   CHECK(eraseGbsIdentity() && loadGbsIdentity(loaded) == SettingsBlobLoad::MISSING);
 }
 
+// wifi_ap: a damaged record reads as no usual access point.
+void p91m_wifi_usual_ap_store() {
+  resetHostPersistence();
+  CHECK(loadWifiUsualAp().channel == 0);
+  WifiUsualAp usual;
+  strcpy(usual.ssid, "Home");
+  usual.bssid[5] = 0x43;
+  usual.channel = 11;
+  CHECK(saveWifiUsualAp(usual));
+  const WifiUsualAp loaded = loadWifiUsualAp();
+  CHECK(memcmp(&loaded, &usual, sizeof(usual)) == 0);
+  WifiUsualApStored bad;
+  bad.ap = usual;
+  bad.ap.channel = 15;
+  bad.checksum = wifiUsualApChecksum(bad);
+  persistence_host::putRaw(SETTINGS_NAMESPACE, WIFI_USUAL_AP_KEY, &bad, sizeof(bad));
+  CHECK(loadWifiUsualAp().channel == 0);
+  bad.ap.channel = 11;
+  persistence_host::putRaw(SETTINGS_NAMESPACE, WIFI_USUAL_AP_KEY, &bad, sizeof(bad));
+  CHECK(loadWifiUsualAp().channel == 0);
+}
+
 // Tags 94 and 104 are additive: an older blob, so every OTA upgrade, keeps the
 // Bookoo awake option off and the scale's mode managed; a blob with them
 // round-trips.
@@ -4195,6 +4223,7 @@ const TestCase tests[] = {
     {"P91J", p91j_bookoo_volume_migrates_retired_tags},
     {"P91K", p91k_integrations_and_mahlkonig_tags},
     {"P91L", p91l_mahlkonig_identity_store},
+    {"P91M", p91m_wifi_usual_ap_store},
     {"P61B", p61b_shot_curve_held_and_break_bits_round_trip},
     {"P61F", p61f_shot_curve_section_round_trip_is_lossless},
     {"P61K", p61k_shot_curve_cache_keeps_the_newest_and_their_pending_suffix},
