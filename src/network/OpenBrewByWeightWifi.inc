@@ -1026,7 +1026,7 @@ void OpenBrewByWeightNetwork::stopNetwork() {
 }
 
 void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
-  serviceStaJoin(now);
+  serviceStaJoin();
   NetworkStatusSnapshot status = snapshot();
   // A configured STA stops only in esp_restart()'s shutdown: not a link failure.
   if (!status.wifiConfigured || wifidrv::staLink() == wifidrv::StaLink::STOPPED) return;
@@ -1163,7 +1163,7 @@ void OpenBrewByWeightNetwork::serviceStaState(uint32_t now) {
       }
       logStaJoin(ap, now, address, httpReady ? "up" : (httpStartHeld_ ? "held" : "down"));
       if (known) logStaChoice(ap, now);
-      staJoin_.cancel();
+      staJoin_.joined();
       staEverConnected_ = true;
       staDownSinceMs_ = 0;
     }

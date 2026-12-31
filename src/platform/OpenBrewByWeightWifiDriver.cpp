@@ -64,8 +64,10 @@ static_assert(WIFI_REASON_AUTH_EXPIRE == 2 && WIFI_REASON_ASSOC_LEAVE == 8 &&
 void onStaDisconnected(const wifi_event_sta_disconnected_t &event) {
   const uint8_t reason = event.reason == 0 ? uint8_t(WIFI_REASON_UNSPECIFIED) : event.reason;
   g_disconnectDetail.store(packStaDisconnectDetail(reason, event.rssi), std::memory_order_release);
-  // Our own disconnect (8) may still report the link that staConnect replaced.
-  if (reason != WIFI_REASON_ASSOC_LEAVE && g_joinTry.exchange(false)) {
+  // Any reason, 8 too: an access point can send it. The one of our own
+  // staDisconnect finds g_joinTry clear, and always comes before the next
+  // staConnect to an access point, which waits for a SCAN_DONE.
+  if (g_joinTry.exchange(false)) {
     setLink(StaLink::DISCONNECTED);
     g_joinFailure.store(reason, std::memory_order_release);
     return;
@@ -82,6 +84,7 @@ void onEvent(void *, esp_event_base_t base, int32_t id, void *data) {
     if (id == IP_EVENT_STA_GOT_IP) {
       g_joining.store(false);
       g_joinTry.store(false);
+      g_firstDisconnect = false;  // a lost link isn't a failed association
       setLink(StaLink::CONNECTED);
     }
     if (id == IP_EVENT_STA_LOST_IP) setLink(StaLink::IDLE);

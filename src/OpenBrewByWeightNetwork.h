@@ -363,7 +363,8 @@ class OpenBrewByWeightNetwork {
   void clearStagedLaMarzocco(uint32_t requestId);
   void overlayLiveShotSettings(PersistedSettings &settings);
   static constexpr uint32_t STA_CONNECT_TIMEOUT_MS = 25000;
-  static constexpr uint32_t STA_SEARCH_TIMEOUT_MS = 5000;  // a search takes about 1.5 s
+  static constexpr uint32_t STA_SEARCH_TIMEOUT_MS = 5000;  // a search takes 1.5 to 2.5 s
+  static constexpr uint32_t STA_LOOK_TIMEOUT_MS = 1000;    // and a look 0.12 s
   static constexpr uint32_t STA_RECOVERY_ATTEMPT_MS = 60000;
   // Onboarding (/setup live apply) attempts age out sooner: a wrong
   // password can leave the driver mid-status (AUTH_EXPIRE keeps the last
@@ -739,7 +740,8 @@ class OpenBrewByWeightNetwork {
   void startStation(const NetworkSettingsSnapshot &settings, uint32_t now);
   bool beginStationConnect(const NetworkSettingsSnapshot &settings, uint32_t now);
   void startStaJoin(const char *ssid);
-  void serviceStaJoin(uint32_t now);
+  void stopStaSearch();
+  void serviceStaJoin();
   void finishStaSearch(uint32_t now);
   void startStaJoinStep(uint32_t now);
   bool associateStation(const wifidrv::StaAccessPoint *ap);

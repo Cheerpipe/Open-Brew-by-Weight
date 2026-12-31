@@ -1125,21 +1125,24 @@ Several access points can share the network's name, and one search can miss the 
 on a busy channel or while Bluetooth has the radio. `OpenBrewByWeightWifiJoin.h` holds the
 rules and runs in the network task, only while `CONNECTING`. A joined station never searches.
 
-1. Search every channel for the network's name, about 1.5 s.
+1. Search every channel for the network's name, in 1.5 to 2.5 s.
 2. If the usual access point wasn't heard, look only at its channel up to 5 times, 400 ms
    apart. The usual one is the last that joined at −75 dBm or better, kept in NVS (`wifi_ap`)
    with its network's name and written only when it changes. A factory reset erases it.
 3. If nothing reaches −75 dBm, search every channel once more.
-4. Join the strongest heard. If it fails, try it again, and then up to two others once each.
-   The choice holds for that attempt only.
+4. Join the strongest heard. If it fails, try it again, and then the others once each, from
+   strongest to weakest. The list holds the eight strongest, for that attempt only.
 5. If nothing was heard, let the driver search and join by itself, which also covers a
    network it can hear but the search didn't list. While that goes on, each retry makes one
-   search before the driver's instead of the whole sequence, to save airtime.
+   search before the driver's instead of the whole sequence, to save airtime. After a link,
+   the next attempt runs the whole sequence again.
 
-The 25 s connect timeout covers all of it. A shot, a disconnect or a new attempt stops it.
-Every step writes a `Wi-Fi choice:` row in the Web UI log: the access points each search
-heard, whether the usual one is missing, whether the scale search shared the radio, each try
-with its 802.11 reason, and in the last row why the station is on that access point.
+The attempt's own limit covers all of it: 25 s, or 60 s with the SoftAP up and 20 s from the
+setup page. A search that doesn't end stops at 5 s and a look at 1 s. A shot, a disconnect or
+a new attempt stops it. Every step writes a `Wi-Fi choice:` row in the Web UI log: the eight
+strongest access points each search heard and the usual one, whether that one is missing,
+whether the scale search shared the radio, each try with its 802.11 reason, and in the last
+row why the station is on that access point.
 
 ### Pending config (`StaConfigState`)
 

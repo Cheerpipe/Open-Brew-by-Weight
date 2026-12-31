@@ -103,9 +103,11 @@ void theStrongestIsTriedTwiceBeforeAnother() {
   CHECK(on(join, kNear) && join.target().tries == 1);
   join.failed(204);
   CHECK(on(join, kThird) && join.choice() == 2);
-  CHECK(join.usualSeen()->tries == 2 && join.usualSeen()->reason == 204);
+  CHECK(join.candidate(0).tries == 2 && join.candidate(0).reason == 204);
   join.failed(2);
   CHECK(on(join, kFar) && join.choice() == 3);
+  join.failed(2);
+  CHECK(on(join, kFourth) && join.choice() == 4);  // As the driver did: every one it heard.
   join.failed(2);
   CHECK(join.step() == Step::FAILED && !join.active());
   // The next attempt starts clean.
@@ -132,6 +134,16 @@ void nothingHeardLeavesItToTheDriver() {
   join.heard(kFar, 8, -86);
   join.searched();
   CHECK(join.step() == Step::LOOK);
+  // And after a link: the next loss isn't part of that outage.
+  for (const bool linked : {false, true}) {
+    join.begin(near(), "Home");
+    while (join.searching()) join.searched();
+    CHECK(join.step() == Step::DRIVER);
+    if (linked) join.joined();
+    join.begin(near(), "Home");
+    join.searched();
+    CHECK(join.step() == (linked ? Step::LOOK : Step::DRIVER));
+  }
 }
 
 void anotherNetworkHasNoUsualOne() {
@@ -156,6 +168,15 @@ void theStrongestFitInTheList() {
   CHECK(join.count() == WIFI_JOIN_CANDIDATES);
   join.searched();
   CHECK(join.target().bssid[0] == 19 && join.target().rssi == -71);
+  // The usual one, too weak for the list, was heard all the same.
+  join.begin(near(), "Home");
+  for (uint8_t i = 0; i < WIFI_JOIN_CANDIDATES; ++i) {
+    const uint8_t bssid[6] = {i, 0, 0, 0, 0, 1};
+    join.heard(bssid, 1, -60);
+  }
+  join.heard(kNear, 3, -90);
+  join.searched();
+  CHECK(!join.usualMissing() && join.step() == Step::JOIN && join.target().rssi == -60);
 }
 
 }  // namespace

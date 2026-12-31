@@ -450,6 +450,11 @@ if (!network.includes('wifidrv::setMode(WIFI_MODE_STA)') ||
     !/if \(ap != nullptr\) \{[^}]*bssid_set = true/.test(wifiDriver) ||
     (network.match(/associateStation\(&ap\)/g) || []).length !== 1 ||
     (network.match(/staJoin_\.begin\(/g) || []).length !== 1 ||
+    // Any reason ends a try, the access point's own 8 too; and a lost link is
+    // never rejoined by the driver, which would keep the access point it had.
+    !wifiDriver.includes('  if (g_joinTry.exchange(false)) {') ||
+    !/id == IP_EVENT_STA_GOT_IP\) \{[^}]*g_firstDisconnect = false;/.test(wifiDriver) ||
+    !network.includes('staJoin_.joined();') ||
     !network.includes('brewRfActive()') ||
     !network.includes('associate deferred; brew RF active') ||
     !network.includes('associate aborted; brew RF active') ||

@@ -18,7 +18,6 @@ constexpr uint8_t WIFI_JOIN_SEARCHES = 2;
 constexpr uint8_t WIFI_JOIN_LOOKS = 5;  // at the usual access point's channel
 constexpr uint32_t WIFI_JOIN_LOOK_EVERY_MS = 400;
 constexpr uint8_t WIFI_JOIN_FIRST_TRIES = 2;  // the strongest; the others get one
-constexpr uint8_t WIFI_JOIN_CHOICES = 3;      // access points tried in one attempt
 constexpr size_t WIFI_JOIN_CANDIDATES = 8;
 
 // The last access point that joined with a good signal.
@@ -32,7 +31,6 @@ struct WifiCandidate {
   uint8_t bssid[6] = {};
   uint8_t channel = 0;
   int8_t rssi = 0;    // the best of this attempt
-  uint8_t seen = 0;   // the last search or look that heard it, from 1
   uint8_t tries = 0;  // failed
   uint8_t reason = 0;  // 802.11 reason of the last failure
 };
@@ -57,8 +55,12 @@ class WifiJoin {
     step_ = WifiJoinStep::SEARCH;
   }
   void cancel() { step_ = WifiJoinStep::IDLE; }
+  // The station has its address: the next link starts with the whole sequence.
+  void joined() { *this = WifiJoin{}; }
 
   void heard(const uint8_t (&bssid)[6], uint8_t channel, int8_t rssi) {
+    // Even when the list is full of stronger ones: it isn't missing.
+    if (memcmp(usual_.bssid, bssid, sizeof(bssid)) == 0) usualHeard_ = true;
     WifiCandidate *found = find(bssid);
     if (found == nullptr) {
       if (count_ < WIFI_JOIN_CANDIDATES) {
@@ -73,7 +75,6 @@ class WifiJoin {
     }
     found->channel = channel;
     found->rssi = std::max(found->rssi, rssi);
-    found->seen = static_cast<uint8_t>(round() + 1);
   }
 
   // The search or look in progress ended.
@@ -112,16 +113,12 @@ class WifiJoin {
   bool searching() const { return step_ == WifiJoinStep::SEARCH || step_ == WifiJoinStep::LOOK; }
   const WifiCandidate &target() const { return candidates_[target_]; }
   uint8_t choice() const { return choice_; }  // 1: the strongest
-  uint8_t round() const { return static_cast<uint8_t>(searches_ + looks_); }
   uint8_t searches() const { return searches_; }
   uint8_t looks() const { return looks_; }
   size_t count() const { return count_; }
   const WifiCandidate &candidate(size_t index) const { return candidates_[index]; }
   const WifiUsualAp &usual() const { return usual_; }
-  const WifiCandidate *usualSeen() const {
-    return const_cast<WifiJoin *>(this)->find(usual_.bssid);
-  }
-  bool usualMissing() const { return usual_.channel != 0 && usualSeen() == nullptr; }
+  bool usualMissing() const { return usual_.channel != 0 && !usualHeard_; }
 
  private:
   static bool weaker(const WifiCandidate &a, const WifiCandidate &b) { return a.rssi < b.rssi; }
@@ -141,7 +138,7 @@ class WifiJoin {
     return best;
   }
   void choose() {
-    const WifiCandidate *const best = choice_ < WIFI_JOIN_CHOICES ? next() : nullptr;
+    const WifiCandidate *const best = next();
     step_ = best == nullptr ? WifiJoinStep::FAILED : WifiJoinStep::JOIN;
     if (best == nullptr) return;
     target_ = static_cast<uint8_t>(best - candidates_);
@@ -152,7 +149,7 @@ class WifiJoin {
   WifiUsualAp usual_;
   WifiJoinStep step_ = WifiJoinStep::IDLE;
   uint8_t count_ = 0, searches_ = 0, looks_ = 0, target_ = 0, choice_ = 0;
-  bool brief_ = false, nothingSeen_ = false;
+  bool brief_ = false, nothingSeen_ = false, usualHeard_ = false;
 };
 
 }  // namespace openbrewbyweight

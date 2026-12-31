@@ -1,13 +1,20 @@
 // Chooses the access point while the station connects, with the rules of
 // OpenBrewByWeightWifiJoin.h, and logs why. Network task only.
 
+void OpenBrewByWeightNetwork::stopStaSearch() {
+  if (!staSearchRunning_) return;
+  (void)esp_wifi_scan_stop();
+  wifidrv::scanDelete();
+  staSearchRunning_ = false;
+}
+
 void OpenBrewByWeightNetwork::startStaJoin(const char *ssid) {
   if (!staUsualApLoaded_) {
     staUsualAp_ = loadWifiUsualAp();
     staUsualApLoaded_ = true;
   }
+  stopStaSearch();  // of an attempt this one replaces, maybe for another network
   staJoin_.begin(staUsualAp_, ssid);
-  staSearchRunning_ = false;
   if (staJoin_.usual().channel != 0) {
     char usual[18] = {};
     formatWifiMac(staUsualAp_.bssid, usual, sizeof(usual));
@@ -62,7 +69,7 @@ void OpenBrewByWeightNetwork::startStaJoinStep(uint32_t now) {
     asked = associateStation(&ap);
   } else if (staJoin_.step() == WifiJoinStep::DRIVER) {
     serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
-                         "Wi-Fi choice: no access point heard in %u searches and %u looks at the "
+                         "Wi-Fi choice: none to join after %u searches and %u looks at the "
                          "usual channel, the driver tries by itself",
                          staJoin_.searches(), staJoin_.looks());
     asked = associateStation(nullptr);
@@ -77,20 +84,20 @@ void OpenBrewByWeightNetwork::startStaJoinStep(uint32_t now) {
   finishOwnedHeapLifecycle(wifiHeap_, HeapLifecycleResult::FAILURE);
 }
 
-// Only while the station connects: a joined one never searches.
-void OpenBrewByWeightNetwork::serviceStaJoin(uint32_t now) {
+// Only while the station connects: a joined one never searches. Reads the clock
+// itself: an attempt begun earlier in the same pass is newer than the pass.
+void OpenBrewByWeightNetwork::serviceStaJoin() {
   if (!staJoin_.active()) return;
+  const uint32_t now = millis();
   if (!wifidrv::staJoining()) {  // an IP address, or something else ended the attempt
     if (wifidrv::staConnected()) return;
-    if (staSearchRunning_) {
-      (void)esp_wifi_scan_stop();
-      wifidrv::scanDelete();
-      staSearchRunning_ = false;
-    }
-    serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
-                         "Wi-Fi choice: stopped while %s, after %u searches and %u looks",
-                         staJoin_.searching() ? "searching" : "joining", staJoin_.searches(),
-                         staJoin_.looks());
+    stopStaSearch();
+    // The driver's own try ends with its own rows, every time the router is off.
+    if (staJoin_.step() != WifiJoinStep::DRIVER)
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
+                           "Wi-Fi choice: stopped while %s, after %u searches and %u looks",
+                           staJoin_.searching() ? "searching" : "joining", staJoin_.searches(),
+                           staJoin_.looks());
     staJoin_.cancel();
     return;
   }
@@ -99,7 +106,8 @@ void OpenBrewByWeightNetwork::serviceStaJoin(uint32_t now) {
     if (!staSearchRunning_) {
       if (elapsedMs >= WIFI_JOIN_LOOK_EVERY_MS) startStaJoinStep(now);
     } else if (wifidrv::scanComplete() != wifidrv::SCAN_RUNNING ||
-               elapsedMs >= STA_SEARCH_TIMEOUT_MS) {
+               elapsedMs >= (staJoin_.step() == WifiJoinStep::LOOK ? STA_LOOK_TIMEOUT_MS
+                                                                   : STA_SEARCH_TIMEOUT_MS)) {
       finishStaSearch(now);
     }
     return;
@@ -120,8 +128,7 @@ void OpenBrewByWeightNetwork::serviceStaJoin(uint32_t now) {
     return;
   }
   serialTraceCategoryf(LogLevel::WARNING, DebugCategory::NETWORK,
-                       "Wi-Fi choice: tried %u of %u access points, none joined", staJoin_.choice(),
-                       static_cast<unsigned>(staJoin_.count()));
+                       "Wi-Fi choice: tried %u access points, none joined", staJoin_.choice());
   wifidrv::staJoinFailed(reason);
 }
 
@@ -134,12 +141,14 @@ void OpenBrewByWeightNetwork::finishStaSearch(uint32_t now) {
   // Without a password only an open network joins; with one, WPA2 or newer.
   const bool open = networkSettingsSnapshot().staOpen;
   wifi_ap_record_t ap = {};
-  for (int16_t left = records; left > 0 && wifidrv::scanNext(ap); --left) {
+  // Strongest first. Only the first ones and the usual one get a row.
+  for (int16_t at = 0; at < records && wifidrv::scanNext(ap); ++at) {
     const bool fits = open ? ap.authmode == WIFI_AUTH_OPEN : ap.authmode >= WIFI_AUTH_WPA2_PSK;
     if (fits) staJoin_.heard(ap.bssid, ap.primary, ap.rssi);
+    const bool usual = memcmp(ap.bssid, staJoin_.usual().bssid, sizeof(ap.bssid)) == 0;
+    if (!usual && static_cast<size_t>(at) >= WIFI_JOIN_CANDIDATES) continue;
     char bssid[18] = {};
     formatWifiMac(ap.bssid, bssid, sizeof(bssid));
-    const bool usual = memcmp(ap.bssid, staJoin_.usual().bssid, sizeof(ap.bssid)) == 0;
     serialTraceCategoryf(LogLevel::INFO, DebugCategory::NETWORK,
                          "Wi-Fi choice: heard ch %u %s at %d dBm%s%s", ap.primary, bssid, ap.rssi,
                          usual ? ", the usual one" : "", fits ? "" : ", its security doesn't match");
@@ -166,7 +175,7 @@ void OpenBrewByWeightNetwork::logStaChoice(const wifi_ap_record_t &ap, uint32_t 
   if (!staJoin_.active()) {
     snprintf(why, sizeof(why), "the driver joined again by itself");
   } else if (staJoin_.step() == WifiJoinStep::DRIVER) {
-    snprintf(why, sizeof(why), "the driver found it, no search heard any");
+    snprintf(why, sizeof(why), "the driver found it, the searches didn't");
   } else if (staJoin_.choice() > 1) {
     // The strongest is the one that failed first.
     const WifiCandidate *first = nullptr;
