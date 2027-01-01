@@ -442,7 +442,7 @@ class OpenBrewByWeightLaMarzoccoService {
   bool snapshotPending_ = false;
   bool rinseWanted_ = false;   // see publishMachineRinse()
   bool rinseReadDue_ = false;  // Cleared by the next read, whatever asked for it.
-  uint32_t rinseAskedAtMs_ = 0;  // 0: no check under way.
+  mutable uint32_t rinseAskedAtMs_ = 0;  // 0: no check under way.
   bool active_ = false;
   TaskHandle_t task_ = nullptr;
   IoBuffer *io_ = nullptr;

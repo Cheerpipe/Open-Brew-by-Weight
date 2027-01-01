@@ -75,20 +75,41 @@ struct LaMarzoccoRinseTest : LaMarzoccoServiceHarness {
       t.service.publishMachineRinse(true);
       t.run(25000);
       assert(requested("GET dashboard") == 0);
-      assert(!t.status().rinseChecking);  // The screen stops waiting for it.
+      assert(t.status().rinseChecking);  // Waiting its turn is not a failed read.
       busy->store(false);
       t.run(10000);
       assert(requested("GET dashboard") == 1);
       cloud.requests.clear();
       t.service.publishMachineRinse(false);
     }
-    t.service.publishNetworkState(true, false, false, true);  // A scale connects.
+    for (const bool wifi : {true, false}) {  // A scale connects, then there is no Wi-Fi.
+      t.service.publishNetworkState(wifi, false, false, wifi);
+      t.service.publishMachineRinse(true);
+      t.run(25000);
+      assert(requested("GET dashboard") == 0 && t.status().rinseChecking);
+      t.network(true);
+      t.run(10000);
+      assert(requested("GET dashboard") == 1 && !t.status().rinseChecking);
+      cloud.requests.clear();
+      t.service.publishMachineRinse(false);
+    }
+  }
+
+  static void aShotCutsTheReadShort() {
+    LaMarzoccoRinseTest t(false);
+    cloud.meanwhile = [] {
+      blesim::pump();
+      if (requested("GET dashboard") == 0) return;
+      outboundScaleConnected.store(true);
+      outboundShotActive.store(true);
+    };
     t.service.publishMachineRinse(true);
+    t.run(25000);
+    assert(requested("GET dashboard") == 1 && t.status().rinseChecking);
+    cloud.meanwhile = blesim::pump;
+    outboundShotActive.store(false);
     t.run(10000);
-    assert(requested("GET dashboard") == 0);
-    t.network(true);
-    t.run(10000);
-    assert(requested("GET dashboard") == 1);
+    assert(requested("GET dashboard") == 2 && !t.status().rinseChecking);
   }
 
   static void eachTurnOnReadsIt() {
@@ -211,6 +232,7 @@ int main() {
   Test::bootReadsItOnce();
   Test::turningItOnReadsIt();
   Test::itWaitsForShotsAndScales();
+  Test::aShotCutsTheReadShort();
   Test::eachTurnOnReadsIt();
   Test::aPushNeedsNoRead();
   Test::aCloudThatFailsEndsTheWait();

@@ -1068,6 +1068,13 @@ LaMarzoccoStatus OpenBrewByWeightLaMarzoccoService::statusLocked() const {
   result.warmingSinceUtcSec = warmingSinceUtcSec_;
   // Nothing reads the rinse with Machine power off: what is left is old.
   if (!observing) result.rinse = {};
+  // The time to answer starts once there is Wi-Fi and no shot, rinse or scale
+  // holds the read back.
+  if (rinseReadDue_ && rinseAskedAtMs_ != 0 &&
+      (!staConnected_.load(std::memory_order_acquire) || shotActive_.load(std::memory_order_acquire) ||
+       outboundShotActive.load(std::memory_order_acquire) || outboundRinseActive.load(std::memory_order_acquire) ||
+       scaleConnecting_.load(std::memory_order_acquire)))
+    rinseAskedAtMs_ = now ? now : 1;
   result.rinseChecking = observing && rinseAskedAtMs_ != 0 &&
       now - rinseAskedAtMs_ < la_marzocco_timing::kRinseCheckMs;
   return result;
@@ -2572,6 +2579,7 @@ void OpenBrewByWeightLaMarzoccoService::deferObservation(
   }
   if (!pending_.present) pending_ = pending;
   pending_.present = true;
+  rinseReadDue_ = rinseAskedAtMs_ != 0;
   if (reason == LaMarzoccoError::CANCELED)
     powerState_.hold(published_, true, millis());
   status.phase = reason == LaMarzoccoError::CANCELED

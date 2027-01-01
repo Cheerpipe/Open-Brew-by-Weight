@@ -374,8 +374,9 @@ it closed or pulses it.
 The window counts as a busy machine for the main loop, like a closed relay. The cloud's
 `CMRinseFlush` is read when the option is turned on, at boot and when the machine turns
 on. That read waits out shots, rinses and scale connections, and goes through the
-companion when it has the route. Pushes update it at any time. With `observeState` off
-nothing reads it, so the last value counts as unknown.
+companion when it has the route. Pushes update it at any time. The rinse counts as
+`checking` while the read waits for Wi-Fi or for any of those, and for 20 s more. With
+`observeState` off nothing reads it, so the last value counts as unknown.
 
 ---
 
