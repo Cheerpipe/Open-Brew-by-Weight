@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include "../OpenBrewByWeightMachineTypes.h"
 #include "OpenBrewByWeightMachineBackflush.h"
 #include "OpenBrewByWeightPowerPolicy.h"
 
@@ -45,6 +46,10 @@ inline void publishMachineIntegrationPowerPermissions(bool manual, bool doubleFl
 }
 inline bool hostMachineCanStandby = false;
 inline bool machineIntegrationCanStandby() { return hostMachineCanStandby; }
+inline MachineRinse hostMachineRinse;
+inline MachineRinse machineIntegrationRinse() { return hostMachineRinse; }
+inline bool hostMachineRinseWanted = false;
+inline void publishMachineIntegrationRinse(bool wanted) { hostMachineRinseWanted = wanted; }
 inline uint32_t hostMachineStandbyRequestCount = 0;
 inline uint32_t hostMachineActivityAtStandbyRequest = 0;
 inline void serviceMachineIntegrationScaleLink(uint32_t, bool, uint32_t,
@@ -124,6 +129,11 @@ void publishMachineIntegrationPowerPermissions(bool manual, bool doubleFlick);
 // the standby a double flick asks for once its rinse has ended. Control task.
 bool machineIntegrationCanStandby();
 void requestMachineIntegrationStandby();
+// Whether a flick is the machine's own rinse, which has the integration read
+// that rinse now and each time the machine turns on; and the last one it read,
+// UNKNOWN until then or when it cannot read it. Control task.
+void publishMachineIntegrationRinse(bool wanted);
+MachineRinse machineIntegrationRinse();
 // Forwards one scale link observation per control loop so the machine
 // integration can apply its own scale power-off policy. The stopper stays a
 // coordinator and owns no machine logic. machineBusy: relay closed or a

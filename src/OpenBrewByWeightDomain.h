@@ -667,6 +667,9 @@ struct RuntimeConfig {
   // betas too, which only counts while the daily check is on. Fill padding.
   bool updateCheckEnabled = true;
   bool updateBetaEnabled = false;
+  // Quick rinse: a flick starts the machine's own rinse and the relay only
+  // follows the paddle. Without effect where the machine has none. Fills padding.
+  bool rinseByMachine = NATIVE_RINSE_GESTURE_MS != 0;
   uint64_t firstTimezoneAutoUptimeUs = 0;
   uint32_t firstTimezoneAutoUtcSec = 0;
   uint32_t firstTimezoneAutoBootId = 0;
@@ -740,7 +743,7 @@ struct RuntimeConfig {
   // Switch-only inferred-state sync. 0 timeout = compiled 12 s default.
   bool assumeIdleWhenScaleConnects = OPEN_BREW_BY_WEIGHT_DEFAULT_ASSUME_IDLE_ON_SCALE_CONNECT;
   uint8_t shotReactTimeoutS = OPEN_BREW_BY_WEIGHT_DEFAULT_SHOT_REACTION_TIMEOUT_S;
-  // Firmware rinse on/off. Default off for every machine type.
+  // Quick rinse on/off; the machine profile sets its default.
   bool rinseEnabled = OPEN_BREW_BY_WEIGHT_DEFAULT_RINSE_ENABLED;
   // Read-only Diagnostic view without Admin unlock.
   bool showDiagnosticPage = false;
@@ -753,6 +756,16 @@ struct RuntimeConfig {
   uint8_t scheduledRestartEnabled = 0;
   uint16_t scheduledRestartMinuteOfDay = 12 * 60;
 };
+
+// Whether a flick is the machine's to rinse, not the controller's.
+inline bool machineRinses(const RuntimeConfig &config) {
+  return NATIVE_RINSE_GESTURE_MS != 0 && config.rinseEnabled && config.rinseByMachine;
+}
+
+// Longest flick that asks for a rinse: the machine's own limit when it rinses.
+inline uint32_t rinseGestureLimitMs(const RuntimeConfig &config) {
+  return machineRinses(config) ? NATIVE_RINSE_GESTURE_MS : config.rinseGestureMs;
+}
 
 // Without Quick rinse there is no rinse for a second flick to follow.
 inline bool rinseDoubleFlickAllowed(const RuntimeConfig &config) {

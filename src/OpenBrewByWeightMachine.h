@@ -77,6 +77,14 @@ inline void machineSetActivatorRestExpected(bool expected) {
 bool machineActivatorDriveAllowed = true;
 bool machineActivatorDriveSuppressedThisHold = false;
 bool rinseActuationActive = false;
+// The machine's own rinse while it runs; the relay is open all along.
+struct MachineOwnRinse {
+  uint32_t startedAtMs = 0;
+  uint32_t durationMs = 0;
+  bool active = false;
+};
+MachineOwnRinse machineOwnRinse;
+inline bool machineOwnRinseRunning() { return machineOwnRinse.active; }
 
 inline void machineSetActivatorDriveAllowed(bool allowed) {
   machineActivatorDriveAllowed = allowed;
@@ -112,6 +120,10 @@ inline void machineOnBrewOutcome(bool) {}
 // Time from a stop command to the machine acting on it (none for a paddle).
 constexpr uint32_t machineStopCommandLatencyMs() { return 0; }
 inline bool machineSupportsRinse() { return runtimeConfig.rinseEnabled; }
+// Whether a flick of this source is the machine's own rinse to run.
+inline bool machineFlickRinsesItself(ControlSource source) {
+  return source == ControlSource::PHYSICAL && machineRinses(runtimeConfig);
+}
 // A paddle ON may still classify as a short ON->OFF rinse. Keep a rejected
 // start pending until that gesture window has elapsed.
 constexpr bool machineBlockedStartNeedsHoldQualification() { return true; }
@@ -168,6 +180,8 @@ inline void machineCancelSettledWeightCutOff() {}
 #endif
 
 inline bool machineSupportsRinse() { return runtimeConfig.rinseEnabled; }
+constexpr bool machineFlickRinsesItself(ControlSource) { return false; }
+constexpr bool machineBeginOwnRinse(uint32_t, uint32_t) { return false; }
 // A momentary stop is a timed press: the machine acts after the pulse.
 inline uint32_t machineStopCommandLatencyMs() {
   return runtimeStopPulseMs(runtimeConfig);

@@ -317,7 +317,7 @@ Source: `OpenBrewByWeightBrewTypes.h`, orchestrated in `openBrewByWeight.cpp`.
 | `REQUIRES_OFF` | Cycle over (or start refused after a trip) while the activator is still ON. Machine circuit must stay open until a stable activator OFF. Prevents an immediate re-close. |
 | `READY` | Idle. Waiting for a start gesture. Machine circuit is open. |
 | `BREW` | Shot in progress with weight and/or timer policy. Machine circuit is closed (unless safety already opened it). Includes timer-only BBW-off shots that started with a scale (Max BBW time not armed; 60 s cap only). |
-| `RINSE` | Timed group-head rinse. A stop edge (paddle OFF, momentary stop press) ends it at once (`EndReason::ACTIVATOR`). A paddle ON takes it over: the rinse timer pauses, and a hold reaching the rinse gesture turns it into `MANUAL_NO_SCALE` timed from the original activation; momentary presses never take a rinse over (`machineActivatorHoldsRun()`). A rinse demoted from a running shot anchors the clock to the original activation, so the pre-classification time counts toward the duration and the reported duration equals the configured one; a rinse started from idle runs the full duration from its start. Not stored in shot history. |
+| `RINSE` | Timed group-head rinse. A stop edge (paddle OFF, momentary stop press) ends it at once (`EndReason::ACTIVATOR`). A paddle ON takes it over: the rinse timer pauses, and a hold reaching the rinse gesture turns it into `MANUAL_NO_SCALE` timed from the original activation; momentary presses never take a rinse over (`machineActivatorHoldsRun()`). A rinse demoted from a running shot anchors the clock to the original activation, so the pre-classification time counts toward the duration and the reported duration equals the configured one; a rinse started from idle runs the full duration from its start. Not stored in shot history. [The machine's own rinse](#the-machines-own-rinse) keeps this state with the circuit open. |
 | `MANUAL_NO_SCALE` | Shot in progress without weight stop (no usable scale at start, or BBW off without treating it as timer-only brew). Ends on activator OFF, rinse demotion, or the 60 s firmware cap — not Max BBW time. |
 | `CLEANING` | [Guided cleaning](#guided-cleaning) owns the activator. No brew session, scale command, guard or shot statistic. Configuration and OTA are refused (`controlAllowsConfiguration`). Ends in `REQUIRES_OFF`. |
 
@@ -341,6 +341,38 @@ Source: `OpenBrewByWeightBrewTypes.h`, orchestrated in `openBrewByWeight.cpp`.
 
 Typical path: `READY → BREW → READY` (or `REQUIRES_OFF` if the activator
 was left ON). Rinse: `READY → RINSE → READY`.
+
+### The machine's own rinse
+
+`machineRinses(config)` holds on a machine whose profile declares `native_rinse` (Linea
+Mini R) while `rinseEnabled` and `rinseByMachine` are on. The relay then only copies the
+paddle. Every guard decides whether it closes, exactly as for a shot, and nothing holds
+it closed or pulses it.
+
+- **Gesture:** `rinseGestureLimitMs()` returns the machine's `gesture_ms` instead of
+  `rinseGestureMs`, wherever a flick is classified.
+- **Start:** a physical `REQUEST_RINSE` demotes the running shot. `machineBeginOwnRinse`
+  opens the relay and starts a window from that moment, as long as the cloud's time, or
+  `rinseDurationMs` while the cloud's is unknown. `machineElapsedMs()` counts that window,
+  while `machineIsRunning()` stays the relay's, so Web Stop has nothing to stop.
+- **Off in the app:** the window is only the flick, and History stores `OTHER`. `RINSE`
+  lasts one more gesture time if a second flick is possible, and ends at once otherwise.
+- **From `READY`:** a guard held the flick back, so the machine never saw it and no rinse
+  starts. An Armed Warn once is used up whatever **Rinse without a scale** says, and a
+  flick without a cup gives the cup alert.
+- **Paddle ON during the window:** `finalizeCycle(ACTIVATOR)` and `beginCycle` in the same
+  loop, so the relay closes as for any shot. While a second flick is still possible the
+  relay stays open instead, and the shot starts once the paddle has been ON for the
+  gesture time.
+- **Second flick:** sets `standbyAfterRinse`, as below. Standby goes out 1 s after the
+  window, because the controller can't see the rinse end.
+- **End:** `RINSE_COMPLETE` → `READY`, also with the paddle just moved.
+- **Other sources:** a web rinse is still the controller's timed rinse.
+
+The window counts as a busy machine for the main loop, like a closed relay. The cloud's
+`CMRinseFlush` is read when the option is turned on, at boot and when the machine turns
+on. That read waits out shots, rinses and scale connections, and goes through the
+companion when it has the route. Pushes update it at any time.
 
 ---
 
@@ -1040,7 +1072,7 @@ still exposes the Armed/cooldown latch.
 | Activator while Warn once is Armed | Block and consume → Temporarily allowed. Circuit stays open. |
 | Activator while Require scale is blocking | Block without consuming; release is required before a later valid start. |
 | Three complete ON→OFF cycles within 2 s while Require scale is blocking | Move to Temporarily allowed, play the scale-connected melody, and consume the final release so it cannot start a shot. |
-| Short ON→OFF / idle long-press (rinse) while Armed | Default (**Rinse without a scale** on): rinse runs and the guard stays Armed for the next shot. If it is off: no `RINSE`, circuit stays open, consume → Temporarily allowed. Quick rinse off: paddle short ON→OFF ends without `RINSE`; momentary long-press is not forwarded. |
+| Short ON→OFF / idle long-press (rinse) while Armed | Default (**Rinse without a scale** on): rinse runs and the guard stays Armed for the next shot. If it is off, or the flick would be [the machine's own rinse](#the-machines-own-rinse): no `RINSE`, circuit stays open, consume → Temporarily allowed. Quick rinse off: paddle short ON→OFF ends without `RINSE`; momentary long-press is not forwarded. |
 | Shot (non-rinse) ends | Idle; cooldown then Arm. |
 | Cooldown elapsed / boot | Arm. |
 

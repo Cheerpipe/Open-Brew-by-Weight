@@ -1542,6 +1542,7 @@ const brewTypesHeader = fs.readFileSync(path.join(sketchDir, 'OpenBrewByWeightBr
 if (rinseHeader.includes('session.') ||
     rinseHeader.includes('runtimeConfig') ||
     brewHeader.includes('runtimeConfig.rinseGestureMs') ||
+    brewHeader.includes('rinseGestureLimitMs') ||
     brewTypesHeader.includes('DEFAULT_RINSE_GESTURE_MS') ||
     brewTypesHeader.includes('DEFAULT_RINSE_DURATION_MS') ||
     brewTypesHeader.includes('ENTER_RINSE =') ||
@@ -1549,7 +1550,7 @@ if (rinseHeader.includes('session.') ||
     domainCore.includes('snapshot.rinseGestureMs') ||
     !firmwareCore.includes('session.rinseStartedAtMs = rinseBegin') ||
     !firmwareCore.includes(
-        'blockedHoldTimeoutMs = runtimeConfig.rinseGestureMs') ||
+        'blockedHoldTimeoutMs = rinseGestureLimitMs(runtimeConfig)') ||
     !brewHeader.includes('inputs.blockedHoldTimeoutMs')) {
   throw new Error(
       'Rinse clock must not write session; brew must not read rinseGestureMs; the orchestrator copies the accept anchor');

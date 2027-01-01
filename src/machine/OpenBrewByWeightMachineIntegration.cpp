@@ -10,6 +10,8 @@ void publishMachineIntegrationPowerPermissions([[maybe_unused]] bool manual,
                                                [[maybe_unused]] bool doubleFlick) {}
 bool machineIntegrationCanStandby() { return false; }
 void requestMachineIntegrationStandby() {}
+void publishMachineIntegrationRinse([[maybe_unused]] bool wanted) {}
+MachineRinse machineIntegrationRinse() { return {}; }
 void publishMachineIntegrationNetworkState([[maybe_unused]] bool staConnected,
                                            [[maybe_unused]] bool apActive,
                                            [[maybe_unused]] bool shotActive,

@@ -170,6 +170,9 @@ void resetHarness(bool initialPaddleOn, bool scaleConnected) {
   // Legacy scenarios opt out; dedicated idle-tare cases exercise the ON default.
   runtimeConfig.autoTareOutsideBrew = false;
   runtimeConfig.rinseEnabled = true;
+  runtimeConfig.rinseByMachine = false;  // The MR cases turn it on.
+  hostMachineRinse = {};
+  hostMachineRinseWanted = false;
   // Host scenarios cover scale-path alerts unless a test sets the channel.
   runtimeConfig.alertOutputChannel =
       static_cast<uint8_t>(AlertOutputChannel::SCALE_PRIORITY);
@@ -6177,6 +6180,300 @@ void df10_a_blocked_paddle_still_reaches_the_integration() {
   attemptBlockedCupStart();
   CHECK(hostMachinePhysicalStartCount == starts + 1 && hostMachineActivityCount == activity);
 }
+
+#if OPEN_BREW_BY_WEIGHT_NATIVE_RINSE_GESTURE_MS != 0
+// The machine's own rinse: the relay follows the paddle and nothing else, while
+// the controller keeps the time the machine needs for History and standby.
+constexpr uint32_t OWN_RINSE_MS = 6000;
+
+void readyForOwnRinse(MachineRinse rinse = {MachineRinseState::ON, OWN_RINSE_MS / 100},
+                      bool scaleConnected = false) {
+  resetHarness(false, scaleConnected);
+  runtimeConfig.rinseByMachine = true;
+  runtimeConfig.rinseDurationMs = 4000;
+  hostMachineRinse = rinse;
+  reachReadyFromBoot();
+}
+
+void flickIntoOwnRinse(uint32_t flickMs = 400) {
+  releaseAtPhysicalDuration(startCycle(), flickMs);
+  CHECK(stopperState == StopperState::RINSE && session.active);
+  CHECK(!getRelaySafetySnapshot().closed);
+}
+
+HistoryRecord newestHistory() {
+  HistoryRecord record{};
+  CHECK_VALUE(historyLog.copyNewest(record), record);
+  return record;
+}
+
+bool newestHistoryIs(HistoryType type, uint32_t durationMs) {
+  const HistoryRecord record = newestHistory();
+  return record.type == static_cast<uint8_t>(type) && record.durationDs == durationMs / 100;
+}
+
+// Runs to the last moment of the wait, then past it, with the relay open.
+void expectOwnRinseEndsAfter(uint32_t totalMs) {
+  const size_t closes = hostRelayClosedWrites;
+  const uint32_t ran = elapsedMs(session.rinseFlickedAtMs);
+  CHECK(ran < totalMs);
+  runLoopAfter(totalMs - ran - 1);
+  CHECK(stopperState == StopperState::RINSE && hostMachineStandbyRequestCount == 0);
+  runLoopAfter(1);
+  CHECK(stopperState == StopperState::READY && !session.active);
+  CHECK(session.endReason == EndReason::RINSE_COMPLETE);
+  CHECK(hostRelayClosedWrites == closes && !getRelaySafetySnapshot().closed);
+}
+
+void mr01_the_relay_only_follows_the_flick() {
+  for (const bool known : {true, false}) {
+    readyForOwnRinse(known ? MachineRinse{MachineRinseState::ON, OWN_RINSE_MS / 100}
+                           : MachineRinse{});
+    const size_t closes = hostRelayClosedWrites;
+    flickIntoOwnRinse();
+    CHECK(hostRelayClosedWrites == closes + 1);
+    CHECK(infoLogged(known ? "Machine rinse: 6000 ms, time from La Marzocco"
+                           : "Machine rinse: 4000 ms, time from Rinse duration"));
+    const uint32_t rinseMs = known ? OWN_RINSE_MS : 4000;
+    expectOwnRinseEndsAfter(rinseMs);
+    CHECK(historyLog.count() == 1 && newestHistoryIs(HistoryType::RINSE, rinseMs));
+    CHECK(hostMachineStandbyRequestCount == 0 && shotLog.count() == 0);
+  }
+}
+
+void mr02_a_longer_hold_is_a_shot() {
+  // The machine's own limit decides, whatever Rinse gesture holds.
+  for (const uint32_t gestureMs : {500U, 3000U}) {
+    readyForOwnRinse();
+    runtimeConfig.rinseGestureMs = gestureMs;
+    flickIntoOwnRinse(900);
+    runLoopAfter(OWN_RINSE_MS);
+    const uint32_t onAt = startCycle();
+    runLoopAfter(NATIVE_RINSE_GESTURE_MS + 200);
+    CHECK(stopperState == StopperState::MANUAL_NO_SCALE && getRelaySafetySnapshot().closed);
+    releaseAtPhysicalDuration(onAt, NATIVE_RINSE_GESTURE_MS + 400);
+    CHECK(stopperState == StopperState::READY && !getRelaySafetySnapshot().closed);
+    CHECK(session.endReason == EndReason::ACTIVATOR);
+  }
+}
+
+void mr03_the_paddle_starts_a_shot_over_the_rinse() {
+  readyForOwnRinse();
+  flickIntoOwnRinse();
+  runLoopAfter(1500);
+  const uint32_t rinseId = session.id;
+  setRawPaddle(true);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  CHECK(stopperState == StopperState::MANUAL_NO_SCALE && session.id != rinseId);
+  CHECK(getRelaySafetySnapshot().closed);
+  CHECK(historyLog.count() == 1);
+  CHECK(newestHistory().type == static_cast<uint8_t>(HistoryType::RINSE));
+  // The held paddle keeps its drive: nothing reopens the relay.
+  for (int i = 0; i < 20; ++i) runLoopAfter(500);
+  CHECK(stopperState == StopperState::MANUAL_NO_SCALE && getRelaySafetySnapshot().closed);
+  setRawPaddle(false);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  CHECK(historyLog.count() == 2 && !getRelaySafetySnapshot().closed);
+  CHECK(newestHistoryIs(HistoryType::SHOT, 10000));
+}
+
+void mr04_a_second_flick_turns_the_machine_off() {
+  readyForOwnRinse();
+  runtimeConfig.rinseDoubleFlickStandby = hostMachineCanStandby = true;
+  flickIntoOwnRinse();
+  const size_t closes = hostRelayClosedWrites;
+  flickAgain();
+  CHECK(session.standbyAfterRinse && infoLogged(kStandbyAsked));
+  CHECK(hostRelayClosedWrites == closes);
+  expectOwnRinseEndsAfter(OWN_RINSE_MS + 1000);
+  CHECK(hostMachineStandbyRequestCount == 1);
+  CHECK(hostMachineActivityAtStandbyRequest == hostMachineActivityCount);
+  CHECK(newestHistoryIs(HistoryType::RINSE, OWN_RINSE_MS));
+}
+
+void mr05_a_second_on_that_stays_is_a_shot() {
+  readyForOwnRinse();
+  runtimeConfig.rinseDoubleFlickStandby = hostMachineCanStandby = true;
+  flickIntoOwnRinse();
+  setRawPaddle(true);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  runLoopAfter(NATIVE_RINSE_GESTURE_MS - 1);
+  CHECK(stopperState == StopperState::RINSE && !getRelaySafetySnapshot().closed);
+  runLoopAfter(1);
+  CHECK(stopperState == StopperState::MANUAL_NO_SCALE && getRelaySafetySnapshot().closed);
+  CHECK(newestHistory().type == static_cast<uint8_t>(HistoryType::RINSE));
+  setRawPaddle(false);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  // Back within the machine's limit: the relay made a flick, so it rinses.
+  CHECK(stopperState == StopperState::RINSE && !getRelaySafetySnapshot().closed);
+  // A second flick that ends too late does nothing, and the rinse goes on.
+  readyForOwnRinse();
+  runtimeConfig.rinseDoubleFlickStandby = hostMachineCanStandby = true;
+  flickIntoOwnRinse();
+  runLoopAfter(600);
+  flickAgain(NATIVE_RINSE_GESTURE_MS + 100);
+  CHECK(!session.standbyAfterRinse && session.rinseTakeoverAtMs == 0);
+  expectOwnRinseEndsAfter(OWN_RINSE_MS);
+  CHECK(hostMachineStandbyRequestCount == 0);
+}
+
+void mr06_a_third_flick_keeps_the_machine_on() {
+  readyForOwnRinse();
+  runtimeConfig.rinseDoubleFlickStandby = hostMachineCanStandby = true;
+  flickIntoOwnRinse();
+  flickAgain();
+  runLoopAfter(500);
+  const uint32_t onAt = hostMillis;
+  setRawPaddle(true);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  CHECK(infoLogged(kStandbyCanceled) && getRelaySafetySnapshot().closed);
+  releaseAtPhysicalDuration(onAt, 300);
+  CHECK(stopperState == StopperState::RINSE && !session.standbyAfterRinse);
+  expectOwnRinseEndsAfter(OWN_RINSE_MS);
+  CHECK(hostMachineStandbyRequestCount == 0 && historyLog.count() == 2);
+}
+
+void mr07_with_the_rinse_off_a_flick_is_other() {
+  for (const bool twice : {false, true}) {
+    readyForOwnRinse({MachineRinseState::OFF, 0});
+    runtimeConfig.rinseDoubleFlickStandby = hostMachineCanStandby = twice;
+    flickIntoOwnRinse();
+    CHECK(infoLogged("Machine rinse: 0 ms, it is off in the La Marzocco app"));
+    if (twice) {
+      flickAgain();
+      CHECK(session.standbyAfterRinse);
+      expectOwnRinseEndsAfter(NATIVE_RINSE_GESTURE_MS + 1000);
+    } else {
+      runLoopAfter(0);
+      CHECK(stopperState == StopperState::READY);
+    }
+    CHECK(hostMachineStandbyRequestCount == (twice ? 1U : 0U));
+    CHECK(historyLog.count() == 1 && newestHistoryIs(HistoryType::OTHER, 400));
+    // The next one starts clean.
+    hostMachineRinse = {MachineRinseState::ON, 20};
+    flickIntoOwnRinse();
+    runLoopAfter(2000);
+    CHECK(newestHistoryIs(HistoryType::RINSE, 2000));
+  }
+}
+
+void mr08_a_flick_a_guard_holds_back_never_rinses() {
+  const auto flick = [] {
+    const size_t closes = hostRelayClosedWrites;
+    const uint32_t onAt = hostMillis;
+    setRawPaddle(true);
+    runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+    releaseAtPhysicalDuration(onAt, 400);
+    CHECK(!session.active && stopperState == StopperState::READY);
+    CHECK(hostRelayClosedWrites == closes);
+  };
+  // Warn once, whatever Rinse without a scale says: the flick uses it up.
+  for (const bool allowRinse : {false, true}) {
+    readyForOwnRinse();
+    enableNoScaleShotGuardForTest();
+    runtimeConfig.noScaleBbwMode =
+        packNoScaleBbwMode(static_cast<uint8_t>(NoScaleBbwMode::WARN_ONCE), allowRinse);
+    flick();
+    CHECK(!noScaleShotGuardArmed && historyLog.count() == 1);
+    CHECK(newestHistory().type == static_cast<uint8_t>(HistoryType::NO_SCALE_GUARD_ABORTED));
+    flickIntoOwnRinse();
+  }
+  readyForOwnRinse();
+  enableNoScaleShotGuardForTest();
+  runtimeConfig.noScaleBbwMode = static_cast<uint8_t>(NoScaleBbwMode::REQUIRE_SCALE);
+  flick();
+  flick();
+  // Require cup: the same cue as a blocked shot, and no history entry.
+  readyForOwnRinse({MachineRinseState::ON, 40}, true);
+  enableCupStartGuardForTest();
+  currentWeight = 0.0f;
+  currentWeightReceivedAtMs = hostMillis;
+  ++currentWeightSequence;
+  flick();
+  CHECK(!cupStartGuardHold && debugEventExists(DebugCode::CUP_START_GUARD_BLOCKED));
+  CHECK(historyLog.count() == 0);
+}
+
+void mr09_a_web_rinse_is_still_the_controllers() {
+  readyForOwnRinse();
+  processWebCommand(webControlCommand(WebCommandType::RINSE));
+  CHECK(stopperState == StopperState::RINSE && getRelaySafetySnapshot().closed);
+  CHECK(!machineOwnRinseRunning());
+  runLoopAfter(runtimeConfig.rinseDurationMs);
+  CHECK(!getRelaySafetySnapshot().closed && newestHistoryIs(HistoryType::RINSE, 4000));
+}
+
+void mr10_a_safety_failure_ends_it() {
+  readyForOwnRinse();
+  runtimeConfig.rinseDoubleFlickStandby = hostMachineCanStandby = true;
+  flickIntoOwnRinse();
+  flickAgain();
+  tripRelaySafety(RelaySafetyFault::INITIALIZATION_FAILED);
+  loop();
+  CHECK(!session.active && session.endReason == EndReason::RELAY_SAFETY_FAILURE);
+  CHECK(!machineOwnRinseRunning() && !getRelaySafetySnapshot().closed);
+  runLoopAfter(OWN_RINSE_MS + 1000);
+  CHECK(hostMachineStandbyRequestCount == 0);
+}
+
+void mr11_home_counts_it_without_offering_stop() {
+  readyForOwnRinse();
+  flickIntoOwnRinse();
+  runLoopAfter(2000);
+  const MachineStatusSample sample = machineSampleStatus();
+  CHECK(!sample.running && sample.circuitElapsedMs == 2000);
+  WebCommand stop;
+  stop.type = WebCommandType::STOP;
+  processWebCommand(stop);
+  CHECK(stopperState == StopperState::RINSE);
+  expectOwnRinseEndsAfter(OWN_RINSE_MS);
+  CHECK(machineElapsedMs() == 0);
+}
+
+void mr12_a_paddle_moved_as_it_ends_still_starts_the_shot() {
+  readyForOwnRinse();
+  flickIntoOwnRinse();
+  runLoopAfter(OWN_RINSE_MS - 1 - elapsedMs(session.rinseFlickedAtMs));
+  setRawPaddle(true);
+  runLoopAfter(1);
+  CHECK(stopperState == StopperState::READY && !getRelaySafetySnapshot().closed);
+  runLoopAfter(ACTIVATOR_DEBOUNCE_MS);
+  CHECK(stopperState == StopperState::MANUAL_NO_SCALE && getRelaySafetySnapshot().closed);
+}
+
+void mr13_with_a_scale_the_timer_runs_and_nothing_is_learned() {
+  readyForOwnRinse({MachineRinseState::ON, 40}, true);
+  releaseAtPhysicalDuration(startCycle(), 400);
+  CHECK(stopperState == StopperState::RINSE && !getRelaySafetySnapshot().closed);
+  CHECK(!shot.automaticBrew && !session.calibrationEligible);
+  expectOwnRinseEndsAfter(4000);
+  CHECK(!pendingFinalize.pending && shotLog.count() == 0);
+}
+
+void mr14_the_option_publishes_live_and_off_holds_the_relay() {
+  readyForOwnRinse();
+  uint32_t requestId = 150;
+  const auto apply = [&](bool rinse, bool byMachine) {
+    WebCommand update;
+    update.type = WebCommandType::APPLY_CONFIG;
+    update.requestId = requestId++;
+    update.config = runtimeConfig;
+    update.config.rinseEnabled = rinse;
+    update.config.rinseByMachine = byMachine;
+    CHECK(enqueueWebCommand(update));
+    loop();
+    CHECK(runtimeConfig.rinseByMachine == byMachine);
+    CHECK(hostMachineRinseWanted == (rinse && byMachine));
+  };
+  apply(true, false);
+  apply(true, true);
+  apply(false, true);
+  apply(true, true);
+  apply(true, false);
+  releaseAtPhysicalDuration(startCycle(), 400);
+  CHECK(stopperState == StopperState::RINSE && getRelaySafetySnapshot().closed);
+}
+#endif
 
 std::string lastScaleModeLine() {
   std::vector<DebugEvent> events(DEBUG_EVENT_CAPACITY);
@@ -30940,6 +31237,22 @@ const TestCase testCases[] = {
     {"DF08", df08_the_next_rinse_starts_clean},
     {"DF09", df09_with_the_no_scale_guards},
     {"DF10", df10_a_blocked_paddle_still_reaches_the_integration},
+#if OPEN_BREW_BY_WEIGHT_NATIVE_RINSE_GESTURE_MS != 0
+    {"MR01", mr01_the_relay_only_follows_the_flick},
+    {"MR02", mr02_a_longer_hold_is_a_shot},
+    {"MR03", mr03_the_paddle_starts_a_shot_over_the_rinse},
+    {"MR04", mr04_a_second_flick_turns_the_machine_off},
+    {"MR05", mr05_a_second_on_that_stays_is_a_shot},
+    {"MR06", mr06_a_third_flick_keeps_the_machine_on},
+    {"MR07", mr07_with_the_rinse_off_a_flick_is_other},
+    {"MR08", mr08_a_flick_a_guard_holds_back_never_rinses},
+    {"MR09", mr09_a_web_rinse_is_still_the_controllers},
+    {"MR10", mr10_a_safety_failure_ends_it},
+    {"MR11", mr11_home_counts_it_without_offering_stop},
+    {"MR12", mr12_a_paddle_moved_as_it_ends_still_starts_the_shot},
+    {"MR13", mr13_with_a_scale_the_timer_runs_and_nothing_is_learned},
+    {"MR14", mr14_the_option_publishes_live_and_off_holds_the_relay},
+#endif
     {"T10", t10_paddle_bounce_does_not_start_cycle},
     {"T11", t11_ble_loss_suspends_brew_without_late_stop},
     {"T12", t12_global_limit_opens_manual_and_brew_cycles},

@@ -1295,7 +1295,14 @@
           >{{webui:settings.lets_you_flush_the_group_with_a_2}}</small
         ></label
       >
-      <label
+      <label class="rinseFlickOpt nativeRinseOnly"
+        ><input id="rinseByMachine" type="checkbox" /> {{webui:settings.rinse_by_machine}}<small
+          class="fieldHint"
+          >{{webui:settings.rinse_by_machine_hint}}</small
+        ></label
+      >
+      <p id="machineRinseNote" class="machineRinseNote" role="status" hidden></p>
+      <label class="machineRinseOff"
         >{{webui:settings.rinse_gesture_s}}<input
           id="rinseGestureS"
           type="number"
@@ -1309,7 +1316,7 @@
         ><small class="fieldHint momentaryOnly"
           >{{webui:settings.how_long_to_hold_the_switch_from}}</small
         ></label
-      ><label
+      ><label class="machineRinseUntimed"
         >{{webui:settings.rinse_duration_s}}<input
           id="rinseDurationS"
           type="number"
@@ -1318,13 +1325,17 @@
           step="0.1"
           required
           data-unit="s"
-        /><small class="fieldHint"
+        /><small class="fieldHint machineRinseOff"
           >{{webui:settings.how_long_water_runs_through_the_group}}</small
+        ><small class="fieldHint machineRinseOn"
+          >{{webui:settings.rinse_duration_machine_hint}}</small
         ></label
       ><label id="rinseDoubleFlickWrap" class="rinseFlickOpt laMarzoccoOnly paddleOnly"
         ><input id="rinseDoubleFlickStandby" type="checkbox" />
-        {{webui:settings.double_flick}}<small class="fieldHint"
+        {{webui:settings.double_flick}}<small class="fieldHint machineRinseOff"
           >{{webui:settings.double_flick_hint}}</small
+        ><small class="fieldHint machineRinseOn"
+          >{{webui:settings.double_flick_machine_hint}}</small
         ></label
       >
     </details>
@@ -1646,8 +1657,10 @@
         ></label
       ><label class="noScaleGuardOpt"
         ><input id="noScaleAllowRinseWhileArmed" type="checkbox" />
-        {{webui:settings.allow_rinse_while_armed}}<small class="fieldHint"
+        {{webui:settings.allow_rinse_while_armed}}<small class="fieldHint machineRinseOff"
           >{{webui:settings.allow_rinse_while_armed_hint}}</small
+        ><small class="fieldHint machineRinseOn"
+          >{{webui:settings.allow_rinse_while_armed_machine_hint}}</small
         ></label
       ><label class="noScaleGuardOpt"
         >{{webui:settings.protection_returns_after_min}}<input

@@ -22,6 +22,7 @@ struct LaMarzoccoObservationStamp {
   uint32_t temperatureRevision = 0;
   uint32_t connectionRevision = 0;
   uint32_t onlineRevision = 0;
+  uint32_t rinseRevision = 0;
 };
 
 struct LaMarzoccoObservation {
@@ -51,6 +52,8 @@ struct LaMarzoccoObservation {
   bool cleaningAvailable = false;
   bool connectedPresent = false;
   bool connected = false;
+  bool rinsePresent = false;
+  MachineRinse rinse;
 };
 
 bool decodeLaMarzoccoDashboard(const cJSON *root, LaMarzoccoObservation &update);
@@ -113,6 +116,7 @@ struct LaMarzoccoObservationFence {
   uint32_t temperatureRevision = 0;
   uint32_t connectionRevision = 0;
   uint32_t onlineRevision = 0;
+  uint32_t rinseRevision = 0;
   bool offline = false;  // The cloud's word; a Bluetooth reading ignores it.
   bool synchronized = false;
   // Evidence accepted on this subscription with no rejected push since: while
@@ -136,7 +140,8 @@ struct LaMarzoccoObservationFence {
   }
 
   LaMarzoccoObservationStamp stamp(uint32_t identity, uint32_t intent) const {
-    return {identity, epoch, intent, powerRevision, temperatureRevision, connectionRevision, onlineRevision};
+    return {identity, epoch, intent, powerRevision, temperatureRevision, connectionRevision, onlineRevision,
+            rinseRevision};
   }
 
   void forgetCloudPower() {
@@ -221,6 +226,11 @@ struct LaMarzoccoObservationFence {
         invalidate();
       }
     }
+    // A setting, not a state: the cloud knows it with the machine offline too.
+    if (update.rinsePresent && (push || update.stamp.rinseRevision == rinseRevision)) {
+      status.rinse = update.rinse;
+      ++rinseRevision;
+    }
     if (offline && !local) {
       cloudDiffers = false;
       power.hold(status, observing, update.receivedAtMs);
@@ -301,9 +311,9 @@ struct LaMarzoccoObservationFence {
 };
 
 static_assert(std::is_trivially_copyable<LaMarzoccoObservation>::value);
-// Boiler readiness fields (states, steam level, readyAt timestamps) widened
-// the observation beyond the historic 80-byte budget; 96 keeps it compact
-// for the per-frame decode path.
-static_assert(sizeof(LaMarzoccoObservation) <= 96);
+// Boiler readiness fields (states, steam level, readyAt timestamps) and the
+// machine's own rinse widened the observation beyond the historic 80-byte
+// budget; 104 keeps it compact for the per-frame decode path.
+static_assert(sizeof(LaMarzoccoObservation) <= 104);
 
 }  // namespace openbrewbyweight

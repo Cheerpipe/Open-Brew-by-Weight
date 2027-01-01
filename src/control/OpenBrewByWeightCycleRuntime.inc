@@ -586,8 +586,8 @@ void fillLoopGuardsFromIntention(const MachineIntention &intention,
                                             : CupPresenceState::ABSENT;
   loopGuardInputs.currentWeightG = currentWeight;
   // Product reuses the machine rinse-gesture window as the blocked-start hold
-  // timeout. Brew sees only this composed field, not rinseGestureMs.
-  loopGuardInputs.blockedHoldTimeoutMs = runtimeConfig.rinseGestureMs;
+  // timeout. Brew sees only this composed field, not the rinse settings.
+  loopGuardInputs.blockedHoldTimeoutMs = rinseGestureLimitMs(runtimeConfig);
 }
 
 void refreshLoopGuardsFromLastIntention(

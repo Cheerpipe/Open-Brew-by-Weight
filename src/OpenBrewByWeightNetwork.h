@@ -201,7 +201,7 @@ struct StatsStreamCache;
 constexpr size_t UI_STREAM_SESSIONS = 3;
 struct UiStreamFingerprints {
   static constexpr size_t kHomeFields = 158, kDiagFields = 224, kCardFields = 32,
-                          kSettingsFields = 102;
+                          kSettingsFields = 104;
   // The shot card's ten curve scalars (forEachShotCurveScalar) follow its
   // card fields in cardHashes.
   static constexpr size_t kCurveFields = 10;

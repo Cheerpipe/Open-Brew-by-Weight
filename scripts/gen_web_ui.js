@@ -98,12 +98,15 @@ const MACHINE_TYPE_EXCLUSIONS = {
 // Builds without the La Marzocco cloud integration drop its markup and CSS;
 // the JS that drives it folds away with __LA_MARZOCCO__.
 const LA_MARZOCCO_EXCLUSIONS = ['laMarzoccoOnly', 'laMarzoccoTempOpt'];
+// Likewise for a machine without a rinse of its own, with __NATIVE_RINSE__.
+const NATIVE_RINSE_EXCLUSIONS = ['nativeRinseOnly', 'machineRinseOn', 'machineRinseNote'];
 
 // Classes whose markup and CSS a build strips, for its machine profile and
 // for an image that carries one language.
 function excludedClasses(profile, languages) {
   return [...MACHINE_TYPE_EXCLUSIONS[profile.machine_type],
     ...(profile.machine_integration === 'la_marzocco_cloud' ? [] : LA_MARZOCCO_EXCLUSIONS),
+    ...(profile.machine.native_rinse ? [] : NATIVE_RINSE_EXCLUSIONS),
     ...(languages.length > 1 ? [] : ['languageChoice'])];
 }
 
@@ -231,6 +234,7 @@ async function minifyJs(js, flags = {}) {
     compress: {passes: 2, global_defs: {
       __REMOTE_CONTROL__: flags.remoteControl !== false,
       __LA_MARZOCCO__: flags.laMarzocco !== false,
+      __NATIVE_RINSE__: !!flags.nativeRinse,
       __LANGUAGE_CHOICE__: !!flags.languageChoice,
     }},
     // The names that moveTexts puts ahead of the minified code.
@@ -494,6 +498,7 @@ async function generate(options = {}) {
   const {languages} = localized;
   const flags = {remoteControl: options.remoteControl,
     laMarzocco: profile.machine_integration === 'la_marzocco_cloud',
+    nativeRinse: !!profile.machine.native_rinse,
     languageChoice: languages.length > 1};
   let at = 0;
   shellHtmlRaw = localized.sources[at++].content;

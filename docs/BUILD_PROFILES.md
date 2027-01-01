@@ -301,13 +301,14 @@ A machine profile adds these required identity and integration fields:
 | `factory_defaults` | Defaults appropriate to the selected control topology. |
 | `machine_icon` | The machine's own icon, drawn as a short list of SVG shapes; see [Machine icon](#machine-icon). |
 
-Three more fields may appear:
+Four more fields may appear:
 
 | Field | Contract |
 | --- | --- |
 | `short_model` | The everyday name the Web UI copy uses for the machine, for example `Micra` in **Paddle wakes the Micra**. A profile without it is called by its `model`. `--flags` cannot override it. |
 | `cloud_model` | Required with `la_marzocco_cloud` and rejected with `none`. La Marzocco's model code for the machine: `LINEAMICRA`, `LINEAMINIR`, or `LINEAMINI`. The controller lists only account machines of this model. It selects no other behavior: the firmware reads whichever steam boiler report the machine sends, a level or a temperature. `--flags` cannot override it. |
 | `cleaning_program` | The maker's detergent backflush for [guided cleaning](features/guided-cleaning.md); without it Admin offers no Maintenance group. `cleaner_dose_g` (1–10) and 1–6 `stages`, each with `name` (`dissolve`, `wash`, `flush`, `rinse`), `group` (what is locked in: `blind_cleaner`, `none`, `blind_clean`), `cycles` (1–20), `pump_ms` (1000–15000) and `rest_ms` (0–60000). The first stage holds cleaner and the last rinses with a clean basket; a change of `group` adds a basket gate, and a stage followed by another pump without one (more `cycles`, or a next stage in the same `group`) needs a `rest_ms` of at least 1000. Every pump phase is an ordinary relay close, so it stays far below the 60 s limit. `--flags` cannot override it. |
+| `native_rinse` | For a paddle machine that rinses by itself after a flick. `gesture_ms` (100–5000) is the longest flick it takes as one. The build then offers to let the machine do the rinse, on by default: the relay only follows the paddle, and the controller keeps the rinse's time. Only the Linea Mini R has it. `--flags` can't override it. |
 
 The brand, model, and integration are not parsed from the file name, ID, or
 display name. Brand and model are compiled separately and shown separately in
@@ -439,8 +440,9 @@ reed machine requires hardware whose reed role is present. For example:
 
 The Linea Micra uses the historical paddle source defaults, with Quick rinse
 enabled. The experimental Linea Mini R and Linea Mini profiles repeat it and
-differ only in identity, `cloud_model`, icon, and Quick rinse, which they ship
-disabled because the machines run their own rinse on the same paddle gesture:
+differ only in identity, `cloud_model`, icon, and Quick rinse. Both machines run
+their own rinse on the same paddle gesture. The Mini R leaves it to the machine
+with `native_rinse`, and the Mini ships with Quick rinse disabled:
 
 ```json
 {
@@ -480,7 +482,7 @@ Both topologies require `quick_rinse`: `enabled` is Boolean, `gesture_ms` is
 100–5000, and `duration_ms` is 500–10000 without exceeding
 `operational_wall_ms`. The
 historical timing defaults are a 1000 ms gesture and 4000 ms duration. It is
-enabled only in the Linea Micra profile.
+enabled only in the Linea Micra and Linea Mini R profiles.
 
 ## Defaults, persistence, and factory reset
 

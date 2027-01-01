@@ -316,7 +316,7 @@ def validate_machine(obj: dict[str, Any]) -> dict[str, Any]:
     exact(obj, {"schema_version", "id", "display_name", "compatibility_revision",
                 "hardware", "brand", "model", "integration_revision", "integration",
                 "interface", "factory_defaults", "machine_icon"}, where,
-          optional={"short_model", "cloud_model", "cleaning_program"})
+          optional={"short_model", "cloud_model", "cleaning_program", "native_rinse"})
     common_profile(obj, where)
     machine_icon(obj["machine_icon"], "machine.machine_icon")
     profile_text(obj["brand"], "machine.brand")
@@ -401,6 +401,13 @@ def validate_machine(obj: dict[str, Any]) -> dict[str, Any]:
                     "machine.factory_defaults.momentary.reed_confirm_timeout_ms")
     if "cleaning_program" in obj:
         cleaning_program(obj["cleaning_program"])
+    # A machine that rinses by itself after a paddle flick: gesture_ms is the
+    # longest flick it takes as one.
+    if "native_rinse" in obj:
+        if control != "paddle":
+            fail("machine.native_rinse requires paddle control")
+        native = exact(obj["native_rinse"], {"gesture_ms"}, "machine.native_rinse")
+        integer(native["gesture_ms"], 100, 5000, "machine.native_rinse.gesture_ms")
     return obj
 
 
@@ -482,7 +489,8 @@ def apply_overrides(hardware: dict[str, Any], machine: dict[str, Any],
                  "OPEN_BREW_BY_WEIGHT_MACHINE_PROFILE_ID",
                  "OPEN_BREW_BY_WEIGHT_MACHINE_COMPATIBILITY_REVISION",
                  "OPEN_BREW_BY_WEIGHT_MACHINE_BRAND", "OPEN_BREW_BY_WEIGHT_MACHINE_MODEL",
-                 "OPEN_BREW_BY_WEIGHT_MACHINE_CLOUD_MODEL"}
+                 "OPEN_BREW_BY_WEIGHT_MACHINE_CLOUD_MODEL",
+                 "OPEN_BREW_BY_WEIGHT_NATIVE_RINSE_GESTURE_MS"}
     selected = sorted(forbidden & definitions.keys())
     if selected:
         fail(f"profile identity cannot be overridden with --flags: {', '.join(selected)}")
@@ -726,6 +734,9 @@ def header_for(resolved: dict[str, Any]) -> str:
         if machine_type == 2:
             define(lines, "OPEN_BREW_BY_WEIGHT_REED_CONFIRM_TIMEOUT_MS",
                    momentary["reed_confirm_timeout_ms"])
+    if "native_rinse" in machine:
+        define(lines, "OPEN_BREW_BY_WEIGHT_NATIVE_RINSE_GESTURE_MS",
+               machine["native_rinse"]["gesture_ms"])
     if "cleaning_program" in machine:
         program = machine["cleaning_program"]
         stages = ",".join(

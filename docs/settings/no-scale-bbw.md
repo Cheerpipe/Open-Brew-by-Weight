@@ -51,6 +51,10 @@ water. The gesture still uses up that warning, so the next brew can be manual.
 Home **Start rinse** follows the same choice. **Require a scale** still blocks
 rinse unless you complete the temporary physical override.
 
+If you [let the Mini R do the rinse](quick-rinse.md#let-the-mini-r-do-the-rinse), the
+choice only covers **Start rinse**. A flick is blocked like a shot and uses up the
+warning.
+
 While **By weight** is selected and no usable scale is connected, a notice at
 the top of Home says what your next shot will do. While protection is Armed,
 it warns that the next shot will be held back, or, in **Require a scale**, that

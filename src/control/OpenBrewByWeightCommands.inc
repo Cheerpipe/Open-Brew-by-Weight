@@ -287,6 +287,7 @@ void processWebCommand(const WebCommand &command) {
       candidate.rinseDurationMs = command.config.rinseDurationMs;
       candidate.rinseEnabled = command.config.rinseEnabled;
       candidate.rinseDoubleFlickStandby = command.config.rinseDoubleFlickStandby;
+      candidate.rinseByMachine = command.config.rinseByMachine;
       candidate.buzzerScaleLostBeep = command.config.buzzerScaleLostBeep;
       candidate.buzzerAutoToManualGuardEndBeep =
           command.config.buzzerAutoToManualGuardEndBeep;

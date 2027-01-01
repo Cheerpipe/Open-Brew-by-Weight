@@ -17,6 +17,9 @@
     {"circle": {"cx": 17.5, "cy": 5.5, "r": 1.3}},
     {"rect": {"x": 3, "y": 16, "width": 18, "height": 5, "rx": 1}}
   ],
+  "native_rinse": {
+    "gesture_ms": 1000
+  },
   "cleaning_program": {
     "cleaner_dose_g": 3,
     "stages": [
@@ -41,7 +44,7 @@
       }
     },
     "quick_rinse": {
-      "enabled": false,
+      "enabled": true,
       "gesture_ms": 1000,
       "duration_ms": 4000
     }

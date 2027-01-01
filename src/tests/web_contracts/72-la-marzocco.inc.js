@@ -961,8 +961,9 @@ if (!laMarzoccoMachinePower.includes('LA_MARZOCCO_SCALE_OFF_WITH_MACHINE') ||
       path.join(sketchDir, 'machine', 'OpenBrewByWeightLaMarzoccoIntegration.cpp'), 'utf8');
   const control = fs.readFileSync(
       path.join(sketchDir, 'control', 'OpenBrewByWeightControlStateMachine.inc'), 'utf8');
-  if (!entrypoints.includes('loopMachineBusy,\n      relayCircuitClosed() || cleaning.active() ||\n          (backflushObservation.busy() && !backflushObservation.abandoned));') ||
-      !entrypoints.includes('relayCircuitClosed() || backflushObservation.busy()') ||
+  if (!entrypoints.includes('loopMachineBusy,\n      loopMachineRuns || cleaning.active() ||\n          (backflushObservation.busy() && !backflushObservation.abandoned));') ||
+      !entrypoints.includes('loopMachineRuns = relayCircuitClosed() || machineOwnRinseRunning();') ||
+      !entrypoints.includes('loopMachineRuns || backflushObservation.busy()') ||
       !control.includes('noteMachineIntegrationActivity(millis(), type, emptyShot);') ||
       !integration.includes('if (standbyBlocked && !autoStandbyBlocked) service.withdrawAutomaticStandby();') ||
       (integration.match(/powerOnAccepted\.store\(true/g) || []).length !== 2 ||
@@ -1328,7 +1329,8 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
     if (!paddleMicra) continue;
     const group = partials.settings.match(/<details data-g="rinse"[^]*?<\/details>/)[0];
     const ids = [...group.matchAll(/<input\b[^>]*\bid="([^"]+)"/g)].map((match) => match[1]);
-    assert.deepEqual(ids, ['rinseEnabled', 'rinseGestureS', 'rinseDurationS', 'rinseDoubleFlickStandby'], name);
+    assert.deepEqual(ids, ['rinseEnabled', ...(name === 'miniR' ? ['rinseByMachine'] : []),
+      'rinseGestureS', 'rinseDurationS', 'rinseDoubleFlickStandby'], name);
     assert(!/id="rinseDoubleFlickStandby"[^>]*checked/.test(group), 'Off by default');
   }
   const rinse = blockAt(viewJs.settings, 'function machinePayload(');
@@ -1345,7 +1347,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
     Object.assign(nodes.rinseDoubleFlickStandby, {checked: chosen});
     Object.assign(nodes.rinseDoubleFlickWrap, {hidden});
     return vm.runInNewContext(`({${row}}).rinse()`, {OFF: 'Off', val: () => '4',
-      on: (id) => !!build[id]?.checked, $: (id) => build[id] ?? null, R: formatting,
+      on: (id) => !!build[id]?.checked, $: (id) => build[id] ?? null, R: formatting, __NATIVE_RINSE__: false,
       __WEBUI_TEXT__: (key) => localeReference.strings[key]});
   };
   assert.equal(summary(true, true, false), '4 s + double flick');
@@ -1360,4 +1362,96 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
       'Any paddle ON withdraws its standby first, also one a start guard then blocks');
   assert(network.includes('FIELD_BOOLEAN", "rinseDoubleFlickStandby"') &&
       firmwareCore.includes('candidate.rinseDoubleFlickStandby = command.config.rinseDoubleFlickStandby;'));
+}
+// The machine's own rinse: only a build for a machine that has one carries it.
+// Red and a toast are for a rinse that is off or can't be read, nothing else.
+{
+  const assert = require('assert');
+  const vm = require('vm');
+  for (const [name, profile] of Object.entries(profiles)) {
+    const {partials, js, css} = await webUi.generate({webUiLanguage: 'EN', profile, write: false});
+    const own = !!profile.machine.native_rinse;
+    assert.equal(own, name === 'miniR', name);
+    for (const mark of ['rinseByMachine', 'machineRinseNote', 'machineRinseOn'])
+      assert.equal(partials.settings.includes(mark), own, `${name}: ${mark}`);
+    assert.equal(partials.settings.includes('Let the Mini R do the rinse'), own, name);
+    assert.equal(JSON.stringify(css ?? '').includes('machineRinseNote'), own, name);
+    void js;
+  }
+  const source = rawViewJs.settings;
+  const code = source.slice(source.indexOf('let machineRinse = null'),
+      source.indexOf('function applySettingsStatus('));
+  const row = source.slice(source.indexOf('  rinse: () =>'), source.indexOf('  scale: () => picked('));
+  const page = () => {
+    const nodes = {rinseEnabled: {checked: true}, rinseByMachine: {checked: true}, rinseDurationS: {value: '4'},
+      rinseDoubleFlickStandby: {checked: true}, rinseDoubleFlickWrap: {hidden: false},
+      machineRinseNote: {textContent: '', dataset: {}}};
+    const classes = new Set(), toasts = [];
+    const context = vm.createContext({$: (id) => nodes[id], OFF: 'Off', __NATIVE_RINSE__: true,
+      on: (id) => !!nodes[id]?.checked, val: (id) => nodes[id].value,
+      R: {...formatting, message: (text, kind) => toasts.push([text, kind])},
+      __WEBUI_TEXT__: (key) => localeReference.strings[key].replaceAll('{machine-short}', 'Mini R'),
+      document: {documentElement: {classList: {toggle: (name, yes) => yes ? classes.add(name) : classes.delete(name)}}}});
+    vm.runInContext(code, context);
+    const status = (state, {account = true, observe = true, saved = true, durationS = 6} = {}) =>
+      vm.runInContext(`renderMachineRinse(${JSON.stringify({config: {rinseByMachine: saved},
+        laMarzocco: {accountConfigured: account, observeState: observe, machineRinse: {state, durationS}}})})`, context);
+    return {nodes, classes, toasts, status,
+      tap: (yes) => {
+        nodes.rinseByMachine.checked = yes;
+        vm.runInContext(`machineRinseAsked = ${yes}; renderMachineRinse()`, context);
+      },
+      line: () => nodes.machineRinseNote.hidden ? null
+        : [nodes.machineRinseNote.dataset.state, nodes.machineRinseNote.textContent],
+      summary: () => vm.runInContext(`({${row}}).rinse()`, context)};
+  };
+  const off = ['off', "A flick won't rinse until you turn the rinse on in the La Marzocco app."];
+  const shown = page();
+  shown.status('on');
+  assert.deepEqual(shown.line(), ['on', 'Your Mini R rinses for 6 s. You can change it in the La Marzocco app.']);
+  assert.equal(shown.summary(), 'Mini R · 6 s');
+  assert.deepEqual([...shown.classes].sort(), ['machineRinseTimed', 'machineRinses']);
+  shown.status('off');
+  assert.deepEqual(shown.line(), off);
+  assert.equal(shown.summary(), 'Off in the app');
+  shown.status('unknown');
+  assert.deepEqual(shown.line(), ['unknown', "Couldn't read your machine's rinse time. History will show 4 s for now."]);
+  assert.equal(shown.summary(), 'Mini R · 4 s');
+  assert.deepEqual(shown.toasts, [], 'A page that only opens says nothing in a toast');
+  // No account, or Machine power off: the time is typed by hand.
+  for (const without of [{account: false}, {observe: false}]) {
+    shown.status('unknown', without);
+    assert.equal(shown.line(), null);
+    assert.deepEqual([...shown.classes], ['machineRinses']);
+    shown.tap(true);
+    shown.status('unknown', without);
+    assert.deepEqual(shown.toasts, []);
+  }
+  // Turned on: it waits for the answer, past frames from before the save.
+  for (const [state, toast] of [['on', null],
+    ['off', "Your Mini R's rinse is off. Turn it on in the La Marzocco app."],
+    ['unknown', "Couldn't read your Mini R's rinse time. Check your La Marzocco account if it keeps failing."]]) {
+    const turned = page();
+    turned.status('off', {saved: false});
+    turned.tap(false);
+    assert.equal(turned.line(), null);
+    assert.equal(turned.summary(), '4 s + double flick');
+    assert.deepEqual([...turned.classes], []);
+    turned.tap(true);
+    turned.status('off', {saved: false});
+    assert.deepEqual(turned.line(), ['checking', "Checking your machine's rinse…"]);
+    turned.status('checking');
+    assert.deepEqual(turned.toasts, []);
+    turned.status(state);
+    turned.status(state);
+    assert.deepEqual(turned.toasts, toast ? [[toast, 'error']] : [], state);
+  }
+  // Quick rinse off: nothing to say.
+  const quiet = page();
+  quiet.nodes.rinseEnabled.checked = false;
+  quiet.status('off');
+  assert.equal(quiet.line(), null);
+  assert.equal(quiet.summary(), 'Off');
+  assert(codeIncludes(viewJs.settings, 'rinseByMachine:$("rinseByMachine")?.checked'),
+      'The option saves with its neighbors, and a build without it sends nothing');
 }

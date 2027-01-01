@@ -110,7 +110,8 @@ inline constexpr SettingsField SETTINGS_RUNTIME_FIELDS[] = {
     SF(99, mahlkonigPushCadenceS), SF(100, dripSettleMs), SF(101, dripMaxWaitMs),
     SF(102, defaultPresetId), SF(103, cleaningReminderEnabled),
     SF(104, manageScaleMode), SF(105, rinseDoubleFlickStandby),
-    SF(106, updateCheckEnabled), SF(107, updateBetaEnabled)};
+    SF(106, updateCheckEnabled), SF(107, updateBetaEnabled),
+    SF(108, rinseByMachine)};
 #undef SF
 
 // Retired runtime tags 55/56: the Bookoo mute toggle and volume level that
@@ -134,6 +135,13 @@ inline uint8_t migratedBookooVolume(const RetiredBookooVolume &retired,
   return retired.level <= BOOKOO_BEEP_LEVEL_MAX ? retired.level
                                                 : DEFAULT_BOOKOO_CONNECT_BEEP_LEVEL;
 }
+
+// Whether a blob holds tag 108 at all; one without it predates the option.
+struct StoredRinseOwner {
+  uint8_t byMachine = 0xFF;
+};
+inline constexpr SettingsField SETTINGS_STORED_RINSE_OWNER[] = {
+    OBBW_SETTINGS_FIELD(108, StoredRinseOwner, byMachine)};
 
 #define SF(tag, member) OBBW_SETTINGS_FIELD(tag, ShotPreset, member)
 inline constexpr SettingsField SETTINGS_PRESET_FIELDS[] = {
@@ -235,7 +243,7 @@ constexpr size_t settingsFieldBytes(const SettingsField (&fields)[N]) {
                          [](size_t bytes, const SettingsField &field) { return bytes + field.size; });
 }
 
-static_assert(settingsFieldBytes(SETTINGS_RUNTIME_FIELDS) + 2 == sizeof(RuntimeConfig),
+static_assert(settingsFieldBytes(SETTINGS_RUNTIME_FIELDS) + 1 == sizeof(RuntimeConfig),
               "every RuntimeConfig member needs a settings field row");
 static_assert(settingsFieldBytes(SETTINGS_PRESET_FIELDS) == sizeof(ShotPreset),
               "every ShotPreset member needs a settings field row");
@@ -472,6 +480,7 @@ inline bool settingsBlobIntact(const uint8_t *blob, size_t length, uint32_t &rev
   constexpr uint8_t kVolumeAbsent = 0xFE;  // Tag 95 not decoded (yet).
   settings.runtime.bookooVolume = kVolumeAbsent;
   RetiredBookooVolume retiredVolume;
+  StoredRinseOwner storedRinse;
   while (body.at < body.end) {
     size_t tag = 0;
     SettingsReader group{};
@@ -481,7 +490,8 @@ inline bool settingsBlobIntact(const uint8_t *blob, size_t length, uint32_t &rev
       case SETTINGS_GROUP_RUNTIME:
         framed = decodeSettingsGroup(group, SETTINGS_RUNTIME_FIELDS, &settings.runtime, malformed) &&
                  decodeSettingsGroup(group, SETTINGS_RETIRED_BOOKOO_FIELDS, &retiredVolume,
-                                     malformed);
+                                     malformed) &&
+                 decodeSettingsGroup(group, SETTINGS_STORED_RINSE_OWNER, &storedRinse, malformed);
         break;
       case SETTINGS_GROUP_BULLSEYE:
         framed = decodeSettingsGroup(group, SETTINGS_BULLSEYE_FIELDS, &settings.bullseyeMelody,
@@ -530,6 +540,10 @@ inline bool settingsBlobIntact(const uint8_t *blob, size_t length, uint32_t &rev
     settings.runtime.bookooVolume =
         migratedBookooVolume(retiredVolume, settings.runtime.alertOutputChannel,
                              settings.runtime.soundAlertsMuted);
+  // An update keeps the rinse its owner already had: a Quick rinse left on
+  // stays the controller's.
+  if (NATIVE_RINSE_GESTURE_MS != 0 && storedRinse.byMachine == StoredRinseOwner{}.byMachine)
+    settings.runtime.rinseByMachine = !settings.runtime.rinseEnabled;
   settings.presets.count = presets;
   return true;
 }

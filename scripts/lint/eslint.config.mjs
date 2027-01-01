@@ -20,6 +20,7 @@ export default [
         __WEBUI_USE_TEXTS__: "readonly",
         __LANGUAGE_CHOICE__: "readonly",
         __LA_MARZOCCO__: "readonly",
+        __NATIVE_RINSE__: "readonly",
         __REMOTE_CONTROL__: "readonly",
         __homeModule: "readonly",
         __SW_ASSETS__: "readonly",

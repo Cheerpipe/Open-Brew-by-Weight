@@ -53,6 +53,9 @@ class OpenBrewByWeightLaMarzoccoService {
   // Admin → Machine control: whether manual power commands are allowed; and
   // whether a double flick of the paddle may ask for standby.
   void publishManualPower(bool enabled, bool doubleFlick = false);
+  // Whether a flick is the machine's own rinse: turning it on reads that
+  // rinse once, and so does each time the machine turns on meanwhile.
+  void publishMachineRinse(bool wanted);
   bool queueConnect(uint32_t requestId, const char *username,
                     const char *password);
   bool queueRelist(uint32_t requestId);
@@ -197,6 +200,7 @@ class OpenBrewByWeightLaMarzoccoService {
         outboundScaleInhibited();
   }
   bool sendSubscription(bool on = true);
+  void askRinseLocked() OBBW_REQUIRES(mux_);
   void applyPushLocked(const LaMarzoccoObservation &update, uint32_t ingressAttempt) OBBW_REQUIRES(mux_);
   bool mergeReadLocked(const LaMarzoccoObservation &update) OBBW_REQUIRES(mux_);
   void serviceWebSocket();
@@ -411,6 +415,7 @@ class OpenBrewByWeightLaMarzoccoService {
                         loggedSteam_ = LaMarzoccoBoilerState::UNKNOWN;
   uint32_t loggedCoffeeReadyAt_ = 0, loggedSteamReadyAt_ = 0;
   char loggedCleaning_[sizeof(LaMarzoccoWebSocketStatus::cleaningLabel)] = {};
+  MachineRinse loggedRinse_;
   char loggedBoilers_[96] = {};  // Cloud task only: the last boiler line.
   bool postedPending() const {
     return postedTemperaturePresent_ || postedPowerPresent_ ||
@@ -435,6 +440,9 @@ class OpenBrewByWeightLaMarzoccoService {
   std::atomic<bool> tokenAvailable_{false};
   LaMarzoccoObservationStamp snapshotStamp_ OBBW_GUARDED_BY(mux_);  // captured at subscription
   bool snapshotPending_ = false;
+  bool rinseWanted_ = false;   // see publishMachineRinse()
+  bool rinseReadDue_ = false;  // Cleared by the next read, whatever asked for it.
+  uint32_t rinseAskedAtMs_ = 0;  // 0: no check under way.
   bool active_ = false;
   TaskHandle_t task_ = nullptr;
   IoBuffer *io_ = nullptr;

@@ -8866,6 +8866,7 @@ function loadSettingsConfig({ config: c, quickRevert }) {
     "cupProtectionEnabled",
     "stopIfCupRemoved",
     "requireCupToStart",
+    "rinseByMachine",
     "rinseDoubleFlickStandby",
     "rinseEnabled",
     "noScaleAllowRinseWhileArmed",

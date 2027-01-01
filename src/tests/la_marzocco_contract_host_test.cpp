@@ -339,7 +339,7 @@ int main() {
   assert(laMarzoccoReadiness(resolve(lamp)) == LaMarzoccoReadiness::READY);
   lamp.powerState = LaMarzoccoPowerState::UNKNOWN;
   assert(laMarzoccoReadiness(resolve(lamp)) == LaMarzoccoReadiness::UNKNOWN);
-  static_assert(sizeof(LaMarzoccoStatus) == 80, "assumedPower must fill the alignment gap");
+  static_assert(sizeof(LaMarzoccoStatus) == 84, "assumedPower must fill the alignment gap");
   // The warm-up start for Home's ring: set on entry, kept while warming and
   // through re-estimates or a brief evidence gap, cleared on ready and off.
   LaMarzoccoStatus warm;

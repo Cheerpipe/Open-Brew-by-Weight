@@ -541,6 +541,7 @@ void OpenBrewByWeightLaMarzoccoService::publishConfig(
       cancelPowerOff = true;
       ++companion_.outbox.credentialsGeneration;
       companion_.status.credentialsConfirmed = false;
+      if (rinseWanted_) askRinseLocked();
     } else {
       if (desiredTemperature_.present) {
         desiredTemperature_.machineConfigGeneration = configGeneration;
@@ -676,6 +677,21 @@ void OpenBrewByWeightLaMarzoccoService::publishManualPower(bool enabled, bool do
   serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE,
                        "Power command: canceled (%s), %s was turned off", laMarzoccoRequestOriginName(origin),
                        origin == LaMarzoccoRequestOrigin::MANUAL ? "Machine control" : "the double flick");
+}
+
+void OpenBrewByWeightLaMarzoccoService::publishMachineRinse(bool wanted) {
+  TaskLockGuard lock(mux_);
+  const bool ask = wanted && !rinseWanted_;
+  rinseWanted_ = wanted;
+  if (ask) askRinseLocked();
+  lock.unlock();
+  if (ask && task_ != nullptr) xTaskNotifyGive(task_);
+}
+
+void OpenBrewByWeightLaMarzoccoService::askRinseLocked() {
+  const uint32_t now = millis();
+  rinseReadDue_ = true;
+  rinseAskedAtMs_ = now ? now : 1;
 }
 
 void OpenBrewByWeightLaMarzoccoService::publishNetworkState(bool staConnected,
@@ -1050,6 +1066,8 @@ LaMarzoccoStatus OpenBrewByWeightLaMarzoccoService::statusLocked() const {
   warmingSinceUtcSec_ = laMarzoccoWarmingSince(
       warmingSinceUtcSec_, result, wall.tv_sec >= 1700000000L ? static_cast<uint32_t>(wall.tv_sec) : 0);
   result.warmingSinceUtcSec = warmingSinceUtcSec_;
+  result.rinseChecking = observing && rinseAskedAtMs_ != 0 &&
+      now - rinseAskedAtMs_ < la_marzocco_timing::kRinseCheckMs;
   return result;
 }
 
@@ -1393,7 +1411,8 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
     bool settledFromPush = false;
     LaMarzoccoBoilerState coffee, steam;
     uint32_t coffeeReadyAt, steamReadyAt;
-    bool boilersChanged, cleaningChanged;
+    bool boilersChanged, cleaningChanged, rinseChanged;
+    MachineRinse rinse;
     char cleaning[sizeof(loggedCleaning_)] = {};
     LaMarzoccoRequest dropped;
     const char *droppedReason = nullptr, *powerSource = nullptr;
@@ -1413,6 +1432,9 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       loggedSteam_ = steam;
       loggedCoffeeReadyAt_ = coffeeReadyAt;
       loggedSteamReadyAt_ = steamReadyAt;
+      rinse = published_.rinse;
+      rinseChanged = rinse != loggedRinse_;
+      loggedRinse_ = rinse;
       // An unrecognized cleaning status, logged once per change after the lock.
       if (websocketStatus_.cleaningAtMs && websocketStatus_.cleaning == LaMarzoccoCleaningState::UNKNOWN)
         copyLaMarzoccoText(cleaning, sizeof(cleaning),
@@ -1460,6 +1482,11 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
         if (asked && cause != MachinePowerCause::FIRST_READING)
           powerDelayS = static_cast<int32_t>((now - powerLog_.wantedAtMs) / 1000U);
         powerSource = laMarzoccoPowerSourceName(published_.powerSource);
+        // The machine just turned on. A read that says so brought its rinse too.
+        if (rinseWanted_ && powerLog_.confirmed == LaMarzoccoPowerState::OFF &&
+            published_.powerSource != LaMarzoccoObservationSource::HTTP &&
+            published_.powerSource != LaMarzoccoObservationSource::HTTP_INITIAL)
+          askRinseLocked();
         powerLog_.confirmed = published_.powerState;
         powerLog_.wantedBy = MachinePowerCause::NONE;
       }
@@ -1522,9 +1549,16 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
         (void)powerState_.noteEvidence(powerState_.generation(), published_.powerState,
                                        now, true);
         settledFromPush = true;
-      } else if (!companion && observationReady && config_.accountConfigured &&
+      } else if (observationReady && config_.accountConfigured &&
                  (config_.options & LA_MARZOCCO_OBSERVE_STATE) != 0 &&
-                 (snapshotPending_ || observationSchedule_.automaticDue(now))) {
+                 ((!companion && (snapshotPending_ || observationSchedule_.automaticDue(now))) ||
+                  // Before a subscription, its initial read brings the rinse. It
+                  // waits out any shot or rinse, one without a scale too.
+                  (rinseReadDue_ && !shotActive_.load(std::memory_order_acquire) &&
+                   !outboundShotActive.load(std::memory_order_acquire) &&
+                   !outboundRinseActive.load(std::memory_order_acquire) &&
+                   (liveSubscriptionLocked() ||
+                    config_.connectionType == static_cast<uint8_t>(LaMarzoccoConnectionType::API))))) {
         pending.request.requestId = nextAutomaticRequestId_++;
         pending.request.configGeneration = configGeneration_;
         pending.request.type = LaMarzoccoRequestType::OBSERVE_STATE;
@@ -1535,6 +1569,7 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
       }
       if (haveRequest && pending.request.type == LaMarzoccoRequestType::OBSERVE_STATE) {
         const bool reconcile = observationSchedule_.observationStarted(now);
+        rinseReadDue_ = false;
         if (snapshotPending_) {
           // Reconciliation needs a request-time baseline, even if wake preceded subscription.
           pending.initialSnapshot = !reconcile && snapshotStamp_.intent == powerState_.generation();
@@ -1578,6 +1613,13 @@ void OpenBrewByWeightLaMarzoccoService::taskLoop() {
         serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE, "%s", line);
       }
     }
+    if (rinseChanged)
+      serialTraceCategoryf(LogLevel::INFO, DebugCategory::MACHINE,
+                           "La Marzocco machine rinse %s time=%u.%us",
+                           rinse.state == MachineRinseState::ON    ? "on"
+                           : rinse.state == MachineRinseState::OFF ? "off" : "unknown",
+                           static_cast<unsigned>(rinse.deciS / 10U),
+                           static_cast<unsigned>(rinse.deciS % 10U));
     if (cleaningChanged && cleaning[0]) {
       const bool removed = strcmp(cleaning, "(removed)") == 0;
       serialTraceCategoryf(LogLevel::WARNING, DebugCategory::MACHINE,
@@ -2577,6 +2619,7 @@ void OpenBrewByWeightLaMarzoccoService::fail(LaMarzoccoStatus &status,
 
 void OpenBrewByWeightLaMarzoccoService::scheduleAutomatic(uint32_t now, bool failed) {
   TaskLockGuard lock(mux_);
+  if (failed) rinseAskedAtMs_ = 0;
   // Rejected credentials latch like the WebSocket lane: retrying would only
   // repeat sign-ins until the vendor locks the account. An account edit or a
   // manual refresh re-arms observation. A pending policy keeps the slow
@@ -2875,6 +2918,8 @@ bool OpenBrewByWeightLaMarzoccoService::mergeReadLocked(const LaMarzoccoObservat
       (config_.options & LA_MARZOCCO_OBSERVE_STATE) != 0;
   const uint32_t onlineRevision = observationFence_.onlineRevision;
   if (!observationFence_.merge(published_, powerState_, update, observing, true)) return false;
+  rinseReadDue_ = false;
+  rinseAskedAtMs_ = 0;
   mirrorPowerLocked();
   if (observationFence_.onlineRevision != onlineRevision) {
     websocketStatus_.machineConnectedKnown = true;

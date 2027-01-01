@@ -150,10 +150,7 @@ void beginCycle(ControlSource source = ControlSource::PHYSICAL) {
       cupStartGuardHoldAtMs = millis();
       return;
     }
-    cupStartGuardHold = false;
-    addDebugEvent(DebugCategory::SHOT, DebugCode::CUP_START_GUARD_BLOCKED,
-                  weightToCentigrams(currentWeight));
-    emitAlert(AlertEvent::CUP_START_BLOCKED);
+    blockCupStartGuard(currentWeight);
     return;
   }
   cupStartGuardHold = false;
@@ -319,8 +316,9 @@ void appendActivationHistory(EndReason reason, bool rinseEnd,
   if (brewEndIsAbandonedStart(reason)) {
     return;
   }
-  const HistoryType type =
-      historyTypeFromCycle(rinseEnd, durationMs, session.config.bbwProtectionMs);
+  const HistoryType type = session.rinseSkipped
+      ? HistoryType::OTHER
+      : historyTypeFromCycle(rinseEnd, durationMs, session.config.bbwProtectionMs);
   appendHistoryRecord(type, durationMs, !endedCycleWeightValid(), &end, 0,
                       type == HistoryType::SHOT && endedCycleBrewedNothing());
 }
@@ -460,7 +458,10 @@ bool finalizeCycle(EndReason reason, StopperState nextState,
 }
 
 bool noScaleArmedRinseIsBlocked(ControlSource source) {
-  if (noScaleAllowRinseWhileArmed(runtimeConfig.noScaleBbwMode) ||
+  // The machine's own rinse is the flick the relay let through: one a guard
+  // held back never reached the machine, so no rinse can be allowed after it.
+  if ((noScaleAllowRinseWhileArmed(runtimeConfig.noScaleBbwMode) &&
+       !machineFlickRinsesItself(source)) ||
       noScaleBbwRequiresScale(runtimeConfig.noScaleBbwMode)) {
     return false;
   }
@@ -508,6 +509,10 @@ bool beginRinseCycle(ControlSource source) {
     return false;
   }
   noScaleShotGuardNeedsFreshActivator = false;
+  if (machineFlickRinsesItself(source)) {
+    if (cupStartGuardHold) blockCupStartGuard(currentWeight);
+    return false;
+  }
   flushPendingScaleTimerStopNow();
   cancelPendingFinalize(source == ControlSource::WEB
                             ? "Previous drip analysis cancelled by a web rinse"
@@ -556,6 +561,43 @@ bool beginRinseCycle(ControlSource source) {
   return true;
 }
 
+// The whole second flick must fit in one more rinse gesture time. Only a
+// paddle's rinse can be taken over; a web rinse ends at the first edge.
+bool secondFlickInTime() {
+  return rinseDoubleFlickAllowed(runtimeConfig) && !session.standbyAfterRinse &&
+         elapsedMs(session.rinseFlickedAtMs) <= rinseGestureLimitMs(runtimeConfig) &&
+         machineIntegrationCanStandby();
+}
+
+bool secondFlickAsksForStandby() {
+  return session.rinseTakeoverAtMs != 0 && secondFlickInTime();
+}
+
+// The paddle's flick started the machine's own rinse: the relay opens with the
+// paddle, and the rinse lasts what the cloud says, or Rinse duration without it.
+bool beginMachineOwnRinse() {
+  const MachineRinse rinse = machineIntegrationRinse();
+  const uint32_t flickMs = machineElapsedMs();
+  const uint32_t now = millis();
+  session.rinseFlickedAtMs = now;
+  session.rinseSkipped = rinse.state == MachineRinseState::OFF;
+  const uint32_t rinseMs = rinse.state == MachineRinseState::ON
+                               ? rinse.deciS * 100U : session.config.rinseDurationMs;
+  serialTraceCategoryf(LogLevel::INFO, DebugCategory::SHOT, "Machine rinse: %lu ms, %s",
+                       static_cast<unsigned long>(session.rinseSkipped ? 0 : rinseMs),
+                       session.rinseSkipped ? "it is off in the La Marzocco app"
+                       : rinse.state == MachineRinseState::ON ? "time from La Marzocco"
+                                                              : "time from Rinse duration");
+  if (!session.rinseSkipped) {
+    session.rinseStartedAtMs = rinseBegin({now, rinseMs});
+    return machineBeginOwnRinse(now, rinseMs);
+  }
+  // Nothing runs after the flick: only a second one is worth waiting for.
+  session.rinseStartedAtMs =
+      rinseBegin({now, secondFlickInTime() ? rinseGestureLimitMs(runtimeConfig) : 0U});
+  return machineBeginOwnRinse(now - flickMs, flickMs);
+}
+
 bool enterRinse() {
   // A rinse classified from the session's own running cycle keeps that run's
   // start: pre-classification time counts as rinse time, so the deadline and
@@ -568,8 +610,10 @@ bool enterRinse() {
       runningElapsedMs != 0U ? millis() - runningElapsedMs : millis();
   const bool continueSessionRun =
       elapsedMs(session.startedAtMs) >= elapsedMs(runStartedAtMs);
-  if (!machineBeginRinse(session.config.operationalWallMs,
-                         continueSessionRun)) {
+  const bool ownRinse = machineFlickRinsesItself(session.source);
+  if (ownRinse ? !beginMachineOwnRinse()
+               : !machineBeginRinse(session.config.operationalWallMs,
+                                    continueSessionRun)) {
     // Do not machineEndRinse(): that would double-pulse on momentary.
     // BREW/MANUAL already get machineRequestStop + machineEndCycle here.
     if (stopperState == StopperState::BREW ||
@@ -585,9 +629,11 @@ bool enterRinse() {
     }
     return false;
   }
-  const uint32_t rinseStartMs = continueSessionRun ? runStartedAtMs : millis();
-  session.rinseStartedAtMs = rinseBegin({rinseStartMs, session.config.rinseDurationMs});
-  session.rinseFlickedAtMs = millis();
+  if (!ownRinse) {
+    const uint32_t rinseStartMs = continueSessionRun ? runStartedAtMs : millis();
+    session.rinseStartedAtMs = rinseBegin({rinseStartMs, session.config.rinseDurationMs});
+    session.rinseFlickedAtMs = millis();
+  }
   session.automaticEnabled = false;
   shot.automaticBrew = false;
   session.calibrationEligible = false;
@@ -622,13 +668,39 @@ void promoteRinseToManualShot() {
   transitionTo(StopperState::MANUAL_NO_SCALE);
 }
 
-// The whole second flick must fit in one more rinse gesture time. Only a
-// paddle's rinse can be taken over; a web rinse ends at the first edge.
-bool secondFlickAsksForStandby() {
-  return rinseDoubleFlickAllowed(runtimeConfig) && !session.standbyAfterRinse &&
-         session.rinseTakeoverAtMs != 0 &&
-         elapsedMs(session.rinseFlickedAtMs) <= runtimeConfig.rinseGestureMs &&
-         machineIntegrationCanStandby();
+void askStandbyAfterRinse() {
+  session.standbyAfterRinse = true;
+  session.rinseTakeoverAtMs = 0;
+  emitAlert(AlertEvent::CLEANING_EXIT);
+  serialTraceCategory(LogLevel::INFO, DebugCategory::MACHINE,
+                      "Power request: standby when the rinse ends, the paddle was flicked twice");
+}
+
+// The machine rinses by itself with the relay open. The paddle can only ask
+// for more: a second flick for standby, or a shot once it can't be that flick.
+void serviceMachineOwnRinse(const MachineIntention &intent) {
+  // Standby waits this long past the rinse: the controller can't see it end.
+  constexpr uint32_t STANDBY_MARGIN_MS = 1000;
+  if (intent.turnedOff) {
+    if (secondFlickAsksForStandby()) askStandbyAfterRinse();
+    session.rinseTakeoverAtMs = 0;
+    return;
+  }
+  if (intent.turnedOn && secondFlickInTime()) {
+    session.rinseTakeoverAtMs = millis();
+    return;
+  }
+  const bool held = session.rinseTakeoverAtMs != 0;
+  if (intent.turnedOn ||
+      (held && elapsedMs(session.rinseTakeoverAtMs) >= rinseGestureLimitMs(runtimeConfig))) {
+    finalizeCycle(EndReason::ACTIVATOR, StopperState::READY);
+    beginCycle(ControlSource::PHYSICAL);
+  } else if (!held && rinseDeadlineReached(session.standbyAfterRinse ? STANDBY_MARGIN_MS : 0)) {
+    // READY even with the paddle just moved: its edge starts the next shot.
+    if (finalizeCycle(EndReason::RINSE_COMPLETE, StopperState::READY) &&
+        session.standbyAfterRinse)
+      requestMachineIntegrationStandby();
+  }
 }
 
 void enterBrewOrManualFromStart() {
@@ -854,16 +926,16 @@ void stateMachineTask() {
       return;
 
     case StopperState::RINSE:
+      if (machineOwnRinseRunning()) {
+        serviceMachineOwnRinse(intent);
+        return;
+      }
       // A stop edge ends the rinse at once. A paddle ON takes it over: the
       // rinse timer pauses, and a hold through the rinse gesture keeps the
       // group running as a manual shot. A quick second flick asks for standby
       // instead of stopping: the rinse goes on to its end.
       if (intent.turnedOff && secondFlickAsksForStandby()) {
-        session.standbyAfterRinse = true;
-        session.rinseTakeoverAtMs = 0;
-        emitAlert(AlertEvent::CLEANING_EXIT);
-        serialTraceCategory(LogLevel::INFO, DebugCategory::MACHINE,
-                            "Power request: standby when the rinse ends, the paddle was flicked twice");
+        askStandbyAfterRinse();
       } else if (intent.turnedOff) {
         finalizeCycle(EndReason::ACTIVATOR, nextStateForUserHold(intent));
       } else if (intent.turnedOn && machineActivatorHoldsRun()) {

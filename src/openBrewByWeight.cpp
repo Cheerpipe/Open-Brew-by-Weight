@@ -261,6 +261,7 @@ struct CycleSession {
   // Paddle OFF that turned the hold into this rinse; opens the double flick.
   uint32_t rinseFlickedAtMs = 0;
   bool standbyAfterRinse = false;  // A second flick asked for it.
+  bool rinseSkipped = false;  // The machine's own rinse is off: a plain flick.
   uint32_t postTareBaselineDeadlineMs = 0;
   uint32_t stopTimerRetryDeadlineMs = 0;
   uint32_t stopTimerLastAttemptMs = 0;

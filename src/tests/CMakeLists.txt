@@ -120,7 +120,12 @@ else()
   host_test(open_brew_by_weight_host_test LABEL "host;control")
   host_test(open_brew_by_weight_buzzer_high SOURCE open_brew_by_weight_host_test.cpp
     DEFINITIONS OPEN_BREW_BY_WEIGHT_BUZZER_ACTIVE_LEVEL=1 CASES W99b LABEL "host;control")
+  # A machine with its own rinse: its MR cases, and every other one unchanged.
+  host_test(open_brew_by_weight_native_rinse SOURCE open_brew_by_weight_host_test.cpp
+    DEFINITIONS OPEN_BREW_BY_WEIGHT_NATIVE_RINSE_GESTURE_MS=1000 LABEL "host;control")
   host_test(persistence_host_test LABEL "host;persistence")
+  host_test(persistence_native_rinse SOURCE persistence_host_test.cpp
+    DEFINITIONS OPEN_BREW_BY_WEIGHT_NATIVE_RINSE_GESTURE_MS=1000 LABEL "host;persistence")
   host_test(flash_store_host_test DEFINITIONS OPEN_BREW_BY_WEIGHT_PERSISTENCE_HOST_TEST
     LABEL "host;persistence")
   host_test(crash_archive_host_test
@@ -237,7 +242,7 @@ set_tests_properties(nimble_radio_turn_test PROPERTIES LABELS "host;ble")
 set_source_files_properties(${scale_protocol_sources} PROPERTIES
   INCLUDE_DIRECTORIES "${ble_dir}/src")
 foreach(target open_brew_by_weight_host_test open_brew_by_weight_buzzer_high
-        open_brew_by_weight_tsan)
+        open_brew_by_weight_native_rinse open_brew_by_weight_tsan)
   if(TARGET ${target})
     target_sources(${target} PRIVATE
       "${ble_dir}/src/ScaleProtocolCommon.cpp" ${scale_protocol_sources})
@@ -257,16 +262,18 @@ if(NOT CJSON_INCLUDE_DIR OR NOT CJSON_LIBRARY)
   message(FATAL_ERROR "libcjson is required for host tests")
 endif()
 if(TARGET persistence_host_test)
-  # The durable stores erase the companion pairing, whose header declares cJSON.
-  target_include_directories(persistence_host_test PRIVATE "${CJSON_INCLUDE_DIR}")
-  target_link_libraries(persistence_host_test PRIVATE "${CJSON_LIBRARY}")
-  # P11 checks every INVALID_CONFIG failure against the locale catalog and
-  # the generated rule formats.
-  add_dependencies(persistence_host_test generate_error_reason_texts)
-  target_include_directories(persistence_host_test PRIVATE
-    "${CMAKE_BINARY_DIR}/generated")
-  target_compile_definitions(persistence_host_test PRIVATE
-    "ERROR_REASON_CATALOG_PATH=\"${CMAKE_SOURCE_DIR}/src/web/locales/en.json\"")
+  foreach(target persistence_host_test persistence_native_rinse)
+    # The durable stores erase the companion pairing, whose header declares cJSON.
+    target_include_directories(${target} PRIVATE "${CJSON_INCLUDE_DIR}")
+    target_link_libraries(${target} PRIVATE "${CJSON_LIBRARY}")
+    # P11 checks every INVALID_CONFIG failure against the locale catalog and
+    # the generated rule formats.
+    add_dependencies(${target} generate_error_reason_texts)
+    target_include_directories(${target} PRIVATE
+      "${CMAKE_BINARY_DIR}/generated")
+    target_compile_definitions(${target} PRIVATE
+      "ERROR_REASON_CATALOG_PATH=\"${CMAKE_SOURCE_DIR}/src/web/locales/en.json\"")
+  endforeach()
 endif()
 host_test(json_arena_host_test LABEL "host;concurrency")
 # Online updates: the real OTA service against a fake GitHub.
@@ -282,7 +289,7 @@ host_test(la_marzocco_local_state_host_test LABEL "host;network;control")
 # The whole machine service against a simulated machine, cloud and flash.
 foreach(test la_marzocco_ble_client_host_test la_marzocco_ble_record_host_test
     la_marzocco_ble_token_host_test la_marzocco_ble_test_host_test
-    la_marzocco_ble_route_host_test la_marzocco_ble_rules_host_test)
+    la_marzocco_ble_route_host_test la_marzocco_ble_rules_host_test la_marzocco_rinse_host_test)
   host_test(${test} LABEL "host;network;control")
   target_include_directories(${test} PRIVATE "${CJSON_INCLUDE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/la_marzocco_service_stubs")

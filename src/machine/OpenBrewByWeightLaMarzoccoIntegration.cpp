@@ -85,6 +85,11 @@ bool machineIntegrationCanStandby() {
   return laMarzoccoAccountConfigured.load(std::memory_order_relaxed);
 }
 
+void publishMachineIntegrationRinse(bool wanted) { service.publishMachineRinse(wanted); }
+
+// The loop's last status poll, as machineIntegrationPowerState(true).
+MachineRinse machineIntegrationRinse() { return service.polledStatus().rinse; }
+
 void requestMachineIntegrationStandby() {
   LaMarzoccoRequest request;
   request.type = LaMarzoccoRequestType::SET_STANDBY;

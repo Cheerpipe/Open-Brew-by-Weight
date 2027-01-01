@@ -30,9 +30,9 @@ uint32_t rinseBegin(RinseClock clock) {
   return rinseClock.startedAtMs;
 }
 
-bool rinseDeadlineReached() {
+bool rinseDeadlineReached(uint32_t extraMs = 0) {
   return rinseTimerActive &&
-         elapsedMs(rinseClock.startedAtMs) >= rinseClock.durationMs;
+         elapsedMs(rinseClock.startedAtMs) >= rinseClock.durationMs + extraMs;
 }
 
 void rinseClear() {

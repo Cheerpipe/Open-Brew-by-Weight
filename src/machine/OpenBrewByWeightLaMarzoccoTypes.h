@@ -383,6 +383,8 @@ struct LaMarzoccoStatus {
   bool optimisticOff = false;
   bool temperatureCommandAccepted = false;
   bool temperatureRetryable = false;
+  MachineRinse rinse;          // The machine's own rinse, as the cloud has it.
+  bool rinseChecking = false;  // A read asked for it and has not ended.
 };
 
 // Resolution the service applies when it publishes a status: a live overlay
@@ -517,10 +519,10 @@ inline uint8_t laMarzoccoPresetSettingsUnheld(const LaMarzoccoStatus &status,
 
 static_assert(sizeof(LaMarzoccoRequest) <= 16,
               "La Marzocco request must stay compact");
-// Boiler readiness (states, steam level, readyAt timestamps) widened the
-// observation payload beyond the historic 64-byte budget; 80 keeps it
-// copy-cheap for the per-tick effective-status handoff.
-static_assert(sizeof(LaMarzoccoStatus) <= 80,
+// Boiler readiness (states, steam level, readyAt timestamps) and the machine's
+// own rinse widened the observation payload beyond the historic 64-byte
+// budget; 84 keeps it copy-cheap for the per-tick effective-status handoff.
+static_assert(sizeof(LaMarzoccoStatus) <= 84,
               "La Marzocco status must stay compact");
 static_assert(std::is_trivially_copyable<LaMarzoccoRequest>::value);
 static_assert(std::is_trivially_copyable<LaMarzoccoStatus>::value);

@@ -28,6 +28,11 @@ enum class RelayPurpose : uint8_t { NORMAL, BACKFLUSH_CANDIDATE, BACKFLUSH_CONFI
 #ifndef OPEN_BREW_BY_WEIGHT_DEFAULT_RINSE_GESTURE_MS
 #define OPEN_BREW_BY_WEIGHT_DEFAULT_RINSE_GESTURE_MS 1000
 #endif
+// Longest paddle flick the machine takes as its own rinse; 0 = it has none.
+#ifndef OPEN_BREW_BY_WEIGHT_NATIVE_RINSE_GESTURE_MS
+#define OPEN_BREW_BY_WEIGHT_NATIVE_RINSE_GESTURE_MS 0
+#endif
+constexpr uint32_t NATIVE_RINSE_GESTURE_MS = OPEN_BREW_BY_WEIGHT_NATIVE_RINSE_GESTURE_MS;
 constexpr uint32_t DEFAULT_OPERATIONAL_WALL_MS =
     OPEN_BREW_BY_WEIGHT_DEFAULT_OPERATIONAL_WALL_MS;
 // Default paddle ON→OFF / idle long-press window that publishes REQUEST_RINSE.
@@ -43,6 +48,14 @@ enum class MachineRunState : uint8_t {
   RUNNING = 2,
   UNKNOWN = 3,
   IDLE_UNCONFIRMED = 4
+};
+
+// The machine's own rinse as its maker's app has it set; deciS is known with ON.
+enum class MachineRinseState : uint8_t { UNKNOWN, OFF, ON };
+struct MachineRinse {
+  MachineRinseState state = MachineRinseState::UNKNOWN;
+  uint8_t deciS = 0;
+  constexpr bool operator==(const MachineRinse &) const = default;
 };
 
 // Weight/brew snapshot the stopper pushes into machine each loop. Momentary

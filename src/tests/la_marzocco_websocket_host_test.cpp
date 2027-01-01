@@ -18,6 +18,10 @@
 #include "OpenBrewByWeightAuditLog.h"
 #include "OpenBrewByWeightTaskProfiler.h"
 
+// A status up to its last member: the byte after it is padding.
+constexpr size_t kStatusBytes =
+    offsetof(openbrewbyweight::LaMarzoccoStatus, rinseChecking) + sizeof(bool);
+
 static std::atomic<uint64_t> now{1000};
 static std::atomic<unsigned> timerReads{0};
 uint32_t millis() { return static_cast<uint32_t>(now); }
@@ -1545,7 +1549,7 @@ struct LaMarzoccoWebSocketTest {
     const auto fresh = service.statusPoll();
     const auto reference = service.currentStatus();
     assert(fresh.powerState == LaMarzoccoPowerState::OFF && !fresh.effectiveOn);
-    assert(std::memcmp(&fresh, &reference, sizeof(fresh)) == 0);
+    assert(std::memcmp(&fresh, &reference, kStatusBytes) == 0);
     assert(!service.statusPollStale());
     // The loop's later readers reuse that poll without taking the lock again.
     static unsigned locks;
@@ -1553,7 +1557,7 @@ struct LaMarzoccoWebSocketTest {
     TaskMutex::hostObserver = [](const TaskMutex *, bool acquired) { locks += acquired; };
     (void)service.statusPoll();
     assert(locks == 1);
-    assert(std::memcmp(&service.polledStatus(), &fresh, sizeof(fresh)) == 0 && locks == 1);
+    assert(std::memcmp(&service.polledStatus(), &fresh, kStatusBytes) == 0 && locks == 1);
     TaskMutex::hostObserver = nullptr;
     // A mutex held by another task serves the previous cache — never torn,
     // never the publication that task made under the lock — and misses age it.
@@ -1568,7 +1572,7 @@ struct LaMarzoccoWebSocketTest {
     while (!held.load()) std::this_thread::yield();
     const auto served = service.statusPoll();
     assert(served.powerState == LaMarzoccoPowerState::OFF && !served.effectiveOn);
-    assert(std::memcmp(&served, &fresh, sizeof(served)) == 0);
+    assert(std::memcmp(&served, &fresh, kStatusBytes) == 0);
     now += 249;
     assert(!service.statusPollStale());
     ++now;
@@ -1576,7 +1580,7 @@ struct LaMarzoccoWebSocketTest {
     // Staleness is a gate, not a payload change: a poll deep inside the
     // stale window still serves the same snapshot unchanged.
     const auto stillServed = service.statusPoll();
-    assert(std::memcmp(&stillServed, &fresh, sizeof(stillServed)) == 0);
+    assert(std::memcmp(&stillServed, &fresh, kStatusBytes) == 0);
     release.store(true);
     holder.join();
     const auto refreshed = service.statusPoll();
@@ -2117,12 +2121,12 @@ struct LaMarzoccoWebSocketTest {
     deliver(socket, observation(socket, dashboard));
     assert(frame(feed, LaMarzoccoCompanionStateKind::PUSH, dashboard));
     const auto a = socket.currentStatus(), b = feed.currentStatus();
-    // Every member, not the two padding gaps: those bytes are indeterminate.
+    // Every member, not the padding: those bytes are indeterminate.
     const auto *bytesA = reinterpret_cast<const unsigned char *>(&a);
     const auto *bytesB = reinterpret_cast<const unsigned char *>(&b);
     const size_t head = offsetof(LaMarzoccoStatus, assumedPower) + sizeof(a.assumedPower),
                  body = offsetof(LaMarzoccoStatus, transportStatus),
-                 end = offsetof(LaMarzoccoStatus, temperatureRetryable) + sizeof(bool);
+                 end = kStatusBytes;
     assert(std::memcmp(bytesA, bytesB, head) == 0 &&
            std::memcmp(bytesA + body, bytesB + body, end - body) == 0);
     assert(a.powerSource == LaMarzoccoObservationSource::WEBSOCKET && a.targetDeciC == 945);

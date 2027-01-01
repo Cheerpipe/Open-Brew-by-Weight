@@ -87,7 +87,9 @@ bool OpenBrewByWeightNetwork::sendSettingsStream(UiStreamSession &session,
   const uint8_t laMarzoccoState[] = {options, scaleOptions, static_cast<uint8_t>(micra.phase),
                                 static_cast<uint8_t>(micra.error), micra.staConnected,
                                 micra.apActive, micra.shotPaused,
-                                ws.machineConnectedKnown && !ws.machineConnected, bluetoothFallback};
+                                ws.machineConnectedKnown && !ws.machineConnected,
+                                static_cast<uint8_t>(micra.rinse.state), micra.rinse.deciS,
+                                micra.rinseChecking, bluetoothFallback};
   gate = gateOver(gate, laMarzoccoState, sizeof(laMarzoccoState));
   gate = gateOver(gate, standby, sizeof(standby));
   gate = gateOver(gate, &discovery, sizeof(discovery));
@@ -231,6 +233,15 @@ bool OpenBrewByWeightNetwork::sendSettingsStream(UiStreamSession &session,
   fields.field("laMarzocco.standbyIdleMinutes", static_cast<unsigned long>(standby[3]));
   fields.field("laMarzocco.bluetoothFallback", bluetoothFallback);
   fields.field("config.rinseDoubleFlickStandby", bool(config.rinseDoubleFlickStandby));
+  if constexpr (NATIVE_RINSE_GESTURE_MS != 0) {
+    // The rinse the machine does by itself, as La Marzocco has it.
+    fields.field("config.rinseByMachine", bool(config.rinseByMachine));
+    fields.field("laMarzocco.machineRinse", "{\"state\":\"%s\",\"durationS\":%.1f}",
+                 micra.rinseChecking                             ? "checking"
+                 : micra.rinse.state == MachineRinseState::ON    ? "on"
+                 : micra.rinse.state == MachineRinseState::OFF   ? "off" : "unknown",
+                 micra.rinse.deciS / 10.0);
+  }
   fields.field("laMarzocco.phase", "\"%s\"", laMarzoccoPhaseName(micra.phase));
   fields.field("laMarzocco.error", "\"%s\"", laMarzoccoErrorName(micra.error));
   fields.field("laMarzocco.machineOffline", bool(laMarzoccoState[7]));

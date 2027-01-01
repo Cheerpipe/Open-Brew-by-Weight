@@ -25,7 +25,7 @@ names = ["secureWipe", "secureCopy", "powerAllowed", "automaticStandby", "person
          "sameCommandRequest", "powerCommandName", "laMarzoccoCloudCallResult"]
 names += ["OpenBrewByWeightLaMarzoccoService::" + name for name in
           ["WorkBuffer", "publishConfig", "publishManualPower", "publishNetworkState", "queue",
-           "queueLocked", "post", "applyPostedLocked", "muxWaitAnomalyDue", "reportMuxWaitAnomaly",
+           "queueLocked", "askRinseLocked", "post", "applyPostedLocked", "muxWaitAnomalyDue", "reportMuxWaitAnomaly",
            "mayActNow", "cloudReachable", "networkEligible", "dropPowerLocked", "backflushAbandonedLocked", "cleaningBlocksLocked",
            "taskLoop", "clearSession", "discardAccessToken", "deferObservation",
            "executeObservation",

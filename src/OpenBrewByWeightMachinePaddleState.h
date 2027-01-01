@@ -26,7 +26,10 @@ inline bool machineIsRunning() {
   return relayCircuitClosed();
 }
 
+// The run's time, which the machine's own rinse counts with the relay open.
 inline uint32_t machineElapsedMs() {
+  if (machineOwnRinse.active)
+    return std::min(elapsedMs(machineOwnRinse.startedAtMs), machineOwnRinse.durationMs);
   uint32_t elapsed = 0U;
   (void)machineRunningElapsed(elapsed);
   return elapsed;

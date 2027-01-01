@@ -60,7 +60,18 @@ inline bool machineBeginRinse(uint32_t operationalLimitMs,
   return machineRequestStart(operationalLimitMs);
 }
 
+// The machine's own rinse: the flick already started it, so the relay opens
+// with the paddle and only the run's clock goes on, up to durationMs.
+inline bool machineBeginOwnRinse(uint32_t startedAtMs, uint32_t durationMs) {
+  rinseActuationActive = true;
+  machineOwnRinse = {startedAtMs, durationMs, true};
+  return machineRequestStop();
+}
+
 inline bool machineEndRinse() {
   rinseActuationActive = false;
+  // The relay has been open since the flick: a paddle moved ON meanwhile keeps
+  // its drive, because it may start the next shot.
+  if (std::exchange(machineOwnRinse, {}).active) return setMachineCircuitClosed(false);
   return machineRequestStop();
 }

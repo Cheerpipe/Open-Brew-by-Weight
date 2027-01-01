@@ -85,6 +85,17 @@ void readyAtSeconds(const cJSON *value, uint32_t &seconds) {
   else if (epoch >= 1.5e9 && epoch < 1.5e12)
     seconds = static_cast<uint32_t>(epoch);
 }
+// The machine's own rinse, which the Linea Mini R has: a switch and a time.
+// What cannot be read is unknown; it never rejects the frame it rides on.
+MachineRinse machineRinse(const cJSON *output) {
+  const cJSON *enabled = find(output, "enabled"), *seconds = find(output, "timeSeconds");
+  if (duplicated(enabled, "enabled") || duplicated(seconds, "timeSeconds")) return {};
+  if (cJSON_IsFalse(enabled)) return {MachineRinseState::OFF, 0};
+  if (!cJSON_IsTrue(enabled) || !cJSON_IsNumber(seconds)) return {};
+  const double tenths = std::round(seconds->valuedouble * 10.0);
+  return tenths >= 1 && tenths <= UINT8_MAX
+      ? MachineRinse{MachineRinseState::ON, static_cast<uint8_t>(tenths)} : MachineRinse{};
+}
 }  // namespace
 
 bool decodeLaMarzoccoDashboard(const cJSON *root, LaMarzoccoObservation &update) {
@@ -122,6 +133,11 @@ bool decodeLaMarzoccoDashboard(const cJSON *root, LaMarzoccoObservation &update)
     if (duplicated(find(widget, "code"), "code")) return false;
     const char *code = text(widget, "code");
     if (code == nullptr) continue;
+    if (strcmp(code, "CMRinseFlush") == 0) {
+      next.rinsePresent = true;
+      next.rinse = machineRinse(find(widget, "output"));
+      continue;
+    }
     const bool power = strcmp(code, "CMMachineStatus") == 0;
     const bool boiler = strcmp(code, "CMCoffeeBoiler") == 0;
     const bool steam = strcmp(code, steamCode) == 0;
@@ -217,7 +233,10 @@ bool decodeLaMarzoccoDashboard(const cJSON *root, LaMarzoccoObservation &update)
   cJSON_ArrayForEach(widget, removed) {
     const char *code = cJSON_IsString(widget) ? widget->valuestring : text(widget, "code");
     if (code == nullptr) continue;
-    if (strcmp(code, "CMMachineStatus") == 0) {
+    if (strcmp(code, "CMRinseFlush") == 0) {
+      next.rinsePresent = true;
+      next.rinse = {};
+    } else if (strcmp(code, "CMMachineStatus") == 0) {
       next.powerPresent = true;
       next.mode = LaMarzoccoObservedMode::NONE;
     } else if (strcmp(code, "CMCoffeeBoiler") == 0) {

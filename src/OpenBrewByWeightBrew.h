@@ -763,6 +763,13 @@ bool guardsWouldBlockActivatorDrive(const GuardInputs &inputs) {
          cupStartGuardWouldBlock(inputs);
 }
 
+void blockCupStartGuard(float weightG) {
+  cupStartGuardHold = false;
+  addDebugEvent(DebugCategory::SHOT, DebugCode::CUP_START_GUARD_BLOCKED,
+                weightToCentigrams(weightG));
+  emitAlert(AlertEvent::CUP_START_BLOCKED);
+}
+
 void serviceCupStartGuard(const GuardInputs &inputs) {
   if (!cupStartGuardHold) {
     return;
@@ -777,10 +784,7 @@ void serviceCupStartGuard(const GuardInputs &inputs) {
   }
   if (inputs.holdActive &&
       elapsedMs(cupStartGuardHoldAtMs) > inputs.blockedHoldTimeoutMs) {
-    cupStartGuardHold = false;
-    addDebugEvent(DebugCategory::SHOT, DebugCode::CUP_START_GUARD_BLOCKED,
-                  weightToCentigrams(inputs.currentWeightG));
-    emitAlert(AlertEvent::CUP_START_BLOCKED);
+    blockCupStartGuard(inputs.currentWeightG);
   }
 }
 // What a shot start needs from the preset's stored shots: its recent arrivals

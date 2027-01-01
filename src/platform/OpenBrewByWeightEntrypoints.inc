@@ -567,6 +567,7 @@ void startAfterBootRecovery() {
                                     persistedSettings.storageRevision);
     publishMachineIntegrationPowerPermissions(runtimeConfig.machinePowerControlEnabled,
                                               rinseDoubleFlickAllowed(runtimeConfig));
+    publishMachineIntegrationRinse(machineRinses(runtimeConfig));
   }
 #else
   settingsLoaded = settingsDurable = persistenceReady;
@@ -1225,8 +1226,8 @@ void loop() {
   // Machine integrations observe the scale link once per loop; the Micra owns
   // its scale power policy (explicit disconnect, grace, relay guard, and the
   // confirmed machine power edge).
-  const bool loopMachineBusy =
-      relayCircuitClosed() || backflushObservation.busy();
+  const bool loopMachineRuns = relayCircuitClosed() || machineOwnRinseRunning();
+  const bool loopMachineBusy = loopMachineRuns || backflushObservation.busy();
   const bool loopScaleConnected =
       loopScaleLink.state == ScaleLinkState::CONNECTED;
   serviceMachineIntegrationScaleLink(
@@ -1236,7 +1237,7 @@ void loop() {
   serviceMachineIntegrationMachinePower(
       loopStartedAtMs, loopScaleConnected,
       loopScaleLink.features.has(ScaleFeaturePowerOff), loopMachineBusy,
-      relayCircuitClosed() || cleaning.active() ||
+      loopMachineRuns || cleaning.active() ||
           (backflushObservation.busy() && !backflushObservation.abandoned));
   const bool loopMachineOn = machineIntegrationConfirmedOn(true);
   publishScaleKeepAwake(runtimeConfig.bookooKeepAwakeWhileMachineOn &&

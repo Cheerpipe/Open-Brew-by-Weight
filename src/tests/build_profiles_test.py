@@ -196,17 +196,40 @@ assert identities == {
     "la-marzocco-linea-mini": "la-marzocco-linea-mini-r1",
     "la-marzocco-linea-mini-r": "la-marzocco-linea-mini-r-r1"}, identities
 # Owner requirement while the Minis are experimental: they behave as the Micra
-# does, except that Quick rinse ships off because their paddle flick already
-# runs the machine's own rinse. Drop a key from this list in the change that
-# deliberately gives a Mini its own value.
+# does, except for Quick rinse: their paddle flick already runs the machine's own
+# rinse. The Mini R leaves it to the machine (native_rinse) and the Mini ships
+# with it off. Drop a key from this list in the change that deliberately gives a
+# Mini its own value.
 la_marzocco_profile, mini_profile, mini_r_profile = (
     json.loads(path.read_text()) for path in (MICRA, MINI, MINI_R))
-la_marzocco_profile["factory_defaults"]["quick_rinse"]["enabled"] = False
+assert mini_r_profile["native_rinse"] == {"gesture_ms": 1000}
+assert "native_rinse" not in mini_profile and "native_rinse" not in la_marzocco_profile
 for profile in (mini_profile, mini_r_profile):
+    la_marzocco_profile["factory_defaults"]["quick_rinse"]["enabled"] = "native_rinse" in profile
     for key in ("hardware", "interface", "factory_defaults", "integration",
                 "integration_revision"):
         assert profile[key] == la_marzocco_profile[key], \
             f"{profile['id']}: {key} must match the Linea Micra profile"
+
+# native_rinse reaches the build as its gesture limit, only where it is declared,
+# and never from --flags.
+for machine, native in ((MICRA, False), (MINI, False), (MINI_R, True)):
+    temporary, result = run(hardware=HARDWARE, machine=machine)
+    try:
+        assert result.returncode == 0, result.stderr
+        generated = Path(dict(line.split("=", 1) for line in
+                              result.stdout.splitlines())["generated_dir"])
+        headers = "".join(path.read_text() for path in generated.rglob("*.h"))
+        assert ("#define OPEN_BREW_BY_WEIGHT_NATIVE_RINSE_GESTURE_MS 1000" in headers) == native
+        assert ("OPEN_BREW_BY_WEIGHT_NATIVE_RINSE_GESTURE_MS" in headers) == native
+    finally:
+        temporary.cleanup()
+for native in ({}, {"gesture_ms": 99}, {"gesture_ms": 5001}, {"gesture_ms": "1000"},
+               {"gesture_ms": 1000, "other": 1}, 1000):
+    expect_failure(machine=changed(MINI_R, lambda value, native=native: value.update(
+        native_rinse=native)), text="native_rinse")
+expect_failure(machine=MINI_R, flags="-DOPEN_BREW_BY_WEIGHT_NATIVE_RINSE_GESTURE_MS=300",
+               text="NATIVE_RINSE_GESTURE_MS")
 
 # machine_icon is the glyph itself: a short list of flat SVG shape elements
 # with bounded geometry, each failure naming its spot.

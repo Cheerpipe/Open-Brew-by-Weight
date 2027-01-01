@@ -287,6 +287,7 @@ function machinePayload() {
     rinseGestureMs: R.sToMs("rinseGestureS"),
     rinseDurationMs: R.sToMs("rinseDurationS"),
     rinseDoubleFlickStandby: $("rinseDoubleFlickStandby")?.checked,
+    rinseByMachine: $("rinseByMachine")?.checked,
     retareWindowMs: R.sToMs("retareWindowS"),
     minimumCupWeightG: R.number("minimumCupWeightG"),
     cupRemovedWeightG: R.number("cupRemovedWeightG"),
@@ -754,6 +755,43 @@ function refreshBookooVolumeWarning(s) {
   if (text) $("bookooVolume").setAttribute("aria-describedby", warning.id);
   else $("bookooVolume").removeAttribute("aria-describedby");
 }
+// The rinse the machine does by itself, as La Marzocco has it: red only when
+// it is off in its app or its time can't be read. Without an account, or with
+// Machine power off, nothing reads it and Rinse duration takes its place.
+let machineRinse = null,
+  machineRinseAsked = false; // The option was just turned on: a toast may follow.
+function renderMachineRinse(s) {
+  const m = s?.laMarzocco;
+  if (m) machineRinse = m.accountConfigured && m.observeState ? m.machineRinse : null;
+  const on = $("rinseEnabled").checked && $("rinseByMachine").checked,
+    note = $("machineRinseNote"),
+    root = document.documentElement.classList;
+  if (!on || !machineRinse) machineRinseAsked = false;
+  // The save that turns it on starts the check, so both arrive together.
+  const settled = s?.config.rinseByMachine && machineRinse?.state !== "checking";
+  if (machineRinseAsked && settled) {
+    machineRinseAsked = false;
+    const toast = {
+      off: __WEBUI_TEXT__("settings.machine_rinse_off_toast"),
+      unknown: __WEBUI_TEXT__("settings.machine_rinse_unknown_toast"),
+    }[machineRinse.state];
+    if (toast) R.message(toast, "error");
+  }
+  const state = machineRinseAsked ? "checking" : machineRinse?.state,
+    text =
+      on &&
+      {
+        checking: __WEBUI_TEXT__("settings.machine_rinse_checking"),
+        on: R.sub(__WEBUI_TEXT__("settings.machine_rinse_on"), [machineRinse?.durationS]),
+        off: __WEBUI_TEXT__("settings.machine_rinse_off"),
+        unknown: R.sub(__WEBUI_TEXT__("settings.machine_rinse_unknown"), [val("rinseDurationS")]),
+      }[state];
+  root.toggle("machineRinses", on);
+  root.toggle("machineRinseTimed", on && !!machineRinse);
+  note.hidden = !text;
+  if (note.textContent !== (text || "")) note.textContent = text || "";
+  note.dataset.state = state || "";
+}
 function applySettingsStatus(s) {
   R.uiState.bbwReadback = { ...s.config, ...s.config.bbwDrip };
   updatePreferredScaleSelect(s);
@@ -763,6 +801,10 @@ function applySettingsStatus(s) {
   renderDefaultPresetSelect();
   loadBullseyeConfig(s.config);
   applyLaMarzoccoStatus(s);
+  if (__NATIVE_RINSE__) {
+    renderMachineRinse(s);
+    R.updateConfigGroups(); // Quick rinse's summary names what it found.
+  }
   renderMahlkonig(s);
   // Keep-awake follows any machine integration that reports its power.
   const powerKnown = !!s.machinePowerKnown;
@@ -2731,12 +2773,18 @@ const GROUP_SUMMARIES = {
       : __WEBUI_TEXT__("settings.sum_on_press"),
   rinse: () =>
     on("rinseEnabled")
-      ? R.sub(
-          on("rinseDoubleFlickStandby") && !$("rinseDoubleFlickWrap").hidden
-            ? __WEBUI_TEXT__("settings.sum_seconds_double_flick")
-            : __WEBUI_TEXT__("settings.sum_seconds"),
-          [val("rinseDurationS")],
-        )
+      ? __NATIVE_RINSE__ && on("rinseByMachine")
+        ? machineRinse?.state === "off"
+          ? __WEBUI_TEXT__("settings.sum_machine_rinse_off")
+          : R.sub(__WEBUI_TEXT__("settings.sum_machine_rinse"), [
+              machineRinse?.state === "on" ? machineRinse.durationS : val("rinseDurationS"),
+            ])
+        : R.sub(
+            on("rinseDoubleFlickStandby") && !$("rinseDoubleFlickWrap").hidden
+              ? __WEBUI_TEXT__("settings.sum_seconds_double_flick")
+              : __WEBUI_TEXT__("settings.sum_seconds"),
+            [val("rinseDurationS")],
+          )
       : OFF,
   scale: () => picked("scalePreference"),
   dripWait: () =>
@@ -3011,6 +3059,10 @@ export function init() {
         const sec = R.settingsSectionOf(el.id);
         R.uiState.editedFields.add(el.id);
         if (sec === "laMarzocco") $("laMarzoccoLinkedNote").hidden = true;
+        if (__NATIVE_RINSE__) {
+          if (el.id === "rinseByMachine") machineRinseAsked = el.checked;
+          renderMachineRinse();
+        }
         R.noteEdit(autosave[sec], !typed ? 300 : e.type === "change" && e.isTrusted ? 0 : 1200);
         R.updateConfigGroups();
         // Failed-save red marks on brew fields hand over to the live yellow

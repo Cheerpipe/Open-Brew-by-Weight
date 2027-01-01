@@ -17,7 +17,9 @@ offset when the activation ends, as well as its duration and type:
 - **Shot** — an activation that outlasted the brew-by-weight protection
   window (12 seconds by default). The label records the intention to brew,
   even when no measured shot is saved in [Stats](shot-history.md).
-- **Rinse** — a quick rinse cycle.
+- **Rinse** — a quick rinse. When you
+  [let the Mini R do the rinse](../settings/quick-rinse.md#let-the-mini-r-do-the-rinse), its
+  duration is the time set in the La Marzocco app, not one the controller measured.
 - **Backflush** — an automatic cleaning activation confirmed through the
   [Micra integration](../settings/linea-micra.md#automatic-backflush), shown with
   a cleaning-drop icon. Duration measures how long its activation circuit was
@@ -28,7 +30,8 @@ offset when the activation ends, as well as its duration and type:
   start to end, whether it finished or stopped early, and reads in minutes
   and seconds, such as "9m 5s". It never counts in Stats.
 - **Other** — a confirmed activation that ended within the protection
-  window or exactly at its end, such as a brief paddle blip.
+  window or exactly at its end, such as a brief paddle blip. A flick on a
+  Linea Mini R also lands here if its rinse is off in the La Marzocco app.
   A backflush attempt that opened the circuit before confirmation also records
   Other, regardless of duration. Waiting requests and refused starts add no row.
 - **Power ON** — a paddle gesture recognized as a Linea Micra standby wake.

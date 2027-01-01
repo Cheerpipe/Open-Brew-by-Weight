@@ -389,29 +389,30 @@ is down** off in **Settings → La Marzocco Cloud → Machine power**.
 
 ### Can I use Quick rinse on the Linea Mini or Linea Mini R?
 
-Yes. Both machines already rinse the group on their own when you flick the
-paddle on and back off within about a second, and you set how long that rinse
-lasts in the La Marzocco app. That is why the controller ships with its own
-[Quick rinse](settings/quick-rinse.md) turned off on these machines: the
-paddle flick stays the machine's.
+Yes. Both machines rinse by themselves when you flick the paddle on and back off
+within about a second, and you choose how long in the La Marzocco app.
 
-If you prefer the controller's rinse, or your Linea Mini is an older one
-without a rinse of its own, turn on **Settings → Shared settings → Quick
-rinse**. Your choice is kept across restarts and updates. With it on, the
-controller keeps the group running for its own rinse time, so the machine's
-rinse no longer starts.
+**Linea Mini R:** Quick rinse is on, and you can
+[let the machine do the rinse](settings/quick-rinse.md#let-the-mini-r-do-the-rinse). A
+new installation starts that way. Your rinses show up in History, and a
+[double flick](settings/quick-rinse.md#rinse-and-turn-the-machine-off) can turn the
+machine off after one. If you prefer the controller's rinse, turn off **Let the Mini R
+do the rinse** in **Settings → Shared settings → Quick rinse**.
 
-You also need the controller's Quick rinse to
-[turn the machine off with a double flick](settings/quick-rinse.md#rinse-and-turn-the-machine-off)
-of the paddle. The machine's own rinse can't do it.
+**Linea Mini:** [Quick rinse](settings/quick-rinse.md) is off, so a flick stays the
+machine's and History doesn't show it as a rinse. Turn on **Quick rinse** if yours is an
+older Mini without a rinse of its own, or if you prefer the controller's. It also lets you
+turn the machine off with a double flick. The controller then keeps the group running for its
+own rinse time, so the machine's rinse no longer starts.
 
-To build firmware that starts with Quick rinse already on, after a fresh
-installation or a factory reset, add the rinse flag to the build:
+Your choice is kept across restarts and updates. To build firmware for a Linea Mini that
+starts with Quick rinse already on, after a fresh installation or a factory reset, add the
+rinse flag to the build:
 
 ```sh
 ./scripts/dev build \
   --hardware esp32-s3-relay-x1-speaker \
-  --machine la-marzocco-linea-mini-r \
+  --machine la-marzocco-linea-mini \
   --flags "-DOPEN_BREW_BY_WEIGHT_DEFAULT_RINSE_ENABLED=1"
 ```
 

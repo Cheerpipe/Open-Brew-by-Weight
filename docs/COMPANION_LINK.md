@@ -326,9 +326,11 @@ decodes, so the controller runs the same decoder as for a direct connection:
   `CMSteamBoilerLevel` (`output.status`, `enabled`, `targetLevel`,
   `readyStartTime`), `CMSteamBoilerTemperature` (`output.status`, `enabled`,
   `readyStartTime`: the steam boiler of a machine that sets steam by
-  temperature) and, in pushes,
+  temperature), `CMRinseFlush` (`output.enabled`, `timeSeconds`: the rinse the
+  Linea Mini R does by itself, which a companion from before it does not
+  forward, so the controller goes on without that time) and, in pushes,
   `CMBackFlush` (`output.status`), each with only those keys;
-- in `removedWidgets`, only those five codes.
+- in `removedWidgets`, only those six codes.
 
 The companion forwards every La Marzocco event that carries any of these
 fields, whether or not they changed, and drops the others. `k` says where the

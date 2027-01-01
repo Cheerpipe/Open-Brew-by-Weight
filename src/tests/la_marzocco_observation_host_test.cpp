@@ -156,7 +156,58 @@ static void connectionOnlyOrdering() {
   assert(fence.offline && !fence.synchronized && retained(power));
 }
 
+// The machine's own rinse: read when it is well formed, unknown otherwise, and
+// never a reason to drop the rest of the frame.
+static void machineRinseDecode() {
+  const auto rinse = [](const std::string &output) {
+    LaMarzoccoObservation update;
+    assert(decode((R"({"widgets":[{"code":"CMMachineStatus","output":{"mode":"StandBy"}},{"code":"CMRinseFlush","output":)" +
+                   output + "}]}").c_str(), update));
+    assert(update.powerPresent && update.rinsePresent);
+    return update.rinse;
+  };
+  using enum MachineRinseState;
+  assert((rinse(R"({"enabled":true,"enabledSupported":true,"timeSeconds":4.0})") == MachineRinse{ON, 40}));
+  assert((rinse(R"({"enabled":true,"timeSeconds":2.5})") == MachineRinse{ON, 25}));
+  assert((rinse(R"({"enabled":false,"timeSeconds":4.0})") == MachineRinse{OFF, 0}));
+  assert((rinse(R"({"enabled":false})") == MachineRinse{OFF, 0}));
+  for (const char *unreadable : {"null", "7", "{}", R"({"timeSeconds":4.0})", R"({"enabled":1,"timeSeconds":4.0})",
+           R"({"enabled":true})", R"({"enabled":true,"timeSeconds":"4"})", R"({"enabled":true,"timeSeconds":0})",
+           R"({"enabled":true,"timeSeconds":-1})", R"({"enabled":true,"timeSeconds":1e9})",
+           R"({"enabled":true,"enabled":false,"timeSeconds":4})"})
+    assert(rinse(unreadable) == MachineRinse{});
+  LaMarzoccoObservation update;
+  assert(decode(R"({"widgets":[{"code":"CMMachineStatus","output":{"mode":"StandBy"}}]})", update) && !update.rinsePresent);
+  update.source = LaMarzoccoObservationSource::WEBSOCKET;
+  assert(decode(R"({"removedWidgets":["CMRinseFlush"]})", update) &&
+         update.rinsePresent && update.rinse == MachineRinse{});
+
+  // A read older than a push does not undo it; being offline changes nothing.
+  LaMarzoccoStatus state;
+  state.identityGeneration = 1;
+  LaMarzoccoPowerStateTracker power;
+  LaMarzoccoObservationFence fence;
+  const auto merge = [&](LaMarzoccoObservationSource source, MachineRinse value, LaMarzoccoObservationStamp stamp) {
+    LaMarzoccoObservation next;
+    next.stamp = stamp;
+    next.source = source;
+    next.rinsePresent = next.connectedPresent = true;
+    next.rinse = value;
+    (void)fence.merge(state, power, next, true, true);
+  };
+  const auto before = fence.stamp(1, power.generation());
+  merge(LaMarzoccoObservationSource::WEBSOCKET, {ON, 60}, before);
+  assert((state.rinse == MachineRinse{ON, 60}));
+  LaMarzoccoObservationStamp old = fence.stamp(1, power.generation());
+  old.rinseRevision = before.rinseRevision;
+  merge(LaMarzoccoObservationSource::HTTP, {ON, 40}, old);
+  assert((state.rinse == MachineRinse{ON, 60}));
+  merge(LaMarzoccoObservationSource::HTTP, {OFF, 0}, fence.stamp(1, power.generation()));
+  assert((state.rinse == MachineRinse{OFF, 0}));
+}
+
 int main() {
+  machineRinseDecode();
   commandRefusals();
   initialStateContinuity();
   connectionOnlyOrdering();

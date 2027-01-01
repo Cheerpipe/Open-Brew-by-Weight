@@ -35,6 +35,7 @@ void machineEndCycle() {
   machineCycleHardMaxArmed = false;
   machineCycleSawRelease = false;
   rinseActuationActive = false;
+  machineOwnRinse = {};
 }
 
 void machineBeginCycle(bool automaticBbw) {
@@ -47,7 +48,7 @@ void machineBeginCycle(bool automaticBbw) {
       automaticBbw &&
       machineCyclePaddleMode == static_cast<uint8_t>(PaddleMode::ORIGINAL);
   machineCycleStartedAtMs = millis();
-  machineCycleRinseGestureMs = runtimeConfig.rinseGestureMs;
+  machineCycleRinseGestureMs = rinseGestureLimitMs(runtimeConfig);
 }
 
 // Original and Auto hide a later OFF until ON after a release switches the
@@ -97,7 +98,7 @@ bool paddleHoldIsRinseGesture() {
     return elapsedMs(machineCycleStartedAtMs) <= machineCycleRinseGestureMs;
   }
   return paddleHoldStartedAtMs != 0 &&
-         elapsedMs(paddleHoldStartedAtMs) <= runtimeConfig.rinseGestureMs;
+         elapsedMs(paddleHoldStartedAtMs) <= rinseGestureLimitMs(runtimeConfig);
 }
 
 MachineIntention machinePollIntention() {

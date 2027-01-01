@@ -42,6 +42,8 @@ inline uint32_t wsReconnectDelayMs(uint8_t &attempts) {
   return kWsReconnectDelaysMs[attempts - 1];
 }
 inline constexpr uint32_t kStatePollMs = 30000;
+// How long a read of the machine's own rinse counts as still checking.
+inline constexpr uint32_t kRinseCheckMs = 20000;
 // Sample freshness tracks the poll cadence: a confirmed sample stays CURRENT
 // until the next poll was due. The exhausted-cycle cooldown shares the
 // optimistic overlay grace policy: two full poll intervals.

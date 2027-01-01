@@ -321,9 +321,9 @@ according to the selected [paddle](settings/paddle.md) or
 4. For a latch/paddle installation, start with **Natural**, the default mode.
    Momentary builds show **Switch** instead; use their
    [button and sensor settings](settings/momentary.md).
-5. Check **Quick rinse**. Some machine profiles, including the La Marzocco
-   Linea Micra, ship with it on: a quick paddle ON→OFF then runs a short
-   rinse instead of starting a shot. Turn it off until you have tried its
+5. Check **Quick rinse**. It starts on for some machines, including the La
+   Marzocco Linea Micra and Linea Mini R. A quick paddle ON→OFF then runs a
+   short rinse instead of starting a shot. Turn it off until you have tried its
    [gesture deliberately](settings/quick-rinse.md).
 
 ## First shot

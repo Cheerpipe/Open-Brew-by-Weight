@@ -68,6 +68,13 @@ const RuntimeSettingsSubscription runtimeSettingsSubscribers[] = {
                                                  rinseDoubleFlickAllowed(after));
      }},
     {[](const RuntimeSettingsChange &c) {
+       return machineRinses(c.before) != machineRinses(c.after);
+     }, [](const RuntimeConfig &after) {
+       publishMachineIntegrationRinse(machineRinses(after));
+       serialTraceCategory(LogLevel::INFO, DebugCategory::MACHINE,
+                           machineRinses(after) ? "Machine rinse: in use" : "Machine rinse: not in use");
+     }},
+    {[](const RuntimeSettingsChange &c) {
        return !c.before.soundAlertsMuted && c.after.soundAlertsMuted;
      }, [](const RuntimeConfig &) {
        cancelOperationalAlerts();

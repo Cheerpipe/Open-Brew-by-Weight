@@ -3804,6 +3804,37 @@ void p91n_double_flick_tag() {
         malformed == 1 && !rejected.runtime.rinseDoubleFlickStandby);
 }
 
+void p91o_machine_rinse_tag() {
+  for (const bool byMachine : {true, false}) {
+    PersistedSettings saved;
+    CHECK(initializeDefaultSettings(saved));
+    CHECK(saved.runtime.rinseByMachine == (NATIVE_RINSE_GESTURE_MS != 0));
+    saved.runtime.rinseByMachine = byMachine;
+    saved.runtime.rinseEnabled = true;
+    const std::vector<uint8_t> blob = settingsBlob(saved);
+    PersistedSettings decoded;
+    uint32_t malformed = 0;
+    CHECK(decodePersistedSettings(blob.data(), blob.size(), decoded, malformed) && malformed == 0 &&
+          decoded.runtime.rinseByMachine == byMachine);
+  }
+  // Settings from before the option: a Quick rinse left on stays the
+  // controller's, and with it off the machine goes on rinsing by itself.
+  for (const uint8_t quickRinse : {0, 1}) {
+    const std::vector<uint8_t> older =
+        settingsBlobWithBody({SETTINGS_GROUP_RUNTIME, 3, 73, 1, quickRinse});
+    PersistedSettings upgraded;
+    uint32_t malformed = 0;
+    CHECK(decodePersistedSettings(older.data(), older.size(), upgraded, malformed) && malformed == 0);
+    CHECK(upgraded.runtime.rinseEnabled == (quickRinse != 0));
+    CHECK(upgraded.runtime.rinseByMachine == (NATIVE_RINSE_GESTURE_MS != 0 && quickRinse == 0));
+  }
+  const std::vector<uint8_t> invalid = settingsBlobWithBody({SETTINGS_GROUP_RUNTIME, 3, 108, 1, 2});
+  PersistedSettings rejected;
+  uint32_t malformed = 0;
+  CHECK(decodePersistedSettings(invalid.data(), invalid.size(), rejected, malformed) &&
+        malformed == 1 && rejected.runtime.rinseByMachine == (NATIVE_RINSE_GESTURE_MS != 0));
+}
+
 void p91b_settings_codec_round_trips_and_evolves() {
   // Every persisted member survives an encode/decode round trip.
   PersistedSettings original;
@@ -4221,6 +4252,7 @@ const TestCase tests[] = {
     {"P91G", p91g_beanconqueror_endpoint_tag},
     {"P91H", p91h_machine_power_control_tag},
     {"P91N", p91n_double_flick_tag},
+    {"P91O", p91o_machine_rinse_tag},
     {"P91I", p91i_bookoo_keep_awake_and_mode_tags},
     {"P91J", p91j_bookoo_volume_migrates_retired_tags},
     {"P91K", p91k_integrations_and_mahlkonig_tags},
