@@ -53,7 +53,7 @@ apply to timer-only or manual no-scale shots; the electrical 60 s cap remains.
    while the paddle remains ON.
 
 With [Quick rinse](quick-rinse.md) enabled, an ON→OFF inside its gesture window
-requests rinse instead. The Linea Micra profile enables it by default.
+requests rinse instead. It's on by default on the Linea Micra and the Linea Mini R.
 
 ## Original
 
