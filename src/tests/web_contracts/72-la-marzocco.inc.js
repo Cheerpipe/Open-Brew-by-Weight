@@ -1364,73 +1364,70 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
       firmwareCore.includes('candidate.rinseDoubleFlickStandby = command.config.rinseDoubleFlickStandby;'));
 }
 // The machine's own rinse: only a build for a machine that has one carries it.
-// Red and a toast are for a rinse that is off or can't be read, nothing else.
+// Red is for a rinse that is off or can't be read, nothing else.
 {
   const assert = require('assert');
   const vm = require('vm');
   for (const [name, profile] of Object.entries(profiles)) {
-    const {partials, js, css} = await webUi.generate({webUiLanguage: 'EN', profile, write: false});
+    const {partials, css} = await webUi.generate({webUiLanguage: 'EN', profile, write: false});
     const own = !!profile.machine.native_rinse;
     assert.equal(own, name === 'miniR', name);
+    for (const mark of ['rinseOffHint', 'rinseUnknownHint'])
+      assert.equal(partials.home.includes(mark) && partials.home.includes(mark + 'Dismiss'), own, `${name}: ${mark}`);
     for (const mark of ['rinseByMachine', 'machineRinseNote', 'machineRinseOn'])
       assert.equal(partials.settings.includes(mark), own, `${name}: ${mark}`);
     assert.equal(partials.settings.includes('Let the Mini R do the rinse'), own, name);
-    assert.equal(JSON.stringify(css ?? '').includes('machineRinseNote'), own, name);
-    void js;
+    assert.equal(css.includes('machineRinseOn'), own, name);
   }
   const source = rawViewJs.settings;
   const code = source.slice(source.indexOf('let machineRinse = null'),
       source.indexOf('function applySettingsStatus('));
   const row = source.slice(source.indexOf('  rinse: () =>'), source.indexOf('  scale: () => picked('));
   const page = () => {
+    let look = '';
     const nodes = {rinseEnabled: {checked: true}, rinseByMachine: {checked: true}, rinseDurationS: {value: '4'},
       rinseDoubleFlickStandby: {checked: true}, rinseDoubleFlickWrap: {hidden: false},
-      machineRinseNote: {textContent: '', dataset: {}}};
-    const classes = new Set(), toasts = [];
+      machineRinseNote: {classList: {toggle: (name, yes) => yes && (look = name)}, firstElementChild: {textContent: ''}}};
+    const classes = new Set(), messages = [];
     const context = vm.createContext({$: (id) => nodes[id], OFF: 'Off', __NATIVE_RINSE__: true,
       on: (id) => !!nodes[id]?.checked, val: (id) => nodes[id].value,
-      R: {...formatting, message: (text, kind) => toasts.push([text, kind])},
+      R: {...formatting, message: (text) => messages.push(text)},
       __WEBUI_TEXT__: (key) => localeReference.strings[key].replaceAll('{machine-short}', 'Mini R'),
       document: {documentElement: {classList: {toggle: (name, yes) => yes ? classes.add(name) : classes.delete(name)}}}});
     vm.runInContext(code, context);
     const status = (state, {account = true, observe = true, saved = true, durationS = 6} = {}) =>
-      vm.runInContext(`renderMachineRinse(${JSON.stringify({config: {rinseByMachine: saved},
+      vm.runInContext(`renderMachineRinse(${JSON.stringify({config: {rinseEnabled: true, rinseByMachine: saved},
         laMarzocco: {accountConfigured: account, observeState: observe, machineRinse: {state, durationS}}})})`, context);
-    return {nodes, classes, toasts, status,
+    return {nodes, classes, messages, status,
       tap: (yes) => {
         nodes.rinseByMachine.checked = yes;
-        vm.runInContext(`machineRinseAsked = ${yes}; renderMachineRinse()`, context);
+        vm.runInContext('renderMachineRinse()', context);
       },
       line: () => nodes.machineRinseNote.hidden ? null
-        : [nodes.machineRinseNote.dataset.state, nodes.machineRinseNote.textContent],
+        : [look, nodes.machineRinseNote.firstElementChild.textContent],
       summary: () => vm.runInContext(`({${row}}).rinse()`, context)};
   };
-  const off = ['off', "A flick won't rinse until you turn the rinse on in the La Marzocco app."];
+  const red = 'resultFailed', gray = 'infoHint';
+  const off = [red, "A flick won't rinse until you turn the rinse on in the La Marzocco app."];
   const shown = page();
   shown.status('on');
-  assert.deepEqual(shown.line(), ['on', 'Your Mini R rinses for 6 s. You can change it in the La Marzocco app.']);
+  assert.deepEqual(shown.line(), [gray, 'Your Mini R rinses for 6 s. You can change it in the La Marzocco app.']);
   assert.equal(shown.summary(), 'Mini R · 6 s');
   assert.deepEqual([...shown.classes].sort(), ['machineRinseTimed', 'machineRinses']);
   shown.status('off');
   assert.deepEqual(shown.line(), off);
   assert.equal(shown.summary(), 'Off in the app');
   shown.status('unknown');
-  assert.deepEqual(shown.line(), ['unknown', "Couldn't read your machine's rinse time. History will show 4 s for now."]);
+  assert.deepEqual(shown.line(), [red, "Couldn't read your machine's rinse time. History will show 4 s for now."]);
   assert.equal(shown.summary(), 'Mini R · 4 s');
-  assert.deepEqual(shown.toasts, [], 'A page that only opens says nothing in a toast');
   // No account, or Machine power off: the time is typed by hand.
   for (const without of [{account: false}, {observe: false}]) {
     shown.status('unknown', without);
     assert.equal(shown.line(), null);
     assert.deepEqual([...shown.classes], ['machineRinses']);
-    shown.tap(true);
-    shown.status('unknown', without);
-    assert.deepEqual(shown.toasts, []);
   }
   // Turned on: it waits for the answer, past frames from before the save.
-  for (const [state, toast] of [['on', null],
-    ['off', "Your Mini R's rinse is off. Turn it on in the La Marzocco app."],
-    ['unknown', "Couldn't read your Mini R's rinse time. Check your La Marzocco account if it keeps failing."]]) {
+  for (const state of ['on', 'off', 'unknown']) {
     const turned = page();
     turned.status('off', {saved: false});
     turned.tap(false);
@@ -1439,12 +1436,13 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
     assert.deepEqual([...turned.classes], []);
     turned.tap(true);
     turned.status('off', {saved: false});
-    assert.deepEqual(turned.line(), ['checking', "Checking your machine's rinse…"]);
+    const checking = [gray, "Checking your machine's rinse…"];
+    assert.deepEqual(turned.line(), checking);
     turned.status('checking');
-    assert.deepEqual(turned.toasts, []);
+    assert.deepEqual(turned.line(), checking);
     turned.status(state);
-    turned.status(state);
-    assert.deepEqual(turned.toasts, toast ? [[toast, 'error']] : [], state);
+    assert.equal(turned.line()[0], state === 'on' ? gray : red);
+    assert.deepEqual(turned.messages, [], 'The floating bar answers actions. This is a state, so Home has a card.');
   }
   // Quick rinse off: nothing to say.
   const quiet = page();
@@ -1452,6 +1450,9 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   quiet.status('off');
   assert.equal(quiet.line(), null);
   assert.equal(quiet.summary(), 'Off');
+  assert(/if constexpr \(NATIVE_RINSE_GESTURE_MS != 0\)\s+delta\.field\("laMarzocco\.rinseProblem"/.test(network) &&
+      /!rinses \|\| [^;]*micra\.rinseChecking/.test(network),
+      'Home hears of a problem only while the machine does the rinse, and never while it is being checked');
   assert(codeIncludes(viewJs.settings, 'rinseByMachine:$("rinseByMachine")?.checked'),
       'The option saves with its neighbors, and a build without it sends nothing');
 }

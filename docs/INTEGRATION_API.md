@@ -2060,7 +2060,9 @@ request, and keeps checking at the failure cadence. The Home frame carries
 `invalid_auth` (a 401 that a fresh sign-in in the same cycle did not clear),
 `access` for a 403 without that code, and an empty string otherwise.
 `laMarzocco.standbyUndelivered` is true while a standby rule could not put the
-machine in standby.
+machine in standby. On a Linea Mini R, `laMarzocco.rinseProblem` is `off` or
+`unknown` while the machine does the rinse and it is off in the La Marzocco app or
+its time can't be read, and an empty string otherwise.
 `acceptPolicy` requires a selected machine with `observeState` and sends `PUT /users/policy` with `profilePolicy` and `commercialPolicy` both
 `false`, so only the mandatory policy is accepted; on success it reads the
 machine state, which clears the error. It never sends a machine command.

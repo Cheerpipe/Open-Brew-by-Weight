@@ -185,6 +185,33 @@
     >
   </div>
 </section>
+<section id="rinseOffHint" class="homeCard resultFailed nativeRinseOnly" role="status" hidden>
+  <p><strong>{{webui:home.rinse_off_title}}</strong> {{webui:home.rinse_off_text}}</p>
+  <button
+    id="rinseOffHintDismiss"
+    class="cardClose"
+    type="button"
+    aria-label="{{webui:home.dismiss}}"
+  >
+    ×
+  </button>
+</section>
+<section id="rinseUnknownHint" class="homeCard resultFailed nativeRinseOnly" role="status" hidden>
+  <p><strong>{{webui:home.rinse_unknown_title}}</strong> {{webui:home.rinse_unknown_text}}</p>
+  <button
+    id="rinseUnknownHintDismiss"
+    class="cardClose"
+    type="button"
+    aria-label="{{webui:home.dismiss}}"
+  >
+    ×
+  </button>
+  <div class="btnBar">
+    <a class="btnGlyph go" href="/settings#laMarzoccoSettings"
+      ><span class="t">{{webui:home.la_marzocco_account_check}}</span></a
+    >
+  </div>
+</section>
 <section id="companionHint" class="homeCard infoHint" hidden>
   <p><strong id="companionHintTitle"></strong> <span id="companionHintText"></span></p>
   <div class="btnBar">

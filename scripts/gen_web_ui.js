@@ -99,7 +99,7 @@ const MACHINE_TYPE_EXCLUSIONS = {
 // the JS that drives it folds away with __LA_MARZOCCO__.
 const LA_MARZOCCO_EXCLUSIONS = ['laMarzoccoOnly', 'laMarzoccoTempOpt'];
 // Likewise for a machine without a rinse of its own, with __NATIVE_RINSE__.
-const NATIVE_RINSE_EXCLUSIONS = ['nativeRinseOnly', 'machineRinseOn', 'machineRinseNote'];
+const NATIVE_RINSE_EXCLUSIONS = ['nativeRinseOnly', 'machineRinseOn'];
 
 // Classes whose markup and CSS a build strips, for its machine profile and
 // for an image that carries one language.

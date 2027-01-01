@@ -225,7 +225,7 @@
   // Home cards show independently, each whenever its own condition holds, and
   // none waits for another or for the grind hint. Each browser keeps its own
   // dismissals; a close (×) stores its own at once and leaves an Undo strip.
-  const order = ['laMarzoccoPolicyHint', 'laMarzoccoStandbyHint', 'laMarzoccoAccountHint', 'companionHint', 'scaleTimerHint', 'companionPairHint', 'accessHint', 'laMarzoccoCloudHint',
+  const order = ['rinseOffHint', 'rinseUnknownHint', 'laMarzoccoPolicyHint', 'laMarzoccoStandbyHint', 'laMarzoccoAccountHint', 'companionHint', 'scaleTimerHint', 'companionPairHint', 'accessHint', 'laMarzoccoCloudHint',
     'recipeHint', 'scaleOnlyHint'];
   const nodes = {grindHintCard: {hidden: true}};
   for (const id of order) nodes[id] = {hidden: true};
@@ -279,6 +279,18 @@
     laMarzocco: {accountConfigured: true, accountProblem, standbyUndelivered: true}});
   assert.deepEqual(shown(left('')), ['laMarzoccoStandbyHint', 'scaleOnlyHint']);
   assert.deepEqual(shown(left('auth')), ['laMarzoccoAccountHint', 'scaleOnlyHint']);
+  // The machine's own rinse: off in its app, or its time unreadable. A refused
+  // account already explains the second, and each card closes on its own.
+  const rinse = (rinseProblem, accountProblem = '') => ({...noCloud,
+    laMarzocco: {accountConfigured: true, accountProblem, rinseProblem}});
+  assert.deepEqual(shown(rinse('')), ['scaleOnlyHint']);
+  assert.deepEqual(shown(rinse('off')), ['rinseOffHint', 'scaleOnlyHint']);
+  assert.deepEqual(shown(rinse('unknown')), ['rinseUnknownHint', 'scaleOnlyHint']);
+  assert.deepEqual(shown(rinse('unknown', 'auth')), ['laMarzoccoAccountHint', 'scaleOnlyHint']);
+  cards.set('obbwCard:rinseUnknown', '1');
+  assert.deepEqual(shown(rinse('unknown')), ['scaleOnlyHint']);
+  assert.deepEqual(shown(rinse('off')), ['rinseOffHint', 'scaleOnlyHint']);
+  cards.delete('obbwCard:rinseUnknown');
   const blocked = refused('policy');
   assert.deepEqual(shown(blocked), ['laMarzoccoPolicyHint', 'scaleOnlyHint']);
   assert.strictEqual(nodes.laMarzoccoPolicyHintAccept.disabled, false);
@@ -299,9 +311,9 @@
   assert.ok(codeIncludes(viewJs.home, 'R.closeCard($(id),"You won’t see this again.",()=>{R.dismissCard(cardKey(id));renderHints(R.homeStatusCache());},()=>{R.dismissCard(cardKey(id),"");renderHints(R.homeStatusCache())') &&
       !viewJs.home.includes('/api/v1/auth/notice') && !rawAllJs.includes('/api/v1/home/dismiss'),
       'Closing a note keeps it closed in this browser and its Undo takes it back');
-  for (const id of order.slice(4))
+  for (const id of order.slice(6))
     assert.ok(codeIncludes(partialHtml.home, `<button id="${id}Dismiss" class="cardClose" type="button" aria-label="Dismiss">×</button>`), id);
-  for (const id of order.slice(0, 4))
+  for (const id of order.slice(2, 6))
     assert.ok(!partialHtml.home.includes(id + 'Dismiss'), id + ' has no close');
   // A page that came through an unpaired companion offers to pair it; the
   // request it sends then replaces that offer, with the code typed in Admin.

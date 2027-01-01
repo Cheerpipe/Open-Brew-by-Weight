@@ -391,11 +391,12 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
   const auto micra = machineIntegrationStatus();
   const auto ws = machineIntegrationWebSocketStatus(false);
   uint8_t options, connection;
-  bool powerControl;
+  bool powerControl, rinses;
   char safeEmail[LA_MARZOCCO_USERNAME_CAPACITY * 2] = {},
        safeName[LA_MARZOCCO_NAME_CAPACITY * 2] = {};
   { TaskLockGuard lock(dataMux_);
     powerControl = settings_.runtime.machinePowerControlEnabled;
+    rinses = machineRinses(settings_.runtime);
     options = settings_.laMarzocco.options;
     connection = settings_.laMarzocco.connectionType;
     sanitizeJsonEmbed(settings_.laMarzocco.username, safeEmail, sizeof(safeEmail));
@@ -416,6 +417,12 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
           micra.error == LaMarzoccoError::REJECTED) ? "access" : "");
   delta.field("laMarzocco.standbyUndelivered", bool(machineIntegrationStandbyUndelivered() != 0));
   delta.field("laMarzocco.observeState", bool(options & LA_MARZOCCO_OBSERVE_STATE));
+  // Why the machine's own rinse needs attention, while a flick is left to it.
+  if constexpr (NATIVE_RINSE_GESTURE_MS != 0)
+    delta.field("laMarzocco.rinseProblem", "\"%s\"",
+        !rinses || !micra.accountConfigured || !(options & LA_MARZOCCO_OBSERVE_STATE) ||
+            micra.rinseChecking || micra.rinse.state == MachineRinseState::ON ? "" :
+        micra.rinse.state == MachineRinseState::OFF ? "off" : "unknown");
   // Where the state comes from now: cloud, waiting, bluetooth, none or released.
   delta.field("laMarzocco.route", "\"%s\"", machineIntegrationBleStatus().route);
   delta.field("laMarzocco.connectionType", "\"%s\"", laMarzoccoConnectionTypeName(connection));

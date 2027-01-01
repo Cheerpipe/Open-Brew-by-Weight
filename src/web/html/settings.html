@@ -1295,13 +1295,15 @@
           >{{webui:settings.lets_you_flush_the_group_with_a_2}}</small
         ></label
       >
-      <label class="rinseFlickOpt nativeRinseOnly"
-        ><input id="rinseByMachine" type="checkbox" /> {{webui:settings.rinse_by_machine}}<small
-          class="fieldHint"
-          >{{webui:settings.rinse_by_machine_hint}}</small
-        ></label
-      >
-      <p id="machineRinseNote" class="machineRinseNote" role="status" hidden></p>
+      <div class="nativeRinseOnly">
+        <label class="rinseFlickOpt"
+          ><input id="rinseByMachine" type="checkbox" /> {{webui:settings.rinse_by_machine}}<small
+            class="fieldHint"
+            >{{webui:settings.rinse_by_machine_hint}}</small
+          ></label
+        >
+        <div id="machineRinseNote" class="homeCard pushNote" role="status" hidden><p></p></div>
+      </div>
       <label class="machineRinseOff"
         >{{webui:settings.rinse_gesture_s}}<input
           id="rinseGestureS"

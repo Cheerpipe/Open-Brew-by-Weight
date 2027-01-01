@@ -67,6 +67,9 @@ tells you what it found:
   your last **Rinse duration** until the time can be read. If you use the companion,
   update it, because older versions don't pass the rinse time on.
 
+The last two also show a card on Home. Close it if you don't want to see it again on that
+device.
+
 Without an account, set **Rinse duration** to the time you chose in the La Marzocco app.
 History uses it, and the rinse itself doesn't change.
 

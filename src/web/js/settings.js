@@ -758,26 +758,20 @@ function refreshBookooVolumeWarning(s) {
 // The rinse the machine does by itself, as La Marzocco has it: red only when
 // it is off in its app or its time can't be read. Without an account, or with
 // Machine power off, nothing reads it and Rinse duration takes its place.
-let machineRinse = null,
-  machineRinseAsked = false; // The option was just turned on: a toast may follow.
+let machineRinse = null;
 function renderMachineRinse(s) {
   const m = s?.laMarzocco;
-  if (m) machineRinse = m.accountConfigured && m.observeState ? m.machineRinse : null;
+  // The save that turns the option on starts the check.
+  if (m)
+    machineRinse = !(m.accountConfigured && m.observeState)
+      ? null
+      : s.config.rinseEnabled && s.config.rinseByMachine
+        ? m.machineRinse
+        : { state: "checking" };
   const on = $("rinseEnabled").checked && $("rinseByMachine").checked,
     note = $("machineRinseNote"),
-    root = document.documentElement.classList;
-  if (!on || !machineRinse) machineRinseAsked = false;
-  // The save that turns it on starts the check, so both arrive together.
-  const settled = s?.config.rinseByMachine && machineRinse?.state !== "checking";
-  if (machineRinseAsked && settled) {
-    machineRinseAsked = false;
-    const toast = {
-      off: __WEBUI_TEXT__("settings.machine_rinse_off_toast"),
-      unknown: __WEBUI_TEXT__("settings.machine_rinse_unknown_toast"),
-    }[machineRinse.state];
-    if (toast) R.message(toast, "error");
-  }
-  const state = machineRinseAsked ? "checking" : machineRinse?.state,
+    root = document.documentElement.classList,
+    state = machineRinse?.state,
     text =
       on &&
       {
@@ -789,8 +783,11 @@ function renderMachineRinse(s) {
   root.toggle("machineRinses", on);
   root.toggle("machineRinseTimed", on && !!machineRinse);
   note.hidden = !text;
-  if (note.textContent !== (text || "")) note.textContent = text || "";
-  note.dataset.state = state || "";
+  const bad = state === "off" || state === "unknown";
+  note.classList.toggle("resultFailed", bad);
+  note.classList.toggle("infoHint", !bad);
+  if (text && note.firstElementChild.textContent !== text)
+    note.firstElementChild.textContent = text;
 }
 function applySettingsStatus(s) {
   R.uiState.bbwReadback = { ...s.config, ...s.config.bbwDrip };
@@ -3059,10 +3056,7 @@ export function init() {
         const sec = R.settingsSectionOf(el.id);
         R.uiState.editedFields.add(el.id);
         if (sec === "laMarzocco") $("laMarzoccoLinkedNote").hidden = true;
-        if (__NATIVE_RINSE__) {
-          if (el.id === "rinseByMachine") machineRinseAsked = el.checked;
-          renderMachineRinse();
-        }
+        if (__NATIVE_RINSE__) renderMachineRinse();
         R.noteEdit(autosave[sec], !typed ? 300 : e.type === "change" && e.isTrusted ? 0 : 1200);
         R.updateConfigGroups();
         // Failed-save red marks on brew fields hand over to the live yellow
