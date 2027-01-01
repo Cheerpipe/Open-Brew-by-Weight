@@ -4,6 +4,27 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.19 — 2027-01-01
+
+Did you update, look at Home and wonder whether anything had happened? So did we. Now Home
+tells you as soon as your controller is back, and that's the whole reason for this version.
+
+- **Know this before you update.** We haven't tried this version on a machine yet, and neither
+  have we tried 2.9.18, which changes what a flick of the paddle does on the Linea Mini R. If
+  you count on your controller for tomorrow's coffee, wait for the next one.
+- **Update your companion first.** If you have a Mini R, an older companion doesn't pass the
+  rinse time on, and Home would tell you that it couldn't read it. If you already did it for
+  2.9.18, there's nothing to do.
+- **See right away that your update worked.** The Firmware updated card is now on Home when the
+  page comes back. Until now it could take up to three minutes with a scale connected, and who
+  waits that long in front of a page?
+- **Hear about every update.** After an update that failed, you could miss the card of the next
+  one that worked. That was rare, and now you get both.
+- **Find the notices you turned off.** Hidden notes in Admin now names the ones about new
+  versions too. If you miss the Firmware updated card, look there first, because Don't show
+  again turns it off in that browser.
+- **Everything else stays the same.** Your coffee, your presets and your settings don't change.
+
 ## 2.9.18 — 2027-01-01
 
 If you have a Linea Mini R, your controller has learned to step aside. Your machine can now do
