@@ -184,3 +184,21 @@ The packaged images also carry the GitHub repository they are published in, take
 from the git remote, and look for updates only there. Any other build has none. If
 you publish your own version of the project, your releases update from your
 repository.
+
+## Firmware downloads badge
+
+The firmware downloads badge in the [README](../README.md) adds up the downloads of every
+`.bin` file, over USB and OTA, in all the releases. It counts downloads, not people or
+installations: updates, bots and your own tests count too.
+
+`.github/workflows/firmware-downloads.yml` counts them once a day and writes the total to
+`firmware-downloads.json` in the `badges` branch, which the badge reads. Each run replaces
+that branch's only commit, so don't keep anything else there. To count them now:
+
+```sh
+gh workflow run firmware-downloads.yml -R Cheerpipe/Open-Brew-by-Weight
+```
+
+If the number stops moving, look at that workflow in the repository's Actions tab. GitHub
+turns off scheduled workflows after 60 days without activity in the repository, and they
+can be turned on again there.

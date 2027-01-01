@@ -1,0 +1,44 @@
+# Counts the firmware downloads for the README badge. See docs/RELEASE.md.
+name: Firmware downloads badge
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: firmware-downloads
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: repos/${{ github.repository }}
+    steps:
+      - name: Count the .bin files of every release
+        run: |
+          count="$(gh api --paginate "$REPO/releases?per_page=100" \
+            --jq '.[].assets[] | select(.name | endswith(".bin")) | .download_count' |
+            awk '{ total += $1 } END { print total + 0 }')"
+          jq -nc --arg count "$count" \
+            '{schemaVersion: 1, label: "firmware downloads", message: $count, color: "blue"}' |
+            tee badge.json
+      - name: Replace the only commit of the badges branch
+        run: |
+          tree="$(jq -n --rawfile badge badge.json \
+            '{tree: [{path: "firmware-downloads.json", mode: "100644", type: "blob", content: $badge}]}' |
+            gh api "$REPO/git/trees" --input - --jq .sha)"
+          commit="$(gh api "$REPO/git/commits" -f message="chore(badges): count firmware downloads" \
+            -f tree="$tree" --jq .sha)"
+          if gh api "$REPO/branches/badges" --silent; then
+            gh api -X PATCH "$REPO/git/refs/heads/badges" -f sha="$commit" -F force=true --silent
+          else
+            gh api "$REPO/git/refs" -f ref=refs/heads/badges -f sha="$commit" --silent
+          fi
