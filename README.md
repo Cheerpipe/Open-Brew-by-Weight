@@ -9,6 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue" alt="License: AGPL-3.0-or-later"></a>
   <a href="https://github.com/Cheerpipe/Open-Brew-by-Weight/releases/latest"><img src="https://img.shields.io/github/v/release/Cheerpipe/Open-Brew-by-Weight?label=stable" alt="Latest stable version"></a>
   <a href="https://github.com/Cheerpipe/Open-Brew-by-Weight/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FCheerpipe%2FOpen-Brew-by-Weight%2Fbadges%2Ffirmware-downloads.json" alt="Firmware downloads"></a>
+  <a href="https://github.com/Cheerpipe/ha-open-brew-by-weight"><img src="https://img.shields.io/badge/Home_Assistant-integration-18BCF2?logo=homeassistant&logoColor=white" alt="Home Assistant integration"></a>
 </p>
 
 # Open Brew by Weight
