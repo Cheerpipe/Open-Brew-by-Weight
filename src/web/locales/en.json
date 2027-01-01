@@ -241,6 +241,7 @@
     "admin.hidden_notes_off": "turned off: {0}",
     "admin.hidden_notes_restored": "Back on Home",
     "admin.hidden_notes_scale_rec": "scale recording cards",
+    "admin.hidden_notes_update": "new version notices",
     "admin.hidden_notes_wifi": "Wi-Fi change notices",
     "admin.home_assistant": "Home Assistant",
     "admin.home_assistant_asks_again": "It will ask for the password or your approval again.",

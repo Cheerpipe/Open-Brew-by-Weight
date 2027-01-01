@@ -3336,9 +3336,7 @@ function firmwareResult(s) {
   } catch {
     // Storage blocked: only the firmware's own rollback record is left.
   }
-  // A new image is news once it is confirmed: until then it may still go back.
-  if (!Number.isInteger(s.bootId) || flash?.bootId === s.bootId || s.imageConfirmed === false)
-    return null;
+  if (!Number.isInteger(s.bootId)) return null;
   const image = s.rolledBackImage,
     version = s.firmwareVersion,
     running = s.runningImage,
@@ -3348,34 +3346,38 @@ function firmwareResult(s) {
     dismissCard("obbwCard:image", running);
     if (image) dismissCard("obbwCard:rollback", image);
   }
-  const close = (card, key) => {
-    const before = acked(card);
+  // Until the restart only the line above matters: what runs now is known here.
+  if (flash?.bootId === s.bootId) return null;
+  // Closing either card takes the running image as known: after a rollback it
+  // is the earlier version, not an update.
+  const close = (failed) => {
+    const before = [acked("image"), acked("rollback")];
     return {
+      failed,
       closed: __WEBUI_TEXT__("runtime.closed_until_update"),
       dismiss: () => {
         noteFirmwareFlash(null);
-        dismissCard("obbwCard:" + card, key);
+        dismissCard("obbwCard:image", running);
+        if (failed) dismissCard("obbwCard:rollback", image);
       },
       // Undo also brings back what this browser had flashed, so the card
       // still names its version after the next boot.
       undo: () => {
         noteFirmwareFlash(flash);
-        dismissCard("obbwCard:" + card, before);
+        dismissCard("obbwCard:image", before[0]);
+        dismissCard("obbwCard:rollback", before[1]);
       },
     };
   };
-  if (image) {
-    const named = flash?.imageSha256?.startsWith(image);
-    if (acked("rollback") === image && !named) return null;
+  const named = image && flash?.imageSha256?.startsWith(image);
+  if (image && (named || acked("rollback") !== image))
     return {
-      failed: true,
-      ...close("rollback", image),
+      ...close(true),
       title: __WEBUI_TEXT__("shell.firmware_rollback_title"),
       text: named
         ? sub(__WEBUI_TEXT__("shell.firmware_rollback_named"), [flash.version, s.firmwareVersion])
         : sub(__WEBUI_TEXT__("shell.firmware_rollback_text"), [s.firmwareVersion]),
     };
-  }
   // Another version than this browser flashed: this flash is over. Any other
   // image than the one acknowledged, from the Web UI or the command line, even
   // a build with the same version, is news here until dismissed, unless this
@@ -3384,8 +3386,7 @@ function firmwareResult(s) {
   return !running || acked("never:image") || (acked("image") === running && !flashed)
     ? null
     : {
-        failed: false,
-        ...close("image", running),
+        ...close(false),
         never: ["image", __WEBUI_TEXT__("runtime.never_image")],
         title: __WEBUI_TEXT__("shell.firmware_updated_title"),
         text:

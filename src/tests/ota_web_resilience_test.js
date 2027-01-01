@@ -327,6 +327,43 @@ function firmwareResultChecks() {
     card.dismiss();
     assert.equal(run(12, version, next), null);
   }
+  // The card doesn't wait for the trial of a new image to end: the firmware
+  // sends nothing about it, and a rollback replaces the card. Closing the
+  // rollback then never passes the earlier version off as an update, closed
+  // on trial or not.
+  assert.ok(!/imageConfirmed/.test(wifiSource), 'no trial holds the card back');
+  for (const closedOnTrial of [true, false]) {
+    store.clear();
+    assert.equal(run(7, '1.0', oldImage), null);
+    note();
+    assert.equal(run(7, '1.0', oldImage), null, 'nothing before the restart');
+    card = run(8, '2.0', image);
+    assert.equal(card.failed, false, 'news at the first answer of the new boot');
+    if (closedOnTrial) card.dismiss();
+    card = run(9, '1.0', oldImage, image);
+    assert.equal(card.failed, true, 'the rollback takes its place');
+    card.dismiss();
+    assert.equal(run(10, '1.0', oldImage, image), null, 'the earlier version is no update');
+    card.undo();
+    assert.equal(run(10, '1.0', oldImage, image).failed, true, 'Undo brings the rollback back');
+    card.dismiss();
+    // A closed rollback left in the spare slot hides no later image.
+    card = run(11, '3.0', '8'.repeat(16), image);
+    assert.equal(card.failed, false, 'a new image after a closed rollback');
+    card.dismiss();
+    assert.equal(run(12, '3.0', '8'.repeat(16), image), null);
+  }
+  // A browser that flashes before it acknowledged anything takes the image it
+  // replaces as known, so the next update is news even with this card open.
+  store.clear();
+  note();
+  assert.equal(run(7, '1.0', oldImage), null);
+  assert.equal(store.get('obbwCard:image'), oldImage);
+  assert.equal(run(8, '2.0', image).failed, false);
+  card = run(9, '3.0', '9'.repeat(16));
+  assert.match(card.text, /firmware_updated_text:3\.0/);
+  assert.equal(run(9, '3.0', '9'.repeat(16)).failed, false, 'and it stays until closed');
+  card.dismiss();
   // Two builds with the same version, as two of a dirty tree, are still an update,
   // and the card says when this one was built once the firmware reports it.
   card = run(13, '4.0', '5'.repeat(16));

@@ -515,16 +515,20 @@
   renderHidden(false);
   assert.ok(adminNodes.hiddenNotesState.textContent === 'None' && adminNodes.restoreNotesButton.disabled);
   Object.assign(notesStore, {'obbwCard:image': 'a'.repeat(16), 'obbwCard:rollback': 'b'.repeat(16),
-    'obbwCard:wifi': '7:CONFIRMED:Home', 'obbwCard:scaleRec': '4', 'obbwCard:recipe': '1',
+    'obbwCard:wifi': '7:CONFIRMED:Home', 'obbwCard:scaleRec': '4', 'obbwCard:update': '2.9.18', 'obbwCard:recipe': '1',
     'obbwCard:grind': '3:41:vary: 4:7:finer:likely', 'obbwCard:never:grind': '1', 'obbwCard:never:image': '1',
-    obbwFwResult: '{}'});
+    'obbwCard:never:update': '1', obbwFwResult: '{}'});
   renderHidden(false);
   assert.ok(adminNodes.hiddenNotesState.textContent ===
-      '5 hidden · turned off: grind advice, firmware update notices' && !adminNodes.restoreNotesButton.disabled,
+      '6 hidden · turned off: grind advice, firmware update notices, new version notices' && !adminNodes.restoreNotesButton.disabled,
       'Admin counts notes, each ignored advice and each kind turned off, and names the kinds');
-  for (const k of Object.keys(notesStore)) if (!/^obbwCard:(image|wifi|scaleRec|rollback)$/.test(k)) delete notesStore[k];
+  for (const k of Object.keys(notesStore)) if (!/^obbwCard:(image|wifi|scaleRec|update|rollback)$/.test(k)) delete notesStore[k];
   renderHidden(true);
   assert.equal(adminNodes.hiddenNotesState.textContent, 'Back on Home', 'Occurrence acknowledgements are not counted');
+  // Every kind a card can turn off has its name here.
+  const kinds = [...(rawRuntimeJs + rawViewJs.home).matchAll(/\["(\w+)", __WEBUI_TEXT__\("(?:runtime|home)\.never_/g)].map((m) => m[1]);
+  assert.equal(new Set(kinds).size, 6);
+  for (const kind of kinds) assert.match(blockAt(viewJs.admin, 'const NOTE_OCCURRENCE'), new RegExp('\\b' + kind + ':'), kind);
   assert.ok(codeIncludes(partialHtml.admin, '<button id="restoreNotesButton" class="inlineAction mutable" type="button">') &&
       codeIncludes(viewJs.admin, 'for(const k of cardKeys())if(!/^obbwCard:(image|rollback)$/.test(k))R.dismissCard(k,"");renderHiddenNotes();'),
       'Admin restores hidden notes in this browser, firmware acknowledgements aside');

@@ -1534,8 +1534,8 @@ still starts all water.
 
 Every build streams the news of [online updates](ARCHITECTURE.md#online-updates):
 `update.version` (the version on offer, or the one being installed, else empty),
-`update.beta` and `update.running`. `imageConfirmed` is false while a new firmware is
-still on trial. The rest is in `GET /api/v1/updates`, which only the Web UI uses.
+`update.beta` and `update.running`. The rest is in `GET /api/v1/updates`, which only the
+Web UI uses.
 
 Every build streams `companion.requestName` and `companion.requestAddress`
 while a companion asks to pair (empty strings otherwise), and

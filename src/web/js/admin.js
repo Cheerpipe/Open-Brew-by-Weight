@@ -1914,9 +1914,10 @@ const WEBHOOK_IDS = [
 // change, recording or day are not counted, and the restore keeps the firmware
 // acknowledgements, so an old update never returns as news.
 let notesRestored = false;
-const NOTE_OCCURRENCE = /^obbwCard:(image|rollback|wifi|scaleRec|cleanReminder)$/,
+const NOTE_OCCURRENCE = /^obbwCard:(image|rollback|update|wifi|scaleRec|cleanReminder)$/,
   NOTE_KINDS = {
     image: __WEBUI_TEXT__("admin.hidden_notes_image"),
+    update: __WEBUI_TEXT__("admin.hidden_notes_update"),
     wifi: __WEBUI_TEXT__("admin.hidden_notes_wifi"),
     grind: __WEBUI_TEXT__("admin.hidden_notes_grind"),
     scaleRec: __WEBUI_TEXT__("admin.hidden_notes_scale_rec"),
