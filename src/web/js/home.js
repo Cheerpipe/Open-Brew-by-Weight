@@ -186,6 +186,10 @@ function renderHints(s) {
     $("companionPairHintText").textContent = R.sub(__WEBUI_TEXT__("home.companion_pair_text"), [
       here.name,
     ]);
+  // The machine's rinse works: its next problem is a new one, and shows again.
+  if (__NATIVE_RINSE__ && s.laMarzocco?.rinseProblem === "none")
+    for (const id of ["rinseOffHint", "rinseUnknownHint"])
+      if (R.cardDismissed(cardKey(id))) R.dismissCard(cardKey(id), "");
   for (const [id, want] of [
     // A run the controller could not end: no shot, yet the machine may still pour.
     [

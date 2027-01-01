@@ -290,7 +290,14 @@
   cards.set('obbwCard:rinseUnknown', '1');
   assert.deepEqual(shown(rinse('unknown')), ['scaleOnlyHint']);
   assert.deepEqual(shown(rinse('off')), ['rinseOffHint', 'scaleOnlyHint']);
-  cards.delete('obbwCard:rinseUnknown');
+  // Nothing known yet keeps a closed card closed. Once the rinse works, its
+  // next problem is a new one and shows again.
+  cards.set('obbwCard:rinseOff', '1');
+  for (const state of ['', 'off', 'unknown'])
+    assert.deepEqual(shown(rinse(state)), ['scaleOnlyHint'], state);
+  assert.deepEqual(shown(rinse('none')), ['scaleOnlyHint']);
+  assert.deepEqual(shown(rinse('off')), ['rinseOffHint', 'scaleOnlyHint']);
+  assert.deepEqual(shown(rinse('unknown')), ['rinseUnknownHint', 'scaleOnlyHint']);
   const blocked = refused('policy');
   assert.deepEqual(shown(blocked), ['laMarzoccoPolicyHint', 'scaleOnlyHint']);
   assert.strictEqual(nodes.laMarzoccoPolicyHintAccept.disabled, false);

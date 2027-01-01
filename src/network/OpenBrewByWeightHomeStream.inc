@@ -418,10 +418,12 @@ bool OpenBrewByWeightNetwork::sendHomeStream(UiStreamSession &session,
   delta.field("laMarzocco.standbyUndelivered", bool(machineIntegrationStandbyUndelivered() != 0));
   delta.field("laMarzocco.observeState", bool(options & LA_MARZOCCO_OBSERVE_STATE));
   // Why the machine's own rinse needs attention, while a flick is left to it.
+  // "none" once the cloud says it is on; empty while nobody knows.
   if constexpr (NATIVE_RINSE_GESTURE_MS != 0)
     delta.field("laMarzocco.rinseProblem", "\"%s\"",
         !rinses || !micra.accountConfigured || !(options & LA_MARZOCCO_OBSERVE_STATE) ||
-            micra.rinseChecking || micra.rinse.state == MachineRinseState::ON ? "" :
+            micra.rinseChecking ? "" :
+        micra.rinse.state == MachineRinseState::ON ? "none" :
         micra.rinse.state == MachineRinseState::OFF ? "off" : "unknown");
   // Where the state comes from now: cloud, waiting, bluetooth, none or released.
   delta.field("laMarzocco.route", "\"%s\"", machineIntegrationBleStatus().route);

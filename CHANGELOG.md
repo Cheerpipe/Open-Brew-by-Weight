@@ -30,8 +30,8 @@ year! 🎉
   the Mini R turns off when the rinse is over. It needs your La Marzocco account and its own
   switch in Quick rinse.
 - **Hear about it when the rinse is off.** Home shows you a card if the rinse is off in the La
-  Marzocco app or its time can't be read. Did you turn it off on purpose? Close the card and it
-  won't come back on that device.
+  Marzocco app or its time can't be read. Did you turn it off on purpose? Close the card, and
+  it only comes back if the rinse works again and then has a new problem.
 - **Everything else stays the same.** If you have another machine, there's nothing new for you
   this time. Your coffee, your presets and your settings don't change.
 
