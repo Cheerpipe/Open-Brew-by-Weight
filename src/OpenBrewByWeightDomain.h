@@ -764,7 +764,8 @@ inline bool machineRinses(const RuntimeConfig &config) {
 
 // Longest flick that asks for a rinse: the machine's own limit when it rinses.
 inline uint32_t rinseGestureLimitMs(const RuntimeConfig &config) {
-  return machineRinses(config) ? NATIVE_RINSE_GESTURE_MS : config.rinseGestureMs;
+  const uint32_t limitMs[] = {config.rinseGestureMs, NATIVE_RINSE_GESTURE_MS};
+  return limitMs[machineRinses(config)];
 }
 
 // Without Quick rinse there is no rinse for a second flick to follow.

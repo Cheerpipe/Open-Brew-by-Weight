@@ -1452,6 +1452,10 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   quiet.status('off');
   assert.equal(quiet.line(), null);
   assert.equal(quiet.summary(), 'Off');
+  const machineTypes = fs.readFileSync(path.join(sketchDir, 'OpenBrewByWeightMachineTypes.h'), 'utf8'),
+    profileAt = machineTypes.indexOf('#include "OpenBrewByWeightBuildProfile.h"');
+  assert(profileAt >= 0 && profileAt < machineTypes.indexOf('#ifndef'),
+      'every unit reads the machine profile before its fallbacks, or the La Marzocco units see no machine rinse');
   assert(/if constexpr \(NATIVE_RINSE_GESTURE_MS != 0\)\s+delta\.field\("laMarzocco\.rinseProblem"/.test(network) &&
       /!rinses \|\| [^;]*micra\.rinseChecking/.test(network),
       'Home hears of a problem only while the machine does the rinse, and never while it is being checked');

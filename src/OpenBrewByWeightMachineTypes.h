@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "OpenBrewByWeightBuildProfile.h"
+
 namespace openbrewbyweight {
 
 // =============================================================================
