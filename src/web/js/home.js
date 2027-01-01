@@ -195,8 +195,12 @@ function renderHints(s) {
     // After a shot or rinse the scale didn't time, until the next one starts.
     ["scaleTimerHint", s.scale?.timerStuck && !s.liveShot],
     // The machine's own rinse; a refused account already explains a missing time.
-    ["rinseOffHint", s.laMarzocco?.rinseProblem === "off"],
-    ["rinseUnknownHint", !problem && s.laMarzocco?.rinseProblem === "unknown"],
+    ...(__NATIVE_RINSE__
+      ? [
+          ["rinseOffHint", s.laMarzocco?.rinseProblem === "off"],
+          ["rinseUnknownHint", !problem && s.laMarzocco?.rinseProblem === "unknown"],
+        ]
+      : []),
     ["companionHint", !!request],
     ["companionPairHint", !request && R.companionPairable()],
     ["accessHint", s.access?.notice],
@@ -549,8 +553,7 @@ export function init() {
     "scaleOnlyHint",
     "cleanReminderHint",
     "scaleTimerHint",
-    "rinseOffHint",
-    "rinseUnknownHint",
+    ...(__NATIVE_RINSE__ ? ["rinseOffHint", "rinseUnknownHint"] : []),
   ]) {
     const open = $(id + "Open"),
       dismiss = $(id + "Dismiss");

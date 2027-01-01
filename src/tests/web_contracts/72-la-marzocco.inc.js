@@ -42,7 +42,7 @@ const laMarzoccoDiagnosticHtml = rawPartialHtml.diagnostic;
         homeLaMarzoccoBrewBoiler: brewBoiler, homeLaMarzoccoSteamBoiler: steamBoiler,
         machineId, machineIdState: idState, machineIdDetail: idDetail}[id] ||
         (/Row(Value|Hint)$|^(scaleWeight|preferredScale|cupWeight)$/.test(id) ? (rowSlots[id] ||= el()) : null))},
-    document: {querySelector: () => null}, __LA_MARZOCCO__: true,
+    document: {querySelector: () => null}, __LA_MARZOCCO__: true, __NATIVE_RINSE__: false,
     Date: {now: () => 60000},
     __WEBUI_TEXT__: key => key === 'home.optimistic' ? 'Optimistic' : 'Unknown'};
   vm.runInNewContext(viewJs.home.replace(/import\s*\*\s*as\s+R\s+from\s*['"][^'"]+['"];?/, '').replace(/export /g, ''), context);
@@ -1055,7 +1055,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
       $: (id) => ({machinePower: button, machinePowerWarm: warm}[id] ||
         (/^(machineRow|machineRowState|machineId|machineIdState|machineIdDetail|state|homeLaMarzocco\w+|scaleWeight|preferredScale|cupWeight)$|Row(Value|Hint)$/.test(id)
           ? (slots[id] ||= el()) : null))},
-    document: {querySelector: () => null, hidden: false}, __LA_MARZOCCO__: true, __REMOTE_CONTROL__: false,
+    document: {querySelector: () => null, hidden: false}, __LA_MARZOCCO__: true, __NATIVE_RINSE__: false, __REMOTE_CONTROL__: false,
     navigator: {vibrate: (ms) => buzzes.push(ms)},
     setInterval: () => 0, setTimeout: (fn, ms) => timers.push({fn, ms}),
     clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; },
@@ -1369,7 +1369,7 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
   const assert = require('assert');
   const vm = require('vm');
   for (const [name, profile] of Object.entries(profiles)) {
-    const {partials, css} = await webUi.generate({webUiLanguage: 'EN', profile, write: false});
+    const {partials, js, modules, css} = await webUi.generate({webUiLanguage: 'EN', profile, write: false});
     const own = !!profile.machine.native_rinse;
     assert.equal(own, name === 'miniR', name);
     for (const mark of ['rinseOffHint', 'rinseUnknownHint'])
@@ -1378,6 +1378,8 @@ if (!codeIncludes(viewJs.home, 'if(!document.hidden&&R.activeView===home)renderL
       assert.equal(partials.settings.includes(mark), own, `${name}: ${mark}`);
     assert.equal(partials.settings.includes('Let the Mini R do the rinse'), own, name);
     assert.equal(css.includes('machineRinseOn'), own, name);
+    for (const mark of ['rinseProblem', 'rinseOffHint', 'rinseUnknownHint', 'machineRinseNote'])
+      assert.equal(JSON.stringify([js, modules]).includes(mark), own, `${name}: ${mark} in the scripts`);
   }
   const source = rawViewJs.settings;
   const code = source.slice(source.indexOf('let machineRinse = null'),

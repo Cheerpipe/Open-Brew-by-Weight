@@ -242,7 +242,7 @@
     controlsMutable: true, uiState: here, companionHere: () => Promise.resolve(here.companionHere),
     companionPairable: () => pairable, sub: (t, a) => t + ':' + a.join(','),
     plural: (t, ...a) => t.other + ':' + a.join(',')},
-    document: {}, __LA_MARZOCCO__: false, __WEBUI_TEXT__: (key) => key};
+    document: {}, __LA_MARZOCCO__: false, __NATIVE_RINSE__: true, __WEBUI_TEXT__: (key) => key};
   vm.runInNewContext(viewJs.home.replace(/import\s*\*\s*as\s+R\s+from\s*['"][^'"]+['"];?/, '')
       .replace(/export /g, ''), home);
   const fresh = {access: {notice: true}, machineIntegration: 'la_marzocco_cloud', presetsTag: 7,
