@@ -4,6 +4,37 @@ Notable changes for people who install and use Open Brew by Weight. Version
 numbers follow `MAJOR.MINOR.PATCH`; the firmware reports the same number in the
 Web UI footer.
 
+## 2.9.18 — 2027-01-01
+
+If you have a Linea Mini R, your controller has learned to step aside. Your machine can now do
+its own rinse when you flick the paddle, and your rinses finally show up in History. Happy new
+year! 🎉
+
+- **Know this before you update.** We haven't tried this version on a machine yet, and it
+  changes what a flick of the paddle does on the Linea Mini R. If you count on your controller
+  for tomorrow's coffee, wait for the next one. If you install it, stay next to your machine
+  for the first flicks and shots, ready to turn it off.
+- **Update your companion first if you use one.** An older companion doesn't pass the rinse
+  time on, so Home would tell you that it couldn't read it. Your controller works the same
+  without a companion.
+- **Let your Mini R do the rinse.** A flick can now start your machine's own rinse, for as long
+  as you chose in the La Marzocco app. Until now you had to pick one: the controller's rinse, or
+  the machine's without a trace in History. New installations start this way.
+- **Turn it on yourself if you're updating.** Your settings stay as they were, so nothing
+  changes until you do. Go to Settings, open Quick rinse under Shared settings, and check that
+  both Quick rinse and Let the Mini R do the rinse are on.
+- **Connect your scale before you flick.** While the Mini R does the rinse, a flick can be
+  blocked if you have no scale connected, just like a shot. With Warn once, then allow, the next
+  flick rinses. With Require a scale, every rinse needs one.
+- **Flick twice and walk away.** The double flick also works with your machine's own rinse, and
+  the Mini R turns off when the rinse is over. It needs your La Marzocco account and its own
+  switch in Quick rinse.
+- **Hear about it when the rinse is off.** Home shows you a card if the rinse is off in the La
+  Marzocco app or its time can't be read. Did you turn it off on purpose? Close the card and it
+  won't come back on that device.
+- **Everything else stays the same.** If you have another machine, there's nothing new for you
+  this time. Your coffee, your presets and your settings don't change.
+
 ## 2.9.17 — 2026-12-31
 
 Admin finally looks like someone tidied it up. Its long list is now five small cards, and a
