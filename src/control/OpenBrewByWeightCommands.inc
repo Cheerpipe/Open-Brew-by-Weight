@@ -198,7 +198,8 @@ void processWebCommand(const WebCommand &command) {
       return;
 
     case WebCommandType::REMOTE_ON:
-      if (!REMOTE_MACHINE_CONTROL_ENABLED || !webCommandAllowsUnsafeConfiguration(command)) {
+      if (!REMOTE_MACHINE_CONTROL_ENABLED || machineOwnRinseRunning() ||
+          !webCommandAllowsUnsafeConfiguration(command)) {
         rejectWebCommand(command);
         return;
       }
@@ -216,7 +217,7 @@ void processWebCommand(const WebCommand &command) {
 
     case WebCommandType::RINSE:
       if (!machineSupportsRinse() || !REMOTE_MACHINE_CONTROL_ENABLED ||
-          !webCommandAllowsUnsafeConfiguration(command)) {
+          machineOwnRinseRunning() || !webCommandAllowsUnsafeConfiguration(command)) {
         rejectWebCommand(command);
         return;
       }

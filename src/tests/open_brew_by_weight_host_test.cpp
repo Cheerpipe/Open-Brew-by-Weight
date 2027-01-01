@@ -6473,6 +6473,23 @@ void mr14_the_option_publishes_live_and_off_holds_the_relay() {
   releaseAtPhysicalDuration(startCycle(), 400);
   CHECK(stopperState == StopperState::RINSE && getRelaySafetySnapshot().closed);
 }
+
+void mr15_the_web_ui_starts_nothing_over_it() {
+  // Not even while Admin skips the idle check: the run's clock is the rinse's.
+  for (const WebCommandType type : {WebCommandType::REMOTE_ON, WebCommandType::RINSE}) {
+    readyForOwnRinse();
+    flickIntoOwnRinse();
+    const size_t closes = hostRelayClosedWrites;
+    const uint32_t rinseId = session.id;
+    WebCommand command = webControlCommand(type);
+    command.unsafeWebUiOverride = true;
+    processWebCommand(command);
+    CHECK(stopperState == StopperState::RINSE && session.id == rinseId);
+    CHECK(hostRelayClosedWrites == closes && machineOwnRinseRunning());
+    expectOwnRinseEndsAfter(OWN_RINSE_MS);
+    CHECK(historyLog.count() == 1);
+  }
+}
 #endif
 
 std::string lastScaleModeLine() {
@@ -31252,6 +31269,7 @@ const TestCase testCases[] = {
     {"MR12", mr12_a_paddle_moved_as_it_ends_still_starts_the_shot},
     {"MR13", mr13_with_a_scale_the_timer_runs_and_nothing_is_learned},
     {"MR14", mr14_the_option_publishes_live_and_off_holds_the_relay},
+    {"MR15", mr15_the_web_ui_starts_nothing_over_it},
 #endif
     {"T10", t10_paddle_bounce_does_not_start_cycle},
     {"T11", t11_ble_loss_suspends_brew_without_late_stop},

@@ -367,12 +367,15 @@ it closed or pulses it.
 - **Second flick:** sets `standbyAfterRinse`, as below. Standby goes out 1 s after the
   window, because the controller can't see the rinse end.
 - **End:** `RINSE_COMPLETE` → `READY`, also with the paddle just moved.
-- **Other sources:** a web rinse is still the controller's timed rinse.
+- **Other sources:** a web rinse is still the controller's timed rinse. During the window
+  the Web UI can start neither a rinse nor a shot, not even while Admin skips the idle
+  check.
 
 The window counts as a busy machine for the main loop, like a closed relay. The cloud's
 `CMRinseFlush` is read when the option is turned on, at boot and when the machine turns
 on. That read waits out shots, rinses and scale connections, and goes through the
-companion when it has the route. Pushes update it at any time.
+companion when it has the route. Pushes update it at any time. With `observeState` off
+nothing reads it, so the last value counts as unknown.
 
 ---
 
