@@ -159,6 +159,44 @@ struct LaMarzoccoRinseTest : LaMarzoccoServiceHarness {
     host::onWait = {};
   }
 
+  static void withMachinePowerOffNothingIsKnown() {
+    for (const char *widget : {R"({"enabled":true,"timeSeconds":4.0})", R"({"enabled":false,"timeSeconds":4.0})"}) {
+      LaMarzoccoRinseTest t(true);
+      t.quietly(widget);
+      LaMarzoccoPersistedSettings settings = account();
+      settings.options &= ~LA_MARZOCCO_OBSERVE_STATE;
+      t.service.publishConfig(settings, 2);
+      t.run(1000);
+      assert(t.rinses(MachineRinseState::UNKNOWN) && !t.status().rinseChecking);
+      t.service.publishConfig(account(), 3);
+      t.run(10000);
+      assert(!t.rinses(MachineRinseState::UNKNOWN));
+    }
+  }
+
+  static void aRenewedSessionStillReadsIt() {
+    LaMarzoccoRinseTest t(false, polling());
+    t.quietly(R"({"enabled":true,"timeSeconds":5.0})");
+    t.expireSession();
+    cloud.requests.clear();
+    t.service.publishMachineRinse(true);
+    t.run(3000);
+    assert(requested("POST refreshtoken") == 1 && requested("GET dashboard") == 1);
+    assert(t.rinses(MachineRinseState::ON, 50) && !t.status().rinseChecking);
+  }
+
+  static void anOfflineMachineAnswersOnce() {
+    LaMarzoccoRinseTest t(false);
+    cloud.online = false;
+    t.run(5000);
+    cloud.requests.clear();
+    t.quietly(R"({"enabled":true,"timeSeconds":5.0})");
+    t.service.publishMachineRinse(true);
+    t.run(40000);
+    assert(requested("GET dashboard") == 1 && t.rinses(MachineRinseState::ON, 50));
+    assert(t.status().error == LaMarzoccoError::NONE);
+  }
+
   static void anotherMachineStartsUnknown() {
     LaMarzoccoRinseTest t(true);
     cloud.reachable = false;
@@ -178,4 +216,7 @@ int main() {
   Test::aCloudThatFailsEndsTheWait();
   Test::theCompanionReadsIt();
   Test::anotherMachineStartsUnknown();
+  Test::anOfflineMachineAnswersOnce();
+  Test::withMachinePowerOffNothingIsKnown();
+  Test::aRenewedSessionStillReadsIt();
 }

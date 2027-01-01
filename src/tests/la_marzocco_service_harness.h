@@ -301,6 +301,8 @@ struct LaMarzoccoServiceHarness {
   }
   static inline LaMarzoccoServiceHarness *current = nullptr;
   LaMarzoccoStatus status() const { return service.currentStatus(); }
+  // The next request has to renew the session first.
+  void expireSession() { service.work_->accessTokenIssuedAtMs = millis() - la_marzocco_timing::kAccessTokenRefreshAgeMs; }
   bool idle() const { return !service.active_ && host::nowMs >= stopAtMs; }
 };
 }  // namespace openbrewbyweight

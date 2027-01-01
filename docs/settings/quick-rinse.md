@@ -70,8 +70,8 @@ tells you what it found:
 The last two also show a card on Home. Close it if you don't want to see it again on that
 device.
 
-Without an account, set **Rinse duration** to the time you chose in the La Marzocco app.
-History uses it, and the rinse itself doesn't change.
+Without an account, or with **Machine power** off, set **Rinse duration** to the time you
+chose in the La Marzocco app. History uses it, and the rinse itself doesn't change.
 
 Three things are different while the machine does the rinse:
 

@@ -1066,6 +1066,8 @@ LaMarzoccoStatus OpenBrewByWeightLaMarzoccoService::statusLocked() const {
   warmingSinceUtcSec_ = laMarzoccoWarmingSince(
       warmingSinceUtcSec_, result, wall.tv_sec >= 1700000000L ? static_cast<uint32_t>(wall.tv_sec) : 0);
   result.warmingSinceUtcSec = warmingSinceUtcSec_;
+  // Nothing reads the rinse with Machine power off: what is left is old.
+  if (!observing) result.rinse = {};
   result.rinseChecking = observing && rinseAskedAtMs_ != 0 &&
       now - rinseAskedAtMs_ < la_marzocco_timing::kRinseCheckMs;
   return result;
@@ -2436,10 +2438,12 @@ bool OpenBrewByWeightLaMarzoccoService::executeObservation(const PendingRequest 
   if (!observationCurrent(pending.identityGeneration)) return true;
   LaMarzoccoPersistedSettings settings;
   LaMarzoccoStatus status;
+  bool rinseAsked = false;
   {
     TaskLockGuard lock(mux_);
     settings = config_;
     status = published_;
+    rinseAsked = rinseAskedAtMs_ != 0;
   }
   status.requestId = pending.request.requestId;
   status.identityGeneration = pending.identityGeneration;
@@ -2449,7 +2453,7 @@ bool OpenBrewByWeightLaMarzoccoService::executeObservation(const PendingRequest 
   bool success = false;
   bool sessionRenewed = false;
   // Session renewal must not consume a WS initialization or explicit read.
-  const bool dashboardRequired = status.sampleAtMs == 0 ||
+  const bool dashboardRequired = status.sampleAtMs == 0 || rinseAsked ||
       settings.connectionType == static_cast<uint8_t>(LaMarzoccoConnectionType::WEBSOCKET);
   for (size_t attempt = 0; attempt < la_marzocco_timing::kMaxAttempts; ++attempt) {
     if (pending.initialSnapshot) {
@@ -2485,6 +2489,11 @@ bool OpenBrewByWeightLaMarzoccoService::executeObservation(const PendingRequest 
               ((sessionRenewed && !dashboardRequired) ||
                readDashboard(settings, status,
                    pending.initialSnapshot ? &pending.snapshotStamp : nullptr));
+    if (!success && rinseAsked) {
+      // A machine that is offline fails the read, yet the cloud told its rinse.
+      TaskLockGuard lock(mux_);
+      success = rinseAskedAtMs_ == 0;
+    }
     if (success) break;
     if (!observationCurrent(pending.identityGeneration)) {
       wipeLaMarzoccoSettings(settings);
